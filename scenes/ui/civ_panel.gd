@@ -165,6 +165,7 @@ func _colony_section(state: Dictionary, colony_id: String) -> Control:
 	var autopilot := CheckButton.new()
 	autopilot.text = "자율 운영"
 	autopilot.focus_mode = Control.FOCUS_NONE
+	autopilot.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	autopilot.button_pressed = colony.get("autopilot", false)
 	autopilot.disabled = not unlocked
 	autopilot.add_theme_font_size_override("font_size", 20)

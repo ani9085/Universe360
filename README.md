@@ -11,6 +11,7 @@
 |---|---|
 | ![태양계](docs/evidence/screens/05_solar_system.jpg) | ![달 기지](docs/evidence/screens/09c_close_up.jpg) |
 | ![지구 궤도](docs/evidence/screens/02_earth_orbit.jpg) | ![행성 전체](docs/evidence/screens/09b_whole_planet.jpg) |
+| ![시작 화면](docs/evidence/screens/01_start_menu.jpg) | ![금성](docs/evidence/screens/18_venus_surface.jpg) |
 
 ## 어떻게 노는 게임인가
 

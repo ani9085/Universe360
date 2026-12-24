@@ -123,6 +123,30 @@ func _run_smoke() -> void:
 		await _wait(0.7)
 	await _wait(1.0)
 	await _shot("09_moon_base")
+	# 실제 마우스 클릭으로 창고를 짓는다(화면 → 격자 → BUILD 명령 경로 전체).
+	session.dispatch({"type": "SET_PAUSED", "paused": true})
+	session.router.restore(_with_metal(session.router.snapshot(), 30))
+	view.call("_choose_build", "storage")
+	var click := Vector2(-1, -1)
+	for candidate: Vector2 in [Vector2(960, 700), Vector2(860, 760), Vector2(1080, 760), Vector2(960, 820), Vector2(700, 800), Vector2(1200, 820)]:
+		var cell: Vector2i = view.call("_cell_under", candidate)
+		if cell.x >= 0 and session.colony.placement_problem(session.state(), "sol.earth.moon", "storage", cell.x, cell.y)["code"] == "OK":
+			click = candidate
+			break
+	_check(click.x >= 0.0, "건설할 수 있는 화면 위치를 찾음")
+	var buildings_before: int = session.state()["colonies"]["sol.earth.moon"]["buildings"].size()
+	for pressed: bool in [true, false]:
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.pressed = pressed
+		mouse.position = click * Vector2(get_window().size) / Vector2(get_viewport().get_visible_rect().size)
+		mouse.global_position = mouse.position
+		Input.parse_input_event(mouse)
+		await _wait(0.15)
+	_check(session.state()["colonies"]["sol.earth.moon"]["buildings"].size() == buildings_before + 1, "마우스 클릭으로 창고 건설")
+	view.call("_choose_build", "")
+	session.dispatch({"type": "SET_PAUSED", "paused": false})
+	await _wait(0.8)
 	view.set("_distance_target", 620.0)
 	await _wait(1.6)
 	await _shot("09b_whole_planet")
@@ -176,6 +200,20 @@ func _run_smoke() -> void:
 			and after["colonies"] .size() == 2 and after["ship"]["fuel"] == before["ship"]["fuel"],
 			"이어하기로 같은 상태 복원")
 	await _shot("17_continued")
+	# 금성과 수성도 착륙해 화면이 만들어지는지 확인한다.
+	for target: Array in [["sol.venus", "18_venus_surface"], ["sol.mercury", "19_mercury_surface"]]:
+		_main.view.call("_take_off")
+		await _until(func() -> bool: return session.state()["ship"]["mode"] == "ORBIT", 6.0)
+		await _wait(0.8)
+		_check(session.dispatch({"type": "TRAVEL", "body_id": target[0]})["ok"], "%s 로 출발" % target[0])
+		session.dispatch({"type": "SET_SPEED", "speed": 60})
+		await _until(func() -> bool: return session.state()["ship"]["mode"] == "ORBIT", 20.0)
+		session.dispatch({"type": "SET_SPEED", "speed": 1})
+		await _wait(0.6)
+		_check(session.dispatch({"type": "LAND", "body_id": target[0]})["ok"], "%s 착륙" % target[0])
+		await _wait(3.0)
+		_check(str(_main.get("_view_kind")) == "surface:%s" % target[0], "%s 표면 화면 전환" % target[0])
+		await _shot(target[1])
 	session.save_store.delete_all()
 
 
@@ -234,6 +272,12 @@ func _run_perf() -> void:
 		file.store_string("\n".join(lines) + "\n")
 		file.close()
 	print("\n".join(lines))
+
+
+## 검증용: 달 기지 금속을 amount 로 맞춘 상태 사본.
+func _with_metal(state: Dictionary, amount: int) -> Dictionary:
+	state["colonies"]["sol.earth.moon"]["inventory"]["metal"] = amount
+	return state
 
 
 func _check(condition: bool, label: String) -> void:
