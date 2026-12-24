@@ -49,7 +49,12 @@ var _in_game := false
 func _ready() -> void:
 	Settings.apply()
 	_register_actions()
-	session = Session.new()
+	# 자동 검증(--smoke, --perf)은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다.
+	var save_path := "user://save_v2.json"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--smoke") or argument.begins_with("--perf"):
+			save_path = "user://dev_check/save_v2.json"
+	session = Session.new(save_path)
 	session.state_changed.connect(_on_state_changed)
 	session.notice.connect(_on_notice)
 

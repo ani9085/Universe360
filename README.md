@@ -38,6 +38,17 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 & $godot --path .
 ```
 
+### Windows 실행 파일
+
+`build/windows/Universe360.exe`는 Godot 없이 실행되는 단일 파일입니다(저장소에는 올리지 않습니다).
+다시 만들려면 Godot 내보내기 템플릿이 필요합니다. 공식 템플릿을 설치했다면:
+
+```powershell
+& $godot --headless --path . --export-release "Windows x64" build/windows/Universe360.exe
+```
+
+템플릿이 없고 같은 Godot 버전으로 예전에 내보낸 exe가 있다면 `tools/recover_export_template.py`로 템플릿을 되살려 쓸 수 있습니다(스크립트 설명 참고).
+
 저장 파일은 `%APPDATA%\Universe360\save_v2.json`이며, 직전 정상 저장은 `save_v2.json.bak`에 남습니다.
 착륙·이륙 때 자동 저장하고, 손상된 파일은 오류를 알리며 백업 복구를 고를 수 있습니다.
 
@@ -119,8 +130,6 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 
 ## 아직 하지 않은 것
 
-- **Windows 실행 파일(.exe) 내보내기**: `export_presets.cfg`는 준비했지만 Godot 내보내기 템플릿(약 1 GB)이 설치되어 있지 않아 만들지 않았습니다.
-  템플릿을 설치한 뒤 `& $godot --headless --path . --export-release "Windows x64" build/windows/Universe360.exe`로 만들 수 있습니다.
 - 안드로이드 빌드, 터치 조작, 소리·음악.
 - 실제 어린이 플레이테스트와 밸런스 조정.
 - 가스 행성의 위성(이오·유로파·타이탄 등) 착륙, 인근 항성으로의 이동.
