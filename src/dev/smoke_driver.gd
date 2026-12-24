@@ -1,0 +1,229 @@
+extends Node
+## 개발·검증용 자동 조작기. 실제 게임 창에서 화면을 순서대로 밟으며 스크린샷과 성능 수치를 남긴다.
+##   godot --path . -- --smoke=<출력 폴더>     전체 흐름을 한 번 돌고 종료
+##   godot --path . -- --perf=<초>:<출력 폴더>  지정한 시간 동안 플레이하며 프레임 시간을 잰다
+## 게임 규칙에는 관여하지 않으며, 플레이어와 같은 명령(session.dispatch)만 보낸다.
+
+var _main: Node
+var _mode := "smoke"
+var _output := "user://smoke"
+var _perf_seconds := 300.0
+var _failures: Array = []
+var _frame_times: PackedFloat32Array = PackedFloat32Array()
+var _measuring := false
+
+
+func setup(main: Node, argument: String) -> void:
+	_main = main
+	var value := argument.get_slice("=", 1) if argument.contains("=") else ""
+	if argument.begins_with("--perf"):
+		_mode = "perf"
+		var parts := value.split(":", true, 1)
+		if parts.size() >= 1 and parts[0].is_valid_float():
+			_perf_seconds = float(parts[0])
+		if parts.size() >= 2 and not parts[1].is_empty():
+			_output = parts[1]
+	elif not value.is_empty():
+		_output = value
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(_output)
+	_run.call_deferred()
+
+
+func _process(delta: float) -> void:
+	if _measuring:
+		_frame_times.append(delta * 1000.0)
+
+
+func _run() -> void:
+	await _wait(0.8)
+	if _mode == "perf":
+		await _run_perf()
+	else:
+		await _run_smoke()
+	var report := FileAccess.open(_output.path_join("result.txt"), FileAccess.WRITE)
+	if report != null:
+		report.store_string("PASS\n" if _failures.is_empty() else "FAIL\n" + "\n".join(_failures) + "\n")
+		report.close()
+	print("smoke_driver: %s" % ("PASS" if _failures.is_empty() else "FAIL — " + "; ".join(_failures)))
+	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+func _run_smoke() -> void:
+	var session: RefCounted = _main.session
+	session.save_store.delete_all()
+	await _shot("01_start_menu")
+	_main.call("_new_game")
+	await _wait(1.2)
+	_check(session.state()["ship"]["body_id"] == "sol.earth", "새 게임은 지구 궤도에서 시작")
+	await _shot("02_earth_orbit")
+	var view: Node = _main.view
+	view.call("_select", "sol.saturn", true)
+	await _wait(1.6)
+	await _shot("03_saturn_info")
+	view.call("_set_stars_mode", true)
+	view.call("_select", "nearby.sirius", false)
+	await _wait(1.6)
+	await _shot("04_nearby_stars")
+	view.call("_set_stars_mode", false)
+	view.call("_select", "sol", true)
+	view.set("_camera_distance_target", 330.0)
+	view.set("_camera_pitch", 0.95)
+	await _wait(1.8)
+	await _shot("05_solar_system")
+	view.call("_select", "sol.earth.moon", false)
+	view.call("_focus_ship")
+	await _wait(1.0)
+	_check(session.dispatch({"type": "TRAVEL", "body_id": "sol.earth.moon"})["ok"], "달로 출발")
+	session.dispatch({"type": "SET_SPEED", "speed": 10})
+	await _wait(1.0)
+	await _shot("06_flight_to_moon")
+	await _until(func() -> bool: return session.state()["ship"]["mode"] == "ORBIT", 20.0)
+	session.dispatch({"type": "SET_SPEED", "speed": 1})
+	_check(session.state()["ship"]["body_id"] == "sol.earth.moon", "달 궤도 도착")
+	await _wait(1.0)
+	await _shot("07_moon_orbit")
+	_check(session.dispatch({"type": "LAND", "body_id": "sol.earth.moon"})["ok"], "달 착륙")
+	await _wait(3.2)
+	_check(str(_main.get("_view_kind")).begins_with("surface"), "착륙하면 표면 화면으로 전환")
+	await _shot("08_moon_surface")
+	view = _main.view
+	view.call("_unload_all")
+	await _wait(0.6)
+	for _step: int in range(5):
+		var advice: Array = session.advisor.recommend(session.state(), "sol.earth.moon")
+		if advice.is_empty() or not advice[0]["affordable"]:
+			break
+		_check(session.dispatch(advice[0]["command"])["ok"], "추천 건설: %s" % advice[0]["name"])
+		await _wait(0.7)
+	await _wait(1.0)
+	await _shot("09_moon_base")
+	session.dispatch({"type": "SET_SPEED", "speed": 60})
+	await _wait(3.0)
+	session.dispatch({"type": "SET_SPEED", "speed": 1})
+	await _shot("10_moon_base_running")
+	_main.get("_civ").call("toggle")
+	await _wait(1.0)
+	await _shot("11_civilization")
+	_main.get("_civ").call("close")
+	_main.call("_open_pause")
+	await _wait(0.5)
+	await _shot("12_pause_menu")
+	_main.call("_save_from_menu")
+	_check(session.save_store.has_save(), "메뉴에서 저장")
+	_main.call("_close_pause")
+	view.call("_take_off")
+	await _until(func() -> bool: return session.state()["ship"]["mode"] == "ORBIT", 6.0)
+	await _wait(1.2)
+	_check(session.dispatch({"type": "TRAVEL", "body_id": "sol.mars"})["ok"], "화성으로 출발")
+	session.dispatch({"type": "SET_SPEED", "speed": 10})
+	await _wait(2.5)
+	await _shot("13_flight_to_mars")
+	await _until(func() -> bool: return session.state()["ship"]["mode"] == "ORBIT", 30.0)
+	session.dispatch({"type": "SET_SPEED", "speed": 1})
+	await _wait(0.8)
+	await _shot("14_mars_orbit")
+	_check(session.dispatch({"type": "LAND", "body_id": "sol.mars"})["ok"], "화성 착륙")
+	await _wait(3.2)
+	await _shot("15_mars_surface")
+	var moon: Dictionary = session.state()["colonies"]["sol.earth.moon"]
+	_check(int(moon["inventory"].get("metal", 0)) > 0 and moon["buildings"].size() >= 3, "떠나 있는 동안 달 기지가 생산")
+	var before: Dictionary = session.router.snapshot()
+	_main.call("_open_pause")
+	_main.call("_save_from_menu")
+	_main.call("_to_main_menu")
+	await _wait(0.8)
+	await _shot("16_menu_with_save")
+	_main.call("_continue_game")
+	await _wait(2.6)
+	var after: Dictionary = session.router.snapshot()
+	_check(after["tick"] == before["tick"] and after["ship"]["body_id"] == "sol.mars" and after["colonies"].size() == 2,
+			"이어하기로 같은 상태 복원")
+	await _shot("17_continued")
+	session.save_store.delete_all()
+
+
+func _run_perf() -> void:
+	var session: RefCounted = _main.session
+	_main.call("_new_game")
+	await _wait(2.0)
+	_measuring = true
+	var started := Time.get_ticks_msec()
+	var half := _perf_seconds * 0.5
+	session.dispatch({"type": "TRAVEL", "body_id": "sol.earth.moon"})
+	session.dispatch({"type": "SET_SPEED", "speed": 10})
+	await _until(func() -> bool: return session.state()["ship"]["mode"] == "ORBIT", 30.0)
+	session.dispatch({"type": "SET_SPEED", "speed": 1})
+	while (Time.get_ticks_msec() - started) / 1000.0 < half * 0.5:
+		await get_tree().process_frame
+	session.dispatch({"type": "LAND", "body_id": "sol.earth.moon"})
+	await _wait(3.0)
+	_main.view.call("_unload_all")
+	for _step: int in range(5):
+		var advice: Array = session.advisor.recommend(session.state(), "sol.earth.moon")
+		if advice.is_empty() or not advice[0]["affordable"]:
+			break
+		session.dispatch(advice[0]["command"])
+		await _wait(0.5)
+	session.dispatch({"type": "SET_SPEED", "speed": 10})
+	while (Time.get_ticks_msec() - started) / 1000.0 < _perf_seconds:
+		await get_tree().process_frame
+	_measuring = false
+	var sorted := Array(_frame_times)
+	sorted.sort()
+	var total := 0.0
+	for value: float in sorted:
+		total += value
+	var count := maxi(sorted.size(), 1)
+	var average_ms := total / count
+	var lines: Array = [
+		"측정 시간(초): %.1f" % (total / 1000.0),
+		"프레임 수: %d" % sorted.size(),
+		"평균 FPS: %.1f" % (1000.0 / maxf(average_ms, 0.001)),
+		"평균 프레임 시간(ms): %.2f" % average_ms,
+		"중앙값(ms): %.2f" % float(sorted[int(count * 0.5)]),
+		"99퍼센타일(ms): %.2f" % float(sorted[mini(int(count * 0.99), count - 1)]),
+		"최대(ms): %.2f" % float(sorted[count - 1]),
+		"정적 메모리(MB): %.1f" % (Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0),
+		"비디오 메모리(MB): %.1f" % (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
+		"텍스처 메모리(MB): %.1f" % (Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0),
+		"그리기 호출: %d" % int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"창 크기: %s" % str(get_window().size),
+		"수직 동기화 모드: %d" % DisplayServer.window_get_vsync_mode(),
+		"렌더러: %s / %s" % [RenderingServer.get_video_adapter_name(), ProjectSettings.get_setting("rendering/renderer/rendering_method")],
+		"게임 tick: %d" % int(session.state()["tick"]),
+	]
+	var file := FileAccess.open(_output.path_join("perf.txt"), FileAccess.WRITE)
+	if file != null:
+		file.store_string("\n".join(lines) + "\n")
+		file.close()
+	print("\n".join(lines))
+
+
+func _check(condition: bool, label: String) -> void:
+	if not condition:
+		_failures.append(label)
+		print("smoke FAIL: %s" % label)
+	else:
+		print("smoke ok: %s" % label)
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	image.save_png(_output.path_join("%s.png" % name))
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _until(condition: Callable, timeout: float) -> void:
+	var waited := 0.0
+	while not condition.call() and waited < timeout:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	if not condition.call():
+		_failures.append("시간 초과 대기")

@@ -40,7 +40,10 @@ static func _travel(t: RefCounted) -> void:
 
 	t.suite("navigation — 목적지 검사")
 	t.code(game.dispatch({"type": "TRAVEL", "body_id": Schema.MOON}), "INVALID_TARGET", "현재 위치로는 이동 불가")
-	t.code(game.dispatch({"type": "TRAVEL", "body_id": "sol.jupiter"}), "INVALID_TARGET", "목성은 지도 탐색만 가능")
+	var far: Dictionary = game.navigation.quote(game.state(), "sol.jupiter")
+	t.ok(far["ok"] and far["fuel"] == 30 and far["ticks"] == 90, "달→목성: 구역 2칸 차이로 연료 30, 90 tick")
+	t.eq(game.navigation.quote(game.state(), "sol.neptune")["fuel"], 60, "달→해왕성: 연료 60")
+	t.eq(game.navigation.quote(game.state(), "sol.venus")["fuel"], 20, "달→금성: 연료 20")
 	t.code(game.dispatch({"type": "TRAVEL", "body_id": "nearby.sirius"}), "INVALID_TARGET", "인근 항성으로는 이동 불가")
 	t.code(game.dispatch({"type": "TRAVEL", "body_id": "sol.nowhere"}), "INVALID_TARGET", "없는 천체 거부")
 	t.code(game.dispatch({"type": "TRAVEL"}), "INVALID_TARGET", "목적지 없는 명령 거부")
@@ -66,7 +69,7 @@ static func _landing(t: RefCounted) -> void:
 	t.code(game.dispatch({"type": "LAND", "body_id": Schema.MOON}), "NOT_ARRIVED", "지구 궤도에서 달 착륙 거부")
 	t.code(game.dispatch({"type": "LAND", "body_id": "sol.jupiter"}), "NOT_LANDABLE", "가스 행성 착륙 거부")
 	t.code(game.dispatch({"type": "LAND", "body_id": "sol"}), "NOT_LANDABLE", "태양 착륙 거부")
-	t.code(game.dispatch({"type": "LAND", "body_id": Schema.EARTH}), "NOT_LANDABLE", "MVP 에서 지구 착륙 불가")
+	t.code(game.dispatch({"type": "LAND", "body_id": Schema.EARTH}), "NOT_LANDABLE", "지구는 보급만 가능 (착륙 불가)")
 	t.code(game.dispatch({"type": "LAND", "body_id": "sol.unknown"}), "INVALID_TARGET", "없는 천체 착륙 거부")
 	t.code(game.dispatch({"type": "TAKEOFF"}), "INVALID_MODE", "궤도에서 이륙 거부")
 	var before: Dictionary = game.router.snapshot()
@@ -92,6 +95,17 @@ static func _landing(t: RefCounted) -> void:
 	t.eq(game.state()["colonies"].size(), 2, "천체마다 기지 하나")
 	t.ok(game.dispatch({"type": "TAKEOFF"})["ok"], "화성 이륙 성공")
 	t.ok(before["colonies"].is_empty(), "이전 스냅샷은 영향을 받지 않는다")
+	t.arrive(game, "sol.jupiter")
+	t.eq(game.state()["ship"]["body_id"], "sol.jupiter", "목성 궤도까지는 갈 수 있다")
+	t.code(game.dispatch({"type": "LAND", "body_id": "sol.jupiter"}), "NOT_LANDABLE", "목성 궤도에 있어도 가스 행성에는 착륙 불가")
+	t.eq(game.state()["ship"]["mode"], "ORBIT", "착륙 거부 후 궤도 그대로")
+	game = t.session()
+	t.arrive(game, "sol.venus")
+	t.ok(game.dispatch({"type": "LAND", "body_id": "sol.venus"})["ok"], "암석 행성 금성에 착륙")
+	t.eq(game.state()["colonies"]["sol.venus"]["deposits"].size(), 8, "금성에도 자원 노드 8곳")
+	game.dispatch({"type": "TAKEOFF"})
+	t.arrive(game, "sol.mercury")
+	t.ok(game.dispatch({"type": "LAND", "body_id": "sol.mercury"})["ok"], "암석 행성 수성에 착륙")
 
 
 static func _fuel(t: RefCounted) -> void:

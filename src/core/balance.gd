@@ -43,22 +43,25 @@ func epoch_jd() -> float:
 	return float(data.get("time", {}).get("epoch_jd", 2451545.0))
 
 
-## 두 천체 사이의 이동 규칙 {fuel, ticks}. 경로가 없으면 빈 사전.
+## 두 천체 사이의 이동 규칙 {fuel, ticks}. 갈 수 없으면 빈 사전.
+## 태양계를 안쪽부터 구역으로 나누고, 구역 차이만큼 연료와 시간이 든다(게임 규칙).
 func route(from_id: String, to_id: String) -> Dictionary:
-	for entry: Dictionary in data.get("routes", []):
-		if (entry["a"] == from_id and entry["b"] == to_id) or (entry["a"] == to_id and entry["b"] == from_id):
-			return {"fuel": int(entry["fuel"]), "ticks": int(entry["ticks"])}
-	return {}
+	var travel: Dictionary = data.get("travel", {})
+	var zones: Dictionary = travel.get("zones", {})
+	if from_id == to_id or not zones.has(from_id) or not zones.has(to_id):
+		return {}
+	var gap: int = absi(int(zones[from_id]) - int(zones[to_id]))
+	if gap == 0:
+		var near: Dictionary = travel.get("same_zone", {"fuel": 5, "ticks": 20})
+		return {"fuel": int(near["fuel"]), "ticks": int(near["ticks"])}
+	var base: Dictionary = travel.get("base", {"fuel": 10, "ticks": 30})
+	var step: Dictionary = travel.get("per_zone", {"fuel": 10, "ticks": 30})
+	return {"fuel": int(base["fuel"]) + int(step["fuel"]) * gap, "ticks": int(base["ticks"]) + int(step["ticks"]) * gap}
 
 
-## 이동 경로에 등장하는 천체 ID 목록.
+## 이동할 수 있는 천체 ID 목록.
 func route_bodies() -> Array:
-	var ids: Array = []
-	for entry: Dictionary in data.get("routes", []):
-		for key: String in ["a", "b"]:
-			if entry[key] not in ids:
-				ids.append(entry[key])
-	return ids
+	return data.get("travel", {}).get("zones", {}).keys()
 
 
 func emergency_body() -> String:
@@ -166,3 +169,17 @@ func mining_bonus(unlocked_ids: Array) -> int:
 
 func autonomy() -> Dictionary:
 	return data.get("autonomy", {})
+
+
+func native_count() -> int:
+	return int(data.get("natives", {}).get("count", 5))
+
+
+func friend_research() -> int:
+	return int(data.get("natives", {}).get("friend_research", 3))
+
+
+## 그 천체에 사는 상상 속 원주민의 이름.
+func native_name(body_id: String) -> String:
+	var natives: Dictionary = data.get("natives", {})
+	return str(natives.get("names", {}).get(body_id, natives.get("default_name", "꼬마 친구")))

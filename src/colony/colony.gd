@@ -62,6 +62,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _transfer(state, command)
 		"SET_AUTOPILOT":
 			return _set_autopilot(state, command)
+		"BEFRIEND":
+			return _befriend(state, command)
 	return _error(state, "UNKNOWN_COMMAND", "지원하지 않는 기지 명령입니다.")
 
 
@@ -319,6 +321,29 @@ func _set_autopilot(state: Dictionary, command: Dictionary) -> Dictionary:
 	next["colonies"][colony_id]["autopilot"] = enabled
 	var message := "%s 자율 운영을 %s." % [colony_name(colony_id), "켰습니다" if enabled else "껐습니다"]
 	Schema.add_log(next, "AUTOPILOT", message, next["colonies"][colony_id]["body_id"])
+	return Schema.result(true, "OK", message, next)
+
+
+## 그 천체의 원주민과 친구가 된다. 처음 사귈 때 한 번만 연구를 얻는다(게임 속 상상 설정).
+func _befriend(state: Dictionary, command: Dictionary) -> Dictionary:
+	var colony_id: Variant = command.get("colony_id")
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colony_id is String or not colonies.has(colony_id):
+		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+	var native_id: Variant = command.get("native_id")
+	if typeof(native_id) != TYPE_INT or native_id < 0 or native_id >= _balance.native_count():
+		return _error(state, "INVALID_TARGET", "그런 원주민은 없어요.")
+	if native_id in colonies[colony_id]["friends"]:
+		return _error(state, "INVALID_TARGET", "이미 친구예요.")
+	var next := state.duplicate(true)
+	var colony: Dictionary = next["colonies"][colony_id]
+	colony["friends"].append(native_id)
+	colony["friends"].sort()
+	var gained: int = _balance.friend_research()
+	next["research"] += gained
+	colony["research"] += gained
+	var message := "%s와(과) 친구가 되었어요! 행성 이야기를 들려줘서 연구 +%d" % [_balance.native_name(colony["body_id"]), gained]
+	Schema.add_log(next, "FRIEND", message, colony["body_id"])
 	return Schema.result(true, "OK", message, next)
 
 

@@ -146,7 +146,7 @@ PLANET_NAMES = [
     ("uranus", "천왕성", "Uranus"), ("neptune", "해왕성", "Neptune"),
 ]
 GAS_GIANTS = {"jupiter", "saturn", "uranus", "neptune"}
-LANDABLE = {"sol.earth.moon", "sol.mars"}
+LANDABLE = {"sol.mercury", "sol.venus", "sol.earth.moon", "sol.mars"}  # 게임 규칙: 암석 천체(지구 제외)
 
 # ── 달: JPL sats/phys_par (GM, 평균 반지름), sats/elem (평균 요소) ──
 MOON_GM_KM3_S2 = 4902.800

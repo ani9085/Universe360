@@ -1,6 +1,6 @@
 extends RefCounted
 ## 항법 모듈. 계약: apply(state, command) -> {ok, code, message, state}, step(state) -> state
-## 명령: TRAVEL, LAND, TAKEOFF, RESUPPLY, SET_TARGET
+## 명령: TRAVEL, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
 ## 입력 상태는 수정하지 않는다. 실패하면 원래 상태를 그대로 돌려준다.
 
 const Schema := preload("res://src/contracts/schema.gd")
@@ -30,7 +30,7 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	var route: Dictionary = _balance.route(ship["body_id"], target_id)
 	if route.is_empty():
 		return _quote(false, "INVALID_TARGET",
-				"%s(으)로는 갈 수 없습니다. 이번 버전에서 이동할 수 있는 곳은 지구·달·화성입니다." % target_name)
+				"%s까지는 너무 멀어서 아직 갈 수 없어요. 태양계의 행성과 달로 떠나 보세요." % target_name)
 	if ship["fuel"] < route["fuel"]:
 		if target_id == _balance.emergency_body():
 			return _quote(true, "OK", "연료가 부족해 비상 저속 귀환으로 이동합니다.",
@@ -52,6 +52,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _resupply(state)
 		"SET_TARGET":
 			return _set_target(state, command)
+		"SET_POSE":
+			return _set_pose(state, command)
 	return _error(state, "UNKNOWN_COMMAND", "지원하지 않는 항법 명령입니다.")
 
 
@@ -111,7 +113,7 @@ func _land(state: Dictionary, command: Dictionary) -> Dictionary:
 	var body: Dictionary = _catalog.get_body(target)
 	var name: String = _catalog.short_name(target)
 	if not body["landable"]:
-		var why := "이번 버전에서 착륙할 수 있는 곳은 달과 화성입니다."
+		var why := "지구는 고향 별이라 보급만 받을 수 있어요."
 		if body["kind"] == "star":
 			why = "항성에는 착륙할 수 없습니다."
 		elif body.get("subtype") == "gas":
@@ -173,6 +175,24 @@ func _set_target(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_MODE", "비행 중에는 목적지를 바꿀 수 없습니다.")
 	var next := state.duplicate(true)
 	next["ship"]["target_id"] = target
+	return Schema.result(true, "OK", "", next)
+
+
+## 우주선의 화면상 위치·방향을 기록한다(저장·복원용, 게임 규칙에는 영향 없음).
+func _set_pose(state: Dictionary, command: Dictionary) -> Dictionary:
+	var pose := {}
+	for key: String in ["position", "rotation"]:
+		var values: Variant = command.get(key)
+		if not values is Array or values.size() != 3:
+			return _error(state, "INVALID_TARGET", "위치 정보가 올바르지 않습니다.")
+		var numbers: Array = []
+		for value: Variant in values:
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
+				return _error(state, "INVALID_TARGET", "위치 정보가 올바르지 않습니다.")
+			numbers.append(float(value))
+		pose[key] = numbers
+	var next := state.duplicate(true)
+	next["ship"]["local_pose"] = pose
 	return Schema.result(true, "OK", "", next)
 
 

@@ -11,6 +11,8 @@ static func run(t: RefCounted) -> void:
 	_advisor(t)
 	_autopilot_rules(t)
 	_autonomous_growth(t)
+	_natives(t)
+	_missions(t)
 
 
 static func _advisor(t: RefCounted) -> void:
@@ -136,3 +138,56 @@ static func _grown_colony(t: RefCounted) -> RefCounted:
 	game.dispatch({"type": "TRAVEL", "body_id": MARS})
 	game.router.step_ticks(3000)
 	return game
+
+
+static func _natives(t: RefCounted) -> void:
+	t.suite("autonomy — 원주민 친구 (게임 속 상상 설정)")
+	var game: RefCounted = t.landed()
+	var colony: Dictionary = t.colony_of(game)
+	t.eq(colony["friends"], [], "처음에는 친구 없음")
+	var Terrain: GDScript = load("res://src/colony/terrain_generator.gd")
+	var spots: Array = Terrain.native_spots(MOON, colony["seed"], colony["generator_version"], 5, colony["deposits"])
+	t.eq(spots.size(), 5, "원주민 자리 5곳")
+	t.eq(Terrain.native_spots(MOON, colony["seed"], colony["generator_version"], 5, colony["deposits"]), spots, "원주민 자리는 seed 로 재현")
+	var command := {"type": "BEFRIEND", "colony_id": MOON, "native_id": 2}
+	t.ok(game.dispatch(command)["ok"], "원주민과 친구 되기")
+	t.eq(t.colony_of(game)["friends"], [2], "친구 목록 기록")
+	t.eq(game.state()["research"], 3, "처음 사귈 때 연구 +3")
+	var before: Dictionary = game.router.snapshot()
+	t.code(game.dispatch(command), "INVALID_TARGET", "같은 친구를 두 번 사귈 수 없음")
+	t.code(game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": 9}), "INVALID_TARGET", "없는 원주민")
+	t.code(game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": "a"}), "INVALID_TARGET", "잘못된 번호")
+	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
+	game.dispatch({"type": "TAKEOFF"})
+	t.code(game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": 0}), "INVALID_MODE", "궤도에서는 인사할 수 없음")
+	t.eq(game.balance.native_name(MOON), "달토끼", "달의 원주민 이름")
+
+
+static func _missions(t: RefCounted) -> void:
+	t.suite("autonomy — 단계별 임무 안내")
+	var game: RefCounted = t.session()
+	var missions: RefCounted = game.missions
+	t.eq(missions.current(game.state())["id"], "fly_moon", "첫 임무: 달로 날아가기")
+	t.eq(missions.progress(game.state())["done"], 0, "처음에는 달성 0")
+	t.arrive(game, MOON)
+	t.eq(missions.current(game.state())["id"], "land_moon", "도착하면 다음 임무: 착륙")
+	game.dispatch({"type": "LAND", "body_id": MOON})
+	t.eq(missions.current(game.state())["id"], "unload", "착륙하면 다음 임무: 짐 내리기")
+	game.dispatch({"type": "TRANSFER", "colony_id": MOON, "resource": "metal", "amount": 50, "direction": "ship_to_colony"})
+	game.dispatch({"type": "TRANSFER", "colony_id": MOON, "resource": "parts", "amount": 20, "direction": "ship_to_colony"})
+	t.eq(missions.current(game.state())["id"], "solar", "다음 임무: 발전기")
+	for expected: String in ["miner", "friend"]:
+		game.dispatch(game.advisor.recommend(game.state(), MOON)[0]["command"])
+		t.eq(missions.current(game.state())["id"], expected, "추천대로 지으면 다음 임무: %s" % expected)
+	game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": 0})
+	t.eq(missions.current(game.state())["id"], "refiner", "친구를 사귀면 다음 임무: 정제기")
+	var before: Dictionary = game.router.snapshot()
+	var listed: Array = missions.list(game.state())
+	t.eq(game.router.snapshot(), before, "임무 계산은 상태를 바꾸지 않는다")
+	t.eq(missions.progress(game.state())["total"], listed.size(), "전체 임무 수 일치")
+	t.eq(missions.progress(game.state())["done"], 6, "임무 6개 달성")
+	var titled := true
+	for mission: Dictionary in listed:
+		if str(mission["title"]).is_empty() or str(mission["hint"]).is_empty():
+			titled = false
+	t.ok(titled, "모든 임무에 제목과 도움말이 있다")

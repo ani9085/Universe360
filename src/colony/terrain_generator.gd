@@ -25,6 +25,16 @@ const PROFILES := {
 		"stretch": 2.2,
 	},
 }
+const EXTRA_PROFILES := {
+	"sol.mercury": {
+		"label": "수성 크레이터 평원", "amplitude_cm": 380.0, "wavelength_m": 130.0, "octaves": 4,
+		"craters": 22, "crater_min_m": 12.0, "crater_max_m": 54.0, "crater_depth": 0.17, "stretch": 1.0,
+	},
+	"sol.venus": {
+		"label": "금성 화산 평원", "amplitude_cm": 520.0, "wavelength_m": 240.0, "octaves": 3,
+		"craters": 3, "crater_min_m": 20.0, "crater_max_m": 40.0, "crater_depth": 0.08, "stretch": 1.4,
+	},
+}
 const DEFAULT_PROFILE := {
 	"label": "미탐사 지형", "amplitude_cm": 400.0, "wavelength_m": 160.0, "octaves": 4,
 	"craters": 8, "crater_min_m": 14.0, "crater_max_m": 50.0, "crater_depth": 0.12, "stretch": 1.0,
@@ -54,7 +64,38 @@ static func colony_seed(world_seed: int, body_id: String) -> int:
 
 
 static func profile(body_id: String) -> Dictionary:
-	return PROFILES.get(body_id, DEFAULT_PROFILE)
+	if PROFILES.has(body_id):
+		return PROFILES[body_id]
+	return EXTRA_PROFILES.get(body_id, DEFAULT_PROFILE)
+
+
+## 원주민이 사는 자리(격자 칸). 건설 가능한 칸 중 착륙장과 자원 노드를 피해 고른다. 화면 표현 전용.
+static func native_spots(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Array:
+	var mask := buildable_mask(body_id, seed, version)
+	var taken := {}
+	for deposit: Dictionary in deposits:
+		taken[int(deposit["grid_y"]) * GRID + int(deposit["grid_x"])] = true
+	var spots: Array = []
+	var center := (PAD_MIN + PAD_MAX) / 2.0
+	var attempt := 0
+	while spots.size() < count and attempt < 20000:
+		attempt += 1
+		var cell := hash32(seed ^ 0x5EED1E ^ ((attempt * 0x9E3779B1) & MASK32)) % (GRID * GRID)
+		var grid_x := cell % GRID
+		var grid_y := int(cell / GRID)
+		var distance := maxf(absf(grid_x - center), absf(grid_y - center))
+		if mask[cell] != 1 or taken.has(cell) or is_pad(grid_x, grid_y) or distance < 3.5 or distance > 11.5:
+			continue
+		var crowded := false
+		for other: Vector2i in spots:
+			if maxi(absi(other.x - grid_x), absi(other.y - grid_y)) < 4:
+				crowded = true
+				break
+		if crowded:
+			continue
+		taken[cell] = true
+		spots.append(Vector2i(grid_x, grid_y))
+	return spots
 
 
 static func is_pad(grid_x: int, grid_y: int) -> bool:

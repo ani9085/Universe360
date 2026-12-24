@@ -16,6 +16,7 @@ const Navigation := preload("res://src/navigation/navigation.gd")
 const Colony := preload("res://src/colony/colony.gd")
 const Advisor := preload("res://src/autonomy/advisor.gd")
 const Governor := preload("res://src/autonomy/governor.gd")
+const Missions := preload("res://src/autonomy/missions.gd")
 
 const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF"]
 
@@ -26,6 +27,7 @@ var navigation: RefCounted
 var colony: RefCounted
 var advisor: RefCounted
 var governor: RefCounted
+var missions: RefCounted
 var game: RefCounted
 var router: RefCounted
 var save_store: RefCounted
@@ -41,6 +43,7 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	colony = Colony.new(balance, catalog)
 	advisor = Advisor.new(balance, colony)
 	governor = Governor.new(balance, colony, advisor)
+	missions = Missions.new(balance)
 	game = GameState.new(360, balance.start())
 	router = CommandRouter.new(game, navigation, colony, governor)
 	router.state_changed.connect(_on_state_changed)

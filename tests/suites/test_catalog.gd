@@ -54,7 +54,7 @@ static func _contents(t: RefCounted, catalog: RefCounted) -> void:
 		if body["landable"]:
 			landable.append(id)
 	landable.sort()
-	t.eq(landable, ["sol.earth.moon", "sol.mars"], "착륙 가능 천체는 달과 화성뿐")
+	t.eq(landable, ["sol.earth.moon", "sol.mars", "sol.mercury", "sol.venus"], "착륙 가능 천체는 지구를 뺀 암석 천체 (달·화성·수성·금성)")
 	var copy: Dictionary = catalog.get_body("sol.earth")
 	copy["radius_km"] = 1.0
 	t.ok(float(catalog.get_body("sol.earth")["radius_km"]) > 6000.0, "get_body 는 사본을 돌려준다")
