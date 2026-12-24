@@ -5,7 +5,7 @@ const Settings := preload("res://src/ui/settings.gd")
 
 const OPTIONS: Array = [
 	["fullscreen", "전체 화면으로 보기"], ["sound", "소리 켜기"], ["music", "음악 켜기"],
-	["calm", "움직임 줄이기"], ["easy", "놀이를 느긋하게 하기"], ["show_help", "조작법 보여 주기"],
+	["calm", "움직임 줄이기"], ["light", "느린 컴퓨터에 맞춰 가볍게 그리기"], ["easy", "놀이를 느긋하게 하기"], ["show_help", "조작법 보여 주기"],
 ]
 const KEYS: Array = [
 	[["W", "A", "S", "D"], "걷기"], [["Space"], "뛰기"], [["F"], "말 걸기, 줍기"], [["Q", "E"], "둘러보기"],

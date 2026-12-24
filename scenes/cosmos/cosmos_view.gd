@@ -97,7 +97,7 @@ func setup(session: RefCounted, ui: Control, main: Node) -> void:
 
 func _exit_tree() -> void:
 	if get_viewport() != null:
-		get_viewport().scaling_3d_scale = 1.0
+		get_viewport().scaling_3d_scale = Settings.sharpness()
 
 
 func _build_stage() -> void:
@@ -633,7 +633,7 @@ func _draw_route() -> void:
 func _keep_pace(delta: float) -> void:
 	var viewport := get_viewport()
 	if _is_deep or system == null or system.kind != "blackhole":
-		viewport.scaling_3d_scale = 1.0
+		viewport.scaling_3d_scale = Settings.sharpness()
 		_quality_wait = 0.0
 		return
 	_quality_wait += delta
@@ -864,7 +864,7 @@ func _end_flight() -> void:
 	labels.visible = true
 	ruler.visible = true
 	blink()
-	get_viewport().scaling_3d_scale = 1.0
+	get_viewport().scaling_3d_scale = Settings.sharpness()
 	if int(_session.state()["speed"]) != 1:
 		_session.dispatch.call_deferred({"type": "SET_SPEED", "speed": 1})
 

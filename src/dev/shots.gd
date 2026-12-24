@@ -1,6 +1,6 @@
 extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
-## 이름: title, pick, settings, w=<세계>[@초][/walk=<m>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
+## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
 const Schema := preload("res://src/contracts/schema.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
@@ -98,6 +98,10 @@ func _go(name_: String) -> void:
 		"settings":
 			_main.open_pause()
 			await wait(0.6)
+		"light":
+			# 여기부터는 가볍게 그리기로 찍는다. light=0 이면 되돌린다.
+			preload("res://src/ui/settings.gd").preview_light(value != "0")
+			await wait(0.3)
 		"w":
 			_stage(value, true)
 			await wait(seconds)

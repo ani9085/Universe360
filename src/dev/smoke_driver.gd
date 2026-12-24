@@ -2,12 +2,13 @@ extends Node
 ## 진짜 창에서 처음부터 끝까지 눌러 보는 자동 검사.
 ##   godot --path . -- --smoke=<폴더>          첫 화면 → 배달 → 지도 → 비행 → 기지 → 블랙홀 → 열네 세계. 화면을 남기고 끝난다.
 ##   godot --path . -- --smoke=<폴더> --only=far,tour   배달을 시작한 뒤 고른 단계만 해 본다(고치는 동안 쓴다).
-##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔).
+##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔). --light 를 붙이면 가볍게 그리기로 잰다.
 ## 글쇠와 마우스 사건을 창에 직접 넣어 플레이어가 누르는 길을 그대로 지난다.
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
 
 const Schema := preload("res://src/contracts/schema.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Settings := preload("res://src/ui/settings.gd")
 
 var _main: Node
 var _mode := "smoke"
@@ -817,17 +818,37 @@ func _run_perf() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var size := get_viewport().get_visible_rect().size
-	_note("화면 %d×%d, 그래픽 카드 %s, 수직 동기 끔" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y, RenderingServer.get_video_adapter_name()])
+	var light := "--light" in OS.get_cmdline_user_args()
+	Settings.preview_light(light)
+	_note("화면 %d×%d, 그래픽 카드 %s, 수직 동기 끔, %s" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y,
+			RenderingServer.get_video_adapter_name(), "가볍게 그리기" if light else "보통 그리기"])
 	_session().save_store.delete_all()
 	_main.start_new("haru")
 	await _wait(4.0)
-	var each := maxf(_seconds / 9.0, 2.0)
+	var each := maxf(_seconds / 13.0, 2.0)
 	for place: String in ["sol.earth", "sol.mars", "sol.jupiter.europa", "trappist1.e", "andromeda.library"]:
 		_move(place, true)
 		await _wait(3.4)
 		_send_key(KEY_W, true)
 		await _measure("걷기: " + _session().worlds.title(place), each)
 		_send_key(KEY_W, false)
+	_move("sol.mars", true)
+	var state: Dictionary = _session().state()
+	state["research"] = 220
+	state["colonies"]["sol.mars"]["inventory"] = {"metal": 70, "parts": 30}
+	state["colonies"]["sol.mars"]["autopilot"] = true
+	_session().router.restore(state)
+	_session().router.step_ticks(600)
+	await _wait(3.4)
+	_main.view.walker.reach = 170.0
+	await _wait(1.0)
+	await _measure("커다란 기지(시설 %d채)" % _session().state()["colonies"]["sol.mars"]["buildings"].size(), each)
+	_move("kepler16.moon", true)
+	await _wait(3.4)
+	_main.view.play_game(0, 0)
+	await _wait(2.5)
+	await _measure("놀이: 그림자 맞추기", each)
+	_main.close_sheet()
 	_move("sol.earth", false)
 	await _wait(2.0)
 	for stop: int in [1, 4, 6]:

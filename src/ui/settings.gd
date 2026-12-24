@@ -3,8 +3,9 @@ extends RefCounted
 
 const Sfx := preload("res://src/ui/sfx.gd")
 const PATH := "user://settings.cfg"
-## calm: 움직임 줄이기, easy: 놀이를 느긋하게, music: 배경음악
-const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": true, "music": true, "calm": false, "easy": false}
+## calm: 움직임 줄이기, easy: 놀이를 느긋하게, music: 배경음악, light: 느린 컴퓨터에서 3D 그림을 가볍게
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": true, "music": true, "calm": false, "easy": false, "light": false}
+const LIGHT_SCALE := 0.7          ## 가볍게 그릴 때 3D 화면의 가로세로 배율. 글자는 늘 또렷하게 그린다
 
 static var _values: Dictionary = {}
 static var _loaded := false
@@ -36,6 +37,32 @@ static func apply() -> void:
 		DisplayServer.window_set_mode(wanted)
 	DisplayServer.window_set_vsync_mode(
 			DisplayServer.VSYNC_ENABLED if _values["vsync"] else DisplayServer.VSYNC_DISABLED)
+	_apply_light(_values["light"])
+
+
+## 저장하지 않고 이번만 바꿔 본다(빠르기를 잴 때).
+static func preview_light(on: bool) -> void:
+	_ensure()
+	_values["light"] = on
+	_apply_light(on)
+
+
+## 3D 화면의 배율. 화면마다 배율을 만질 때는 이 값에서 시작한다.
+static func sharpness() -> float:
+	return LIGHT_SCALE if value("light") else 1.0
+
+
+static func _apply_light(light: bool) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	tree.root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if light else Viewport.SCALING_3D_MODE_BILINEAR
+	tree.root.scaling_3d_scale = sharpness()
+	tree.root.msaa_3d = Viewport.MSAA_2X if light else Viewport.MSAA_4X
+	tree.root.mesh_lod_threshold = 1.6 if light else 1.0
+	RenderingServer.directional_shadow_atlas_set_size(2048 if light else 4096, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if light else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 
 
 static func _ensure() -> void:
@@ -49,3 +76,6 @@ static func _ensure() -> void:
 			var stored: Variant = config.get_value("options", name, DEFAULTS[name])
 			if typeof(stored) == typeof(DEFAULTS[name]):
 				_values[name] = stored
+	# 아직 고른 적이 없으면, 내장 그래픽을 쓰는 컴퓨터에서는 가볍게 그리는 쪽으로 시작한다.
+	if not config.has_section_key("options", "light") and DisplayServer.get_name() != "headless":
+		_values["light"] = RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU

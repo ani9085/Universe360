@@ -22,6 +22,8 @@ const SAVE_PATH := "user://save_v3.json"
 const DEV_SAVE_PATH := "user://dev_check/save_v3.json"
 const TOAST_LOG_KINDS := {"UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm"}
 const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이만큼 띄엄띄엄 알린다.
+const SLOW_FPS := 26.0                ## 이보다 느린 화면이
+const SLOW_SECONDS := 8.0             ## 이만큼 이어지면 가볍게 그리는 길을 알려 준다.
 const COMMAND_SOUNDS := {"TRAVEL": "launch", "LAND": "arrive", "BUILD": "build", "GREET": "friend", "GIFT": "friend",
 		"COLLECT": "found", "DELIVER": "stamp", "SLINGSHOT": "good", "SET_AUTOPILOT": "good", "WRITE_CAPSULE": "stamp", "GAZE": "friend"}
 const ACTIONS := {
@@ -60,6 +62,8 @@ var _last_log_seq := 0
 var _away_told := -AWAY_NEWS_TICKS   ## 떠나 있는 기지의 소식을 마지막으로 띄운 때(tick)
 var _capsule_told := -1           ## 도착을 알린 시간 우체통 편지(보낸 때)
 var _loading := false
+var _slow_for := 0.0              ## 느린 화면이 이어진 시간(초)
+var _slow_told := false
 var _blinking := false
 var _in_game := false
 
@@ -110,6 +114,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_watch_pace(delta)
 	if _in_game and not time_held():
 		session.advance(delta)
 	if not _late_toasts.is_empty() and not _hush() and _toasts.get_child_count() < Toasts.LIMIT:
@@ -198,6 +203,17 @@ func toast(message: String, kind: String = "info") -> void:
 		_late_toasts.append([message, kind])
 		return
 	_toasts.show_message(message, kind)
+
+
+## 화면이 오래 뚝뚝 끊기면 가볍게 그리는 길이 있다고 한 번만 알려 준다.
+func _watch_pace(delta: float) -> void:
+	if _slow_told or not _in_game or Settings.value("light") or not get_window().has_focus():
+		_slow_for = 0.0
+		return
+	_slow_for = _slow_for + delta if Engine.get_frames_per_second() < SLOW_FPS else 0.0
+	if _slow_for > SLOW_SECONDS:
+		_slow_told = true
+		toast("화면이 뚝뚝 끊기면 메뉴에서 '느린 컴퓨터에 맞춰 가볍게 그리기'를 켜 보세요.")
 
 
 ## 놀이하는 동안이나 도착한 곳의 이름이 떠 있는 동안에는 쪽지를 미룬다.

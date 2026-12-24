@@ -15,6 +15,7 @@ static func run(t: RefCounted) -> void:
 	_travel(t)
 	_cosmos(t)
 	_skies(t)
+	_options(t)
 	_voice(t)
 
 
@@ -174,6 +175,21 @@ static func _skies(t: RefCounted) -> void:
 
 
 ## 화면에 나오는 글은 모두 해요체이고, 조사는 '을(를)'처럼 비워 두지 않는다.
+static func _options(t: RefCounted) -> void:
+	t.suite("content — 설정")
+	const Settings := preload("res://src/ui/settings.gd")
+	const Menu := preload("res://scenes/ui/pause_sheet.gd")
+	var shown: Array = Menu.OPTIONS.map(func(option: Array) -> String: return option[0])
+	t.eq(shown.filter(func(key: String) -> bool: return not Settings.DEFAULTS.has(key)), [], "메뉴의 설정은 모두 기본값이 있다")
+	t.eq(shown.size(), Menu.OPTIONS.reduce(func(seen: Dictionary, option: Array) -> Dictionary: seen[option[1]] = true; return seen, {}).size(), "설정 이름이 겹치지 않는다")
+	var before: bool = Settings.value("light")
+	Settings.preview_light(true)
+	t.near(Settings.sharpness(), Settings.LIGHT_SCALE, 0.0001, "가볍게 그리면 3D 배율이 낮아진다")
+	Settings.preview_light(false)
+	t.near(Settings.sharpness(), 1.0, 0.0001, "보통으로 되돌리면 3D 배율이 1이다")
+	Settings.preview_light(before)
+
+
 static func _voice(t: RefCounted) -> void:
 	t.suite("content — 글투")
 	var stiff := RegEx.create_from_string("\\\"[^\\\"]*(습니다|입니다|을\\(를\\)|이\\(가\\)|은\\(는\\)|해금)[^\\\"]*\\\"")

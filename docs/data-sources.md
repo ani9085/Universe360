@@ -118,6 +118,20 @@
 | 오리온 대성운과 백조자리 X-1의 자리 | [Orion Nebula](https://en.wikipedia.org/wiki/Orion_Nebula), [Cygnus X-1](https://en.wikipedia.org/wiki/Cygnus_X-1) |
 | 은하 원반에서 멀어질수록 별이 드물어짐(얇은 원반의 두께 척도 300 pc) | [Jurić+ 2008](https://arxiv.org/abs/astro-ph/0510520) |
 | 프록시마 b의 자전은 아직 모름(늘 같은 쪽이거나 3:2) | [arXiv 1608.06813](https://arxiv.org/abs/1608.06813) |
+| 태양이 태양계 무게의 99.8% | [ESO/NASA](https://supernova.eso.org/exhibition/images/0301B_nasa_sun), [Space.com](https://space.com/42649-solar-mass.html) |
+| 가니메데가 수성보다 큼 | [NASA Ganymede](https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/) |
+| 칼리스토의 오래된 구덩이투성이 얼굴 | [Sky at Night](https://www.skyatnightmagazine.com/solar-system/callisto) |
+| 데이모스의 크기(15 × 12 × 11 km)와 두꺼운 먼지 | [NASA Deimos](https://science.nasa.gov/mars/moons/deimos/) |
+| 레아가 토성에서 두 번째로 큰 달 | [NASA Rhea](https://science.nasa.gov/saturn/moons/rhea/) |
+| 티타니아와 오베론의 이름, 미란다의 절벽 | [NASA Uranus Moons](https://science.nasa.gov/uranus/moons/facts), [NASA APOD](https://science.nasa.gov/image-article/apod-2016-november-27-verona-rupes-tallest-known-cliff-in-the-solar-system/) |
+| 트리톤이 거꾸로 돌고, 붙들려 온 천체로 짐작됨 | [NASA Triton](https://science.nasa.gov/neptune/moons/triton) |
+| TRAPPIST-1이 목성보다 조금 큼 | [TRAPPIST-1](https://en.wikipedia.org/wiki/TRAPPIST-1) |
+| 같은 무게의 블랙홀로 바꿔도 지구는 그대로 돎 | [NASA](https://www.nasa.gov/learning-resources/what-is-a-black-hole/), [NASA Imagine](https://imagine.gsfc.nasa.gov/educators/blackholes/imagine/page26.html) |
+| 금성이 거꾸로 도는 까닭은 아직 연구 중 | [Scientific American](https://www.scientificamerican.com/article/why-venus-spins-the-wrong/), [FAPESP 2026](https://agencia.fapesp.br/59093) |
+| 화성까지 가는 데 일곱 달쯤 | [Space.com](https://www.space.com/24701-how-long-does-it-take-to-get-to-mars.html) |
+| 탐사선으로 가장 가까운 별까지 7만 년 넘게 | [Sky at Night](https://www.skyatnightmagazine.com/space-missions/how-long-voyager-1-one-lightyear-away) |
+| 몸속의 철과 칼슘이 별에서 만들어짐 | [NASA Goddard](https://imagine.gsfc.nasa.gov/educators/calcium/got_calcium_litho.html) |
+| 외계행성 포베토르와 폴터가이스트의 이름 | [국제천문연맹](https://iauarchive.eso.org/public/themes/naming_exoplanets/) |
 | 작은 물방울이 더 높은 소리를 냄 | [Minnaert resonance](https://en.wikipedia.org/wiki/Minnaert_resonance) |
 | 흙벽돌이 방사선을 조금 막음 | [Planetary and Space Science 2022](https://ui.adsabs.harvard.edu/abs/2022P&SS..21805517L/abstract) |
 
