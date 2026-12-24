@@ -42,6 +42,22 @@
       "epoch": null,
       "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다. 질량은 GM(4902.800 km^3/s^2)을 G(6.67430e-11)로 나눈 파생값입니다."
     },
+    "jpl_planet_gravity": {
+      "title": "JPL SSD — Planetary Physical Parameters (적도 중력, 표의 [*] 유도값)",
+      "source_url": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+      "retrieved_at": "2026-12-24T00:53Z",
+      "data_status": "modelled",
+      "epoch": null,
+      "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다. 표에서 다른 값으로부터 유도했다고 표시된([*]) 적도 중력입니다."
+    },
+    "jpl_sat_gravity_derived": {
+      "title": "JPL SSD 위성 GM ÷ 평균 반지름² (파생값)",
+      "source_url": "https://ssd.jpl.nasa.gov/sats/phys_par/",
+      "retrieved_at": "2026-12-24T00:53Z",
+      "data_status": "modelled",
+      "epoch": null,
+      "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다. 표면 중력은 GM(4902.800 km^3/s^2)을 평균 반지름(1737.4 km)의 제곱으로 나눈 파생값입니다."
+    },
     "jpl_sat_elem": {
       "title": "JPL SSD — Planetary Satellite Mean Elements",
       "source_url": "https://ssd.jpl.nasa.gov/sats/elem/",
@@ -121,6 +137,7 @@
       "mass_kg": 3.30103e+23,
       "rotation_period_days": 58.6462,
       "orbital_period_days": 87.969257,
+      "surface_gravity_ms2": 3.7,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -156,6 +173,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",
@@ -179,6 +197,7 @@
       "mass_kg": 4.86731e+24,
       "rotation_period_days": -243.018,
       "orbital_period_days": 224.7008,
+      "surface_gravity_ms2": 8.87,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -214,6 +233,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",
@@ -237,6 +257,7 @@
       "mass_kg": 5.97217e+24,
       "rotation_period_days": 0.99726968,
       "orbital_period_days": 365.25636,
+      "surface_gravity_ms2": 9.8,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -274,6 +295,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",
@@ -294,6 +316,7 @@
       "landable": true,
       "mass_kg": 7.3458e+22,
       "orbital_period_days": 27.322,
+      "surface_gravity_ms2": 1.624,
       "elements": {
         "frame": "ecliptic",
         "epoch_jd": 2451545.0,
@@ -312,6 +335,7 @@
       "provenance": {
         "radius_km": "jpl_sat_phys",
         "mass_kg": "jpl_sat_mass_derived",
+        "surface_gravity_ms2": "jpl_sat_gravity_derived",
         "orbit_radius_km": "jpl_sat_elem",
         "orbital_period_days": "jpl_sat_elem",
         "elements": "jpl_sat_elem",
@@ -336,6 +360,7 @@
       "mass_kg": 6.41691e+23,
       "rotation_period_days": 1.02595676,
       "orbital_period_days": 686.97959,
+      "surface_gravity_ms2": 3.71,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -371,6 +396,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",
@@ -394,6 +420,7 @@
       "mass_kg": 1.898125e+27,
       "rotation_period_days": 0.41354,
       "orbital_period_days": 4332.8201,
+      "surface_gravity_ms2": 24.79,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -429,6 +456,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",
@@ -452,6 +480,7 @@
       "mass_kg": 5.68317e+26,
       "rotation_period_days": 0.44401,
       "orbital_period_days": 10755.699,
+      "surface_gravity_ms2": 10.44,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -487,6 +516,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",
@@ -510,6 +540,7 @@
       "mass_kg": 8.68099e+25,
       "rotation_period_days": -0.71833,
       "orbital_period_days": 30687.153,
+      "surface_gravity_ms2": 8.87,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -545,6 +576,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",
@@ -568,6 +600,7 @@
       "mass_kg": 1.024092e+26,
       "rotation_period_days": 0.67125,
       "orbital_period_days": 60190.03,
+      "surface_gravity_ms2": 11.15,
       "elements": {
         "model": "jpl_approx_pos_table1",
         "epoch_jd": 2451545.0,
@@ -603,6 +636,7 @@
         "mass_kg": "jpl_planet_phys",
         "rotation_period_days": "jpl_planet_phys",
         "orbital_period_days": "jpl_planet_phys",
+        "surface_gravity_ms2": "jpl_planet_gravity",
         "orbit_radius_km": "jpl_approx_pos",
         "elements": "jpl_approx_pos",
         "position": "jpl_approx_pos",

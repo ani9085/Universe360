@@ -69,6 +69,27 @@ static func profile(body_id: String) -> Dictionary:
 	return EXTRA_PROFILES.get(body_id, DEFAULT_PROFILE)
 
 
+## 행성 곳곳에 숨은 보물의 자리(착륙장 기준 평면 좌표, 미터). 착륙장에서 near_m 이상, far_m 이하.
+## 화면에서는 이 좌표를 둥근 행성에 입히므로 행성 뒷면까지 흩어진다.
+static func treasure_spots(body_id: String, seed: int, version: int, count: int, near_m: int, far_m: int) -> Array:
+	var spots: Array = []
+	var attempt := 0
+	while spots.size() < count and attempt < 4000:
+		attempt += 1
+		var base := hash32(seed ^ 0x7EA5 ^ hash_string(body_id) ^ ((attempt * 0x9E3779B1) & MASK32) ^ (version * 977))
+		var reach := near_m + int(hash32(base ^ 0x51) % maxi(far_m - near_m, 1))
+		var turn := int(hash32(base ^ 0xA7) % 3600)
+		# 각도를 0.1도 단위 정수로 두고 화면에서 삼각함수로 푼다(게임 규칙에는 쓰이지 않는다).
+		var crowded := false
+		for other: Vector2i in spots:
+			if absi(other.x - reach) < 40 and mini(absi(other.y - turn), 3600 - absi(other.y - turn)) < 300:
+				crowded = true
+				break
+		if not crowded:
+			spots.append(Vector2i(reach, turn))
+	return spots
+
+
 ## 원주민이 사는 자리(격자 칸). 건설 가능한 칸 중 착륙장과 자원 노드를 피해 고른다. 화면 표현 전용.
 static func native_spots(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Array:
 	var mask := buildable_mask(body_id, seed, version)

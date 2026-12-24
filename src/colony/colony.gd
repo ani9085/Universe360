@@ -35,7 +35,7 @@ const REASON_TEXT := {
 	"RESERVE": "건설용 자재 비축 중",
 	"STOCKED": "재고 충분 — 대기",
 }
-const STAGES: Array = ["미개척", "전초기지", "채굴기지", "산업기지", "자립기지", "자율기지"]
+const STAGES: Array = ["첫 발자국", "작은 캠프", "채굴 캠프", "탐험 기지", "자립 기지", "스스로 자라는 기지"]
 
 var _balance: RefCounted
 var _catalog: RefCounted
@@ -50,7 +50,7 @@ func create(body_id: String, world_seed: int) -> Dictionary:
 	var seed: int = Terrain.colony_seed(world_seed, body_id)
 	var colony: Dictionary = Schema.new_colony(body_id, seed, Terrain.GENERATOR_VERSION, _balance.base_capacity())
 	colony["deposits"] = Terrain.generate_deposits(body_id, seed, Terrain.GENERATOR_VERSION,
-			_balance.deposit_counts(), _balance.deposit_amount())
+			_balance.planet(body_id).get("deposit_counts", _balance.deposit_counts()), _balance.deposit_amount())
 	return colony
 
 
@@ -64,6 +64,12 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _set_autopilot(state, command)
 		"BEFRIEND":
 			return _befriend(state, command)
+		"GIFT":
+			return _gift(state, command)
+		"COLLECT":
+			return _collect(state, command)
+		"EXCHANGE":
+			return _exchange(state, command)
 	return _error(state, "UNKNOWN_COMMAND", "지원하지 않는 기지 명령입니다.")
 
 
@@ -128,6 +134,7 @@ func evaluate(state: Dictionary, colony_id: String) -> Dictionary:
 		"power_supply": report["power_supply"], "power_used": report["power_used"], "power_demand": demand,
 		"statuses": report["statuses"], "stopped": stopped, "rates": rates,
 		"research_rate": report["research"], "counts": counts, "running": running,
+		"solar_percent": _balance.solar_percent(colony["body_id"]), "helped": colony.get("helped", false),
 		"stage": stage, "stage_name": STAGES[stage],
 	}
 
@@ -280,8 +287,8 @@ func _transfer(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _error(state, "INVALID_TARGET", "연료는 기지에서 우주선으로만 옮길 수 있습니다.")
 		if Schema.amount(inventory, "fuel") < amount:
 			return _error(state, "INSUFFICIENT_RESOURCE", "기지에 연료가 %d밖에 없습니다." % Schema.amount(inventory, "fuel"))
-		if ship["fuel"] + amount > _balance.fuel_capacity():
-			return _error(state, "CAPACITY_EXCEEDED", "연료 탱크가 넘칩니다. 남은 공간 %d." % (_balance.fuel_capacity() - ship["fuel"]))
+		if ship["fuel"] + amount > _balance.fuel_capacity_for(state):
+			return _error(state, "CAPACITY_EXCEEDED", "연료 탱크가 넘칩니다. 남은 공간 %d." % (_balance.fuel_capacity_for(state) - ship["fuel"]))
 		inventory["fuel"] = Schema.amount(inventory, "fuel") - amount
 		ship["fuel"] += amount
 		return Schema.result(true, "OK", "연료 %d을(를) 우주선에 채웠습니다." % amount, next)
@@ -347,6 +354,122 @@ func _befriend(state: Dictionary, command: Dictionary) -> Dictionary:
 	return Schema.result(true, "OK", message, next)
 
 
+## 원주민의 소원을 들어준다. 선물은 우주선 화물에서 먼저, 모자라면 기지 재고에서 낸다.
+## 원주민은 답례를 주고(우주선 화물로), 그 뒤로 채굴을 도와준다. 한 행성에 한 번.
+func _gift(state: Dictionary, command: Dictionary) -> Dictionary:
+	var colony_id: Variant = command.get("colony_id")
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colony_id is String or not colonies.has(colony_id):
+		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+	var body_id: String = colonies[colony_id]["body_id"]
+	var native: String = _balance.native_name(body_id)
+	var wish: Dictionary = _balance.wish(body_id)
+	if wish.is_empty():
+		return _error(state, "INVALID_TARGET", "이 행성의 친구들은 지금 바라는 것이 없어요.")
+	if colonies[colony_id].get("helped", false):
+		return _error(state, "INVALID_TARGET", "%s의 소원은 이미 들어줬어요." % native)
+	if colonies[colony_id]["friends"].is_empty():
+		return _error(state, "LOCKED", "먼저 %s와(과) 친구가 되어야 소원을 알 수 있어요." % native)
+	var resource: String = wish["resource"]
+	var amount: int = int(wish["amount"])
+	var name: String = Schema.resource_name(resource)
+	var next := state.duplicate(true)
+	var colony: Dictionary = next["colonies"][colony_id]
+	var cargo: Dictionary = next["ship"]["cargo"]
+	var inventory: Dictionary = colony["inventory"]
+	var have: int = Schema.amount(cargo, resource) + Schema.amount(inventory, resource)
+	if have < amount:
+		return _error(state, "INSUFFICIENT_RESOURCE", "%s이(가) %d 필요한데 %d밖에 없어요. 다른 행성에서 구해 올 수 있어요." % [name, amount, have])
+	var from_cargo: int = mini(Schema.amount(cargo, resource), amount)
+	cargo[resource] = Schema.amount(cargo, resource) - from_cargo
+	inventory[resource] = Schema.amount(inventory, resource) - (amount - from_cargo)
+	colony["helped"] = true
+	var gained: int = _balance.wish_research()
+	next["research"] += gained
+	colony["research"] += gained
+	var message := "%s의 소원을 들어줬어요! %s" % [native, str(wish.get("thanks", ""))]
+	var answer: Dictionary = _balance.planet(body_id).get("answer", {})
+	if not answer.is_empty():
+		var room: int = _balance.cargo_capacity() - Schema.total(cargo)
+		var given: int = mini(int(answer["amount"]), room)
+		if given > 0:
+			cargo[answer["resource"]] = Schema.amount(cargo, answer["resource"]) + given
+			message += " (%s +%d)" % [Schema.resource_name(answer["resource"]), given]
+	message += " 이제 %s가 채굴을 도와주고, 길동무가 되어 함께 여행해요." % native
+	Schema.add_log(next, "WISH", message, body_id)
+	return Schema.result(true, "OK", message, next)
+
+
+## 문화교류 미니게임의 결과를 받는다. stars(0~3)만큼 연료가 차고, 최고 기록이 오르면 연료 탱크가 커진다.
+## 별을 받으면 친구들이 잠시 쉰다(cooldown). 별 0개는 다시 도전할 수 있다.
+func _exchange(state: Dictionary, command: Dictionary) -> Dictionary:
+	var colony_id: Variant = command.get("colony_id")
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colony_id is String or not colonies.has(colony_id):
+		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+	var config: Dictionary = _balance.exchange()
+	var stars: Variant = command.get("stars")
+	if typeof(stars) != TYPE_INT or stars < 0 or stars > int(config.get("max_stars", 3)):
+		return _error(state, "INVALID_TARGET", "문화교류 결과가 올바르지 않습니다.")
+	var native: String = _balance.native_name(colonies[colony_id]["body_id"])
+	if colonies[colony_id]["friends"].is_empty():
+		return _error(state, "LOCKED", "먼저 %s와(과) 인사해서 친구가 되어야 문화교류를 할 수 있어요." % native)
+	var wait: int = exchange_wait(state, colony_id)
+	if wait > 0:
+		return _error(state, "LOCKED", "%s가 쉬고 있어요. %d초 뒤에 다시 놀 수 있어요." % [native, wait])
+	if stars == 0:
+		return Schema.result(true, "OK", "아쉬워요! 다시 한 번 해 봐요.", state.duplicate(true))
+	var next := state.duplicate(true)
+	var colony: Dictionary = next["colonies"][colony_id]
+	var improved: bool = stars > int(colony["stars"])
+	colony["stars"] = maxi(int(colony["stars"]), stars)
+	colony["last_exchange"] = int(next["tick"])
+	var capacity: int = _balance.fuel_capacity_for(next)
+	var gained: int = mini(stars * int(config.get("fuel_per_star", 15)), maxi(capacity - int(next["ship"]["fuel"]), 0))
+	next["ship"]["fuel"] += gained
+	var message := "%s와(과) 문화교류 %s 연료 +%d" % [native, "★".repeat(stars), gained]
+	if improved:
+		message += " — 연료 탱크가 %d(으)로 커졌어요! 더 먼 곳까지 갈 수 있어요." % capacity
+	Schema.add_log(next, "EXCHANGE", message, colony["body_id"])
+	return Schema.result(true, "OK", message, next)
+
+
+## 다음 문화교류까지 남은 시간(tick). 지금 할 수 있으면 0.
+func exchange_wait(state: Dictionary, colony_id: String) -> int:
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colonies.has(colony_id):
+		return 0
+	var last: int = int(colonies[colony_id].get("last_exchange", -1))
+	if last < 0:
+		return 0
+	return maxi(last + int(_balance.exchange().get("cooldown_ticks", 60)) - int(state["tick"]), 0)
+
+
+## 행성에 숨은 보물을 찾는다. 찾을 때마다 연구가 조금 오른다.
+func _collect(state: Dictionary, command: Dictionary) -> Dictionary:
+	var colony_id: Variant = command.get("colony_id")
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colony_id is String or not colonies.has(colony_id):
+		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+	var item_id: Variant = command.get("item_id")
+	if typeof(item_id) != TYPE_INT or item_id < 0 or item_id >= _balance.treasure_count():
+		return _error(state, "INVALID_TARGET", "그런 보물은 없어요.")
+	if item_id in colonies[colony_id]["found"]:
+		return _error(state, "INVALID_TARGET", "이미 찾은 보물이에요.")
+	var next := state.duplicate(true)
+	var colony: Dictionary = next["colonies"][colony_id]
+	colony["found"].append(item_id)
+	colony["found"].sort()
+	var gained: int = _balance.treasure_research()
+	next["research"] += gained
+	colony["research"] += gained
+	var treasure: String = str(_balance.planet(colony["body_id"]).get("treasure", "보물"))
+	var message := "%s을(를) 찾았어요! (%d/%d) 연구 +%d" % [treasure, colony["found"].size(), _balance.treasure_count(), gained]
+	if colony["found"].size() >= _balance.treasure_count():
+		Schema.add_log(next, "TREASURE", "%s의 %s을(를) 모두 찾았어요!" % [colony_name(colony_id), treasure], colony["body_id"])
+	return Schema.result(true, "OK", message, next)
+
+
 ## 기지 하나의 1 tick. colony 를 직접 수정한다(호출자가 복사본을 넘긴다).
 func _process(colony: Dictionary, unlocked: Array) -> Dictionary:
 	var inventory: Dictionary = colony["inventory"]
@@ -354,6 +477,7 @@ func _process(colony: Dictionary, unlocked: Array) -> Dictionary:
 	var by_type := {}
 	var supply := 0
 	var statuses := {}
+	var solar_percent: int = _balance.solar_percent(colony["body_id"])
 	for building: Dictionary in colony["buildings"]:
 		var type: String = building["type"]
 		if not by_type.has(type):
@@ -361,12 +485,14 @@ func _process(colony: Dictionary, unlocked: Array) -> Dictionary:
 		by_type[type].append(building)
 		var power: int = int(_balance.building(type).get("power", 0))
 		if power > 0:
-			supply += power
+			supply += int(power * solar_percent / 100)
 		if power >= 0:
 			statuses[building["id"]] = STATUS_OK
 	var available := supply
 	var research := 0
 	var mining_bonus: int = _balance.mining_bonus(unlocked)
+	if colony.get("helped", false):
+		mining_bonus += _balance.helper_mining_bonus()
 	for type: String in _balance.process_order():
 		if not by_type.has(type):
 			continue

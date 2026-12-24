@@ -32,7 +32,7 @@ docs/               검증 기록, 데이터 출처, 원본 명세(spec/)
 
 - **State**: `{schema_version: 2, world_seed, tick, speed(1|10|60), paused, ship, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
 - **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
-- **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot, friends[]}` — 천체당 1기지, `id == body_id`
+- **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot, friends[], helped, found[], stars(0~3), last_exchange}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
 - **Log**: `{seq, tick, kind, text, body_id}` — 최근 40개
 - 재고 키: `ore, metal, ice, silicon, parts, fuel`(기지만). 없는 키는 0. 재고 합계 ≤ capacity.
@@ -48,7 +48,10 @@ Navigation.apply(state, command) -> Result    TRAVEL, LAND, TAKEOFF, RESUPPLY, S
 Navigation.step(state) -> state
 Navigation.quote(state, target_id) -> {ok, code, message, fuel, ticks, emergency}
 Colony.create(body_id, world_seed) -> Colony
-Colony.apply(state, command) -> Result        BUILD, TRANSFER, BEFRIEND, SET_AUTOPILOT
+Colony.apply(state, command) -> Result        BUILD, TRANSFER, BEFRIEND, GIFT, COLLECT, EXCHANGE, SET_AUTOPILOT
+Colony.exchange_wait(state, colony_id) -> int          다음 문화교류까지 남은 tick
+Balance.fuel_capacity_for(state) -> int                연료 탱크 = 40 + 20 × (행성별 최고 별의 합)
+Balance.planet(body_id) -> Dictionary                  행성의 개성(햇빛 배율, 자원 분포, 소원, 놀이)
 Colony.step(state) -> state
 Colony.evaluate(state, colony_id) -> Dictionary        다음 tick 예측(전력·정지 사유·증감), 상태 불변
 Colony.placement_problem(state, colony_id, type, x, y) -> {code, message, deposit_id}
@@ -75,11 +78,15 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"BUILD","colony_id":"sol.earth.moon","building_type":"miner","grid_x":2,"grid_y":3,"deposit_id":"d1"}
 {"type":"TRANSFER","colony_id":"sol.earth.moon","resource":"metal","amount":5,"direction":"ship_to_colony"|"colony_to_ship"}
 {"type":"BEFRIEND","colony_id":"sol.earth.moon","native_id":0}
+{"type":"GIFT","colony_id":"sol.earth.moon"}                 소원 들어주기: 선물은 우주선 화물 → 기지 재고 순으로 내고, 답례는 우주선 화물로
+{"type":"COLLECT","colony_id":"sol.earth.moon","item_id":3}  숨은 보물 줍기(연구 +2)
+{"type":"EXCHANGE","colony_id":"sol.earth.moon","stars":3}   문화교류 결과: 연료 +15×별, 최고 별 갱신, 쉬는 시간 60 tick
 {"type":"SET_AUTOPILOT","colony_id":"sol.earth.moon","enabled":true}   어디서든 가능(원격)
 {"type":"SET_SPEED","speed":10}   {"type":"SET_PAUSED","paused":true}
 ```
 
-BUILD·TRANSFER·BEFRIEND는 우주선이 그 기지의 천체 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
+BUILD·TRANSFER·BEFRIEND·GIFT·COLLECT·EXCHANGE는 우주선이 그 기지의 천체 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
+태양광 발전량은 행성의 햇빛 배율(`planets[body].solar_percent`)을 곱하고, 소원을 들어준 행성은 채굴량 +1입니다.
 
 ## tick과 저장
 

@@ -22,7 +22,7 @@ const CELL_M := 16.0
 const LOG_LIMIT := 40
 
 const NAVIGATION_COMMANDS: Array = ["TRAVEL", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
-const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER", "BEFRIEND"]
+const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER", "BEFRIEND", "GIFT", "COLLECT", "EXCHANGE"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 
 
@@ -51,7 +51,8 @@ static func new_colony(body_id: String, seed: int, generator_version: int, capac
 	return {
 		"id": body_id, "body_id": body_id, "seed": seed, "generator_version": generator_version,
 		"inventory": {}, "capacity": capacity, "buildings": [], "deposits": [],
-		"research": 0, "upgrades": [], "autopilot": false, "friends": [],
+		"research": 0, "upgrades": [], "autopilot": false, "friends": [], "helped": false, "found": [],
+		"stars": 0, "last_exchange": -1,
 	}
 
 
@@ -153,13 +154,18 @@ static func validate_colony(value: Variant) -> String:
 		return "capacity/research/generator_version 이 올바르지 않습니다."
 	if typeof(colony.get("autopilot")) != TYPE_BOOL or not _strings(colony.get("upgrades")):
 		return "autopilot/upgrades 가 올바르지 않습니다."
-	if not colony.get("friends") is Array:
-		return "friends 가 배열이 아닙니다."
-	var friend_ids := {}
-	for friend: Variant in colony["friends"]:
-		if typeof(friend) != TYPE_INT or friend < 0 or friend_ids.has(friend):
-			return "friends 에 올바르지 않은 값이 있습니다."
-		friend_ids[friend] = true
+	if typeof(colony.get("helped")) != TYPE_BOOL:
+		return "helped 가 불리언이 아닙니다."
+	if not _ints(colony, ["stars"]) or not _ints(colony, ["last_exchange"], -1) or colony["stars"] > 3:
+		return "stars/last_exchange 가 올바르지 않습니다."
+	for list_key: String in ["friends", "found"]:
+		if not colony.get(list_key) is Array:
+			return "%s 가 배열이 아닙니다." % list_key
+		var seen := {}
+		for entry: Variant in colony[list_key]:
+			if typeof(entry) != TYPE_INT or entry < 0 or seen.has(entry):
+				return "%s 에 올바르지 않은 값이 있습니다." % list_key
+			seen[entry] = true
 	if not _valid_inventory(colony.get("inventory"), RESOURCES):
 		return "재고가 올바르지 않습니다."
 	if total(colony["inventory"]) > colony["capacity"]:

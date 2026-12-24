@@ -14,6 +14,7 @@ var _date: Label
 var _place: Label
 var _fuel_bar: ProgressBar
 var _fuel_text: Label
+var _fuel_box: Control
 var _cargo_bar: ProgressBar
 var _cargo_text: Label
 var _cargo_box: Control
@@ -55,6 +56,7 @@ func setup(session: RefCounted) -> void:
 	line.add_child(Ui.spacer())
 
 	var fuel := _gauge("연료", Ui.GOOD)
+	_fuel_box = fuel[0]
 	_fuel_bar = fuel[1]
 	_fuel_text = fuel[2]
 	line.add_child(fuel[0])
@@ -83,10 +85,14 @@ func refresh(state: Dictionary) -> void:
 	var ship: Dictionary = state["ship"]
 	_date.text = "%s  ·  T+%d" % [_session.date_text(), int(state["tick"])]
 	_place.text = _place_text(ship)
-	var fuel_capacity: int = _session.balance.fuel_capacity()
+	var fuel_capacity: int = _session.balance.fuel_capacity_for(state)
+	var stars := 0
+	for colony: Dictionary in state["colonies"].values():
+		stars += int(colony.get("stars", 0))
 	_fuel_bar.max_value = fuel_capacity
 	_fuel_bar.value = ship["fuel"]
-	_fuel_text.text = "연료 %d / %d" % [ship["fuel"], fuel_capacity]
+	_fuel_text.text = "연료 %d / %d  ★%d" % [ship["fuel"], fuel_capacity, stars]
+	_fuel_box.tooltip_text = "행성 친구들과 문화교류를 하면 연료가 차요.\n별을 모으면 연료 탱크가 커져서 더 먼 행성까지 갈 수 있어요."
 	var cargo: Dictionary = ship["cargo"]
 	var cargo_capacity: int = _session.balance.cargo_capacity()
 	var used: int = Schema.total(cargo)

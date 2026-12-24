@@ -3,7 +3,7 @@
   "note": "이 파일의 모든 수치는 게임 규칙(가정)이며 실제 관측값이 아닙니다. MVP_SPEC 4장의 초기 밸런스에, 연구로 해금되는 확장 시설을 더했습니다.",
   "start": {
     "body_id": "sol.earth",
-    "fuel": 100,
+    "fuel": 20,
     "cargo": {
       "metal": 50,
       "ice": 20,
@@ -11,7 +11,7 @@
     }
   },
   "ship": {
-    "fuel_capacity": 100,
+    "fuel_capacity": 40,
     "cargo_capacity": 200
   },
   "time": {
@@ -20,17 +20,17 @@
     "epoch_label": "2027-01-01 00:00"
   },
   "travel": {
-    "note": "같은 구역은 연료 5·20초, 구역이 다르면 연료 10+10×구역차, 시간 30+30×구역차 (지구→달 5·20초, 지구→화성 20·60초).",
+    "note": "같은 구역은 연료 5·20초, 구역이 다르면 연료 10+10×구역차, 시간 30+30×구역차. 바깥 행성일수록 구역 간격이 넓어 연료가 많이 든다.",
     "zones": {
       "sol.mercury": 0,
       "sol.venus": 1,
       "sol.earth": 2,
       "sol.earth.moon": 2,
       "sol.mars": 3,
-      "sol.jupiter": 4,
-      "sol.saturn": 5,
-      "sol.uranus": 6,
-      "sol.neptune": 7
+      "sol.jupiter": 5,
+      "sol.saturn": 7,
+      "sol.uranus": 9,
+      "sol.neptune": 11
     },
     "same_zone": {
       "fuel": 5,
@@ -54,7 +54,8 @@
     "cargo_floor": {
       "parts": 20,
       "metal": 50
-    }
+    },
+    "fuel_floor": 20
   },
   "colony": {
     "base_capacity": 100,
@@ -75,7 +76,9 @@
       "sol.mercury": "수성 돌돌이",
       "sol.venus": "금성 구름이"
     },
-    "default_name": "꼬마 친구"
+    "default_name": "꼬마 친구",
+    "wish_research": 10,
+    "helper_mining_bonus": 1
   },
   "process_order": [
     "solar",
@@ -245,5 +248,143 @@
     "max_storages": 6,
     "storage_threshold_percent": 85
   },
-  "log_limit": 40
+  "log_limit": 40,
+  "planets": {
+    "note": "행성마다 다른 개성. 햇빛 세기·자원 분포·소원은 실제 특징에서 착안한 게임 설정입니다.",
+    "default": {
+      "title": "낯선 행성",
+      "trait": "아직 잘 모르는 곳이에요.",
+      "solar_percent": 100,
+      "deposit_counts": {
+        "ore": 4,
+        "ice": 2,
+        "silicon": 2
+      },
+      "treasure": "보물"
+    },
+    "sol.earth.moon": {
+      "title": "고요한 달",
+      "trait": "중력이 약해서 아주 높이 뛸 수 있어요. 실리콘이 많아요.",
+      "fact": "달의 중력은 지구의 약 6분의 1이에요.",
+      "solar_percent": 100,
+      "deposit_counts": {
+        "ore": 3,
+        "ice": 2,
+        "silicon": 3
+      },
+      "treasure": "별 조각",
+      "wish": {
+        "resource": "ice",
+        "amount": 10,
+        "text": "얼음으로 달빛 빙수를 만들고 싶어요!",
+        "thanks": "달 광산에서 캔 금속을 선물로 받았어요."
+      },
+      "answer": {
+        "resource": "metal",
+        "amount": 10
+      },
+      "exchange": {
+        "name": "달빛 떡방아 박자 맞추기",
+        "mode": "rhythm",
+        "speed": 1.0,
+        "text": "달토끼의 방아 소리에 맞춰 눌러요!"
+      }
+    },
+    "sol.mars": {
+      "title": "붉은 사막 화성",
+      "trait": "태양에서 멀어 햇빛이 약하고 추워요. 얼음이 많아요.",
+      "fact": "화성은 지구보다 태양에서 약 1.5배 멀어요.",
+      "solar_percent": 60,
+      "deposit_counts": {
+        "ore": 4,
+        "ice": 3,
+        "silicon": 1
+      },
+      "treasure": "붉은 보석",
+      "wish": {
+        "resource": "metal",
+        "amount": 20,
+        "text": "추운 밤을 견딜 난로를 만들 금속이 필요해요!",
+        "thanks": "화성의 얼음을 선물로 받았어요."
+      },
+      "answer": {
+        "resource": "ice",
+        "amount": 10
+      },
+      "exchange": {
+        "name": "꼬물이 춤 따라 하기",
+        "mode": "memory",
+        "speed": 1.0,
+        "text": "꼬물이가 추는 춤 순서를 기억했다가 따라 해요!"
+      }
+    },
+    "sol.mercury": {
+      "title": "태양 옆 수성",
+      "trait": "태양과 가장 가까워 햇빛이 아주 세요. 얼음이 귀해요.",
+      "fact": "수성은 태양에서 가장 가까운 행성이에요.",
+      "solar_percent": 200,
+      "deposit_counts": {
+        "ore": 4,
+        "ice": 1,
+        "silicon": 3
+      },
+      "treasure": "햇빛 수정",
+      "wish": {
+        "resource": "ice",
+        "amount": 20,
+        "text": "너무 더워요! 시원한 얼음이 필요해요!",
+        "thanks": "수정으로 만든 부품을 선물로 받았어요."
+      },
+      "answer": {
+        "resource": "parts",
+        "amount": 10
+      },
+      "exchange": {
+        "name": "햇빛 수정 반짝 맞추기",
+        "mode": "rhythm",
+        "speed": 1.5,
+        "text": "수정이 가장 밝게 빛날 때 눌러요! 조금 빨라요."
+      }
+    },
+    "sol.venus": {
+      "title": "구름 나라 금성",
+      "trait": "두꺼운 구름 때문에 어둑어둑해요. 화산이 많아 광석이 풍부해요.",
+      "fact": "금성은 온통 두꺼운 구름으로 덮여 있어요.",
+      "solar_percent": 50,
+      "deposit_counts": {
+        "ore": 5,
+        "ice": 1,
+        "silicon": 2
+      },
+      "treasure": "구름 솜",
+      "wish": {
+        "resource": "parts",
+        "amount": 10,
+        "text": "어두운 구름 아래를 밝힐 등불을 만들 부품이 필요해요!",
+        "thanks": "화산에서 캔 광석을 선물로 받았어요."
+      },
+      "answer": {
+        "resource": "ore",
+        "amount": 20
+      },
+      "exchange": {
+        "name": "구름 등불 순서 잇기",
+        "mode": "memory",
+        "speed": 1.3,
+        "text": "구름 속 등불이 켜지는 순서를 기억해요!"
+      }
+    }
+  },
+  "treasures": {
+    "count": 8,
+    "research": 2,
+    "note": "행성 곳곳에 숨은 보물. 찾을 때마다 연구가 조금 오릅니다(게임 설정)."
+  },
+  "exchange": {
+    "note": "원주민과의 문화교류 미니게임. 별을 받으면 연료가 차고, 행성별 최고 별의 합만큼 연료 탱크가 커진다(게임 설정).",
+    "fuel_per_star": 15,
+    "capacity_per_star": 20,
+    "cooldown_ticks": 60,
+    "max_stars": 3
+  }
 }

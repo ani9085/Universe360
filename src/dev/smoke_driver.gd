@@ -174,6 +174,31 @@ func _run_smoke() -> void:
 	await _shot("09c_close_up")
 	view.set("_distance_target", 105.0)
 	view.set("_elevation", 0.66)
+	# 소원 들어주기와 문화교류 미니게임(박자 맞추기)을 실제로 진행한다.
+	_check(session.dispatch({"type": "GIFT", "colony_id": "sol.earth.moon"})["ok"], "달토끼의 소원(얼음 10) 들어주기")
+	var fuel_before: int = session.state()["ship"]["fuel"]
+	view.call("_open_exchange")
+	await _wait(0.6)
+	var game: Control = view.get("_exchange")
+	await _shot("09d_exchange_intro")
+	game.call("_on_action")
+	var presses := 0
+	var waited := 0.0
+	while presses < 8 and waited < 60.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+		if absf(float(game.get("_marker")) - float(game.get("_zone"))) <= float(game.call("_zone_half")) * 0.6:
+			game.call("press")
+			presses += 1
+			if presses == 4:
+				await _shot("09e_exchange_play")
+	await _wait(0.4)
+	await _shot("09f_exchange_result")
+	game.call("_on_action")
+	await _wait(0.5)
+	_check(int(session.state()["colonies"]["sol.earth.moon"]["stars"]) >= 2 and int(session.state()["ship"]["fuel"]) > fuel_before,
+			"문화교류 미니게임(박자 맞추기)으로 별과 연료를 받는다")
+	_check(view.get("_exchange") == null, "미니게임이 끝나면 창이 닫힌다")
 	session.dispatch({"type": "SET_SPEED", "speed": 60})
 	await _wait(3.0)
 	session.dispatch({"type": "SET_SPEED", "speed": 1})
@@ -202,6 +227,27 @@ func _run_smoke() -> void:
 	_check(session.dispatch({"type": "LAND", "body_id": "sol.mars"})["ok"], "화성 착륙")
 	await _wait(3.2)
 	await _shot("15_mars_surface")
+	_check((_main.view.get("_companions") as Array).size() == 1, "소원을 들어준 달토끼가 길동무로 화성에 함께 왔다")
+	# 화성의 문화교류(순서 따라 하기)를 실제로 진행한다.
+	session.dispatch({"type": "BEFRIEND", "colony_id": "sol.mars", "native_id": 0})
+	_main.view.call("_open_exchange")
+	await _wait(0.5)
+	var dance: Control = _main.view.get("_exchange")
+	dance.call("_on_action")
+	var limit := 0.0
+	while str(dance.get("_phase")) != "done" and limit < 60.0:
+		await get_tree().process_frame
+		limit += get_process_delta_time()
+		if str(dance.get("_phase")) == "input":
+			var order: Array = dance.get("_sequence")
+			var step: int = dance.get("_input_index")
+			if step == 1:
+				await _shot("15b_exchange_memory")
+			dance.call("choose", order[step])
+			await _wait(0.12)
+	dance.call("_on_action")
+	await _wait(0.4)
+	_check(int(session.state()["colonies"]["sol.mars"]["stars"]) == 3, "문화교류 미니게임(순서 따라 하기)으로 별 3개")
 	var moon: Dictionary = session.state()["colonies"]["sol.earth.moon"]
 	_check(int(moon["inventory"].get("metal", 0)) > 0 and moon["buildings"].size() >= 3, "떠나 있는 동안 달 기지가 생산")
 	var before: Dictionary = session.router.snapshot()
@@ -219,6 +265,11 @@ func _run_smoke() -> void:
 	await _shot("17_continued")
 	# 금성과 수성도 착륙해 화면이 만들어지는지 확인한다.
 	for target: Array in [["sol.venus", "18_venus_surface"], ["sol.mercury", "19_mercury_surface"]]:
+		# 떠나기 전에 지금 행성 친구들과 문화교류를 해서 연료를 채운다.
+		var here: String = session.state()["ship"]["body_id"]
+		session.dispatch({"type": "BEFRIEND", "colony_id": here, "native_id": 0})
+		session.router.step_ticks(session.colony.exchange_wait(session.state(), here))
+		session.dispatch({"type": "EXCHANGE", "colony_id": here, "stars": 3})
 		_main.view.call("_take_off")
 		await _until(func() -> bool: return session.state()["ship"]["mode"] == "ORBIT", 6.0)
 		await _wait(0.8)

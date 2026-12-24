@@ -36,7 +36,7 @@ static func _advisor(t: RefCounted) -> void:
 		order.append(top["building_type"])
 		t.ok(game.dispatch(top["command"])["ok"], "추천 실행: %s" % top["name"])
 	t.eq(order, ["solar", "miner", "refiner", "lab"], "추천 순서: 발전 → 채굴 → 정제 → 연구")
-	t.eq(game.colony.evaluate(game.state(), MOON)["stage_name"], "산업기지", "추천만 따라도 산업기지에 이른다")
+	t.eq(game.colony.evaluate(game.state(), MOON)["stage_name"], "탐험 기지", "추천만 따라도 탐험 기지에 이른다")
 	var miner: Dictionary = t.colony_of(game)["buildings"][1]
 	var nearest: Dictionary = game.advisor._free_deposits(game.colony.create(MOON, 360))["ore"][0]
 	t.eq(miner["deposit_id"], nearest["id"], "채굴기는 착륙장에서 가장 가까운 광석 노드에")
@@ -109,7 +109,7 @@ static func _autonomous_growth(t: RefCounted) -> void:
 	t.ok(int(counts.get("assembler", 0)) >= 1, "부품 공장을 스스로 지어 자립 (%d)" % int(counts.get("assembler", 0)))
 	t.ok(int(counts.get("lab", 0)) >= 2, "연구소 2곳 이상 (%d)" % int(counts.get("lab", 0)))
 	t.ok(int(counts.get("fuel_plant", 0)) >= 1, "연료 합성기 건설 (%d)" % int(counts.get("fuel_plant", 0)))
-	t.eq(report["stage_name"], "자율기지", "발전 단계: 자율기지")
+	t.eq(report["stage_name"], "스스로 자라는 기지", "발전 단계: 스스로 자라는 기지")
 	t.ok(first.state()["research"] >= 200, "연구가 계속 쌓여 모든 기술 해금 (%d)" % first.state()["research"])
 	t.ok(int(report["stopped"].get("NO_POWER", 0)) == 0, "전력 부족으로 멈춘 시설 없음")
 	t.eq(Schema.validate_state(first.router.snapshot()), "", "장기 실행 뒤에도 상태가 올바르다")
@@ -168,7 +168,7 @@ static func _natives(t: RefCounted) -> void:
 
 
 static func _missions(t: RefCounted) -> void:
-	t.suite("autonomy — 단계별 임무 안내")
+	t.suite("autonomy — 단계별 임무 안내 (탐험 → 만남 → 돕기)")
 	var game: RefCounted = t.session()
 	var missions: RefCounted = game.missions
 	t.eq(missions.current(game.state())["id"], "fly_moon", "첫 임무: 달로 날아가기")
@@ -176,20 +176,25 @@ static func _missions(t: RefCounted) -> void:
 	t.arrive(game, MOON)
 	t.eq(missions.current(game.state())["id"], "land_moon", "도착하면 다음 임무: 착륙")
 	game.dispatch({"type": "LAND", "body_id": MOON})
-	t.eq(missions.current(game.state())["id"], "unload", "착륙하면 다음 임무: 짐 내리기")
+	t.eq(missions.current(game.state())["id"], "friend", "착륙하면 다음 임무: 원주민과 인사")
+	game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": 0})
+	t.eq(missions.current(game.state())["id"], "unload", "친구가 되면 다음 임무: 짐 내리기")
 	game.dispatch({"type": "TRANSFER", "colony_id": MOON, "resource": "metal", "amount": 50, "direction": "ship_to_colony"})
 	game.dispatch({"type": "TRANSFER", "colony_id": MOON, "resource": "parts", "amount": 20, "direction": "ship_to_colony"})
 	t.eq(missions.current(game.state())["id"], "solar", "다음 임무: 발전기")
-	for expected: String in ["miner", "friend"]:
+	for expected: String in ["miner", "wish_moon"]:
 		game.dispatch(game.advisor.recommend(game.state(), MOON)[0]["command"])
 		t.eq(missions.current(game.state())["id"], expected, "추천대로 지으면 다음 임무: %s" % expected)
-	game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": 0})
-	t.eq(missions.current(game.state())["id"], "refiner", "친구를 사귀면 다음 임무: 정제기")
+	t.ok(str(missions.current(game.state())["hint"]).contains("얼음 10개"), "소원 임무의 도움말에 선물할 것이 나온다")
+	t.ok(game.dispatch({"type": "GIFT", "colony_id": MOON})["ok"], "달토끼에게 선물")
+	t.eq(missions.current(game.state())["id"], "exchange", "소원을 들어주면 다음 임무: 문화교류")
+	t.ok(game.dispatch({"type": "EXCHANGE", "colony_id": MOON, "stars": 2})["ok"], "문화교류 별 2개")
+	t.eq(missions.current(game.state())["id"], "refiner", "문화교류를 하면 다음 임무: 정제기")
 	var before: Dictionary = game.router.snapshot()
 	var listed: Array = missions.list(game.state())
 	t.eq(game.router.snapshot(), before, "임무 계산은 상태를 바꾸지 않는다")
 	t.eq(missions.progress(game.state())["total"], listed.size(), "전체 임무 수 일치")
-	t.eq(missions.progress(game.state())["done"], 6, "임무 6개 달성")
+	t.eq(missions.progress(game.state())["done"], 8, "임무 8개 달성")
 	var titled := true
 	for mission: Dictionary in listed:
 		if str(mission["title"]).is_empty() or str(mission["hint"]).is_empty():

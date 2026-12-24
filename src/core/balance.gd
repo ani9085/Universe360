@@ -31,6 +31,22 @@ func fuel_capacity() -> int:
 	return int(data.get("ship", {}).get("fuel_capacity", 100))
 
 
+## 연료 탱크 용량. 문화교류에서 받은 별(행성별 최고 기록의 합)만큼 커진다.
+func fuel_capacity_for(state: Dictionary) -> int:
+	var stars := 0
+	for colony: Dictionary in state.get("colonies", {}).values():
+		stars += int(colony.get("stars", 0))
+	return fuel_capacity() + stars * int(exchange().get("capacity_per_star", 20))
+
+
+func exchange() -> Dictionary:
+	return data.get("exchange", {})
+
+
+func resupply_fuel() -> int:
+	return int(data.get("resupply", {}).get("fuel_floor", fuel_capacity()))
+
+
 func cargo_capacity() -> int:
 	return int(data.get("ship", {}).get("cargo_capacity", 200))
 
@@ -174,6 +190,43 @@ func mining_bonus(unlocked_ids: Array) -> int:
 
 func autonomy() -> Dictionary:
 	return data.get("autonomy", {})
+
+
+## 그 행성의 개성(이름, 특징, 햇빛 세기, 자원 분포, 원주민의 소원).
+func planet(body_id: String) -> Dictionary:
+	var table: Dictionary = data.get("planets", {})
+	var fallback: Dictionary = table.get("default", {})
+	var entry: Dictionary = table.get(body_id, {})
+	var merged: Dictionary = fallback.duplicate(true)
+	for key: Variant in entry:
+		merged[key] = entry[key]
+	return merged
+
+
+## 태양광 발전 배율(%). 행성마다 햇빛 세기가 다르다.
+func solar_percent(body_id: String) -> int:
+	return int(planet(body_id).get("solar_percent", 100))
+
+
+## 원주민의 소원 {resource, amount, text, thanks}. 없으면 빈 사전.
+func wish(body_id: String) -> Dictionary:
+	return planet(body_id).get("wish", {})
+
+
+func wish_research() -> int:
+	return int(data.get("natives", {}).get("wish_research", 10))
+
+
+func helper_mining_bonus() -> int:
+	return int(data.get("natives", {}).get("helper_mining_bonus", 1))
+
+
+func treasure_count() -> int:
+	return int(data.get("treasures", {}).get("count", 8))
+
+
+func treasure_research() -> int:
+	return int(data.get("treasures", {}).get("research", 2))
 
 
 func native_count() -> int:

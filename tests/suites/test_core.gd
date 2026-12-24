@@ -15,14 +15,15 @@ static func run(t: RefCounted) -> void:
 
 static func _schema(t: RefCounted) -> void:
 	t.suite("core/schema — T01 새 게임 초기 상태")
-	var game: RefCounted = t.session(777)
+	var game: RefCounted = t.session(777, false)
 	var state: Dictionary = game.router.snapshot()
 	t.eq(Schema.validate_state(state), "", "새 게임 상태가 스키마를 통과한다")
 	t.eq(state["schema_version"], 2, "schema_version = 2")
 	t.eq(state["world_seed"], 777, "world_seed 보존")
 	t.eq(state["ship"]["body_id"], "sol.earth", "지구에서 시작")
 	t.eq(state["ship"]["mode"], "ORBIT", "궤도 상태로 시작")
-	t.eq(state["ship"]["fuel"], 100, "연료 100")
+	t.eq(state["ship"]["fuel"], 20, "연료 20 (달까지 갈 만큼 — 나머지는 문화교류로 얻는다)")
+	t.eq(game.balance.fuel_capacity_for(state), 40, "연료 탱크 40")
 	t.eq(state["ship"]["cargo"]["metal"], 50, "금속 50")
 	t.eq(state["ship"]["cargo"]["ice"], 20, "얼음 20")
 	t.eq(state["ship"]["cargo"]["parts"], 20, "부품 20")

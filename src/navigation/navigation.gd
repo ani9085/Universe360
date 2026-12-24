@@ -36,7 +36,7 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 			return _quote(true, "OK", "연료가 부족해 비상 저속 귀환으로 이동합니다.",
 					ship["fuel"], route["ticks"] * _balance.emergency_multiplier(), true)
 		return _quote(false, "INSUFFICIENT_FUEL",
-				"연료가 부족합니다. 필요 %d, 보유 %d. 지구로는 비상 귀환할 수 있습니다." % [route["fuel"], ship["fuel"]])
+				"연료가 모자라요 (필요 %d, 지금 %d). 행성 친구들과 문화교류를 하면 연료가 차요. 지구로는 언제든 돌아갈 수 있어요." % [route["fuel"], ship["fuel"]])
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
 
 
@@ -149,7 +149,7 @@ func _resupply(state: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	var cargo: Dictionary = next["ship"]["cargo"]
 	var changes: Array = []
-	var fuel_capacity: int = _balance.fuel_capacity()
+	var fuel_capacity: int = mini(_balance.resupply_fuel(), _balance.fuel_capacity_for(next))
 	if next["ship"]["fuel"] < fuel_capacity:
 		changes.append("연료 +%d" % (fuel_capacity - next["ship"]["fuel"]))
 		next["ship"]["fuel"] = fuel_capacity
@@ -161,7 +161,7 @@ func _resupply(state: Dictionary) -> Dictionary:
 			cargo[resource] = Schema.amount(cargo, resource) + added
 			changes.append("%s +%d" % [Schema.resource_name(resource), added])
 	if changes.is_empty():
-		return Schema.result(true, "OK", "보급할 것이 없습니다. 연료와 기본 자재가 이미 충분합니다.", next)
+		return Schema.result(true, "OK", "보급할 것이 없어요. 더 많은 연료는 행성 친구들과 문화교류를 해서 얻어요.", next)
 	var message := "지구 궤도 보급 완료: %s" % ", ".join(changes)
 	Schema.add_log(next, "RESUPPLY", message, depot)
 	return Schema.result(true, "OK", message, next)

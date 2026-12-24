@@ -66,6 +66,22 @@ SOURCES = {
         "epoch": None,
         "license_note": NASA_NOTE + " 질량은 GM(4902.800 km^3/s^2)을 G(6.67430e-11)로 나눈 파생값입니다.",
     },
+    "jpl_planet_gravity": {
+        "title": "JPL SSD — Planetary Physical Parameters (적도 중력, 표의 [*] 유도값)",
+        "source_url": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+        "retrieved_at": RETRIEVED_JPL,
+        "data_status": "modelled",
+        "epoch": None,
+        "license_note": NASA_NOTE + " 표에서 다른 값으로부터 유도했다고 표시된([*]) 적도 중력입니다.",
+    },
+    "jpl_sat_gravity_derived": {
+        "title": "JPL SSD 위성 GM ÷ 평균 반지름² (파생값)",
+        "source_url": "https://ssd.jpl.nasa.gov/sats/phys_par/",
+        "retrieved_at": RETRIEVED_JPL,
+        "data_status": "modelled",
+        "epoch": None,
+        "license_note": NASA_NOTE + " 표면 중력은 GM(4902.800 km^3/s^2)을 평균 반지름(1737.4 km)의 제곱으로 나눈 파생값입니다.",
+    },
     "jpl_sat_elem": {
         "title": "JPL SSD — Planetary Satellite Mean Elements",
         "source_url": "https://ssd.jpl.nasa.gov/sats/elem/",
@@ -145,6 +161,9 @@ PLANET_NAMES = [
     ("mars", "화성", "Mars"), ("jupiter", "목성", "Jupiter"), ("saturn", "토성", "Saturn"),
     ("uranus", "천왕성", "Uranus"), ("neptune", "해왕성", "Neptune"),
 ]
+# JPL Planetary Physical Parameters: 적도 중력 [m/s^2] (표의 [*] 유도값)
+GRAVITY = {"mercury": 3.70, "venus": 8.87, "earth": 9.80, "mars": 3.71, "jupiter": 24.79, "saturn": 10.44,
+           "uranus": 8.87, "neptune": 11.15}
 GAS_GIANTS = {"jupiter", "saturn", "uranus", "neptune"}
 LANDABLE = {"sol.mercury", "sol.venus", "sol.earth.moon", "sol.mars"}  # 게임 규칙: 암석 천체(지구 제외)
 
@@ -195,6 +214,7 @@ def planet(key, ko, en):
         "distance_ly": None, "landable": body_id in LANDABLE,
         "mass_kg": sig(mass_e24 * 1e24, 7),
         "rotation_period_days": rot_d, "orbital_period_days": sig(period_y * JULIAN_YEAR_D, 8),
+        "surface_gravity_ms2": GRAVITY[key],
         "elements": {
             "model": "jpl_approx_pos_table1", "epoch_jd": 2451545.0,
             "a_au": [base[0], rate[0]], "e": [base[1], rate[1]], "i_deg": [base[2], rate[2]],
@@ -205,7 +225,8 @@ def planet(key, ko, en):
         "provenance": {
             "radius_km": "jpl_planet_phys", "equatorial_radius_km": "jpl_planet_phys",
             "mass_kg": "jpl_planet_phys", "rotation_period_days": "jpl_planet_phys",
-            "orbital_period_days": "jpl_planet_phys", "orbit_radius_km": "jpl_approx_pos",
+            "orbital_period_days": "jpl_planet_phys", "surface_gravity_ms2": "jpl_planet_gravity",
+            "orbit_radius_km": "jpl_approx_pos",
             "elements": "jpl_approx_pos", "position": "jpl_approx_pos", "landable": "game_rule",
         },
     }
@@ -246,10 +267,12 @@ def build():
                 "distance_ly": None, "landable": True,
                 "mass_kg": sig(MOON_GM_KM3_S2 * 1e9 / G_SI, 5),
                 "orbital_period_days": MOON_ELEMENTS["period_days"],
+                "surface_gravity_ms2": sig(MOON_GM_KM3_S2 * 1e9 / (MOON_RADIUS_KM * 1e3) ** 2, 4),
                 "elements": dict(MOON_ELEMENTS, model="jpl_sat_mean_elements"),
                 "notes": [],
                 "provenance": {
                     "radius_km": "jpl_sat_phys", "mass_kg": "jpl_sat_mass_derived",
+                    "surface_gravity_ms2": "jpl_sat_gravity_derived",
                     "orbit_radius_km": "jpl_sat_elem", "orbital_period_days": "jpl_sat_elem",
                     "elements": "jpl_sat_elem", "position": "jpl_sat_elem", "landable": "game_rule",
                 },

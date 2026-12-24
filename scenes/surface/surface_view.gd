@@ -17,6 +17,7 @@ const ShipModel := preload("res://scenes/space/ship_model.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const SkyShader := preload("res://scenes/space/shaders/sky.gdshader")
 const Sfx := preload("res://src/ui/sfx.gd")
+const ExchangeGame := preload("res://scenes/surface/exchange_game.gd")
 
 const RESOLUTION := 128
 const SIZE := 512.0
@@ -83,6 +84,11 @@ var _pioneers: Array = []
 var _random := RandomNumberGenerator.new()
 var _greet_cooldown := 0.0
 var _solid: Dictionary = {}
+var _treasures: Array = []
+var _treasure_label: Label
+var _companions: Array = []
+var _exchange: Control
+var _planet: Dictionary = {}
 
 var _building_nodes: Dictionary = {}
 var _deposit_labels: Dictionary = {}
@@ -107,6 +113,7 @@ var _selected_cell := Vector2i(-1, -1)
 var _left: VBoxContainer
 var _cell_info: Label
 var _right: VBoxContainer
+var _right_scroll: ScrollContainer
 var _label_layer: Control
 var _dirty := true
 var _cooldown := 0.0
@@ -124,13 +131,17 @@ func _ready() -> void:
 	_body_id = _state["ship"]["body_id"]
 	_colony_id = _body_id
 	_look = LOOKS.get(_body_id, LOOKS["sol.earth.moon"])
+	_planet = _session.balance.planet(_body_id)
 	_random.seed = Terrain.hash_string(_body_id) + 17
 	_build_environment()
 	_build_planet()
 	_build_fixtures()
 	_build_characters()
+	_build_treasures()
+	_build_companions()
 	_build_ui()
 	_sync_buildings()
+	_main.toast("%s — %s" % [_planet.get("title", ""), _planet.get("trait", "")], "info")
 	_update_camera(1.0)
 	_play_landing()
 
@@ -138,6 +149,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if _ui != null and is_instance_valid(_ui):
 		_ui.queue_free()
+	if _exchange != null and is_instance_valid(_exchange):
+		_exchange.queue_free()
 
 
 func on_state(state: Dictionary) -> void:
@@ -435,6 +448,10 @@ func _build_characters() -> void:
 	_player.call("configure", "astronaut", {"suit": Color(1.0, 0.62, 0.2)})
 	_player.scale = Vector3.ONE * PLAYER_SCALE
 	add_child(_player)
+	# 중력이 약한 행성일수록 높이 뛴다(카탈로그의 표면 중력 값 사용).
+	var gravity: Variant = _session.catalog.get_body(_body_id).get("surface_gravity_ms2")
+	if gravity != null and float(gravity) > 0.0:
+		_player.call("set_jump_scale", sqrt(9.8 / float(gravity)))
 	_player_normal = PlanetMap.normal_at(14.0, 20.0)
 	_player_heading = Vector3(0.3, 0.0, 1.0)
 	_camera_forward = Vector3(-0.35, 0.0, -1.0)
@@ -472,6 +489,7 @@ func _build_ui() -> void:
 	for native: Dictionary in _natives:
 		_native_labels.append(_floating_label(Color(1.0, 0.9, 0.95), 17))
 	_marker_label = _floating_label(Ui.WARM, 20)
+	_treasure_label = _floating_label(Color(0.7, 1.0, 0.95), 18)
 
 	var left_panel := Ui.panel()
 	left_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -486,12 +504,17 @@ func _build_ui() -> void:
 	right_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	right_panel.offset_top = 96
 	right_panel.offset_right = -16
-	right_panel.offset_left = -516
+	right_panel.offset_left = -548
 	right_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_ui.add_child(right_panel)
+	# 내용이 길어지면 화면 밖으로 넘치지 않게 스크롤한다.
+	_right_scroll = ScrollContainer.new()
+	_right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_right_scroll.custom_minimum_size.x = 496
+	right_panel.add_child(_right_scroll)
 	_right = Ui.vbox(6)
 	_right.custom_minimum_size.x = 480
-	right_panel.add_child(_right)
+	_right_scroll.add_child(_right)
 
 	var help := Ui.panel(Ui.box(Ui.PANEL, 10, 14, Ui.LINE, 10))
 	help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -530,6 +553,8 @@ func _process(delta: float) -> void:
 	_update_player(delta)
 	_update_natives(delta)
 	_update_pioneers(delta)
+	_update_treasures(delta)
+	_update_companions(delta)
 	_update_camera(delta)
 	_animate(delta)
 	_update_labels()
@@ -544,7 +569,7 @@ func _process(delta: float) -> void:
 
 func _update_player(delta: float) -> void:
 	var walking := false
-	if not _main.overlay_open() and not _departing:
+	if not _main.overlay_open() and not _departing and _exchange == null:
 		var steer := Vector2(Input.get_axis("u360_left", "u360_right"), Input.get_axis("u360_back", "u360_forward"))
 		var turn := Input.get_axis("u360_up", "u360_down")
 		if absf(turn) > 0.0:
@@ -839,15 +864,43 @@ func _rebuild_right() -> void:
 	_right.add_child(Ui.label("전기  쓰는 중 %d / 만드는 중 %d  (필요 %d)" % [_report["power_used"], _report["power_supply"], _report["power_demand"]],
 			18, Ui.GOOD if power_ok else Ui.BAD))
 	var friends: int = colony.get("friends", []).size()
-	_right.add_child(Ui.label("%s 친구  %d / %d" % [_session.balance.native_name(_body_id), friends, _session.balance.native_count()],
-			18, Color(1.0, 0.7, 0.8)))
+	var native_name: String = _session.balance.native_name(_body_id)
+	_right.add_child(Ui.paragraph("%s · %s" % [_planet.get("title", ""), _planet.get("trait", "")], 16, Ui.DIM, 480))
+	_right.add_child(Ui.label("%s 친구 %d / %d   ·   %s %d / %d" % [native_name, friends, _session.balance.native_count(),
+			_planet.get("treasure", "보물"), colony.get("found", []).size(), _session.balance.treasure_count()], 17, Color(1.0, 0.7, 0.8)))
+	# 소원과 문화교류: 원주민과 서로 돕는다.
+	var wish: Dictionary = _session.balance.wish(_body_id)
+	if colony.get("helped", false):
+		_right.add_child(Ui.paragraph("♥ %s의 소원을 들어줬어요. 채굴을 도와주고 길동무가 되었어요." % native_name, 16, Ui.GOOD, 480))
+	elif not wish.is_empty():
+		var wish_line := Ui.hbox(8)
+		var wish_text := "%s의 소원: %s (%s %d개)" % [native_name, wish["text"], Schema.resource_name(wish["resource"]), int(wish["amount"])] \
+				if friends > 0 else "%s와(과) 인사하면 소원을 알려 줘요." % native_name
+		var wish_label := Ui.paragraph(wish_text, 16, Ui.WARM, 360)
+		wish_line.add_child(wish_label)
+		if friends > 0:
+			wish_line.add_child(Ui.primary_button("선물하기", func() -> void: _session.dispatch({"type": "GIFT", "colony_id": _colony_id}), 17))
+		_right.add_child(wish_line)
+	var game_info: Dictionary = _planet.get("exchange", {})
+	if not game_info.is_empty():
+		var wait: int = _session.colony.exchange_wait(_state, _colony_id)
+		var stars: int = int(colony.get("stars", 0))
+		var play_text := "문화교류 하기 — %s" % game_info["name"]
+		if wait > 0:
+			play_text = "%s가 쉬는 중 (%d초 뒤)" % [native_name, wait]
+		var play := Ui.primary_button(play_text, func() -> void: _open_exchange(), 18)
+		play.disabled = wait > 0 or friends == 0
+		play.tooltip_text = "먼저 인사해서 친구가 되어야 해요." if friends == 0 else "놀이를 잘할수록 연료가 많이 차고, 최고 별만큼 연료 탱크가 커져요."
+		_right.add_child(play)
+		_right.add_child(Ui.label("최고 기록 %s  ·  연료 %d / %d" % ["★".repeat(stars) + "☆".repeat(3 - stars), ship["fuel"],
+				_session.balance.fuel_capacity_for(_state)], 16, Ui.resource_color("fuel")))
 
 	_right.add_child(Ui.separator())
 	var transfer_header := Ui.hbox(8)
 	transfer_header.add_child(Ui.label("짐 옮기기", 20, Color.WHITE))
 	transfer_header.add_child(Ui.label("로켓 %d / %d" % [Schema.total(ship["cargo"]), _session.balance.cargo_capacity()], 16, Ui.DIM))
 	transfer_header.add_child(Ui.spacer())
-	transfer_header.add_child(Ui.primary_button("전부 내리기", func() -> void: _unload_all(), 17))
+	transfer_header.add_child(Ui.button("건설 재료 내리기", func() -> void: _unload_all(), 17))
 	_right.add_child(transfer_header)
 	for resource: String in Schema.CARGO_RESOURCES:
 		var on_ship: int = Schema.amount(ship["cargo"], resource)
@@ -878,7 +931,7 @@ func _rebuild_right() -> void:
 	var fuel: int = Schema.amount(colony["inventory"], "fuel")
 	if fuel > 0 or int(_report["rates"].get("fuel", 0)) != 0:
 		var fuel_line := Ui.hbox(8)
-		fuel_line.add_child(Ui.label("연료  기지 %d  ·  로켓 %d / %d" % [fuel, ship["fuel"], _session.balance.fuel_capacity()], 17,
+		fuel_line.add_child(Ui.label("연료  기지 %d  ·  로켓 %d / %d" % [fuel, ship["fuel"], _session.balance.fuel_capacity_for(_state)], 17,
 				Ui.resource_color("fuel")))
 		fuel_line.add_child(Ui.spacer())
 		fuel_line.add_child(Ui.button("로켓에 넣기", func() -> void: _refuel(), 16))
@@ -938,6 +991,14 @@ func _rebuild_right() -> void:
 	takeoff.disabled = _departing
 	_right.add_child(takeoff)
 	_right.add_child(Ui.label("떠나 있어도 기지는 계속 일해요.", 15, Ui.DIM))
+	_fit_right_panel.call_deferred()
+
+
+func _fit_right_panel() -> void:
+	if _right_scroll == null or not is_instance_valid(_right_scroll):
+		return
+	var limit: float = _ui.size.y - 96.0 - 96.0
+	_right_scroll.custom_minimum_size.y = minf(_right.get_combined_minimum_size().y, limit)
 
 
 func _small_button(text: String, callback: Callable, tooltip: String) -> Button:
@@ -979,7 +1040,7 @@ func _cell_text() -> String:
 # ───────────────────────── 입력 ─────────────────────────
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _main.overlay_open():
+	if _main.overlay_open() or _exchange != null:
 		return
 	if event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
@@ -1091,7 +1152,7 @@ func _transfer(resource: String, amount: int, direction: String) -> void:
 
 func _unload_all() -> void:
 	var moved := false
-	for resource: String in ["parts", "metal", "ice", "silicon", "ore"]:
+	for resource: String in ["parts", "metal"]:
 		var colony: Dictionary = _colony()
 		var available: int = Schema.amount(_state["ship"]["cargo"], resource)
 		var free: int = int(colony["capacity"]) - Schema.total(colony["inventory"])
@@ -1102,14 +1163,134 @@ func _unload_all() -> void:
 			_state = _session.state()
 			moved = true
 	if not moved:
-		_main.toast("내릴 짐이 없거나 기지 창고가 가득 찼어요.", "warm")
+		_main.toast("내릴 금속·부품이 없거나 기지 창고가 가득 찼어요.", "warm")
 
 
 func _refuel() -> void:
 	var colony: Dictionary = _colony()
-	var amount: int = mini(Schema.amount(colony["inventory"], "fuel"), _session.balance.fuel_capacity() - int(_state["ship"]["fuel"]))
+	var amount: int = mini(Schema.amount(colony["inventory"], "fuel"), _session.balance.fuel_capacity_for(_state) - int(_state["ship"]["fuel"]))
 	_session.dispatch({"type": "TRANSFER", "colony_id": _colony_id, "resource": "fuel", "amount": maxi(amount, 1),
 			"direction": "colony_to_ship"})
+
+
+## 문화교류 미니게임을 연다. 끝나면 받은 별을 EXCHANGE 명령으로 보낸다.
+func _open_exchange() -> void:
+	if _exchange != null:
+		return
+	_exchange = ExchangeGame.new()
+	_exchange.call("setup", _planet.get("exchange", {}), _session.balance.native_name(_body_id))
+	_main.call("top_layer").add_child(_exchange)
+	_exchange.connect("finished", func(stars: int) -> void:
+		_exchange.queue_free()
+		_exchange = null
+		_session.dispatch({"type": "EXCHANGE", "colony_id": _colony_id, "stars": stars})
+		for native: Dictionary in _natives:
+			native["node"].call("hop")
+	)
+
+
+## 행성 곳곳에 숨은 보물을 놓는다(아직 못 찾은 것만).
+func _build_treasures() -> void:
+	var colony: Dictionary = _colony()
+	if colony.is_empty():
+		return
+	var spots: Array = Terrain.treasure_spots(_body_id, int(colony["seed"]), int(colony["generator_version"]),
+			_session.balance.treasure_count(), 60, int(PI * RADIUS * 0.92))
+	var color: Color = _look["plant"]
+	for index: int in range(spots.size()):
+		if index in colony.get("found", []):
+			continue
+		var spot: Vector2i = spots[index]
+		var angle := deg_to_rad(spot.y * 0.1)
+		var flat := Vector2(cos(angle), sin(angle)) * float(spot.x)
+		var node := Node3D.new()
+		var gem_material := StandardMaterial3D.new()
+		gem_material.albedo_color = color.lightened(0.4)
+		gem_material.emission_enabled = true
+		gem_material.emission = color
+		gem_material.emission_energy_multiplier = 2.2
+		for turn: int in range(2):
+			var shard := PrismMesh.new()
+			shard.size = Vector3(2.6, 2.6, 2.6)
+			var shard_instance := MeshInstance3D.new()
+			shard_instance.mesh = shard
+			shard_instance.material_override = gem_material
+			shard_instance.rotation_degrees = Vector3(180.0 * turn, 45.0 * turn, 0.0)
+			shard_instance.position = Vector3(0, 1.3 if turn == 0 else -1.3, 0)
+			shard_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(shard_instance)
+		node.add_child(BodyStyle.glow_quad(13.0, color, 1.1, 2.0))
+		add_child(node)
+		_treasures.append({"id": index, "node": node, "flat": flat})
+
+
+func _update_treasures(_delta: float) -> void:
+	var nearest := -1
+	var nearest_distance := 1.0e9
+	var player_position := _player.global_position
+	for index: int in range(_treasures.size() - 1, -1, -1):
+		var treasure: Dictionary = _treasures[index]
+		var flat: Vector2 = treasure["flat"]
+		var normal := PlanetMap.normal_at(flat.x, flat.y)
+		var node: Node3D = treasure["node"]
+		node.global_transform = Transform3D(PlanetMap.basis_for(normal).rotated(normal, _time * 1.6),
+				normal * (RADIUS + _height_at(flat.x, flat.y) + 5.5 + sin(_time * 2.4 + index) * 0.9))
+		var distance := RADIUS * _player_normal.angle_to(normal)
+		if distance < 9.0 and not _main.overlay_open() and _exchange == null:
+			if _session.dispatch({"type": "COLLECT", "colony_id": _colony_id, "item_id": treasure["id"]})["ok"]:
+				_state = _session.state()
+				Sfx.play("friend")
+				node.queue_free()
+				_treasures.remove_at(index)
+				continue
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = index
+	if nearest >= 0 and nearest < _treasures.size():
+		var flat: Vector2 = _treasures[nearest]["flat"]
+		_treasure_label.text = "%s  %d m" % [_planet.get("treasure", "보물"), int(nearest_distance)]
+		_position_label(_treasure_label, PlanetMap.to_sphere(flat.x, flat.y, 13.0), _camera.global_position, _distance < 420.0)
+	else:
+		_treasure_label.visible = false
+	var _unused := player_position
+
+
+## 소원을 들어준 다른 행성의 친구들이 길동무로 따라온다.
+func _build_companions() -> void:
+	var helped: Array = []
+	for other_id: String in _state["colonies"]:
+		if other_id != _body_id and _state["colonies"][other_id].get("helped", false):
+			helped.append(other_id)
+	helped.sort()
+	for index: int in range(helped.size()):
+		var companion := CuteCharacter.new()
+		companion.call("configure", "native", CuteCharacter.NATIVE_LOOKS.get(helped[index], CuteCharacter.DEFAULT_LOOK))
+		companion.scale = Vector3.ONE * 0.8
+		add_child(companion)
+		_companions.append({"node": companion, "normal": _player_normal, "slot": index})
+
+
+func _update_companions(delta: float) -> void:
+	for companion: Dictionary in _companions:
+		var slot: int = companion["slot"]
+		var side := _player_heading.cross(_player_normal).normalized()
+		var behind := -_player_heading * (11.0 + slot * 7.0) + side * (6.0 if slot % 2 == 0 else -6.0)
+		var target := (_player_normal + behind / RADIUS).normalized()
+		var normal: Vector3 = companion["normal"]
+		var gap := RADIUS * normal.angle_to(target)
+		var walking := gap > 1.5
+		if walking:
+			normal = normal.slerp(target, minf(26.0 * delta / gap, 1.0)).normalized()
+			companion["normal"] = normal
+		var node: Node3D = companion["node"]
+		node.call("set_walking", walking)
+		node.call("show_heart", true)
+		if _player.call("is_hopping") and not node.call("is_hopping"):
+			node.call("hop")
+		var flat := PlanetMap.from_sphere(normal)
+		var toward := _tangent(_player.global_position - normal * RADIUS, normal)
+		node.global_transform = Transform3D(PlanetMap.basis_for(normal, toward).scaled(Vector3.ONE * 0.8),
+				normal * (RADIUS + _height_at(flat.x, flat.y)))
 
 
 ## 카메라를 그 칸 쪽으로 돌린다.

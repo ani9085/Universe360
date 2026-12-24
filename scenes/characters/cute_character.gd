@@ -26,6 +26,7 @@ var _time := 0.0
 var _walking := false
 var _hop := 0.0
 var _phase := 0.0
+var _jump_scale := 1.0
 
 
 ## kind: "astronaut"(플레이어), "pioneer"(개척자), "native"(원주민)
@@ -48,6 +49,11 @@ func set_walking(walking: bool) -> void:
 	_walking = walking
 
 
+## 점프 높이 배율. 중력이 약한 행성일수록 높이, 오래 뜬다.
+func set_jump_scale(scale_factor: float) -> void:
+	_jump_scale = clampf(scale_factor, 0.6, 3.0)
+
+
 ## 깡충 뛰기(인사·점프).
 func hop() -> void:
 	if _hop <= 0.0:
@@ -68,8 +74,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	var bounce := 0.0
 	if _hop > 0.0:
-		_hop = maxf(_hop - delta * 1.9, 0.0)
-		bounce = sin((1.0 - _hop) * PI) * 2.6
+		_hop = maxf(_hop - delta * 1.9 / sqrt(_jump_scale), 0.0)
+		bounce = sin((1.0 - _hop) * PI) * 2.6 * _jump_scale
 	var stride := _time * (11.0 if _walking else 2.4) + _phase
 	_body.position.y = bounce + (absf(sin(stride)) * 0.35 if _walking else sin(stride) * 0.1)
 	_body.rotation.z = sin(stride) * (0.09 if _walking else 0.03)

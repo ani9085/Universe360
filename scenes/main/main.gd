@@ -185,6 +185,11 @@ func overlay_open() -> bool:
 	return not _in_game or _pause.visible or _civ.visible
 
 
+## 미니게임처럼 화면 전체를 덮는 창을 붙일 곳(임무 띠·알림보다 위).
+func top_layer() -> Control:
+	return _ui
+
+
 func toast(message: String, kind: String = "info") -> void:
 	_toasts.show_message(message, kind)
 

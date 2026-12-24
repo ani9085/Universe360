@@ -66,6 +66,10 @@ func _rebuild(state: Dictionary, body_id: String, quote: Dictionary) -> void:
 	_column.add_child(title)
 	var kind_text: String = KIND_TEXT.get(str(body.get("subtype", "")), "위성" if body["kind"] == "moon" else "천체")
 	_column.add_child(Ui.label(kind_text, 18, Ui.ACCENT))
+	if body["landable"]:
+		var planet: Dictionary = _session.balance.planet(body_id)
+		_column.add_child(Ui.paragraph("%s — %s" % [planet.get("title", ""), planet.get("trait", "")], 17, Ui.WARM, 430))
+		_column.add_child(Ui.paragraph("%s  ·  이곳 친구: %s (상상 속 원주민)" % [planet.get("fact", ""), _session.balance.native_name(body_id)], 15, Ui.DIM, 430))
 	_column.add_child(Ui.separator())
 
 	_data_row("평균 반지름", _km(body.get("radius_km")), body_id, "radius_km")
@@ -106,9 +110,9 @@ func _rebuild(state: Dictionary, body_id: String, quote: Dictionary) -> void:
 		else:
 			_column.add_child(Ui.paragraph(_no_landing_reason(body), 18, Ui.DIM, 430))
 		if body_id == _session.balance.resupply_body():
-			var needs_fuel: bool = ship["fuel"] < _session.balance.fuel_capacity()
-			var resupply := Ui.button("지구 궤도 보급받기 (연료·기본 자재)", func() -> void: resupply_requested.emit())
-			resupply.tooltip_text = "연료를 가득 채우고 부품 20·금속 50까지 보충합니다(게임 규칙)."
+			var needs_fuel: bool = ship["fuel"] < _session.balance.resupply_fuel()
+			var resupply := Ui.button("지구 궤도 보급받기 (기본 연료·자재)", func() -> void: resupply_requested.emit())
+			resupply.tooltip_text = "연료를 %d까지 채우고 부품 20·금속 50까지 보충해요. 더 많은 연료는 행성 친구들과 문화교류를 해서 얻어요." % _session.balance.resupply_fuel()
 			if needs_fuel:
 				resupply.add_theme_color_override("font_color", Ui.WARM)
 			_column.add_child(resupply)

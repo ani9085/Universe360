@@ -7,6 +7,8 @@
 |---|---|---|---|
 | `jpl_planet_phys` | [JPL SSD — Planetary Physical Parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html) | 8행성 평균·적도 반지름, 질량, 자전·공전 주기 | 관측값 |
 | `jpl_approx_pos` | [JPL SSD — Approximate Positions of the Planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html) Table 1 | 케플러 요소와 세기당 변화율(1800–2050 AD) | 모델값 |
+| `jpl_planet_gravity` | 같은 표의 적도 중력([*] 유도값) | 행성 표면 중력 — 점프 높이에 사용 | 파생값 |
+| `jpl_sat_gravity_derived` | 위성 GM ÷ 평균 반지름² | 달 표면 중력 1.624 m/s² | 파생값 |
 | `jpl_sat_phys` | [JPL SSD — Planetary Satellite Physical Parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) | 달 평균 반지름, GM | 관측값 |
 | `jpl_sat_mass_derived` | 위와 같음 | 달 질량 = GM ÷ G | 파생값 |
 | `jpl_sat_elem` | [JPL SSD — Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/) | 달 평균 궤도 요소, 근점·교점 세차 주기 | 모델값 |
@@ -50,5 +52,5 @@
 
 ## 상상으로 만든 것
 
-꼬마 행성의 모양·크기·지형, 자원 노드와 매장량, 원주민(달토끼, 화성 꼬물이, 수성 돌돌이, 금성 구름이), 이동 시간과 연료,
-시설 수치는 모두 게임 설정입니다. 실제 이 천체들에서 생명체가 발견된 적은 없고, 실제 지표와 자원을 나타내지 않습니다.
+꼬마 행성의 모양·크기·지형, 자원 노드와 매장량, 원주민(달토끼, 화성 꼬물이, 수성 돌돌이, 금성 구름이)과 그 소원·문화교류 놀이,
+숨은 보물, 행성별 햇빛 배율, 이동 시간과 연료, 시설 수치는 모두 게임 설정입니다. 햇빛 배율과 자원 분포는 실제 특징(태양과의 거리, 금성의 구름 등)에서 착안했을 뿐 실측값이 아닙니다. 실제 이 천체들에서 생명체가 발견된 적은 없고, 실제 지표와 자원을 나타내지 않습니다.

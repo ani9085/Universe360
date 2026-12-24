@@ -41,8 +41,9 @@ static func _travel(t: RefCounted) -> void:
 	t.suite("navigation — 목적지 검사")
 	t.code(game.dispatch({"type": "TRAVEL", "body_id": Schema.MOON}), "INVALID_TARGET", "현재 위치로는 이동 불가")
 	var far: Dictionary = game.navigation.quote(game.state(), "sol.jupiter")
-	t.ok(far["ok"] and far["fuel"] == 30 and far["ticks"] == 90, "달→목성: 구역 2칸 차이로 연료 30, 90 tick")
-	t.eq(game.navigation.quote(game.state(), "sol.neptune")["fuel"], 60, "달→해왕성: 연료 60")
+	t.ok(far["ok"] and far["fuel"] == 40 and far["ticks"] == 120, "달→목성: 구역 3칸 차이로 연료 40, 120 tick")
+	t.eq(game.balance.route(Schema.MOON, "sol.neptune")["fuel"], 100, "달→해왕성: 연료 100 (먼 곳일수록 많이 든다)")
+	t.code(game.navigation.quote(game.state(), "sol.neptune"), "INSUFFICIENT_FUEL", "연료 95 로는 해왕성까지 갈 수 없다")
 	t.eq(game.navigation.quote(game.state(), "sol.venus")["fuel"], 20, "달→금성: 연료 20")
 	t.code(game.dispatch({"type": "TRAVEL", "body_id": "nearby.sirius"}), "INVALID_TARGET", "인근 항성으로는 이동 불가")
 	t.code(game.dispatch({"type": "TRAVEL", "body_id": "sol.nowhere"}), "INVALID_TARGET", "없는 천체 거부")
@@ -120,7 +121,7 @@ static func _fuel(t: RefCounted) -> void:
 
 	var result: Dictionary = game.dispatch({"type": "RESUPPLY"})
 	t.ok(result["ok"], "지구 궤도 보급 성공")
-	t.eq(game.state()["ship"]["fuel"], 100, "연료 100 으로 보충")
+	t.eq(game.state()["ship"]["fuel"], 20, "지구 보급은 연료 20 까지만 (나머지는 문화교류로)")
 	t.patch(game, func(state: Dictionary) -> void:
 		state["ship"]["cargo"]["metal"] = 3
 		state["ship"]["cargo"]["parts"] = 0
@@ -143,7 +144,7 @@ static func _fuel(t: RefCounted) -> void:
 	game.router.step_ticks(60)
 	t.eq(game.state()["ship"]["body_id"], Schema.EARTH, "지구 궤도 도착 — 막히지 않는다")
 	game.dispatch({"type": "RESUPPLY"})
-	t.eq(game.state()["ship"]["fuel"], 100, "보급 후 다시 출발 가능")
+	t.eq(game.state()["ship"]["fuel"], 20, "보급 후 달까지 다시 출발 가능")
 
 	t.suite("navigation — 초기 연료로 MVP 왕복")
 	game = t.session()

@@ -174,6 +174,13 @@ func _colony_section(state: Dictionary, colony_id: String) -> Control:
 	autopilot.toggled.connect(func(pressed: bool) -> void: autopilot_requested.emit(colony_id, pressed))
 	header.add_child(autopilot)
 	column.add_child(header)
+	var planet: Dictionary = _session.balance.planet(colony["body_id"])
+	var star_count: int = int(colony.get("stars", 0))
+	column.add_child(Ui.paragraph("%s — %s" % [planet.get("title", ""), planet.get("trait", "")], 17, Ui.DIM))
+	column.add_child(Ui.label("%s 친구 %d/%d  ·  소원 %s  ·  문화교류 %s  ·  %s %d/%d" % [
+			_session.balance.native_name(colony["body_id"]), colony["friends"].size(), _session.balance.native_count(),
+			"들어줌 ♥" if colony.get("helped", false) else "아직", "★".repeat(star_count) + "☆".repeat(3 - star_count),
+			planet.get("treasure", "보물"), colony.get("found", []).size(), _session.balance.treasure_count()], 18, Color(1.0, 0.75, 0.85)))
 
 	var stock := Ui.hbox(18)
 	stock.add_child(Ui.label("재고 %d / %d" % [report["used"], report["capacity"]], 19, Ui.TEXT))

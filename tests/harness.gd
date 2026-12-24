@@ -59,10 +59,15 @@ func summary() -> int:
 # ── 공통 준비 ──
 
 ## 임시 저장 경로를 쓰는 새 세션(자동 저장 끔).
-func session(world_seed: int = 360) -> RefCounted:
+## full_tank 이면 연료를 100 으로 채워 준다(연료 규칙과 무관한 검사용). 실제 새 게임의 연료는 20 이다.
+func session(world_seed: int = 360, full_tank: bool = true) -> RefCounted:
 	var created: RefCounted = Session.new(TEST_SAVE)
 	created.autosave_enabled = false
 	created.new_game(world_seed)
+	if full_tank:
+		patch(created, func(state: Dictionary) -> void:
+			state["ship"]["fuel"] = 100
+		)
 	return created
 
 
