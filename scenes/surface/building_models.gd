@@ -140,6 +140,9 @@ static func create(type: String) -> Node3D:
 			link.rotation_degrees = Vector3(60.0, 0.0, 0.0)
 		_:
 			_box(root, Vector3(8.0, 4.0, 8.0), Vector3(0, 2.4, 0), hull)
+	var porch := BodyStyle.glow_quad(6.0, Color(1.0, 0.78, 0.45), 0.7, 2.2)
+	porch.position = Vector3(0, 2.2, 7.0)
+	root.add_child(porch)
 	_cylinder(root, 0.12, 0.12, 6.5, Vector3(-5.6, 3.5, -5.6), dark)
 	var lamp_mesh := SphereMesh.new()
 	lamp_mesh.radius = 0.55

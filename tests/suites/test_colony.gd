@@ -20,6 +20,7 @@ static func run(t: RefCounted) -> void:
 	_evaluate(t)
 	_planet_traits(t)
 	_exchange(t)
+	_native_homes(t)
 
 
 static func _terrain(t: RefCounted) -> void:
@@ -507,6 +508,27 @@ static func _planet_traits(t: RefCounted) -> void:
 	t.code(game.dispatch({"type": "COLLECT", "colony_id": MOON, "item_id": 8}), "INVALID_TARGET", "없는 보물")
 	t.code(game.dispatch({"type": "COLLECT", "colony_id": MOON, "item_id": -1}), "INVALID_TARGET", "음수 번호")
 	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
+
+
+static func _native_homes(t: RefCounted) -> void:
+	t.suite("colony — 원주민의 집 자리는 지키기")
+	var game: RefCounted = t.landed()
+	var colony: Dictionary = t.colony_of(game)
+	var homes: Dictionary = Terrain.native_cells(MOON, colony["seed"], colony["generator_version"], 5, colony["deposits"])
+	t.eq(homes.size(), 5, "원주민의 집 5채")
+	var home: int = homes.keys()[0]
+	var before: Dictionary = game.router.snapshot()
+	t.code(t.build(game, "storage", Vector2i(home % 32, int(home / 32))), "INVALID_PLACEMENT", "원주민의 집 자리에는 지을 수 없다")
+	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
+	var safe := true
+	for _index: int in range(12):
+		var cell: Vector2i = game.advisor.free_cell(t.colony_of(game))
+		if homes.has(cell.y * 32 + cell.x) or not t.build(game, "storage", cell)["ok"]:
+			safe = false
+		t.patch(game, func(state: Dictionary) -> void:
+			state["colonies"][MOON]["inventory"]["metal"] = 40
+		)
+	t.ok(safe, "도우미가 고르는 빈자리는 원주민의 집을 피한다 (12번 연속 건설)")
 
 
 static func _exchange(t: RefCounted) -> void:

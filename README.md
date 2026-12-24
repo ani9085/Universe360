@@ -11,7 +11,8 @@
 |---|---|
 | ![태양계](docs/evidence/screens/05_solar_system.jpg) | ![달 기지](docs/evidence/screens/09c_close_up.jpg) |
 | ![지구 궤도](docs/evidence/screens/02_earth_orbit.jpg) | ![행성 전체](docs/evidence/screens/09b_whole_planet.jpg) |
-| ![시작 화면](docs/evidence/screens/01_start_menu.jpg) | ![금성](docs/evidence/screens/18_venus_surface.jpg) |
+| ![시작 화면](docs/evidence/screens/01_start_menu.jpg) | ![화성 전체](docs/evidence/screens/15c_mars_whole.jpg) |
+| ![문화교류](docs/evidence/screens/09e_exchange_play.jpg) | ![금성](docs/evidence/screens/18_venus_surface.jpg) |
 
 ## 어떻게 노는 게임인가
 
@@ -25,6 +26,8 @@
    소원을 들어준 친구는 채굴을 도와주고, 길동무가 되어 다른 행성까지 함께 여행합니다.
 6. **함께 쓰는 기지** — 발전기·채굴기·정제기·창고·연구소를 짓습니다. 도우미가 다음에 지을 것과 자리를 알려 주고, 떠나 있어도 기지는 계속 일합니다.
 7. **보물 찾기** — 행성 곳곳(뒤편 포함)에 숨은 보물 8개를 찾습니다.
+   행성마다 풍경도 다릅니다: 달은 빛나는 버섯과 달꽃, 화성은 바위기둥과 선인장, 수성은 수정과 햇빛 꽃, 금성은 구름 뭉치와 작은 화산.
+   원주민의 집이 있는 자리에는 시설을 지을 수 없습니다.
 8. **더 멀리** — 연구가 쌓이면 부품 공장·자율 건설·연료 합성이 열리고, 별을 모아 목성·토성·천왕성·해왕성까지 갑니다.
 
 화면 위쪽의 **임무 띠**가 지금 할 일을 알려 주고(26단계), `C`(문명 현황)에서 임무 수첩과 행성별 현황을 볼 수 있습니다.

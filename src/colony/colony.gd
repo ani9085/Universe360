@@ -158,6 +158,9 @@ func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, gri
 		return _placement("INVALID_PLACEMENT", "착륙 구역 밖에는 지을 수 없습니다.")
 	if Terrain.is_pad(grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", "착륙장 위에는 지을 수 없습니다.")
+	if Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(),
+			colony["deposits"]).has(grid_y * Terrain.GRID + grid_x):
+		return _placement("INVALID_PLACEMENT", "%s의 집이 있는 곳이에요. 다른 자리에 지어요." % _balance.native_name(colony["body_id"]))
 	if not Terrain.is_buildable(colony["body_id"], colony["seed"], colony["generator_version"], grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", "경사가 급해서 지을 수 없는 곳입니다.")
 	for building: Dictionary in colony["buildings"]:

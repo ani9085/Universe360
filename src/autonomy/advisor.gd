@@ -105,6 +105,9 @@ func free_cell(colony: Dictionary) -> Vector2i:
 		occupied[int(building["grid_y"]) * Terrain.GRID + int(building["grid_x"])] = true
 	for deposit: Dictionary in colony["deposits"]:
 		occupied[int(deposit["grid_y"]) * Terrain.GRID + int(deposit["grid_x"])] = true
+	for home: int in Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"],
+			_balance.native_count(), colony["deposits"]):
+		occupied[home] = true
 	var mask: PackedByteArray = Terrain.buildable_mask(colony["body_id"], colony["seed"], colony["generator_version"])
 	for cell: int in _ordered_cells():
 		if mask[cell] == 1 and not occupied.has(cell):

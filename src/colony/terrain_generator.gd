@@ -90,6 +90,18 @@ static func treasure_spots(body_id: String, seed: int, version: int, count: int,
 	return spots
 
 
+## 원주민의 집이 있는 칸 {칸 번호: true}. 이 칸에는 시설을 지을 수 없다.
+static func native_cells(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
+	var key := "homes|%s|%d|%d|%d" % [body_id, seed, version, count]
+	if _cache.has(key):
+		return _cache[key]
+	var cells := {}
+	for spot: Vector2i in native_spots(body_id, seed, version, count, deposits):
+		cells[spot.y * GRID + spot.x] = true
+	_cache[key] = cells
+	return cells
+
+
 ## 원주민이 사는 자리(격자 칸). 건설 가능한 칸 중 착륙장과 자원 노드를 피해 고른다. 화면 표현 전용.
 static func native_spots(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Array:
 	var mask := buildable_mask(body_id, seed, version)

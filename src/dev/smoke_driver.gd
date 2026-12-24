@@ -227,6 +227,10 @@ func _run_smoke() -> void:
 	_check(session.dispatch({"type": "LAND", "body_id": "sol.mars"})["ok"], "화성 착륙")
 	await _wait(3.2)
 	await _shot("15_mars_surface")
+	_main.view.set("_distance_target", 560.0)
+	await _wait(1.5)
+	await _shot("15c_mars_whole")
+	_main.view.set("_distance_target", 105.0)
 	_check((_main.view.get("_companions") as Array).size() == 1, "소원을 들어준 달토끼가 길동무로 화성에 함께 왔다")
 	# 화성의 문화교류(순서 따라 하기)를 실제로 진행한다.
 	session.dispatch({"type": "BEFRIEND", "colony_id": "sol.mars", "native_id": 0})

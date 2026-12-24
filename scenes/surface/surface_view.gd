@@ -18,6 +18,7 @@ const BodyStyle := preload("res://scenes/space/body_style.gd")
 const SkyShader := preload("res://scenes/space/shaders/sky.gdshader")
 const Sfx := preload("res://src/ui/sfx.gd")
 const ExchangeGame := preload("res://scenes/surface/exchange_game.gd")
+const Decor := preload("res://scenes/surface/decor_models.gd")
 
 const RESOLUTION := 128
 const SIZE := 512.0
@@ -48,13 +49,13 @@ const LOOKS := {
 		"base": Color(0.5, 0.62, 0.72), "alt": Color(0.84, 0.8, 0.68), "dark": Color(0.32, 0.38, 0.5),
 		"haze": 0.12, "horizon": Color(0.5, 0.35, 0.2), "zenith": Color(0.03, 0.03, 0.06),
 		"halo": Color(1.0, 0.86, 0.62), "sun_energy": 1.05, "sun_color": Color(1.0, 0.95, 0.85),
-		"ambient": Color(0.75, 0.74, 0.8), "ambient_energy": 0.4, "earth": false, "plant": Color(0.5, 1.0, 0.95),
+		"ambient": Color(0.75, 0.74, 0.8), "ambient_energy": 0.4, "earth": false, "plant": Color(0.5, 1.0, 0.95), "sun_size": 2.6,
 	},
 	"sol.venus": {
 		"base": Color(0.95, 0.76, 0.4), "alt": Color(0.98, 0.6, 0.42), "dark": Color(0.72, 0.48, 0.26),
 		"haze": 0.8, "horizon": Color(1.0, 0.86, 0.52), "zenith": Color(0.72, 0.5, 0.3),
 		"halo": Color(1.0, 0.9, 0.5), "sun_energy": 0.8, "sun_color": Color(1.0, 0.92, 0.75),
-		"ambient": Color(1.0, 0.86, 0.6), "ambient_energy": 0.45, "earth": false, "plant": Color(0.6, 0.95, 0.5),
+		"ambient": Color(1.0, 0.86, 0.6), "ambient_energy": 0.45, "earth": false, "plant": Color(1.0, 0.9, 0.55), "clouds": true,
 	},
 }
 
@@ -89,6 +90,9 @@ var _treasure_label: Label
 var _companions: Array = []
 var _exchange: Control
 var _planet: Dictionary = {}
+var _cell_props: Dictionary = {}
+var _house_cells: Dictionary = {}
+var _cloud_ring: Node3D
 
 var _building_nodes: Dictionary = {}
 var _deposit_labels: Dictionary = {}
@@ -203,7 +207,7 @@ func _build_environment() -> void:
 	sun.shadow_blur = 2.0
 	add_child(sun)
 	var to_sun: Vector3 = sun.global_transform.basis.z
-	var disc := BodyStyle.glow_quad(1100.0, _look["sun_color"], 2.2, 3.4)
+	var disc := BodyStyle.glow_quad(1100.0 * float(_look.get("sun_size", 1.0)), _look["sun_color"], 2.2, 3.4)
 	disc.position = to_sun * 5200.0
 	add_child(disc)
 	add_child(BodyStyle.glow_quad(RADIUS * 3.3, _look["halo"], 0.42, 1.5))
@@ -340,13 +344,16 @@ func _build_planet() -> void:
 	_blocked.visible = false
 	add_child(_blocked)
 
-	# 꾸밈: 구역 밖과 급경사 칸에 반짝이 풀과 조약돌.
-	var plant_color: Color = _look["plant"]
+	# 꾸밈: 행성마다 다른 풍경. 구역 밖과 급경사 칸에는 큰 소품, 구역 안 빈 칸에는 작은 소품, 원주민 자리에는 집.
 	var decor := RandomNumberGenerator.new()
 	decor.seed = seed + 99
+	var homes: Dictionary = Terrain.native_cells(_body_id, seed, version, _session.balance.native_count(), colony.get("deposits", []))
+	var reserved: Dictionary = homes.duplicate()
+	for deposit: Dictionary in colony.get("deposits", []):
+		reserved[int(deposit["grid_y"]) * GRID + int(deposit["grid_x"])] = true
 	var placed := 0
 	var attempts := 0
-	while placed < 90 and attempts < 2000:
+	while placed < 150 and attempts < 4000:
 		attempts += 1
 		var angle := decor.randf() * TAU
 		var reach := sqrt(decor.randf()) * PI * RADIUS * 0.97
@@ -354,57 +361,59 @@ func _build_planet() -> void:
 		var cell := PlanetMap.cell_of(flat)
 		if cell.x >= 0 and mask[cell.y * GRID + cell.x] == 1:
 			continue
-		var prop := _decoration(decor, plant_color, dark)
-		_place(prop, flat, 0.0, decor.randf() * TAU)
+		var prop := Decor.prop(_body_id, decor, dark)
+		_place(prop, flat, float(prop.get_meta("lift", 0.0)), decor.randf() * TAU, decor.randf_range(1.7, 2.6))
 		add_child(prop)
 		placed += 1
+	for _index: int in range(130):
+		var cell_index := decor.randi() % (GRID * GRID)
+		var grid_x := cell_index % GRID
+		var grid_y := int(cell_index / GRID)
+		if mask[cell_index] != 1 or reserved.has(cell_index) or Terrain.is_pad(grid_x, grid_y) or _cell_props.has(cell_index):
+			continue
+		var small := Decor.small_prop(_body_id, decor, dark)
+		_place(small, PlanetMap.cell_center(grid_x, grid_y) + Vector2(decor.randf_range(-4.0, 4.0), decor.randf_range(-4.0, 4.0)),
+				0.0, decor.randf() * TAU, decor.randf_range(1.5, 2.1))
+		add_child(small)
+		_cell_props[cell_index] = small
+	for cell_index: int in homes:
+		var home := Decor.house(_body_id, decor)
+		_place(home, PlanetMap.cell_center(cell_index % GRID, int(cell_index / GRID)), 0.0, decor.randf() * TAU, 1.45)
+		add_child(home)
+		_house_cells[cell_index] = true
+	_build_ambience(decor)
 
 
-func _decoration(random: RandomNumberGenerator, plant_color: Color, rock_color: Color) -> Node3D:
-	var root := Node3D.new()
-	if random.randf() < 0.55:
-		var stem_material := StandardMaterial3D.new()
-		stem_material.albedo_color = plant_color.darkened(0.35)
-		for stalk: int in range(random.randi_range(1, 3)):
-			var height := random.randf_range(2.2, 5.0)
-			var offset := Vector3(random.randf_range(-1.6, 1.6), 0, random.randf_range(-1.6, 1.6))
-			var stem := CylinderMesh.new()
-			stem.top_radius = 0.14
-			stem.bottom_radius = 0.2
-			stem.height = height
-			var stem_instance := MeshInstance3D.new()
-			stem_instance.mesh = stem
-			stem_instance.material_override = stem_material
-			stem_instance.position = offset + Vector3(0, height * 0.5, 0)
-			root.add_child(stem_instance)
-			var bulb_material := StandardMaterial3D.new()
-			bulb_material.albedo_color = plant_color
-			bulb_material.emission_enabled = true
-			bulb_material.emission = plant_color
-			bulb_material.emission_energy_multiplier = 1.1
-			var bulb := SphereMesh.new()
-			bulb.radius = random.randf_range(0.55, 0.95)
-			bulb.height = bulb.radius * 2.0
-			var bulb_instance := MeshInstance3D.new()
-			bulb_instance.mesh = bulb
-			bulb_instance.material_override = bulb_material
-			bulb_instance.position = offset + Vector3(0, height + 0.3, 0)
-			bulb_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(bulb_instance)
-	else:
-		var stone_material := StandardMaterial3D.new()
-		stone_material.albedo_color = rock_color.lightened(random.randf_range(0.0, 0.25))
-		stone_material.roughness = 0.9
-		for pebble: int in range(random.randi_range(1, 3)):
-			var stone := SphereMesh.new()
-			stone.radius = random.randf_range(1.0, 2.6)
-			stone.height = stone.radius * random.randf_range(1.1, 1.7)
-			var stone_instance := MeshInstance3D.new()
-			stone_instance.mesh = stone
-			stone_instance.material_override = stone_material
-			stone_instance.position = Vector3(random.randf_range(-2.4, 2.4), stone.height * 0.3, random.randf_range(-2.4, 2.4))
-			root.add_child(stone_instance)
-	return root
+## 분위기: 떠다니는 반짝이, 금성의 구름 띠.
+func _build_ambience(random: RandomNumberGenerator) -> void:
+	var motes := CPUParticles3D.new()
+	motes.amount = 170
+	motes.lifetime = 8.0
+	motes.preprocess = 8.0
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
+	motes.emission_sphere_radius = RADIUS + 15.0
+	motes.gravity = Vector3.ZERO
+	motes.direction = Vector3.UP
+	motes.spread = 180.0
+	motes.initial_velocity_min = 0.5
+	motes.initial_velocity_max = 2.0
+	motes.scale_amount_min = 0.5
+	motes.scale_amount_max = 1.5
+	var spark := QuadMesh.new()
+	spark.size = Vector2(2.4, 2.4)
+	spark.material = BodyStyle.glow_material(_look["plant"], 1.2, 2.0)
+	motes.mesh = spark
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(motes)
+	if _look.get("clouds", false):
+		_cloud_ring = Node3D.new()
+		add_child(_cloud_ring)
+		for _index: int in range(18):
+			var puff: Node3D = Decor.cloud(random)
+			puff.scale = Vector3.ONE * random.randf_range(1.6, 2.8)
+			var direction := Vector3(random.randf_range(-1, 1), random.randf_range(-0.7, 0.9), random.randf_range(-1, 1)).normalized()
+			puff.transform = Transform3D(PlanetMap.basis_for(direction).scaled(puff.scale), direction * (RADIUS + random.randf_range(58.0, 96.0)))
+			_cloud_ring.add_child(puff)
 
 
 func _build_fixtures() -> void:
@@ -701,6 +710,8 @@ func _animate(delta: float) -> void:
 		for spinner: Array in node.get_meta("spinners", []):
 			var part: Node3D = spinner[0]
 			part.rotate_object_local(spinner[1], float(spinner[2]) * delta)
+	if _cloud_ring != null:
+		_cloud_ring.rotate_y(delta * 0.025)
 	if _marker.visible:
 		var flat := PlanetMap.cell_center(_marker_cell.x, _marker_cell.y)
 		var normal := PlanetMap.normal_at(flat.x, flat.y)
@@ -772,8 +783,14 @@ func _sync_buildings() -> void:
 	_solid.clear()
 	for deposit: Dictionary in colony["deposits"]:
 		_solid[int(deposit["grid_y"]) * GRID + int(deposit["grid_x"])] = 5.0
+	for home: int in _house_cells:
+		_solid[home] = 6.0
 	for building: Dictionary in colony["buildings"]:
-		_solid[int(building["grid_y"]) * GRID + int(building["grid_x"])] = 7.2
+		var key: int = int(building["grid_y"]) * GRID + int(building["grid_x"])
+		_solid[key] = 7.2
+		if _cell_props.has(key):
+			_cell_props[key].queue_free()
+			_cell_props.erase(key)
 	var present := {}
 	for building: Dictionary in colony["buildings"]:
 		var building_id: String = building["id"]
@@ -1352,9 +1369,9 @@ func _point(x: float, z: float, lift: float) -> Vector3:
 
 
 ## 물체를 행성 위 평면 좌표에 세운다.
-func _place(node: Node3D, flat: Vector2, lift: float, spin: float = 0.0) -> void:
+func _place(node: Node3D, flat: Vector2, lift: float, spin: float = 0.0, size: float = 1.0) -> void:
 	var normal := PlanetMap.normal_at(flat.x, flat.y)
-	var basis := PlanetMap.basis_for(normal).rotated(normal, spin)
+	var basis := PlanetMap.basis_for(normal).rotated(normal, spin).scaled(Vector3.ONE * size)
 	node.transform = Transform3D(basis, normal * (RADIUS + _height_at(flat.x, flat.y) + lift))
 
 
