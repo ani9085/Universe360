@@ -19,8 +19,8 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 8)
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
 	offset_top = 34
-	offset_left = -420
-	offset_right = 420
+	offset_left = -460
+	offset_right = 460
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
@@ -40,9 +40,9 @@ func show_message(words: String, kind: String = "info") -> void:
 		line.add_child(Ui.icon(MARKS[kind][0], 24, MARKS[kind][1]))
 	var font: Font = Ui.font()
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
-	var label := Ui.para(words) if wide > 720.0 else Ui.text(words)
-	if wide > 720.0:
-		label.custom_minimum_size.x = 720.0
+	var label := Ui.para(words) if wide > 820.0 else Ui.text(words)
+	if wide > 820.0:
+		label.custom_minimum_size.x = 820.0
 	line.add_child(label)
 	slip.add_child(line)
 	add_child(slip)

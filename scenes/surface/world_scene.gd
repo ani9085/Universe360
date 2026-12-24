@@ -27,6 +27,7 @@ const RINGS := 126
 const SECTORS := 252
 const HOUSE_SCALE := 3.0
 const LANDMARK_SCALE := 3.15
+const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
 const SKY_REACH := 6000.0
 const NEIGHBOURS := 5
 
@@ -53,7 +54,10 @@ var _fill: DirectionalLight3D
 var _clouds: Node3D
 var _motes: CPUParticles3D
 var _batches: Array = []       ## [{node, way}] 지평선 너머면 감춘다
-var _cell_items: Dictionary = {}
+var _cell_items: Dictionary = {}     ## 칸 번호 → 그 칸에 심은 것들
+var _props: Array = []               ## 심은 나무와 돌 {transform, flat, size, refs, foot, top, wide, shown, hidden, gone}
+var _moving: Array = []              ## 지금 움츠리거나 자라는 것들
+var _part_wait := 0.0
 var _spinners: Array = []
 var _time := 0.0
 var _catalog: RefCounted
@@ -533,7 +537,9 @@ func _scatter(seed: int, deposits: Array) -> void:
 			if not groups.has(key):
 				groups[key] = []
 			var lean := random.randf() * TAU
-			groups[key].append({"transform": stand(flat, 0.0, Vector2.ZERO, lean, size), "flat": flat, "size": size})
+			if size > 1.4 and _before_camera(flat):
+				continue
+			groups[key].append({"transform": stand(flat, 0.0, Vector2.ZERO, lean, size), "flat": flat, "size": size, "refs": [], "shown": 1.0, "hidden": false, "gone": false})
 	_cover_ground(random, keep_out)
 	for key: String in groups:
 		var model := key.get_slice("|", 0)
@@ -542,6 +548,11 @@ func _scatter(seed: int, deposits: Array) -> void:
 		var bundle: Dictionary = Clay.bundle(model)
 		if bundle.is_empty():
 			continue
+		var shape := AABB()
+		for part: String in bundle["parts"]:
+			shape = shape.merge((bundle["parts"][part] as Mesh).get_aabb())
+		for item: Dictionary in items:
+			_note_prop(item, shape)
 		for part: String in bundle["parts"]:
 			var many := MultiMesh.new()
 			many.transform_format = MultiMesh.TRANSFORM_3D
@@ -549,12 +560,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 			many.instance_count = items.size()
 			for index: int in range(items.size()):
 				many.set_instance_transform(index, items[index]["transform"])
-				var cell := PlanetMap.cell_of(items[index]["flat"])
-				if cell.x >= 0:
-					var number := cell.y * GRID + cell.x
-					if not _cell_items.has(number):
-						_cell_items[number] = []
-					_cell_items[number].append([many, index])
+				items[index]["refs"].append([many, index])
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
 			node.material_override = Clay.material(bundle["materials"][part])
@@ -603,6 +609,13 @@ func _cover_ground(random: RandomNumberGenerator, keep_out: Array) -> void:
 			_batches.append({"node": node, "way": FACETS[facet]})
 
 
+## 내릴 때 카메라가 서는 길목. 착륙장이 나무에 가리지 않게 큰 것은 세우지 않는다.
+func _before_camera(flat: Vector2) -> bool:
+	var toward := landmark.normalized() if landmark != Vector2.INF else Vector2(0, -1)
+	var side := toward.orthogonal() * STEP_OUT
+	return flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, side - toward * 8.0, side - toward * 54.0)) < 14.0
+
+
 static func _near(flat: Vector2, spots: Array, extra: float) -> bool:
 	for spot: Dictionary in spots:
 		if flat.distance_to(spot["flat"]) < float(spot["radius"]) + extra:
@@ -629,24 +642,72 @@ static func _facet_of(way: Vector3) -> int:
 	return best
 
 
-## 시설을 지은 칸의 풀과 돌을 치운다.
+## 심은 것 하나의 키와 폭을 적어 둔다. 카메라를 가리는지 볼 때 쓴다.
+func _note_prop(item: Dictionary, shape: AABB) -> void:
+	var full: Transform3D = item["transform"]
+	var wide := maxf(shape.size.x, shape.size.z) * 0.5 * float(item["size"])
+	item["foot"] = full.origin
+	item["top"] = full * Vector3(0, shape.end.y, 0)
+	item["wide"] = wide * 0.9
+	_props.append(item)
+	var cell := PlanetMap.cell_of(item["flat"])
+	if cell.x >= 0:
+		var number := cell.y * GRID + cell.x
+		if not _cell_items.has(number):
+			_cell_items[number] = []
+		_cell_items[number].append(item)
+
+
+static func _resize(item: Dictionary, share: float) -> void:
+	item["shown"] = share
+	var full: Transform3D = item["transform"]
+	var now := Transform3D(full.basis * maxf(share, 0.0001), full.origin)
+	for spot: Array in item["refs"]:
+		(spot[0] as MultiMesh).set_instance_transform(spot[1], now)
+
+
+## 시설을 지은 칸의 나무와 돌을 치운다.
 func clear_cell(number: int) -> void:
-	for item: Array in _cell_items.get(number, []):
-		(item[0] as MultiMesh).set_instance_transform(item[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
+	for item: Dictionary in _cell_items.get(number, []):
+		item["gone"] = true
+		_resize(item, 0.0)
 	_cell_items.erase(number)
 
 
 ## from 에서 to 까지 폭 radius 안의 나무와 돌을 치운다(첫 화면에서 카메라 앞을 비울 때).
 func clear_band(from: Vector2, to: Vector2, radius: float) -> void:
-	for number: int in _cell_items:
-		for item: Array in _cell_items[number]:
-			var many: MultiMesh = item[0]
-			var way := many.get_instance_transform(item[1]).origin
-			if way.length() < 1.0:
-				continue
-			var flat := PlanetMap.from_sphere(way.normalized())
-			if flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, from, to)) < radius:
-				many.set_instance_transform(item[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3.ZERO))
+	for item: Dictionary in _props:
+		var flat: Vector2 = item["flat"]
+		if not item["gone"] and flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, from, to)) < radius:
+			item["gone"] = true
+			_resize(item, 0.0)
+
+
+## 카메라와 인형들(ends) 사이를 가리는 나무와 바위를 잠깐 움츠린다. 비켜나면 다시 자란다.
+func part_view(eye: Vector3, ends: Array, delta: float) -> void:
+	_part_wait -= delta
+	if _part_wait <= 0.0:
+		_part_wait = 0.1
+		for item: Dictionary in _props:
+			var hides := false
+			var foot: Vector3 = item["foot"]
+			if not item["gone"] and foot.distance_squared_to(eye) < 8100.0:
+				for end: Vector3 in ends:
+					var pair := Geometry3D.get_closest_points_between_segments(foot, item["top"], eye, end)
+					# 인형보다 뒤에 있는 것은 그대로 둔다.
+					if pair[0].distance_to(pair[1]) < float(item["wide"]) + 1.0 and pair[1].distance_to(end) > float(item["wide"]) * 0.7 + 1.5:
+						hides = true
+						break
+			if hides != bool(item["hidden"]):
+				item["hidden"] = hides
+				if item not in _moving:
+					_moving.append(item)
+	for index: int in range(_moving.size() - 1, -1, -1):
+		var item: Dictionary = _moving[index]
+		var goal := 0.0 if item["hidden"] or item["gone"] else 1.0
+		_resize(item, move_toward(float(item["shown"]), goal, delta * 5.0))
+		if is_equal_approx(float(item["shown"]), goal):
+			_moving.remove_at(index)
 
 
 # ───────────────────────── 분위기 ─────────────────────────

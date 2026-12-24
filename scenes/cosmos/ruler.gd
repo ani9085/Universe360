@@ -1,0 +1,101 @@
+extends PanelContainer
+## 넓이 자. 위로 갈수록 넓게 본다. 지금 넓이를 파란 세모가 가리키고, 줄을 누르면 그 넓이로 간다.
+## 오른쪽 숫자는 화면 가운데에서 끝까지의 거리이다.
+
+signal chosen(stop: int)
+
+const Ui := preload("res://src/ui/ui_kit.gd")
+const ROW := 42.0
+const WIDE := 320.0
+const LINE_AT := 20.0
+
+var _lane: Control
+var _about: Label
+var _rows: Array = []
+var _sizes: Array = []
+var _level := 1.0
+var _stop := -1
+
+
+func setup(count: int) -> Control:
+	var style := Ui.box(Ui.PAPER, 22, 16)
+	style.shadow_color = Color(Ui.NIGHT, 0.28)
+	style.shadow_size = 10
+	style.shadow_offset = Vector2(0, 4)
+	add_theme_stylebox_override("panel", style)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	position = Vector2(36, 32)
+	var column := Ui.column(6)
+	add_child(column)
+	var head := Ui.row(8)
+	head.add_child(Ui.text("넓게 보기", Ui.SMALL, Ui.INK, true))
+	head.add_child(Ui.spring())
+	head.add_child(Ui.text("가운데에서 끝까지", Ui.SMALL, Ui.INK_SOFT))
+	column.add_child(head)
+	_lane = Control.new()
+	_lane.custom_minimum_size = Vector2(WIDE, ROW * count)
+	_lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lane.draw.connect(_paint)
+	column.add_child(_lane)
+	for stop: int in range(count):
+		var row := Button.new()
+		row.position = Vector2(LINE_AT + 14.0, ROW * (count - 1 - stop) + 2.0)
+		row.size = Vector2(WIDE - LINE_AT - 14.0, ROW - 4.0)
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.focus_mode = Control.FOCUS_NONE
+		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row.clip_text = true
+		for state: String in ["normal", "hover", "pressed"]:
+			row.add_theme_stylebox_override(state, Ui.box({"normal": Ui.CLEAR, "hover": Ui.PAPER_SHADE, "pressed": Ui.PAPER_EDGE}[state], 8, 2))
+			row.add_theme_color_override({"normal": "font_color", "hover": "font_hover_color", "pressed": "font_pressed_color"}[state], Ui.INK)
+		row.add_theme_font_size_override("font_size", Ui.BODY)
+		row.pressed.connect(func() -> void:
+			Ui.Sfx.play("click")
+			chosen.emit(stop)
+		)
+		var far := Ui.text("", Ui.SMALL, Ui.INK_SOFT)
+		far.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		far.offset_right = -8
+		far.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		far.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(far)
+		_lane.add_child(row)
+		_rows.append(row)
+		_sizes.append(far)
+	column.add_child(Ui.gap(2))
+	_about = Ui.para("", WIDE, Ui.SMALL, Ui.INK)
+	column.add_child(_about)
+	return self
+
+
+func name_row(stop: int, words: String, far: String) -> void:
+	if _rows[stop].text != words:
+		_rows[stop].text = words
+	if _sizes[stop].text != far:
+		_sizes[stop].text = far
+
+
+## level: 자 위의 자리(0 맨 아래). stop: 굵게 쓸 줄. about: 그 넓이에서 보이는 것.
+func show_level(level: float, stop: int, about: String) -> void:
+	if absf(level - _level) > 0.002:
+		_level = level
+		_lane.queue_redraw()
+	if stop != _stop:
+		for index: int in range(_rows.size()):
+			(_rows[index] as Button).add_theme_font_override("font", Ui.font("bold" if index == stop else "text"))
+		_stop = stop
+	var kept := Ui.keep(about)
+	if _about.text != kept:
+		_about.text = kept
+		reset_size.call_deferred()
+
+
+func _paint() -> void:
+	var count := _rows.size()
+	var bottom := ROW * (count - 0.5)
+	_lane.draw_line(Vector2(LINE_AT, ROW * 0.5), Vector2(LINE_AT, bottom), Ui.INK, 2.0)
+	for tick: int in range((count - 1) * 5 + 1):
+		var y := bottom - ROW * tick / 5.0
+		_lane.draw_line(Vector2(LINE_AT, y), Vector2(LINE_AT + (10.0 if tick % 5 == 0 else 5.0), y), Ui.INK, 2.0 if tick % 5 == 0 else 1.0)
+	var at := bottom - ROW * clampf(_level, -0.3, count - 0.7)
+	_lane.draw_colored_polygon(PackedVector2Array([Vector2(0, at - 9), Vector2(LINE_AT - 3, at), Vector2(0, at + 9)]), Ui.AIRBLUE)

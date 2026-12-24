@@ -56,6 +56,9 @@ var _time := 0.0
 var _walls_key := ""
 var _title: Control
 var leaving := false          ## 떠나는 장면만 보여 주려고 연 화면
+var announcing: bool:         ## 도착한 곳의 이름이 하늘에 떠 있는 동안
+	get:
+		return is_instance_valid(_title) and not _title.is_queued_for_deletion()
 
 
 func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
@@ -95,7 +98,8 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_build_ship()
 	_refresh_walls()
 	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
-	walker.put(toward * 2.0 + toward.orthogonal() * 8.4, toward)
+	# 로켓이 마을 상징물을 가리지 않게 착륙장 옆에 내려선다.
+	walker.put(toward * 2.0 + toward.orthogonal() * WorldScene.STEP_OUT, toward)
 	if leaving:
 		walker.hero.visible = false
 		return
@@ -165,7 +169,7 @@ func _land() -> void:
 func _step_out() -> void:
 	_landing = false
 	walker.hero.visible = true
-	walker.hero.hop(0.5)
+	walker.hero.skip()
 	walker.reach = 50.0
 	walker.tilt = 0.27
 	walker.frozen = _main.overlay_open()
@@ -192,15 +196,20 @@ func _show_title(first: bool) -> void:
 	_title = Ui.column(6)
 	_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_title.offset_top = 112
-	var sky := Color(str(world.look.get("day", world.look["night"])[1]))
-	var name_ := Ui.on_sky(Ui.title(_session.worlds.title(_place), 84), sky)
+	_title.offset_top = 58
+	var name_ := Ui.sticker(Ui.title(_session.worlds.title(_place), 84), 20)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_child(name_)
 	if first:
-		var line := Ui.on_sky(Ui.text(_session.worlds.arrive_text(_place), Ui.HEAD, Ui.PAPER, true), sky)
+		# 양쪽 종이에 닿지 않게 한 문장에 한 줄씩 쓴다.
+		var slip := Ui.paper(24, 14)
+		slip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var line := Ui.text(_session.worlds.arrive_text(_place).replace(". ", ".\n"))
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_title.add_child(line)
+		line.add_theme_constant_override("line_spacing", 5)
+		slip.add_child(line)
+		_title.add_child(slip)
 	_ui.add_child(_title)
 	_title.modulate.a = 0.0
 	var tween := _title.create_tween()
@@ -311,11 +320,16 @@ func _process(delta: float) -> void:
 		# 놀이하는 동안에는 무대가 하늘과 카메라를 맡는다.
 		folk.update(delta, walker.normal, _talking)
 		return
+	walker.company = folk.ways()
 	walker.update(delta)
 	folk.update(delta, walker.normal, _talking)
 	_walk_friends(delta)
 	_look_for_things()
 	world.follow(walker.camera.global_transform, walker.normal, walker.hero.global_position, delta)
+	var seen: Array = [walker.head()]
+	if _talking >= 0:
+		seen.append(folk.people[_talking]["node"].global_position + folk.way_of(_talking) * float(folk.people[_talking]["node"].scale.x) * 1.4)
+	world.part_view(walker.camera.global_position, seen, delta)
 	_find_use()
 	_show_pins()
 	if walker.walked > 60.0:
@@ -346,11 +360,20 @@ func _find_use() -> void:
 			if not post.is_empty() and post["to"] == _place and post["to_name"] == name_:
 				words = "%s에게 편지 건네기" % name_
 			_use = {"kind": "talk", "index": near, "words": words}
-		elif walker.flat().length() < 17.0:
+		elif walker.flat().length() < 17.0 and not _just_arrived():
 			_use = {"kind": "ship", "words": "지도 펴고 떠날 곳 고르기"}
 		elif world.landmark != Vector2.INF and walker.flat().distance_to(world.landmark) < 21.0:
 			_use = {"kind": "place", "words": "이곳 이야기 읽기"}
 	_main.hud.prompt(_use.get("words", ""))
+
+
+## 막 내려서 아직 아무와도 인사하지 않은 때. 다시 떠나라고 권하기보다 이웃을 먼저 만나게 한다.
+## (지도는 M 으로 언제든 펼 수 있다.)
+func _just_arrived() -> bool:
+	var state: Dictionary = _session.state()
+	if not Schema.bond_of(state, _place)["greeted"].is_empty():
+		return false
+	return walker.walked < 30.0 or (_place == Schema.EARTH and int(state["mail"]) == 0)
 
 
 func use() -> void:
@@ -386,6 +409,11 @@ func _show_pins() -> void:
 			if far < reach or known:
 				pins.append({"key": "t%d" % thing["id"], "at": thing["node"].global_position + thing["way"] * 7.0, "icon": "gift", "ink": Ui.STAR_DEEP,
 						"edge": known, "up": thing["way"], "words": "%d m" % int(far)})
+		if yard != null:
+			for pile: Dictionary in yard.open_piles():
+				var near: float = walker.distance_to(pile["way"])
+				pins.append({"key": "d%s" % pile["id"], "at": pile["way"] * (RADIUS + 13.0), "ink": Ui.STAR_DEEP, "edge": pile["first"], "up": pile["way"],
+						"words": pile["name"] if near < 40.0 else "%s %d m" % [pile["name"], int(near)]})
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": "로켓"})
 	_pins.show_pins(pins, walker.camera)
@@ -533,7 +561,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		walker.zoom(1.0 + event.delta.y * 0.05)
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	# 할 일이 화면을 바꾸면 이 자리는 이미 창에서 떨어져 있다.
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
 
 
 func _on_button(event: InputEventMouseButton) -> void:

@@ -12,6 +12,7 @@ static func run(t: RefCounted) -> void:
 	_deliveries(t)
 	_travel(t)
 	_cosmos(t)
+	_voice(t)
 
 
 static func _worlds(t: RefCounted) -> void:
@@ -114,3 +115,27 @@ static func _cosmos(t: RefCounted) -> void:
 		planets += star[4].size()
 	t.ok(planets <= int(cosmos["counts"]["planets"]) and planets > 6000, "지도에 올린 행성 %d개" % planets)
 	t.ok(cosmos["constellations"].size() >= 5, "별자리 %d개" % cosmos["constellations"].size())
+
+
+## 화면에 나오는 글은 모두 해요체이고, 조사는 '을(를)'처럼 비워 두지 않는다.
+static func _voice(t: RefCounted) -> void:
+	t.suite("content — 글투")
+	var stiff := RegEx.create_from_string("\\\"[^\\\"]*(습니다|입니다|을\\(를\\)|이\\(가\\)|은\\(는\\)|해금)[^\\\"]*\\\"")
+	var found: Array = []
+	for folder: String in ["src/colony", "src/autonomy", "src/bond", "src/navigation", "src/letters", "src/ui", "scenes/ui", "scenes/cosmos", "scenes/surface", "scenes/games", "scenes/title", "scenes/main"]:
+		for file: String in DirAccess.get_files_at("res://" + folder):
+			if not file.ends_with(".gd"):
+				continue
+			for line: String in FileAccess.get_file_as_string("res://%s/%s" % [folder, file]).split("\n"):
+				if line.strip_edges().begins_with("#") or "push_error" in line or "무궁화 꽃이 피었습니다" in line:
+					continue
+				if stiff.search(line) != null:
+					found.append("%s: %s" % [file, line.strip_edges()])
+	t.eq(found, [], "딱딱한 말투나 채우지 않은 조사가 없다")
+	var left: Array = []
+	for path: String in ["balance/balance", "post/deliveries", "heroes", "cosmos/sights"]:
+		for line: String in FileAccess.get_file_as_string("res://data/%s.json" % path).split("\n"):
+			# note 는 만드는 사람이 읽는 설명이라 화면에 나오지 않는다.
+			if "\"note\"" not in line and stiff.search(line) != null:
+				left.append(line.strip_edges())
+	t.eq(left, [], "자료 파일의 글도 해요체이다")

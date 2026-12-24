@@ -287,26 +287,26 @@
   {
    "id": "mining_efficiency_1",
    "research": 20,
-   "name": "채굴 효율 I",
-   "effect": "모든 채굴기의 채굴량 +1"
+   "name": "단단한 드릴",
+   "effect": "채굴기마다 하나씩 더 캐요."
   },
   {
    "id": "advanced_industry",
    "research": 60,
-   "name": "확장 산업",
-   "effect": "얼음·실리콘 채굴과 부품 공장 해금"
+   "name": "부품 만들기",
+   "effect": "얼음과 실리콘을 캐고 부품 공장을 지을 수 있어요."
   },
   {
    "id": "autonomous_construction",
    "research": 120,
-   "name": "자율 건설",
-   "effect": "기지가 스스로 시설을 늘리는 자율 운영 해금"
+   "name": "스스로 짓기",
+   "effect": "기지가 혼자서도 시설을 늘릴 수 있어요."
   },
   {
    "id": "fuel_synthesis",
    "research": 200,
-   "name": "연료 합성",
-   "effect": "얼음으로 연료를 만드는 연료 합성기 해금"
+   "name": "연료 만들기",
+   "effect": "얼음으로 연료를 만드는 합성기를 지을 수 있어요."
   }
  ],
  "mining_bonus": {

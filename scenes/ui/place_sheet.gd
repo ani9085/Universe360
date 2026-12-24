@@ -57,9 +57,11 @@ static func facts(session: RefCounted, place: String) -> Array:
 	var body_: Dictionary = session.catalog.get_body(place)
 	var out: Array = []
 	var gravity: Variant = body_.get("surface_gravity_ms2")
-	if gravity != null:
+	if gravity != null and place != Schema.EARTH:
 		var weight: float = 30.0 * float(gravity) / 9.80665
 		out.append(["몸무게", "지구에서 30 kg인 아이가 %s kg쯤으로 느껴요." % ("%.1f" % weight if weight < 10.0 else str(int(round(weight))))])
+	if place == Schema.EARTH:
+		out.append(["햇빛", "해를 떠난 빛은 8분 20초쯤 뒤에 이 마당에 닿아요."])
 	var distance := light_text(session, place)
 	if not distance.is_empty():
 		out.append(["거리", distance])
@@ -68,7 +70,8 @@ static func facts(session: RefCounted, place: String) -> Array:
 		out.append(["크기", "지구 지름의 %s배예요." % ("%.2f" % times if times < 1.0 else "%.1f" % times)])
 	if body_.get("orbital_period_days") != null and body_["kind"] != "moon":
 		var days: float = float(body_["orbital_period_days"])
-		out.append(["한 해", "별을 한 바퀴 도는 데 지구 날로 %s일이 걸려요." % (Ui.korean_number(days) if days >= 20.0 else "%.1f" % days)])
+		out.append(["한 해", "해를 한 바퀴 도는 데 %s걸려요. 그사이 9억 4천만 km를 달려요." % "365일이 조금 넘게 " if place == Schema.EARTH
+				else "별을 한 바퀴 도는 데 지구 날로 %s일이 걸려요." % (Ui.korean_number(days) if days >= 20.0 else "%.1f" % days)])
 	elif body_.get("orbital_period_days") != null:
 		out.append(["한 바퀴", "%s 한 바퀴 도는 데 지구 날로 %.1f일이 걸려요." % [
 				Korean.josa(session.catalog.short_name(body_["parent_id"]), "을"), float(body_["orbital_period_days"])]])

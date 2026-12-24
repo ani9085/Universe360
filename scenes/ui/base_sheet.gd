@@ -16,14 +16,15 @@ var _yard: Node3D
 var _tab := "build"
 var _tabs: Dictionary = {}
 var _page: VBoxContainer
-var _snapshot := ""
+var _shape := ""                 ## 지금 그려진 쪽의 짜임새. 이것이 바뀔 때만 새로 그린다
+var _live: Array[Callable] = []  ## 짜임새는 그대로이고 숫자만 바뀔 때 부르는 것들
 
 
 func setup_base(main: Node, place: String, yard: Node3D) -> void:
 	_main = main
 	_where = place
 	_yard = yard
-	setup("%s 기지" % main.session.catalog.short_name(place), WIDE + 80.0, {"side": "right", "shade": false, "top": 176.0})
+	setup("%s 기지" % main.session.catalog.short_name(place), WIDE + 80.0, {"side": "right", "shade": false, "top": 32.0})
 	var tabs := Ui.row(8)
 	for id: String in TABS:
 		var tab := Ui.choice(TABS[id], id == _tab, func() -> void: _open(id), Ui.SMALL)
@@ -42,7 +43,7 @@ func setup_base(main: Node, place: String, yard: Node3D) -> void:
 
 func _open(tab: String) -> void:
 	_tab = tab
-	_snapshot = ""
+	_shape = ""
 	for id: String in _tabs:
 		Ui.mark_chosen(_tabs[id], id == tab)
 	if tab != "build" and not _yard.build_type.is_empty():
@@ -50,19 +51,44 @@ func _open(tab: String) -> void:
 	on_state(_main.session.state())
 
 
+## 시간을 60배로 돌리면 재고와 연구가 쉴 새 없이 바뀐다. 그때마다 새로 그리면 누르던 단추가 사라지므로,
+## 줄의 짜임새가 바뀔 때만 새로 그리고 숫자는 제자리에서 고친다.
 func on_state(state: Dictionary) -> void:
 	var land: Dictionary = state["colonies"].get(_where, {})
-	# 값이 바뀌었을 때만 다시 그린다. 누르던 단추가 사라지지 않게.
-	var now := str([_tab, _yard.build_type, land.get("inventory"), land.get("buildings", []).size(), land.get("autopilot"), state["ship"]["cargo"], state["ship"]["fuel"],
-			state["research"] if _tab == "home" else _main.session.unlocked(), state["speed"]])
-	if now == _snapshot:
+	var now := str(_shape_of(state, land))
+	if now == _shape:
+		for update: Callable in _live:
+			update.call()
 		return
-	_snapshot = now
+	_shape = now
+	_live.clear()
 	Ui.clear(_page)
 	match _tab:
 		"build": _show_build(state, land)
 		"store": _show_store(state, land)
 		"home": _show_home(state, land)
+
+
+func _shape_of(state: Dictionary, land: Dictionary) -> Array:
+	var session: RefCounted = _main.session
+	match _tab:
+		"build":
+			var advice: Array = session.advisor.recommend(state, _where)
+			var able: Array = session.balance.build_menu().map(func(type: String) -> bool: return session.colony.cost_shortage(land, type).is_empty())
+			return [_tab, _yard.build_type, session.unlocked(), advice.slice(0, 1), able]
+		"store":
+			var goods: Array = []
+			for resource: String in Schema.CARGO_RESOURCES:
+				goods.append([Schema.amount(state["ship"]["cargo"], resource) > 0, Schema.amount(land["inventory"], resource) > 0, _yard.report.get("rates", {}).has(resource)])
+			return [_tab, goods, Schema.amount(land["inventory"], "fuel") > 0]
+	var task: Dictionary = session.missions.current(state, "base")
+	return [_tab, _yard.report.get("stage_name"), task, session.balance.next_upgrade(int(state["research"])).get("id"), _yard.report.get("stopped"),
+			land["buildings"].is_empty(), session.governor.is_unlocked(state), land.get("autopilot"), state["speed"]]
+
+
+## 지금 이 기지의 상태(부를 때마다 새로 읽는다)
+func _land() -> Dictionary:
+	return _main.session.state()["colonies"][_where]
 
 
 # ── 짓기 ──
@@ -92,7 +118,6 @@ func _entry(type: String, locked: bool, needs: String, land: Dictionary) -> Butt
 	var chosen: bool = _yard.build_type == type
 	var made := Ui.choice("", chosen, func() -> void:
 		_yard.choose(type)
-		_snapshot = ""
 		on_state(session.state())
 	)
 	made.focus_mode = Control.FOCUS_NONE
@@ -126,9 +151,8 @@ func _entry(type: String, locked: bool, needs: String, land: Dictionary) -> Butt
 func _show_store(state: Dictionary, land: Dictionary) -> void:
 	var session: RefCounted = _main.session
 	var ship: Dictionary = state["ship"]
-	var used: int = Schema.total(land["inventory"])
-	_page.add_child(_meter("기지 창고", used, int(land["capacity"])))
-	_page.add_child(_meter("우주선 가방", Schema.total(ship["cargo"]), session.balance.cargo_capacity()))
+	_page.add_child(_meter("기지 창고", func() -> Array: return [Schema.total(_land()["inventory"]), int(_land()["capacity"])]))
+	_page.add_child(_meter("우주선 가방", func() -> Array: return [Schema.total(session.state()["ship"]["cargo"]), session.balance.cargo_capacity()]))
 	var bulk: int = Schema.amount(ship["cargo"], "metal") + Schema.amount(ship["cargo"], "parts")
 	var unload := Ui.action("금속과 부품 모두 내리기", _unload)
 	unload.disabled = bulk == 0
@@ -150,34 +174,48 @@ func _show_store(state: Dictionary, land: Dictionary) -> void:
 		if on_ship + here == 0 and int(rates.get(resource, 0)) == 0:
 			continue
 		shown += 1
-		_page.add_child(_goods(resource, on_ship, here))
+		_page.add_child(_goods(resource))
 	if shown == 0:
 		_page.add_child(Ui.para("옮길 짐이 없어요. 채굴기를 지으면 자원이 이곳에 쌓여요.", WIDE, Ui.SMALL, Ui.INK_SOFT))
-	var fuel: int = Schema.amount(land["inventory"], "fuel")
-	if fuel > 0:
-		var fill := Ui.button("만든 연료 %d 우주선에 넣기" % fuel, func() -> void:
+	if Schema.amount(land["inventory"], "fuel") > 0:
+		var fill := Ui.button("", func() -> void:
 			var room: int = session.balance.fuel_capacity_for(session.state()) - int(session.state()["ship"]["fuel"])
-			_move("fuel", mini(fuel, maxi(room, 1)), "colony_to_ship")
+			_move("fuel", mini(Schema.amount(_land()["inventory"], "fuel"), maxi(room, 1)), "colony_to_ship")
 		)
 		fill.focus_mode = Control.FOCUS_NONE
+		_keep(func() -> void: fill.text = "만든 연료 %d 우주선에 넣기" % Schema.amount(_land()["inventory"], "fuel"))
 		_page.add_child(fill)
 
 
-func _meter(words: String, value: int, limit: int) -> Control:
+## 지금 한 번 부르고, 숫자가 바뀔 때마다 다시 부른다.
+func _keep(update: Callable) -> void:
+	update.call()
+	_live.append(update)
+
+
+## read: 지금 값과 끝 값을 돌려주는 함수
+func _meter(words: String, read: Callable) -> Control:
 	var block := Ui.column(2)
 	var line := Ui.row(8)
 	line.add_child(Ui.text(words, Ui.BODY, Ui.INK, true))
 	line.add_child(Ui.spring())
-	line.add_child(Ui.text("%d / %d" % [value, limit], Ui.BODY))
+	var count := Ui.text("", Ui.BODY)
+	line.add_child(count)
 	block.add_child(line)
 	var gauge := Gauge.new()
 	gauge.setup(Ui.INK, 8)
-	gauge.show_value(float(value) / maxf(limit, 1.0))
 	block.add_child(gauge)
+	_keep(func() -> void:
+		var now: Array = read.call()
+		count.text = "%d / %d" % [now[0], now[1]]
+		gauge.show_value(float(now[0]) / maxf(now[1], 1.0))
+	)
 	return block
 
 
-func _goods(resource: String, on_ship: int, here: int) -> Control:
+func _goods(resource: String) -> Control:
+	var on_ship: int = Schema.amount(_main.session.state()["ship"]["cargo"], resource)
+	var here: int = Schema.amount(_land()["inventory"], resource)
 	var line := Ui.row(0)
 	var name_ := Ui.text(Schema.resource_name(resource), Ui.BODY, Ui.INK, true)
 	name_.custom_minimum_size.x = 96
@@ -199,6 +237,10 @@ func _goods(resource: String, on_ship: int, here: int) -> Control:
 	right.custom_minimum_size.x = 74
 	right.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.add_child(right)
+	_live.append(func() -> void:
+		left.text = str(Schema.amount(_main.session.state()["ship"]["cargo"], resource))
+		right.text = str(Schema.amount(_land()["inventory"], resource))
+	)
 	return line
 
 
@@ -227,12 +269,12 @@ func _show_home(state: Dictionary, land: Dictionary) -> void:
 	var task: Dictionary = session.missions.current(state, "base")
 	if not task.is_empty():
 		_page.add_child(Ui.para("%s. %s" % [task["title"], task["hint"]], WIDE))
-	_page.add_child(_meter("전기", int(report.get("power_used", 0)), int(report.get("power_supply", 0))))
+	_page.add_child(_meter("전기", func() -> Array: return [int(_yard.report.get("power_used", 0)), int(_yard.report.get("power_supply", 0))]))
 	var next: Dictionary = session.balance.next_upgrade(int(state["research"]))
 	if next.is_empty():
 		_page.add_child(Ui.text("연구를 모두 마쳤어요.", Ui.BODY))
 	else:
-		_page.add_child(_meter("다음 기술 '%s'" % next["name"], int(state["research"]), int(next["research"])))
+		_page.add_child(_meter("다음 기술 '%s'" % next["name"], func() -> Array: return [int(session.state()["research"]), int(next["research"])]))
 	var stopped: Dictionary = report.get("stopped", {})
 	if not stopped.is_empty():
 		for reason: String in stopped:

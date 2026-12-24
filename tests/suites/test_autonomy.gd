@@ -49,7 +49,7 @@ static func _advisor(t: RefCounted) -> void:
 	t.build_miner(game, t.deposits_of(game, "ore")[0])
 	recommendations = game.advisor.recommend(game.state(), MOON)
 	t.eq(recommendations[0]["building_type"], "solar", "전력 부족으로 멈춘 시설이 있으면 발전기")
-	t.ok(str(recommendations[0]["reason"]).contains("전력"), "이유에 전력 부족이 나온다")
+	t.ok(str(recommendations[0]["reason"]).contains("전기"), "이유에 전기가 모자란다고 나온다")
 	t.build_free(game, "solar")
 	game.router.step_ticks(60)
 	recommendations = game.advisor.recommend(game.state(), MOON)

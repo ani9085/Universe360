@@ -291,14 +291,20 @@ func _depart() -> void:
 		_main.start_new(chosen)
 
 
+## 좌우 화살표는 단추들이 초점을 옮기는 데 쓰기 전에 먼저 받아 집배원을 넘긴다.
+func _input(event: InputEvent) -> void:
+	if not _picking or _main.sheet() != null:
+		return
+	var step := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
+	if step != 0:
+		_choose(_index + step)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _picking or _main.sheet() != null:
 		return
-	if event.is_action_pressed("ui_left"):
-		_choose(_index - 1)
-	elif event.is_action_pressed("ui_right"):
-		_choose(_index + 1)
-	elif event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel"):
 		_stop_pick()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := _hero_at(event.position)

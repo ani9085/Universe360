@@ -294,8 +294,8 @@ func _add_points(state: Dictionary, place_id: String, points: int) -> Dictionary
 	var level_up := ""
 	if after > before:
 		level_up = _balance.bond_level_name(after)
-		Schema.add_log(state, "LEVEL", "%s 이웃과 '%s' 단계가 되었어요. 연료 탱크가 %s 커졌어요." % [
-				_worlds.title(place_id), level_up, Korean.josa(str(_balance.fuel_capacity_for(state)), "으로")], place_id)
+		Schema.add_log(state, "LEVEL", "%s 이웃과 이제 %s. 연료 탱크가 %s 커졌어요." % [
+				_worlds.title(place_id), Korean.josa(level_up, "이에요"), Korean.josa(str(_balance.fuel_capacity_for(state)), "으로")], place_id)
 		if before < _balance.letter_level() and after >= _balance.letter_level():
 			_letters.grant(state, "level3:%s" % place_id)
 	return {"points": points, "fuel": fuel, "level_up": level_up}

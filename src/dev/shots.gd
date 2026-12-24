@@ -221,6 +221,53 @@ func _open_slingshot(place: String, tier: int) -> void:
 	_main.open_sheet(game)
 
 
-func _map(value: String, _parts: PackedStringArray) -> void:
-	_stage("sol.earth" if value.is_empty() else value, false)
-	await wait(2.0)
+## map=<지금 있는 곳>[/ground][/mail=<편지 번호>][/pick=<고를 것>][/frame][/stop=<0~7>][/zoom=<광년 자릿수>][/yaw=][/tilt=][/reach=<배>][/bare][/wait=]
+## map=<떠난 곳>/fly=<갈 곳>[/p=<0~1>][/off=<x>+<y>][/catch=<통>]
+func _map(value: String, parts: PackedStringArray) -> void:
+	var place := "sol.earth" if value.is_empty() else value
+	var options := {}
+	for index: int in range(1, parts.size()):
+		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1) if "=" in parts[index] else ""
+	if _main._in_game:
+		_main._free_view()
+	_stage(place, options.has("ground"), func(state: Dictionary) -> void:
+		state["mail"] = int(options.get("mail", 1))
+		state["ship"]["fuel"] = int(options.get("fuel", 40))
+		if options.has("fly"):
+			var ticks := int(_main.session.balance.route(place, options["fly"], str(state["hero"]))["ticks"])
+			state["ship"]["mode"] = Schema.FLIGHT
+			state["ship"]["origin_id"] = place
+			state["ship"]["destination_id"] = options["fly"]
+			state["ship"]["travel_ticks_total"] = ticks
+			state["ship"]["travel_ticks_remaining"] = ticks
+	)
+	if options.has("ground"):
+		await wait(0.4)
+		_main.open_map()
+	await wait(0.5)
+	var view: Node3D = _main.view
+	if view.flight != null:
+		if options.has("p"):
+			view.flight.hold = float(options["p"])
+		if options.has("off"):
+			view.flight._off = Vector2(float(str(options["off"]).get_slice("+", 0)), float(str(options["off"]).get_slice("+", 1)))
+		for _index: int in range(int(options.get("catch", 0))):
+			view.flight._catch()
+	if options.has("pick"):
+		view.select(str(options["pick"]).replace("~", ":"), options.has("frame"))
+	if options.has("stop"):
+		view.go_stop(int(options["stop"]))
+	if options.has("zoom"):
+		view._show_deep()
+		view._zoom_to = float(options["zoom"])
+	if options.has("yaw"):
+		view._yaw_to = float(options["yaw"])
+	if options.has("tilt"):
+		view._tilt_to = float(options["tilt"])
+	if options.has("reach"):
+		view._reach_to *= float(options["reach"])
+	if options.has("capsule"):
+		view.open_capsule()
+	_main.hud.visible = not options.has("bare")
+	_main._view_ui.visible = not options.has("bare")
+	await wait(float(options.get("wait", 1.8)))

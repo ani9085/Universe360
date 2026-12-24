@@ -222,7 +222,12 @@ func wave(seconds: float = 1.6) -> void:
 
 func cheer(seconds: float = 1.6) -> void:
 	_cheer = seconds
-	hop(0.5)
+	skip()
+
+
+## 제자리에서 폴짝. 중력이 약한 곳에서도 화면 밖으로 날아가지 않을 만큼만 뛴다.
+func skip() -> void:
+	hop(minf(0.5, 1.1 * maxf(gravity_scale, 0.12)))
 
 
 func talk(seconds: float) -> void:

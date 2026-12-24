@@ -19,6 +19,7 @@ extends RefCounted
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
+const Korean := preload("res://src/core/korean.gd")
 
 const STATUS_OK := ""
 const NO_POWER := "NO_POWER"
@@ -65,7 +66,7 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _transfer(state, command)
 		"SET_AUTOPILOT":
 			return _set_autopilot(state, command)
-	return _error(state, "UNKNOWN_COMMAND", "지원하지 않는 기지 명령입니다.")
+	return _error(state, "UNKNOWN_COMMAND", "모르는 기지 명령이에요.")
 
 
 func step(state: Dictionary) -> Dictionary:
@@ -85,8 +86,7 @@ func step(state: Dictionary) -> Dictionary:
 		for upgrade_id: String in _balance.unlocked(int(next["research"])):
 			if upgrade_id not in before:
 				var upgrade: Dictionary = _balance.upgrade(upgrade_id)
-				Schema.add_log(next, "UPGRADE", "연구 %d 달성 — %s 해금: %s" % [
-						int(upgrade["research"]), upgrade["name"], upgrade["effect"]])
+				Schema.add_log(next, "UPGRADE", "새 기술 '%s' 연구를 마쳤어요. %s" % [upgrade["name"], upgrade["effect"]])
 	return next
 
 
@@ -139,9 +139,9 @@ func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, gri
 		grid_y: Variant, requested_deposit: Variant = null) -> Dictionary:
 	var colonies: Dictionary = state.get("colonies", {})
 	if not colony_id is String or not colonies.has(colony_id):
-		return _placement("INVALID_TARGET", "기지를 찾을 수 없습니다.")
+		return _placement("INVALID_TARGET", "기지를 찾지 못했어요.")
 	if not _balance.has_building(type):
-		return _placement("INVALID_TARGET", "알 수 없는 시설입니다.")
+		return _placement("INVALID_TARGET", "모르는 시설이에요.")
 	var colony: Dictionary = colonies[colony_id]
 	if _worlds != null and not _worlds.allows_base(colony["body_id"]):
 		return _placement("INVALID_PLACEMENT", "여기는 모두가 함께 쓰는 곳이라 기지를 짓지 않아요.")
@@ -149,12 +149,12 @@ func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, gri
 	var required: String = _balance.required_upgrade(type)
 	if not required.is_empty() and required not in unlocked:
 		var upgrade: Dictionary = _balance.upgrade(required)
-		return _placement("LOCKED", "%s은(는) 연구 %d에서 해금됩니다 (%s)." % [
-				_balance.building_name(type), int(upgrade.get("research", 0)), upgrade.get("name", required)])
+		return _placement("LOCKED", "%s 연구를 %d만큼 쌓으면 지을 수 있어요." % [
+				Korean.josa(_balance.building_name(type), "은"), int(upgrade.get("research", 0))])
 	if typeof(grid_x) != TYPE_INT or typeof(grid_y) != TYPE_INT or not Terrain.in_grid(grid_x, grid_y):
-		return _placement("INVALID_PLACEMENT", "착륙 구역 밖에는 지을 수 없습니다.")
+		return _placement("INVALID_PLACEMENT", "너무 먼 곳이에요. 조금 더 안쪽에 지어요.")
 	if Terrain.is_pad(grid_x, grid_y):
-		return _placement("INVALID_PLACEMENT", "착륙장 위에는 지을 수 없습니다.")
+		return _placement("INVALID_PLACEMENT", "착륙장 자리예요. 다른 칸에 지어요.")
 	if Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(),
 			colony["deposits"]).has(grid_y * Terrain.GRID + grid_x):
 		return _placement("INVALID_PLACEMENT", "%s네 집이 있는 곳이에요. 다른 자리에 지어요." % (
@@ -163,30 +163,30 @@ func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, gri
 			colony["deposits"], grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", "마을 한가운데 자리예요. 다른 자리에 지어요.")
 	if not Terrain.is_buildable(colony["body_id"], colony["seed"], colony["generator_version"], grid_x, grid_y):
-		return _placement("INVALID_PLACEMENT", "경사가 급해서 지을 수 없는 곳입니다.")
+		return _placement("INVALID_PLACEMENT", "땅이 많이 기울었어요. 평평한 칸에 지어요.")
 	for building: Dictionary in colony["buildings"]:
 		if building["grid_x"] == grid_x and building["grid_y"] == grid_y:
-			return _placement("INVALID_PLACEMENT", "이미 시설이 있는 칸입니다.")
+			return _placement("INVALID_PLACEMENT", "이미 시설이 있어요. 다른 칸에 지어요.")
 	var deposit := find_deposit_at(colony, grid_x, grid_y)
 	var needs_deposit: bool = _balance.building(type).get("needs_deposit", false)
 	if not needs_deposit:
 		if not deposit.is_empty():
-			return _placement("INVALID_PLACEMENT", "자원 노드 위에는 채굴기만 지을 수 있습니다.")
+			return _placement("INVALID_PLACEMENT", "자원 더미 위에는 채굴기만 지을 수 있어요.")
 		if requested_deposit != null:
-			return _placement("INVALID_PLACEMENT", "이 시설은 자원 노드를 지정할 수 없습니다.")
+			return _placement("INVALID_PLACEMENT", "이 시설은 자원 더미 위에 짓지 않아요.")
 		return _placement("OK", "")
 	if deposit.is_empty():
-		return _placement("INVALID_PLACEMENT", "%s은(는) 자원 노드 위에만 지을 수 있습니다." % _balance.building_name(type))
+		return _placement("INVALID_PLACEMENT", "%s 자원 더미 위에 지어요. 노란 칸을 눌러 보세요." % Korean.josa(_balance.building_name(type), "은"))
 	if requested_deposit != null and requested_deposit != deposit["id"]:
-		return _placement("INVALID_PLACEMENT", "지정한 자원 노드가 이 칸에 없습니다.")
+		return _placement("INVALID_PLACEMENT", "이 칸에는 그 자원 더미가 없어요.")
 	var rule: Dictionary = _balance.mineable(deposit["resource"])
 	var resource_name: String = Schema.resource_name(deposit["resource"])
 	if not rule["known"]:
-		return _placement("INVALID_PLACEMENT", "%s 노드는 채굴할 수 없습니다." % resource_name)
+		return _placement("INVALID_PLACEMENT", "%s 캘 수 없는 자원이에요." % Korean.josa(resource_name, "은"))
 	if not str(rule["upgrade"]).is_empty() and rule["upgrade"] not in unlocked:
 		var needed: Dictionary = _balance.upgrade(rule["upgrade"])
-		return _placement("LOCKED", "%s 채굴은 연구 %d에서 해금됩니다 (%s)." % [
-				resource_name, int(needed.get("research", 0)), needed.get("name", rule["upgrade"])])
+		return _placement("LOCKED", "%s 연구를 %d만큼 쌓으면 캘 수 있어요." % [
+				Korean.josa(resource_name, "은"), int(needed.get("research", 0))])
 	return _placement("OK", "", deposit["id"])
 
 
@@ -246,8 +246,8 @@ func _build(state: Dictionary, command: Dictionary) -> Dictionary:
 		var missing: Array = []
 		for resource: String in shortage:
 			missing.append("%s %d" % [Schema.resource_name(resource), shortage[resource]])
-		return _error(state, "INSUFFICIENT_RESOURCE", "%s 건설 비용이 기지에 모자랍니다: %s 부족. 우주선에서 자원을 옮겨 주세요." % [
-				_balance.building_name(type), ", ".join(missing)])
+		return _error(state, "INSUFFICIENT_RESOURCE", "%s 지으려면 %s 더 있어야 해요. 창고에서 우주선 짐을 내려 보세요." % [
+				Korean.josa(_balance.building_name(type), "을"), Korean.josa(", ".join(missing), "이")])
 	var next := state.duplicate(true)
 	var colony: Dictionary = next["colonies"][colony_id]
 	var inventory: Dictionary = colony["inventory"]
@@ -260,9 +260,9 @@ func _build(state: Dictionary, command: Dictionary) -> Dictionary:
 		"id": building_id, "type": type, "grid_x": grid_x, "grid_y": grid_y, "deposit_id": problem["deposit_id"],
 	})
 	colony["capacity"] += int(_balance.building(type).get("capacity", 0))
-	var message := "%s을(를) 건설했습니다." % _balance.building_name(type)
+	var message := "%s 지었어요." % Korean.josa(_balance.building_name(type), "을")
 	if command.get("autonomous", false):
-		Schema.add_log(next, "AUTO_BUILD", "%s 자율 건설: %s" % [colony_name(colony_id), _balance.building_name(type)], colony["body_id"])
+		Schema.add_log(next, "AUTO_BUILD", "%s 스스로 %s 지었어요." % [Korean.josa(colony_name(colony_id), "이"), Korean.josa(_balance.building_name(type), "을")], colony["body_id"])
 	return Schema.result(true, "OK", message, next)
 
 
@@ -270,16 +270,16 @@ func _transfer(state: Dictionary, command: Dictionary) -> Dictionary:
 	var colony_id: Variant = command.get("colony_id")
 	var colonies: Dictionary = state.get("colonies", {})
 	if not colony_id is String or not colonies.has(colony_id):
-		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+		return _error(state, "INVALID_TARGET", "기지를 찾지 못했어요.")
 	var resource: Variant = command.get("resource")
 	if resource not in Schema.RESOURCES:
-		return _error(state, "INVALID_TARGET", "옮길 수 없는 자원입니다.")
+		return _error(state, "INVALID_TARGET", "옮길 수 없는 자원이에요.")
 	var amount: Variant = command.get("amount")
 	if typeof(amount) != TYPE_INT or amount <= 0:
-		return _error(state, "INVALID_TARGET", "옮길 양은 1 이상의 정수여야 합니다.")
+		return _error(state, "INVALID_TARGET", "하나부터 옮길 수 있어요.")
 	var direction: Variant = command.get("direction")
 	if direction not in ["ship_to_colony", "colony_to_ship"]:
-		return _error(state, "INVALID_TARGET", "이전 방향이 올바르지 않습니다.")
+		return _error(state, "INVALID_TARGET", "어디로 옮길지 알 수 없어요.")
 	var name: String = Schema.resource_name(resource)
 	var next := state.duplicate(true)
 	var ship: Dictionary = next["ship"]
@@ -288,49 +288,48 @@ func _transfer(state: Dictionary, command: Dictionary) -> Dictionary:
 	var inventory: Dictionary = colony["inventory"]
 	if resource == "fuel":
 		if direction != "colony_to_ship":
-			return _error(state, "INVALID_TARGET", "연료는 기지에서 우주선으로만 옮길 수 있습니다.")
+			return _error(state, "INVALID_TARGET", "연료는 기지에서 우주선으로만 옮겨요.")
 		if Schema.amount(inventory, "fuel") < amount:
-			return _error(state, "INSUFFICIENT_RESOURCE", "기지에 연료가 %d밖에 없습니다." % Schema.amount(inventory, "fuel"))
+			return _error(state, "INSUFFICIENT_RESOURCE", "기지에 연료가 %d밖에 없어요." % Schema.amount(inventory, "fuel"))
 		if ship["fuel"] + amount > _balance.fuel_capacity_for(state):
-			return _error(state, "CAPACITY_EXCEEDED", "연료 탱크가 넘칩니다. 남은 공간 %d." % (_balance.fuel_capacity_for(state) - ship["fuel"]))
+			return _error(state, "CAPACITY_EXCEEDED", "연료 탱크가 넘쳐요. %d만큼만 더 들어가요." % (_balance.fuel_capacity_for(state) - ship["fuel"]))
 		inventory["fuel"] = Schema.amount(inventory, "fuel") - amount
 		ship["fuel"] += amount
-		return Schema.result(true, "OK", "연료 %d을(를) 우주선에 채웠습니다." % amount, next)
+		return Schema.result(true, "OK", "연료를 %d만큼 우주선에 넣었어요." % amount, next)
 	if direction == "ship_to_colony":
 		if Schema.amount(cargo, resource) < amount:
-			return _error(state, "INSUFFICIENT_RESOURCE", "우주선에 %s이(가) %d밖에 없습니다." % [name, Schema.amount(cargo, resource)])
+			return _error(state, "INSUFFICIENT_RESOURCE", "우주선에 %s %d밖에 없어요." % [Korean.josa(name, "이"), Schema.amount(cargo, resource)])
 		var free: int = int(colony["capacity"]) - Schema.total(inventory)
 		if amount > free:
-			return _error(state, "CAPACITY_EXCEEDED", "기지 저장 공간이 모자랍니다. 남은 공간 %d. 창고를 지으면 늘어납니다." % free)
+			return _error(state, "CAPACITY_EXCEEDED", "기지 창고가 좁아요. %d만큼만 더 들어가요. 창고를 지으면 넓어져요." % free)
 		cargo[resource] = Schema.amount(cargo, resource) - amount
 		inventory[resource] = Schema.amount(inventory, resource) + amount
-		return Schema.result(true, "OK", "%s %d을(를) 기지로 옮겼습니다." % [name, amount], next)
+		return Schema.result(true, "OK", "%s %d만큼 기지에 내렸어요." % [Korean.josa(name, "을"), amount], next)
 	if Schema.amount(inventory, resource) < amount:
-		return _error(state, "INSUFFICIENT_RESOURCE", "기지에 %s이(가) %d밖에 없습니다." % [name, Schema.amount(inventory, resource)])
+		return _error(state, "INSUFFICIENT_RESOURCE", "기지에 %s %d밖에 없어요." % [Korean.josa(name, "이"), Schema.amount(inventory, resource)])
 	var room: int = _balance.cargo_capacity() - Schema.total(cargo)
 	if amount > room:
-		return _error(state, "CAPACITY_EXCEEDED", "우주선 화물칸이 모자랍니다. 남은 공간 %d." % room)
+		return _error(state, "CAPACITY_EXCEEDED", "우주선 가방이 좁아요. %d만큼만 더 들어가요." % room)
 	inventory[resource] = Schema.amount(inventory, resource) - amount
 	cargo[resource] = Schema.amount(cargo, resource) + amount
-	return Schema.result(true, "OK", "%s %d을(를) 우주선으로 옮겼습니다." % [name, amount], next)
+	return Schema.result(true, "OK", "%s %d만큼 우주선에 실었어요." % [Korean.josa(name, "을"), amount], next)
 
 
 func _set_autopilot(state: Dictionary, command: Dictionary) -> Dictionary:
 	var colony_id: Variant = command.get("colony_id")
 	var colonies: Dictionary = state.get("colonies", {})
 	if not colony_id is String or not colonies.has(colony_id):
-		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+		return _error(state, "INVALID_TARGET", "기지를 찾지 못했어요.")
 	var enabled: Variant = command.get("enabled")
 	if typeof(enabled) != TYPE_BOOL:
-		return _error(state, "INVALID_TARGET", "자율 운영 설정이 올바르지 않습니다.")
+		return _error(state, "INVALID_TARGET", "설정을 읽지 못했어요.")
 	var required: String = str(_balance.autonomy().get("requires", ""))
 	if enabled and not required.is_empty() and required not in _balance.unlocked(int(state["research"])):
 		var upgrade: Dictionary = _balance.upgrade(required)
-		return _error(state, "LOCKED", "자율 운영은 연구 %d에서 해금됩니다 (%s)." % [
-				int(upgrade.get("research", 0)), upgrade.get("name", required)])
+		return _error(state, "LOCKED", "연구를 %d만큼 쌓으면 기지가 스스로 자랄 수 있어요." % int(upgrade.get("research", 0)))
 	var next := state.duplicate(true)
 	next["colonies"][colony_id]["autopilot"] = enabled
-	var message := "%s 자율 운영을 %s." % [colony_name(colony_id), "켰습니다" if enabled else "껐습니다"]
+	var message := ("%s 이제 스스로 자라요." if enabled else "%s 이제 시킬 때만 지어요.") % Korean.josa(colony_name(colony_id), "은")
 	Schema.add_log(next, "AUTOPILOT", message, next["colonies"][colony_id]["body_id"])
 	return Schema.result(true, "OK", message, next)
 

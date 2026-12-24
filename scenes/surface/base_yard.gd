@@ -6,6 +6,7 @@ const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Models := preload("res://scenes/surface/building_models.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Ui := preload("res://src/ui/ui_kit.gd")
 
 const GRID := 32
 const CELL := 16.0
@@ -23,6 +24,8 @@ var _place := ""
 var _nodes: Dictionary = {}
 var _grid: MeshInstance3D
 var _blocked: MeshInstance3D
+var _open: MeshInstance3D        ## 채굴기를 지을 수 있는 칸
+var _open_key := ""
 var _mark: MeshInstance3D
 var _ghost: Node3D
 var _ghost_type := ""
@@ -75,6 +78,9 @@ func _build_grid(colony: Dictionary) -> void:
 			faces.append_array(_quad(cell % GRID, int(cell / GRID), 0.7))
 	_blocked = _primitive(faces, Mesh.PRIMITIVE_TRIANGLES, Color("#c73429", 0.26))
 	add_child(_blocked)
+	_open = _primitive(_quad(0, 0, 0.75), Mesh.PRIMITIVE_TRIANGLES, Color(Ui.STAR, 0.6))
+	add_child(_open)
+	_open.visible = false
 	_mark = MeshInstance3D.new()
 	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mark)
@@ -142,6 +148,7 @@ func sync(state: Dictionary, at_once: bool = false) -> void:
 		if _nodes[id].get_meta("status_kind", "") != kind:
 			Models.set_status(_nodes[id], kind)
 			_nodes[id].set_meta("status_kind", kind)
+	_mark_piles()
 	for id: String in _nodes.keys():
 		if not present.has(id):
 			_nodes[id].queue_free()
@@ -160,7 +167,10 @@ func _process(delta: float) -> void:
 func choose(type: String) -> void:
 	build_type = "" if type == build_type else type
 	_grid.visible = not build_type.is_empty()
-	_blocked.visible = not build_type.is_empty()
+	var mining: bool = not build_type.is_empty() and _session.balance.building(build_type).get("needs_deposit", false)
+	_blocked.visible = not build_type.is_empty() and not mining
+	_open.visible = mining
+	_mark_piles()
 	show_hover(hover)
 
 
@@ -187,6 +197,44 @@ func show_hover(cell: Vector2i) -> void:
 	Models.make_ghost(_ghost, fits)
 	var flat := PlanetMap.cell_center(cell.x, cell.y)
 	_world.place(_ghost, flat, 0.0, -flat)
+
+
+## 채굴기를 고른 동안, 지금 캘 수 있는 빈 더미들. 가까운 것부터. {id, name, way, first}
+func open_piles() -> Array:
+	if not _open.visible:
+		return []
+	var out: Array = []
+	for deposit: Dictionary in _free_piles():
+		var flat := _center(deposit)
+		out.append({"id": deposit["id"], "name": Schema.resource_name(deposit["resource"]), "way": PlanetMap.normal_at(flat.x, flat.y),
+				"first": out.is_empty(), "far": flat.length()})
+	return out
+
+
+func _free_piles() -> Array:
+	var out: Array = []
+	var colony := land()
+	for deposit: Dictionary in colony.get("deposits", []):
+		var placing: Dictionary = _session.colony.placement_problem(_session.state(), _place, build_type, int(deposit["grid_x"]), int(deposit["grid_y"]))
+		if placing["code"] == "OK":
+			out.append(deposit)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _center(a).length() < _center(b).length())
+	return out
+
+
+func _mark_piles() -> void:
+	if not _open.visible:
+		return
+	var faces := PackedVector3Array()
+	for deposit: Dictionary in _free_piles():
+		faces.append_array(_quad(int(deposit["grid_x"]), int(deposit["grid_y"]), 0.75))
+	var key := str(faces.size())
+	if key == _open_key:
+		return
+	_open_key = key
+	var fresh := _primitive(faces, Mesh.PRIMITIVE_TRIANGLES, Color(Ui.STAR, 0.6))
+	_open.mesh = fresh.mesh
+	fresh.free()
 
 
 ## 그 칸에 지을 수 없는 까닭. 지을 수 있으면 빈 글.

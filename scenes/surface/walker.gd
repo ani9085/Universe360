@@ -12,6 +12,8 @@ const SPEED := 30.0
 const PRINTS := 420
 const NEAREST := 24.0
 const FARTHEST := 760.0
+const TALK_GAP := 11.5            ## 이야기할 때 둘 사이(m). 이보다 가까우면 한 걸음 물러선다
+const ELBOW := 5.2                ## 이웃을 뚫고 지나가지 않게 두는 틈
 
 var hero: Node3D
 var camera: Camera3D
@@ -27,6 +29,7 @@ var walked := 0.0
 var walls: Array = []             ## [{normal, radius}] 밀려나는 둥근 자리
 var facing_point := Vector3.INF   ## 이야기하는 상대 자리. 있으면 둘을 함께 비춘다
 var keep_prints := false          ## 발자국이 지워지지 않는 곳
+var company: Array = []           ## 이웃들이 서 있는 자리(단위 벡터)
 
 var _world: Node3D
 var _distance := 50.0
@@ -40,6 +43,7 @@ var _stride := 0.0
 var _left_foot := false
 var _jump := 0.7
 var _pad_lift := 0.55
+var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
 var _talk_side := 1.0
 
 
@@ -57,6 +61,12 @@ func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
 	camera.far = 12000.0
 	add_child(camera)
 	camera.make_current()
+	_lamp = OmniLight3D.new()
+	_lamp.light_color = Color("#ffd8a0")
+	_lamp.omni_range = 46.0
+	_lamp.omni_attenuation = 1.35
+	_lamp.light_energy = 0.0
+	add_child(_lamp)
 	_build_prints(options.get("print_color", Color.BLACK))
 
 
@@ -146,11 +156,33 @@ func update(delta: float) -> void:
 						blocked_done.call()
 		if Input.is_action_just_pressed("u360_jump"):
 			jump()
+	elif facing_point != Vector3.INF and distance_to(facing_point) < TALK_GAP:
+		walking = _step_back(minf(SPEED * 0.6 * delta, TALK_GAP - distance_to(facing_point)))
 	ahead = tangent(ahead, normal)
 	heading = tangent(heading, normal)
 	hero.walk_speed = 1.15 if walking else 0.0
 	_stand()
 	_follow(delta)
+	_light_lamp(delta)
+
+
+## 상대를 바라본 채로 물러선다. 막혀서 못 물러나면 false.
+func _step_back(length: float) -> bool:
+	var tried := _push_out((normal - tangent(facing_point - normal, normal) * length / RADIUS).normalized())
+	var moved := RADIUS * normal.angle_to(tried)
+	if _world.is_wet(PlanetMap.from_sphere(tried)) or moved < length * 0.2:
+		return false
+	normal = tried
+	heading = tangent(facing_point - normal, normal)
+	return true
+
+
+## 해가 지평선 아래로 내려간 쪽에서는 등불이 둘레를 비춘다.
+func _light_lamp(delta: float) -> void:
+	var dark := smoothstep(0.08, -0.14, normal.dot(_world.sun_way))
+	_lamp.light_energy = lerpf(_lamp.light_energy, 5.2 * dark, 1.0 - exp(-3.0 * delta))
+	_lamp.visible = _lamp.light_energy > 0.02 and hero.visible
+	_lamp.global_position = hero.global_position + normal * SIZE * 3.0 - tangent(ahead, normal) * SIZE * 1.6
 
 
 func _step(way: Vector3, length: float) -> void:
@@ -179,6 +211,10 @@ func _push_out(way: Vector3) -> Vector3:
 		if way.dot(center) > cos(angle):
 			var away := tangent(way - center, center)
 			way = (center * cos(angle) + away * sin(angle)).normalized()
+	for other: Vector3 in company:
+		if way.dot(other) > cos(ELBOW / RADIUS):
+			var beside := tangent(way - other, other)
+			way = (other * cos(ELBOW / RADIUS) + beside * sin(ELBOW / RADIUS)).normalized()
 	return way
 
 
@@ -212,9 +248,24 @@ func drag(by: Vector2) -> void:
 func begin_talk(way: Vector3) -> void:
 	facing_point = way
 	turn_toward(way)
-	# 지금 보던 쪽에서 가까운 옆자리로 카메라를 옮긴다.
+	# 지금 보던 쪽에서 가까운 옆자리로 카메라를 옮긴다. 그쪽이 집에 막혔으면 반대쪽으로 간다.
 	var side := tangent(way - normal, normal).cross(normal)
 	_talk_side = -1.0 if side.dot(ahead) > 0.0 else 1.0
+	var room := _room_beside(way, _talk_side)
+	if room < 4.0 and _room_beside(way, -_talk_side) > room + 3.0:
+		_talk_side = -_talk_side
+
+
+## 둘을 옆에서 비출 카메라 자리에서 가장 가까운 벽까지의 거리
+func _room_beside(way: Vector3, side: float) -> float:
+	var middle := (normal + way).normalized()
+	var out := tangent(way - normal, middle).cross(middle).normalized() * side
+	var room := 99.0
+	for step: float in [13.0, 25.0]:
+		var eye := (middle + out * step / RADIUS).normalized()
+		for wall: Dictionary in walls:
+			room = minf(room, RADIUS * (eye.angle_to(wall["normal"]) - float(wall["angle"])))
+	return room
 
 
 func end_talk() -> void:

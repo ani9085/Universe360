@@ -103,6 +103,11 @@ func _stand(person: Dictionary) -> void:
 	node.transform = Transform3D(here.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * size), here.origin)
 
 
+## 모두가 서 있는 자리(단위 벡터)
+func ways() -> Array:
+	return people.map(func(person: Dictionary) -> Vector3: return way_of(person["index"]))
+
+
 func way_of(index: int) -> Vector3:
 	var flat: Vector2 = people[index]["flat"]
 	return PlanetMap.normal_at(flat.x, flat.y)

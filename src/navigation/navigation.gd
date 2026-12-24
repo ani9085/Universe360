@@ -130,12 +130,13 @@ func _land(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_MODE", "이미 %s에 내려 있어요." % name)
 	var next := state.duplicate(true)
 	next["ship"]["mode"] = Schema.SURFACE
-	var message := "%s에 내렸어요." % name
+	# 어디에 내렸는지는 화면이 큰 글씨로 알려 주므로, 쪽지에는 새로 생긴 일만 적는다.
+	var message := ""
 	if target == _balance.resupply_body():
 		var added := _refill(next)
 		if not added.is_empty():
-			message += " 우체국에서 짐을 채웠어요: %s." % ", ".join(added)
-	Schema.add_log(next, "LANDING", message, target)
+			message = "우체국에서 짐을 채웠어요: %s." % ", ".join(added)
+	Schema.add_log(next, "LANDING", ("%s에 내렸어요. %s" % [name, message]).strip_edges(), target)
 	return Schema.result(true, "OK", message, next)
 
 

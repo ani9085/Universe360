@@ -167,12 +167,11 @@ static func letter(words: String, width: float, size: int = 30, color: Color = I
 	return label
 
 
-## 하늘 위에 바로 놓는 글. 어두운 하늘에서는 밝은 글씨, 밝은 하늘에서는 잉크 글씨로 쓰고 옅은 테두리로 받친다.
-static func on_sky(label: Label, sky: Color = NIGHT) -> Label:
-	var bright := sky.get_luminance() > 0.32
-	label.add_theme_color_override("font_color", INK if bright else PAPER)
-	label.add_theme_color_override("font_outline_color", Color(PAPER, 0.7) if bright else Color(NIGHT, 0.8))
-	label.add_theme_constant_override("outline_size", 5)
+## 하늘 위에 붙인 스티커 같은 글씨. 어떤 하늘에서도 읽히게 짙은 테두리를 두른다.
+static func sticker(label: Label, edge: int = 14) -> Label:
+	label.add_theme_color_override("font_color", PAPER)
+	label.add_theme_color_override("font_outline_color", INK)
+	label.add_theme_constant_override("outline_size", edge)
 	return label
 
 

@@ -13,6 +13,7 @@ const Toasts := preload("res://scenes/ui/toasts.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
+const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const CosmosView := preload("res://scenes/cosmos/cosmos_view.gd")
@@ -55,6 +56,7 @@ var _view_kind := ""
 var _map_open := false
 var _was_on_ground := false
 var _last_log_seq := 0
+var _capsule_told := -1           ## 도착을 알린 시간 우체통 편지(보낸 때)
 var _loading := false
 var _in_game := false
 
@@ -107,6 +109,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _in_game and not time_held():
 		session.advance(delta)
+	if not _late_toasts.is_empty() and not _hush() and _toasts.get_child_count() < Toasts.LIMIT:
+		var late: Array = _late_toasts.pop_front()
+		_toasts.show_message(late[0], late[1])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -146,7 +151,7 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 	_sheet_layer.add_child(sheet)
 	if sheet.has_signal("closed"):
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
-	hud.set_quiet(2 if holds else (0 if sheet.get("stops_walk") == false else 1))
+	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 
 
 func close_sheet() -> void:
@@ -160,9 +165,6 @@ func close_sheet() -> void:
 	hud.refresh(session.state())
 	if view != null and view.has_method("on_sheet_closed"):
 		view.call("on_sheet_closed")
-	for late: Array in _late_toasts:
-		_toasts.show_message(late[0], late[1])
-	_late_toasts = []
 
 
 func _drop_sheet() -> void:
@@ -187,10 +189,17 @@ func time_held() -> bool:
 
 
 func toast(message: String, kind: String = "info") -> void:
-	if _sheet != null and _sheet.get("quiet_toasts") == true:
+	if message.is_empty():
+		return
+	if _hush() and kind != "error":
 		_late_toasts.append([message, kind])
 		return
 	_toasts.show_message(message, kind)
+
+
+## 놀이하는 동안이나 도착한 곳의 이름이 떠 있는 동안에는 쪽지를 미룬다.
+func _hush() -> bool:
+	return (_sheet != null and _sheet.get("quiet_toasts") == true) or (view != null and is_instance_valid(view) and view.get("announcing") == true)
 
 
 func open_pause() -> void:
@@ -203,6 +212,19 @@ func open_album(sheet_id: String = "") -> void:
 	var made := AlbumSheet.new()
 	made.setup_album(self, sheet_id)
 	open_sheet(made)
+
+
+## 시간 우체통. 블랙홀 곁에서는 쓰고, 다 온 편지는 우표첩에서도 연다.
+func open_capsule(place_id: String) -> void:
+	var made := CapsuleSheet.new()
+	made.setup_capsule(self, place_id)
+	open_sheet(made)
+
+
+## 나중의 나에게 보낸 편지가 도착했는지
+func capsule_due() -> bool:
+	var capsule: Variant = session.state()["capsule"]
+	return capsule != null and int(session.state()["tick"]) >= int(capsule["due"])
 
 
 func open_letter(letter_id: String, back_to_album: bool = false) -> void:
@@ -247,6 +269,7 @@ func continue_game(from_backup: bool = false) -> void:
 
 
 func _enter_game() -> void:
+	_capsule_told = -1
 	_drop_sheet()
 	_free_view()
 	_in_game = true
@@ -319,6 +342,10 @@ func _on_state_changed(state: Dictionary) -> void:
 				if entry["kind"] == "LEVEL":
 					Sfx.play("mission")
 	_last_log_seq = int(state["log_seq"])
+	if capsule_due() and _capsule_told != int(state["capsule"]["written"]):
+		_capsule_told = int(state["capsule"]["written"])
+		hud.letter_arrived("시간 우체통에서 그때의 내가 보낸 편지가 왔어요. 우표첩을 열어 보세요.")
+		Sfx.play("letter")
 
 
 func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
@@ -343,8 +370,8 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	_world.add_child(view)
 	if leaving:
 		view.set("leaving", true)
-	view.call("setup", session, _view_ui, self)
 	hud.set_place(kind)
+	view.call("setup", session, _view_ui, self)
 	_curtain()
 	if on_ground:
 		music.play_world(str(ship["body_id"]))

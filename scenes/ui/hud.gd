@@ -16,6 +16,7 @@ var _place_title: Label
 var _bond_name: Label
 var _bond_count: Label
 var _bond_gauge: Control
+var _task: PanelContainer
 var _task_title: Label
 var _task_hint: Label
 var _fuel_count: Label
@@ -79,6 +80,7 @@ func _build_task() -> void:
 	tag.offset_right = -36
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tag)
+	_task = tag
 	var column := Ui.column(4)
 	column.custom_minimum_size.x = 380
 	tag.add_child(column)
@@ -184,7 +186,7 @@ func set_place(kind: String) -> void:
 	var on_ground := kind.begins_with("surface")
 	_place.visible = on_ground
 	_base_tool.visible = on_ground and _session.worlds.allows_base(kind.get_slice(":", 1))
-	_map_tool.text = "지도" if on_ground else "내려다보기"
+	_map_tool.text = "지도" if on_ground else "지도 접기"
 	if on_ground:
 		Ui.enter(_place, 0.4, Vector2(-16, 0))
 
@@ -198,7 +200,7 @@ func refresh(state: Dictionary) -> void:
 		_refresh_bond(state, _kind.get_slice(":", 1))
 	_refresh_task(state)
 	_refresh_fuel(state)
-	var unread: int = _session.letters.unread(state).size()
+	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	_album_badge.visible = unread > 0
 	_album_badge.text = "새 편지 %d" % unread
 
@@ -252,15 +254,28 @@ func _refresh_fuel(state: Dictionary) -> void:
 	_fuel_gauge.show_value(float(fuel) / maxf(capacity, 1.0), clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0)
 
 
+## 오른쪽 위 이름표의 아랫변. 지도의 목적지 종이가 그 밑에 붙는다.
+func task_bottom() -> float:
+	return _task.position.y + _task.size.y
+
+
+## 화면을 덮고 있는 종이들. 지도의 이름표가 그 밑으로 들어가지 않게 알려 준다.
+func papers() -> Array:
+	var out: Array = []
+	for tag: Control in [_task, _tools, _help, _prompt]:
+		if tag.visible:
+			out.append(tag.get_rect())
+	return out
+
+
 ## 아래 가운데의 '지금 할 수 있는 일'. 빈 글이면 감춘다.
 func prompt(words: String) -> void:
 	if words == _prompt_text.text and _prompt.visible == not words.is_empty():
 		return
 	_prompt_text.text = words
 	_prompt.visible = not words.is_empty()
-	_prompt.reset_size()
+	_centre(_prompt, 44.0 + (_help.get_combined_minimum_size().y + 14.0 if _help.visible else 0.0))
 	if _prompt.visible:
-		_help.visible = false
 		_prompt.modulate.a = 0.0
 		_prompt.create_tween().tween_property(_prompt, "modulate:a", 1.0, 0.12)
 
@@ -277,13 +292,26 @@ func show_help(entries: Array) -> void:
 		group.add_child(Ui.text(entry[1]))
 		line.add_child(group)
 	_help.add_child(line)
-	_help.reset_size()
-	_help.visible = not _prompt.visible
+	_centre(_help)
+	_help.visible = true
+
+
+## 글이 바뀌어도 늘 화면 가운데에 오도록 폭을 다시 잰다. lift: 화면 아랫변에서 떨어진 높이
+func _centre(tag: Control, lift: float = 44.0) -> void:
+	tag.offset_left = 0.0
+	tag.offset_right = 0.0
+	tag.offset_top = -lift
+	tag.offset_bottom = -lift
+
+
+func help_shown() -> bool:
+	return _help.visible
 
 
 func hide_help() -> void:
 	if _help.visible:
 		_help.visible = false
+		_centre(_prompt)
 
 
 func letter_arrived(words: String) -> void:
@@ -296,11 +324,12 @@ func letter_arrived(words: String) -> void:
 		tween.tween_property(_album_tool, "position:y", lift, 0.14).set_trans(Tween.TRANS_QUAD)
 
 
-## 종이를 읽는 동안 이름표를 물린다. 0 모두 보임, 1 아래쪽만 감춤(이야기), 2 모두 감춤(놀이·편지)
+## 종이를 읽는 동안 이름표를 물린다. 0 모두 보임, 1 아래쪽만 감춤(이야기), 2 모두 감춤(놀이·편지), 3 오른쪽만 비움(기지)
 func set_quiet(level: int) -> void:
 	var tween := create_tween().set_parallel()
 	tween.tween_property(self, "modulate:a", 0.0 if level == 2 else 1.0, 0.15)
 	tween.tween_property(_tools, "modulate:a", 0.0 if level > 0 else 1.0, 0.15)
+	tween.tween_property(_task, "modulate:a", 0.0 if level == 3 else 1.0, 0.15)
 	for tag: Control in [_tools, _prompt]:
 		tag.process_mode = Node.PROCESS_MODE_DISABLED if level > 0 else Node.PROCESS_MODE_INHERIT
 	for tool: Node in _tools.get_children():

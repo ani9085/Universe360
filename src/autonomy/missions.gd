@@ -67,7 +67,8 @@ func _post(state: Dictionary) -> Array:
 
 func _travel_hint(state: Dictionary, place: String) -> String:
 	if state["ship"]["mode"] == Schema.FLIGHT:
-		return "로켓이 날아가고 있어요."
+		var to: String = str(state["ship"]["destination_id"])
+		return "로켓이 날아가고 있어요." if to == place else "지금은 %s 가는 길이에요." % Korean.josa(_catalog.short_name(to), "으로")
 	var quote: Dictionary = _navigation.quote(state, place)
 	if quote["code"] == "INSUFFICIENT_FUEL":
 		return quote["message"]
