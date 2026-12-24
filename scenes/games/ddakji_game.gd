@@ -1,0 +1,222 @@
+extends "res://scenes/games/game_sheet.gd"
+## 딱지치기(명왕성). 겨냥을 멈추고 힘을 멈추면 던진다. 딱지는 정말로 명왕성의 중력으로 떠올라 천천히 뒤집힌다.
+
+const NEED := 3
+const SIZE := 2.7
+const SPOT := Vector3(0, 0.02, 1.6)        ## 바닥에 놓인 딱지 자리
+const SWEEP := 4.4                          ## 겨냥이 오가는 폭(m)
+
+var _mine: Node3D
+var _theirs: Node3D
+var _ring: MeshInstance3D
+var _own := 0
+var _other := 0
+var _state := "aim"                         ## aim → power → fly → hop → wait → (이웃) turn → fly → hop → wait
+var _clock := 0.0
+var _aim := 0.0
+var _power := 0.0
+var _center := 0.62                         ## 힘 눈금에서 가장 좋은 곳
+var _my_turn := true
+var _flips := false
+var _height := 0.9
+var _spin := 0.0
+var _from := Vector3.ZERO
+var _to := Vector3.ZERO
+
+
+func info() -> Dictionary:
+	return {
+		"style": "stage",
+		"goal": "이웃의 딱지를 먼저 세 번 넘겨요.",
+		"how": [[["Space"], "겨냥이 딱지 한가운데 왔을 때 눌러요."], [["Space"], "힘 바늘이 노란 칸에 왔을 때 한 번 더 눌러요."], "이웃도 내 딱지를 노려요. 번갈아 던져요."],
+		"keys": [[["Space"], "멈추기"]],
+		"why_title": "딱지가 왜 이렇게 천천히 넘어갈까요?",
+		"why": "명왕성의 중력은 지구의 16분의 1쯤이에요. 지구에서 몸무게가 30킬로그램인 친구는 명왕성에서 2킬로그램쯤으로 느껴져요. 뛰어오르면 한참 동안 내려오지 않아요.",
+		"lines": {3: "철썩! 명왕성에서 소문난 딱지왕이에요.", 2: "마지막 한 장까지 손에 땀을 쥐었어요!", 1: "이번에는 이웃이 이겼어요. 딱지는 돌려줬답니다."},
+	}
+
+
+func prepare() -> void:
+	if stage.crowd.is_empty():
+		stage.gather(-11.0, 21.0)
+	stage.put(stage.hero, -7.4, -1.6, 1.0, 7.0)
+	stage.put(stage.guest, 7.6, -1.6, -1.0, 7.0)
+	stage.view(Vector3(0, 15.5, 23.0), Vector3(0, 2.4, -0.6))
+	_theirs = _card("blue")
+	_mine = _card("red")
+	_ring = MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.95
+	torus.outer_radius = 1.3
+	_ring.mesh = torus
+	_ring.scale.y = 0.3
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Ui.POSTBOX
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.no_depth_test = true
+	paint.render_priority = 5
+	_ring.material_override = paint
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stage.props.add_child(_ring)
+	_ring.visible = false
+	_lay_out()
+
+
+func _card(color: String) -> Node3D:
+	var holder := Node3D.new()
+	var card := Clay.part("ddakji", color)
+	card.scale = Vector3.ONE * SIZE
+	card.position.y = -0.09 * SIZE          # 두께 한가운데를 축으로 돌게
+	holder.add_child(card)
+	stage.props.add_child(holder)
+	return holder
+
+
+func begin() -> void:
+	_own = 0
+	_other = 0
+	_my_turn = true
+	_start_turn()
+
+
+## 노리는 딱지는 가운데에, 던질 딱지는 던지는 사람 앞에.
+func _lay_out() -> void:
+	var target := _theirs if _my_turn else _mine
+	var thrown := _mine if _my_turn else _theirs
+	target.transform = Transform3D(Basis.IDENTITY, SPOT + Vector3(0, 0.1 * SIZE, 0))
+	thrown.transform = Transform3D(Basis.from_euler(Vector3(0.7, 0, 0)), Vector3(-5.0 if _my_turn else 5.0, 4.4, 0.6))
+
+
+func _start_turn() -> void:
+	_lay_out()
+	_clock = 0.0
+	if _my_turn:
+		_state = "aim"
+		_ring.visible = true
+		_center = rng.randf_range(0.45, 0.8)
+	else:
+		_state = "turn"
+		_ring.visible = false
+		say(["내 차례야. 간다!", "잘 봐, 이렇게 던지는 거야.", "이번엔 꼭 넘긴다!"][rng.randi() % 3], 1.6)
+
+
+func _sweep_speed() -> float:
+	return [1.9, 2.5, 3.2][tier] * (0.65 if easy else 1.0)
+
+
+func press(name_: String) -> void:
+	if name_ != "act" or not _my_turn:
+		return
+	if _state == "aim":
+		_state = "power"
+		_clock = 0.0
+		Sfx.play("tock")
+	elif _state == "power":
+		Sfx.play("tock")
+		var miss := absf(_aim)
+		var gap := absf(_power - _center)
+		var good := 0.13 * (1.4 if easy else 1.0)
+		_flips = (miss < 1.5 and gap < good) or (miss < 2.4 and gap < 0.055)
+		_throw(_aim, _flips, 0.95 if _flips else clampf(0.75 - gap - miss * 0.12, 0.12, 0.6))
+
+
+func touch(_at: Vector2, kind: String) -> void:
+	if kind == "down":
+		press("act")
+
+
+func _throw(aim: float, flips: bool, height: float) -> void:
+	_state = "fly"
+	_clock = 0.0
+	_flips = flips
+	_height = height
+	_ring.visible = false
+	var thrown := _mine if _my_turn else _theirs
+	_from = thrown.position + Vector3(0, 2.6, 0)
+	_to = SPOT + Vector3(aim * 0.8 + (0.9 if _my_turn else -0.9), 0.14 * SIZE, 1.0)
+	(stage.hero if _my_turn else stage.guest).hop(0.12)
+
+
+func play(delta: float) -> void:
+	_clock += delta
+	var thrown := _mine if _my_turn else _theirs
+	var target := _theirs if _my_turn else _mine
+	match _state:
+		"aim":
+			_aim = sin(_clock * _sweep_speed()) * SWEEP
+			_ring.position = SPOT + Vector3(_aim, 0.75, 0)
+			thrown.position.y = 4.4 + sin(_clock * 3.0) * 0.12
+		"power":
+			_power = 0.5 - 0.5 * cos(_clock * _sweep_speed() * 1.25)
+		"turn":
+			if _clock > 1.5:
+				var chance: float = [0.3, 0.45, 0.58][tier] * (0.6 if easy else 1.0)
+				var hit := rng.randf() < chance
+				_throw(rng.randf_range(-0.8, 0.8) if hit else rng.randf_range(1.6, 2.6), hit, 0.95 if hit else 0.4)
+		"fly":
+			var t := clampf(_clock / 0.26, 0.0, 1.0)
+			thrown.position = _from.lerp(_to, t * t)
+			thrown.rotation = Vector3((1.0 - t) * 1.1, t * 2.4, 0)
+			if t >= 1.0:
+				thrown.rotation = Vector3(0, 0.5, 0)
+				_state = "hop"
+				_clock = 0.0
+				stage.shake(0.35)
+				Sfx.play("slam")
+				for node: Node3D in stage.crowd:
+					node.hop(0.2)
+		"hop":
+			# 명왕성의 실제 중력으로 떠올랐다 내려온다
+			var g := 0.62
+			var long := 2.0 * sqrt(2.0 * _height / g)
+			var t := clampf(_clock / long, 0.0, 1.0)
+			target.position.y = SPOT.y + 0.1 * SIZE + _height * 4.0 * t * (1.0 - t) * 1.9
+			target.position.x = SPOT.x - _aim * 0.12 * t if _my_turn else SPOT.x
+			target.rotation.x = PI * smoothstep(0.0, 1.0, t) if _flips else sin(t * PI) * (0.5 + _height)
+			if t >= 1.0:
+				_settle()
+		"wait":
+			if _clock > 1.1:
+				if _own >= NEED:
+					finish_play(3 if _other <= 1 else 2)
+				elif _other >= NEED:
+					finish_play(1)
+				else:
+					_my_turn = not _my_turn
+					_start_turn()
+
+
+func _settle() -> void:
+	_state = "wait"
+	_clock = 0.0
+	var at: Vector2 = stage.on_screen(Vector3(0, 6.4, 1.6))
+	if _flips:
+		Sfx.play("thud")
+		if _my_turn:
+			_own += 1
+			pop("넘어갔다!", at)
+			Sfx.play("friend")
+			stage.hero.cheer(1.2)
+			stage.cheer_crowd()
+		else:
+			_other += 1
+			pop("내 딱지가!", at, Ui.PAPER)
+			stage.guest.cheer(1.2)
+	else:
+		Sfx.play("miss")
+		pop("아깝다!" if _my_turn else "휴, 버텼다!", at, Ui.PAPER)
+
+
+func paint(c: Control) -> void:
+	if phase in ["play", "ready", "result"] and _result == null:
+		versus(c, _own, _other, NEED)
+	if phase == "play" and _state == "power":
+		var good := 0.13 * (1.4 if easy else 1.0)
+		ruler(c, Rect2((size.x - 560.0) * 0.5, size.y - 170.0, 560, 42), _power, Vector2(_center - good, minf(_center + good, 1.0)), Vector2(_center - 0.055, _center + 0.055))
+
+
+func auto_play(_delta: float) -> void:
+	if _state == "aim" and _clock > 0.4 and absf(_aim) < 0.35:
+		press("act")
+	elif _state == "power" and _clock > 0.2 and absf(_power - _center) < 0.03:
+		press("act")

@@ -1,0 +1,127 @@
+extends Node3D
+## 그곳에 사는 이웃 다섯. 집 앞을 서성이다가 주인공이 오면 돌아보고 손을 흔든다.
+
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Figure := preload("res://scenes/characters/figure.gd")
+const RADIUS := PlanetMap.RADIUS
+const SIZE := 3.5
+const FIGURES := {
+	"sol.earth": "chief", "sol.earth.moon": "rabbit", "sol.mars": "dokkaebi", "sol.venus": "upside", "sol.mercury": "wanderer",
+	"sol.jupiter.io": "swan", "sol.jupiter.europa": "beluga", "sol.saturn.titan": "bean", "sol.pluto": "yeti",
+	"proxima.b": "potted", "trappist1.e": "bell", "kepler16.moon": "shadowfolk", "psr1257.c": "keeper", "andromeda.library": "bookworm",
+}
+## 이웃마다 [꾸밈, 크기]. 같은 종족 다섯을 알아보게 한다.
+const DRESS := {
+	"sol.earth": [["", 1.06]],
+	"sol.earth.moon": [["mallet", 1.0], ["flower", 0.94], ["band", 1.08], ["leafcrown", 0.88], ["ribbon", 0.98]],
+	"sol.mars": [["goggles", 1.0], ["band", 0.9], ["beanie", 1.06], ["tophat", 0.94], ["mallet", 1.08]],
+	"sol.venus": [["ribbon", 1.0], ["flower", 0.92], ["band", 1.06], ["leafcrown", 1.0], ["tophat", 0.95]],
+	"sol.mercury": [["straw", 1.0], ["band", 1.05], ["beanie", 0.9], ["lantern", 1.0], ["tophat", 0.96]],
+	"sol.jupiter.io": [["beanie", 1.0], ["ribbon", 0.92], ["flower", 1.05], ["band", 0.9], ["goggles", 1.06]],
+	"sol.jupiter.europa": [["shell", 1.0], ["star", 0.92], ["ribbon", 1.06], ["straw", 0.96], ["beanie", 1.0]],
+	"sol.saturn.titan": [["goggles", 1.05], ["leafcrown", 0.92], ["beanie", 1.0], ["flower", 0.88], ["straw", 1.02]],
+	"sol.pluto": [["band", 1.05], ["ribbon", 0.96], ["beanie", 1.0], ["star", 0.78], ["tophat", 1.0]],
+	"proxima.b": [["flower", 0.86], ["parasol", 1.04], ["straw", 1.0], ["ribbon", 0.95], ["star", 0.92]],
+	"trappist1.e": [["ribbon", 1.0], ["flower", 0.92], ["tophat", 1.05], ["lantern", 0.95], ["goggles", 1.0]],
+	"kepler16.moon": [["tophat", 1.05], ["band", 1.0], ["ribbon", 0.94], ["star", 0.9], ["beanie", 1.0]],
+	"psr1257.c": [["", 1.0], ["tophat", 1.05], ["shell", 0.92], ["band", 1.08], ["star", 0.95]],
+	"andromeda.library": [["books", 1.0], ["tophat", 1.04], ["goggles", 0.95], ["ribbon", 0.94], ["star", 0.82]],
+}
+
+var people: Array = []     ## [{index, name, node, flat, home, way(지금 방향), goal, wait, seen}]
+
+var _world: Node3D
+var _random := RandomNumberGenerator.new()
+
+
+static func figure_of(place: String, index: int, person: Dictionary) -> Array:
+	if person.has("hero"):
+		return [person["hero"], {"size": SIZE, "seed": index * 1.7}]
+	var dress: Array = DRESS.get(place, [["", 1.0]])
+	var own: Array = dress[index % dress.size()]
+	var look := {"size": SIZE * float(own[1]), "seed": index * 1.7 + 0.4}
+	if not str(own[0]).is_empty():
+		look["accessory"] = own[0]
+	return [FIGURES.get(place, "rabbit"), look]
+
+
+func setup(world: Node3D, place: String, neighbours: Array) -> void:
+	_world = world
+	_random.seed = hash(place)
+	for index: int in range(mini(neighbours.size(), world.homes.size())):
+		var made: Array = figure_of(place, index, neighbours[index])
+		var node := Figure.new()
+		add_child(node)
+		node.setup(made[0], made[1])
+		var home: Dictionary = world.homes[index]
+		var spot: Vector2 = home["flat"] + home["door"] * 10.5 + home["door"].orthogonal() * (2.4 if index % 2 == 0 else -2.4)
+		if place == "sol.earth" and index == 0 and world.landmark != Vector2.INF:
+			# 국장님은 우체국 앞을 지킨다.
+			spot = world.landmark - world.landmark.normalized() * 16.0
+		people.append({"index": index, "name": neighbours[index]["name"], "node": node, "flat": spot, "home": spot, "way": home["door"],
+				"goal": spot, "wait": _random.randf_range(1.0, 5.0), "seen": false})
+		_stand(people[index])
+
+
+func update(delta: float, player: Vector3, talking: int) -> void:
+	for person: Dictionary in people:
+		var node: Node3D = person["node"]
+		var here: Vector2 = person["flat"]
+		var normal := PlanetMap.normal_at(here.x, here.y)
+		var gap := RADIUS * normal.angle_to(player)
+		var walking := false
+		if person["index"] == talking or gap < 24.0:
+			var toward := PlanetMap.from_sphere(player) - here
+			if toward.length() > 0.5:
+				person["way"] = (person["way"] as Vector2).slerp(toward.normalized(), 1.0 - exp(-delta * 6.0)) if (person["way"] as Vector2).dot(toward) > -0.98 * toward.length() \
+						else (person["way"] as Vector2).rotated(delta * 4.0)
+			if not person["seen"]:
+				person["seen"] = true
+				node.wave(1.8)
+		else:
+			if gap > 60.0:
+				person["seen"] = false
+			var goal: Vector2 = person["goal"]
+			if here.distance_to(goal) < 0.6:
+				person["wait"] = float(person["wait"]) - delta
+				if float(person["wait"]) <= 0.0:
+					person["wait"] = _random.randf_range(2.5, 7.0)
+					person["goal"] = person["home"] + Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(2.0, 6.5)
+			else:
+				var way := (goal - here).normalized()
+				person["flat"] = here + way * 5.5 * delta
+				person["way"] = way
+				walking = true
+		node.walk_speed = 0.55 if walking else 0.0
+		_stand(person)
+
+
+func _stand(person: Dictionary) -> void:
+	var node: Node3D = person["node"]
+	var size: float = node.scale.x
+	var here: Transform3D = _world.stand(person["flat"], 0.0, person["way"])
+	node.transform = Transform3D(here.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * size), here.origin)
+
+
+func way_of(index: int) -> Vector3:
+	var flat: Vector2 = people[index]["flat"]
+	return PlanetMap.normal_at(flat.x, flat.y)
+
+
+func find(name_: String) -> int:
+	for person: Dictionary in people:
+		if person["name"] == name_:
+			return person["index"]
+	return -1
+
+
+## 주인공에게 가장 가까운 이웃. within 보다 멀면 -1.
+func nearest(player: Vector3, within: float) -> int:
+	var best := -1
+	var closest := within
+	for person: Dictionary in people:
+		var gap := RADIUS * way_of(person["index"]).angle_to(player)
+		if gap < closest:
+			closest = gap
+			best = person["index"]
+	return best

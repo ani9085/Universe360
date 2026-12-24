@@ -145,6 +145,7 @@ static func native_cells(body_id: String, seed: int, version: int, count: int, d
 
 
 ## 이웃이 사는 자리(격자 칸). 건설 가능한 칸 중 착륙장과 자원 노드를 피해 고른다. 화면 표현 전용.
+## 넷은 착륙장 둘레(48~104 m)에 모여 마을을 이루고, 마지막 하나는 떨어져 산다(걸어가 만나는 재미).
 static func native_spots(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Array:
 	var mask := buildable_mask(body_id, seed, version)
 	var taken := {}
@@ -155,15 +156,21 @@ static func native_spots(body_id: String, seed: int, version: int, count: int, d
 	var attempt := 0
 	while spots.size() < count and attempt < 20000:
 		attempt += 1
+		var alone := spots.size() == count - 1
+		var near := 7.5 if alone else 3.0
+		var far := 11.5 if alone else 6.5
+		if attempt > 12000:
+			near = 3.0
+			far = 13.5
 		var cell := hash32(seed ^ 0x5EED1E ^ ((attempt * 0x9E3779B1) & MASK32)) % (GRID * GRID)
 		var grid_x := cell % GRID
 		var grid_y := int(cell / GRID)
 		var distance := maxf(absf(grid_x - center), absf(grid_y - center))
-		if mask[cell] != 1 or taken.has(cell) or is_pad(grid_x, grid_y) or distance < 3.5 or distance > 11.5:
+		if mask[cell] != 1 or taken.has(cell) or is_pad(grid_x, grid_y) or distance < near or distance > far:
 			continue
 		var crowded := false
 		for other: Vector2i in spots:
-			if maxi(absi(other.x - grid_x), absi(other.y - grid_y)) < 4:
+			if maxi(absi(other.x - grid_x), absi(other.y - grid_y)) < (4 if attempt < 6000 else 3):
 				crowded = true
 				break
 		if crowded:
@@ -171,6 +178,32 @@ static func native_spots(body_id: String, seed: int, version: int, count: int, d
 		taken[cell] = true
 		spots.append(Vector2i(grid_x, grid_y))
 	return spots
+
+
+## 마을 한가운데 상징물(2×2칸)의 왼쪽 위 칸. 자원 노드와 이웃 집을 피해 착륙장 둘레에서 고른다.
+const LANDMARK_SPOTS: Array = [Vector2i(13, 11), Vector2i(17, 11), Vector2i(10, 13), Vector2i(20, 13), Vector2i(10, 17),
+		Vector2i(20, 17), Vector2i(13, 19), Vector2i(17, 19), Vector2i(15, 10), Vector2i(15, 20)]
+
+
+static func landmark_spot(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Vector2i:
+	var taken: Dictionary = native_cells(body_id, seed, version, count, deposits).duplicate()
+	for deposit: Dictionary in deposits:
+		taken[int(deposit["grid_y"]) * GRID + int(deposit["grid_x"])] = true
+	var fallback := Vector2i(-1, -1)
+	for spot: Vector2i in LANDMARK_SPOTS:
+		var free := true
+		for step: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			if taken.has((spot.y + step.y) * GRID + spot.x + step.x):
+				free = false
+				break
+		if free:
+			return spot
+	return fallback
+
+
+static func is_landmark(body_id: String, seed: int, version: int, count: int, deposits: Array, grid_x: int, grid_y: int) -> bool:
+	var spot := landmark_spot(body_id, seed, version, count, deposits)
+	return spot.x >= 0 and grid_x >= spot.x and grid_x <= spot.x + 1 and grid_y >= spot.y and grid_y <= spot.y + 1
 
 
 static func is_pad(grid_x: int, grid_y: int) -> bool:

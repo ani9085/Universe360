@@ -1,0 +1,73 @@
+extends Control
+## 3D 자리 위에 뜨는 작은 이름표. 화면 밖이면 가장자리에 붙어 어느 쪽인지 알려 준다.
+
+const Ui := preload("res://src/ui/ui_kit.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const EDGE := Vector2(120, 110)
+
+var _tags: Dictionary = {}
+
+
+func _init() -> void:
+	Ui.full(self)
+
+
+## pins: [{key, at(Vector3), words, icon, ink, edge(bool), up(Vector3 행성 위쪽; 뒤편이면 감춘다)}]
+func show_pins(pins: Array, camera: Camera3D) -> void:
+	var alive := {}
+	var area := size
+	for pin: Dictionary in pins:
+		var at: Vector3 = pin["at"]
+		var behind := camera.is_position_behind(at)
+		var screen := camera.unproject_position(at)
+		var hidden := false
+		if pin.has("up") and not pin.get("edge", false):
+			hidden = (pin["up"] as Vector3).dot((camera.global_position - at).normalized()) < 0.02
+		var outside := behind or not Rect2(Vector2.ZERO, area).grow(-30.0).has_point(screen)
+		if hidden or (outside and not pin.get("edge", false)):
+			continue
+		var tag := _tag(pin)
+		alive[pin["key"]] = true
+		var own := tag.get_combined_minimum_size()
+		tag.size = own
+		if outside:
+			var middle := area * 0.5
+			var way := (screen - middle).normalized()
+			if behind:
+				way = -way
+			if way.length() < 0.5:
+				way = Vector2.DOWN
+			var limit := middle - EDGE
+			var stretch := minf(limit.x / maxf(absf(way.x), 0.001), limit.y / maxf(absf(way.y), 0.001))
+			tag.position = middle + way * stretch - own * 0.5
+		else:
+			tag.position = screen - Vector2(own.x * 0.5, own.y)
+	for key: String in _tags.keys():
+		if not alive.has(key):
+			_tags[key].queue_free()
+			_tags.erase(key)
+
+
+func _tag(pin: Dictionary) -> PanelContainer:
+	var key: String = pin["key"]
+	if _tags.has(key):
+		var old: PanelContainer = _tags[key]
+		var label: Label = old.get_meta("label")
+		if label.text != pin["words"]:
+			label.text = pin["words"]
+		return old
+	var tag := PanelContainer.new()
+	var ink: Color = pin.get("ink", Ui.INK)
+	var filled: bool = pin.get("filled", false)
+	tag.add_theme_stylebox_override("panel", Ui.box(ink if filled else Color(Ui.PAPER, 0.94), 10, 3))
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := Ui.row(7)
+	if pin.has("icon"):
+		line.add_child(Ui.icon(pin["icon"], 22, Ui.PAPER if filled else ink))
+	var label := Ui.text(pin["words"], Ui.SMALL, Ui.PAPER if filled else Ui.INK, true)
+	line.add_child(label)
+	tag.add_child(line)
+	tag.set_meta("label", label)
+	add_child(tag)
+	_tags[key] = tag
+	return tag

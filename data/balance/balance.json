@@ -173,7 +173,7 @@
  "buildings": {
   "solar": {
    "name": "발전기",
-   "summary": "전력 +10",
+   "summary": "전기 10을 만들어요.",
    "cost": {
     "metal": 10,
     "parts": 2
@@ -182,7 +182,7 @@
   },
   "miner": {
    "name": "채굴기",
-   "summary": "자원 노드에서 2 채굴",
+   "summary": "자원 더미에서 2씩 캐요.",
    "cost": {
     "metal": 10,
     "parts": 2
@@ -197,7 +197,7 @@
   },
   "refiner": {
    "name": "정제기",
-   "summary": "광석 2 → 금속 1",
+   "summary": "광석 2로 금속 1을 만들어요.",
    "cost": {
     "metal": 15,
     "parts": 3
@@ -212,7 +212,7 @@
   },
   "storage": {
    "name": "창고",
-   "summary": "저장 용량 +100",
+   "summary": "짐 100개를 더 넣을 수 있어요.",
    "cost": {
     "metal": 5
    },
@@ -221,7 +221,7 @@
   },
   "lab": {
    "name": "연구소",
-   "summary": "금속 1 → 연구 1 (금속 25 비축)",
+   "summary": "금속 1로 연구를 1 쌓아요.",
    "cost": {
     "metal": 10,
     "parts": 5
@@ -237,7 +237,7 @@
   },
   "assembler": {
    "name": "부품 공장",
-   "summary": "금속 2 + 실리콘 1 → 부품 1",
+   "summary": "금속 2와 실리콘 1로 부품을 만들어요.",
    "cost": {
     "metal": 20,
     "parts": 4
@@ -260,7 +260,7 @@
   },
   "fuel_plant": {
    "name": "연료 합성기",
-   "summary": "얼음 2 → 연료 1",
+   "summary": "얼음 2로 연료 1을 만들어요.",
    "cost": {
     "metal": 20,
     "parts": 5

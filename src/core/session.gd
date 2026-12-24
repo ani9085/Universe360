@@ -77,6 +77,10 @@ func hero() -> Dictionary:
 	return worlds.hero(str(router.peek()["hero"]))
 
 
+func hero_id() -> String:
+	return str(router.peek()["hero"])
+
+
 ## 읽기 전용 현재 상태(복사하지 않는다).
 func state() -> Dictionary:
 	return router.peek()

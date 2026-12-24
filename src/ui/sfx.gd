@@ -15,6 +15,17 @@ const SOUNDS := {
 	"launch": [[80.0, 340.0, 1.1, 0.45]],
 	"arrive": [[784.0, 784.0, 0.1, 0.35], [988.0, 988.0, 0.1, 0.35], [1175.0, 1175.0, 0.26, 0.35]],
 	"hop": [[420.0, 780.0, 0.1, 0.28]],
+	"found": [[988.0, 988.0, 0.06, 0.3], [1319.0, 1319.0, 0.06, 0.3], [1760.0, 1760.0, 0.2, 0.3]],
+	"stamp": [[150.0, 62.0, 0.1, 0.95], [96.0, 70.0, 0.08, 0.35]],
+	"letter": [[1047.0, 1047.0, 0.08, 0.28], [1319.0, 1319.0, 0.08, 0.28], [1568.0, 1568.0, 0.22, 0.28]],
+	"tick": [[1240.0, 1240.0, 0.025, 0.26]],
+	"tock": [[620.0, 620.0, 0.03, 0.34]],
+	"thud": [[130.0, 52.0, 0.13, 0.95]],
+	"miss": [[262.0, 196.0, 0.16, 0.32]],
+	"pop": [[340.0, 920.0, 0.06, 0.36]],
+	"slam": [[210.0, 58.0, 0.11, 1.0], [70.0, 50.0, 0.06, 0.5]],
+	"star": [[1175.0, 1175.0, 0.07, 0.34], [1568.0, 1568.0, 0.2, 0.34]],
+	"step": [[190.0, 120.0, 0.03, 0.14]],
 }
 
 static var enabled := true
@@ -45,14 +56,44 @@ static func play(name: String) -> void:
 	player.play()
 
 
+## 정한 높이(Hz)의 맑은 음 하나. 노래를 듣고 따라 하는 놀이가 쓴다.
+static func note(frequency: float, seconds: float = 0.42, loud: float = 0.42) -> void:
+	if not enabled or _players.is_empty():
+		return
+	var key := "note|%.2f|%.2f|%.2f" % [frequency, seconds, loud]
+	var player: AudioStreamPlayer = _players[_next % _players.size()]
+	if not is_instance_valid(player):
+		return
+	_next += 1
+	player.stream = _made(key, [[frequency, frequency, seconds, loud]], false)
+	player.play()
+
+
+## 이웃이 말할 때의 웅얼거림 한 토막. height: 목소리 높이(1 = 보통)
+static func voice(height: float) -> void:
+	if not enabled or _players.is_empty():
+		return
+	var step := clampi(int(round(height * 12.0)), 7, 26)
+	var player: AudioStreamPlayer = _players[_next % _players.size()]
+	if not is_instance_valid(player):
+		return
+	_next += 1
+	var base := 30.0 * step
+	player.stream = _made("voice|%d" % step, [[base * 0.94, base * 1.1, 0.05, 0.17]], false)
+	player.play()
+
+
 static func _stream(name: String) -> AudioStreamWAV:
+	return _made(name, SOUNDS[name], name == "launch")
+
+
+static func _made(name: String, notes: Array, rumble: bool) -> AudioStreamWAV:
 	if _streams.has(name):
 		return _streams[name]
 	var samples := PackedFloat32Array()
-	var rumble: bool = name == "launch"
 	var noise := RandomNumberGenerator.new()
 	noise.seed = 7
-	for note: Array in SOUNDS[name]:
+	for note: Array in notes:
 		var count := int(float(note[2]) * RATE)
 		var phase := 0.0
 		for index: int in range(count):

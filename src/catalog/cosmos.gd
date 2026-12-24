@@ -1,0 +1,74 @@
+extends RefCounted
+## 태양계 바깥의 실측 지도 자료(data/cosmos/). 읽기 전용이고 한 번만 읽어 함께 쓴다.
+## 좌표는 태양을 원점으로 한 은하 직교 좌표: x 은하 중심 쪽, y 은하가 도는 쪽, z 은하 북극 쪽. 단위는 광년(은하 지도는 백만 광년).
+
+const FOLDER := "res://data/cosmos/"
+
+static var _facts: Dictionary = {}
+static var _hosts: Array = []
+static var _clusters: Dictionary = {}
+static var _galaxies: PackedFloat32Array = PackedFloat32Array()
+
+
+static func facts() -> Dictionary:
+	if _facts.is_empty():
+		_facts = _read("cosmos.json")
+	return _facts
+
+
+static func count(key: String) -> int:
+	return int(facts().get("counts", {}).get(key, 0))
+
+
+## 황도 직교 좌표(ephemeris 의 별 위치) → 은하 직교 좌표
+static func from_ecliptic(value: PackedFloat64Array) -> Vector3:
+	var rows: Array = facts().get("ecliptic_to_galactic", [])
+	if value.size() < 3 or rows.size() < 3:
+		return Vector3.ZERO
+	var out: Array = [0.0, 0.0, 0.0]
+	for row: int in range(3):
+		for column: int in range(3):
+			out[row] += float(rows[row][column]) * value[column]
+	return Vector3(out[0], out[1], out[2])
+
+
+static func landmarks(level: String) -> Array:
+	return (facts().get("landmarks", []) as Array).filter(func(mark: Dictionary) -> bool: return mark["level"] == level)
+
+
+static func constellations() -> Array:
+	return facts().get("constellations", [])
+
+
+## 행성을 거느린 별 [[이름, [x, y, z], 온도, 별의 수, [[글자, 주기, 반지름, 온도, 연도]…]]…]
+static func hosts() -> Array:
+	if _hosts.is_empty():
+		_hosts = _read("hosts.json").get("stars", [])
+	return _hosts
+
+
+## {"globular": [...], "open": [...]}  항목은 [이름, [x, y, z], 나이의 로그]
+static func clusters() -> Dictionary:
+	if _clusters.is_empty():
+		_clusters = _read("clusters.json")
+	return _clusters
+
+
+## 은하마다 네 수: x, y, z(백만 광년), 밝기(K 등급)
+static func galaxies() -> PackedFloat32Array:
+	if _galaxies.is_empty():
+		var file := FileAccess.open(FOLDER + "galaxies.bin", FileAccess.READ)
+		if file != null:
+			_galaxies = file.get_buffer(file.get_length()).to_float32_array()
+		else:
+			push_error("은하 자료를 읽지 못했습니다.")
+	return _galaxies
+
+
+static func _read(name: String) -> Dictionary:
+	var file := FileAccess.open(FOLDER + name, FileAccess.READ)
+	if file == null:
+		push_error("우주 지도 자료를 읽지 못했습니다: %s" % name)
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	return parsed if parsed is Dictionary else {}

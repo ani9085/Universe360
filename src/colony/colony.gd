@@ -28,13 +28,13 @@ const DEPOSIT_EMPTY := "DEPOSIT_EMPTY"
 const RESERVE := "RESERVE"
 const STOCKED := "STOCKED"
 const REASON_TEXT := {
-	"": "가동 중",
-	"NO_POWER": "전력 부족",
-	"NO_INPUT": "재료 부족",
-	"STORAGE_FULL": "저장 공간 부족",
-	"DEPOSIT_EMPTY": "노드 고갈",
-	"RESERVE": "건설용 자재 비축 중",
-	"STOCKED": "재고 충분 — 대기",
+	"": "일하고 있어요",
+	"NO_POWER": "전기가 모자라요",
+	"NO_INPUT": "재료가 모자라요",
+	"STORAGE_FULL": "창고가 가득 찼어요",
+	"DEPOSIT_EMPTY": "더미를 다 캤어요",
+	"RESERVE": "지을 때 쓸 재료를 남겨 뒀어요",
+	"STOCKED": "넉넉해서 쉬고 있어요",
 }
 const STAGES: Array = ["첫 발자국", "작은 캠프", "채굴 캠프", "탐험 기지", "자립 기지", "스스로 자라는 기지"]
 
@@ -159,6 +159,9 @@ func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, gri
 			colony["deposits"]).has(grid_y * Terrain.GRID + grid_x):
 		return _placement("INVALID_PLACEMENT", "%s네 집이 있는 곳이에요. 다른 자리에 지어요." % (
 				_worlds.species(colony["body_id"]) if _worlds != null else "이웃"))
+	if Terrain.is_landmark(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(),
+			colony["deposits"], grid_x, grid_y):
+		return _placement("INVALID_PLACEMENT", "마을 한가운데 자리예요. 다른 자리에 지어요.")
 	if not Terrain.is_buildable(colony["body_id"], colony["seed"], colony["generator_version"], grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", "경사가 급해서 지을 수 없는 곳입니다.")
 	for building: Dictionary in colony["buildings"]:

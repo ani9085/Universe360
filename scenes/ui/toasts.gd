@@ -1,9 +1,14 @@
 extends VBoxContainer
-## 화면 위쪽 가운데에 잠깐 떴다 사라지는 알림.
+## 잠깐 나타나는 쪽지. 화면 위 가운데에 한 줄씩, 최대 세 장.
+## kind: info, good, warm(별·친밀도), letter(편지), error(고치는 법)
 
 const Ui := preload("res://src/ui/ui_kit.gd")
-const MAX_TOASTS := 3
-const LIFETIME := 3.4
+const Settings := preload("res://src/ui/settings.gd")
+const LIMIT := 3
+const MARKS := {
+	"good": ["check", Ui.AIRBLUE], "warm": ["star", Ui.STAR], "letter": ["letter", Ui.AIRBLUE],
+	"error": ["close", Ui.POSTBOX],
+}
 
 var _last_text := ""
 var _last_time := -10.0
@@ -11,46 +16,44 @@ var _last_time := -10.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alignment = BoxContainer.ALIGNMENT_BEGIN
-	add_theme_constant_override("separation", 6)
+	add_theme_constant_override("separation", 8)
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
-	offset_top = 162
-	offset_left = -430
-	offset_right = 430
+	offset_top = 34
+	offset_left = -420
+	offset_right = 420
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
-func show_message(text: String, kind: String = "info") -> void:
-	if text.is_empty():
+func show_message(words: String, kind: String = "info") -> void:
+	if words.is_empty():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
-	if text == _last_text and now - _last_time < 1.5:
+	if words == _last_text and now - _last_time < 1.5:
 		return
-	_last_text = text
+	_last_text = words
 	_last_time = now
-	var color: Color = Ui.ACCENT
-	if kind == "error":
-		color = Ui.BAD
-	elif kind == "good":
-		color = Ui.GOOD
-	elif kind == "warm":
-		color = Ui.WARM
-	var toast := Ui.panel(Ui.box(Ui.PANEL_SOLID, 8, 16, color, 9))
-	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var message := Ui.label(text, 20, Ui.TEXT)
-	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	message.custom_minimum_size.x = minf(820.0, 60.0 + text.length() * 17.0)
-	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.add_child(message)
-	add_child(toast)
-	while get_child_count() > MAX_TOASTS:
+	var slip := Ui.paper(20, 11)
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var line := Ui.row(12)
+	if MARKS.has(kind):
+		line.add_child(Ui.icon(MARKS[kind][0], 24, MARKS[kind][1]))
+	var font: Font = Ui.font()
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
+	var label := Ui.para(words) if wide > 720.0 else Ui.text(words)
+	if wide > 720.0:
+		label.custom_minimum_size.x = 720.0
+	line.add_child(label)
+	slip.add_child(line)
+	add_child(slip)
+	while get_child_count() > LIMIT:
 		var oldest := get_child(0)
 		remove_child(oldest)
 		oldest.queue_free()
-	var tween := toast.create_tween()
-	toast.modulate.a = 0.0
-	tween.tween_property(toast, "modulate:a", 1.0, 0.15)
-	tween.tween_interval(LIFETIME)
-	tween.tween_property(toast, "modulate:a", 0.0, 0.5)
-	tween.tween_callback(toast.queue_free)
+	slip.modulate.a = 0.0
+	var tween := slip.create_tween()
+	tween.tween_property(slip, "modulate:a", 1.0, 0.2)
+	# 읽는 데 걸리는 시간만큼 둔다(글자 하나에 0.07초, 적어도 2.6초).
+	tween.tween_interval(maxf(2.6, words.length() * 0.07 + 1.2))
+	tween.tween_property(slip, "modulate:a", 0.0, 0.15)
+	tween.tween_callback(slip.queue_free)

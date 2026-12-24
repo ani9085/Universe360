@@ -1,0 +1,40 @@
+extends RefCounted
+## 놀이 열다섯 가지의 이름과 파일. 세계마다 하나씩, 블랙홀 중계소에는 편지 새총.
+
+const GAMES := {
+	"rps": {"name": "가위바위보", "do": "가위바위보 하기"},
+	"mill": {"name": "달방아 찧기", "do": "달방아 찧기"},
+	"workshop": {"name": "도구 만들기", "do": "도구 만들기"},
+	"reverse": {"name": "거꾸로 놀이", "do": "거꾸로 놀이 하기"},
+	"redlight": {"name": "무궁화 꽃이 피었습니다", "do": "무궁화 꽃 놀이 하기"},
+	"dalgona": {"name": "달고나 뽑기", "do": "달고나 뽑기"},
+	"melody": {"name": "얼음 밑 노래", "do": "노래 말 배우기"},
+	"glide": {"name": "날개 달고 날기", "do": "날개 달고 날기"},
+	"ddakji": {"name": "딱지치기", "do": "딱지치기 하기"},
+	"parasol": {"name": "양산 씌우기", "do": "양산 씌우기"},
+	"orbits": {"name": "일곱 행성 연주", "do": "행성 연주하기"},
+	"shadows": {"name": "그림자 맞추기", "do": "그림자 맞추기"},
+	"pulse": {"name": "등대 박자 듣기", "do": "등대 박자 듣기"},
+	"constellation": {"name": "별자리 잇기", "do": "별자리 잇기"},
+	"slingshot": {"name": "편지 새총", "do": "편지 새총 쏘기"},
+}
+
+
+static func name_of(id: String) -> String:
+	return str(GAMES.get(id, {}).get("name", "놀이"))
+
+
+static func verb(id: String) -> String:
+	return str(GAMES.get(id, {}).get("do", "같이 놀기"))
+
+
+static func has(id: String) -> bool:
+	return GAMES.has(id) and ResourceLoader.exists(path(id))
+
+
+static func path(id: String) -> String:
+	return "res://scenes/games/%s_game.gd" % id
+
+
+static func create(id: String) -> Control:
+	return load(path(id)).new()

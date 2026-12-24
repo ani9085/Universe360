@@ -1,0 +1,170 @@
+extends Node3D
+## 놀이 무대. 착륙장(북극점) 위에 주인공과 이웃을 세우고, 그 별의 상징물을 뒤로 둔 자리에 카메라를 놓는다.
+## 무대 좌표: x 오른쪽, y 위, z 카메라 쪽. (0,0,0)은 착륙장 윗면 한가운데. 단위는 m, 인형 키는 약 7.
+
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Figure := preload("res://scenes/characters/figure.gd")
+const Neighbours := preload("res://scenes/surface/neighbours.gd")
+const Settings := preload("res://src/ui/settings.gd")
+const TOP := PlanetMap.RADIUS + 0.55
+const PAD := 10.2
+
+var world: Node3D
+var camera := Camera3D.new()
+var hero: Node3D
+var guest: Node3D
+var crowd: Array = []
+var props := Node3D.new()      ## 놀이마다 갈아 끼우는 물건. reset() 이 비운다.
+var ahead := Vector2(0, -1)    ## 카메라가 바라보는 쪽(평면 좌표)
+
+var _info: Dictionary = {}
+var _from := Vector3.ZERO
+var _to := Vector3.ZERO
+var _goal_from := Vector3.ZERO
+var _goal_to := Vector3.ZERO
+var _speed := 0.0
+var _shake := 0.0
+var _lamp := OmniLight3D.new()
+
+
+## info: place, hero, helmet(bool), gravity(지구=1), person, index, people(이웃 목록)
+func setup(world_: Node3D, info: Dictionary) -> Node3D:
+	world = world_
+	_info = info
+	ahead = _pick_way()
+	var forward := Vector3(ahead.x, 0, ahead.y)
+	transform = Transform3D(Basis(forward.cross(Vector3.UP).normalized(), Vector3.UP, -forward), Vector3(0, TOP, 0))
+	world.clear_band(Vector2.ZERO, -ahead * 38.0, 13.0)
+	add_child(props)
+	camera.fov = 40.0
+	camera.far = 9000.0
+	camera.near = 0.3
+	add_child(camera)
+	_lamp.light_energy = 0.55
+	_lamp.light_color = Color("#fff1dc")
+	_lamp.omni_range = 46.0
+	_lamp.omni_attenuation = 0.7
+	_lamp.position = Vector3(-7, 15, 17)
+	add_child(_lamp)
+	hero = _figure([info["hero"], {"size": Neighbours.SIZE, "seed": 0.3, "helmet": info.get("helmet", false)}])
+	var person: Dictionary = info.get("person", {})
+	guest = _figure(Neighbours.figure_of(info["place"], int(info.get("index", 0)), person))
+	view(Vector3(0, 8.5, 31), Vector3(0, 5.2, 0))
+	camera.make_current()
+	return self
+
+
+## 상징물을 등지는 쪽을 고르되, 카메라 길목에 집이 있으면 조금씩 돌린다.
+func _pick_way() -> Vector2:
+	var way := Vector2(0, -1)
+	if world.landmark != Vector2.INF:
+		way = world.landmark.normalized()
+	for turn: float in [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 120.0, -120.0, 180.0]:
+		var tried := way.rotated(deg_to_rad(turn))
+		var free := true
+		for spot: Dictionary in world.clear_spots:
+			var flat: Vector2 = spot["flat"]
+			if flat.length() < 4.0:
+				continue
+			if flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, Vector2.ZERO, -tried * 38.0)) < float(spot["radius"]) + 7.0:
+				free = false
+				break
+		if free:
+			return tried
+	return way
+
+
+func _figure(made: Array) -> Node3D:
+	var node := Figure.new()
+	add_child(node)
+	var look: Dictionary = made[1].duplicate()
+	node.setup(made[0], look)
+	node.gravity_scale = clampf(float(_info.get("gravity", 1.0)), 0.06, 1.3)
+	return node
+
+
+## 무대 좌표의 바닥 높이. 착륙장 밖은 땅을 따라 낮아진다.
+func floor_at(x: float, z: float) -> float:
+	var flat := to_flat(x, z)
+	if flat.length() < PAD:
+		return 0.0
+	return to_local(PlanetMap.to_sphere(flat.x, flat.y, world.height_at(flat.x, flat.y))).y
+
+
+func to_flat(x: float, z: float) -> Vector2:
+	return ahead.orthogonal() * -x - ahead * z
+
+
+## 인형을 세우고 (look_x, look_z) 쪽을 바라보게 한다.
+func put(node: Node3D, x: float, z: float, look_x: float, look_z: float) -> void:
+	node.position = Vector3(x, floor_at(x, z), z)
+	node.rotation = Vector3(0, atan2(-(look_x - x), -(look_z - z)), 0)
+
+
+## 나머지 이웃이 구경하러 모인다.
+func gather(back: float = -13.0, wide: float = 22.0) -> void:
+	var people: Array = _info.get("people", [])
+	var others: Array = []
+	for index: int in range(people.size()):
+		if index != int(_info.get("index", 0)):
+			others.append(index)
+	for slot: int in range(others.size()):
+		var node := _figure(Neighbours.figure_of(_info["place"], others[slot], people[others[slot]]))
+		var x := lerpf(-wide * 0.5, wide * 0.5, (slot + 0.5) / others.size())
+		put(node, x, back + absf(x) * 0.22, x * 0.25, 6.0)
+		crowd.append(node)
+
+
+func cheer_crowd() -> void:
+	for node: Node3D in crowd:
+		node.cheer(randf_range(0.9, 1.5))
+
+
+## 카메라를 옮긴다. seconds 가 0 이면 바로.
+func view(from: Vector3, to: Vector3, seconds: float = 0.0, fov: float = 0.0) -> void:
+	_goal_from = from
+	_goal_to = to
+	if fov > 0.0:
+		camera.fov = fov
+	if seconds <= 0.0 or Settings.value("calm"):
+		_from = from
+		_to = to
+		_speed = 0.0
+	else:
+		_speed = 3.2 / seconds
+	_aim_camera()
+
+
+func shake(amount: float) -> void:
+	if not Settings.value("calm"):
+		_shake = maxf(_shake, amount)
+
+
+func update(delta: float) -> void:
+	if _speed > 0.0:
+		var pull := 1.0 - exp(-delta * _speed)
+		_from = _from.lerp(_goal_from, pull)
+		_to = _to.lerp(_goal_to, pull)
+	_shake = move_toward(_shake, 0.0, delta * maxf(_shake * 5.0, 0.4))
+	_aim_camera()
+	world.follow(camera.global_transform, Vector3.UP, global_position, delta)
+
+
+func _aim_camera() -> void:
+	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake if _shake > 0.001 else Vector3.ZERO
+	camera.transform = Transform3D(Basis.looking_at((_to - _from).normalized(), Vector3.UP), _from + jolt)
+
+
+func reset() -> void:
+	for child: Node in props.get_children():
+		props.remove_child(child)
+		child.queue_free()
+
+
+## 무대의 한 점이 화면 어디에 보이는지.
+func on_screen(point: Vector3) -> Vector2:
+	return camera.unproject_position(to_global(point))
+
+
+func head_of(node: Node3D) -> Vector2:
+	return on_screen(node.position + Vector3(0, node.scale.x * 2.15, 0))

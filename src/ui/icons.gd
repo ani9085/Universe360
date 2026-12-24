@@ -1,0 +1,63 @@
+extends RefCounted
+## 그림 글자. SVG 선 그림을 코드에 적어 두고 필요한 크기와 색으로 찍어 쓴다(직접 그린 것, 외부 자산 없음).
+## 24×24 칸, 선 굵기 2, 끝과 모서리는 둥글게. 채운 모양은 별·불꽃처럼 뜻이 있는 것만.
+
+const LINE := '<g fill="none" stroke="#INK#" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</g>'
+const FILL := '<g fill="#INK#">%s</g>'
+const SHAPES := {
+	"close": [LINE, '<path d="M6 6 18 18M18 6 6 18"/>'],
+	"back": [LINE, '<path d="M10 5 3.5 12 10 19M4 12h16"/>'],
+	"forward": [LINE, '<path d="M14 5l6.5 7L14 19M20 12H4"/>'],
+	"menu": [LINE, '<path d="M4 7h16M4 12h16M4 17h10"/>'],
+	"map": [LINE, '<circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.6" transform="rotate(-24 12 12)"/><circle cx="20.2" cy="7.2" r="1.3" fill="#INK#"/>'],
+	"album": [LINE, '<path d="M4 4.5h13a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M4 16.5a3 3 0 0 1 3-3h13"/><path d="M9.5 7.5h5v3h-5z"/>'],
+	"base": [LINE, '<path d="M4 20V11l8-6 8 6v9z"/><path d="M10 20v-5h4v5"/>'],
+	"hammer": [LINE, '<path d="M13.5 9.5 5 18a1.8 1.8 0 0 0 2.6 2.6L16 12"/><path d="M11 5.5h6l3.5 3.5-3.5 4-7-7z"/>'],
+	"box": [LINE, '<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>'],
+	"letter": [LINE, '<path d="M3.5 6h17v12.5h-17z"/><path d="M3.5 6.5 12 13l8.5-6.5"/>'],
+	"stamp": [LINE, '<path d="M5 5h14v14H5z" stroke-dasharray="0.1 3.45"/><circle cx="12" cy="12" r="3.4"/>'],
+	"fuel": [FILL, '<path d="M12.6 2.2c.6 3.2-1 4.7-2.7 6.7C8.100 11 6.500 12.900 6.500 15.600A5.600 5.600 0 0 0 12.100 21.500a5.500 5.500 0 0 0 5.600-5.700c0-2.400-1.100-4.300-2.300-5.700-.2 1.500-.8 2.400-1.900 2.900.5-3.600.6-7.900-.9-10.800z"/>'],
+	"star": [FILL, '<path d="M12 2.300l2.950 6.100 6.700.900-4.900 4.650 1.220 6.650L12 17.350 6.030 20.600l1.220-6.650-4.900-4.650 6.700-.900z"/>'],
+	"star_line": [LINE, '<path d="M12 3.200l2.650 5.500 6.050.820-4.420 4.200 1.100 6-5.380-2.930-5.380 2.930 1.100-6-4.420-4.200 6.050-.820z"/>'],
+	"check": [LINE, '<path d="M5 12.500 10 17.500 19.500 7"/>'],
+	"lock": [LINE, '<path d="M6 11h12v9H6z"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>'],
+	"speaker": [LINE, '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'],
+	"talk": [LINE, '<path d="M4 5h16v11h-8.500L7 20v-4H4z"/>'],
+	"clock": [LINE, '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.200V12l3.200 2.200"/>'],
+	"gift": [LINE, '<path d="M4.500 10h15v10h-15z"/><path d="M12 10v10M3.500 10h17M12 10c-2-5-6.500-5-6-2 .200 1.500 3 2 6 2zM12 10c2-5 6.500-5 6-2-.200 1.500-3 2-6 2z"/>'],
+	"game": [LINE, '<path d="M5 5h14v14H5z"/><path d="M12 8.500v7M8.500 12h7"/>'],
+	"link": [LINE, '<path d="M9 5H5v14h14v-4"/><path d="M13 4.500h6.500V11M19 5l-8.500 8.500"/>'],
+	"bond": [LINE, '<path d="M12 19.500C6 15.500 3.500 12.300 3.500 9A4.200 4.200 0 0 1 12 7.600 4.200 4.200 0 0 1 20.500 9c0 3.300-2.500 6.500-8.500 10.500z"/>'],
+	"bond_full": [FILL, '<path d="M12 20.500C5.700 16.300 2.700 12.800 2.700 9A5 5 0 0 1 12 6.300 5 5 0 0 1 21.300 9c0 3.800-3 7.300-9.300 11.500z"/>'],
+	"land": [LINE, '<path d="M12 3.500v11M7 10l5 5 5-5"/><path d="M4 20h16"/>'],
+	"launch": [LINE, '<path d="M12 16V4.500M7 9l5-5 5 5"/><path d="M4 20h16"/>'],
+	"search": [LINE, '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5.500 5.500"/>'],
+	"pause": [LINE, '<path d="M8.500 5.500v13M15.500 5.500v13"/>'],
+	"play": [FILL, '<path d="M7.500 4.500v15l12-7.500z"/>'],
+	"hole": [LINE, '<circle cx="12" cy="12" r="4" fill="#INK#"/><path d="M2.500 13.500c3.500 3 15.500 3 19-1.500"/><path d="M6 7.500a8 8 0 0 1 12 0"/>'],
+	"switch_on": ["", '<rect x="1" y="1" width="54" height="28" rx="14" fill="#285b9a"/><circle cx="41" cy="15" r="10" fill="#f7fbfd"/><path d="M36.500 15.200l3 3 5.500-6" fill="none" stroke="#285b9a" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>'],
+	"switch_off": ["", '<rect x="2" y="2" width="52" height="26" rx="13" fill="none" stroke="#495c77" stroke-width="2.500"/><circle cx="15" cy="15" r="8.500" fill="#495c77"/>'],
+}
+
+static var _cache: Dictionary = {}
+
+
+## 이름난 그림을 size 픽셀 높이로. 또렷하게 보이도록 두 배로 찍어 줄인다.
+static func texture(name: String, size: float = 24.0, color: Color = Color("#1a2b49")) -> Texture2D:
+	var id := "%s|%d|%s" % [name, int(size), color.to_html()]
+	if _cache.has(id):
+		return _cache[id]
+	var shape: Array = SHAPES.get(name, SHAPES["star_line"])
+	var wide := name.begins_with("switch")
+	var view := Vector2(56, 30) if wide else Vector2(24, 24)
+	var frame: String = shape[0]
+	var inner: String = (frame % shape[1] if not frame.is_empty() else shape[1]).replace("#INK#", "#" + color.to_html(false))
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % [view.x, view.y, view.x, view.y, inner]
+	var image := Image.new()
+	if image.load_svg_from_string(svg, size / view.x * 2.0) != OK:
+		push_error("그림을 찍지 못했습니다: %s" % name)
+		image = Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
+	image.generate_mipmaps()
+	var made := ImageTexture.create_from_image(image)
+	_cache[id] = made
+	return made

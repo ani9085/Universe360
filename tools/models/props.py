@@ -356,6 +356,15 @@ def cloudpuff():
     return small(f, ext=0.9, cell=0.036, h=0.8)
 
 
+def cloud():
+    f = Field(0.01)
+    for x, y, z, r in ((0, 0.40, 0, 0.44), (0.46, 0.27, 0.05, 0.31), (-0.44, 0.27, 0, 0.32), (0.14, 0.25, -0.3, 0.28), (-0.12, 0.24, 0.3, 0.27), (0.78, 0.17, 0, 0.18)):
+        f.add(sphere((x, y, z), r), '#eef6fb', 0.09)
+    f.fade('#ffffff', 0.35, 0.8, 0.9)
+    f.cut(below(-0.05), 0.0)
+    return small(f, ext=1.1, cell=0.036, h=0.95)
+
+
 # ── 수성: 해거름 유랑단 ──
 
 def wheel(f, x, y, z, r, color='#8b4a36'):
@@ -1105,7 +1114,7 @@ MODELS = dict(
     postoffice=postoffice, mailhouse=mailhouse, tree=tree, flowers=flowers, postbox=postbox, lamp=lamp,
     mortar=mortar, moonhouse=moonhouse, moonrock=moonrock, laurel=laurel, ricecakes=ricecakes,
     workshop=workshop, forgehut=forgehut, rover=rover, redrock=redrock, boltplant=boltplant,
-    clocktower=clocktower, uphouse=uphouse, uptree=uptree, upsign=upsign, cloudpuff=cloudpuff,
+    clocktower=clocktower, uphouse=uphouse, uptree=uptree, upsign=upsign, cloudpuff=cloudpuff, cloud=cloud,
     bigtop=bigtop, wagon=wagon, lanternpole=lanternpole, crackrock=crackrock, sundial=sundial,
     volcano=volcano, caramelhouse=caramelhouse, lollipop=lollipop, sugarstone=sugarstone, sulfur=sulfur,
     iceorgan=iceorgan, igloo=igloo, iceshard=iceshard, icebell=icebell, coral=coral,

@@ -1,0 +1,213 @@
+extends Node
+## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
+## 이름: title, pick, settings, w=<세계>[@초][/walk=<m>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], map…
+
+const Schema := preload("res://src/contracts/schema.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+
+var _main: Node
+var _folder := ""
+var _names: PackedStringArray = []
+
+
+func setup(main: Node, argument: String) -> void:
+	_main = main
+	var rest := argument.trim_prefix("--shots=")
+	var cut := rest.rfind(":")
+	_folder = rest.substr(0, cut)
+	_names = rest.substr(cut + 1).split(",")
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(_folder)
+	await wait(0.6)
+	var number := 0
+	for name_: String in _names:
+		number += 1
+		var began := Time.get_ticks_msec()
+		await _go(name_)
+		await RenderingServer.frame_post_draw
+		var image := get_viewport().get_texture().get_image()
+		var file := "%s/%02d_%s.png" % [_folder, number, name_.replace("/", "_").replace("=", "-").replace("@", "-").replace(":", "-")]
+		image.save_png(file)
+		print("찍음 %s  (%d ms, 그리기 %d, 삼각형 %d, FPS %d)" % [file.get_file(), Time.get_ticks_msec() - began,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second()])
+	get_tree().quit()
+
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func press(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	event = InputEventAction.new()
+	event.action = action
+	event.pressed = false
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+
+
+## 규칙을 건너뛰고 그 자리의 상태를 만든다(찍기 전용).
+func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> void:
+	if not _main._in_game:
+		_main.start_new("haru")
+	if _main.sheet() != null:
+		_main.close_sheet()
+	var state: Dictionary = _main.session.state()
+	state["ship"]["body_id"] = place
+	state["ship"]["mode"] = Schema.ORBIT
+	state["ship"]["destination_id"] = null
+	state["ship"]["origin_id"] = null
+	state["ship"]["travel_ticks_remaining"] = 0
+	state["ship"]["travel_ticks_total"] = 0
+	if place not in state["discovered"]:
+		state["discovered"].append(place)
+	if change.is_valid():
+		change.call(state)
+	if not _main.session.router.restore(state):
+		push_error("찍기용 상태가 올바르지 않습니다: %s" % _main.session.game.last_error)
+	if on_ground:
+		_main.session.dispatch({"type": "LAND", "body_id": place})
+
+
+func _go(name_: String) -> void:
+	var parts := name_.split("/")
+	var head := parts[0]
+	var value := head.get_slice("=", 1) if "=" in head else ""
+	var seconds := 3.2
+	if "@" in value:
+		seconds = float(value.get_slice("@", 1))
+		value = value.get_slice("@", 0)
+	match head.get_slice("=", 0):
+		"title":
+			_main.show_title()
+			await wait(1.6)
+		"pick":
+			_main.show_title()
+			await wait(0.6)
+			_main.view._start_pick()
+			await wait(0.3)
+			_main.view._choose(int(value) if not value.is_empty() else 0)
+			await wait(1.8)
+		"settings":
+			_main.open_pause()
+			await wait(0.6)
+		"w":
+			_stage(value, true)
+			await wait(seconds)
+			for index: int in range(1, parts.size()):
+				await _act(parts[index])
+		"letter", "album":
+			_stage("sol.earth.moon", true, func(state: Dictionary) -> void:
+				var ids: Array = _main.session.letters.ids()
+				state["letters"]["received"] = ids.slice(0, 40)
+				state["letters"]["read"] = ids.slice(0, 33)
+				state["letters"]["right"] = ids.slice(0, 26)
+			)
+			await wait(0.8)
+			if head.begins_with("letter"):
+				_main.open_letter(value if not value.is_empty() else "bigbang", true)
+			else:
+				_main.open_album(value)
+			await wait(0.8)
+		"game":
+			await _game(value, parts)
+		"map":
+			await _map(value, parts)
+
+
+func _act(word: String) -> void:
+	var view: Node = _main.view
+	var value := word.get_slice("=", 1)
+	match word.get_slice("=", 0):
+		"walk":
+			var walker: Node3D = view.walker
+			var flat: Vector2 = walker.flat()
+			var way: Vector2 = flat.normalized()
+			var there := way * float(value)
+			walker.put(there, way)
+			await wait(1.2)
+		"at":
+			var angle := deg_to_rad(float(value.get_slice("+", 0)))
+			var spot := Vector2(sin(angle), -cos(angle)) * float(value.get_slice("+", 1))
+			view.walker.put(spot, spot.normalized() if value.get_slice_count("+") < 3 else spot.normalized().rotated(deg_to_rad(float(value.get_slice("+", 2)))))
+			await wait(1.2)
+		"zoom":
+			view.walker.reach = float(value)
+			view.walker.tilt = 0.5
+			await wait(1.6)
+		"tilt":
+			view.walker.tilt = float(value)
+			await wait(1.0)
+		"talk":
+			var index := int(value)
+			var person: Dictionary = view.folk.people[index]
+			var flat: Vector2 = person["flat"]
+			view.walker.put(flat - flat.normalized() * 8.5, flat.normalized())
+			await wait(0.7)
+			view.talk_to(index)
+			await wait(2.6)
+		"press":
+			var sheet: Control = _main.sheet()
+			var buttons: Array = sheet.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return value in button.text)
+			if not buttons.is_empty():
+				buttons[0].pressed.emit()
+			await wait(1.0)
+		"near":
+			var person: Dictionary = view.folk.people[int(value)]
+			var flat: Vector2 = person["flat"]
+			view.walker.put(flat - flat.normalized() * 24.0, flat.normalized())
+			await wait(1.2)
+		"place":
+			view.open_place()
+			await wait(0.7)
+		"base":
+			view.toggle_base()
+			await wait(0.7)
+		"wait":
+			await wait(float(value))
+
+
+func _game(value: String, parts: PackedStringArray) -> void:
+	const Games := preload("res://scenes/games/registry.gd")
+	var place := "sol.earth"
+	for id: String in _main.session.worlds.world_ids():
+		if _main.session.worlds.game(id) == value:
+			place = id
+	var tier := 0
+	var seconds := 1.0
+	var acts: Array = []
+	for index: int in range(1, parts.size()):
+		var word := parts[index]
+		match word.get_slice("=", 0):
+			"tier": tier = int(word.get_slice("=", 1))
+			"t": seconds = float(word.get_slice("=", 1))
+			_: acts.append(word)
+	if not _main._in_game or _main.session.state()["ship"]["body_id"] != place:
+		_stage(place, true)
+		await wait(0.5)
+	if _main.sheet() != null:
+		_main.close_sheet()
+	_main.view.play_game(1)
+	await wait(0.6)
+	var game: Control = _main.sheet()
+	game.tier = tier
+	if not "intro" in acts:
+		game.start_play()
+	for act: String in acts:
+		if act == "auto":
+			game.auto = true
+		elif act.begins_with("result"):
+			game.finish_play(int(act.get_slice("=", 1)))
+	await wait(seconds)
+
+
+func _map(value: String, _parts: PackedStringArray) -> void:
+	_stage("sol.earth" if value.is_empty() else value, false)
+	await wait(2.0)

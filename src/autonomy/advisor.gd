@@ -108,6 +108,11 @@ func free_cell(colony: Dictionary) -> Vector2i:
 	for home: int in Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"],
 			_balance.native_count(), colony["deposits"]):
 		occupied[home] = true
+	var landmark: Vector2i = Terrain.landmark_spot(colony["body_id"], colony["seed"], colony["generator_version"],
+			_balance.native_count(), colony["deposits"])
+	if landmark.x >= 0:
+		for step: int in [0, 1, Terrain.GRID, Terrain.GRID + 1]:
+			occupied[landmark.y * Terrain.GRID + landmark.x + step] = true
 	var mask: PackedByteArray = Terrain.buildable_mask(colony["body_id"], colony["seed"], colony["generator_version"])
 	for cell: int in _ordered_cells():
 		if mask[cell] == 1 and not occupied.has(cell):

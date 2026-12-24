@@ -7,30 +7,61 @@ const GlowShader := preload("res://scenes/space/shaders/glow.gdshader")
 const RingShader := preload("res://scenes/space/shaders/ring.gdshader")
 
 const STYLES := {
-	"sol.mercury": {"style": 0, "a": Color(0.42, 0.4, 0.39), "b": Color(0.62, 0.59, 0.56), "c": Color(0.3, 0.28, 0.27), "seed": 1.3, "tilt": 0.0},
-	"sol.venus": {"style": 4, "a": Color(0.85, 0.74, 0.5), "b": Color(0.96, 0.9, 0.72), "c": Color(0.75, 0.6, 0.38), "seed": 2.1, "tilt": 3.0,
-			"atmosphere": 0.7, "atmosphere_color": Color(1.0, 0.86, 0.55)},
-	"sol.earth": {"style": 1, "a": Color(0.08, 0.3, 0.62), "b": Color(0.2, 0.45, 0.2), "c": Color(0.55, 0.47, 0.3), "seed": 4.6, "tilt": 23.4,
-			"atmosphere": 0.9, "atmosphere_color": Color(0.4, 0.65, 1.0)},
-	"sol.earth.moon": {"style": 0, "a": Color(0.5, 0.5, 0.52), "b": Color(0.74, 0.74, 0.76), "c": Color(0.33, 0.33, 0.36), "seed": 7.7, "tilt": 0.0},
-	"sol.mars": {"style": 0, "a": Color(0.62, 0.3, 0.18), "b": Color(0.82, 0.48, 0.28), "c": Color(0.4, 0.2, 0.14), "seed": 3.9, "tilt": 25.2,
-			"atmosphere": 0.35, "atmosphere_color": Color(1.0, 0.62, 0.42)},
-	"sol.jupiter": {"style": 2, "a": Color(0.82, 0.7, 0.55), "b": Color(0.6, 0.42, 0.3), "c": Color(0.93, 0.87, 0.78), "seed": 5.5, "tilt": 3.1,
-			"bands": 11.0, "atmosphere": 0.35, "atmosphere_color": Color(1.0, 0.88, 0.7)},
-	"sol.saturn": {"style": 2, "a": Color(0.88, 0.8, 0.6), "b": Color(0.72, 0.62, 0.44), "c": Color(0.95, 0.9, 0.76), "seed": 8.2, "tilt": 26.7,
-			"bands": 8.0, "atmosphere": 0.3, "atmosphere_color": Color(1.0, 0.92, 0.72), "ring": Color(0.86, 0.78, 0.62)},
-	"sol.uranus": {"style": 3, "a": Color(0.6, 0.85, 0.88), "b": Color(0.5, 0.76, 0.82), "c": Color(0.8, 0.94, 0.95), "seed": 6.1, "tilt": 82.0,
-			"bands": 4.0, "atmosphere": 0.5, "atmosphere_color": Color(0.7, 0.95, 1.0)},
-	"sol.neptune": {"style": 3, "a": Color(0.2, 0.36, 0.82), "b": Color(0.14, 0.26, 0.66), "c": Color(0.45, 0.6, 0.95), "seed": 9.4, "tilt": 28.3,
-			"bands": 5.0, "atmosphere": 0.55, "atmosphere_color": Color(0.45, 0.6, 1.0)},
+	"sol.mercury": {"style": 0, "a": "#8d857d", "b": "#b8ab9b", "c": "#55524f", "seed": 1.3, "craters": 1.0},
+	"sol.venus": {"style": 4, "a": "#dcb878", "b": "#f3dfae", "c": "#bb8c50", "seed": 2.1, "tilt": 3.0, "air": 0.6, "air_color": "#ffdc94"},
+	"sol.earth": {"style": 1, "a": "#2f78a8", "b": "#6d9a55", "c": "#c9ab74", "seed": 4.6, "tilt": 23.4, "air": 0.8, "air_color": "#8cc4ee"},
+	"sol.earth.moon": {"style": 0, "a": "#a9abaf", "b": "#cfcfcd", "c": "#74777e", "seed": 7.7, "craters": 1.0},
+	"sol.mars": {"style": 0, "a": "#b5613c", "b": "#dc9464", "c": "#7c3e29", "seed": 3.9, "tilt": 25.2, "air": 0.3, "air_color": "#ffb58a"},
+	"sol.mars.phobos": {"style": 0, "a": "#8a7a6c", "b": "#a8978a", "c": "#5b5048", "seed": 2.2, "craters": 1.0},
+	"sol.mars.deimos": {"style": 0, "a": "#a08f7e", "b": "#b9a999", "c": "#776a5e", "seed": 5.2, "craters": 0.6},
+	"sol.jupiter": {"style": 2, "a": "#dcb98e", "b": "#a8704a", "c": "#f3e6cd", "seed": 5.5, "tilt": 3.1, "bands": 11.0,
+			"air": 0.3, "air_color": "#ffe2b8", "spot": Vector3(0.55, -0.38, 0.78), "spot_color": "#c4573a"},
+	"sol.jupiter.io": {"style": 6, "a": "#e2c64e", "b": "#f3e6a2", "c": "#c26a2a", "seed": 1.9},
+	"sol.jupiter.europa": {"style": 5, "a": "#d9e4ea", "b": "#f2f3ef", "c": "#a7603f", "seed": 0.4},
+	"sol.jupiter.ganymede": {"style": 0, "a": "#8f8577", "b": "#c4b9a6", "c": "#5f574e", "seed": 6.6, "craters": 0.8},
+	"sol.jupiter.callisto": {"style": 0, "a": "#5f574d", "b": "#7d7364", "c": "#3d3833", "seed": 8.8, "craters": 1.0},
+	"sol.saturn": {"style": 2, "a": "#e4cd97", "b": "#c4a66c", "c": "#f5e8c4", "seed": 8.2, "tilt": 26.7, "bands": 8.0,
+			"air": 0.25, "air_color": "#ffeec2", "ring": "#dcc79c"},
+	"sol.saturn.mimas": {"style": 0, "a": "#b9bcbf", "b": "#d4d6d6", "c": "#83878c", "seed": 3.3, "craters": 1.0},
+	"sol.saturn.enceladus": {"style": 5, "a": "#eef4f7", "b": "#ffffff", "c": "#7db4cf", "seed": 4.1},
+	"sol.saturn.tethys": {"style": 0, "a": "#cfd3d4", "b": "#e6e8e6", "c": "#9aa1a6", "seed": 5.9, "craters": 0.9},
+	"sol.saturn.dione": {"style": 0, "a": "#bcc3c8", "b": "#dfe4e6", "c": "#8a939b", "seed": 6.3, "craters": 0.8},
+	"sol.saturn.rhea": {"style": 0, "a": "#b3b2ae", "b": "#d2d1cb", "c": "#85847f", "seed": 7.1, "craters": 1.0},
+	"sol.saturn.titan": {"style": 4, "a": "#d08f3e", "b": "#e9b464", "c": "#b0702c", "seed": 3.0, "air": 0.9, "air_color": "#f7bf6c"},
+	"sol.saturn.iapetus": {"style": 9, "a": "#e4dfd2", "b": "#e4dfd2", "c": "#43352a", "seed": 2.7},
+	"sol.uranus": {"style": 3, "a": "#a5dbdd", "b": "#8accd3", "c": "#d2f0ee", "seed": 6.1, "tilt": 97.8, "bands": 4.0, "air": 0.4, "air_color": "#c9f4f4"},
+	"sol.uranus.miranda": {"style": 0, "a": "#a7abb0", "b": "#cfd2d4", "c": "#6e747b", "seed": 9.9, "craters": 0.7},
+	"sol.uranus.ariel": {"style": 0, "a": "#bab7b1", "b": "#dbd9d2", "c": "#8b8a86", "seed": 1.1, "craters": 0.7},
+	"sol.uranus.umbriel": {"style": 0, "a": "#6b6c70", "b": "#808186", "c": "#4a4b4f", "seed": 2.9, "craters": 0.9},
+	"sol.uranus.titania": {"style": 0, "a": "#aaa19a", "b": "#c8c0b8", "c": "#7a736d", "seed": 4.4, "craters": 0.8},
+	"sol.uranus.oberon": {"style": 0, "a": "#9d918a", "b": "#b9aea6", "c": "#6c625c", "seed": 5.4, "craters": 0.9},
+	"sol.neptune": {"style": 3, "a": "#5c8fd0", "b": "#4577bd", "c": "#a6caee", "seed": 9.4, "tilt": 28.3, "bands": 5.0, "air": 0.45, "air_color": "#a9cdfb"},
+	"sol.neptune.triton": {"style": 0, "a": "#dcc6bd", "b": "#f1e6de", "c": "#a88f8c", "seed": 7.5},
+	"sol.ceres": {"style": 0, "a": "#76746f", "b": "#8f8d86", "c": "#4f4e4b", "seed": 8.1, "craters": 1.0},
+	"sol.pluto": {"style": 7, "a": "#d6bd9c", "b": "#f4eee2", "c": "#8f4f38", "seed": 6.9, "air": 0.25, "air_color": "#9cc6ea"},
+	"sol.pluto.charon": {"style": 0, "a": "#a29f9b", "b": "#bfbbb5", "c": "#7a5a50", "seed": 3.6, "craters": 0.6},
+	"sol.haumea": {"style": 0, "a": "#dfe3e4", "b": "#f5f7f6", "c": "#a77a68", "seed": 4.9},
+	"sol.makemake": {"style": 0, "a": "#c28a6b", "b": "#dfb294", "c": "#8d5a42", "seed": 1.7},
+	"sol.eris": {"style": 0, "a": "#dfe0dd", "b": "#f8f8f4", "c": "#b8bab9", "seed": 2.4, "craters": 0.4},
+	"proxima.d": {"style": 0, "a": "#9c5c43", "b": "#c0805d", "c": "#643a2e", "seed": 5.1, "craters": 0.5},
+	"proxima.b": {"style": 8, "a": "#c0714f", "b": "#37503f", "c": "#cfdee3", "seed": 3.7, "air": 0.35, "air_color": "#f0ab8c"},
+	"trappist1.b": {"style": 0, "a": "#4b4442", "b": "#6b5d57", "c": "#c2512e", "seed": 1.5, "craters": 0.4},
+	"trappist1.c": {"style": 0, "a": "#8b5f49", "b": "#ad7d61", "c": "#5a3c30", "seed": 2.6, "craters": 0.8},
+	"trappist1.d": {"style": 8, "a": "#cf9d63", "b": "#8a6f49", "c": "#d9d4c6", "seed": 6.4},
+	"trappist1.e": {"style": 8, "a": "#a5bd97", "b": "#4f8579", "c": "#dbe7e6", "seed": 7.2, "air": 0.5, "air_color": "#ffc9a3"},
+	"trappist1.f": {"style": 5, "a": "#9fc0cf", "b": "#c6dbe2", "c": "#4f7f96", "seed": 1.0, "air": 0.3, "air_color": "#c8e4f0"},
+	"trappist1.g": {"style": 5, "a": "#cfdfe6", "b": "#eef4f6", "c": "#6f9ab4", "seed": 2.0, "air": 0.3, "air_color": "#dff0f7"},
+	"trappist1.h": {"style": 0, "a": "#aebcc6", "b": "#d6dfe4", "c": "#7b8b98", "seed": 8.6, "craters": 0.7},
+	"kepler16.b": {"style": 2, "a": "#c8c3a4", "b": "#8fa59d", "c": "#ece4c6", "seed": 4.3, "tilt": 9.0, "bands": 7.0, "air": 0.3, "air_color": "#ffd9b0"},
+	"kepler16.moon": {"style": 0, "a": "#c7ad86", "b": "#dfcaa4", "c": "#8f7350", "seed": 3.8, "air": 0.4, "air_color": "#ffd8ae"},
+	"psr1257.b": {"style": 0, "a": "#4c4f58", "b": "#696d77", "c": "#30333a", "seed": 6.2, "craters": 1.0},
+	"psr1257.c": {"style": 0, "a": "#3b4f58", "b": "#587079", "c": "#223038", "seed": 5.7, "air": 0.9, "air_color": "#7fe0b4"},
+	"psr1257.d": {"style": 0, "a": "#51475a", "b": "#6f637a", "c": "#342d3b", "seed": 7.9, "air": 0.8, "air_color": "#8fd8d0"},
+	"andromeda.library": {"style": 0, "a": "#dccaa0", "b": "#efe3c3", "c": "#a78b58", "seed": 2.5, "air": 0.5, "air_color": "#ffdfae"},
 }
-const DEFAULT_STYLE := {"style": 0, "a": Color(0.5, 0.5, 0.5), "b": Color(0.7, 0.7, 0.7), "c": Color(0.3, 0.3, 0.3), "seed": 0.5, "tilt": 0.0}
-const STAR_COLORS := {
-	"nearby.proxima-centauri": Color(1.0, 0.5, 0.32),
-	"nearby.barnards-star": Color(1.0, 0.58, 0.36),
-	"nearby.sirius": Color(0.75, 0.86, 1.0),
-}
-const KIND_COLORS := {"star": Color(1.0, 0.86, 0.5), "planet": Color(0.55, 0.8, 1.0), "moon": Color(0.8, 0.82, 0.88)}
+const DEFAULT_STYLE := {"style": 0, "a": "#8b8b8b", "b": "#b5b5b5", "c": "#565656", "seed": 0.5}
+const KIND_COLORS := {"star": Color("#ffd98a"), "planet": Color("#e6f2f9"), "moon": Color("#c3d3e0"), "dwarf": Color("#d6c8bb"),
+		"pulsar": Color("#c5e6ff"), "blackhole": Color("#ffb27a"), "galaxy": Color("#d9c7ff"), "imagined": Color("#ffe0b0")}
 
 
 static func style(body_id: String) -> Dictionary:
@@ -42,19 +73,27 @@ static func planet_material(body_id: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = PlanetShader
 	material.set_shader_parameter("style", int(look["style"]))
-	material.set_shader_parameter("color_a", look["a"])
-	material.set_shader_parameter("color_b", look["b"])
-	material.set_shader_parameter("color_c", look["c"])
+	material.set_shader_parameter("color_a", Color(str(look["a"])))
+	material.set_shader_parameter("color_b", Color(str(look["b"])))
+	material.set_shader_parameter("color_c", Color(str(look["c"])))
+	material.set_shader_parameter("craters_amount", float(look.get("craters", 0.0)))
+	if look.has("spot"):
+		material.set_shader_parameter("spot_way", look["spot"])
+		material.set_shader_parameter("spot_color", Color(str(look["spot_color"])))
 	material.set_shader_parameter("seed", float(look["seed"]))
 	material.set_shader_parameter("band_count", float(look.get("bands", 9.0)))
-	material.set_shader_parameter("atmosphere", float(look.get("atmosphere", 0.0)))
-	material.set_shader_parameter("atmosphere_color", look.get("atmosphere_color", Color(0.4, 0.6, 1.0)))
+	material.set_shader_parameter("atmosphere", float(look.get("air", 0.0)))
+	material.set_shader_parameter("atmosphere_color", Color(str(look.get("air_color", "#8cc4ee"))))
 	return material
 
 
-static func sun_material() -> ShaderMaterial:
+## 별 표면. 온도(K)에 맞춘 색. 온도를 모르면 태양 색.
+static func sun_material(temperature: float = 5772.0) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SunShader
+	var color := star_color(temperature)
+	material.set_shader_parameter("color_hot", color.lerp(Color.WHITE, 0.55))
+	material.set_shader_parameter("color_cool", color.lerp(Color("#ff7a2e"), 0.42 if temperature < 7000.0 else 0.0))
 	return material
 
 
@@ -85,8 +124,17 @@ static func glow_quad(size: float, color: Color, strength: float, falloff: float
 	return instance
 
 
-static func star_color(body_id: String) -> Color:
-	return STAR_COLORS.get(body_id, Color(1.0, 0.95, 0.85))
+## 별 표면 온도(K) → 색. 차가우면 붉고 뜨거우면 푸르다(눈에 잘 띄게 조금 진하게).
+static func star_color(temperature: float) -> Color:
+	var steps: Array = [[2400.0, "#ff8152"], [3300.0, "#ff9f6b"], [4300.0, "#ffc489"], [5300.0, "#ffe3b0"], [6000.0, "#fff3da"],
+			[7500.0, "#f1f4ff"], [10000.0, "#cfdcff"], [25000.0, "#a9c2ff"]]
+	if temperature <= steps[0][0]:
+		return Color(str(steps[0][1]))
+	for index: int in range(1, steps.size()):
+		if temperature <= steps[index][0]:
+			var t := (temperature - float(steps[index - 1][0])) / (float(steps[index][0]) - float(steps[index - 1][0]))
+			return Color(str(steps[index - 1][1])).lerp(Color(str(steps[index][1])), t)
+	return Color(str(steps[-1][1]))
 
 
 static func kind_color(kind: String) -> Color:

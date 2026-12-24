@@ -1,0 +1,324 @@
+extends Node3D
+## 주인공의 걸음과 카메라. 작은 공 위에서는 '위'가 서 있는 자리마다 다르므로 방향을 모두 접평면에서 셈한다.
+
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Figure := preload("res://scenes/characters/figure.gd")
+const Settings := preload("res://src/ui/settings.gd")
+const Sfx := preload("res://src/ui/sfx.gd")
+
+const RADIUS := PlanetMap.RADIUS
+const SIZE := 3.6                 ## 인형 키는 2 × SIZE m
+const SPEED := 30.0
+const PRINTS := 420
+const NEAREST := 24.0
+const FARTHEST := 760.0
+
+var hero: Node3D
+var camera: Camera3D
+var normal := Vector3.UP          ## 주인공이 서 있는 곳의 위쪽
+var heading := Vector3.FORWARD    ## 주인공이 바라보는 쪽
+var ahead := Vector3.FORWARD      ## 카메라가 바라보는 쪽
+var reach := 50.0                 ## 카메라 거리(원하는 값)
+var tilt := 0.27                  ## 내려다보는 각도(라디안)
+var goal := Vector3.INF           ## 눌러서 걷기: 가려는 곳(단위 벡터)
+var goal_done := Callable()
+var frozen := false
+var walked := 0.0
+var walls: Array = []             ## [{normal, radius}] 밀려나는 둥근 자리
+var facing_point := Vector3.INF   ## 이야기하는 상대 자리. 있으면 둘을 함께 비춘다
+var keep_prints := false          ## 발자국이 지워지지 않는 곳
+
+var _world: Node3D
+var _distance := 50.0
+var _eye := Vector3.ZERO
+var _at := Vector3.ZERO
+var _up := Vector3.UP
+var _snap := true
+var _prints: MultiMesh
+var _print_count := 0
+var _stride := 0.0
+var _left_foot := false
+var _jump := 0.7
+var _pad_lift := 0.55
+var _talk_side := 1.0
+
+
+func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
+	_world = world
+	hero = Figure.new()
+	add_child(hero)
+	hero.setup(hero_id, {"size": SIZE, "seed": 1.0, "helmet": options.get("helmet", false)})
+	hero.gravity_scale = options.get("gravity", 1.0)
+	_jump = 0.62 * options.get("jump", 1.0)
+	keep_prints = options.get("keep_prints", false)
+	camera = Camera3D.new()
+	camera.fov = 44.0
+	camera.near = 0.4
+	camera.far = 12000.0
+	add_child(camera)
+	camera.make_current()
+	_build_prints(options.get("print_color", Color.BLACK))
+
+
+func put(flat: Vector2, toward: Vector2) -> void:
+	normal = PlanetMap.normal_at(flat.x, flat.y)
+	heading = tangent(PlanetMap.to_sphere(flat.x + toward.x, flat.y + toward.y) - PlanetMap.to_sphere(flat.x, flat.y), normal)
+	ahead = heading
+	_snap = true
+
+
+func flat() -> Vector2:
+	return PlanetMap.from_sphere(normal)
+
+
+func head() -> Vector3:
+	return hero.global_position + normal * SIZE * 1.6
+
+
+## 주인공과 그 자리 사이의 거리(m, 땅을 따라)
+func distance_to(way: Vector3) -> float:
+	return RADIUS * normal.angle_to(way)
+
+
+static func tangent(vector: Vector3, up: Vector3) -> Vector3:
+	var lying := vector - up * vector.dot(up)
+	if lying.length() < 0.0001:
+		lying = Vector3.RIGHT - up * Vector3.RIGHT.dot(up)
+	return lying.normalized()
+
+
+func walk_to(way: Vector3, done: Callable = Callable()) -> void:
+	goal = way
+	goal_done = done
+
+
+func stop() -> void:
+	goal = Vector3.INF
+	goal_done = Callable()
+
+
+func turn_toward(way: Vector3) -> void:
+	heading = tangent(way - normal, normal)
+
+
+func jump() -> void:
+	if hero.is_hopping():
+		return
+	hero.hop(_jump)
+	Sfx.play("hop")
+
+
+# ───────────────────────── 걸음 ─────────────────────────
+
+func update(delta: float) -> void:
+	var walking := false
+	if not frozen:
+		var steer := Vector2(Input.get_axis("u360_left", "u360_right"), Input.get_axis("u360_back", "u360_forward"))
+		var turn := Input.get_axis("u360_turn_left", "u360_turn_right")
+		if absf(turn) > 0.05:
+			ahead = ahead.rotated(normal, -turn * 1.7 * delta)
+		if steer.length() > 0.1:
+			stop()
+			steer = steer.limit_length(1.0)
+			var forward := tangent(ahead, normal)
+			var right := forward.cross(normal).normalized()
+			_step((forward * steer.y + right * steer.x).normalized(), SPEED * steer.length() * delta)
+			# 옆으로 걸으면 카메라가 천천히 따라 돈다.
+			ahead = ahead.rotated(normal, -steer.x * 0.75 * delta)
+			walking = true
+		elif goal != Vector3.INF:
+			var left := distance_to(goal)
+			if left < 1.4:
+				var done := goal_done
+				stop()
+				if done.is_valid():
+					done.call()
+			else:
+				var before := normal
+				_step(tangent(goal - normal, normal), minf(SPEED * delta, left))
+				walking = true
+				var turn_to := ahead.signed_angle_to(heading, normal)
+				ahead = ahead.rotated(normal, clampf(turn_to, -1.0, 1.0) * delta * 0.9)
+				if RADIUS * before.angle_to(normal) < SPEED * delta * 0.12:
+					var blocked_done := goal_done
+					stop()
+					if blocked_done.is_valid():
+						blocked_done.call()
+		if Input.is_action_just_pressed("u360_jump"):
+			jump()
+	ahead = tangent(ahead, normal)
+	heading = tangent(heading, normal)
+	hero.walk_speed = 1.15 if walking else 0.0
+	_stand()
+	_follow(delta)
+
+
+func _step(way: Vector3, length: float) -> void:
+	var before := normal
+	heading = way
+	for swing: float in [0.0, 0.9, -0.9]:
+		var tried := (before + way.rotated(before, swing) * length / RADIUS).normalized()
+		tried = _push_out(tried)
+		var spot := PlanetMap.from_sphere(tried)
+		if not _world.is_wet(spot):
+			normal = tried
+			break
+	var moved := RADIUS * before.angle_to(normal)
+	walked += moved
+	_stride += moved
+	if _stride > 5.2 and not hero.is_hopping():
+		_stride = 0.0
+		_leave_print()
+
+
+## 집·바위·건물의 둥근 자리에서 밀려난다. 부드럽게 미끄러져 돌아간다.
+func _push_out(way: Vector3) -> Vector3:
+	for wall: Dictionary in walls:
+		var center: Vector3 = wall["normal"]
+		var angle: float = wall["angle"]
+		if way.dot(center) > cos(angle):
+			var away := tangent(way - center, center)
+			way = (center * cos(angle) + away * sin(angle)).normalized()
+	return way
+
+
+## 못 들어가는 자리를 등록한다. spots: [{flat, radius}]
+func set_walls(spots: Array) -> void:
+	walls = []
+	for spot: Dictionary in spots:
+		var at: Vector2 = spot["flat"]
+		walls.append({"normal": PlanetMap.normal_at(at.x, at.y), "angle": (float(spot["radius"]) + 1.2) / RADIUS})
+
+
+func _stand() -> void:
+	var here := flat()
+	var lift := _pad_lift if here.length() < 10.9 else 0.0
+	var basis := PlanetMap.basis_for(normal, heading)
+	var turned := hero.global_basis.orthonormalized().slerp(basis, 0.25).orthonormalized() if not _snap else basis
+	hero.global_transform = Transform3D(turned * Basis.from_scale(Vector3.ONE * SIZE), normal * (RADIUS + _world.height_at(here.x, here.y) + lift))
+
+
+# ───────────────────────── 카메라 ─────────────────────────
+
+func zoom(times: float) -> void:
+	reach = clampf(reach * times, NEAREST, FARTHEST)
+
+
+func drag(by: Vector2) -> void:
+	ahead = ahead.rotated(normal, -by.x * 0.005)
+	tilt = clampf(tilt + by.y * 0.004, -0.02, 1.45)
+
+
+func begin_talk(way: Vector3) -> void:
+	facing_point = way
+	turn_toward(way)
+	# 지금 보던 쪽에서 가까운 옆자리로 카메라를 옮긴다.
+	var side := tangent(way - normal, normal).cross(normal)
+	_talk_side = -1.0 if side.dot(ahead) > 0.0 else 1.0
+
+
+func end_talk() -> void:
+	if facing_point == Vector3.INF:
+		return
+	facing_point = Vector3.INF
+	ahead = tangent(heading, normal)
+
+
+func _follow(delta: float) -> void:
+	_distance = lerpf(_distance, reach, 1.0 - exp(-8.0 * delta))
+	var up := normal
+	var eye: Vector3
+	var at: Vector3
+	var quick := 11.0
+	if facing_point != Vector3.INF:
+		var facing_flat := PlanetMap.from_sphere(facing_point)
+		var other_high: float = _world.height_at(facing_flat.x, facing_flat.y)
+		var other: Vector3 = facing_point * (RADIUS + other_high)
+		var middle: Vector3 = (hero.global_position + other) * 0.5
+		var line := tangent(other - hero.global_position, up)
+		var side := line.cross(up).normalized() * _talk_side
+		# 아래쪽에 종이가 펼쳐지므로 두 인형이 화면 위쪽에 오도록 낮은 곳을 바라본다.
+		eye = middle + side * 25.0 - line * 7.0 + up * (SIZE * 1.9)
+		at = middle + up * (SIZE * 0.05)
+		quick = 4.5
+	else:
+		var forward := tangent(ahead, up)
+		at = hero.global_position + up * SIZE * 1.55
+		eye = at + (-forward * cos(tilt) + up * sin(tilt)) * _distance
+		# 멀리 빼면 행성 한가운데를 바라봐서 행성 전체가 보인다.
+		at = at.lerp(Vector3.ZERO, smoothstep(240.0, 620.0, _distance))
+	var spot := PlanetMap.from_sphere(eye)
+	var floor_: float = RADIUS + _world.height_at(spot.x, spot.y) + 2.4
+	if eye.length() < floor_:
+		eye = eye.normalized() * floor_
+	if _snap:
+		_eye = eye
+		_at = at
+		_up = up
+		_snap = false
+	else:
+		var ease_ := 1.0 - exp(-quick * delta)
+		_eye = _eye.lerp(eye, ease_)
+		_at = _at.lerp(at, ease_)
+		_up = _up.lerp(up, ease_).normalized()
+	camera.look_at_from_position(_eye, _at, _up)
+
+
+# ───────────────────────── 발자국 ─────────────────────────
+
+func _build_prints(color: Color) -> void:
+	var points := PackedVector3Array()
+	var shades := PackedColorArray()
+	for index: int in range(12):
+		var a := TAU * index / 12.0
+		var b := TAU * (index + 1) / 12.0
+		points.append_array([Vector3.ZERO, Vector3(cos(a) * 0.62, 0, sin(a)), Vector3(cos(b) * 0.62, 0, sin(b))])
+		shades.append_array([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.55)])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = shades
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_prints = MultiMesh.new()
+	_prints.transform_format = MultiMesh.TRANSFORM_3D
+	_prints.mesh = mesh
+	_prints.instance_count = PRINTS if keep_prints else 46
+	_prints.visible_instance_count = 0
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.vertex_color_use_as_albedo = true
+	paint.albedo_color = Color(color, 0.42)
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _prints
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3.ONE * -200.0, Vector3.ONE * 400.0)
+	add_child(node)
+
+
+func _leave_print() -> void:
+	var here := flat()
+	if here.length() < 12.0:
+		return
+	_left_foot = not _left_foot
+	var side := heading.cross(normal).normalized() * (0.85 if _left_foot else -0.85)
+	var way := (normal + side / RADIUS).normalized()
+	var spot := PlanetMap.from_sphere(way)
+	# 땅 기울기에 맞춰 눕힌다.
+	var high: float = _world.height_at(spot.x, spot.y)
+	var fore := (way + heading * 1.4 / RADIUS).normalized()
+	var fore_spot := PlanetMap.from_sphere(fore)
+	var side_way := (way + side.normalized() * 1.4 / RADIUS).normalized()
+	var side_spot := PlanetMap.from_sphere(side_way)
+	var origin := way * (RADIUS + high)
+	var forward: Vector3 = (fore * (RADIUS + _world.height_at(fore_spot.x, fore_spot.y)) - origin).normalized()
+	var across: Vector3 = (side_way * (RADIUS + _world.height_at(side_spot.x, side_spot.y)) - origin).normalized()
+	var up: Vector3 = forward.cross(across).normalized()
+	if up.dot(way) < 0.0:
+		up = -up
+	_prints.set_instance_transform(_print_count % _prints.instance_count, Transform3D(Basis(forward.cross(up).normalized(), up, -forward), origin + up * 0.14))
+	_print_count += 1
+	_prints.visible_instance_count = mini(_print_count, _prints.instance_count)

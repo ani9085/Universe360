@@ -3,7 +3,8 @@ extends RefCounted
 
 const Sfx := preload("res://src/ui/sfx.gd")
 const PATH := "user://settings.cfg"
-const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": true}
+## calm: 움직임 줄이기, easy: 놀이를 느긋하게, music: 배경음악
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": true, "music": true, "calm": false, "easy": false}
 
 static var _values: Dictionary = {}
 static var _loaded := false
