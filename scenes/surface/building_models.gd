@@ -1,15 +1,22 @@
 extends RefCounted
-## 기지 시설·착륙선·자원 노드의 3D 모형. 기본 도형을 조합해 코드로 만든다(자체 제작, 외부 자산 없음).
+## 기지 시설·자원 더미·착륙장의 3D 모형. 기본 도형을 조합해 코드로 만든다(자체 제작, 외부 자산 없음).
+## 시설은 장난감처럼 둥글고 파스텔 색이며 눈이 달려 있다.
 ## create(type) 이 돌려주는 노드에는 메타 정보가 붙는다:
 ##   "spinners": 가동 중일 때 돌릴 노드 목록 [[노드, 축, 속도], ...]
 ##   "status": 상태 표시등(MeshInstance3D)
+## 움직이지 않는 부분은 한 덩어리로 합쳐 그리기 호출을 줄인다.
 
 const BodyStyle := preload("res://scenes/space/body_style.gd")
+const Merger := preload("res://scenes/common/mesh_merger.gd")
 
-const ACCENTS := {
-	"solar": Color(0.2, 0.42, 0.9), "miner": Color(0.95, 0.55, 0.16), "refiner": Color(0.9, 0.3, 0.18),
-	"storage": Color(0.92, 0.8, 0.3), "lab": Color(0.3, 0.85, 0.95), "assembler": Color(0.95, 0.8, 0.2),
-	"fuel_plant": Color(0.35, 0.9, 0.55),
+const CREAM := Color(0.99, 0.95, 0.86)
+const INK := Color(0.16, 0.16, 0.24)
+const BLUSH := Color(1.0, 0.6, 0.66)
+const WARM := Color(1.0, 0.82, 0.45)
+const COLORS := {
+	"solar": Color(0.45, 0.72, 1.0), "miner": Color(1.0, 0.68, 0.38), "refiner": Color(1.0, 0.55, 0.5),
+	"storage": Color(1.0, 0.86, 0.45), "lab": Color(0.76, 0.68, 1.0), "assembler": Color(0.55, 0.88, 0.76),
+	"fuel_plant": Color(0.6, 0.92, 0.6),
 }
 const STATUS_COLORS := {
 	"running": Color(0.3, 1.0, 0.45), "stopped": Color(1.0, 0.25, 0.2), "waiting": Color(1.0, 0.8, 0.25),
@@ -22,139 +29,150 @@ const DEPOSIT_COLORS := {
 static func create(type: String) -> Node3D:
 	var root := Node3D.new()
 	var spinners: Array = []
-	var accent: Color = ACCENTS.get(type, Color(0.8, 0.8, 0.8))
-	var concrete := _material(Color(0.5, 0.52, 0.56), 0.1, 0.9)
-	var hull := _material(Color(0.78, 0.8, 0.84), 0.55, 0.45)
-	var dark := _material(Color(0.2, 0.22, 0.27), 0.5, 0.6)
-	var paint := _material(accent, 0.3, 0.5)
-	_box(root, Vector3(13.0, 1.6, 13.0), Vector3(0, -0.5, 0), concrete)
+	var paint: Color = COLORS.get(type, Color(0.85, 0.85, 0.9))
+	var body := _matte(paint)
+	var cream := _matte(CREAM)
+	var soft := _matte(paint.lightened(0.45))
+	var dark := _matte(Color(0.42, 0.44, 0.55))
+	_cylinder(root, 6.6, 6.9, 1.4, Vector3(0, -0.4, 0), soft)
 	match type:
 		"solar":
-			var panel := _material(Color(0.05, 0.1, 0.32), 0.85, 0.18)
-			panel.emission_enabled = true
-			panel.emission = Color(0.1, 0.25, 0.7)
-			panel.emission_energy_multiplier = 0.25
-			for row: float in [-3.1, 3.1]:
-				for column: float in [-3.1, 3.1]:
-					_cylinder(root, 0.18, 0.18, 2.4, Vector3(column, 1.5, row), dark)
-					var board := _box(root, Vector3(5.6, 0.18, 3.6), Vector3(column, 2.9, row), panel)
-					board.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
-					var frame := _box(root, Vector3(5.8, 0.08, 3.8), Vector3(column, 2.82, row), hull)
-					frame.rotation_degrees = Vector3(-26.0, 0.0, 0.0)
+			# 해바라기 발전기: 줄기 끝의 둥근 판이 해를 본다.
+			_dome(root, 2.4, 2.2, Vector3(0, 0.3, 0), cream)
+			_face(root, Vector3(0, 1.3, 2.1), 0.75)
+			for index: int in range(3):
+				var angle := TAU * index / 3.0 + 0.5
+				var foot := Vector3(cos(angle) * 3.6, 0, sin(angle) * 3.6)
+				var stalk := _cylinder(root, 0.22, 0.3, 4.6 + index * 0.9, foot + Vector3(0, 2.3 + index * 0.45, 0), _matte(Color(0.5, 0.8, 0.55)))
+				stalk.rotation_degrees = Vector3(0, 0, 0)
+				var head := Node3D.new()
+				head.position = foot + Vector3(0, 4.9 + index * 0.9, 0)
+				head.rotation_degrees = Vector3(-38.0, -rad_to_deg(angle) + 90.0, 0)
+				root.add_child(head)
+				_cylinder(head, 2.7, 2.7, 0.22, Vector3(0, -0.12, 0), _glowing(WARM, 0.25))
+				_cylinder(head, 2.2, 2.2, 0.3, Vector3.ZERO, _glowing(Color(0.2, 0.42, 0.95), 0.35))
 		"miner":
-			_box(root, Vector3(7.0, 2.2, 7.0), Vector3(0, 1.4, 0), hull)
-			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-				var leg := _cylinder(root, 0.22, 0.3, 9.5, Vector3(corner.x * 1.9, 6.6, corner.y * 1.9), paint)
-				leg.rotation_degrees = Vector3(corner.y * 14.0, 0.0, -corner.x * 14.0)
-			_box(root, Vector3(2.6, 0.8, 2.6), Vector3(0, 11.2, 0), dark)
+			# 두더지 채굴기: 통통한 몸에 줄무늬 드릴 모자.
+			_capsule(root, 3.3, 7.4, Vector3(0, 4.0, 0), body)
+			_sphere(root, 2.5, Vector3(0, 3.0, 1.6), cream, Vector3(1.0, 1.0, 0.6))
+			_face(root, Vector3(0, 5.2, 3.0), 1.0)
+			for side: float in [-1.0, 1.0]:
+				_sphere(root, 1.1, Vector3(side * 3.3, 2.6, 0.6), dark, Vector3(0.6, 1.0, 1.0))
 			var drill := Node3D.new()
-			drill.position = Vector3(0, 6.4, 0)
+			drill.position = Vector3(0, 8.0, 0)
 			root.add_child(drill)
-			_cylinder(drill, 0.55, 0.55, 9.0, Vector3.ZERO, dark)
-			for blade: int in range(5):
-				var fin := _box(drill, Vector3(2.0, 0.25, 0.5), Vector3(0, -3.6 + blade * 1.6, 0), paint)
-				fin.rotation_degrees = Vector3(0.0, blade * 36.0, 12.0)
-			spinners.append([drill, Vector3.UP, 4.0])
-			_box(root, Vector3(2.0, 1.4, 5.0), Vector3(4.2, 1.2, 0.0), paint)
+			_cylinder(drill, 0.0, 2.5, 4.4, Vector3(0, 2.0, 0), _matte(Color(0.75, 0.78, 0.86)))
+			for stripe: int in range(4):
+				var band := _box(drill, Vector3(3.2 - stripe * 0.75, 0.3, 0.5), Vector3(0, 0.6 + stripe * 0.95, 0), _matte(Color(1.0, 0.45, 0.42)))
+				band.rotation_degrees = Vector3(0, stripe * 45.0, 0)
+			spinners.append([drill, Vector3.UP, 5.0])
 		"refiner":
-			_cylinder(root, 2.8, 2.8, 6.4, Vector3(-2.4, 3.5, -1.6), hull)
-			_cylinder(root, 2.0, 2.0, 4.8, Vector3(3.0, 2.7, 2.4), paint)
-			_cylinder(root, 0.65, 0.85, 10.5, Vector3(3.4, 5.5, -3.2), dark)
-			var ember := _material(Color(1.0, 0.45, 0.1), 0.0, 0.5)
-			ember.emission_enabled = true
-			ember.emission = Color(1.0, 0.45, 0.1)
-			ember.emission_energy_multiplier = 3.0
-			_cylinder(root, 0.75, 0.75, 0.5, Vector3(3.4, 10.9, -3.2), ember)
-			var pipe := _cylinder(root, 0.35, 0.35, 6.0, Vector3(0.4, 4.6, 0.4), dark)
-			pipe.rotation_degrees = Vector3(0.0, 35.0, 90.0)
-			_box(root, Vector3(4.5, 2.4, 3.2), Vector3(-2.4, 1.5, 3.6), dark)
+			# 주전자 정제기: 둥근 솥과 주둥이, 뚜껑 꼭지.
+			_sphere(root, 4.3, Vector3(0, 4.0, 0), body, Vector3(1.0, 0.86, 1.0))
+			_dome(root, 2.6, 1.6, Vector3(0, 7.3, 0), cream)
+			_sphere(root, 0.7, Vector3(0, 8.9, 0), _matte(Color(1.0, 0.82, 0.45)))
+			var spout := _cylinder(root, 0.7, 1.1, 4.2, Vector3(-4.6, 5.2, 0), body)
+			spout.rotation_degrees = Vector3(0, 0, 52.0)
+			_face(root, Vector3(0, 4.6, 4.0), 1.15)
+			var steam := BodyStyle.glow_quad(5.0, Color(1.0, 0.7, 0.4), 1.0, 2.0)
+			steam.position = Vector3(-6.4, 7.2, 0)
+			root.add_child(steam)
+			_sphere(root, 1.0, Vector3(4.6, 4.4, 0), cream, Vector3(0.5, 1.6, 0.6))
 		"storage":
-			var stripes: Array = [accent, Color(0.3, 0.6, 0.9), Color(0.85, 0.35, 0.3), Color(0.4, 0.8, 0.5)]
-			var index := 0
-			for level: int in range(2):
-				for side: float in [-2.9, 2.9]:
-					var crate := _box(root, Vector3(10.5, 2.5, 5.0), Vector3(0.0, 1.55 + level * 2.6, side), hull)
-					crate.scale = Vector3(1.0 - level * 0.12, 1.0, 1.0)
-					_box(root, Vector3(1.4, 2.56, 5.06), Vector3(-3.2 + index * 1.1, 1.55 + level * 2.6, side),
-							_material(stripes[index % stripes.size()], 0.2, 0.6))
-					index += 1
+			# 바구니 창고: 띠를 두른 통과 둥근 뚜껑.
+			_cylinder(root, 4.5, 4.8, 5.6, Vector3(0, 3.1, 0), body)
+			for level: float in [1.3, 4.6]:
+				_cylinder(root, 4.95, 4.95, 0.55, Vector3(0, level, 0), _matte(Color(0.78, 0.55, 0.36)))
+			_dome(root, 4.9, 3.0, Vector3(0, 5.9, 0), _matte(COLORS["assembler"]))
+			_sphere(root, 0.7, Vector3(0, 9.0, 0), cream)
+			_sphere(root, 1.5, Vector3(0, 1.9, 4.5), _glowing(WARM, 0.9), Vector3(1.0, 1.3, 0.3))
+			_face(root, Vector3(0, 7.2, 3.6), 0.95)
 		"lab":
-			_cylinder(root, 4.8, 5.2, 2.2, Vector3(0, 1.4, 0), hull)
-			var glass := _material(Color(0.35, 0.8, 0.95, 0.55), 0.1, 0.08)
+			# 유리구슬 연구소: 유리 돔 안의 반짝이는 생각 전구.
+			_cylinder(root, 4.9, 5.3, 2.4, Vector3(0, 1.5, 0), body)
+			_face(root, Vector3(0, 1.7, 5.1), 0.9)
+			var glass := StandardMaterial3D.new()
+			glass.albedo_color = Color(0.6, 0.88, 1.0, 0.42)
 			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			glass.emission_enabled = true
-			glass.emission = Color(0.2, 0.7, 0.9)
-			glass.emission_energy_multiplier = 0.5
+			glass.roughness = 0.08
 			var dome_mesh := SphereMesh.new()
-			dome_mesh.radius = 4.2
-			dome_mesh.height = 4.2
+			dome_mesh.radius = 4.3
+			dome_mesh.height = 4.6
 			dome_mesh.is_hemisphere = true
 			var dome := MeshInstance3D.new()
 			dome.mesh = dome_mesh
 			dome.material_override = glass
-			dome.position = Vector3(0, 2.5, 0)
+			dome.position = Vector3(0, 2.7, 0)
 			root.add_child(dome)
-			_cylinder(root, 0.2, 0.2, 5.0, Vector3(4.6, 4.0, 4.6), dark)
-			var dish := Node3D.new()
-			dish.position = Vector3(4.6, 6.6, 4.6)
-			root.add_child(dish)
-			var bowl := _cylinder(dish, 1.9, 0.3, 0.8, Vector3(0, 0.3, 0), paint)
-			bowl.rotation_degrees = Vector3(55.0, 0.0, 0.0)
-			spinners.append([dish, Vector3.UP, 0.9])
+			_sphere(root, 1.3, Vector3(0, 4.4, 0), _glowing(WARM, 1.6))
+			_cylinder(root, 0.5, 0.7, 1.0, Vector3(0, 3.1, 0), cream)
+			var orbit := Node3D.new()
+			orbit.position = Vector3(0, 8.4, 0)
+			root.add_child(orbit)
+			for index: int in range(3):
+				var angle := TAU * index / 3.0
+				_sphere(orbit, 0.55, Vector3(cos(angle) * 2.6, sin(angle * 2.0) * 0.5, sin(angle) * 2.6), _glowing(COLORS["solar"], 1.4))
+			_sphere(orbit, 0.8, Vector3.ZERO, _glowing(Color(1.0, 0.7, 0.85), 1.2))
+			spinners.append([orbit, Vector3.UP, 1.6])
 		"assembler":
-			_box(root, Vector3(11.0, 4.2, 8.0), Vector3(0, 2.4, -1.0), hull)
-			for ridge: int in range(3):
-				var roof := PrismMesh.new()
-				roof.size = Vector3(3.6, 1.6, 8.0)
-				roof.left_to_right = 0.0
-				var roof_instance := MeshInstance3D.new()
-				roof_instance.mesh = roof
-				roof_instance.material_override = dark
-				roof_instance.position = Vector3(-3.7 + ridge * 3.7, 5.3, -1.0)
-				root.add_child(roof_instance)
-			_box(root, Vector3(11.1, 0.5, 8.1), Vector3(0, 1.0, -1.0), paint)
-			var arm := Node3D.new()
-			arm.position = Vector3(-3.0, 0.9, 4.6)
-			root.add_child(arm)
-			_cylinder(arm, 0.5, 0.6, 1.2, Vector3(0, 0.3, 0), dark)
-			var upper := _box(arm, Vector3(0.5, 0.5, 3.4), Vector3(0, 1.4, 1.2), paint)
-			upper.rotation_degrees = Vector3(-28.0, 0.0, 0.0)
-			spinners.append([arm, Vector3.UP, 1.6])
-			_box(root, Vector3(3.2, 1.2, 2.4), Vector3(3.2, 0.9, 4.6), dark)
+			# 장난감 공방: 둥근 지붕 집에 돌아가는 톱니.
+			_box(root, Vector3(9.4, 4.6, 7.2), Vector3(0, 2.6, -0.6), body)
+			var roof := _capsule(root, 3.9, 9.6, Vector3(0, 4.9, -0.6), _matte(Color(1.0, 0.62, 0.6)))
+			roof.rotation_degrees = Vector3(0, 0, 90.0)
+			for side: float in [-1.0, 1.0]:
+				_sphere(root, 1.0, Vector3(side * 2.6, 3.6, 3.05), _glowing(WARM, 1.1), Vector3(1.0, 1.0, 0.3))
+			_sphere(root, 0.45, Vector3(-3.6, 2.9, 3.1), _matte(BLUSH), Vector3(1.0, 0.6, 0.3))
+			_sphere(root, 0.45, Vector3(3.6, 2.9, 3.1), _matte(BLUSH), Vector3(1.0, 0.6, 0.3))
+			_sphere(root, 1.2, Vector3(0, 1.6, 3.05), dark, Vector3(1.0, 1.3, 0.3))
+			var gear := Node3D.new()
+			gear.position = Vector3(0, 8.6, 1.4)
+			root.add_child(gear)
+			var wheel := _cylinder(gear, 1.7, 1.7, 0.7, Vector3.ZERO, _matte(COLORS["storage"]))
+			wheel.rotation_degrees = Vector3(90.0, 0, 0)
+			for tooth: int in range(6):
+				var angle := TAU * tooth / 6.0
+				var cog := _box(gear, Vector3(0.8, 0.9, 0.7), Vector3(cos(angle) * 2.0, sin(angle) * 2.0, 0), _matte(COLORS["storage"]))
+				cog.rotation = Vector3(0, 0, angle)
+			spinners.append([gear, Vector3.BACK, 2.2])
 		"fuel_plant":
-			for side: float in [-3.0, 3.0]:
-				var tank_mesh := SphereMesh.new()
-				tank_mesh.radius = 2.7
-				tank_mesh.height = 5.4
-				var tank := MeshInstance3D.new()
-				tank.mesh = tank_mesh
-				tank.material_override = hull
-				tank.position = Vector3(side, 4.2, -2.0)
-				root.add_child(tank)
-				for foot: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-					_cylinder(root, 0.16, 0.16, 2.6, Vector3(side + foot.x * 1.6, 1.4, -2.0 + foot.y * 1.6), dark)
-				_cylinder(root, 2.75, 2.75, 0.5, Vector3(side, 4.2, -2.0), paint)
-			var long_tank := _cylinder(root, 1.5, 1.5, 9.0, Vector3(0, 1.9, 3.6), paint)
-			long_tank.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-			var link := _cylinder(root, 0.3, 0.3, 5.0, Vector3(0, 3.0, 0.8), dark)
-			link.rotation_degrees = Vector3(60.0, 0.0, 0.0)
+			# 물약 연료 합성기: 초록 물약이 든 둥근 플라스크 두 개.
+			for side: float in [-1.0, 1.0]:
+				_sphere(root, 2.9, Vector3(side * 3.0, 3.6, 0), _glowing(paint, 0.45))
+				_cylinder(root, 0.8, 1.1, 2.6, Vector3(side * 3.0, 6.9, 0), cream)
+				_sphere(root, 0.9, Vector3(side * 3.0, 8.5, 0), _matte(Color(0.78, 0.55, 0.36)))
+			var pipe := _cylinder(root, 0.4, 0.4, 5.4, Vector3(0, 5.4, 0), dark)
+			pipe.rotation_degrees = Vector3(0, 0, 90.0)
+			_face(root, Vector3(-3.0, 3.9, 2.7), 0.8)
+			_face(root, Vector3(3.0, 3.9, 2.7), 0.8)
+			var bubble := Node3D.new()
+			bubble.position = Vector3(0, 6.6, 0)
+			root.add_child(bubble)
+			_sphere(bubble, 0.5, Vector3(0.9, 0.6, 0), _glowing(Color(0.75, 1.0, 0.7), 1.5))
+			_sphere(bubble, 0.35, Vector3(-0.7, 1.3, 0.3), _glowing(Color(0.75, 1.0, 0.7), 1.5))
+			spinners.append([bubble, Vector3.UP, 2.6])
 		_:
-			_box(root, Vector3(8.0, 4.0, 8.0), Vector3(0, 2.4, 0), hull)
-	var porch := BodyStyle.glow_quad(6.0, Color(1.0, 0.78, 0.45), 0.7, 2.2)
+			_capsule(root, 3.0, 6.0, Vector3(0, 3.4, 0), body)
+			_face(root, Vector3(0, 4.4, 2.8), 1.0)
+	var porch := BodyStyle.glow_quad(6.0, WARM, 0.7, 2.2)
 	porch.position = Vector3(0, 2.2, 7.0)
 	root.add_child(porch)
-	_cylinder(root, 0.12, 0.12, 6.5, Vector3(-5.6, 3.5, -5.6), dark)
+	_cylinder(root, 0.14, 0.14, 6.0, Vector3(-5.4, 3.2, -5.4), dark)
 	var lamp_mesh := SphereMesh.new()
-	lamp_mesh.radius = 0.55
-	lamp_mesh.height = 1.1
+	lamp_mesh.radius = 0.6
+	lamp_mesh.height = 1.2
 	var lamp := MeshInstance3D.new()
 	lamp.mesh = lamp_mesh
-	lamp.position = Vector3(-5.6, 7.0, -5.6)
+	lamp.position = Vector3(-5.4, 6.5, -5.4)
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(lamp)
 	root.set_meta("status", lamp)
 	root.set_meta("spinners", spinners)
 	set_status(root, "running")
+	var moving: Array = [lamp]
+	for spinner: Array in spinners:
+		moving.append(spinner[0])
+		Merger.merge(spinner[0])
+	Merger.merge(root, moving)
 	return root
 
 
@@ -188,12 +206,11 @@ static func make_ghost(building: Node3D, valid: bool) -> void:
 static func deposit(resource: String, seed: int) -> Node3D:
 	var root := Node3D.new()
 	var color: Color = DEPOSIT_COLORS.get(resource, Color(0.7, 0.7, 0.7))
-	var rock := _material(color, 0.55 if resource == "ore" else 0.15, 0.25 if resource == "ice" else 0.55)
+	var rock := _matte(color)
 	if resource == "ice":
-		rock.emission_enabled = true
-		rock.emission = Color(0.35, 0.7, 1.0)
-		rock.emission_energy_multiplier = 0.35
-	var ring := _material(Color(color.r, color.g, color.b, 0.35), 0.0, 1.0)
+		rock = _glowing(Color(0.5, 0.8, 1.0), 0.35)
+	var ring := StandardMaterial3D.new()
+	ring.albedo_color = Color(color.r, color.g, color.b, 0.35)
 	ring.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var disc := _cylinder(root, 7.4, 7.4, 0.12, Vector3(0, 0.2, 0), ring)
@@ -213,51 +230,14 @@ static func deposit(resource: String, seed: int) -> Node3D:
 		instance.position = Vector3(cos(angle) * reach, height * 0.5 - 0.3, sin(angle) * reach)
 		instance.rotation_degrees = Vector3(random.randf_range(-14, 14), random.randf_range(0, 360), random.randf_range(-14, 14))
 		root.add_child(instance)
-	return root
-
-
-static func lander() -> Node3D:
-	var root := Node3D.new()
-	var foil := _material(Color(0.86, 0.68, 0.25), 0.85, 0.35)
-	var hull := _material(Color(0.84, 0.86, 0.9), 0.6, 0.4)
-	var dark := _material(Color(0.16, 0.17, 0.21), 0.6, 0.5)
-	var body := _cylinder(root, 3.1, 3.4, 3.0, Vector3(0, 4.2, 0), foil)
-	body.mesh.radial_segments = 8
-	_cylinder(root, 2.0, 2.6, 2.4, Vector3(0, 6.9, 0), hull)
-	var cabin_mesh := SphereMesh.new()
-	cabin_mesh.radius = 2.0
-	cabin_mesh.height = 2.2
-	cabin_mesh.is_hemisphere = true
-	var cabin := MeshInstance3D.new()
-	cabin.mesh = cabin_mesh
-	cabin.material_override = hull
-	cabin.position = Vector3(0, 8.1, 0)
-	root.add_child(cabin)
-	_cylinder(root, 0.7, 1.6, 1.8, Vector3(0, 1.9, 0), dark)
-	for index: int in range(4):
-		var angle := TAU * index / 4.0 + PI * 0.25
-		var direction := Vector3(cos(angle), 0, sin(angle))
-		var leg := _cylinder(root, 0.16, 0.16, 5.6, direction * 3.6 + Vector3(0, 2.6, 0), dark)
-		leg.rotation = Vector3(0, -angle, deg_to_rad(-34.0))
-		_cylinder(root, 0.9, 0.9, 0.25, direction * 5.2 + Vector3(0, 0.25, 0), hull)
-	_cylinder(root, 0.06, 0.06, 3.2, Vector3(1.2, 10.4, 0.6), dark)
-	var dish := _cylinder(root, 1.0, 0.15, 0.5, Vector3(-1.4, 9.4, -0.8), hull)
-	dish.rotation_degrees = Vector3(40.0, 30.0, 0.0)
-	var flame := BodyStyle.glow_quad(9.0, Color(0.5, 0.8, 1.0), 2.2, 1.8)
-	flame.position = Vector3(0, 0.6, 0)
-	flame.name = "Flame"
-	flame.visible = false
-	root.add_child(flame)
+	Merger.merge(root)
 	return root
 
 
 static func landing_pad() -> Node3D:
 	var root := Node3D.new()
-	var slab := _material(Color(0.36, 0.38, 0.42), 0.2, 0.85)
-	var mark := _material(Color(0.95, 0.85, 0.3), 0.0, 0.7)
-	mark.emission_enabled = true
-	mark.emission = Color(0.95, 0.85, 0.3)
-	mark.emission_energy_multiplier = 0.5
+	var slab := _matte(Color(0.5, 0.52, 0.62))
+	var mark := _glowing(Color(1.0, 0.86, 0.35), 0.5)
 	_cylinder(root, 15.0, 15.4, 0.7, Vector3(0, 0.0, 0), slab)
 	for index: int in range(24):
 		var angle := TAU * index / 24.0
@@ -271,12 +251,50 @@ static func landing_pad() -> Node3D:
 		var lamp := BodyStyle.glow_quad(3.0, Color(0.3, 0.9, 1.0), 1.6, 2.2)
 		lamp.position = Vector3(cos(angle) * 14.6, 1.2, sin(angle) * 14.6)
 		root.add_child(lamp)
+	Merger.merge(root)
 	return root
+
+
+## 눈 두 개와 볼터치. 앞(+Z)을 본다.
+static func _face(parent: Node3D, at: Vector3, size: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		_sphere(parent, 0.55 * size, at + Vector3(side * 0.95 * size, 0, 0), _matte(Color.WHITE), Vector3(1.0, 1.0, 0.55))
+		_sphere(parent, 0.3 * size, at + Vector3(side * 0.95 * size, -0.03, 0.3 * size), _matte(INK), Vector3(1.0, 1.0, 0.5))
+		_sphere(parent, 0.36 * size, at + Vector3(side * 1.75 * size, -0.75 * size, -0.1), _matte(BLUSH), Vector3(1.0, 0.6, 0.4))
 
 
 static func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
+	return _instance(parent, mesh, at, material)
+
+
+static func _sphere(parent: Node3D, radius: float, at: Vector3, material: Material, squash: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 20
+	mesh.rings = 10
+	var instance := _instance(parent, mesh, at, material)
+	instance.scale = squash
+	return instance
+
+
+static func _dome(parent: Node3D, radius: float, height: float, at: Vector3, material: Material) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.is_hemisphere = true
+	mesh.radial_segments = 20
+	mesh.rings = 8
+	return _instance(parent, mesh, at, material)
+
+
+static func _capsule(parent: Node3D, radius: float, height: float, at: Vector3, material: Material) -> MeshInstance3D:
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = maxf(height, radius * 2.0)
+	mesh.radial_segments = 20
 	return _instance(parent, mesh, at, material)
 
 
@@ -299,9 +317,16 @@ static func _instance(parent: Node3D, mesh: Mesh, at: Vector3, material: Materia
 	return instance
 
 
-static func _material(color: Color, metallic: float, roughness: float) -> StandardMaterial3D:
+static func _matte(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.metallic = metallic
-	material.roughness = roughness
+	material.roughness = 0.75
+	return material
+
+
+static func _glowing(color: Color, energy: float) -> StandardMaterial3D:
+	var material := _matte(color)
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = energy
 	return material

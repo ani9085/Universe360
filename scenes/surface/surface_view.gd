@@ -19,6 +19,7 @@ const SkyShader := preload("res://scenes/space/shaders/sky.gdshader")
 const Sfx := preload("res://src/ui/sfx.gd")
 const ExchangeGame := preload("res://scenes/surface/exchange_game.gd")
 const Decor := preload("res://scenes/surface/decor_models.gd")
+const Merger := preload("res://scenes/common/mesh_merger.gd")
 
 const RESOLUTION := 128
 const SIZE := 512.0
@@ -202,7 +203,7 @@ func _build_environment() -> void:
 	sun.light_energy = float(_look["sun_energy"])
 	sun.light_color = _look["sun_color"]
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 700.0
 	sun.shadow_blur = 2.0
 	add_child(sun)
@@ -351,6 +352,7 @@ func _build_planet() -> void:
 	var reserved: Dictionary = homes.duplicate()
 	for deposit: Dictionary in colony.get("deposits", []):
 		reserved[int(deposit["grid_y"]) * GRID + int(deposit["grid_x"])] = true
+	var scenery: Array = []
 	var placed := 0
 	var attempts := 0
 	while placed < 150 and attempts < 4000:
@@ -364,6 +366,7 @@ func _build_planet() -> void:
 		var prop := Decor.prop(_body_id, decor, dark)
 		_place(prop, flat, float(prop.get_meta("lift", 0.0)), decor.randf() * TAU, decor.randf_range(1.7, 2.6))
 		add_child(prop)
+		scenery.append(prop)
 		placed += 1
 	for _index: int in range(130):
 		var cell_index := decor.randi() % (GRID * GRID)
@@ -374,13 +377,22 @@ func _build_planet() -> void:
 		var small := Decor.small_prop(_body_id, decor, dark)
 		_place(small, PlanetMap.cell_center(grid_x, grid_y) + Vector2(decor.randf_range(-4.0, 4.0), decor.randf_range(-4.0, 4.0)),
 				0.0, decor.randf() * TAU, decor.randf_range(1.5, 2.1))
+		Merger.merge(small)
+		for part: Node in small.get_children():
+			if part is MeshInstance3D:
+				(part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(small)
 		_cell_props[cell_index] = small
 	for cell_index: int in homes:
 		var home := Decor.house(_body_id, decor)
 		_place(home, PlanetMap.cell_center(cell_index % GRID, int(cell_index / GRID)), 0.0, decor.randf() * TAU, 1.45)
 		add_child(home)
+		scenery.append(home)
 		_house_cells[cell_index] = true
+	# 움직이지 않는 큰 소품과 집은 한 덩어리로 합쳐 그린다(그리기 호출 수백 번 → 2번).
+	var batch := Node3D.new()
+	add_child(batch)
+	Merger.merge_many(scenery, batch)
 	_build_ambience(decor)
 
 
@@ -414,6 +426,7 @@ func _build_ambience(random: RandomNumberGenerator) -> void:
 			var direction := Vector3(random.randf_range(-1, 1), random.randf_range(-0.7, 0.9), random.randf_range(-1, 1)).normalized()
 			puff.transform = Transform3D(PlanetMap.basis_for(direction).scaled(puff.scale), direction * (RADIUS + random.randf_range(58.0, 96.0)))
 			_cloud_ring.add_child(puff)
+		Merger.merge(_cloud_ring)
 
 
 func _build_fixtures() -> void:

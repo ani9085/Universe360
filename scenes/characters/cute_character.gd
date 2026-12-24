@@ -4,6 +4,7 @@ extends Node3D
 ## 앞은 -Z, 발은 y = 0. 키는 대략 6 단위.
 
 const BodyStyle := preload("res://scenes/space/body_style.gd")
+const Merger := preload("res://scenes/common/mesh_merger.gd")
 
 const SUIT_COLORS: Array = [
 	Color(1.0, 0.62, 0.2), Color(1.0, 0.5, 0.65), Color(0.4, 0.85, 0.75), Color(0.45, 0.65, 1.0),
@@ -43,6 +44,15 @@ func _ready() -> void:
 		_build_native()
 	else:
 		_build_astronaut()
+	# 몸통과 팔다리를 각각 한 덩어리로 합쳐 그리기 호출을 줄인다(움직이는 부분은 따로).
+	var moving: Array = []
+	for limb: Array in _limbs:
+		moving.append(limb[0])
+		Merger.merge(limb[0])
+	if _heart != null:
+		moving.append(_heart)
+		Merger.merge(_heart)
+	Merger.merge(_body, moving)
 
 
 func set_walking(walking: bool) -> void:

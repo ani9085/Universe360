@@ -110,6 +110,7 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 | `scenes/space/` | 3D 태양계 지도·비행, 인근 항성 지도, 절차 생성 셰이더 |
 | `scenes/surface/` | 꼬마 행성 표면·기지 화면, 시설 모형 |
 | `scenes/characters/` | 꼬마 우주비행사·개척자·원주민 모형 |
+| `scenes/common/` | 작은 모형을 한 덩어리로 합쳐 그리기 호출을 줄이는 도구 |
 | `data/catalog/bodies.json` | 실제 천체 수치와 출처 (`tools/build_catalog.py`로 생성) |
 | `data/balance/balance.json` | 게임 규칙 수치(모두 게임 가정) |
 | `tests/` | 헤드리스 테스트(규칙·데이터·전체 플레이)와 JPL Horizons 기준값 |

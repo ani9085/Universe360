@@ -3,6 +3,7 @@ extends Node3D
 ## 앞(코)은 -Z 방향, 길이는 약 1.2 단위. 우주 지도에서는 날아다니고, 표면에서는 세워서 착륙선으로 쓴다.
 
 const BodyStyle := preload("res://scenes/space/body_style.gd")
+const Merger := preload("res://scenes/common/mesh_merger.gd")
 
 var _flames: Array = []
 var _thrust := 0.0
@@ -78,6 +79,7 @@ func _ready() -> void:
 	core.position = Vector3(0, 0, 0.64)
 	add_child(core)
 	_flames.append(core)
+	Merger.merge(self)
 
 
 ## 엔진 출력(0~1). 불꽃 크기에 반영한다.
