@@ -22,7 +22,8 @@ var _speed := 0.0
 var _walk := 0.0                            ## 글쇠로 그을 때 바늘이 있는 자리
 var _hold := 0.0
 var _parked := -1                           ## 바늘이 멈춰 선 모서리
-var _cracks: Array = []                     ## [점들…]
+var _cracks: Array = []                     ## 그림: 한 번 삐끗할 때마다 두 갈래 [점들…]
+var _slips := 0                             ## 삐끗한 횟수
 var _crack_rest := 0.0
 var _limit := 4
 var _quake := "calm"                        ## calm → warn → shake
@@ -60,6 +61,7 @@ func begin() -> void:
 	_left = _path.size()
 	_limit = [4, 4, 3][tier] + (2 if easy else 0)
 	_cracks = []
+	_slips = 0
 	_bits = []
 	_state = "carve"
 	_quake = "calm"
@@ -76,7 +78,7 @@ func begin() -> void:
 
 func _show_marks() -> void:
 	var marks: Array = []
-	for _count: int in range(_cracks.size()):
+	for _count: int in range(_slips):
 		marks.append(-1)
 	pips(_limit, marks, "%d%%" % int(round(100.0 * (1.0 - float(_left) / _path.size()))))
 
@@ -150,7 +152,7 @@ func play(delta: float) -> void:
 			bit[1] = (bit[1] as Vector2) * exp(-delta * 2.0) + Vector2(0, 200.0 * delta)
 			bit[2] += bit[3] * delta
 		if _clock > 1.3:
-			finish_play(1 if _state == "broken" else (3 if _cracks.is_empty() else 2))
+			finish_play(1 if _state == "broken" else (3 if _slips == 0 else 2))
 		return
 	_crack_rest = maxf(_crack_rest - delta, 0.0)
 	_shake_ground(delta)
@@ -282,8 +284,7 @@ func _crack(why: String) -> void:
 			at += way.rotated(turn + rng.randf_range(-0.55, 0.55)) * 26.0
 			line.append(at)
 		_cracks.append(line)
-	# 한 번에 두 갈래로 갈라지지만 세는 것은 하나
-	_cracks.pop_back() if _cracks.size() % 2 == 1 else null
+	_slips += 1
 	_count_crack(why)
 
 
@@ -291,16 +292,12 @@ func _count_crack(why: String) -> void:
 	pop(why, board.position + Vector2(540, 96), Ui.PAPER, 36)
 	Sfx.play("error")
 	stage.guest.hop(0.3)
-	if _crack_count() >= _limit:
+	if _slips >= _limit:
 		_state = "broken"
 		_clock = 0.0
 		_break_apart()
 		Sfx.play("miss")
 	_show_marks()
-
-
-func _crack_count() -> int:
-	return _cracks.size()
 
 
 func _break_apart() -> void:

@@ -151,13 +151,13 @@ func _real_words() -> String:
 	var km := 2.953 * _solar
 	var size_ := ""
 	if km < 1000.0:
-		size_ = "지름 %dkm 정도" % int(round(km * 2.0))
+		size_ = "지름 %d km 정도" % int(round(km * 2.0))
 	elif km < 1.0e8:
 		size_ = "지구 지름의 %s배 정도" % Ui.korean_number(km * 2.0 / 12742.0)
 	else:
 		size_ = "반지름만 해와 지구 사이의 %d배 정도" % int(round(km / 1.495978707e8))
 	var name_: String = _main.session.catalog.short_name(place)
-	return "%s 태양 %s개만큼 무거워요. 검은 부분은 %s예요." % [Korean.josa(name_, "은"), Ui.korean_number(_solar) if _solar > 1000.0 else ("%.0f" % _solar), size_]
+	return "%s 태양 %s만큼 무거워요. 검은 부분은 %s예요." % [Korean.josa(name_, "은"), (Ui.korean_number(_solar) + " 개") if _solar > 1000.0 else ("%.0f개" % _solar), size_]
 
 
 func _preview() -> void:

@@ -54,7 +54,7 @@ func prepare() -> void:
 		stage.gather(START, 20.0)
 	_others = []
 	for slot: int in range(stage.crowd.size()):
-		var lane: float = [-9.0, -5.0, 5.0, 9.0][slot % 4]
+		var lane: float = [-8.0, -4.5, 4.5, 8.0][slot % 4]
 		_others.append({"node": stage.crowd[slot], "x": lane, "went": 0.0, "speed": rng.randf_range(3.6, 5.2), "delay": rng.randf_range(0.0, 0.45), "back": 0.0})
 	_went = 0.0
 	_sun = -11.0
@@ -182,7 +182,7 @@ func _walk_others(delta: float) -> void:
 			other["delay"] = rng.randf_range(0.0, 0.3)
 			(other["node"] as Node3D).hop(0.6)
 			speed = 0.0
-		other["went"] = clampf(maxf(other["went"] + speed * delta, _sun + 2.5), 0.0, _long - 3.0)
+		other["went"] = clampf(maxf(other["went"] + speed * delta, _sun + 2.5), _went - 6.0, _long - 3.0)
 		(other["node"] as Node3D).walk_speed = 1.0 if speed > 0.0 else 0.0
 
 
@@ -199,7 +199,7 @@ func _look_on(_delta: float) -> void:
 	var z := START - _went
 	# 뒤에서 따라가며, 갈수록 술래에게 가까워진다. 행성이 둥글어 앞쪽은 조금 낮게 본다.
 	var ground: float = stage.floor_at(0.0, z)
-	stage.view(Vector3(7.5, ground + 11.5, z + 22.0), Vector3(0, ground + 2.8, z - 13.0), 0.0 if phase == "intro" else 0.5)
+	stage.view(Vector3(6.5, ground + 14.0, z + 24.0), Vector3(0, ground + 2.0, z - 14.0), 0.0 if phase == "intro" else 0.5)
 
 
 func paint(c: Control) -> void:
