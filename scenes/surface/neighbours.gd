@@ -9,6 +9,7 @@ const FIGURES := {
 	"sol.earth": "chief", "sol.earth.moon": "rabbit", "sol.mars": "dokkaebi", "sol.venus": "upside", "sol.mercury": "wanderer",
 	"sol.jupiter.io": "swan", "sol.jupiter.europa": "beluga", "sol.saturn.titan": "bean", "sol.pluto": "yeti",
 	"proxima.b": "potted", "trappist1.e": "bell", "kepler16.moon": "shadowfolk", "psr1257.c": "keeper", "andromeda.library": "bookworm",
+	"sol.jupiter": "spinner", "sol.saturn": "hula", "sol.uranus": "sleepy", "sol.neptune": "kitefolk",
 }
 ## 이웃마다 [꾸밈, 크기]. 같은 종족 다섯을 알아보게 한다.
 const DRESS := {
@@ -17,6 +18,10 @@ const DRESS := {
 	"sol.mars": [["goggles", 1.0], ["band", 0.9], ["beanie", 1.06], ["tophat", 0.94], ["mallet", 1.08]],
 	"sol.venus": [["ribbon", 1.0], ["flower", 0.92], ["band", 1.06], ["leafcrown", 1.0], ["tophat", 0.95]],
 	"sol.mercury": [["straw", 1.0], ["band", 1.05], ["beanie", 0.9], ["lantern", 1.0], ["tophat", 0.96]],
+	"sol.jupiter": [["", 1.0], ["star", 0.92], ["flower", 1.0], ["goggles", 1.06], ["ribbon", 0.9]],
+	"sol.saturn": [["band", 1.0], ["ribbon", 0.86], ["flower", 1.05], ["tophat", 1.02], ["beanie", 0.95]],
+	"sol.uranus": [["", 1.0], ["books", 1.04], ["star", 0.92], ["ribbon", 0.96], ["flower", 1.05]],
+	"sol.neptune": [["", 1.0], ["goggles", 0.95], ["flower", 1.05], ["ribbon", 0.92], ["star", 1.0]],
 	"sol.jupiter.io": [["beanie", 1.0], ["ribbon", 0.92], ["flower", 1.05], ["band", 0.9], ["goggles", 1.06]],
 	"sol.jupiter.europa": [["shell", 1.0], ["star", 0.92], ["ribbon", 1.06], ["straw", 0.96], ["beanie", 1.0]],
 	"sol.saturn.titan": [["goggles", 1.05], ["leafcrown", 0.92], ["beanie", 1.0], ["flower", 0.88], ["straw", 1.02]],

@@ -88,7 +88,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	add_child(walker)
 	walker.setup(world, hero, {
 		"helmet": world.look.get("helmet", true) and hero not in ["dalgrak", "kkomul"],
-		"gravity": clampf(float(gravity) / 9.80665, 0.06, 1.3) if gravity != null else 1.0,
+		"gravity": clampf(session.worlds.weight(_place, gravity), 0.06, 1.3),
 		"jump": session.balance.perk(hero, "jump_percent", 100) / 100.0,
 		"keep_prints": _place == Schema.MOON,
 		"print_color": Color(str(world.look["ground"][3])).darkened(0.35),
@@ -531,7 +531,7 @@ func _enter_stage(index: int, person: Dictionary) -> void:
 	stage.setup(world, {
 		"place": _place, "hero": hero, "person": person, "index": index, "people": _session.worlds.neighbours(_place, hero),
 		"helmet": world.look.get("helmet", true) and hero not in ["dalgrak", "kkomul"],
-		"gravity": float(gravity) / 9.80665 if gravity != null else 1.0,
+		"gravity": _session.worlds.weight(_place, gravity),
 	})
 	for node: Node3D in _stage_hides():
 		node.visible = false

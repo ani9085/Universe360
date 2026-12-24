@@ -153,8 +153,9 @@ GRAVITY = {"mercury": 3.70, "venus": 8.87, "earth": 9.80, "mars": 3.71, "jupiter
            "uranus": 8.87, "neptune": 11.15}
 GAS_GIANTS = {"jupiter", "saturn", "uranus", "neptune"}
 # 게임 규칙: 꼬마 행성으로 내릴 수 있는 곳
-LANDABLE = {"sol.earth", "sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter.io",
-            "sol.jupiter.europa", "sol.saturn.titan", "sol.pluto"}
+# 이웃 마을이 있는 곳. 땅이 없는 목성·천왕성·해왕성은 구름 위에, 토성은 고리의 얼음덩이에 마을을 띄웠다(상상).
+LANDABLE = {"sol.earth", "sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter", "sol.jupiter.io",
+            "sol.jupiter.europa", "sol.saturn", "sol.saturn.titan", "sol.uranus", "sol.neptune", "sol.pluto"}
 
 # ── 달: JPL sats/phys_par (GM, 평균 반지름), sats/elem (평균 요소) ──
 MOON_GM_KM3_S2 = 4902.800

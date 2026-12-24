@@ -392,6 +392,18 @@
    },
    "power_note": "태양이 가까워 햇빛이 세요."
   },
+  "sol.jupiter": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   }
+  },
   "sol.jupiter.io": {
    "solar_percent": 160,
    "deposit_counts": {
@@ -418,6 +430,19 @@
    },
    "power_note": "얼음 밑 물살로 전기를 만들어요."
   },
+  "sol.saturn": {
+   "solar_percent": 60,
+   "deposit_counts": {
+    "ore": 1,
+    "ice": 6,
+    "silicon": 2
+   },
+   "answer": {
+    "resource": "silicon",
+    "amount": 10
+   },
+   "power_note": "토성에 비친 햇빛까지 모아요."
+  },
   "sol.saturn.titan": {
    "solar_percent": 60,
    "deposit_counts": {
@@ -430,6 +455,30 @@
     "amount": 10
    },
    "power_note": "느린 바람으로 전기를 만들어요."
+  },
+  "sol.uranus": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "sol.neptune": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   }
   },
   "sol.pluto": {
    "solar_percent": 40,

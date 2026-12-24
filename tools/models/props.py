@@ -816,7 +816,7 @@ def bellhouse():
 
 def chime():
     f = Field(0.003)
-    f.add(chain([(-0.52, 0, 0), (-0.52, 1.35, 0)], [0.05, 0.05]), WOODD, 0, mir=True)
+    f.add(chain([(0.52, 0, 0), (0.52, 1.35, 0)], [0.05, 0.05]), WOODD, 0, mir=True)
     f.add(cap((-0.68, 1.35, 0), (0.68, 1.35, 0), 0.055), WOODD, 0.02)
     for i in range(6):
         x = -0.38 + i * 0.152
@@ -1041,6 +1041,525 @@ def pagetree():
     return small(f, ext=1.3, cell=0.031, h=2.2)
 
 
+# ── 목성: 구름띠 놀이동산 ──
+
+def sectors(count, turn=0.0, half=0.25):
+    """둘레를 count 쪽으로 나눈 부채꼴 줄무늬(천막·회전목마)."""
+    return lambda p: (np.abs(((np.arctan2(p[:, 0], p[:, 2]) / (2 * np.pi) + turn) * count) % 1.0 - 0.5) - half) * 0.4
+
+
+def swirl(center, R, y0, y1, turns, r0, r1, start=0.0, count=34, power=0.85):
+    """말아 올린 크림 같은 회오리."""
+    pts, rad = [], []
+    for i in range(count):
+        t = i / (count - 1)
+        a = start + t * turns * 2 * np.pi
+        q = R * (1 - t) ** power + 0.01
+        pts.append((center[0] + np.cos(a) * q, y0 + (y1 - y0) * t, center[2] + np.sin(a) * q))
+        rad.append((r0 * (1 - t) ** 0.7 + r1) * min(1.0, 0.45 + t * 6.0))
+    return chain(pts, rad)
+
+
+def bands(f, rows, wobble=0.05, count=5):
+    """목성처럼 물결치는 가로 띠. rows = [(높이, 반폭, 색)]"""
+    for y, h, c in rows:
+        f.paint(lambda p, y=y, h=h: np.abs(p[:, 1] - y + wobble * np.sin(np.arctan2(p[:, 0], p[:, 2]) * count + p[:, 1] * 4.0)) - h, c, 0.03)
+
+
+def carousel():
+    cream, tan, rust, blue = '#f6e6c6', '#dba169', '#b8623f', '#3f7389'
+    f = Field(0.012)
+    f.add(cyl((0, 0.17, 0), 3.35, 0.17, 0.10), rust, 0)
+    f.add(cyl((0, 0.40, 0), 3.05, 0.10, 0.06), cream, 0.02, 0.02)
+    f.add(box((0, 0.10, -3.45), (0.85, 0.10, 0.42), 0.07), tan, 0.03, 0.02)
+    g = Field(0.010)                                                                                   # 도는 부분
+    g.add(cyl((0, 0.62, 0), 2.80, 0.09, 0.05), tan, 0)
+    for R, c in ((2.2, cream), (1.35, rust)):
+        g.paint(lambda p, R=R: np.maximum(np.abs(np.sqrt(p[:, 0] ** 2 + p[:, 2] ** 2) - R - 0.06 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 7)) - 0.16, 0.60 - p[:, 1]), c, 0.03)
+    g.add(cyl((0, 2.6, 0), 0.62, 2.0, 0.06), cream, 0.03, 0.03)
+    bands(g, [(y, 0.13, c) for y, c in ((1.2, rust), (1.75, tan), (2.35, rust), (2.95, tan), (3.5, rust))], 0.06, 3)
+    roof = rev([(3.15, 0.0), (3.08, 0.12), (2.2, 0.70), (1.2, 1.32), (0.42, 1.95), (0.16, 2.22)], (0, 4.25, 0), 0.05)
+    g.add(roof, cream, 0.02, 0.02)
+    g.paint(lambda p: np.maximum(sectors(16)(p), 4.40 - p[:, 1]), rust, 0.02)
+    for i in range(16):
+        a = (i + 0.5) / 16 * 2 * np.pi
+        g.add(ell((np.sin(a) * 3.02, 4.16, np.cos(a) * 3.02), (0.40, 0.33, 0.40)), (blue, '#e9ad35')[i % 2], 0.02, 0.02)
+    g.cut(inter(cyl((0, 3.95, 0), 2.82, 0.36, 0.02), below(4.30)), 0.03)
+    g.add(sphere((0, 6.75, 0), 0.50), '#cf4632', 0.03, 0.02)                                            # 꼭대기의 붉은 반점
+    g.paint(torus((0, 6.75, 0), 0.50, 0.075, sq=(1, 1)), cream, 0.02)
+    for i in range(6):                                                                                 # 구름 말 여섯
+        a = i / 6 * 2 * np.pi
+        up = 0.24 * np.sin(i * 2.1)
+        x, z = np.sin(a) * 2.18, np.cos(a) * 2.18
+        g.add(cap((x, 0.65, z), (x, 4.4, z), 0.055), '#e9ad35', 0.0, 0.02)
+        fx, fz = np.cos(a), -np.sin(a)                                                                 # 나아가는 쪽
+        at = lambda ahead, y, side=0.0: (x + fx * ahead + np.sin(a) * side, y + up, z + fz * ahead + np.cos(a) * side)
+        body, mane = (('#ffffff', tan), ('#f4d3b0', rust), ('#fff3dc', blue))[i % 3]
+        g.add(chain([at(-0.40, 1.86), at(0.0, 1.80), at(0.32, 1.90)], [0.27, 0.29, 0.25]), body, 0.02, 0.02)
+        g.add(chain([at(0.36, 1.98), at(0.56, 2.36), at(0.80, 2.34)], [0.18, 0.165, 0.115]), body, 0.06, 0.02)
+        for d, y in ((0.36, 2.50), (0.25, 2.28), (0.12, 2.12), (-0.66, 1.94), (-0.76, 1.76)):
+            g.add(sphere(at(d, y), 0.125), mane, 0.03, 0.02)
+        for d in (-0.38, 0.34):
+            for w in (-0.13, 0.13):
+                g.add(cap(at(d, 1.66, w), at(d + 0.10, 1.28, w), 0.075), body, 0.04, 0.02)
+        for w in (-0.13, 0.13):
+            g.add(sphere(at(0.66, 2.43, w), 0.038), INK, 0.0, 0.01)
+    bulbs = glass(*[sphere((np.sin(a) * 3.10, 4.47, np.cos(a) * 3.10), 0.115) for a in np.arange(16) / 16 * 2 * np.pi])
+    made = big(f, ext=4.0, cell=0.085, h=1.2)
+    made['parts']['turn'] = part(g, cell=0.066, ext=4.2, ao=0.7, center=(0, 4.0, 0))
+    made['parts']['bulbs'] = part(bulbs, cell=0.055, ext=4.0, ao=0.1, center=(0, 4.4, 0), mat='glow')
+    made['rig'] = dict(turn=['turn', 'bulbs'], turn_speed=0.38)
+    return made
+
+
+def spinhouse():
+    cream, tan, rust, white = '#f6e6c6', '#dba169', '#b8623f', '#fdf6e6'
+    f = Field(0.012)
+    f.add(rev([(1.42, 0.0), (1.66, 0.35), (1.78, 0.95), (1.70, 1.65), (1.46, 2.15), (1.2, 2.35)], (0, 0, 0), 0.05), tan, 0)
+    bands(f, ((0.30, 0.12, rust), (0.78, 0.16, white), (1.22, 0.10, rust), (1.62, 0.14, white), (2.02, 0.09, rust)), 0.05, 4)
+    f.paint(rot(ell((1.0, 1.02, -1.40), (0.36, 0.20, 0.5)), (0, 0, -6), (1.0, 1.02, -1.40)), white, 0.02)
+    f.paint(rot(ell((1.0, 1.02, -1.40), (0.28, 0.135, 0.5)), (0, 0, -6), (1.0, 1.02, -1.40)), '#cf4632', 0.02)
+    f.add(swirl((0, 0, 0), 1.40, 2.42, 4.15, 3.1, 0.46, 0.10, start=0.6), white, 0.05, 0.04)
+    f.paint(lambda p: np.maximum(np.abs(np.sin(np.arctan2(p[:, 2], p[:, 0]) * 0.5 - p[:, 1] * 5.2)) * 0.30 - 0.05, 2.45 - p[:, 1]), tan, 0.04, 0.6)
+    f.add(box((-0.10, 0.62, -1.62), (0.52, 0.66, 0.22), 0.10), white, 0.05, 0.02)
+    door(f, -0.10, -1.86, 0.42, 1.28, '#3f7389', white)
+    f.add(torus((-1.16, 1.42, -1.30), 0.27, 0.055, axis='z'), white, 0.02, 0.02)
+    g = glass(cyl((-1.16, 1.42, -1.22), 0.24, 0.16, 0.03, axis='z'), cyl((1.70, 1.42, 0.0), 0.26, 0.12, 0.03, axis='x'), cyl((-1.70, 1.42, 0.45), 0.24, 0.12, 0.03, axis='x'))
+    return house(f, ext=2.8, h=4.5, extra=dict(glass=(g, 'glow')))
+
+
+def swirltree():
+    f = Field(0.006)
+    f.add(chain([(0, 0, 0), (0.04, 0.55, 0), (0, 1.05, 0)], [0.075, 0.062, 0.055]), '#b8623f', 0)
+    f.add(swirl((0, 0, 0), 0.52, 1.10, 2.28, 2.8, 0.235, 0.05, start=1.1), '#fdf0d8', 0.04, 0.02)
+    f.paint(lambda p: np.maximum(np.abs(np.sin(np.arctan2(p[:, 2], p[:, 0]) * 0.5 - p[:, 1] * 8.4)) * 0.18 - 0.030, 1.02 - p[:, 1]), '#e2a671', 0.03, 0.8)
+    for a in (0.5, 2.8, 4.7):
+        f.add(ell((np.cos(a) * 0.22, 0.05, np.sin(a) * 0.22), (0.20, 0.10, 0.15)), '#fdf6e6', 0.05, 0.01)
+    f.cut(below(-0.14), 0.0)
+    return small(f, ext=1.1, cell=0.034, h=2.4)
+
+
+def toppile():
+    f = Field(0.004)
+    def top(at, turn, size, base, stripe, peg):
+        prof = [(0.05, 0.0), (0.16, 0.10), (0.42, 0.36), (0.50, 0.52), (0.44, 0.62), (0.18, 0.66)]
+        shape = move(rot(scale(rev(prof, (0, 0, 0), 0.03), size), turn), at)
+        f.add(shape, base, 0.0, 0.006)
+        ring_ = move(rot(scale(lambda p: np.abs(p[:, 1] - 0.50) - 0.045, size), turn), at)
+        f.paint(lambda p: np.maximum(ring_(p), shape(p) - 0.012), stripe, 0.01)
+        ring2 = move(rot(scale(lambda p: np.abs(p[:, 1] - 0.30) - 0.035, size), turn), at)
+        f.paint(lambda p: np.maximum(ring2(p), shape(p) - 0.012), stripe, 0.01)
+        f.add(move(rot(scale(cyl((0, 0.74, 0), 0.07, 0.12, 0.03), size), turn), at), peg, 0.0, 0.006)
+    top((-0.36, 0.30, 0.04), (0, 0, 62), 1.0, '#e9ad35', '#b8623f', BRASS)
+    top((0.52, 0.27, -0.18), (0, 40, -64), 0.92, '#3f7389', '#f6e6c6', BRASS)
+    top((0.10, 0.52, 0.18), (6, 0, 8), 0.86, '#cf4632', '#f6e6c6', BRASS)
+    return small(f, ext=1.25, cell=0.030, h=1.3)
+
+
+def boltlamp():
+    f = Field(0.006)
+    for x, z, r in ((0, 0, 0.30), (0.27, 0.05, 0.22), (-0.27, 0.03, 0.23), (0.10, -0.20, 0.20), (-0.12, 0.20, 0.20)):
+        f.add(sphere((x, 0.12, z), r), '#fdf0d8', 0.06, 0.01)
+    f.add(cap((0, 0.2, 0), (0, 0.72, 0), 0.05), '#b8623f', 0.02, 0.01)
+    bolt = poly2([(0.16, 1.60), (-0.26, 1.06), (-0.02, 1.06), (-0.17, 0.60), (0.29, 1.20), (0.05, 1.20)])
+    g = Field(0.0).add(slab(bolt, (0, 0, 0), 0.075, 0.05, grow=0.045), '#ffd75e', 0)
+    f.cut(below(-0.10), 0.0)
+    return small(f, ext=0.75, cell=0.028, h=1.7, extra=dict(bolt=(g, 'glow')))
+
+
+# ── 토성: 얼음 고리 운동장 ──
+
+def flatring(center, R0, R1, h, axis='z'):
+    """넓적한 고리(토성 고리 모양)."""
+    i, j, k = AX[axis]
+    c = V(*center)
+    m, w = (R0 + R1) / 2, (R1 - R0) / 2
+
+    def f(p):
+        q = p - c
+        dx = np.abs(np.sqrt(q[:, j] ** 2 + q[:, k] ** 2) - m) - w + h * 0.6
+        dy = np.abs(q[:, i]) - h + h * 0.6
+        return np.minimum(np.maximum(dx, dy), 0) + np.sqrt(np.maximum(dx, 0) ** 2 + np.maximum(dy, 0) ** 2) - h * 0.6
+    return f
+
+
+def moonram(f, at, face, size=1.0, wool='#e9e6df', skin='#6c6a78'):
+    """달덩이 같은 양. face = 1 이면 +X 를 본다."""
+    x, y, z = at
+    q = lambda dx, dy, dz=0.0: (x + dx * face * size, y + dy * size, z + dz * size)
+    f.add(bump(sphere(q(0, 0.62), 0.54 * size), 0.035 * size, 7.0 / size, 3.0), wool, 0.02, 0.02)
+    for dx, dy, dz, r in ((-0.20, 0.98, -0.34, 0.12), (0.12, 0.56, -0.50, 0.10), (-0.36, 0.52, -0.38, 0.09), (0.02, 1.06, 0.20, 0.12), (-0.30, 0.70, 0.42, 0.13)):
+        f.cut(sphere(q(dx, dy, dz), r * size), 0.05 * size, '#cfcabe')
+    f.add(ell(q(0.52, 0.74), (0.225 * size, 0.27 * size, 0.225 * size)), skin, 0.03, 0.02)
+    f.add(sphere(q(0.42, 1.00), 0.16 * size), wool, 0.05, 0.02)
+    for s_ in (-1, 1):
+        f.add(rot(ell(q(0.44, 0.82, 0.27 * s_), (0.06 * size, 0.07 * size, 0.15 * size)), (18 * s_, 0, 0), q(0.44, 0.82, 0.2 * s_)), skin, 0.03, 0.01)
+        f.add(sphere(q(0.700, 0.80, 0.105 * s_), 0.040 * size), '#ffffff', 0.0, 0.01)
+        f.add(sphere(q(0.728, 0.80, 0.110 * s_), 0.026 * size), INK, 0.0, 0.01)
+        for dx in (-0.26, 0.24):
+            f.add(cap(q(dx, 0.26, 0.24 * s_), q(dx, 0.04, 0.24 * s_), 0.085 * size), skin, 0.02, 0.01)
+
+
+def ringgate():
+    ice, cream, beige, gray, tan = '#f3f7f9', '#f1e3c4', '#d6bd92', '#b9b2a6', '#c79b62'
+    f = Field(0.02)
+    c = (0, 3.75, 0)
+    for R0, R1, col, h in ((1.95, 2.42, gray, 0.15), (2.44, 3.02, cream, 0.20), (3.18, 3.56, beige, 0.17)):
+        f.add(flatring(c, R0, R1, h), col, 0.0, 0.02)
+    for R, col in ((2.18, '#a49d92'), (2.62, tan), (2.86, '#fbf2dc'), (3.40, '#ead5aa')):
+        f.paint(lambda p, R=R: np.abs(np.sqrt(p[:, 0] ** 2 + (p[:, 1] - 3.75) ** 2) - R) - 0.045, col, 0.02)
+    for i in range(10):                                                                                # 카시니 틈을 건너는 이음쇠
+        a = (i + 0.5) / 10 * 2 * np.pi
+        f.add(cap((np.cos(a) * 2.95, 3.75 + np.sin(a) * 2.95, 0), (np.cos(a) * 3.26, 3.75 + np.sin(a) * 3.26, 0), 0.07), tan, 0.02, 0.02)
+    rng = np.random.RandomState(5)
+    for i in range(30):                                                                                # 고리에 박힌 얼음덩이
+        a = i / 30 * 2 * np.pi + rng.uniform(-0.08, 0.08)
+        R = rng.choice([2.2, 2.72, 3.38]) + rng.uniform(-0.08, 0.08)
+        q = (np.cos(a) * R, 3.75 + np.sin(a) * R, rng.choice([-0.17, 0.17]))
+        h = rng.uniform(0.09, 0.19)
+        f.add(rot(box(q, (h, h * 0.8, h * 0.7), 0.05), tuple(rng.uniform(0, 90, 3)), q), ice, 0.0, 0.02)
+    f.add(ell((0, 0.0, 0), (3.1, 0.42, 1.35)), '#dfe9ee', 0.12, 0.05)
+    for x, z, r in ((-1.0, -0.7, 0.32), (1.15, -0.6, 0.36), (0.1, 0.75, 0.40), (-2.1, 0.5, 0.35), (2.2, 0.55, 0.30)):
+        f.add(rot(box((x, 0.32, z), (r, r * 0.8, r * 0.8), 0.10), (20 * x, 35 * z, 14), (x, 0.32, z)), ice, 0.05, 0.03)
+    moonram(f, (-2.55, 0.18, -0.15), 1, 1.28)
+    moonram(f, (2.62, 0.18, -0.10), -1, 1.18, '#f3efe4', '#8a6a55')
+    f.cut(below(-0.30), 0.0)
+    return big(f, ext=4.4, cell=0.078, h=7.6)
+
+
+def saturnhouse():
+    gold, light, deep = '#ecd3a0', '#fbeecb', '#c99f5e'
+    f = Field(0.012)
+    f.add(sphere((0, 1.62, 0), 1.60), gold, 0)
+    for y, h, col, k in ((2.72, 0.12, deep, 0.7), (2.35, 0.10, light, 0.9), (1.30, 0.10, deep, 0.5), (0.95, 0.10, light, 0.8), (0.55, 0.14, deep, 0.6)):
+        f.paint(lambda p, y=y, h=h: np.abs(p[:, 1] - y) - h, col, 0.05, k)
+    hexa = [(np.cos(a) * 0.62, np.sin(a) * 0.62) for a in np.arange(6) * np.pi / 3]
+    f.add(slab(poly2(hexa), (0, 3.20, 0), 0.10, 0.06, axis='y'), deep, 0.04, 0.02)
+    f.add(slab(poly2([(x * 0.6, y * 0.6) for x, y in hexa]), (0, 3.34, 0), 0.10, 0.05, axis='y'), '#8fb7c4', 0.02, 0.02)
+    door(f, 0, -1.50, 0.42, 1.24, '#5d8ea3', light)
+    f.add(box((0, 0.08, -1.95), (0.62, 0.08, 0.36), 0.05), deep, 0.03, 0.02)
+    tilt = lambda shape: rot(shape, (0, 0, 13), (0, 1.98, 0))
+    r = Field(0.008)
+    for R0, R1, col in ((1.84, 2.14, '#cfc4ae'), (2.16, 2.58, '#f6e9cc'), (2.70, 2.96, '#d9c096')):
+        r.add(tilt(flatring((0, 1.98, 0), R0, R1, 0.085, axis='y')), col, 0.0, 0.01)
+    for i in range(8):
+        a = (i + 0.3) / 8 * 2 * np.pi
+        r.add(tilt(cap((np.cos(a) * 1.5, 1.98, np.sin(a) * 1.5), (np.cos(a) * 2.85, 1.98, np.sin(a) * 2.85), 0.045)), deep, 0.01, 0.01)
+    rng = np.random.RandomState(3)
+    for i in range(16):
+        a = i / 16 * 2 * np.pi + rng.uniform(-0.1, 0.1)
+        R = rng.choice([2.0, 2.4, 2.83])
+        q = (np.cos(a) * R, 2.09, np.sin(a) * R)
+        h = rng.uniform(0.07, 0.13)
+        r.add(tilt(rot(box(q, (h, h * 0.7, h * 0.8), 0.03), tuple(rng.uniform(0, 90, 3)), q)), '#f7fbfd', 0.0, 0.01)
+    g = glass(sphere((1.00, 1.08, -1.14), 0.235), sphere((-1.00, 1.08, -1.14), 0.235))
+    made = house(f, ext=2.4, h=3.6, extra=dict(glass=(g, 'glow')))
+    made['parts']['ring'] = part(r, cell=0.050, ext=3.3, ao=0.35, center=(0, 2.0, 0))
+    return made
+
+
+def icechunk():
+    f = Field(0.012)
+    f.add(bump(rot(box((0, 0.36, 0), (0.55, 0.42, 0.46), 0.14), (8, 20, 10), (0, 0.36, 0)), 0.05, 4.2, 2.0), '#e8f1f5', 0)
+    f.add(bump(rot(box((0.55, 0.20, -0.18), (0.27, 0.24, 0.24), 0.09), (20, 50, 5), (0.55, 0.20, -0.18)), 0.04, 6.0, 5.0), '#dbe8ee', 0.03, 0.02)
+    f.add(rot(box((-0.55, 0.14, 0.20), (0.20, 0.17, 0.19), 0.07), (10, 15, 25), (-0.55, 0.14, 0.2)), '#eef5f8', 0.02, 0.02)
+    f.fade('#d9b98a', 0.80, 0.10, 0.45)                                                                 # 먼지가 앉아 누르스름하다
+    f.speck('#c39a66', 7.0, 0.35, 0.5, 3.0)
+    f.cut(below(-0.14), 0.0)
+    made = small(f, ext=1.05, cell=0.036, h=0.9)
+    made['parts']['main']['mat'] = 'ice'
+    return made
+
+
+def hoopstand():
+    f = Field(0.004)
+    f.add(cap((0.62, 0, 0), (0.62, 1.32, 0), 0.055), '#c99f5e', 0, mir=True)
+    f.add(cap((-0.80, 1.32, 0), (0.80, 1.32, 0), 0.055), '#c99f5e', 0.02)
+    for x in (-0.62, 0.62):
+        f.add(ell((x, 0.03, 0), (0.17, 0.08, 0.17)), '#dfe9ee', 0.04, 0.01)
+    for i, (x, r, col) in enumerate(((-0.40, 0.42, '#cf4632'), (-0.12, 0.50, '#5d8ea3'), (0.18, 0.46, '#e9ad35'), (0.44, 0.38, '#f6e9cc'))):
+        f.add(rot(torus((x, 1.30 - r + 0.02, 0), r, 0.036, axis='x'), (0, 14 * (i % 2) - 7, 0), (x, 1.3, 0)), col, 0.0, 0.006)
+    return small(f, ext=1.05, cell=0.027, h=1.5)
+
+
+def moonsheep():
+    f = Field(0.008)
+    moonram(f, (-0.10, 0.0, 0), 1, 0.92)
+    f.cut(below(0.0), 0.0)
+    return small(f, ext=0.95, cell=0.031, h=1.2)
+
+
+# ── 천왕성: 낮잠 이불 마을 ──
+
+QUILT = ('#f8f1e1', '#4f9ba3', '#a6dcd6', '#f0c46a', '#e88f79', '#d9f3ee', '#6db3b8')
+
+
+def quilted(f, shape, size, axes=(0, 2), seam='#fdfaf2', seed=0, soft=0.02):
+    """조각보: 네모난 천을 이어 붙인 무늬. axes 는 무늬를 까는 두 축."""
+    a, b = axes
+
+    def cell(p):
+        u, v = p[:, a] / size, p[:, b] / size
+        return np.floor(u).astype(int), np.floor(v).astype(int), np.abs(u - np.floor(u) - 0.5), np.abs(v - np.floor(v) - 0.5)
+    for n, c in enumerate(QUILT):
+        def mask(p, n=n):
+            i, j, x, y = cell(p)
+            pick = (i * 3 + j * 5 + (i * j) % 3 + seed) % len(QUILT) == n
+            return np.where(pick, np.maximum(np.maximum(x, y) - 0.455, 0) * size - 0.02, 0.2)
+        f.paint(lambda p, mask=mask: np.maximum(mask(p), shape(p) - 0.05), c, soft)
+
+
+def napbed():
+    mint, teal, cream, coral, sun = '#a6dcd6', '#3f8790', '#f8f1e1', '#e88f79', '#f0c46a'
+    f = Field(0.02)
+    f.add(box((0, 0.62, 0), (3.30, 0.26, 1.72), 0.12), '#c08a5c', 0)
+    for x in (-2.95, 2.95):
+        for z in (-1.42, 1.42):
+            f.add(sphere((x, 0.24, z), 0.30), '#a8713f', 0.04, 0.02)
+    f.add(inter(cyl((-3.25, 1.35, 0), 1.72, 0.17, 0.08, axis='x'), above(0.4), k=0.05), '#c08a5c', 0.03, 0.02)      # 머리판
+    f.add(cyl((-3.10, 1.75, 0), 0.62, 0.08, 0.04, axis='x'), sun, 0.0, 0.02)
+    f.add(box((3.25, 1.0, 0), (0.17, 0.62, 1.62), 0.14), '#c08a5c', 0.03, 0.02)
+    f.add(box((0, 1.08, 0), (3.08, 0.34, 1.56), 0.24), cream, 0.03, 0.03)
+    f.add(rot(box((-2.18, 1.66, 0), (0.62, 0.25, 1.16), 0.24), (0, 0, -12), (-2.18, 1.66, 0)), '#ffffff', 0.05, 0.03)
+    f.paint(rot(lambda p: np.abs(np.abs(p[:, 2]) - 1.02) - 0.05, (0, 0, 0)), '#ffffff', 0.01, 0.0)
+    lump = bump(box((0.95, 1.26, 0), (2.22, 0.42, 1.78), 0.34), 0.07, 1.6, 4.0)                          # 조각 이불
+    f.add(lump, cream, 0.03, 0.03)
+    quilted(f, lump, 0.62, (0, 2), seed=1)
+    f.paint(lambda p: np.maximum(np.abs(p[:, 0] + 1.10) - 0.16, lump(p) - 0.05), cream, 0.03)
+    f.add(ell((0.55, 1.62, -0.1), (1.05, 0.52, 0.72)), cream, 0.25, 0.03)                                # 이불 속에 누가 자나 보다
+    quilted(f, ell((0.55, 1.62, -0.1), (1.10, 0.57, 0.77)), 0.62, (0, 2), seed=1)
+    f.add(ell((2.62, 0.16, -2.35), (0.30, 0.17, 0.44)), coral, 0.0, 0.03)                                # 실내화
+    f.add(ell((1.92, 0.16, -2.42), (0.30, 0.17, 0.44)), coral, 0.0, 0.03)
+    f.cut(ell((2.62, 0.32, -2.22), (0.19, 0.18, 0.24)), 0.03, '#fdf0e6')
+    f.cut(ell((1.92, 0.32, -2.29), (0.19, 0.18, 0.24)), 0.03, '#fdf0e6')
+    f.add(chain([(-3.30, 2.4, 0), (-3.36, 4.6, 0), (-2.9, 6.1, 0), (-1.8, 6.95, 0), (-0.55, 7.0, 0)], [0.13, 0.12, 0.11, 0.10, 0.09]), teal, 0.04, 0.02)
+    m = Field(0.008)                                                                                    # 달 다섯이 매달린 모빌
+    m.add(sphere((-0.55, 6.82, 0), 0.15), sun, 0)
+    m.add(torus((-0.55, 6.36, 0), 1.55, 0.07), teal, 0.0, 0.02)
+    for i in range(5):
+        a = i / 5 * 2 * np.pi + 0.35
+        x, z = -0.55 + np.cos(a) * 1.55, np.sin(a) * 1.55
+        r = (0.29, 0.42, 0.42, 0.54, 0.53)[i]
+        drop = (0.72, 1.02, 0.80, 1.18, 0.90)[i]
+        m.add(cap((-0.55, 6.78, 0), (x, 6.38, z), 0.028), cream, 0.0, 0.01)
+        m.add(cap((x, 6.36, z), (x, 6.36 - drop, z), 0.026), cream, 0.0, 0.01)
+        c = ('#c9ced3', '#e9e4da', '#8f949c', '#d8bfa9', '#b9a59a')[i]
+        ball = sphere((x, 6.36 - drop - r * 0.8, z), r)
+        m.add(ball, c, 0.0, 0.02)
+        m.cut(sphere((x + r * 0.5, 6.36 - drop - r * 0.5, z - r * 0.9), r * 0.32), 0.03, '#ffffff')
+        m.cut(sphere((x - r * 0.6, 6.36 - drop - r * 1.0, z - r * 0.75), r * 0.24), 0.02, '#a9a39c')
+    f.cut(below(-0.25), 0.0)
+    made = big(f, ext=4.2, cell=0.080, h=7.4)
+    made['parts']['mobile'] = part(m, cell=0.052, ext=2.4, ao=0.25, center=(-0.55, 5.8, 0), pivot=(-0.55, 6.8, 0))
+    made['rig'] = dict(turn=['mobile'], turn_speed=0.22)
+    return made
+
+
+def sidehouse():
+    """모로 누운 집. 천왕성의 자전축처럼 97.77도 넘어져 있고, 문도 함께 누웠다."""
+    mint, teal, cream, coral, sun = '#bfe6df', '#3f8790', '#f8f1e1', '#e07f68', '#f0c46a'
+    h = Field(0.012)
+    lay = lambda shape: rot(shape, (0, 0, -97.77), (0, 1.55, 0))
+    h.add(lay(box((0, 1.35, 0), (1.30, 1.35, 1.35), 0.14)), mint, 0)
+    h.add(lay(slab(poly2([(-1.62, 0), (0, 1.45), (1.62, 0)]), (0, 2.62, 0), 1.55, 0.09, grow=0.08)), coral, 0.03, 0.03)
+    for i in range(3):
+        h.paint(lay(lambda p, i=i: np.maximum(np.abs(p[:, 1] - 2.95 - i * 0.40) - 0.055, 2.66 - p[:, 1])), '#f3a08a', 0.02, 0.8)
+    h.add(lay(box((0.70, 3.75, 0.45), (0.20, 0.52, 0.20), 0.05)), cream, 0.02, 0.02)
+    h.add(lay(box((0.70, 4.25, 0.45), (0.27, 0.09, 0.27), 0.04)), teal, 0.02, 0.02)
+    h.add(lay(box((0, 0.62, -1.38), (0.50, 0.66, 0.07), 0.05)), '#fffaf0', 0.02, 0.01)                       # 함께 누운 문
+    h.add(lay(cyl((0, 1.24, -1.38), 0.50, 0.07, 0.05, axis='z')), '#fffaf0', 0.02, 0.01)
+    h.add(lay(box((0, 0.60, -1.44), (0.40, 0.60, 0.07), 0.04)), teal, 0.0, 0.01)
+    h.add(lay(cyl((0, 1.20, -1.44), 0.40, 0.07, 0.04, axis='z')), teal, 0.0, 0.01)
+    h.add(lay(sphere((0.24, 0.70, -1.54), 0.055)), BRASS, 0.0, 0.01)
+    h.add(lay(box((0, 2.05, -1.38), (0.36, 0.30, 0.07), 0.05)), '#fffaf0', 0.02, 0.01)
+    for x, z, w, c in ((-0.95, 0.0, 1.62, cream), (0.62, -0.95, 0.66, sun), (0.75, 0.85, 0.66, mint)):              # 베개 받침
+        h.add(ell((x, 0.10, z), (w * 0.62, 0.26, w * 0.92)), c, 0.02, 0.02)
+    g = glass(lay(box((0, 2.05, -1.42), (0.26, 0.20, 0.06), 0.03)))
+    h.cut(below(-0.14), 0.0)
+    made = house(h, ext=3.4, h=3.4, extra=dict(glass=(g, 'glow')))
+    return made
+
+
+def pillowpile():
+    f = Field(0.006)
+    for i, (x, y, z, w, turn, c, line) in enumerate(((0, 0.17, 0, 0.62, 4, '#f8f1e1', '#4f9ba3'), (0.04, 0.47, 0.02, 0.55, 22, '#a6dcd6', '#f8f1e1'),
+                                                   (-0.05, 0.75, -0.02, 0.50, -14, '#f0c46a', '#fffaf0'), (0.02, 1.01, 0.0, 0.42, 34, '#e88f79', '#fffaf0'))):
+        shape = rot(box((x, y, z), (w, 0.155, w * 0.76), 0.15), (3 * (i % 2) * 2 - 3, turn, 2), (x, y, z))
+        f.add(shape, c, 0.012, 0.012)
+        f.paint(lambda p, y=y, shape=shape: np.maximum(np.abs(p[:, 1] - y) - 0.022, shape(p) - 0.02), line, 0.008)
+    return small(f, ext=0.95, cell=0.032, h=1.2)
+
+
+def cottonplant():
+    f = Field(0.004)
+    for a, h, lean in ((0.3, 1.30, 0.20), (2.3, 1.02, 0.34), (4.3, 1.14, 0.30), (5.4, 0.72, 0.42)):
+        x, z = np.cos(a) * lean, np.sin(a) * lean
+        f.add(chain([(x * 0.1, 0, z * 0.1), (x * 0.55, h * 0.55, z * 0.55), (x, h, z)], [0.042, 0.034, 0.028]), '#4f8f86', 0.02)
+        for k in range(4):
+            b = k / 4 * 2 * np.pi + a
+            f.add(ell((x + np.cos(b) * 0.095, h + 0.09, z + np.sin(b) * 0.095), (0.135, 0.125, 0.135)), '#ffffff', 0.05, 0.02)
+            f.add(ell((x + np.cos(b + 0.7) * 0.11, h - 0.01, z + np.sin(b + 0.7) * 0.11), (0.09, 0.04, 0.06)), '#8a6a4c', 0.02, 0.008)
+        f.add(ell((x * 0.6 + 0.12, h * 0.5, z * 0.6), (0.17, 0.035, 0.09)), '#6db39b', 0.02, 0.01)
+    f.cut(below(-0.14), 0.0)
+    return small(f, ext=0.85, cell=0.030, h=1.6)
+
+
+def nightlamp():
+    f = Field(0.005)
+    f.add(cyl((0, 0.08, 0), 0.30, 0.08, 0.05), '#3f8790', 0)
+    f.add(chain([(0, 0.1, 0), (0, 1.25, 0), (0.12, 1.55, 0), (0.34, 1.62, 0), (0.46, 1.50, 0)], [0.05, 0.045, 0.042, 0.04, 0.036]), '#3f8790', 0.02, 0.01)
+    f.add(sphere((0.46, 1.40, 0), 0.055), '#f8f1e1', 0.02, 0.01)
+    f.add(chain([(0.30, 1.30, 0), (0.46, 1.42, 0), (0.62, 1.30, 0)], [0.03, 0.05, 0.03]), '#e88f79', 0.03, 0.01)
+    moon = minus(sphere((0.46, 1.02, 0), 0.30), sphere((0.60, 1.10, -0.16), 0.24), 0.02)
+    g = Field(0.0).add(moon, '#ffe9ad', 0)
+    return small(f, ext=0.95, cell=0.027, h=1.8, extra=dict(moon=(g, 'glow')))
+
+
+# ── 해왕성: 연필 바람 언덕 ──
+
+def hexpencil(f, base, tip, r, body, stripe, flip=False, k=0.0):
+    """여섯모 연필. base 는 지우개 쪽, tip 은 심 쪽."""
+    a, b = np.array(base, float), np.array(tip, float)
+    d = b - a
+    L = float(np.linalg.norm(d))
+    d /= L
+    side_ = np.cross(d, [0.0, 0.0, 1.0])
+    side_ /= np.linalg.norm(side_)
+    up = np.cross(side_, d)
+    a, d, side_, up = V(*a), V(*d), V(*side_), V(*up)
+
+    def local(p):
+        q = p - a
+        return q @ side_, q @ d, q @ up
+
+    def hexa(x, z, r):
+        ax, az = np.abs(x), np.abs(z)
+        return np.maximum(az, ax * 0.8660254 + az * 0.5) - r
+
+    def shaft(p, y0, y1, r, rd=0.03):
+        x, y, z = local(p)
+        return np.maximum(hexa(x, z, r), np.maximum(y0 * L - y, y - y1 * L)) - rd * 0.3
+
+    f.add(lambda p: shaft(p, 0.13, 0.80, r), body, k, 0.02)
+    f.paint(lambda p: np.maximum(np.abs(local(p)[0]) - r * 0.28, shaft(p, 0.13, 0.80, r) - 0.02), stripe, 0.015)
+
+    def sharp(p):
+        x, y, z = local(p)
+        t = np.clip((y - 0.79 * L) / (0.21 * L), 0, 1)
+        rad = (r * 1.06) * (1 - t) + 0.02
+        return np.maximum((np.sqrt(x * x + z * z) - rad) * 0.93, np.maximum(0.79 * L - y, y - L))
+    f.add(sharp, '#ecc99a', 0.01, 0.02)
+    f.paint(lambda p: np.maximum(0.915 * L - local(p)[1], sharp(p) - 0.03), INK, 0.02)
+    f.add(lambda p: np.maximum(np.sqrt(local(p)[0] ** 2 + local(p)[2] ** 2) - r * 1.05, np.abs(local(p)[1] - 0.105 * L) - 0.035 * L), '#c9d2d8', 0.0, 0.02)
+    f.paint(lambda p: np.maximum(np.abs(np.abs(local(p)[1] - 0.105 * L) - 0.016 * L) - 0.006 * L, hexa(local(p)[0], local(p)[2], r * 1.2)), '#93a1ab', 0.01)
+
+    def rubber(p):
+        x, y, z = local(p)
+        q = np.sqrt(x * x + z * z) - r * 0.92 + 0.10
+        w = np.abs(y - 0.035 * L) - 0.045 * L + 0.10
+        return np.minimum(np.maximum(q, w), 0) + np.sqrt(np.maximum(q, 0) ** 2 + np.maximum(w, 0) ** 2) - 0.10
+    f.add(rubber, '#ee9a92', 0.0, 0.02)
+
+
+def shieldkite(f, c, w, h, depth=0.07):
+    """방패연: 가운데 방구멍, 이마에 둥근 꼭지, 색동 귀와 발."""
+    x0, y0, z0 = c
+    paper, blue, red, sun = '#fbf6e8', '#2f66a8', '#cf4632', '#e9ad35'
+    f.add(minus(box(c, (w, h, depth), 0.05), cyl(c, w * 0.36, depth * 3, 0.01, axis='z'), 0.02), paper, 0.0, 0.01)
+    f.paint(lambda p: y0 + h * 0.80 - p[:, 1], blue, 0.012)
+    f.paint(lambda p: p[:, 1] - (y0 + h * 0.80), paper, 0.012)
+    f.paint(lambda p: np.abs(p[:, 1] - y0 - h * 0.90) - h * 0.045, blue, 0.012)
+    f.paint(lambda p: np.maximum(np.abs(np.sqrt((p[:, 0] - x0) ** 2 + (p[:, 1] - y0) ** 2) - w * 0.36) - w * 0.10, -1), paper, 0.012)
+    for sx, col in ((-1, red), (1, sun)):
+        tri = poly2([(x0 + sx * w * 1.1, y0 - h * 1.1), (x0 + sx * w * 1.1, y0 - h * 0.05), (x0 + sx * w * 0.10, y0 - h * 1.1)])
+        f.paint(slab(tri, (0, 0, z0), 0.6), col, 0.012)
+    f.paint(cyl((x0, y0 + h * 0.60, z0), w * 0.26, 0.6, 0.0, axis='z'), red, 0.012)
+    f.add(cap((x0 - w, y0 + h, z0 + depth), (x0 + w, y0 + h, z0 + depth), 0.045), '#c08a5c', 0.0, 0.01)
+    f.add(cap((x0 - w, y0 - h, z0 + depth), (x0 + w, y0 + h, z0 + depth), 0.035), '#c08a5c', 0.0, 0.01)
+    f.add(cap((x0 + w, y0 - h, z0 + depth), (x0 - w, y0 + h, z0 + depth), 0.035), '#c08a5c', 0.0, 0.01)
+    f.add(cap((x0, y0 - h, z0 + depth), (x0, y0 + h, z0 + depth), 0.035), '#c08a5c', 0.0, 0.01)
+
+
+def pencilkite():
+    f = Field(0.02)
+    hexpencil(f, (-1.35, 6.45, 0.25), (0.55, 0.06, -0.15), 0.62, '#efb731', '#f7d06a')
+    f.add(ell((0.52, 0.0, -0.15), (1.5, 0.30, 1.15)), '#cfe0ec', 0.10, 0.04)
+    f.add(rot(box((1.95, 0.22, -0.95), (0.98, 0.07, 0.24), 0.03), (0, 24, 0), (1.95, 0.22, -0.95)), '#f3e3b8', 0.0, 0.02)     # 자
+    for i in range(9):
+        f.paint(rot(box((1.15 + i * 0.20, 0.30, -1.13), (0.018, 0.06, 0.07 if i % 2 else 0.12), 0), (0, 24, 0), (1.95, 0.22, -0.95)), INK, 0.008)
+    f.add(rot(box((-1.75, 0.20, -0.75), (0.62, 0.20, 0.36), 0.12), (0, -18, 0), (-1.75, 0.2, -0.75)), '#ee9a92', 0.0, 0.03)   # 지우개
+    f.paint(rot(lambda p: p[:, 0] + 1.86, (0, -18, 0), (-1.75, 0.2, -0.75)), '#3f7fc6', 0.02, 0.0)
+    f.cut(below(-0.25), 0.0)
+    k = Field(0.006)
+    k.add(chain([(-1.35, 6.35, 0.2), (-0.55, 6.05, 0.05), (0.25, 6.12, -0.10), (0.95, 6.40, -0.16)], [0.035, 0.033, 0.031, 0.030]), '#ffffff', 0)
+    shieldkite(k, (1.95, 6.60, -0.10), 1.28, 1.66)
+    for x, c in ((1.05, '#cf4632'), (2.85, '#2f66a8')):
+        k.add(chain([(x, 4.98, 0), (x - 0.13, 4.62, 0.06), (x + 0.10, 4.26, 0.14), (x - 0.10, 3.90, 0.22), (x + 0.10, 3.54, 0.30), (x, 3.22, 0.36)], [0.075, 0.072, 0.068, 0.064, 0.058, 0.045]), c, 0.03, 0.01)
+    made = big(f, ext=3.6, cell=0.078, h=7.6)
+    made['parts']['kite'] = part(k, cell=0.050, ext=3.0, ao=0.25, center=(0.9, 5.75, 0), pivot=(-1.35, 6.35, 0.2))
+    made['rig'] = dict(sway=['kite'])
+    return made
+
+
+def paperhouse():
+    """모눈종이를 접어 만든 집."""
+    paper, line, blue, red = '#f4f8fb', '#a9c8e2', '#2f66a8', '#cf4632'
+    f = Field(0.010)
+    f.add(slab(poly2([(-1.62, 0), (1.62, 0), (1.42, 2.05), (-1.42, 2.05)]), (0, 0, 0), 1.30, 0.03), paper, 0)
+    f.add(slab(poly2([(-1.95, 1.72), (0, 3.62), (1.95, 1.72), (1.62, 1.62), (0, 1.9), (-1.62, 1.62)]), (0, 0, 0), 1.52, 0.03), paper, 0.0, 0.02)
+    f.add(slab(poly2([(-1.18, 2.42), (0, 3.62), (1.18, 2.42)]), (0, 0, 0), 1.60, 0.02), '#e3edf5', 0.0, 0.02)
+    for i in range(-10, 11):
+        f.paint(lambda p, i=i: np.abs(p[:, 0] - i * 0.30) - 0.016, line, 0.010, 0.9)
+        f.paint(lambda p, i=i: np.abs(p[:, 2] - i * 0.30) - 0.016, line, 0.010, 0.9)
+    for i in range(1, 13):
+        f.paint(lambda p, i=i: np.abs(p[:, 1] - i * 0.30) - 0.016, line, 0.010, 0.9)
+    f.paint(lambda p: np.maximum(np.abs(p[:, 0]) * 1.02 + p[:, 1] - 3.60, 2.55 - p[:, 1]) - 0.0, blue, 0.02, 0.0)
+    door(f, 0, -1.30, 0.42, 1.28, blue, '#ffffff')
+    hexpencil(f, (0.95, 2.4, 0.35), (0.95, 4.25, 0.35), 0.17, '#efb731', '#f7d06a')
+    f.add(slab(star2(0.30, 0.13, 5), (0, 2.72, -1.62), 0.05, 0.02), red, 0.0, 0.01)
+    f.cut(below(-0.14), 0.0)
+    g = glass(box((0.95, 1.15, -1.30), (0.22, 0.22, 0.05), 0.02), box((-0.95, 1.15, -1.30), (0.22, 0.22, 0.05), 0.02), color='#ffe6a6')
+    return house(f, ext=2.6, h=4.4, extra=dict(glass=(g, 'glow')))
+
+
+def pinwheel():
+    f = Field(0.004)
+    f.add(chain([(0, 0, 0), (0.02, 0.9, 0), (0, 1.75, 0)], [0.045, 0.040, 0.036]), '#c08a5c', 0)
+    f.add(ell((0, 0.02, 0), (0.18, 0.09, 0.18)), '#cfe0ec', 0.03, 0.01)
+    cols = ('#cf4632', '#e9ad35', '#2f66a8', '#6db3b8')
+    for i in range(4):
+        a = i * np.pi / 2 + 0.35
+        c, d = np.cos(a), np.sin(a)
+        e = lambda u, v: (c * u - d * v, 1.75 + d * u + c * v)
+        blade = poly2([e(0.02, 0.02), e(0.62, 0.02), e(0.60, 0.40), e(0.30, 0.30)])
+        f.add(slab(blade, (0, 0, -0.10 - 0.02 * (i % 2)), 0.030, 0.02, grow=0.012), cols[i], 0.0, 0.006)
+    f.add(sphere((0, 1.75, -0.16), 0.075), '#ffffff', 0.01, 0.008)
+    f.add(cap((0, 1.75, 0.02), (0, 1.75, -0.14), 0.03), BRASS, 0.0, 0.008)
+    return small(f, ext=0.85, cell=0.026, h=2.4)
+
+
+def pencilstub():
+    f = Field(0.006)
+    hexpencil(f, (0.05, 0.02, 0), (-0.04, 1.75, 0), 0.19, '#3f7fc6', '#8fb8e0')
+    hexpencil(f, (0.42, 0.02, 0.18), (0.55, 1.05, 0.22), 0.16, '#cf4632', '#e88f79')
+    f.cut(below(-0.14), 0.0)
+    return small(f, ext=0.75, cell=0.028, h=1.8)
+
+
+def paperboat():
+    f = Field(0.004)
+    paper, line = '#fbfdff', '#a9c8e2'
+    hull = slab(poly2([(-0.62, 0.42), (-0.34, 0.0), (0.34, 0.0), (0.62, 0.42), (0.20, 0.30), (0, 0.40), (-0.20, 0.30)]), (0, 0, 0), 0.20, 0.02)
+    f.add(hull, paper, 0)
+    f.add(slab(poly2([(-0.27, 0.22), (0, 0.80), (0.27, 0.22)]), (0, 0, 0), 0.05, 0.02), paper, 0.02, 0.01)
+    f.cut(box((0, 0.42, 0), (0.42, 0.10, 0.10), 0.03), 0.02, '#dce9f2')
+    f.add(slab(poly2([(-0.27, 0.22), (0, 0.80), (0.27, 0.22)]), (0, 0, 0), 0.05, 0.02), paper, 0.0, 0.01)
+    for i in range(-4, 5):
+        f.paint(lambda p, i=i: np.abs(p[:, 0] - i * 0.14) - 0.007, line, 0.006, 0.9)
+        f.paint(lambda p, i=i: np.abs(p[:, 1] - (i + 4) * 0.14) - 0.007, line, 0.006, 0.9)
+    return small(f, ext=0.75, cell=0.024, h=0.9)
+
+
 # ── 함께 쓰는 것 ──
 
 def ship():
@@ -1125,4 +1644,8 @@ MODELS = dict(
     theatre=theatre, lanternhouse=lanternhouse, papertree=papertree, twopole=twopole,
     lighthouse=lighthouse, keephouse=keephouse, buoy=buoy, searock=searock, glowgrass=glowgrass,
     library=library, bookhouse=bookhouse, bookstack=bookstack, inkpot=inkpot, pagetree=pagetree,
+    carousel=carousel, spinhouse=spinhouse, swirltree=swirltree, toppile=toppile, boltlamp=boltlamp,
+    ringgate=ringgate, saturnhouse=saturnhouse, icechunk=icechunk, hoopstand=hoopstand, moonsheep=moonsheep,
+    napbed=napbed, sidehouse=sidehouse, pillowpile=pillowpile, cottonplant=cottonplant, nightlamp=nightlamp,
+    pencilkite=pencilkite, paperhouse=paperhouse, pinwheel=pinwheel, pencilstub=pencilstub, paperboat=paperboat,
     ship=ship, pad=pad, timebox=timebox, giftbox=giftbox)

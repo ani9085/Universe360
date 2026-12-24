@@ -1,12 +1,14 @@
 extends RefCounted
-## 세계 열네 곳의 색과 꾸밈(그림 설정). 실제 특징에서 착안했지만 그림은 상상이다.
+## 세계 열여덟 곳의 색과 꾸밈(그림 설정). 실제 특징에서 착안했지만 그림은 상상이다.
 ## 하늘에 뜨는 천체의 크기는 catalog 의 반지름·거리로 셈한 각크기에 grow 를 곱한다(화면의 '이곳은' 쪽지에 배율을 적는다).
 ##
 ## ground: [무늬 번호, 색 a, b, c, d]  0 풀밭 1 구덩이 2 모래언덕 3 갈라진 판 4 유황 5 얼음 줄무늬 6 하트 7 낮밤 띠 8 물결 풀밭 9 무대 마루 10 검은 돌 11 책장
+##         12 목성 구름띠 13 토성 고리 홈 14 조각 이불 15 푸른 모눈종이
 ## trail:  [모양 번호, 색]  0 흙길 1 발자국 2 징검돌 3 오선 4 점선 5 썰매 자국 6 널빤지
 ## sun:    way = [방위, 높이] (착륙장에서 본 도), size = 화면 크기 배율, 색, 세기
 ## air:    0 이면 공기 없는 검은 하늘. day/dusk/night 는 [꼭대기, 지평선] 색
 ## scatter: [모형, 개수, 가장 작은 배율, 가장 큰 배율]
+## host:    고리에 선 마을에서 본 주인 행성 {id, azimuth, at_km}. 크기를 키우지 않고 실제 각크기로 그린다.
 ## cover:   발치의 작은 것 [모양, 개수, 작은 배율, 큰 배율, 아래 색, 위 색]
 
 const LOOKS := {
@@ -73,6 +75,61 @@ const LOOKS := {
 		"motes": {"color": "#ffdca8", "size": 0.22, "count": 40, "rise": 0.1, "drift": 0.6, "kind": "glint"},
 		"sky": [], "lamps": true,
 		"tune": {"root": 52, "scale": [0, 1, 4, 5, 7], "tempo": 72, "voice": "pluck"},
+	},
+	"sol.jupiter": {
+		"inks": ["#a8452a", "#2f6a80"], "board": "#fbf0dd",
+		"ground": [12, "#dcae7a", "#f6e7c9", "#a95c39", "#fffaf0"], "trail": [2, "#4f98a0"],
+		"sun": {"way": [118, 42], "grow": 26.0, "color": "#fff1d8", "energy": 1.05},
+		"air": 1.05, "day": ["#3f93ad", "#cfe9e2"], "dusk": "#ef9a5e", "night": ["#121c30", "#46455a"],
+		"ambient": ["#ecd8bb", 0.62], "ambient_night": ["#8f8aa6", 0.5],
+		"landmark": "carousel", "house": "spinhouse",
+		"cover": [["puff", 640, 0.8, 2.1, "#e9cfa4", "#fffaf0"], ["curl", 200, 1.0, 1.9, "#c08152", "#f7e4c4"]],
+		"scatter": [["swirltree", 66, 2.2, 4.2], ["toppile", 18, 2.2, 3.0], ["boltlamp", 20, 2.6, 3.2]],
+		"motes": {"color": "#fff2d8", "size": 0.42, "count": 110, "rise": 0.2, "drift": 6.5, "kind": "dust"},
+		"clouds": ["#fbe7c8", 22],
+		"sky": [["sol.jupiter.io", [-47, 25], 8.0], ["sol.jupiter.europa", [-31, 31], 8.0], ["sol.jupiter.ganymede", [-14, 36], 8.0],
+				["sol.jupiter.callisto", [5, 41], 8.0]],
+		"tune": {"root": 62, "scale": [0, 2, 4, 7, 9], "tempo": 112, "voice": "musicbox"},
+	},
+	"sol.saturn": {
+		"inks": ["#8a5f1e", "#356a83"], "board": "#f7f1e2",
+		"ground": [13, "#c9d8e1", "#eef3f4", "#8fa7b8", "#ffffff"], "trail": [5, "#7f9db1"],
+		"sun": {"way": [122, 34], "grow": 40.0, "color": "#fff6e4", "energy": 1.15},
+		"air": 0.0, "night": ["#04070f", "#0a0f1b"], "ambient": ["#c6cdd6", 0.55], "ambient_night": ["#8a96b0", 0.5],
+		"landmark": "ringgate", "house": "saturnhouse", "host": {"id": "sol.saturn", "azimuth": -34, "at_km": 105000},
+		"cover": [["shard", 330, 0.6, 1.5, "#a9c6d6", "#ffffff"], ["pebble", 420, 0.5, 1.4, "#b99f73", "#f6ead0"]],
+		"scatter": [["icechunk", 104, 1.8, 5.2], ["hoopstand", 16, 2.4, 2.9], ["moonsheep", 24, 1.8, 2.5]],
+		"motes": {"color": "#f4f7ff", "size": 0.24, "count": 70, "rise": 0.05, "drift": 0.5, "kind": "glint"},
+		"sky": [["sol.saturn.enceladus", [30, 34], 14.0], ["sol.saturn.titan", [58, 40], 7.0]],
+		"tune": {"root": 58, "scale": [0, 2, 4, 7, 11], "tempo": 86, "voice": "glass"},
+	},
+	"sol.uranus": {
+		"inks": ["#2f7480", "#c0573a"], "board": "#f3f4ea",
+		"ground": [14, "#a9d9d2", "#4f979f", "#f5ecd8", "#e8967e"], "trail": [7, "#eab64d"],
+		"sun": {"way": [112, 48], "grow": 60.0, "color": "#fff5e2", "energy": 0.95},
+		"air": 1.1, "day": ["#62b1ba", "#dcf3ea"], "dusk": "#f0b795", "night": ["#0f2632", "#2f5a65"],
+		"ambient": ["#cbe6e0", 0.64], "ambient_night": ["#82a7b6", 0.54],
+		"landmark": "napbed", "house": "sidehouse",
+		"cover": [["puff", 420, 0.7, 1.6, "#d7ece7", "#ffffff"]],
+		"scatter": [["pillowpile", 40, 2.0, 3.2], ["cottonplant", 92, 2.2, 4.0], ["nightlamp", 22, 2.6, 3.2]],
+		"motes": {"color": "#ffffff", "size": 0.5, "count": 60, "rise": 0.3, "drift": 0.5, "kind": "petal"},
+		"clouds": ["#f1fbf7", 13],
+		"sky": [["sol.uranus.miranda", [-50, 26], 10.0], ["sol.uranus.ariel", [-37, 33], 10.0], ["sol.uranus.umbriel", [-23, 38], 10.0],
+				["sol.uranus.titania", [-8, 41], 10.0], ["sol.uranus.oberon", [8, 42], 10.0]],
+		"tune": {"root": 55, "scale": [0, 2, 4, 7, 9], "tempo": 52, "voice": "musicbox"},
+	},
+	"sol.neptune": {
+		"inks": ["#2a5ea8", "#c8452f"], "board": "#eef3fa",
+		"ground": [15, "#4678b8", "#3764a3", "#e6f1fc", "#ffffff"], "trail": [4, "#ffffff"],
+		"sun": {"way": [120, 40], "grow": 90.0, "color": "#f4f8ff", "energy": 1.1},
+		"air": 1.15, "day": ["#285fb4", "#b3d5f4"], "dusk": "#e7b7a2", "night": ["#0a1738", "#254a86"],
+		"ambient": ["#b3cff0", 0.62], "ambient_night": ["#7196cf", 0.54],
+		"landmark": "pencilkite", "house": "paperhouse",
+		"cover": [["grass", 460, 1.0, 2.0, "#2a579a", "#a9cef5"], ["scrap", 200, 0.8, 1.5, "#dce9f5", "#ffffff"]],
+		"scatter": [["pinwheel", 50, 2.4, 3.6], ["pencilstub", 56, 2.2, 4.2], ["paperboat", 28, 2.0, 3.0]],
+		"motes": {"color": "#e9f4ff", "size": 0.36, "count": 150, "rise": 0.0, "drift": 17.0, "kind": "dust"},
+		"clouds": ["#f5faff", 24], "sky": [["sol.neptune.triton", [-26, 35], 8.0]],
+		"tune": {"root": 64, "scale": [0, 2, 5, 7, 9], "tempo": 100, "voice": "flute"},
 	},
 	"sol.jupiter.io": {
 		"inks": ["#a34a10", "#5b6a16"], "board": "#fbf3d3",

@@ -91,7 +91,20 @@ func game(id: String) -> String:
 	return str(_worlds.get(id, {}).get("game", ""))
 
 
-## 기지를 지을 수 있는 곳인지. 우체국·극장·도서관은 함께 쓰는 곳이라 짓지 않는다.
+## 고리 위처럼 행성을 따라 함께 도는 곳이라 몸무게를 느끼지 못하는 까닭. 그렇지 않은 곳은 빈 문자열.
+func afloat(id: String) -> String:
+	return str(_worlds.get(id, {}).get("afloat", ""))
+
+
+## 걸을 때 느끼는 무게(지구 = 1). gravity 는 카탈로그의 표면 중력(없으면 null).
+## 함께 도는 곳도 걸어 다닐 수는 있게 아주 조금만 준다(게임 설정).
+func weight(id: String, gravity: Variant) -> float:
+	if not afloat(id).is_empty():
+		return 0.12
+	return float(gravity) / 9.80665 if gravity != null else 1.0
+
+
+## 기지를 지을 수 있는 곳인지. 우체국·극장·도서관은 함께 쓰는 곳이라, 목성·천왕성·해왕성은 구름 위라서 짓지 않는다.
 func allows_base(id: String) -> bool:
 	return bool(_worlds.get(id, {}).get("base", false))
 

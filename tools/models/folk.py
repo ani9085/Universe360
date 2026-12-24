@@ -1,4 +1,4 @@
-"""행성마다 다른 이웃 열네 종족. 실루엣만 봐도 어느 별 사람인지 알 수 있게 빚는다."""
+"""행성마다 다른 이웃 열여덟 종족. 실루엣만 봐도 어느 별 사람인지 알 수 있게 빚는다."""
 import numpy as np
 
 from sdf import *
@@ -428,6 +428,145 @@ def bookworm():
                         spots=dict(top=[0, 1.74, -0.02, 1.0], neck=[0, 0.98, -0.30, 1.0, 'body']), height=1.95))
 
 
+# ── 목성: 빙글이(팽이 몸에 회오리 머리) ──
+
+def spinner():
+    cream, tan, rust, white = '#f4e3c3', '#dba169', '#b8623f', '#fdf6e6'
+    top = Field(0.004)                                                                            # 도는 팽이 치마
+    top.add(rev([(0.055, 0.0), (0.16, 0.10), (0.44, 0.40), (0.64, 0.66), (0.66, 0.76), (0.54, 0.86)], (0, 0.05, 0), 0.035), tan, 0)
+    wave = lambda p: 0.022 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 5.0 + p[:, 1] * 9.0)
+    for y, h, c in ((0.80, 0.045, white), (0.63, 0.035, rust), (0.50, 0.050, white), (0.35, 0.040, rust), (0.21, 0.030, white)):
+        top.paint(lambda p, y=y, h=h: np.abs(p[:, 1] - y + wave(p)) - h, c, 0.014)
+    top.paint(rot(ell((0, 0.56, -0.58), (0.155, 0.085, 0.20)), (0, 0, 5), (0, 0.56, -0.58)), white, 0.014)   # 대적점
+    top.paint(rot(ell((0, 0.56, -0.58), (0.118, 0.056, 0.20)), (0, 0, 5), (0, 0.56, -0.58)), '#cf4632', 0.012)
+    top.paint(ell((0.30, 0.42, 0.42), (0.07, 0.04, 0.12)), white, 0.012)
+    top.add(sphere((0, 0.055, 0), 0.055), BRASS, 0.01, 0.004)
+    b = Field(0.006)
+    b.add(ell((0, 1.17, 0), (0.485, 0.44, 0.45)), cream, 0)
+    b.paint(lambda p: np.abs(p[:, 1] - 1.40 + 0.014 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 4)) - 0.045, tan, 0.02, 0.8)
+    b.paint(lambda p: np.abs(p[:, 1] - 0.88) - 0.05, tan, 0.02, 0.8)
+    b.paint(ell((0.29, 1.07, -0.36), (0.085, 0.055, 0.14)), '#e8825f', 0.05, 0.75, mir=True)
+    pts, rad = [], []                                                                             # 회오리 머리: 말아 올린 크림
+    for i in range(26):
+        t = i / 25
+        a = t * 2.55 * 2 * np.pi - 1.2
+        R = 0.335 * (1 - t) ** 0.85 + 0.012
+        pts.append((np.cos(a) * R + 0.02 * t, 1.50 + t * 0.50, np.sin(a) * R))
+        rad.append((0.128 * (1 - t) ** 0.7 + 0.030) * min(1.0, 0.45 + t * 5.5))
+    b.add(chain(pts, rad), white, 0.03, 0.014)
+    b.add(chain([(0.02, 2.00, 0.0), (0.06, 2.08, -0.01), (0.12, 2.09, -0.02)], [0.036, 0.028, 0.018]), white, 0.02, 0.01)
+    b.paint(lambda p: np.maximum(np.abs(np.sin(np.arctan2(p[:, 2], p[:, 0]) * 0.5 - p[:, 1] * 16.0)) * 0.12 - 0.022, 1.52 - p[:, 1]), tan, 0.02, 0.55)
+    a = Field(0.005).add(chain([(0.46, 1.02, 0.0), (0.60, 0.95, -0.05), (0.70, 0.98, -0.08)], [0.07, 0.065, 0.06]), cream, 0)
+    a.add(sphere((0.745, 1.005, -0.09), 0.098), white, 0.03, 0.01)
+    return dict(parts=dict(body=part(b, pivot=(0, 0.90, 0), cell=0.028), skirt=part(top, pivot=(0, 0.05, 0), cell=0.028), arm=part(a, pivot=(0.44, 1.03, 0), cell=0.026)),
+                rig=rig(eyes=[[0.165, 1.205, -0.402, 0.062, 'eye']], mouth=[0, 1.060, -0.432, 0.105, 'open', 6], walk='bob', spin=dict(skirt=1.0),
+                        spots=dict(top=[0.0, 1.62, -0.24, 0.92, 'body'], neck=[0, 0.90, -0.46, 1.0, 'body']), height=2.05))
+
+
+# ── 토성: 빙고리(허리에 얼음 고리를 돌리는 둥글이) ──
+
+def hula():
+    gold, light, deep = '#ecd3a0', '#fbeecb', '#c99f5e'
+    b = Field(0.006)
+    b.add(ell((0, 0.94, 0.0), (0.56, 0.62, 0.53)), gold, 0)
+    for y, h, c, k in ((1.33, 0.05, deep, 0.55), (0.60, 0.05, deep, 0.6), (0.46, 0.035, light, 0.9), (1.45, 0.03, light, 0.9)):
+        b.paint(lambda p, y=y, h=h: np.abs(p[:, 1] - y) - h, c, 0.03, k)
+    b.paint(ell((0, 1.02, -0.45), (0.37, 0.28, 0.2)), light, 0.09, 0.85)
+    b.add(ell((0.43, 1.46, 0.0), (0.165, 0.175, 0.095)), gold, 0.04, mir=True)                      # 갈릴레이가 본 '귀'
+    b.paint(ell((0.435, 1.465, -0.09), (0.098, 0.108, 0.06)), '#e79f7c', 0.02, 0.85, mir=True)
+    hexa = [(np.cos(a) * 0.235, np.sin(a) * 0.235) for a in np.arange(6) * np.pi / 3]
+    b.add(slab(poly2(hexa), (0, 1.545, 0.02), 0.045, 0.03, axis='y'), deep, 0.02, 0.008)            # 북극의 육각 구름
+    b.add(slab(poly2([(x * 0.60, y * 0.60) for x, y in hexa]), (0, 1.60, 0.02), 0.035, 0.025, axis='y'), light, 0.01, 0.006)
+    b.paint(ell((0.30, 0.955, -0.41), (0.09, 0.058, 0.14)), '#ea9068', 0.05, 0.75, mir=True)
+    r = Field(0.003)                                                                               # 도는 얼음 고리
+    for R0, R1, c in ((0.70, 0.83, '#f1e6cf'), (0.835, 0.955, '#d9c096'), (0.985, 1.09, '#efe1c4')):
+        m, w = (R0 + R1) / 2, (R1 - R0) / 2
+        r.add(lambda p, m=m, w=w: np.maximum(np.abs(np.sqrt(p[:, 0] ** 2 + p[:, 2] ** 2) - m) - w, np.abs(p[:, 1]) - 0.026) - 0.012, c, 0.0, 0.003)
+    for i in range(11):                                                                             # 고리에 박힌 얼음덩이
+        t = i / 11 * 2 * np.pi + 0.2 * (i % 3)
+        q = 0.78 + 0.13 * (i % 3)
+        r.add(rot(box((np.cos(t) * q, 0.025, np.sin(t) * q), (0.05 + 0.014 * (i % 2), 0.042, 0.046), 0.018), (12 * i, 31 * i, 0), (np.cos(t) * q, 0.025, np.sin(t) * q)), '#f7fbfd', 0.0, 0.003)
+    a = Field(0.005).add(cone((0.50, 1.04, 0.0), (0.74, 1.20, -0.06), 0.095, 0.105), gold, 0)       # 고리에 걸리지 않게 팔을 든다
+    a.paint(sphere((0.78, 1.23, -0.07), 0.10), light, 0.04)
+    l = legs(Field(0.005), 0.20, 0.135, gold, 0.30)
+    l.add(ell((0.205, 0.06, -0.06), (0.13, 0.07, 0.16)), deep, 0.04)
+    l.cut(below(0.0), 0.012)
+    return dict(parts=dict(body=part(b, pivot=(0, 0.42, 0), cell=0.030), ring=part(r, cell=0.027, ext=1.25, pivot=(0, 0, 0)), arm=part(a, pivot=(0.48, 1.03, 0), cell=0.026),
+                           leg=part(l, pivot=(0.20, 0.32, 0), cell=0.027)),
+                rig=rig(eyes=[[0.165, 1.085, -0.487, 0.062, 'eye']], mouth=[0, 0.945, -0.522, 0.115, 'smile', 4], hula=dict(part='ring', at=0.70, tilt=11.0, shift=0.07),
+                        spots=dict(top=[0, 1.66, 0.02, 0.9, 'body'], neck=[0, 0.86, -0.53, 0.9, 'body'], band=[0, 1.255, 0.0, 1.78, 'body']), height=1.85))
+
+
+# ── 천왕성: 뒹굴이(바퀴 달린 이불에 모로 누운 잠꾸러기) ──
+
+def sleepy():
+    mint, light, teal, cream, coral = '#a6dcd6', '#d9f3ee', '#4f9ba3', '#f8f1e1', '#e88f79'
+    b = Field(0.007)
+    b.add(box((0.02, 0.275, 0.03), (1.04, 0.115, 0.52), 0.10), cream, 0)                            # 요
+    b.paint(lambda p: np.abs(p[:, 1] - 0.275) - 0.030, teal, 0.012, 0.9)
+    for x in (-0.74, 0.78):
+        for z in (-0.30, 0.36):
+            b.add(sphere((x, 0.092, z), 0.096), '#7a5138', 0.012, 0.005)
+    b.add(rot(ell((-0.70, 0.49, 0.03), (0.40, 0.155, 0.42)), (0, 0, 6), (-0.70, 0.49, 0.03)), '#fdfaf2', 0.03, 0.01)      # 베개
+    b.paint(rot(lambda p: np.abs(np.abs(p[:, 0] + 0.70) - 0.30) - 0.022, (0, 0, 6), (-0.70, 0.49, 0.03)), teal, 0.010, 0.0)
+    b.add(ell((0.28, 0.62, 0.05), (0.66, 0.33, 0.36)), mint, 0.03, 0.012)                           # 누운 몸
+    quilt = inter(ell((0.38, 0.60, 0.04), (0.74, 0.385, 0.46)), side('x', 0.02, -1), k=0.05)          # 조각 이불
+    b.add(quilt, light, 0.02, 0.008)
+    colors = ('#f8f1e1', '#4f9ba3', '#a6dcd6', '#f0c46a', '#e88f79', '#d9f3ee', '#6db3b8')
+    for i in range(6):
+        for k in range(7):
+            u0, v0 = 0.10 + i * 0.185, -0.62 + k * 0.185
+            cell = lambda p, u0=u0, v0=v0: np.maximum(np.abs(p[:, 0] - u0) - 0.086, np.abs((p[:, 2] - 0.04) * 0.9 + np.where(p[:, 2] > 0.04, 1, -1) * np.maximum(0.86 - p[:, 1], 0) * 0.72 - v0) - 0.086)
+            b.paint(lambda p, cell=cell: np.maximum(cell(p), quilt(p) - 0.012), colors[(i * 3 + k * 2) % 7], 0.010)
+    b.add(inter(shell(ell((0.38, 0.60, 0.04), (0.755, 0.40, 0.475)), 0.02), lambda p: np.abs(p[:, 0] - 0.055) - 0.045, k=0.02), cream, 0.012, 0.004)   # 이불깃
+    h = Field(0.007)
+    h.add(ell((-0.58, 0.80, -0.02), (0.37, 0.415, 0.385)), mint, 0)
+    h.paint(ell((-0.56, 0.80, -0.36), (0.25, 0.32, 0.2)), light, 0.09, 0.8)
+    h.paint(ell((-0.475, 0.525, -0.32), (0.055, 0.085, 0.14)), coral, 0.05, 0.75)
+    h.paint(ell((-0.475, 1.075, -0.32), (0.055, 0.085, 0.14)), coral, 0.05, 0.75)
+    h.add(minus(ell((-0.72, 0.80, 0.0), (0.335, 0.425, 0.40)), side('x', -0.755, -1), 0.02), teal, 0.012, 0.005)      # 잠꾸러기 모자
+    h.add(lambda p: (np.sqrt((np.sqrt(((p[:, 1] - 0.80) / 1.02) ** 2 + (p[:, 2]) ** 2) - 0.385) ** 2 + (p[:, 0] + 0.755) ** 2) - 0.062) * 0.95, cream, 0.012, 0.005)
+    h.add(chain([(-0.93, 0.86, 0.0), (-1.10, 0.90, 0.0), (-1.20, 0.76, -0.02), (-1.19, 0.58, -0.05)], [0.235, 0.135, 0.085, 0.055]), teal, 0.07, 0.01)
+    h.add(sphere((-1.185, 0.47, -0.06), 0.095), cream, 0.012, 0.005)
+    arm_ = Field(0.005).add(chain([(-0.18, 0.80, -0.30), (0.02, 0.76, -0.42), (0.20, 0.74, -0.455)], [0.095, 0.095, 0.10]), mint, 0)
+    return dict(parts=dict(body=part(b, pivot=(0, 0.16, 0), cell=0.028, ext=1.45, center=(0, 0.5, 0)), head=part(h, pivot=(-0.58, 0.80, 0.0), cell=0.027, ext=1.0, center=(-0.72, 0.78, 0)),
+                           arm=part(arm_, pivot=(-0.18, 0.80, -0.30), cell=0.025, ext=0.7, center=(0, 0.78, -0.4))),
+                rig=rig(eyes=[[0.145, 0.845, -0.388, 0.058, 'eye']], mouth=[0, 0.705, -0.402, 0.09, 'smile', 4], face_turn=90.0, one_arm=True, walk='float',
+                        spots=dict(top=[-0.62, 1.16, -0.16, 0.85], neck=[-0.10, 0.92, -0.36, 0.9, 'body'],
+                                   beanie=[0.98, 0.42, -0.30, 0.72, 'body'], books=[0.90, 0.44, -0.36, 0.9, 'body'], star=[-0.62, 1.20, -0.20, 0.9]), height=1.35))
+
+
+# ── 해왕성: 팔랑이(가오리연) ──
+
+def kitefolk():
+    paper, blue, deep, sun, red = '#f8f4e8', '#3f7fc6', '#24508f', '#f0b93b', '#d9503c'
+    b = Field(0.003)
+    body = poly2([(0.0, 2.02), (0.30, 1.66), (0.62, 1.40), (0.62, 1.16), (0.26, 0.86), (0.0, 0.58), (-0.26, 0.86), (-0.62, 1.16), (-0.62, 1.40), (-0.30, 1.66)])
+    b.add(slab(body, (0, 0, 0), 0.085, 0.075, grow=0.03), paper, 0)
+    b.paint(slab(lambda x, y: 1.70 - y + np.abs(x) * 0.12, (0, 0, 0), 0.6), blue, 0.010)
+    b.paint(slab(circle2(0.105), (0, 1.80, 0), 0.6), sun, 0.010)
+    b.paint(slab(lambda x, y: np.maximum(np.abs(np.abs(x) - 0.52) - 0.026, -10), (0, 0, 0), 0.6), red, 0.008)
+    b.paint(slab(lambda x, y: y - 0.90, (0, 0, 0), 0.6), blue, 0.010)
+    b.paint(ell((0.245, 1.215, -0.10), (0.075, 0.048, 0.1)), '#ee8f79', 0.035, 0.8, mir=True)
+    b.add(cap((0, 0.62, 0.075), (0, 2.00, 0.075), 0.030), '#b98a55', 0.008, 0.004)                   # 뒤의 살대
+    b.add(cap((-0.64, 1.30, 0.075), (0.64, 1.30, 0.075), 0.026), '#b98a55', 0.008, 0.004)
+    b.add(sphere((0, 2.06, 0), 0.055), sun, 0.01, 0.004)
+    w = Field(0.003)                                                                                 # 펄럭이는 날개 끝
+    w.add(slab(poly2([(0.60, 1.47), (0.92, 1.42), (1.20, 1.25), (0.94, 1.16), (0.60, 1.08)]), (0, 0, 0), 0.055, 0.045, grow=0.02), blue, 0)
+    w.paint(slab(poly2([(0.86, 1.6), (1.4, 1.6), (1.4, 1.0), (0.86, 1.0)]), (0, 0, 0), 0.6), deep, 0.010)
+    w.add(chain([(1.17, 1.24, 0), (1.25, 1.10, 0.01), (1.21, 0.95, 0.03), (1.29, 0.82, 0.05)], [0.036, 0.030, 0.028, 0.022]), red, 0.02, 0.006)
+    t = Field(0.003)                                                                                 # 긴 꼬리: 이어 붙인 종이 띠
+    pts = [(0.0, 0.62, 0.0), (0.05, 0.46, 0.10), (-0.05, 0.32, 0.24), (0.06, 0.22, 0.42), (-0.05, 0.16, 0.62), (0.05, 0.14, 0.82), (-0.03, 0.17, 1.02)]
+    for i in range(6):
+        t.add(chain(pts[i:i + 2], [0.068 - i * 0.006, 0.062 - i * 0.006]), (sun, paper, red, paper, blue, paper)[i], 0.012, 0.004)
+    t.add(rot(ell((0.09, 0.17, 1.10), (0.12, 0.05, 0.07)), (0, 30, 10), (-0.03, 0.17, 1.06)), red, 0.02, 0.006)
+    t.add(rot(ell((-0.14, 0.18, 1.10), (0.12, 0.05, 0.07)), (0, -30, -10), (-0.03, 0.17, 1.06)), red, 0.02, 0.006)
+    return dict(parts=dict(body=part(b, pivot=(0, 0.60, 0), cell=0.026), arm=part(w, pivot=(0.60, 1.29, 0), cell=0.024, ext=0.6, center=(0.92, 1.15, 0)),
+                           tail=part(t, pivot=(0, 0.62, 0), cell=0.022, ext=0.9, center=(0, 0.35, 0.55))),
+                rig=rig(eyes=[[0.150, 1.355, -0.108, 0.064, 'eye']], mouth=[0, 1.195, -0.112, 0.115, 'open', 0], wings=True, walk='float', tail='sway', hover=0.28, sway=0.10,
+                        spots=dict(top=[0, 2.02, -0.02, 0.85, 'body'], neck=[0, 0.98, -0.12, 0.95, 'body'], band=[0, 1.60, 0.0, 1.35, 'body'], goggles=[0, 1.60, -0.11, 0.95, 'body']), height=2.1))
+
+
 # ── 이웃마다 다른 작은 물건 ──
 
 def trinkets():
@@ -519,4 +658,5 @@ def trinkets():
 
 
 MODELS = dict(chief=chief, rabbit=rabbit, dokkaebi=dokkaebi, upside=upside, wanderer=wanderer, swan=swan, beluga=beluga, bean=bean, yeti=yeti,
-              potted=potted, bell=bell, shadowfolk=shadowfolk, keeper=keeper, bookworm=bookworm, trinkets=trinkets)
+              potted=potted, bell=bell, shadowfolk=shadowfolk, keeper=keeper, bookworm=bookworm,
+              spinner=spinner, hula=hula, sleepy=sleepy, kitefolk=kitefolk, trinkets=trinkets)

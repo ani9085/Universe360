@@ -1,5 +1,5 @@
 extends "res://scenes/ui/sheet.gd"
-## 우표첩. 여섯 장에 아홉 칸씩, 우주의 이론 쉰네 가지. 아직 오지 않은 칸은 어떻게 하면 오는지 알려 준다.
+## 우표첩. 일곱 장에 아홉 칸씩, 우주의 이론 예순세 가지. 아직 오지 않은 칸은 어떻게 하면 오는지 알려 준다.
 
 const Stamp := preload("res://scenes/ui/stamp.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -126,6 +126,8 @@ func _show_detail(id: String) -> void:
 
 ## 편지가 오는 조건을 문장으로.
 func _how(trigger: String) -> String:
+	if trigger == "gaze":
+		return "이웃과 나란히 앉아 처음으로 별을 보면 와요."
 	var place := trigger.get_slice(":", 1)
 	var name: String = _main.session.catalog.short_name(place)
 	match trigger.get_slice(":", 0):

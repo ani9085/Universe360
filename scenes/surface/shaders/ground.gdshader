@@ -13,9 +13,22 @@ uniform vec3 trail_color : source_color = vec3(0.6);
 uniform vec4 trails[6];            // xy 방향, z 길이(m), w 너비(m)
 uniform float radius = 160.0;
 uniform float level = -100.0;      // 물 높이
+uniform vec3 symbol = vec3(0.0, 1.0, 0.0); // 마을 상징물이 선 쪽
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform float wet_shine = 0.0;
 varying vec3 place;
+
+// 둥근 땅을 여섯 면으로 나눠 네모 칸을 고르게 깐다. xy = 면 위의 자리(m), z = 면 번호
+vec3 sheet(vec3 p) {
+	vec3 a = abs(p);
+	if (a.y >= a.x && a.y >= a.z) {
+		return vec3(atan(p.x / a.y) * radius, atan(p.z / a.y) * radius, p.y > 0.0 ? 0.0 : 1.0);
+	}
+	if (a.x >= a.z) {
+		return vec3(atan(p.z / a.x) * radius, atan(p.y / a.x) * radius, p.x > 0.0 ? 2.0 : 3.0);
+	}
+	return vec3(atan(p.x / a.z) * radius, atan(p.y / a.z) * radius, p.z > 0.0 ? 4.0 : 5.0);
+}
 
 void vertex() {
 	place = VERTEX;
@@ -116,6 +129,97 @@ void fragment() {
 		base = mix(color_c, base, smoothstep(0.02, 0.07, cell.x));
 		float seam = smoothstep(0.045, 0.0, cell.x) * smoothstep(0.56, 0.62, broad);
 		glow = seam * 0.55;
+	} else if (style == 12) {
+		// 목성 구름띠: 띠가 옆으로 흘러서 걸으면 가로지르게 된다
+		float curl = (fbm(p * vec3(20.0, 7.0, 7.0)) - 0.5) * 20.0 + (fbm(p * vec3(58.0, 24.0, 24.0) + 7.0) - 0.5) * 11.0;
+		float across = asin(clamp(p.x, -1.0, 1.0)) * radius + curl;
+		float row = across / 13.5;
+		float n = floor(row);
+		float t = fract(row);
+		vec3 here = mod(n, 2.0) < 0.5 ? color_b : mix(color_a, color_c, 0.25 + 0.75 * hash(vec3(n, 4.0, 1.0)));
+		vec3 next = mod(n, 2.0) > 0.5 ? color_b : mix(color_a, color_c, 0.25 + 0.75 * hash(vec3(n + 1.0, 4.0, 1.0)));
+		base = mix(here, next, smoothstep(0.80, 0.96, t));
+		base = mix(base, color_d, smoothstep(0.13, 0.02, abs(t - 0.80)) * 0.55);
+		base *= 0.93 + 0.13 * noise(p * vec3(170.0, 15.0, 15.0) + curl * 0.05);
+		// 하얀 소용돌이 여럿과 큰 붉은 반점
+		for (int i = 0; i < 9; i++) {
+			float s = float(i);
+			vec3 c = normalize(vec3(-0.36 + 0.10 * hash(vec3(s, 1.0, 1.0)), cos(s * 0.698 + 0.5), sin(s * 0.698 + 0.5)));
+			vec3 u = normalize(cross(vec3(1.0, 0.0, 0.0), c));
+			vec2 d = vec2(dot(p - c, u), dot(p - c, cross(c, u))) * radius / vec2(9.5, 6.2);
+			float r = length(d) + (dot(p, c) < 0.0 ? 9.0 : 0.0);
+			base = mix(base, mix(color_d, color_a, smoothstep(0.42, 0.56, abs(fract(r * 1.7 - atan(d.y, d.x) / 6.2832) - 0.5)) * 0.6), smoothstep(1.0, 0.86, r));
+		}
+		vec3 c = symbol;               // 회전목마가 반점 한가운데에서 함께 돈다
+		vec3 u = normalize(cross(vec3(1.0, 0.0, 0.0), c));
+		vec2 d = vec2(dot(p - c, u), dot(p - c, cross(c, u))) * radius / vec2(31.0, 18.0);
+		float r = length(d) + (dot(p, c) < 0.0 ? 9.0 : 0.0) + (fine - 0.5) * 0.10;
+		float turn = atan(d.y, d.x) / 6.2832;
+		base = mix(base, color_d, smoothstep(1.34, 1.16, r) * 0.85);
+		vec3 red = mix(vec3(0.62, 0.17, 0.10), vec3(0.76, 0.30, 0.18), smoothstep(0.25, 0.5, abs(fract(r * 3.2 - turn) - 0.5)));
+		base = mix(base, red, smoothstep(1.02, 0.93, r));
+	} else if (style == 13) {
+		// 토성 고리: 착륙장을 가운데 둔 동심원 홈과 어두운 틈
+		float s = theta * radius + (fine - 0.5) * 2.0;
+		float wide = noise(vec3(s * 0.085, 2.0, 5.0));
+		float thin = noise(vec3(s * 0.62, 8.0, 1.0));
+		base = mix(color_a, color_b, smoothstep(0.35, 0.65, wide));
+		base = mix(base, color_d, smoothstep(0.60, 0.80, thin) * 0.55);
+		base = mix(base, color_c, smoothstep(0.34, 0.16, thin) * 0.42);
+		float gap = smoothstep(70.0, 71.4, s) * smoothstep(79.0, 77.6, s) + smoothstep(176.0, 178.0, s) * smoothstep(192.0, 190.0, s);
+		base = mix(base, color_c * 0.55, gap * 0.9);
+		base = mix(base, color_d, smoothstep(0.74, 0.80, noise(p * 330.0)) * 0.7);
+		shine = 0.18;
+	} else if (style == 14) {
+		// 조각 이불: 네모 천마다 무늬가 다르고, 가장자리는 바늘땀으로 눌려 있다
+		vec3 q = sheet(p);
+		float size = radius * 1.5707963 / 18.0;
+		vec2 cell = floor(q.xy / size);
+		vec2 part = fract(q.xy / size);
+		float pick = hash(vec3(cell, q.z + 3.0));
+		float print = hash(vec3(cell.y, cell.x, q.z + 11.0));
+		vec3 cloth = pick < 0.32 ? color_a : (pick < 0.48 ? color_b : (pick < 0.78 ? color_c : (pick < 0.89 ? color_d : mix(color_a, color_b, 0.45))));
+		vec3 ink = pick < 0.32 ? mix(color_a, color_c, 0.75) : (pick < 0.48 ? mix(color_b, color_c, 0.55) : (pick < 0.78 ? mix(color_c, color_a, 0.85) : mix(color_d, color_c, 0.6)));
+		float mark = 0.0;
+		if (print < 0.24) {
+			vec2 dots = fract(part * 4.0 + vec2(0.0, 0.5 * mod(floor(part.x * 4.0), 2.0))) - 0.5;
+			mark = smoothstep(0.27, 0.20, length(dots));
+		} else if (print < 0.44) {
+			mark = smoothstep(0.20, 0.27, abs(fract(part.x * 5.0) - 0.5));
+		} else if (print < 0.58) {
+			vec2 weave = smoothstep(vec2(0.22), vec2(0.28), abs(fract(part * 3.0) - 0.5));
+			mark = (weave.x + weave.y) * 0.5;
+		}
+		base = mix(cloth, ink, mark);
+		vec2 edge = min(part, 1.0 - part) * size;
+		float seam = min(edge.x, edge.y);
+		base *= mix(0.74, 1.0, smoothstep(0.0, 1.6, seam)) * (0.97 + 0.06 * smoothstep(2.0, 6.0, seam));
+		float along = edge.x < edge.y ? part.y * size : part.x * size;
+		float stitch = smoothstep(0.17, 0.09, abs(seam - 0.85)) * smoothstep(0.14, 0.22, abs(fract(along / 1.35) - 0.5));
+		base = mix(base, vec3(1.0, 0.98, 0.93), stitch * 0.85 * smoothstep(150.0, 60.0, -VERTEX.z));
+	} else if (style == 15) {
+		// 푸른 모눈종이: 바람 자국과 궤도를 그려 본 자국이 남아 있다
+		vec3 q = sheet(p);
+		float size = radius * 1.5707963 / 60.0;
+		vec2 small = abs(fract(q.xy / size + 0.5) - 0.5) * size;
+		vec2 big = abs(fract(q.xy / (size * 5.0) + 0.5) - 0.5) * size * 5.0;
+		base = mix(color_a, color_b, smoothstep(0.40, 0.60, broad));
+		float gust = noise(vec3(p.x * 34.0 + (fbm(p * 4.0) - 0.5) * 12.0, p.y * 3.0, p.z * 3.0));
+		base = mix(base, mix(color_a, color_c, 0.45), smoothstep(0.60, 0.86, gust) * 0.55);
+		float close = smoothstep(130.0, 40.0, -VERTEX.z);
+		float lines = max(smoothstep(0.12, 0.04, min(small.x, small.y)) * 0.32 * close, smoothstep(0.26, 0.12, min(big.x, big.y)) * 0.55 * smoothstep(330.0, 120.0, -VERTEX.z));
+		for (int i = 0; i < 7; i++) {
+			float s = float(i);
+			vec3 c = normalize(vec3(hash(vec3(s, 3.0, 2.0)) - 0.5, hash(vec3(s, 6.0, 4.0)) - 0.32, hash(vec3(s, 2.0, 9.0)) - 0.5));
+			float off = acos(clamp(dot(p, c), -1.0, 1.0)) * radius;
+			vec3 u = normalize(cross(vec3(0.3, 1.0, 0.2), c));
+			float turn = atan(dot(p, cross(c, u)), dot(p, u));
+			float reach = 20.0 + 26.0 * hash(vec3(s, 8.0, 3.0));
+			lines = max(lines, smoothstep(0.42, 0.22, abs(off - reach)) * smoothstep(0.10, 0.18, abs(fract(turn * reach / 5.0) - 0.5)) * 0.9);
+			lines = max(lines, smoothstep(1.6, 1.3, off) * 0.9);
+			lines = max(lines, smoothstep(1.9, 1.6, length(vec2((turn - 1.1 - s) * reach, off - reach))) * 0.95);
+		}
+		base = mix(base, color_c, lines);
 	} else {
 		float ruled = mod(flat_place.y + sin(flat_place.x * 0.03) * 2.0, 11.0);
 		base = mix(color_a, color_b, smoothstep(0.44, 0.48, broad));
@@ -171,6 +275,12 @@ void fragment() {
 			mask = max(smoothstep(0.34, 0.2, abs(lateral - 1.3)), smoothstep(0.34, 0.2, abs(lateral + 1.3)));
 		} else if (trail_style == 6) {
 			mask = smoothstep(w, w * 0.94, abs(lateral)) * smoothstep(0.0, 0.2, mod(s, 2.2) - 0.3);
+		} else if (trail_style == 7) {
+			// 구멍 네 개짜리 단추
+			vec2 q = vec2(lateral, mod(s, 4.3) - 2.15);
+			float r = length(q) / 1.6;
+			mask = smoothstep(1.0, 0.94, r) * (1.0 - 0.34 * smoothstep(0.09, 0.03, abs(r - 0.78)));
+			mask *= smoothstep(0.17, 0.25, length(abs(q) - vec2(0.42)));
 		} else {
 			mask = smoothstep(w, w * 0.86, abs(lateral + (fine - 0.5) * 1.6));
 		}

@@ -470,9 +470,9 @@ static func _planet_traits(t: RefCounted) -> void:
 	t.ok(inside, "착륙장에서 60~460 m, 방향 0~360°")
 
 
-## 우체국·극장·도서관은 함께 쓰는 곳이라 기지를 짓지 않는다. 나머지 열한 곳은 지을 수 있다.
+## 우체국·극장·도서관은 함께 쓰는 곳이라 기지를 짓지 않는다. 구름 위에 뜬 목성·천왕성·해왕성도 마찬가지다. 나머지 열두 곳은 지을 수 있다.
 static func _shared_places(t: RefCounted) -> void:
-	t.suite("colony — 열네 세계의 터")
+	t.suite("colony — 열여덟 세계의 터")
 	var game: RefCounted = t.session()
 	var shared: Array = []
 	for body_id: String in game.worlds.world_ids():
@@ -492,7 +492,7 @@ static func _shared_places(t: RefCounted) -> void:
 		else:
 			shared.append(body_id)
 			t.code(built, "INVALID_PLACEMENT", "%s: 함께 쓰는 곳이라 짓지 않는다" % body_id)
-	t.eq(shared, ["sol.earth", "kepler16.moon", "andromeda.library"], "짓지 않는 곳 셋")
+	t.eq(shared, ["sol.earth", "sol.jupiter", "sol.uranus", "sol.neptune", "kepler16.moon", "andromeda.library"], "짓지 않는 곳 여섯")
 
 
 static func _native_homes(t: RefCounted) -> void:

@@ -48,6 +48,22 @@ const EXTRA_PROFILES := {
 		"label": "유로파 얼음판", "amplitude_cm": 150.0, "wavelength_m": 130.0, "octaves": 3,
 		"craters": 1, "crater_min_m": 14.0, "crater_max_m": 26.0, "crater_depth": 0.05, "stretch": 3.0,
 	},
+	"sol.jupiter": {
+		"label": "목성 구름 꼭대기", "amplitude_cm": 300.0, "wavelength_m": 120.0, "octaves": 2,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.8,
+	},
+	"sol.saturn": {
+		"label": "토성 고리의 얼음덩이", "amplitude_cm": 340.0, "wavelength_m": 110.0, "octaves": 4,
+		"craters": 5, "crater_min_m": 12.0, "crater_max_m": 28.0, "crater_depth": 0.09, "stretch": 1.0,
+	},
+	"sol.uranus": {
+		"label": "천왕성 구름 이불", "amplitude_cm": 260.0, "wavelength_m": 84.0, "octaves": 1,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
+	},
+	"sol.neptune": {
+		"label": "해왕성 바람 언덕", "amplitude_cm": 440.0, "wavelength_m": 100.0, "octaves": 2,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 2.6,
+	},
 	"sol.saturn.titan": {
 		"label": "타이탄 모래 언덕", "amplitude_cm": 430.0, "wavelength_m": 90.0, "octaves": 3,
 		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 3.4,

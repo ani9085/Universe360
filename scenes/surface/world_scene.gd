@@ -16,6 +16,8 @@ const GroundShader := preload("res://scenes/surface/shaders/ground.gdshader")
 const WaterShader := preload("res://scenes/surface/shaders/water.gdshader")
 const DomeShader := preload("res://scenes/common/shaders/dome.gdshader")
 const GalaxyShader := preload("res://scenes/common/shaders/galaxy.gdshader")
+const RingPlainShader := preload("res://scenes/surface/shaders/ringplain.gdshader")
+const Settings := preload("res://src/ui/settings.gd")
 
 const RADIUS := PlanetMap.RADIUS
 const RESOLUTION := 128
@@ -30,6 +32,7 @@ const LANDMARK_SCALE := 3.15
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
 const SKY_REACH := 6000.0
 const STAR_REACH := 7000.0
+const HOST_REACH := 4200.0
 const NEIGHBOURS := 5
 const CLEAR_NIGHT: Array = [Color("#070c18"), Color("#1a2236")]
 
@@ -47,6 +50,7 @@ var sky_turn := Basis.IDENTITY   ## 은하 좌표 → 이 하늘의 방향(별�
 var here_ly := Vector3.ZERO      ## 이 세계의 별이 있는 자리(광년, 은하 좌표). 태양계는 원점
 var clear_sky := 0.0             ## 1 이면 구름과 안개를 걷어 낸 하늘(별 보기)
 var bodies: Array = []           ## 하늘에 뜬 천체 [{node, way, degrees}]
+var ring_up := Vector3.ZERO      ## 고리에 선 마을에서 고리 판의 위쪽. 다른 곳은 0
 
 var _heights := PackedFloat32Array()
 var _mask := PackedByteArray()
@@ -67,7 +71,8 @@ var _cell_items: Dictionary = {}     ## 칸 번호 → 그 칸에 심은 것들
 var _props: Array = []               ## 심은 나무와 돌 {transform, flat, size, refs, foot, top, wide, shown, hidden, gone}
 var _moving: Array = []              ## 지금 움츠리거나 자라는 것들
 var _part_wait := 0.0
-var _spinners: Array = []
+var _spinners: Array = []            ## 상징물에서 도는 조각 [조각, 1초에 도는 각]
+var _swayers: Array = []             ## 바람에 흔들리는 조각(방패연)
 var _time := 0.0
 var _catalog: RefCounted
 var _ephemeris: RefCounted
@@ -232,6 +237,7 @@ func _build_ground() -> void:
 	paint.set_shader_parameter("sun_way", sun_way)
 	var trails: Array = []
 	if landmark != Vector2.INF:
+		paint.set_shader_parameter("symbol", PlanetMap.normal_at(landmark.x, landmark.y))
 		trails.append(Vector4(landmark.normalized().x, landmark.normalized().y, landmark.length() - 10.0, 2.4))
 	for home: Dictionary in homes:
 		var flat: Vector2 = home["flat"]
@@ -346,6 +352,8 @@ func _build_sky(jd: float) -> void:
 	_add_disc("sun", sun_way)
 	if look.has("sun2"):
 		_add_disc("sun2", Looks.direction(look["sun2"]["way"]))
+	if look.has("host"):
+		_add_host(look["host"])
 	for entry: Array in look.get("sky", []):
 		_add_body(str(entry[0]), Looks.direction(entry[1]), float(entry[2]), jd)
 
@@ -485,6 +493,65 @@ func _add_body(body_id: String, way: Vector3, grow: float, _jd: float) -> void:
 		paint.set_shader_parameter("haze_color", Color(str(look["day"][0])).lerp(Color(str(look["day"][1])), 0.4))
 
 
+## 고리에 선 마을에서 본 토성. 고리면이 이 꼬마 행성의 한가운데를 지나고, 크기도 실제 각크기 그대로다.
+func _add_host(host: Dictionary) -> void:
+	var body_id := str(host["id"])
+	var equator := 60268.0         # 토성 적도 반지름(km). 고리 자리를 재는 자
+	var at_km := float(host["at_km"])
+	var degrees := rad_to_deg(2.0 * asin(float(_catalog.get_body(body_id)["radius_km"]) / at_km))
+	var way := Looks.direction([host["azimuth"], 0.0])
+	sky_notes.append({"name": _catalog.short_name(body_id), "degrees": degrees, "grow": 1.0})
+	var center := way * HOST_REACH
+	var planet := HOST_REACH * equator / at_km
+	var ball := MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radius = HOST_REACH * sin(deg_to_rad(degrees * 0.5))
+	shape.height = shape.radius * 2.0
+	shape.radial_segments = 128
+	shape.rings = 64
+	ball.mesh = shape
+	var paint: ShaderMaterial = BodyStyle.planet_material(body_id)
+	paint.set_shader_parameter("sun_position", center + sun_way * HOST_REACH * 60.0)
+	paint.set_shader_parameter("ambient", 0.10)
+	ball.material_override = paint
+	ball.position = center
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ball)
+	bodies.append({"node": ball, "way": way, "degrees": degrees})
+	var plain := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * planet * 2.3 * 2.0
+	plain.mesh = plane
+	var ring := ShaderMaterial.new()
+	ring.shader = RingPlainShader
+	ring.set_shader_parameter("planet", planet)
+	ring.set_shader_parameter("sun_way", sun_way)
+	plain.material_override = ring
+	plain.position = center
+	plain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(plain)
+	ring_up = Vector3.UP
+	# 고리를 이루는 얼음덩이들
+	var random := RandomNumberGenerator.new()
+	random.seed = 41
+	var chunk: Dictionary = Clay.bundle("icechunk")
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = chunk["parts"]["main"]
+	many.instance_count = 460
+	for index: int in range(many.instance_count):
+		var turn := random.randf() * TAU
+		var away := 236.0 + 1500.0 * pow(random.randf(), 1.5)
+		var size := random.randf_range(3.0, 9.0) * (1.0 + away / 700.0) * (2.0 if random.randf() < 0.08 else 1.0)
+		var turned := Basis.from_euler(Vector3(random.randf(), random.randf(), random.randf()) * TAU).scaled(Vector3.ONE * size)
+		many.set_instance_transform(index, Transform3D(turned, Vector3(cos(turn) * away, random.randfn(0.0, 9.0), sin(turn) * away)))
+	var chunks := MultiMeshInstance3D.new()
+	chunks.multimesh = many
+	chunks.material_override = Clay.material("ice")
+	chunks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(chunks)
+
+
 func _add_galaxy(way: Vector3, grow: float) -> void:
 	# 우리 은하의 폭 87,400광년, 안드로메다까지 250만 광년 → 약 2도
 	var degrees := rad_to_deg(2.0 * atan(43700.0 / 2.5e6))
@@ -516,6 +583,11 @@ func _build_village() -> void:
 		add_child(symbol)
 		landmark_radius = 9.5
 		clear_spots.append({"flat": landmark, "radius": landmark_radius})
+		var moves: Dictionary = Clay.bundle(str(look["landmark"]))["rig"]
+		for part: String in moves.get("turn", []):
+			_spinners.append([symbol.get_node(part), float(moves["turn_speed"])])
+		for part: String in moves.get("sway", []):
+			_swayers.append(symbol.get_node(part))
 	for index: int in range(homes.size()):
 		var home: Dictionary = homes[index]
 		var house := Clay.prop(str(look["house"]))
@@ -606,7 +678,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 			add_child(node)
 			_batches.append({"node": node, "way": FACETS[facet]})
 		for item: Dictionary in items:
-			if float(item["size"]) > 2.6 and model in ["tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree"]:
+			if float(item["size"]) > 2.6 and model in ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk"]:
 				clear_spots.append({"flat": item["flat"], "radius": float(item["size"]) * 0.42})
 
 
@@ -890,6 +962,11 @@ func follow(eye: Transform3D, up: Vector3, focus: Vector3, delta: float) -> void
 	var warm := clampf(1.0 - high * 2.4, 0.0, 1.0) * minf(air, 1.0)
 	_sun.light_color = Color(str(look["sun"]["color"])).lerp(Color(str(look.get("dusk", look["sun"]["color"]))), warm * 0.55)
 	_fill.basis = _facing((-eye.basis.z * 0.8 - up * 0.6).normalized())
+	if not Settings.value("calm"):
+		for spinner: Array in _spinners:
+			(spinner[0] as Node3D).rotate_object_local(Vector3.UP, float(spinner[1]) * delta)
+		for node: Node3D in _swayers:
+			node.rotation = Vector3(sin(_time * 1.7) * 0.05, sin(_time * 0.9) * 0.10, sin(_time * 1.3) * 0.07 + sin(_time * 3.1) * 0.02)
 	if _clouds != null:
 		_clouds.rotate(Vector3(0.2, 1.0, 0.1).normalized(), delta * 0.008)
 	_motes.global_transform = Transform3D(PlanetMap.basis_for(up), focus + up * 14.0)

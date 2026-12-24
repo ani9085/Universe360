@@ -35,10 +35,14 @@ var _wave := 0.0
 var _cheer := 0.0
 var _talk := 0.0
 var _mood := "smile"
+var _whole := false                   ## 머리와 몸이 한 덩어리인 이웃
 var _look := Vector2.ZERO
 var _look_target := Vector2.ZERO
 var _seed := 0.0
 var _lamp: MeshInstance3D
+var _face: Node3D                    ## 눈과 입이 붙는 곳. 모로 누운 이웃은 얼굴도 함께 눕는다
+var _spinning: Dictionary = {}       ## 몸 아래에서 도는 조각(팽이 치마) {조각: 1초에 도는 바퀴}
+var _ring: Node3D                    ## 허리에서 빙빙 도는 고리
 
 
 ## look 의 키: tint(Color), size(float), accessory(조각 이름), helmet(bool), seed(float)
@@ -63,11 +67,17 @@ func setup(name_: String, look: Dictionary = {}) -> Node3D:
 		_body.add_child(_head)
 		_head.add_child(Clay.part(name_, "head"))
 	else:
+		_whole = true
 		_head.position = Vector3.ZERO
 		_body.add_child(_head)
+	_face = _head
+	if rig.has("face_turn"):
+		_face = Node3D.new()
+		_face.rotation_degrees.z = float(rig["face_turn"])
+		_head.add_child(_face)
 	for sign_: float in [1.0, -1.0]:
 		for limb: String in ["arm", "leg"]:
-			if not parts.has(limb):
+			if not parts.has(limb) or (sign_ < 0.0 and limb == "arm" and rig.get("one_arm", false)):
 				continue
 			var holder := Node3D.new()
 			var at := _pivot(pivots, limb)
@@ -92,6 +102,12 @@ func setup(name_: String, look: Dictionary = {}) -> Node3D:
 		(_head if on_head else _body).add_child(node)
 		if rig.get("blink", "") == extra:
 			_lamp = node
+		if rig.get("spin", {}).has(extra):
+			_spinning[node] = float(rig["spin"][extra])
+		if rig.get("hula", {}).get("part", "") == extra:
+			_ring = node
+			node.position = Vector3(0, float(rig["hula"]["at"]), 0) - hip
+			node.rotation_degrees.x = -float(rig["hula"]["tilt"])
 	if parts.has("tail"):
 		_tail = Node3D.new()
 		_tail.position = _pivot(pivots, "tail") - hip
@@ -114,6 +130,8 @@ static func _pivot(pivots: Dictionary, key: String) -> Vector3:
 
 func _add_face(hip: Vector3) -> void:
 	var origin := hip + _head.position
+	if rig.has("face_turn"):
+		origin.x = 0.0      # 누운 얼굴은 머리 한가운데를 기준으로 왼쪽·오른쪽을 잰다
 	for eye: Array in rig.get("eyes", []):
 		for sign_: float in ([1.0, -1.0] if absf(eye[0]) > 0.001 else [1.0]):
 			var holder := Node3D.new()
@@ -125,7 +143,7 @@ func _add_face(hip: Vector3) -> void:
 			if rig.get("eyes_flip", false):
 				holder.rotation.z = PI
 			holder.add_child(Clay.part("gear", eye[4]))
-			_head.add_child(holder)
+			_face.add_child(holder)
 			_eyes.append(holder)
 	if rig.get("mouth") != null:
 		_mouth = Clay.part("gear", rig["mouth"][4])
@@ -140,7 +158,7 @@ func _add_face(hip: Vector3) -> void:
 			lit.albedo_color = Color(rig["mouth"][6])
 			lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_mouth.material_override = lit
-		_head.add_child(_mouth)
+		_face.add_child(_mouth)
 		_mood = rig["mouth"][4]
 
 
@@ -279,6 +297,20 @@ func drop() -> void:
 		_held = null
 
 
+## 팽이 치마와 허리 고리. 신날수록 빨리 돈다.
+func _turn_parts(delta: float, walking: float) -> void:
+	if not lively:
+		return
+	var pace := 1.0 + 0.9 * walking + (1.6 if _cheer > 0.0 or _hop >= 0.0 else 0.0)
+	for node: Node3D in _spinning:
+		node.rotation.y -= delta * TAU * float(_spinning[node]) * pace
+	if _ring != null:
+		var hula: Dictionary = rig["hula"]
+		var way := Vector3(sin(_time * 5.2), 0, cos(_time * 5.2))
+		_ring.position = Vector3(0, float(hula["at"]), 0) - _pivot(rig.get("pivots", {}), "body") + way * float(hula["shift"])
+		_ring.basis = Basis(way.cross(Vector3.UP).normalized(), deg_to_rad(float(hula["tilt"]))) * Basis(Vector3.UP, -_time * 5.2 * 0.8)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	var walking := clampf(walk_speed, 0.0, 1.6)
@@ -306,13 +338,20 @@ func _process(delta: float) -> void:
 		bob = absf(sin(_phase)) * 0.13 * minf(walking, 1.0)
 		squash += cos(_phase * 2.0) * 0.055 * minf(walking, 1.0)
 		stride *= 0.45
+	elif rig.get("walk", "") == "float":
+		# 굴러가거나 떠다니는 이웃은 몸이 오르내리지 않는다
+		bob = 0.0
 	var hip := _pivot(rig.get("pivots", {}), "body")
+	lift += float(rig.get("hover", 0.0)) * (1.0 + sin(_time * 1.7 + _seed) * 0.32 * calm)
+	_turn_parts(delta, minf(walking, 1.0))
 	if seated > 0.0 and not _legs.is_empty():
 		lift -= maxf(_pivot(rig.get("pivots", {}), "leg").y - 0.12, 0.0) * seated
 	_body.position = hip + Vector3(0, bob + lift, 0)
 	_body.scale = Vector3(1.0 + squash * 0.6 - breathe * 0.5, 1.0 - squash + breathe, 1.0 + squash * 0.6 - breathe * 0.5)
-	_body.rotation.z = sin(_phase) * 0.045 * minf(walking, 1.0)
+	_body.rotation.z = sin(_phase) * 0.045 * minf(walking, 1.0) + sin(_time * 1.35 + _seed) * float(rig.get("sway", 0.0)) * calm
 	_body.rotation.x = -0.07 * minf(walking, 1.0)
+	if rig.get("walk", "") == "float":
+		_body.rotation.x = 0.0
 	for index: int in range(_legs.size()):
 		var sign_ := 1.0 if index == 0 else -1.0
 		var leg := _legs[index]
@@ -358,7 +397,14 @@ func _process(delta: float) -> void:
 	_look = _look.lerp(_look_target, 1.0 - exp(-delta * 7.0))
 	_talk = maxf(_talk - delta, 0.0)
 	var nod := sin(_time * 9.0) * 0.045 if _talk > 0.0 else 0.0
-	_head.rotation = Vector3(_look.y + nod + sin(_time * 0.9) * 0.015 * calm, _look.x + sin(_time * 0.6 + _seed) * 0.05 * calm, sin(_time * 0.75 + _seed) * 0.03 * calm)
+	var turned := Vector3(_look.y + nod + sin(_time * 0.9) * 0.015 * calm, _look.x + sin(_time * 0.6 + _seed) * 0.05 * calm, sin(_time * 0.75 + _seed) * 0.03 * calm)
+	if _whole:
+		# 머리가 따로 없는 이웃은 온몸으로 돌아본다. 얼굴만 돌리면 얇은 몸 뒤로 눈이 비친다.
+		_body.rotation.x += clampf(turned.x, -0.3, 0.3)
+		_body.rotation.y = clampf(turned.y, -0.7, 0.7)
+		_body.rotation.z += turned.z
+	else:
+		_head.rotation = turned
 	if _tail != null:
 		if rig.get("tail", "") == "wag":
 			_tail.rotation.y = sin(_time * (13.0 if _cheer > 0.0 or walking > 0.1 else 6.5)) * 0.35 * calm

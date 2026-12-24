@@ -216,6 +216,7 @@ func _gaze(state: Dictionary, command: Dictionary) -> Dictionary:
 	if Schema.bond_of(state, place_id)["gazed"]:
 		return Schema.result(true, "OK", "", next)
 	_open(next, place_id)["gazed"] = true
+	_letters.grant(next, "gaze")
 	var message := "%s에서 함께 별을 봤어요. %s" % [_worlds.title(place_id), _gain_text(_add_points(next, place_id, _balance.bond_points("gaze")))]
 	Schema.add_log(next, "GAZE", message, place_id)
 	return Schema.result(true, "OK", message, next)

@@ -1,5 +1,5 @@
 extends RefCounted
-## 글과 우주 데이터: 세계 14곳, 주인공, 편지, 배달, 은하 지도 파일이 서로 맞물리는지.
+## 글과 우주 데이터: 세계 18곳, 주인공, 편지, 배달, 은하 지도 파일이 서로 맞물리는지.
 
 const Catalog := preload("res://src/catalog/catalog.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
@@ -20,11 +20,11 @@ static func run(t: RefCounted) -> void:
 
 
 static func _worlds(t: RefCounted) -> void:
-	t.suite("content — 세계 14곳")
+	t.suite("content — 세계 18곳")
 	var game: RefCounted = t.session()
 	var ids: Array = game.worlds.world_ids()
 	t.eq(game.worlds.errors, [], "세계·주인공·배달 파일을 모두 읽었다")
-	t.eq(ids.size(), 14, "내릴 수 있는 세계 14곳")
+	t.eq(ids.size(), 18, "내릴 수 있는 세계 18곳")
 	var games := {}
 	var species := {}
 	for id: String in ids:
@@ -47,15 +47,15 @@ static func _worlds(t: RefCounted) -> void:
 		t.ok(ok, "%s: 숨은 물건 다섯과 이야기" % id)
 		var wish: Dictionary = world.get("wish", {})
 		t.ok(wish.is_empty() or (wish["resource"] in RESOURCES and int(wish["amount"]) > 0), "%s: 부탁이 올바르다" % id)
-	t.eq(games.size(), 14, "놀이가 모두 다르다")
-	t.ok(species.size() >= 13, "이웃의 종이 모두 다르다 (%d)" % species.size())
+	t.eq(games.size(), 18, "놀이가 모두 다르다")
+	t.ok(species.size() == 18, "이웃의 종이 모두 다르다 (%d)" % species.size())
 	t.eq(game.worlds.hero_ids().size(), 5, "주인공 다섯")
 	for hero_id: String in game.worlds.hero_ids():
 		t.ok(not game.balance.data["heroes"].get(hero_id, {}).is_empty(), "%s: 특기 수치가 있다" % hero_id)
 
 
 static func _letters(t: RefCounted) -> void:
-	t.suite("content — 우주가 보낸 편지 54통")
+	t.suite("content — 우주가 보낸 편지 63통")
 	var game: RefCounted = t.session()
 	t.eq(game.letters.errors, [], "편지 파일을 읽었다")
 	var per_sheet := {}
@@ -63,12 +63,12 @@ static func _letters(t: RefCounted) -> void:
 		var letter: Dictionary = game.letters.letter(id)
 		per_sheet[letter["sheet"]] = int(per_sheet.get(letter["sheet"], 0)) + 1
 		var place: String = str(letter["on"]).get_slice(":", 1)
-		var fine: bool = game.catalog.has_body(place) and letter["choices"].size() == 3 and int(letter["right"]) in [0, 1, 2] \
+		var fine: bool = (game.catalog.has_body(place) or letter["on"] == "gaze") and letter["choices"].size() == 3 and int(letter["right"]) in [0, 1, 2] \
 				and str(letter["body"]).length() > 40 and str(letter["source"]["url"]).begins_with("https://") \
 				and letter["status"] in ["fact", "theory", "open", "idea"] and letter["stamp"]["art"].size() > 0
 		if not fine:
 			t.ok(false, "편지 %s 의 내용이 올바르다" % id)
-	t.eq(per_sheet.size(), 6, "우표첩 여섯 장")
+	t.eq(per_sheet.size(), 7, "우표첩 일곱 장")
 	t.ok(per_sheet.values().all(func(count: int) -> bool: return count == 9), "한 장에 아홉 통씩")
 	for id: String in game.worlds.world_ids():
 		for kind: String in ["arrive", "stars", "level3"]:
@@ -79,17 +79,26 @@ static func _letters(t: RefCounted) -> void:
 
 
 static func _deliveries(t: RefCounted) -> void:
-	t.suite("content — 배달 편지 14통")
+	t.suite("content — 배달 편지 18통")
 	var game: RefCounted = t.session()
-	t.eq(game.worlds.delivery_count(), 14, "편지 14통")
+	t.eq(game.worlds.delivery_count(), 18, "편지 18통")
 	var from := "sol.earth"
 	for index: int in range(game.worlds.delivery_count()):
 		var post: Dictionary = game.worlds.delivery(index)
 		var names: Array = game.worlds.neighbours(post["to"], "haru").map(func(person: Dictionary) -> String: return person["name"])
 		t.ok(post["to_name"] in names, "%s: 받는 이 %s 이(가) 그곳에 산다" % [post["id"], post["to_name"]])
+		t.ok(_lives_at(game, from, post["from"]), "%s: 보낸 이(%s)는 바로 앞에 들른 곳에 산다" % [post["id"], post["from"]])
 		t.ok(not game.balance.route(from, post["to"]).is_empty(), "%s: %s → %s 길이 있다" % [post["id"], from, post["to"]])
 		from = post["to"]
 	t.eq(from, "sol.earth", "마지막 편지는 지구로 돌아온다")
+
+
+## "화성, 망치" 처럼 적은 보낸 이가 정말 그곳의 이웃인지. 첫 편지는 지구의 아이가 쓴다.
+static func _lives_at(game: RefCounted, place: String, from: String) -> bool:
+	if place == "sol.earth":
+		return from.begins_with("지구")
+	var who := from.get_slice(", ", 1)
+	return game.worlds.neighbours(place, "haru").any(func(person: Dictionary) -> bool: return person["name"] == who)
 
 
 static func _travel(t: RefCounted) -> void:
@@ -103,7 +112,7 @@ static func _travel(t: RefCounted) -> void:
 		t.ok(game.worlds.has_world(id) or not game.worlds.waypoint(id).is_empty(), "%s: 도착 글이 있다" % id)
 		var fuel: int = int(game.balance.data["travel"]["places"][id]["fuel"])
 		last = maxi(last, fuel)
-	t.ok(last <= 40 + 14 * 4 * 10, "가장 먼 곳의 우표값 %d 은 다 친해졌을 때의 탱크보다 작다" % last)
+	t.ok(last <= 40 + 18 * 4 * 10, "가장 먼 곳의 우표값 %d 은 다 친해졌을 때의 탱크보다 작다" % last)
 
 
 static func _cosmos(t: RefCounted) -> void:
@@ -161,7 +170,7 @@ static func _skies(t: RefCounted) -> void:
 					along += now[index].dot(shape["sketch"][index])
 					across += (shape["sketch"][index] as Vector2).cross(now[index])
 				t.ok(absf(atan2(across, along)) < 0.35, "%s의 %s: 지구에서 본 그림과 같은 쪽으로 선다" % [id, shape["name"]])
-	t.eq(own.size(), 10, "이웃들이 그린 별자리 열 가지: %s" % ", ".join(own.keys()))
+	t.eq(own.size(), 14, "이웃들이 그린 별자리 열네 가지: %s" % ", ".join(own.keys()))
 	var proxima := Cosmos.from_ecliptic(game.ephemeris.star_position_ly("proxima"))
 	t.near(SkyShapes.sun_light(proxima), 0.4, 0.1, "프록시마에서 본 해의 밝기(등급)")
 	var cassiopeia: Dictionary = SkyShapes.of_place("proxima.b", game.worlds.sky("proxima.b"), proxima)[1]

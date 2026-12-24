@@ -165,8 +165,16 @@ func _search_seat(walls: Array, suns: Array, dusk: float, galaxy: bool) -> bool:
 						score -= 30.0
 				var look: Vector3 = (ahead * cos(0.2) + up * sin(0.2)).normalized()
 				for body: Dictionary in ([] if galaxy else world.bodies):
-					if (body["way"] as Vector3).dot(up) > -0.35:
-						score -= maxf(1.0 - rad_to_deg(look.angle_to(body["way"])) / 60.0, 0.0) * 14.0
+					var wide: float = body["degrees"]
+					if (body["way"] as Vector3).dot(up) > -0.35 or wide > 30.0:
+						score -= maxf(1.0 - rad_to_deg(look.angle_to(body["way"])) / (60.0 + (wide if wide > 30.0 else 0.0)), 0.0) * (14.0 if wide < 30.0 else 60.0)
+				if world.ring_up != Vector3.ZERO:
+					# 고리 판이 별자리 앞을 가로막지 않는 쪽으로 앉는다
+					var high_look: Vector3 = (ahead * cos(0.6) + up * sin(0.6)).normalized()
+					var over := signf(up.dot(world.ring_up))
+					score -= maxf(0.75 - high_look.dot(world.ring_up) * over, 0.0) * 80.0
+					if _step(up, ahead, -BACK).dot(world.ring_up) * over * RADIUS < 18.0:
+						score -= 100.0      # 카메라가 고리 판 건너편으로 넘어가면 온통 뿌옇다
 				if score <= best:
 					continue
 				score -= _bumps(up, ahead)

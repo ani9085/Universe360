@@ -11,8 +11,8 @@ const DWARFS: Array = ["sol.ceres", "sol.pluto", "sol.haumea", "sol.makemake", "
 const ROOTS: Array = ["andromeda", "cygx1", "gaiabh1", "kepler16", "m87", "proxima", "psr1257", "sgra", "sol", "trappist1"]
 const BLACK_HOLES: Array = ["gaiabh1", "cygx1", "sgra", "m87"]
 const LANDABLE: Array = ["andromeda.library", "kepler16.moon", "proxima.b", "psr1257.c", "sol.earth", "sol.earth.moon",
-		"sol.jupiter.europa", "sol.jupiter.io", "sol.mars", "sol.mercury", "sol.pluto", "sol.saturn.titan", "sol.venus",
-		"trappist1.e"]
+		"sol.jupiter", "sol.jupiter.europa", "sol.jupiter.io", "sol.mars", "sol.mercury", "sol.neptune", "sol.pluto", "sol.saturn",
+		"sol.saturn.titan", "sol.uranus", "sol.venus", "trappist1.e"]
 # JPL 이 밝힌 근사식 오차(1800–2050)는 경도 기준 최대 600각초(토성) 수준이다. 여유를 두고 0.25° 로 검사한다.
 const PLANET_ANGLE_TOLERANCE_DEG := 0.25
 const PLANET_DISTANCE_TOLERANCE := 0.005
@@ -77,7 +77,7 @@ static func _contents(t: RefCounted, catalog: RefCounted) -> void:
 		if body["landable"]:
 			landable.append(id)
 	landable.sort()
-	t.eq(landable, LANDABLE, "내릴 수 있는 곳 14군데")
+	t.eq(landable, LANDABLE, "내릴 수 있는 곳 18군데")
 	var copy: Dictionary = catalog.get_body("sol.earth")
 	copy["radius_km"] = 1.0
 	t.ok(float(catalog.get_body("sol.earth")["radius_km"]) > 6000.0, "get_body 는 사본을 돌려준다")

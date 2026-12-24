@@ -57,7 +57,9 @@ static func facts(session: RefCounted, place: String) -> Array:
 	var body_: Dictionary = session.catalog.get_body(place)
 	var out: Array = []
 	var gravity: Variant = body_.get("surface_gravity_ms2")
-	if gravity != null and place != Schema.EARTH:
+	if not session.worlds.afloat(place).is_empty():
+		out.append(["몸무게", session.worlds.afloat(place)])
+	elif gravity != null and place != Schema.EARTH:
 		var weight: float = 30.0 * float(gravity) / 9.80665
 		out.append(["몸무게", "지구에서 30 kg인 아이가 %s kg쯤으로 느껴요." % ("%.1f" % weight if weight < 10.0 else str(int(round(weight))))])
 	if place == Schema.EARTH:
