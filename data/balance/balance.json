@@ -97,6 +97,22 @@
     "fuel": 140,
     "ticks": 36
    },
+   "sirius.isle": {
+    "fuel": 150,
+    "ticks": 36
+   },
+   "tauceti.isle": {
+    "fuel": 158,
+    "ticks": 36
+   },
+   "altair.isle": {
+    "fuel": 165,
+    "ticks": 36
+   },
+   "vega.isle": {
+    "fuel": 170,
+    "ticks": 36
+   },
    "trappist1.e": {
     "fuel": 175,
     "ticks": 36
@@ -108,6 +124,18 @@
    "kepler16.moon": {
     "fuel": 210,
     "ticks": 38
+   },
+   "pleiades.isle": {
+    "fuel": 217,
+    "ticks": 39
+   },
+   "polaris.isle": {
+    "fuel": 222,
+    "ticks": 39
+   },
+   "betelgeuse.isle": {
+    "fuel": 232,
+    "ticks": 40
    },
    "psr1257.c": {
     "fuel": 245,
@@ -506,6 +534,54 @@
    },
    "power_note": "붉은 햇빛이 낮은 쪽에만 들어요."
   },
+  "sirius.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "tauceti.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "silicon",
+    "amount": 10
+   }
+  },
+  "altair.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "vega.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   }
+  },
   "trappist1.e": {
    "solar_percent": 110,
    "deposit_counts": {
@@ -528,6 +604,42 @@
    },
    "answer": {
     "resource": "parts",
+    "amount": 10
+   }
+  },
+  "pleiades.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "polaris.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "ore",
+    "amount": 20
+   }
+  },
+  "betelgeuse.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "silicon",
     "amount": 10
    }
   },

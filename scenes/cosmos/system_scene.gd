@@ -9,6 +9,7 @@ const StarField := preload("res://scenes/common/star_field.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
 const Ribbon := preload("res://scenes/cosmos/ribbon.gd")
 const Dots := preload("res://scenes/cosmos/dots.gd")
+const Looks := preload("res://scenes/surface/world_looks.gd")
 const DomeShader := preload("res://scenes/common/shaders/dome.gdshader")
 const GalaxyShader := preload("res://scenes/common/shaders/galaxy.gdshader")
 const HoleShader := preload("res://scenes/cosmos/shaders/blackhole.gdshader")
@@ -17,7 +18,8 @@ const BeamShader := preload("res://scenes/cosmos/shaders/beam.gdshader")
 const SKY := 5200.0
 const LINE := Color(0.80, 0.89, 0.96, 0.10)   ## 밝기는 빛의 양으로 섞이므로 눈에는 훨씬 진하게 보인다
 ## 식구마다 가장 먼 궤도를 놓을 거리(화면 단위)
-const REACH := {"proxima": 34.0, "trappist1": 66.0, "kepler16": 58.0, "psr1257": 46.0, "gaiabh1": 30.0}
+const REACH := {"proxima": 34.0, "trappist1": 66.0, "kepler16": 58.0, "psr1257": 46.0, "gaiabh1": 30.0,
+		"sirius": 56.0, "tauceti": 30.0, "altair": 36.0, "vega": 40.0, "pleiades": 56.0, "polaris": 90.0, "betelgeuse": 190.0}
 ## 블랙홀마다 다른 모습. 짝별·별떼·제트의 자리는 그림이다.
 const HOLES := {
 	"gaiabh1": {"disc": 0.0, "star_at": Vector3(21, 3.5, -15), "star_size": 3.6, "temperature": 5850.0, "crowd": 1.0, "band": 1.0},
@@ -206,6 +208,15 @@ func _add_star(id: String) -> void:
 	ball.mesh = _ball
 	ball.scale = Vector3.ONE * size
 	ball.material_override = BodyStyle.sun_material(temperature)
+	var village := id + ".isle"
+	if _catalog.has_body(village) and Looks.of(village)["sun"].has("face"):
+		# 정거장에서 올려다본 얼굴 그대로: 납작한 별, 거품이 이는 별, 얼룩진 별
+		var setting: Dictionary = Looks.of(village)["sun"]
+		var paint := BodyStyle.face_material(setting)
+		paint.set_shader_parameter("energy", float(setting["face"].get("energy", 1.2)) * 1.25)
+		ball.material_override = paint
+		ball.scale.y *= float(setting["face"].get("flat", 1.0))
+		ball.rotation.z = deg_to_rad(float(setting["face"].get("tilt", 0.0)))
 	node.add_child(ball)
 	var color := BodyStyle.star_color(temperature)
 	node.add_child(BodyStyle.glow_quad(size * 7.0, color, 0.62, 3.0))

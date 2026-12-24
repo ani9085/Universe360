@@ -84,6 +84,34 @@ const EXTRA_PROFILES := {
 		"label": "두그림자 무대 언덕", "amplitude_cm": 300.0, "wavelength_m": 160.0, "octaves": 3,
 		"craters": 3, "crater_min_m": 14.0, "crater_max_m": 38.0, "crater_depth": 0.09, "stretch": 1.0,
 	},
+	"sirius.isle": {
+		"label": "시리우스 운동회 마당", "amplitude_cm": 220.0, "wavelength_m": 210.0, "octaves": 2,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.2,
+	},
+	"tauceti.isle": {
+		"label": "고래자리 타우 모래 등성이", "amplitude_cm": 420.0, "wavelength_m": 170.0, "octaves": 2,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
+	},
+	"altair.isle": {
+		"label": "견우성 다랑논 언덕", "amplitude_cm": 480.0, "wavelength_m": 180.0, "octaves": 3,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.3,
+	},
+	"vega.isle": {
+		"label": "직녀성 베 벌판", "amplitude_cm": 320.0, "wavelength_m": 120.0, "octaves": 1,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 2.0,
+	},
+	"pleiades.isle": {
+		"label": "좀생이별 안개 덤불", "amplitude_cm": 400.0, "wavelength_m": 130.0, "octaves": 3,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.5,
+	},
+	"polaris.isle": {
+		"label": "북극성 눈 언덕", "amplitude_cm": 430.0, "wavelength_m": 200.0, "octaves": 3,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
+	},
+	"betelgeuse.isle": {
+		"label": "베텔게우스 부푼 언덕", "amplitude_cm": 460.0, "wavelength_m": 105.0, "octaves": 1,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
+	},
 	"psr1257.c": {
 		"label": "PSR c 검은 돌밭", "amplitude_cm": 540.0, "wavelength_m": 150.0, "octaves": 4,
 		"craters": 10, "crater_min_m": 14.0, "crater_max_m": 48.0, "crater_depth": 0.13, "stretch": 1.0,

@@ -56,7 +56,12 @@ func about(stop: String, root: String, id: String) -> String:
 			if _session.worlds.is_relay(root):
 				return "블랙홀 둘레에서 빛이 휘는 길을 하나하나 셈해서 그렸어요. 수줍은 얼굴만 장난이에요."
 			if _session.catalog.is_imagined(id):
-				return "상상으로 지은 곳이에요. %s" % ("안드로메다 은하는 정말 있어요." if root == "andromeda" else "케플러-16b와 두 해는 정말 있어요.")
+				match root:
+					"andromeda":
+						return "상상으로 지은 곳이에요. 안드로메다 은하는 정말 있어요."
+					"kepler16":
+						return "상상으로 지은 곳이에요. 케플러-16b와 두 해는 정말 있어요."
+				return "별에는 내릴 수 없어서, 곁에 정거장을 상상으로 지었어요. 별빛이 지구의 햇빛만큼 비치는 자리예요."
 			return "가까이에서 본 모습이에요. 햇빛이 드는 쪽은 오늘의 진짜 방향이고, 무늬는 그림이에요."
 		"family":
 			match root:
@@ -72,6 +77,20 @@ func about(stop: String, root: String, id: String) -> String:
 					return "가스 기둥이 빛에 가까운 빠르기로 뿜어 나와요. 눈에 보이는 부분만 5천 광년이나 돼요."
 				"andromeda":
 					return "안드로메다 은하 끝자락의 상상 속 별이에요. 뒤에 펼쳐진 것은 안드로메다 은하의 모형이에요."
+				"sirius":
+					return "밤하늘에서 가장 밝은 별과, 그 곁을 50년에 한 바퀴 도는 작은 별이에요. 작은 별은 지구만 한데 무게는 태양과 비슷해요."
+				"tauceti":
+					return "태양을 닮은 이웃 별이에요. 1960년에 지구 사람들이 처음으로 귀를 기울여 본 별 둘 가운데 하나예요."
+				"altair":
+					return "하루에 세 바퀴쯤 도는 별이에요. 너무 빨리 돌아서 허리가 불룩해요."
+				"vega":
+					return "태양보다 47배 밝은 별이에요. 둘레에 먼지 원반이 넓게 퍼져 있어요."
+				"pleiades":
+					return "좀생이별 가운데 가장 밝은 알키오네예요. 한 구름에서 함께 태어난 별이 둘레에 천 개도 넘게 있어요."
+				"polaris":
+					return "지구의 축이 가리키는 별이에요. 크고 누런 별 곁을 작은 별이 29년에 한 바퀴 돌아요."
+				"betelgeuse":
+					return "태양 자리에 놓으면 화성 길을 지나 소행성대까지 덮을 만큼 커다란 별이에요. 여기서는 크기를 많이 줄여서 그렸어요."
 			if root == "kepler16":
 				return "별 두 개가 41일에 한 바퀴씩 서로를 돌고, 행성 하나가 그 둘을 한꺼번에 돌아요. 거리와 크기는 보기 쉽게 줄였어요."
 			var count: int = _session.catalog.system_bodies(root).filter(func(other: String) -> bool: return _session.catalog.get_body(other)["kind"] == "planet").size()
@@ -139,9 +158,11 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 		for fact: Array in PlaceSheet.facts(_session, id):
 			if fact[0] != "거리":
 				data["rows"].append(fact)
-		if body["kind"] == "star" and body.get("temperature_k") != null:
+		if body["kind"] == "star" and body.get("temperature_k") != null and body.get("solar_radii") == null:
 			data["rows"].append(["온도", "겉이 %s도쯤 돼요." % Ui.thousands(snappedf(float(body["temperature_k"]) - 273.0, 100.0))])
 		data["note"] = NOT_YET
+		if body["kind"] == "star" and _session.worlds.has_world(id + ".isle"):
+			data["note"] = "별에는 내릴 수 없어요. 곁에 있는 정거장에서 올려다봐요."
 	if id != here:
 		var span := light_between(here, id)
 		if not span.is_empty():

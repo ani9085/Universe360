@@ -24,6 +24,16 @@ NASA_NOTE = "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 
 EXO_NOTE = ("This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of "
             "Technology, under contract with NASA under the Exoplanet Exploration Program.")
 
+RETRIEVED_STARS = "2026-12-25"
+
+
+def star_source(ko, page, more=""):
+    """Wikipedia 별 문서의 표에서 옮긴 값의 출처."""
+    return {"title": f"{ko} — Wikipedia 에 정리된 논문 값", "source_url": "https://en.wikipedia.org/wiki/" + page,
+            "retrieved_at": RETRIEVED_STARS, "data_status": "observed", "epoch": None,
+            "license_note": ("Wikipedia(CC BY-SA)에 정리된 논문 수치만 옮겼습니다. " + more).strip()}
+
+
 SOURCES = {
     "horizons_moons": {
         "title": "NASA/JPL Horizons — 위성 접촉 궤도 요소",
@@ -97,6 +107,31 @@ SOURCES = {
         "retrieved_at": RETRIEVED_HOLES, "data_status": "modelled", "epoch": None,
         "license_note": "돌지 않는 블랙홀이라고 보고 질량에서 계산한 사건의 지평선 반지름입니다.",
     },
+    "hipparcos": {
+        "title": "The Hipparcos Catalogue (ESA 1997), VizieR I/239",
+        "source_url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/239/hip_main",
+        "retrieved_at": "2026-12-24T09:46Z", "data_status": "observed", "epoch": "J1991.25",
+        "license_note": "ESA SP-1200. 별의 방향과 시차로 구한 거리만 사용했습니다.",
+    },
+    "wiki_sirius": star_source("시리우스", "Sirius"),
+    "wiki_polaris": star_source("북극성", "Polaris", "거리는 Evans et al. 2024 의 136.90 pc 입니다. 1997년 히파르코스 시차로는 약 432광년입니다."),
+    "wiki_betelgeuse": star_source("베텔게우스", "Betelgeuse", "온도와 밝기를 옮겼습니다."),
+    "joyce2020": {
+        "title": "Joyce et al. 2020, 베텔게우스의 크기·거리·질량",
+        "source_url": "https://arxiv.org/abs/2006.09837",
+        "retrieved_at": RETRIEVED_STARS, "data_status": "modelled", "epoch": None,
+        "license_note": "반지름 764배, 거리 168 pc, 지금 질량 16.5~19배(가운데 값을 적음)만 인용했습니다. 재는 방법마다 거리가 400~600광년으로 다릅니다.",
+    },
+    "wiki_vega": star_source("직녀성", "Vega", "온도는 극과 적도의 가운데 값, 반지름은 적도 값입니다."),
+    "wiki_altair": star_source("견우성", "Altair", "온도는 극과 적도의 가운데 값, 반지름은 적도 값입니다."),
+    "wiki_alcyone": star_source("알키오네", "Alcyone_(star)", "반지름은 적도 값입니다. 거리는 플레이아데스 성단의 136.2 pc 입니다."),
+    "wiki_tauceti": star_source("고래자리 타우", "Tau_Ceti"),
+    "kepler_third": {
+        "title": "케플러 제3법칙으로 셈한 거리",
+        "source_url": "https://en.wikipedia.org/wiki/Kepler%27s_laws_of_planetary_motion",
+        "retrieved_at": RETRIEVED_STARS, "data_status": "modelled", "epoch": None,
+        "license_note": "두 별의 질량 합과 도는 주기에서 궤도 긴반지름을 셈했습니다. 궤도면 방향은 그림용입니다.",
+    },
     "cosmicflows3": {
         "title": "Cosmicflows-3 (Tully et al. 2016)",
         "source_url": "https://arxiv.org/abs/1605.01765",
@@ -159,6 +194,30 @@ EXOPLANETS = [
     ("psr1257.b", "psr1257", "드라우그", "PSR B1257+12 b (Draugr)", 25.262, 0.19, 0.0, 0.338, False, 0.02, "Mass", None, 1994, False),
     ("psr1257.c", "psr1257", "폴터가이스트", "PSR B1257+12 c (Poltergeist)", 66.5419, 0.36, 0.0186, 1.91, False, 4.3, "Mass", None, 1992, True),
     ("psr1257.d", "psr1257", "포베토르", "PSR B1257+12 d (Phobetor)", 98.2114, 0.46, 0.0264, 1.8, False, 3.9, "Mass", None, 1992, False),
+]
+
+# ── 이름난 별 일곱과 그 곁의 정거장. 방향은 히파르코스 목록, 거리·온도·크기·질량·밝기는 출처의 값 ──
+# (id, 한글, 영문, ra, dec, 거리[pc], 거리 출처, 온도[K], 반지름[태양], 질량[태양], 밝기[태양], 출처, 크기 출처, 정거장 이름, 정거장 중력)
+STARS = [
+    ("sirius", "시리우스", "Sirius", 101.28854105, -16.71314306, 1000.0 / 379.21, "hipparcos", 9845.0, 1.7144, 2.063, 24.74,
+     "wiki_sirius", "wiki_sirius", "시리우스 정거장", 3.6),
+    ("tauceti", "고래자리 타우", "Tau Ceti", 26.02136441, -15.93955597, 1000.0 / 274.17, "hipparcos", 5382.0, 0.801, 0.800, 0.48,
+     "wiki_tauceti", "wiki_tauceti", "고래자리 타우 정거장", 3.4),
+    ("altair", "견우성", "Altair", 297.69450860, 8.86738491, 1000.0 / 194.44, "hipparcos", 7700.0, 2.008, 1.86, 10.6,
+     "wiki_altair", "wiki_altair", "견우성 정거장", 4.2),
+    ("vega", "직녀성", "Vega", 279.23410832, 38.78299311, 1000.0 / 128.93, "hipparcos", 9490.0, 2.726, 2.15, 47.2,
+     "wiki_vega", "wiki_vega", "직녀성 정거장", 3.2),
+    ("pleiades", "알키오네", "Alcyone", 56.87110065, 24.10524193, 136.2, "wiki_alcyone", 12258.0, 10.56, 6.0, 1750.0,
+     "wiki_alcyone", "wiki_alcyone", "좀생이별 정거장", 2.2),
+    ("polaris", "북극성", "Polaris", 37.94614689, 89.26413805, 136.90, "wiki_polaris", 6015.0, 46.27, 5.13, 1260.0,
+     "wiki_polaris", "wiki_polaris", "북극성 정거장", 3.2),
+    ("betelgeuse", "베텔게우스", "Betelgeuse", 88.79287161, 7.40703634, 168.0, "joyce2020", 3779.0, 764.0, 17.75, 87100.0,
+     "wiki_betelgeuse", "joyce2020", "베텔게우스 정거장", 1.8),
+]
+# 곁에서 함께 도는 짝별: (id, 부모, 한글, 영문, 온도[K], 반지름[태양], 질량[태양], 밝기[태양], 주기[년], 이심률, 가장 가까운 때[년], 출처)
+PARTNERS = [
+    ("sirius.b", "sirius", "시리우스 B", "Sirius B", 25369.0, 0.008098, 1.018, 0.02448, 50.1284, 0.59142, 1994.5715, "wiki_sirius"),
+    ("polaris.b", "polaris", "북극성의 가까운 짝별", "Polaris Ab", None, 1.04, 1.316, 3.0, 29.416, 0.6354, 2016.831, "wiki_polaris"),
 ]
 
 # ── 블랙홀: (id, 한글, 영문, 출처, ra, dec, 거리[광년], 태양 질량 배수) ──
@@ -249,8 +308,46 @@ def imagined(body_id, parent, ko, en, gravity, note, elements=None):
     return body
 
 
-def far_bodies(au_km, ly_per_pc):
+def famous_stars(au_km, ly_per_pc):
+    """이름난 별, 짝별, 그리고 별빛이 지구의 햇빛만큼 비치는 거리에 띄운 상상의 정거장."""
     result = []
+    for (body_id, ko, en, ra, dec, pc, pc_source, teff, radius, mass, light, source, size_source, isle, gravity) in STARS:
+        body = named(body_id, None, ko, en, "star", "famous")
+        body.update({"radius_km": sig(radius * SUN_RADIUS_KM, 5), "orbit_radius_km": None, "distance_ly": sig(pc * ly_per_pc, 6),
+                     "distance_pc": sig(pc, 6), "landable": False, "mass_kg": sig(mass * SUN_MASS_KG, 5), "solar_masses": mass,
+                     "temperature_k": teff, "solar_radii": radius, "solar_luminosities": light, "ra_deg": ra, "dec_deg": dec, "notes": [],
+                     "provenance": {"distance_ly": pc_source, "position": "hipparcos", "mass_kg": size_source, "radius_km": size_source,
+                                    "temperature_k": source, "solar_luminosities": source, "landable": "game_rule"}})
+        result.append(body)
+        inner = mass
+        for (pair_id, parent, pair_ko, pair_en, pair_teff, pair_radius, pair_mass, pair_light, years, e, nearest, pair_source) in PARTNERS:
+            if parent != body_id:
+                continue
+            a_km = ((mass + pair_mass) * years ** 2) ** (1.0 / 3.0) * au_km
+            pair = named(pair_id, body_id, pair_ko, pair_en, "star", "companion")
+            pair.update({"radius_km": sig(pair_radius * SUN_RADIUS_KM, 4), "orbit_radius_km": sig(a_km, 5), "distance_ly": None,
+                         "landable": False, "mass_kg": sig(pair_mass * SUN_MASS_KG, 4), "solar_masses": pair_mass, "temperature_k": pair_teff,
+                         "solar_radii": pair_radius, "solar_luminosities": pair_light, "orbital_period_days": sig(years * 365.25, 7),
+                         "elements": fixed(sig(2451545.0 + (nearest - 2000.0) * 365.25, 9), a_km, e, 0.0, 0.0, 0.0, 0.0, sig(years * 365.25, 7)),
+                         "notes": ["두 별은 서로의 무게중심을 돕니다. 게임에서는 큰 별을 가운데 두고 그리고, 궤도면 방향은 그림용입니다."],
+                         "provenance": {"radius_km": pair_source, "mass_kg": pair_source, "orbital_period_days": pair_source,
+                                        "temperature_k": pair_source, "solar_luminosities": pair_source, "orbit_radius_km": "kepler_third",
+                                        "elements": "kepler_third", "position": "kepler_third", "landable": "game_rule"}})
+            result.append(pair)
+            if a_km < math.sqrt(light) * au_km:
+                inner += pair_mass
+        # 별빛은 거리의 제곱으로 약해지므로, 밝기의 제곱근(AU)만큼 떨어지면 지구의 햇빛과 같아진다.
+        away = math.sqrt(light)
+        days = math.sqrt(away ** 3 / inner) * 365.25
+        phase = sum(ord(ch) for ch in body_id) * 37 % 360
+        result.append(imagined(body_id + ".isle", body_id, isle, en + " Station", gravity,
+                               f"{ko} 별은 실제이지만 이 작은 정거장은 게임을 위해 상상한 곳입니다. 별빛이 지구의 햇빛만큼 비치는 거리에 두었습니다.",
+                               fixed(2451545.0, away * au_km, 0.0, 0.0, 0.0, 0.0, float(phase), sig(days, 6))))
+    return result
+
+
+def far_bodies(au_km, ly_per_pc):
+    result = famous_stars(au_km, ly_per_pc)
     for body_id, ko, en, kind, ra, dec, pc, teff, radius, mass in HOSTS:
         body = named(body_id, None, ko, en, kind, "host")
         provenance = {"distance_ly": "exoplanet_archive", "position": "exoplanet_archive", "mass_kg": "exoplanet_archive",

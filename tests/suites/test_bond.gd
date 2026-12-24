@@ -207,7 +207,7 @@ static func _deliver(t: RefCounted) -> void:
 		var post: Dictionary = game.worlds.delivery(index)
 		t.teleport(game, post["to"])
 		t.ok(game.dispatch({"type": "DELIVER", "place_id": post["to"]})["ok"], "%d번째 편지: %s에게" % [index + 1, post["to_name"]])
-	t.eq(game.state()["mail"], 18, "편지 열여덟 통을 모두 전했다")
+	t.eq(game.state()["mail"], 25, "편지 스물다섯 통을 모두 전했다")
 	t.eq(game.state()["ship"]["body_id"], EARTH, "마지막 편지는 지구로 돌아온다")
 	t.code(game.dispatch({"type": "DELIVER", "place_id": EARTH}), "INVALID_TARGET", "더 전할 편지는 없다")
 	t.ok(game.missions.current(game.state()).is_empty(), "배달 길의 할 일을 모두 마쳤다")
@@ -216,7 +216,7 @@ static func _deliver(t: RefCounted) -> void:
 static func _letters(t: RefCounted) -> void:
 	t.suite("bond — 우주가 보낸 편지")
 	var game: RefCounted = t.session(360, false)
-	t.eq(game.letters.ids().size(), 63, "편지 63통")
+	t.eq(game.letters.ids().size(), 90, "편지 90통")
 	t.patch(game, func(state: Dictionary) -> void: state["hero"] = "nabi")
 	t.fuel(game, 30)
 	t.arrive(game, MOON)

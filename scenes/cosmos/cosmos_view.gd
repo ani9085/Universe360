@@ -752,6 +752,8 @@ func _marks_deep() -> Array:
 	if deep.zoom < 1.7:
 		var hosts := Cosmos.hosts()
 		for index: int in range(26):
+			if Cosmos.POSTED.has(hosts[index][0]):
+				continue
 			var spot := DeepMap.vector(hosts[index][1])
 			out.append({"key": "host:%d" % index, "at": deep.at(spot), "words": _notes.host_name(hosts[index][0]), "kind": "name", "rank": 8.0 + index * 0.01, "radius": 0.0})
 	if pick.begins_with("host:"):
@@ -970,4 +972,6 @@ func _host_under(at: Vector2) -> String:
 		if away < nearest:
 			nearest = away
 			best = index
-	return "" if best < 0 else "host:%d" % best
+	if best < 0:
+		return ""
+	return str(Cosmos.POSTED.get(hosts[best][0], "host:%d" % best))

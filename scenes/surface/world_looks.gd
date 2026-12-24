@@ -1,11 +1,13 @@
 extends RefCounted
-## 세계 열여덟 곳의 색과 꾸밈(그림 설정). 실제 특징에서 착안했지만 그림은 상상이다.
+## 세계 스물다섯 곳의 색과 꾸밈(그림 설정). 실제 특징에서 착안했지만 그림은 상상이다.
 ## 하늘에 뜨는 천체의 크기는 catalog 의 반지름·거리로 셈한 각크기에 grow 를 곱한다(화면의 '이곳은' 쪽지에 배율을 적는다).
 ##
 ## ground: [무늬 번호, 색 a, b, c, d]  0 풀밭 1 구덩이 2 모래언덕 3 갈라진 판 4 유황 5 얼음 줄무늬 6 하트 7 낮밤 띠 8 물결 풀밭 9 무대 마루 10 검은 돌 11 책장
-##         12 목성 구름띠 13 토성 고리 홈 14 조각 이불 15 푸른 모눈종이
-## trail:  [모양 번호, 색]  0 흙길 1 발자국 2 징검돌 3 오선 4 점선 5 썰매 자국 6 널빤지
-## sun:    way = [방위, 높이] (착륙장에서 본 도), size = 화면 크기 배율, 색, 세기
+##         12 목성 구름띠 13 토성 고리 홈 14 조각 이불 15 푸른 모눈종이 16 눈밭의 별 자국 17 부푼 거품 18 짜 놓은 베 19 누런 논
+##         20 빗질한 푸른 안개 21 갈퀴로 빗은 모래 22 운동회 마당
+## trail:  [모양 번호, 색]  0 흙길 1 발자국 2 징검돌 3 오선 4 점선 5 썰매 자국 6 널빤지 7 단추
+## sun:    way = [방위, 높이] (착륙장에서 본 도), size = 화면 크기 배율, 색, 세기. face = 별의 얼굴(world_scene._paint_face)
+## mates:  함께 있는 다른 별 [{way, size(도), color}]. 멀어서 점으로만 보인다
 ## air:    0 이면 공기 없는 검은 하늘. day/dusk/night 는 [꼭대기, 지평선] 색
 ## scatter: [모형, 개수, 가장 작은 배율, 가장 큰 배율]
 ## host:    고리에 선 마을에서 본 주인 행성 {id, azimuth, at_km}. 크기를 키우지 않고 실제 각크기로 그린다.
@@ -223,6 +225,104 @@ const LOOKS := {
 		"motes": {"color": "#fff0cf", "size": 0.24, "count": 50, "rise": 0.2, "drift": 0.5, "kind": "glint"},
 		"helmet": false, "sky": [["kepler16.b", [-34, 34], 2.2]],
 		"tune": {"root": 57, "scale": [0, 2, 3, 7, 10], "tempo": 76, "voice": "musicbox"},
+	},
+	"sirius.isle": {
+		"inks": ["#1f5c7a", "#c5432e"], "board": "#eef5f3",
+		"ground": [22, "#8dbfae", "#a8d2c0", "#5f9a90", "#fbfdfb"], "trail": [5, "#ffffff"],
+		"sun": {"way": [122, 40], "grow": 20.0, "color": "#eaf2ff", "energy": 1.15, "disc": "#e4eeff"},
+		"mates": [{"way": [152, 52], "size": 0.55, "color": "#dbe7ff"}],
+		"air": 0.95, "day": ["#6fb0dd", "#dcf0f4"], "dusk": "#c3d6f2", "night": ["#0c1a30", "#2a4660"],
+		"ambient": ["#c8deec", 0.62], "ambient_night": ["#7f9fc6", 0.52],
+		"landmark": "balance", "house": "wolfden",
+		"cover": [["grass", 820, 0.7, 1.3, "#5f9a90", "#b9dccb"], ["daisy", 120, 0.8, 1.2, "#5f9a90", "#ffffff"]],
+		"scatter": [["silvertree", 72, 2.2, 4.4], ["teamflag", 26, 2.4, 3.2], ["ropepost", 30, 2.0, 2.6]],
+		"motes": {"color": "#ffffff", "size": 0.34, "count": 60, "rise": 0.4, "drift": 1.6, "kind": "glint"},
+		"clouds": ["#fbfeff", 11], "sky": [],
+		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 116, "voice": "pluck"},
+	},
+	"tauceti.isle": {
+		"inks": ["#2e6a52", "#b8622a"], "board": "#f5f0e2",
+		"ground": [21, "#e0cda4", "#efe1c1", "#b89a68", "#7f9a5e"], "trail": [2, "#f9f2de"],
+		"sun": {"way": [120, 38], "grow": 6.0, "color": "#ffeccb", "energy": 1.0},
+		"air": 0.95, "day": ["#6ba0ab", "#f3e2bd"], "dusk": "#eda36c", "night": ["#121d2b", "#3a4a55"],
+		"ambient": ["#e0d5bd", 0.62], "ambient_night": ["#8d9bae", 0.52],
+		"landmark": "bigdish", "house": "hornhouse",
+		"cover": [["grass", 420, 0.8, 1.5, "#6f8c4e", "#b7c98a"], ["pebble", 260, 0.5, 1.3, "#a08a62", "#f2e8d0"]],
+		"scatter": [["trumpetflower", 70, 2.0, 3.8], ["canphone", 28, 2.2, 2.8], ["tuningfork", 26, 2.2, 3.2]],
+		"motes": {"color": "#fff4da", "size": 0.32, "count": 50, "rise": 0.5, "drift": 0.8, "kind": "petal"},
+		"clouds": ["#fdf5e4", 9], "sky": [],
+		"tune": {"root": 57, "scale": [0, 2, 3, 7, 9], "tempo": 60, "voice": "flute"},
+	},
+	"altair.isle": {
+		"inks": ["#a8521a", "#2f6b8a"], "board": "#fbf3da",
+		"ground": [19, "#dda83f", "#eec564", "#a8762d", "#8aa551"], "trail": [0, "#d9b883"],
+		"sun": {"way": [126, 36], "grow": 20.0, "color": "#fff6e6", "energy": 1.08, "disc": "#fffdf6",
+				"face": {"flat": 0.78, "tilt": 24.0, "waist": 0.9, "cool": "#ffb45e", "energy": 1.12}},
+		"air": 1.0, "day": ["#3d85c6", "#dcebf0"], "dusk": "#f2a566", "night": ["#0e1a33", "#33445f"],
+		"ambient": ["#d8dbd2", 0.60], "ambient_night": ["#7e93b8", 0.5],
+		"landmark": "magpiebridge", "house": "thatchhouse",
+		"cover": [["grass", 860, 1.0, 1.9, "#b07d2c", "#f3d078"], ["daisy", 110, 0.8, 1.2, "#7d9448", "#f3a8a0"]],
+		"scatter": [["persimmon", 58, 2.4, 4.4], ["haystack", 40, 2.0, 3.0], ["scarecrow", 16, 2.4, 2.9]],
+		"motes": {"color": "#ffe9b0", "size": 0.34, "count": 60, "rise": 0.3, "drift": 2.4, "kind": "petal"},
+		"clouds": ["#fbfdff", 12], "sky": [],
+		"tune": {"root": 55, "scale": [0, 2, 5, 7, 9], "tempo": 82, "voice": "flute"},
+	},
+	"vega.isle": {
+		"inks": ["#a23b52", "#2f6f66"], "board": "#f9f3ea",
+		"ground": [18, "#f1e6d1", "#e4d3b8", "#8dbda6", "#e6a59c"], "trail": [7, "#c9615c"],
+		"sun": {"way": [124, 42], "grow": 26.0, "color": "#f0f5ff", "energy": 1.1, "disc": "#eaf1ff",
+				"face": {"flat": 0.89, "tilt": -18.0, "waist": 0.55, "cool": "#ffe0b4", "energy": 1.16}},
+		"air": 0.95, "day": ["#86b2d2", "#f8dfd6"], "dusk": "#f0a898", "night": ["#141a33", "#434562"],
+		"ambient": ["#e2dcd6", 0.62], "ambient_night": ["#8f97bd", 0.52],
+		"landmark": "bigloom", "house": "spoolhouse",
+		"cover": [["curl", 330, 0.8, 1.6, "#c98f86", "#fff6ea"], ["puff", 240, 0.6, 1.3, "#e2d2bb", "#ffffff"]],
+		"scatter": [["mulberry", 62, 2.2, 4.0], ["pincushion", 34, 1.9, 2.8], ["spinwheel", 22, 2.2, 2.8]],
+		"motes": {"color": "#ffffff", "size": 0.40, "count": 60, "rise": 0.4, "drift": 1.2, "kind": "petal"},
+		"clouds": ["#fffaf2", 12], "sky": [],
+		"tune": {"root": 64, "scale": [0, 2, 4, 7, 9], "tempo": 76, "voice": "musicbox"},
+	},
+	"pleiades.isle": {
+		"inks": ["#1f5a8a", "#b8781f"], "board": "#e9f3f5",
+		"ground": [20, "#2f6c88", "#478fa2", "#1d4766", "#c8f0f2"], "trail": [2, "#a9dbe0"],
+		"sun": {"way": [124, 40], "grow": 32.0, "color": "#dbe8ff", "energy": 0.95, "disc": "#cfe0ff",
+				"face": {"flat": 0.80, "tilt": 12.0, "waist": 0.45, "cool": "#8fb4ff", "energy": 1.3}},
+		"air": 0.38, "air_height": 0.7, "day": ["#0d2340", "#4f98b4"], "dusk": "#6fb0cf", "night": ["#071222", "#1f4a66"],
+		"ambient": ["#a5cadb", 0.62], "ambient_night": ["#6d9cc4", 0.58],
+		"landmark": "bigpod", "house": "peahouse",
+		"cover": [["dot", 360, 0.8, 1.5, "#2b6a7c", "#d8fbff"], ["curl", 260, 0.9, 1.7, "#2c7270", "#8fd6b4"]],
+		"scatter": [["lampflower", 66, 2.0, 3.6], ["curlvine", 48, 2.0, 3.4], ["dewstone", 40, 1.8, 3.2]],
+		"motes": {"color": "#c9f2ff", "size": 0.32, "count": 100, "rise": 0.4, "drift": 0.7, "kind": "glint"},
+		"lamps": true, "sky": [],
+		"tune": {"root": 66, "scale": [0, 2, 4, 6, 9], "tempo": 72, "voice": "glass"},
+	},
+	"polaris.isle": {
+		"inks": ["#27507f", "#b5702a"], "board": "#f1f3f4",
+		"ground": [16, "#d6e2ec", "#f3f6f6", "#94aeca", "#e8b04e"], "trail": [1, "#8ea9c4"],
+		"sun": {"way": [116, 15], "grow": 9.0, "color": "#ffe9c2", "energy": 1.1, "disc": "#ffe6b4",
+				"face": {"spots": 1.0, "cool": "#f0a24e", "energy": 1.10}},
+		"mates": [{"way": [98, 31], "size": 0.6, "color": "#fffaf0"}, {"way": [152, 38], "size": 0.32, "color": "#fff6e2"}],
+		"air": 0.8, "day": ["#35568a", "#f4cda2"], "dusk": "#f0a06a", "night": ["#0a1430", "#2c4770"],
+		"ambient": ["#b9c6dc", 0.62], "ambient_night": ["#7d9ccf", 0.56],
+		"landmark": "signpost", "house": "lodge",
+		"cover": [["puff", 520, 0.7, 1.7, "#c3d5e5", "#ffffff"], ["shard", 90, 0.5, 1.1, "#a9c4dc", "#ffffff"]],
+		"scatter": [["snowfir", 90, 2.4, 4.6], ["silklantern", 26, 2.4, 3.0], ["stonecairn", 22, 2.0, 2.8]],
+		"motes": {"color": "#ffffff", "size": 0.34, "count": 120, "rise": -0.8, "drift": 0.6, "kind": "snow"},
+		"lamps": true, "sky": [],
+		"tune": {"root": 58, "scale": [0, 2, 4, 7, 9], "tempo": 68, "voice": "bell"},
+	},
+	"betelgeuse.isle": {
+		"inks": ["#a83a24", "#2f6470"], "board": "#fbeee2",
+		"ground": [17, "#eda67f", "#f6c79c", "#c25f43", "#fff0d6"], "trail": [2, "#fff3df"],
+		"sun": {"way": [50, 27], "grow": 24.0, "color": "#ffb487", "energy": 1.1, "disc": "#ff9a58",
+				"face": {"boil": 1.0, "cool": "#d2401c", "energy": 1.16, "breath": 0.022}},
+		"air": 0.6, "air_height": 0.85, "day": ["#5d2f36", "#f3a988"], "dusk": "#e8714a", "night": ["#160f1c", "#4a2a33"],
+		"ambient": ["#efc3ac", 0.66], "ambient_night": ["#a58aa0", 0.55],
+		"landmark": "bigcake", "house": "baskethouse",
+		"cover": [["puff", 420, 0.7, 1.7, "#e79a78", "#fff2de"], ["pebble", 160, 0.5, 1.2, "#b85a40", "#f7c9a2"]],
+		"scatter": [["balloontree", 64, 2.4, 4.4], ["bubblestone", 52, 1.8, 3.4], ["matchstick", 22, 2.4, 3.2]],
+		"motes": {"color": "#ffd9b0", "size": 0.5, "count": 60, "rise": 1.4, "drift": 0.7, "kind": "glint"},
+		"clouds": ["#ffd9be", 10], "sky": [],
+		"tune": {"root": 53, "scale": [0, 2, 4, 5, 9], "tempo": 58, "voice": "bubble"},
 	},
 	"psr1257.c": {
 		"inks": ["#1d4a52", "#b5771a"], "board": "#e9f0ee",

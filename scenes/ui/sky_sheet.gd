@@ -5,6 +5,7 @@ extends "res://scenes/ui/sheet.gd"
 const Speech := preload("res://scenes/ui/speech.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
+const Stamp := preload("res://scenes/ui/stamp.gd")
 
 const WIDE := 500.0
 const INSIDE := WIDE - 80.0
@@ -121,6 +122,8 @@ func _sketch(shape: Dictionary) -> Control:
 	var board := Control.new()
 	board.custom_minimum_size = Vector2(INSIDE, 150)
 	var spots: PackedVector2Array = shape["sketch"]
+	var home: int = shape["home"]
+	var font := Ui.font("bold")
 	var low := spots[0]
 	var high := spots[0]
 	for spot: Vector2 in spots:
@@ -131,12 +134,18 @@ func _sketch(shape: Dictionary) -> Control:
 	var put := func(spot: Vector2) -> Vector2: return Vector2(INSIDE * 0.5 + (spot.x - middle.x) * scale_, 75.0 - (spot.y - middle.y) * scale_)
 	board.draw.connect(func() -> void:
 		board.draw_rect(Rect2(Vector2.ZERO, board.size), Ui.PAPER_SHADE)
-		for line: Array in shape["lines"]:
-			# 해가 이어 붙은 선은 지구에서 그린 그림에는 없다.
-			if int(line[0]) < spots.size() and int(line[1]) < spots.size():
-				board.draw_line(put.call(spots[int(line[0])]), put.call(spots[int(line[1])]), Ui.PAPER_EDGE, 2.0, true)
-		for spot: Vector2 in spots:
-			board.draw_circle(put.call(spot), 4.5, Ui.INK, true, -1.0, true)
+		for line: Array in shape["sketch_lines"]:
+			board.draw_line(put.call(spots[int(line[0])]), put.call(spots[int(line[1])]), Ui.PAPER_EDGE, 2.0, true)
+		for index: int in range(spots.size()):
+			if index != home:
+				board.draw_circle(put.call(spots[index]), 4.5, Ui.INK, true, -1.0, true)
+		if home >= 0:
+			# 지금 서 있는 별. 지구에서는 보이지만 여기서는 발밑에 있다.
+			var spot: Vector2 = put.call(spots[home])
+			board.draw_colored_polygon(Stamp.star_points(spot, 13.0), Ui.STAR)
+			var wide := font.get_string_size("여기", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
+			var left := spot.x > INSIDE * 0.5
+			board.draw_string(font, spot + Vector2(-wide - 18.0 if left else 18.0, 6.0), "여기", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)
 	)
 	made.add_child(board)
 	return made

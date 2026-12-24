@@ -5,6 +5,7 @@ const PlanetShader := preload("res://scenes/space/shaders/planet.gdshader")
 const SunShader := preload("res://scenes/space/shaders/sun.gdshader")
 const GlowShader := preload("res://scenes/space/shaders/glow.gdshader")
 const RingShader := preload("res://scenes/space/shaders/ring.gdshader")
+const StarBallShader := preload("res://scenes/surface/shaders/starball.gdshader")
 
 const STYLES := {
 	"sol.mercury": {"style": 0, "a": "#8d857d", "b": "#b8ab9b", "c": "#55524f", "seed": 1.3, "craters": 1.0},
@@ -54,6 +55,13 @@ const STYLES := {
 	"trappist1.h": {"style": 0, "a": "#aebcc6", "b": "#d6dfe4", "c": "#7b8b98", "seed": 8.6, "craters": 0.7},
 	"kepler16.b": {"style": 2, "a": "#c8c3a4", "b": "#8fa59d", "c": "#ece4c6", "seed": 4.3, "tilt": 9.0, "bands": 7.0, "air": 0.3, "air_color": "#ffd9b0"},
 	"kepler16.moon": {"style": 0, "a": "#c7ad86", "b": "#dfcaa4", "c": "#8f7350", "seed": 3.8, "air": 0.4, "air_color": "#ffd8ae"},
+	"sirius.isle": {"style": 2, "a": "#8dbfae", "b": "#b4dac9", "c": "#6fa79b", "seed": 3.1, "bands": 13.0, "air": 0.45, "air_color": "#dcecf8"},
+	"tauceti.isle": {"style": 0, "a": "#dfcca2", "b": "#efe2c4", "c": "#8ba069", "seed": 2.9, "air": 0.4, "air_color": "#fdf0d2"},
+	"altair.isle": {"style": 0, "a": "#dcaa45", "b": "#eec868", "c": "#8aa551", "seed": 4.8, "air": 0.45, "air_color": "#cfe6f4"},
+	"vega.isle": {"style": 2, "a": "#f0e4ce", "b": "#e3a79d", "c": "#97c2ac", "seed": 6.0, "tilt": 20.0, "bands": 15.0, "air": 0.4, "air_color": "#fff0e2"},
+	"pleiades.isle": {"style": 3, "a": "#2f6c88", "b": "#478fa2", "c": "#a9dde2", "seed": 7.4, "bands": 6.0, "air": 0.6, "air_color": "#8fd0e8"},
+	"polaris.isle": {"style": 5, "a": "#d6e2ec", "b": "#f6f8f8", "c": "#d9a24c", "seed": 1.8, "air": 0.4, "air_color": "#ffe0b8"},
+	"betelgeuse.isle": {"style": 6, "a": "#efab85", "b": "#f8cea6", "c": "#c25f43", "seed": 5.3, "air": 0.5, "air_color": "#ffc09a"},
 	"psr1257.b": {"style": 0, "a": "#4c4f58", "b": "#696d77", "c": "#30333a", "seed": 6.2, "craters": 1.0},
 	"psr1257.c": {"style": 0, "a": "#3b4f58", "b": "#587079", "c": "#223038", "seed": 5.7, "air": 0.9, "air_color": "#7fe0b4"},
 	"psr1257.d": {"style": 0, "a": "#51475a", "b": "#6f637a", "c": "#342d3b", "seed": 7.9, "air": 0.8, "air_color": "#8fd8d0"},
@@ -92,8 +100,24 @@ static func sun_material(temperature: float = 5772.0) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SunShader
 	var color := star_color(temperature)
-	material.set_shader_parameter("color_hot", color.lerp(Color.WHITE, 0.55))
+	# 차가운 별일수록 덜 눈부시게 해서 붉은 빛깔이 남게 한다
+	var white := clampf(inverse_lerp(2600.0, 5600.0, temperature), 0.0, 1.0)
+	material.set_shader_parameter("color_hot", color.lerp(Color.WHITE, lerpf(0.12, 0.55, white)))
 	material.set_shader_parameter("color_cool", color.lerp(Color("#ff7a2e"), 0.42 if temperature < 7000.0 else 0.0))
+	material.set_shader_parameter("energy", lerpf(1.35, 2.6, white))
+	return material
+
+
+## 가까이에서 본 별의 얼굴(world_looks 의 sun). 빨리 도는 별의 어두운 허리, 늙은 큰 별의 거품, 얼룩.
+static func face_material(setting: Dictionary) -> ShaderMaterial:
+	var face: Dictionary = setting["face"]
+	var material := ShaderMaterial.new()
+	material.shader = StarBallShader
+	material.set_shader_parameter("color", Color(str(setting.get("disc", setting["color"]))))
+	material.set_shader_parameter("cool", Color(str(face.get("cool", setting["color"]))))
+	for key: String in ["waist", "boil", "spots", "energy"]:
+		if face.has(key):
+			material.set_shader_parameter(key, float(face[key]))
 	return material
 
 

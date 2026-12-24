@@ -51,6 +51,10 @@ static func hosts() -> Array:
 	return _hosts
 
 
+## 우체국 길이 이미 닿아 있는 별. 지도에서 고르면 그곳의 종이를 편다. 이름(hosts) → 갈 곳(catalog)
+const POSTED := {"Proxima Cen": "proxima.b", "tau Cet": "tauceti.isle", "TRAPPIST-1": "trappist1.e", "Kepler-16": "kepler16.moon", "PSR B1257+12": "psr1257.c"}
+
+
 ## {"globular": [...], "open": [...]}  항목은 [이름, [x, y, z], 나이의 로그]
 static func clusters() -> Dictionary:
 	if _clusters.is_empty():

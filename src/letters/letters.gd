@@ -1,5 +1,5 @@
 extends RefCounted
-## 우주가 직접 쓴 이론 편지 63통. 어떤 일이 처음 일어나면(도착·별 3개·단짝·별 보기) 한 통씩 온다.
+## 우주가 직접 쓴 이론 편지 90통. 어떤 일이 처음 일어나면(도착·별 3개·단짝·별 보기·별자리 길·외계행성) 한 통씩 온다.
 ## 계약: grant(state, trigger) 는 받은 상태를 직접 고친다(호출자가 복사본을 넘긴다).
 ##       apply(state, command) -> {ok, code, message, state}   READ_LETTER
 
@@ -43,7 +43,7 @@ func letter(id: String) -> Dictionary:
 	return _letters.get(id, {})
 
 
-## 우표첩 일곱 장 [{id, name}]
+## 우표첩 열 장 [{id, name}]
 func sheets() -> Array:
 	return _sheets
 

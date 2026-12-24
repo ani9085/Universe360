@@ -7,32 +7,11 @@
   "note": "태양과 가장 가까운 이웃 별 무리예요. 프록시마도 이 식구입니다."
  },
  {
-  "id": "sirius",
-  "level": "near",
-  "name": "시리우스",
-  "hip": 32349,
-  "note": "밤하늘에서 가장 밝은 별이에요."
- },
- {
   "id": "procyon",
   "level": "near",
   "name": "프로키온",
   "hip": 37279,
   "note": "겨울 대삼각형의 한 꼭짓점이에요."
- },
- {
-  "id": "vega",
-  "level": "near",
-  "name": "직녀성(베가)",
-  "hip": 91262,
-  "note": "견우성과 마주 보는 여름 별이에요."
- },
- {
-  "id": "altair",
-  "level": "near",
-  "name": "견우성(알타이르)",
-  "hip": 97649,
-  "note": "아주 빨리 돌아서 옆으로 납작한 별이에요."
  },
  {
   "id": "fomalhaut",
@@ -56,13 +35,6 @@
   "note": "황소의 눈에 해당하는 붉은 별이에요."
  },
  {
-  "id": "betelgeuse",
-  "level": "milkyway",
-  "name": "베텔게우스",
-  "hip": 27989,
-  "note": "언젠가 초신성으로 터질 붉은 초거성이에요. 10만 년 안쪽으로 봅니다."
- },
- {
   "id": "rigel",
   "level": "milkyway",
   "name": "리겔",
@@ -70,25 +42,11 @@
   "note": "오리온의 발끝에 있는 푸른 초거성이에요."
  },
  {
-  "id": "polaris",
-  "level": "milkyway",
-  "name": "북극성",
-  "hip": 11767,
-  "note": "지구의 북쪽 축이 거의 이 별을 가리켜요."
- },
- {
   "id": "deneb",
   "level": "milkyway",
   "name": "데네브",
   "hip": 102098,
   "note": "백조의 꼬리. 아주 멀지만 스스로 엄청나게 밝아요."
- },
- {
-  "id": "pleiades",
-  "level": "milkyway",
-  "name": "플레이아데스(좀생이별)",
-  "open": "Melotte 22",
-  "note": "함께 태어난 젊은 별 무리예요."
  },
  {
   "id": "eagle",

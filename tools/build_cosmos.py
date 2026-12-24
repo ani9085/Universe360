@@ -35,6 +35,12 @@ SOURCES = {
                    "license_note": "This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with NASA under the Exoplanet Exploration Program."},
     "hipparcos": {"title": "The Hipparcos Catalogue (ESA 1997), VizieR I/239", "source_url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=I/239/hip_main",
                   "retrieved_at": "2026-12-24T09:46Z", "data_status": "observed", "license_note": "ESA SP-1200. 겉보기 등급 6.5보다 밝은 별. 거리는 1/시차."},
+    "betelgeuse_distance": {"title": "Joyce et al. 2020, 베텔게우스의 거리 168 pc", "source_url": "https://arxiv.org/abs/2006.09837",
+                            "retrieved_at": "2026-12-25", "data_status": "modelled", "license_note": "재는 방법마다 400~600광년으로 다릅니다. 거리 수치만 인용했습니다."},
+    "polaris_distance": {"title": "Evans et al. 2024, 북극성의 거리 136.90 pc", "source_url": "https://en.wikipedia.org/wiki/Polaris",
+                         "retrieved_at": "2026-12-25", "data_status": "observed", "license_note": "Wikipedia(CC BY-SA)에 정리된 논문 수치만 옮겼습니다. 1997년 히파르코스 시차로는 432광년입니다."},
+    "pleiades_distance": {"title": "플레이아데스 성단의 거리 136.2 pc", "source_url": "https://en.wikipedia.org/wiki/Pleiades",
+                          "retrieved_at": "2026-12-25", "data_status": "observed", "license_note": "Wikipedia(CC BY-SA)에 정리된 논문 수치만 옮겼습니다. 별마다의 앞뒤 거리는 아직 정확하지 않아 밝은 별 열셋을 모두 같은 거리에 놓았습니다."},
     "globulars": {"title": "Globular Clusters in the Milky Way (Harris), VizieR VII/202", "source_url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=VII/202",
                   "retrieved_at": "2026-12-24T10:05Z", "data_status": "observed", "license_note": "Harris W.E. 목록의 위치와 거리만 사용."},
     "open_clusters": {"title": "Optically visible open clusters (Dias+ 2002-2015), VizieR B/ocl", "source_url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=B/ocl/clusters",
@@ -108,6 +114,23 @@ def build_hosts(raw):
                     "years": {k: years[k] for k in sorted(years)}}
 
 
+# 시차가 어긋나는 것으로 알려진 별은 나중에 더 잘 잰 거리를 쓴다. {HIP 번호: 파섹}
+BETTER = {27989: 168.0, 11767: 136.90}
+# 플레이아데스 성단: 알키오네(HIP 17702)에서 1도 안에 있고 시차가 비슷한 밝은 별은 모두 성단 거리에 놓는다.
+PLEIADES = {"centre": (56.87110065, 24.10524193), "within_deg": 1.0, "parallax": (7.0, 10.5), "pc": 136.2}
+
+
+def better_distance(hip, ra, dec, plx):
+    """시차로 구한 거리(광년). 다시 잰 값이 있으면 그것을 쓴다."""
+    if hip in BETTER:
+        return BETTER[hip] * LY_PER_PC
+    if plx and PLEIADES["parallax"][0] <= plx <= PLEIADES["parallax"][1]:
+        near = float(np.dot(direction(ra, dec), direction(*PLEIADES["centre"])))
+        if math.degrees(math.acos(min(near, 1.0))) <= PLEIADES["within_deg"]:
+            return PLEIADES["pc"] * LY_PER_PC
+    return 1000.0 / plx * LY_PER_PC if plx and plx > 0.3 else 6000.0
+
+
 def build_sky(raw):
     stars, index = [], {}
     for row in rows(os.path.join(raw, "hip.tsv")):
@@ -115,7 +138,7 @@ def build_sky(raw):
         plx, bv = num(row["Plx"]), num(row["B-V"])
         if ra is None or mag is None:
             continue
-        ly = 1000.0 / plx * LY_PER_PC if plx and plx > 0.3 else 6000.0
+        ly = better_distance(int(row["HIP"]), ra, dec, plx)
         index[int(row["HIP"])] = len(stars)
         stars.append(list(direction(ra, dec) * ly) + [mag, 0.6 if bv is None else bv])
     return np.array(stars, dtype="<f4"), index

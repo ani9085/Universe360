@@ -10,6 +10,8 @@ const FIGURES := {
 	"sol.jupiter.io": "swan", "sol.jupiter.europa": "beluga", "sol.saturn.titan": "bean", "sol.pluto": "yeti",
 	"proxima.b": "potted", "trappist1.e": "bell", "kepler16.moon": "shadowfolk", "psr1257.c": "keeper", "andromeda.library": "bookworm",
 	"sol.jupiter": "spinner", "sol.saturn": "hula", "sol.uranus": "sleepy", "sol.neptune": "kitefolk",
+	"sirius.isle": "wolfpup", "tauceti.isle": "listener", "altair.isle": "calf", "vega.isle": "yarnfolk",
+	"pleiades.isle": "seedling", "polaris.isle": "compassfolk", "betelgeuse.isle": "balloonfolk",
 }
 ## 이웃마다 [꾸밈, 크기]. 같은 종족 다섯을 알아보게 한다.
 const DRESS := {
@@ -22,6 +24,13 @@ const DRESS := {
 	"sol.saturn": [["band", 1.0], ["ribbon", 0.86], ["flower", 1.05], ["tophat", 1.02], ["beanie", 0.95]],
 	"sol.uranus": [["", 1.0], ["books", 1.04], ["star", 0.92], ["ribbon", 0.96], ["flower", 1.05]],
 	"sol.neptune": [["", 1.0], ["goggles", 0.95], ["flower", 1.05], ["ribbon", 0.92], ["star", 1.0]],
+	"sirius.isle": [["band", 1.0], ["ribbon", 0.86], ["beanie", 1.06], ["goggles", 0.95], ["leafcrown", 1.0]],
+	"tauceti.isle": [["leafcrown", 1.0], ["band", 0.92], ["beanie", 1.05], ["flower", 0.9], ["tophat", 1.0]],
+	"altair.isle": [["straw", 1.05], ["flower", 0.92], ["band", 1.0], ["leafcrown", 0.96], ["ribbon", 0.9]],
+	"vega.isle": [["ribbon", 1.0], ["flower", 0.94], ["", 1.06], ["star", 0.96], ["band", 1.0]],
+	"pleiades.isle": [["flower", 1.04], ["star", 0.92], ["ribbon", 0.95], ["leafcrown", 1.0], ["beanie", 0.92]],
+	"polaris.isle": [["beanie", 1.0], ["band", 0.94], ["star", 0.92], ["tophat", 1.02], ["ribbon", 0.96]],
+	"betelgeuse.isle": [["", 1.0], ["beanie", 0.95], ["goggles", 1.04], ["ribbon", 0.92], ["star", 1.0]],
 	"sol.jupiter.io": [["beanie", 1.0], ["ribbon", 0.92], ["flower", 1.05], ["band", 0.9], ["goggles", 1.06]],
 	"sol.jupiter.europa": [["shell", 1.0], ["star", 0.92], ["ribbon", 1.06], ["straw", 0.96], ["beanie", 1.0]],
 	"sol.saturn.titan": [["goggles", 1.05], ["leafcrown", 0.92], ["beanie", 1.0], ["flower", 0.88], ["straw", 1.02]],
@@ -58,6 +67,7 @@ func setup(world: Node3D, place: String, neighbours: Array) -> void:
 		var node := Figure.new()
 		add_child(node)
 		node.setup(made[0], made[1])
+		node.north = world.sun_way        # 나침이의 바늘은 늘 북극성을 가리킨다
 		var home: Dictionary = world.homes[index]
 		var spot: Vector2 = home["flat"] + home["door"] * 10.5 + home["door"].orthogonal() * (2.4 if index % 2 == 0 else -2.4)
 		if place == "sol.earth" and index == 0 and world.landmark != Vector2.INF:

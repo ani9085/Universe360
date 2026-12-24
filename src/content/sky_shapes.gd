@@ -4,7 +4,9 @@ extends RefCounted
 ##
 ## 모양 하나: {id, name, own(이웃들의 별자리인지), words, ways[은하 좌표 단위 벡터], lights[그 자리에서 본 등급], lines[[a, b]…],
 ##   centre, up(그림의 위쪽), wide(가운데에서 가장 먼 별까지, 도), bend(지구에서 본 모양과 어긋난 정도, 도),
-##   faint(맨눈에 안 보이는 별 수), sketch[지구에서 본 자리(Vector2, 위가 +y)], tags[{way, words, soft}], sun(해가 이어 붙었는지)}
+##   faint(맨눈에 안 보이는 별 수), sketch[지구에서 본 자리(Vector2, 위가 +y)], sketch_lines, kept[ways 의 별이 sketch 에서 몇 번인지],
+##   home(지금 서 있는 별이 sketch 에서 몇 번인지. 없으면 -1), tags[{way, words, soft}], sun(해가 이어 붙었는지)}
+## 지금 서 있는 별은 하늘에 없다. 그래서 시리우스에서 본 큰개자리에는 시리우스가 빠져 있다.
 
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
@@ -14,6 +16,7 @@ const SEEN := 6.2              ## 맨눈에 보이는 가장 어두운 등급
 const SUN_ABSOLUTE := 4.83
 const SUN_REACH := 8.0         ## 해가 별자리에 이어 붙을 만큼 가까운 각도
 const HOME := 0.05             ## 이보다 가까우면 태양계 안(광년)
+const OWN := 0.12              ## 이보다 가까운 별은 지금 서 있는 곳의 해다(광년). star_field.gd 와 같은 값
 const SUN_NAME := "우리 해"
 
 static var _own: Dictionary = {}
@@ -78,24 +81,41 @@ static func _north() -> Vector3:
 static func _shape(id: String, name: String, words: String, stars: Array, lines: Array, here: Vector3, up: Vector3, own: bool) -> Dictionary:
 	var ways := PackedVector3Array()
 	var from_earth := PackedVector3Array()
+	var seen_from_earth := PackedVector3Array()
 	var lights := PackedFloat32Array()
+	var kept := PackedInt32Array()
+	var home := -1
 	var faint := 0
-	for star: Array in stars:
-		var place := Cosmos.vector(star)
+	for index: int in range(stars.size()):
+		var place := Cosmos.vector(stars[index])
 		var away := place - here
-		ways.append(away.normalized())
 		from_earth.append(place.normalized())
-		var light := float(star[3]) + 5.0 * log(maxf(away.length(), 0.02) / maxf(place.length(), 0.01)) / log(10.0)
+		if away.length() < OWN:
+			home = index
+			continue
+		kept.append(index)
+		ways.append(away.normalized())
+		seen_from_earth.append(place.normalized())
+		var light := float(stars[index][3]) + 5.0 * log(maxf(away.length(), 0.02) / maxf(place.length(), 0.01)) / log(10.0)
 		lights.append(light)
 		if light > SEEN:
 			faint += 1
+	var here_lines: Array = []
+	for line: Array in lines:
+		var a := kept.find(int(line[0]))
+		var b := kept.find(int(line[1]))
+		if a >= 0 and b >= 0:
+			here_lines.append([a, b])
 	var centre := _middle(ways)
 	var sketch := flatten(from_earth, _middle(from_earth), up)
-	var shape := {"id": id, "name": name, "own": own, "words": words, "ways": ways, "lights": lights, "lines": lines.duplicate(true),
-			"centre": centre, "up": up, "wide": _reach(ways, centre), "bend": bend(from_earth, ways), "faint": faint, "sketch": sketch,
-			"tags": [], "sun": false}
+	var shape := {"id": id, "name": name, "own": own, "words": words, "ways": ways, "lights": lights, "lines": here_lines,
+			"centre": centre, "up": up, "wide": _reach(ways, centre), "bend": bend(seen_from_earth, ways), "faint": faint, "sketch": sketch,
+			"sketch_lines": lines.duplicate(true), "kept": kept, "home": home, "tags": [], "sun": false}
 	if here.length() > HOME and not own:
-		shape["up"] = _match_up(ways, centre, up, sketch)
+		var spots := PackedVector2Array()
+		for index: int in kept:
+			spots.append(sketch[index])
+		shape["up"] = _match_up(ways, centre, up, spots)
 	return shape
 
 
@@ -103,12 +123,13 @@ static func _sun_alone(words: String, here: Vector3) -> Dictionary:
 	var way := -here.normalized()
 	return {"id": "sun", "name": SUN_NAME, "own": false, "words": words, "ways": PackedVector3Array([way]), "lights": PackedFloat32Array([sun_light(here)]),
 			"lines": [], "centre": way, "up": _north(), "wide": 4.0, "bend": 0.0, "faint": 0, "sketch": PackedVector2Array(),
+			"sketch_lines": [], "kept": PackedInt32Array(), "home": -1,
 			"tags": [{"way": way, "words": SUN_NAME}], "sun": true}
 
 
 static func _name_star(shape: Dictionary, mark: Array) -> void:
 	if not mark.is_empty():
-		shape["tags"].append({"way": shape["ways"][int(mark[0])], "words": mark[1]})
+		shape["tags"].append({"way": shape["ways"][(shape["kept"] as PackedInt32Array).find(int(mark[0]))], "words": mark[1]})
 
 
 ## 별자리의 가운데. 뿔뿔이 흩어진 모양에서는 별이 가장 많이 모인 쪽을 쓴다.

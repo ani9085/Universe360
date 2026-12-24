@@ -14,7 +14,7 @@ static func run(t: RefCounted) -> void:
 	_post_road(t, "보통 실력 (늘 별 2개, 이웃과 다 인사하고 부탁도 들어줌)", 2, true, 8)
 	_post_road(t, "잘하는 사람 (늘 별 3개, 이웃과 다 인사하고 부탁도 들어줌)", 3, true, 2)
 	_post_road(t, "서툰 사람 (늘 별 1개, 이웃과 다 인사하고 부탁도 들어줌)", 1, true, 40)
-	_post_road(t, "급한 사람 (늘 별 2개, 편지 받는 이만 만남)", 2, false, 60)
+	_post_road(t, "급한 사람 (늘 별 2개, 편지 받는 이만 만남)", 2, false, 75)
 	_base_road(t)
 
 
@@ -38,7 +38,7 @@ static func _post_road(t: RefCounted, who: String, stars: int, friendly: bool, m
 	var done: Dictionary = game.missions.progress(state)
 	t.eq(stuck, "", "막히는 할 일 없음")
 	t.eq(done["done"], done["total"], "할 일 %d개를 모두 마침" % int(done["total"]))
-	t.eq(state["mail"], 18, "편지 열여덟 통 배달")
+	t.eq(state["mail"], 25, "편지 스물다섯 통 배달")
 	t.eq(Schema.validate_state(game.router.snapshot()), "", "끝난 뒤에도 상태가 올바르다")
 	t.ok(int(log["extra"]) <= max_extra, "연료를 모으려고 다시 논 횟수 %d번 (%d번까지 허용)" % [log["extra"], max_extra])
 	t.ok(int(state["tick"]) < 20000, "날아가고 기다린 시간 %d초 (1배속)" % int(state["tick"]))

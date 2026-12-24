@@ -5,6 +5,7 @@ extends RefCounted
 const StarShader := preload("res://scenes/common/shaders/stars.gdshader")
 const PATH := "res://data/cosmos/sky.bin"
 const SUN_ABSOLUTE := 4.83
+const OWN := 0.12              ## 이보다 가까운 별(광년)은 그 마을의 해다. 하늘의 별로는 그리지 않는다
 
 static var _sky: PackedFloat32Array = PackedFloat32Array()
 
@@ -59,7 +60,7 @@ static func create(position: Vector3, turn: Basis, radius: float, options: Dicti
 				continue   # 태양계 안이면 태양은 별이 아니라 해다
 			magnitude = SUN_ABSOLUTE + 5.0 * log(distance / 32.6156) / log(10.0)
 		else:
-			if distance < 0.02:
+			if distance < OWN:
 				continue
 			var from_sun := maxf(place.length(), 0.01)
 			magnitude += 5.0 * log(distance / from_sun) / log(10.0)
@@ -69,6 +70,9 @@ static func create(position: Vector3, turn: Basis, radius: float, options: Dicti
 		# 밝은 별은 조금 크게, 어두운 별은 옅게. 눈이 느끼는 정도에 맞춘 그림 표현이다.
 		var power := clampf((faint - magnitude) / (faint + 1.5), 0.0, 1.0)
 		var size := lerpf(0.0011, 0.0062, pow(power, 2.1))
+		if magnitude < -1.5:
+			# 지구에서는 볼 수 없을 만큼 밝은 별(좀생이별의 자매들)
+			size *= 1.0 + 0.9 * clampf((-1.5 - magnitude) / 6.0, 0.0, 1.0)
 		var color := color_of(tint)
 		color.a = clampf(lerpf(0.22, 1.0, pow(power, 0.75)) * gain, 0.0, 1.0)
 		var base := points.size()

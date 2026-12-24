@@ -33,6 +33,18 @@ vec3 sheet(vec3 p) {
 	return vec3(atan(p.x / a.z) * radius, atan(p.y / a.z) * radius, p.z > 0.0 ? 4.0 : 5.0);
 }
 
+// 베의 실 한 올 색: 쉰두 올마다 옥색과 분홍 줄이 든다
+vec3 yarn(float which, float side) {
+	float stripe = mod(which, 52.0);
+	if (stripe < 7.5) {
+		return color_c;
+	}
+	if ((stripe > 9.5 && stripe < 11.5) || (stripe > 27.5 && stripe < 32.5)) {
+		return color_d;
+	}
+	return mix(color_a, color_b, hash(vec3(which, side, 4.0)));
+}
+
 void vertex() {
 	place = VERTEX;
 }
@@ -223,6 +235,121 @@ void fragment() {
 			lines = max(lines, smoothstep(1.9, 1.6, length(vec2((turn - 1.1 - s) * reach, off - reach))) * 0.95);
 		}
 		base = mix(base, color_c, lines);
+	} else if (style == 16) {
+		// 눈밭에 남은 별 자국: 이정표를 가운데 두고 동그랗게 돈다
+		base = mix(color_a, color_b, smoothstep(0.38, 0.62, broad));
+		base = mix(base, color_c, smoothstep(0.58, 0.74, fine) * 0.28);
+		float off = acos(clamp(dot(p, symbol), -1.0, 1.0)) * radius;
+		vec3 u = normalize(cross(vec3(0.3, 0.2, 1.0), symbol));
+		float turn = atan(dot(p, cross(symbol, u)), dot(p, u)) / 6.2831853 + 0.5;
+		float row = off / 4.2;
+		float n = floor(row);
+		float pieces = 2.0 + floor(3.0 * hash(vec3(n, 7.0, 2.0)));
+		float t = fract((turn + hash(vec3(n, 3.0, 1.0))) * pieces);
+		float reach = 0.42 + 0.40 * hash(vec3(n, 5.0, 2.0));
+		float side = (fract(row) - 0.5) * 4.2;
+		float along = (t - reach) / pieces * 6.2831853 * radius * sin(off / radius);
+		float arc = smoothstep(0.48, 0.34, abs(side)) * step(t, reach) * smoothstep(0.0, 0.7, t / reach);
+		float head = smoothstep(1.10, 0.92, length(vec2(along, side)));
+		vec3 ink = hash(vec3(n, 2.0, 8.0)) < 0.5 ? color_d : mix(color_c, base, 0.10);
+		base = mix(base, ink, clamp(arc * 0.85 + head, 0.0, 1.0) * smoothstep(8.0, 11.0, off));
+		shine = 0.10;
+	} else if (style == 17) {
+		// 부글부글 부푼 거품: 가운데는 밝고, 가장자리는 식어서 가라앉는다
+		vec3 q = p * 10.0 + (vec3(fbm(p * 5.0), fbm(p * 5.0 + 3.1), fbm(p * 5.0 + 6.7)) - 0.5) * 1.1;
+		vec2 cell = plates(q);
+		base = mix(color_a, color_b, smoothstep(0.36, 0.40, cell.y) * 0.5 + smoothstep(0.70, 0.74, cell.y) * 0.5);
+		base = mix(base, color_d, smoothstep(0.18, 0.46, cell.x) * 0.6);
+		base = mix(color_c, base, smoothstep(0.012, 0.10, cell.x));
+		base *= 0.96 + 0.08 * noise(p * 190.0);
+	} else if (style == 18) {
+		// 커다란 베 한 필: 씨실과 날실이 번갈아 오르내린다
+		vec3 q = sheet(p);
+		float size = radius * 1.5707963 / 312.0;
+		vec2 at = q.xy / size;
+		vec2 thread = floor(at);
+		vec2 part = fract(at) - 0.5;
+		bool over = mod(thread.x + thread.y, 2.0) < 0.5;
+		vec3 up_down = yarn(thread.x, 1.0 + q.z);
+		vec3 across = yarn(thread.y, 8.0 + q.z);
+		float bulge = over ? part.x : part.y;
+		float along = over ? part.y : part.x;
+		vec3 strand = (over ? up_down : across) * (1.04 - 1.1 * bulge * bulge) * (1.0 - 0.13 * smoothstep(0.22, 0.5, abs(along)));
+		strand *= 0.975 + 0.05 * sin((along * 2.2 + bulge * 1.2) * 12.0);
+		base = mix((up_down + across) * 0.47, strand, smoothstep(80.0, 26.0, -VERTEX.z));
+		base = mix(base, base * 1.05, smoothstep(0.5, 0.56, broad));
+	} else if (style == 19) {
+		// 누런 논: 논마다 벼 줄의 방향이 다르고, 사이에는 풀이 난 둑이 있다
+		vec3 q = sheet(p);
+		float size = radius * 1.5707963 / 9.0;
+		vec2 at = q.xy + (vec2(fbm(p * 6.0), fbm(p * 6.0 + 5.0)) - 0.5) * 18.0;
+		vec2 cell = floor(at / size);
+		vec2 part = fract(at / size);
+		float pick = hash(vec3(cell, q.z + 2.0));
+		vec2 way = vec2(cos(pick * 3.1416), sin(pick * 3.1416));
+		float ear = abs(fract(dot(at, way) / 2.0) - 0.5) * 2.0;
+		float close = smoothstep(150.0, 45.0, -VERTEX.z);
+		base = mix(color_a, color_b, hash(vec3(cell.y, cell.x, q.z + 5.0)));
+		base = mix(base, color_c, mix(0.18, smoothstep(0.50, 0.95, ear) * 0.62, close));
+		base = mix(base, color_b * 1.08, smoothstep(0.42, 0.10, ear) * smoothstep(0.50, 0.62, noise(p * 330.0)) * 0.6 * close);
+		vec2 edge = min(part, 1.0 - part) * size;
+		float bank = min(edge.x, edge.y);
+		base = mix(color_d * (0.90 + 0.2 * noise(p * vec3(420.0, 160.0, 420.0))), base, smoothstep(1.5, 1.9, bank));
+		base = mix(base, color_c * 0.72, smoothstep(0.55, 0.05, abs(bank - 2.2)) * 0.45);
+	} else if (style == 20) {
+		// 푸른 안개를 빗으로 빗은 결. 작은 빛이 점점이 박혀 있다
+		float flow = fbm(p * vec3(4.0, 7.0, 4.0) + fbm(p * 3.0) * 2.2);
+		float comb = abs(fract(flow * 15.0) - 0.5) * 2.0;
+		base = mix(color_a, color_b, smoothstep(0.40, 0.62, flow));
+		base = mix(base, color_c, smoothstep(0.52, 0.95, comb) * 0.5);
+		base = mix(base, color_d, smoothstep(0.28, 0.02, comb) * 0.26);
+		vec3 grid = p * 44.0;
+		vec3 cell = floor(grid);
+		float dot_ = smoothstep(0.26, 0.15, length(fract(grid) - 0.5 - (vec3(hash(cell + 1.3), hash(cell + 2.7), hash(cell + 4.1)) - 0.5) * 0.4)) * step(0.90, hash(cell));
+		base = mix(base, color_d, dot_ * 0.9);
+		glow = dot_ * 0.75;
+		shine = 0.15;
+	} else if (style == 21) {
+		// 갈퀴로 빗은 모래: 소리가 퍼지듯 여러 곳에서 동그랗게 번진다
+		base = mix(color_a, color_b, smoothstep(0.42, 0.58, broad));
+		float least = 1.0e6;
+		float second = 1.0e6;
+		float off = 0.0;
+		for (int i = 0; i < 14; i++) {
+			float s = float(i);
+			vec3 c = i == 0 ? symbol : normalize(vec3(hash(vec3(s, 3.0, 2.0)) - 0.5, hash(vec3(s, 6.0, 4.0)) - 0.42, hash(vec3(s, 2.0, 9.0)) - 0.5));
+			float here = acos(clamp(dot(p, c), -1.0, 1.0)) * radius;
+			float weigh = here / (0.55 + 0.75 * hash(vec3(s, 8.0, 3.0)));
+			if (weigh < least) {
+				second = least;
+				least = weigh;
+				off = here;
+			} else if (weigh < second) {
+				second = weigh;
+			}
+		}
+		float rake = abs(fract(off / 2.5) - 0.5) * 2.0;
+		// 두 물결이 만나는 데는 손으로 쓸어 놓은 듯 결을 지운다.
+		float close = smoothstep(140.0, 40.0, -VERTEX.z) * smoothstep(1.0, 9.0, second - least);
+		base = mix(base, color_c, mix(0.16, smoothstep(0.48, 0.94, rake) * 0.58, close));
+		base = mix(base, vec3(1.0, 0.98, 0.93), smoothstep(0.34, 0.06, rake) * 0.30 * close);
+		float moss = fbm(p * 9.0 + 8.0);
+		base = mix(base, color_d * (0.92 + 0.16 * noise(p * 300.0)), smoothstep(0.605, 0.625, moss));
+		base = mix(base, color_c * 0.8, smoothstep(0.585, 0.605, moss) * smoothstep(0.625, 0.605, moss) * 0.7);
+	} else if (style == 22) {
+		// 운동회 마당: 깎은 결이 번갈아 드러난 잔디와, 하얀 가루로 그은 금
+		float band = asin(clamp(p.x, -1.0, 1.0)) * radius / 10.0;
+		base = mix(color_a, color_b, smoothstep(0.46, 0.54, abs(fract(band * 0.5) - 0.5) * 2.0));
+		base = mix(base, color_c, smoothstep(0.62, 0.66, fine) * 0.22);
+		base *= 0.94 + 0.12 * noise(p * vec3(420.0, 160.0, 420.0));
+		float far_ = theta * radius;
+		float off = acos(clamp(dot(p, symbol), -1.0, 1.0)) * radius;
+		float chalk = max(smoothstep(0.36, 0.20, abs(far_ - 19.0)), smoothstep(0.36, 0.20, abs(off - 17.0)));
+		for (int i = 0; i < 6; i++) {
+			chalk = max(chalk, smoothstep(0.34, 0.18, abs(far_ - 118.0 - float(i) * 3.6)));
+			chalk = max(chalk, smoothstep(0.34, 0.18, abs(far_ - 330.0 - float(i) * 3.6)));
+		}
+		base = mix(base, color_d, chalk * (0.70 + 0.30 * noise(p * 700.0)));
 	} else {
 		float ruled = mod(flat_place.y + sin(flat_place.x * 0.03) * 2.0, 11.0);
 		base = mix(color_a, color_b, smoothstep(0.44, 0.48, broad));

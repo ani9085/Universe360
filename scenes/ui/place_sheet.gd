@@ -19,7 +19,8 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	var left := Ui.column(14)
 	left.custom_minimum_size.x = 470
 	line.add_child(left)
-	left.add_child(Ui.text("진짜 숫자" if not session.catalog.is_imagined(place) else "이곳은 상상으로 지은 곳이에요", Ui.BODY, Ui.INK, true))
+	var beside_star := not _real_star(session, place).is_empty()
+	left.add_child(Ui.text("정거장은 상상이지만 별은 진짜예요" if beside_star else ("이곳은 상상으로 지은 곳이에요" if session.catalog.is_imagined(place) else "진짜 숫자"), Ui.BODY, Ui.INK, true))
 	for fact: Array in facts(session, place):
 		var row_ := Ui.row(20)
 		var name_ := Ui.text(fact[0], Ui.BODY, Ui.INK_SOFT)
@@ -46,10 +47,37 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 		right.add_child(Ui.para("아직 %d개가 숨어 있어요. 이웃에게 물어보면 어느 쪽인지 알려 줘요." % (found["items"].size() - got.size()), 470, Ui.SMALL, Ui.INK_SOFT))
 
 	body.add_child(Ui.gap(6))
-	var made_up := "마을과 이웃, 땅 모양과 자원, 행성의 크기는 이야기로 꾸몄어요."
+	var made_up := "%s 이웃, 땅 모양과 자원, %s 이야기로 꾸몄어요." % (["정거장과", "이곳의 중력은"] if beside_star else ["마을과", "행성의 크기는"])
 	if not sky_sentence.is_empty():
 		made_up += " " + sky_sentence
 	body.add_child(Ui.para(made_up, 1020, Ui.SMALL, Ui.INK_SOFT))
+
+
+## 상상 정거장이 곁에 둔 진짜 별. 없으면 빈 것.
+static func _real_star(session: RefCounted, place: String) -> Dictionary:
+	var star: Dictionary = session.catalog.get_body(session.catalog.system_of(place))
+	return star if session.catalog.is_imagined(place) and star.get("solar_radii") != null else {}
+
+
+## 별을 태양과 견준 문장들
+static func star_facts(star: Dictionary, prefix: String = "") -> Array:
+	var out: Array = []
+	var wide := float(star["solar_radii"])
+	out.append([prefix + "크기", "태양 지름의 %s배쯤이에요." % _about(wide)])
+	if star.get("solar_luminosities") != null:
+		var light := float(star["solar_luminosities"])
+		out.append([prefix + "밝기", "태양보다 %s배쯤 밝아요." % _about(light) if light >= 1.0 else "태양의 %d%%쯤 돼요." % int(round(light * 100.0))])
+	if star.get("temperature_k") != null:
+		var kelvin := float(star["temperature_k"])
+		out.append([prefix + "온도", "겉이 %s도쯤이에요. %s" % [Ui.thousands(snappedf(kelvin - 273.0, 100.0)),
+				"태양과 비슷해요." if absf(kelvin - 5772.0) < 300.0 else ("태양보다 뜨거워요." if kelvin > 5772.0 else "태양보다 차가워요.")]])
+	return out
+
+
+static func _about(value: float) -> String:
+	if value < 10.0:
+		return "%.1f" % value
+	return Ui.korean_number(snappedf(value, 1.0 if value < 100.0 else pow(10.0, floorf(log(value) / log(10.0)) - 1.0)))
 
 
 ## 자료에 있는 값만 문장으로. [[이름, 문장]…]
@@ -57,7 +85,10 @@ static func facts(session: RefCounted, place: String) -> Array:
 	var body_: Dictionary = session.catalog.get_body(place)
 	var out: Array = []
 	var gravity: Variant = body_.get("surface_gravity_ms2")
-	if not session.worlds.afloat(place).is_empty():
+	var star := _real_star(session, place)
+	if not star.is_empty():
+		out.append_array(star_facts(star, "별 "))
+	elif not session.worlds.afloat(place).is_empty():
 		out.append(["몸무게", session.worlds.afloat(place)])
 	elif gravity != null and place != Schema.EARTH:
 		var weight: float = 30.0 * float(gravity) / 9.80665
@@ -67,7 +98,9 @@ static func facts(session: RefCounted, place: String) -> Array:
 	var distance := light_text(session, place)
 	if not distance.is_empty():
 		out.append(["거리", distance])
-	if body_.get("radius_km") != null and place != Schema.EARTH:
+	if body_.get("solar_radii") != null and float(body_["solar_radii"]) >= 0.1:
+		out.append_array(star_facts(body_))
+	elif body_.get("radius_km") != null and place != Schema.EARTH:
 		var times: float = float(body_["radius_km"]) / 6371.0084
 		out.append(["크기", "지구 지름의 %s배예요." % ("%.2f" % times if times < 1.0 else "%.1f" % times)])
 	if body_.get("orbital_period_days") != null and body_["kind"] != "moon":

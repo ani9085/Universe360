@@ -1,5 +1,5 @@
 extends SceneTree
-## 꼬마 행성 미리보기: Godot --script res://tools/models/world.gd -- 폴더 세계ID[@방위,거리,높이,내려보기] …
+## 꼬마 행성 미리보기: Godot --script res://tools/models/world.gd -- 폴더 세계ID[@방위,거리,높이,걸어간 거리,올려다보기(도)] …
 ## 게임 규칙 없이 무대(world_scene)만 세우고 한 장씩 찍는다.
 
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
@@ -41,6 +41,8 @@ func _run() -> void:
 		var ahead := (PlanetMap.to_sphere(focus_flat.x + way.x, focus_flat.y + way.y) - PlanetMap.to_sphere(focus_flat.x, focus_flat.y)).normalized()
 		camera.position = focus - ahead * far + up * high
 		camera.look_at(focus + ahead * 10.0 + up * 3.0, up)
+		if view.size() > 4:
+			camera.rotate_object_local(Vector3.RIGHT, deg_to_rad(float(view[4])))
 		camera.make_current()
 		for frame: int in range(30):
 			world.follow(camera.global_transform, up, focus, 0.016)

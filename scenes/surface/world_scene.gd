@@ -75,6 +75,7 @@ var _moving: Array = []              ## 지금 움츠리거나 자라는 것들
 var _part_wait := 0.0
 var _spinners: Array = []            ## 상징물에서 도는 조각 [조각, 1초에 도는 각]
 var _swayers: Array = []             ## 바람에 흔들리는 조각(방패연)
+var _breathers: Array = []           ## 부풀었다 줄었다 하는 별 [공, 본디 모양, 폭]
 var _time := 0.0
 var _catalog: RefCounted
 var _ephemeris: RefCounted
@@ -355,6 +356,8 @@ func _build_sky(jd: float) -> void:
 	_add_disc("sun", sun_way)
 	if look.has("sun2"):
 		_add_disc("sun2", Looks.direction(look["sun2"]["way"]))
+	for mate: Dictionary in look.get("mates", []):
+		_add_mate(mate)
 	if look.has("host"):
 		_add_host(look["host"])
 	for entry: Array in look.get("sky", []):
@@ -398,7 +401,7 @@ static func _facing(way: Vector3) -> Basis:
 func _add_disc(key: String, way: Vector3) -> void:
 	var setting: Dictionary = look[key]
 	var root_id: String = _catalog.system_of(id)
-	var star_id := root_id if key == "sun" else "kepler16.star-b"
+	var star_id := root_id if key == "sun" else str(setting.get("body", "kepler16.star-b"))
 	var degrees := 0.0
 	var radius: Variant = _catalog.get_body(star_id).get("radius_km")
 	var distance := _star_distance()
@@ -427,10 +430,46 @@ func _add_disc(key: String, way: Vector3) -> void:
 	paint.albedo_color = Color(str(setting.get("disc", setting["color"]))) * 1.9
 	ball.material_override = paint
 	ball.position = way * SKY_REACH
+	if setting.has("face"):
+		_paint_face(ball, setting, way)
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sky.add_child(ball)
-	var halo := BodyStyle.glow_quad(maxf(shape.radius * 9.0, SKY_REACH * 0.16), Color(str(setting["color"])), 0.85, 3.0)
-	halo.position = way * (SKY_REACH - shape.radius)
+	var huge := shown > 12.0
+	var halo := BodyStyle.glow_quad(shape.radius * 4.4 if huge else maxf(shape.radius * 9.0, SKY_REACH * 0.16), Color(str(setting["color"])), 2.2 if huge else 0.85, 3.0)
+	# 하늘을 채우는 큰 별은 빛을 뒤에 두어 얼굴이 씻기지 않게 한다.
+	halo.position = way * (SKY_REACH + shape.radius * (1.0 if huge else -1.3))
+	_sky.add_child(halo)
+	_discs.append_array([ball, halo])
+	if setting.get("face", {}).has("breath"):
+		_breathers.append([ball, ball.basis, float(setting["face"]["breath"])])
+
+
+## 별의 얼굴: face {flat 옆으로 납작한 정도, tilt 기울기(도), waist 어두운 허리, boil 거품, spots 얼룩, cool 차가운 데의 색, energy, breath 숨 쉬는 폭}
+func _paint_face(ball: MeshInstance3D, setting: Dictionary, way: Vector3) -> void:
+	var face: Dictionary = setting["face"]
+	ball.material_override = BodyStyle.face_material(setting)
+	var top := (Vector3.UP - way * way.y).normalized().rotated(way, deg_to_rad(float(face.get("tilt", 0.0))))
+	ball.basis = Basis(top.cross(-way).normalized(), top, -way) * Basis.from_scale(Vector3(1.0, float(face.get("flat", 1.0)), 1.0))
+
+
+## 함께 있는 다른 별. 너무 멀어 동그라미로 보이지 않으므로 밝은 점과 번진 빛으로만 그린다.
+func _add_mate(mate: Dictionary) -> void:
+	var way := Looks.direction(mate["way"])
+	var tint := Color(str(mate["color"]))
+	var ball := MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radius = SKY_REACH * sin(deg_to_rad(float(mate["size"]) * 0.5))
+	shape.height = shape.radius * 2.0
+	ball.mesh = shape
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = tint * 2.2
+	ball.material_override = paint
+	ball.position = way * SKY_REACH
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sky.add_child(ball)
+	var halo := BodyStyle.glow_quad(shape.radius * 26.0, tint, 0.8, 3.4)
+	halo.position = way * (SKY_REACH - shape.radius * 2.0)
 	_sky.add_child(halo)
 	_discs.append_array([ball, halo])
 
@@ -681,7 +720,8 @@ func _scatter(seed: int, deposits: Array) -> void:
 			add_child(node)
 			_batches.append({"node": node, "way": FACETS[facet]})
 		for item: Dictionary in items:
-			if float(item["size"]) > 2.6 and model in ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk"]:
+			if float(item["size"]) > 2.6 and model in ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk",
+					"silvertree", "snowfir", "stonecairn", "balloontree", "mulberry", "haystack", "persimmon", "trumpetflower"]:
 				clear_spots.append({"flat": item["flat"], "radius": float(item["size"]) * 0.42})
 
 
@@ -985,6 +1025,8 @@ func follow(eye: Transform3D, up: Vector3, focus: Vector3, delta: float) -> void
 			(spinner[0] as Node3D).rotate_object_local(Vector3.UP, float(spinner[1]) * delta)
 		for node: Node3D in _swayers:
 			node.rotation = Vector3(sin(_time * 1.7) * 0.05, sin(_time * 0.9) * 0.10, sin(_time * 1.3) * 0.07 + sin(_time * 3.1) * 0.02)
+		for one: Array in _breathers:
+			(one[0] as Node3D).basis = (one[1] as Basis) * Basis.from_scale(Vector3.ONE * (1.0 + sin(_time * 0.62) * float(one[2])))
 	if _clouds != null:
 		_clouds.rotate(Vector3(0.2, 1.0, 0.1).normalized(), delta * 0.008)
 	_motes.global_transform = Transform3D(PlanetMap.basis_for(up), focus + up * 14.0)
