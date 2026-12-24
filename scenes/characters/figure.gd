@@ -1,0 +1,344 @@
+extends Node3D
+## 점토 인형 하나. 모형(assets/models/<이름>.res)의 조각을 이어 붙이고, 걷기·숨쉬기·눈 깜빡임·손짓을 셈으로 움직인다.
+## 앞은 -Z, 발은 y=0, 키는 약 2. 크기는 바깥에서 scale 로 정한다.
+
+const Clay := preload("res://scenes/common/clay.gd")
+
+const BLINK_SECONDS := 0.13
+
+var model: String = ""
+var rig: Dictionary = {}
+var walk_speed := 0.0        ## 0 = 서 있음, 1 = 보통 걸음
+var gravity_scale := 1.0     ## 뛸 때의 중력(지구 = 1)
+var lively := true           ## 끄면 가만히 있는다(움직임 줄이기, 사진 찍기)
+
+var _body := Node3D.new()
+var _head := Node3D.new()
+var _arms: Array[Node3D] = []
+var _legs: Array[Node3D] = []
+var _tail: Node3D
+var _eyes: Array[Node3D] = []
+var _mouth: MeshInstance3D
+var _bubble: Array[Node3D] = []
+var _held: Node3D
+var _time := 0.0
+var _phase := 0.0
+var _next_blink := 1.0
+var _blink := 0.0
+var _hop := -1.0
+var _hop_height := 0.7
+var _hop_seconds := 0.6
+var _wave := 0.0
+var _cheer := 0.0
+var _talk := 0.0
+var _mood := "smile"
+var _look := Vector2.ZERO
+var _look_target := Vector2.ZERO
+var _seed := 0.0
+
+
+## look 의 키: tint(Color), size(float), accessory(조각 이름), helmet(bool), seed(float)
+func setup(name_: String, look: Dictionary = {}) -> Node3D:
+	model = name_
+	name = name_.capitalize()
+	var found := Clay.bundle(name_)
+	if found.is_empty():
+		return self
+	rig = found["rig"]
+	_seed = float(look.get("seed", randf() * 10.0))
+	_time = _seed * 1.7
+	_next_blink = 0.6 + fmod(_seed * 3.1, 3.0)
+	var pivots: Dictionary = rig.get("pivots", {})
+	var parts: Dictionary = found["parts"]
+	var hip := _pivot(pivots, "body")
+	_body.position = hip
+	add_child(_body)
+	_body.add_child(Clay.part(name_, "body"))
+	if parts.has("head"):
+		_head.position = _pivot(pivots, "head") - hip
+		_body.add_child(_head)
+		_head.add_child(Clay.part(name_, "head"))
+	else:
+		_head.position = Vector3.ZERO
+		_body.add_child(_head)
+	for sign_: float in [1.0, -1.0]:
+		for limb: String in ["arm", "leg"]:
+			if not parts.has(limb):
+				continue
+			var holder := Node3D.new()
+			var at := _pivot(pivots, limb)
+			at.x *= sign_
+			var mesh := Clay.part(name_, limb)
+			mesh.scale.x = sign_
+			holder.add_child(mesh)
+			if limb == "arm":
+				holder.position = at - hip
+				_body.add_child(holder)
+				_arms.append(holder)
+			else:
+				holder.position = at
+				add_child(holder)
+				_legs.append(holder)
+	for extra: String in parts:
+		if extra in ["body", "head", "arm", "leg", "tail"]:
+			continue
+		var node := Clay.part(name_, extra)
+		var on_head: bool = extra in rig.get("on_head", [])
+		node.position = _pivot(pivots, extra) - (hip + _head.position if on_head else hip)
+		(_head if on_head else _body).add_child(node)
+	if parts.has("tail"):
+		_tail = Node3D.new()
+		_tail.position = _pivot(pivots, "tail") - hip
+		_tail.add_child(Clay.part(name_, "tail"))
+		_body.add_child(_tail)
+	_add_face(hip)
+	_add_gear(hip)
+	if look.has("accessory"):
+		_add_accessory(look["accessory"], hip, look.get("accessory_scale", 1.0))
+	if look.has("tint"):
+		set_tint(look["tint"])
+	scale = Vector3.ONE * float(look.get("size", 1.0))
+	set_helmet(bool(look.get("helmet", false)))
+	return self
+
+
+static func _pivot(pivots: Dictionary, key: String) -> Vector3:
+	return Clay.to_vector(pivots[key]) if pivots.has(key) else Vector3.ZERO
+
+
+func _add_face(hip: Vector3) -> void:
+	var origin := hip + _head.position
+	for eye: Array in rig.get("eyes", []):
+		for sign_: float in ([1.0, -1.0] if absf(eye[0]) > 0.001 else [1.0]):
+			var holder := Node3D.new()
+			holder.position = Vector3(eye[0] * sign_, eye[1], eye[2]) - origin
+			holder.scale = Vector3.ONE * float(eye[3])
+			holder.set_meta("size", float(eye[3]))
+			# 옆으로 갈수록 얼굴을 따라 살짝 돌려 붙인다
+			holder.rotation.y = -sign_ * atan2(absf(eye[0]), absf(eye[2])) * 0.55
+			if rig.get("eyes_flip", false):
+				holder.rotation.z = PI
+			holder.add_child(Clay.part("gear", eye[4]))
+			_head.add_child(holder)
+			_eyes.append(holder)
+	if rig.get("mouth") != null:
+		_mouth = Clay.part("gear", rig["mouth"][4])
+		_mouth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mouth.position = Vector3(rig["mouth"][0], rig["mouth"][1], rig["mouth"][2]) - origin
+		_mouth.scale = Vector3.ONE * float(rig["mouth"][3])
+		_mouth.rotation_degrees.x = float(rig["mouth"][5]) if rig["mouth"].size() > 5 else 0.0
+		if rig.get("eyes_flip", false):
+			_mouth.rotation.z = PI
+		if rig["mouth"].size() > 6:
+			var lit := StandardMaterial3D.new()
+			lit.albedo_color = Color(rig["mouth"][6])
+			lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_mouth.material_override = lit
+		_head.add_child(_mouth)
+		_mood = rig["mouth"][4]
+
+
+## 집배원의 모자·가방·목도리·유리 헬멧
+func _add_gear(hip: Vector3) -> void:
+	var origin := hip + _head.position
+	if rig.get("cap") != null:
+		var cap := Clay.part("gear", "cap")
+		cap.position = Vector3(rig["cap"][0], rig["cap"][1], rig["cap"][2]) - origin
+		cap.scale = Vector3.ONE * float(rig["cap"][3])
+		cap.rotation_degrees = Vector3(rig["cap"][4], 0, rig["cap"][5])
+		_head.add_child(cap)
+	if rig.get("scarf") != null:
+		var scarf := Clay.part("gear", "scarf")
+		scarf.position = Vector3(rig["scarf"][0], rig["scarf"][1], rig["scarf"][2]) - hip
+		scarf.scale = Vector3.ONE * float(rig["scarf"][3])
+		_body.add_child(scarf)
+		var end := Clay.part("gear", "scarf_tail")
+		end.position = scarf.position + Vector3(-0.17, -0.02, -0.29) * float(rig["scarf"][3])
+		end.rotation_degrees = Vector3(-8, 0, -10)
+		_body.add_child(end)
+	if rig.get("bag") != null:
+		var bag := Clay.part("gear", "bag")
+		bag.position = Vector3(rig["bag"][0], rig["bag"][1], rig["bag"][2]) - hip
+		bag.scale = Vector3.ONE * float(rig["bag"][3])
+		bag.rotation_degrees.y = float(rig["bag"][4])
+		_body.add_child(bag)
+	if rig.get("badge") != null:
+		var badge := Clay.part("gear", "letter")
+		badge.position = Vector3(rig["badge"][0], rig["badge"][1], rig["badge"][2]) - hip
+		badge.scale = Vector3.ONE * float(rig["badge"][3])
+		badge.rotation_degrees.x = float(rig["badge"][4])
+		_body.add_child(badge)
+	if rig.get("bubble") != null:
+		var glass := Clay.part("gear", "bubble")
+		glass.position = Vector3(rig["bubble"][0], rig["bubble"][1], rig["bubble"][2]) - origin
+		glass.scale = Vector3.ONE * float(rig["bubble"][3])
+		glass.sorting_offset = 2.0
+		var collar := Clay.part("gear", "collar")
+		collar.position = Vector3(0, 1.0, 0) - hip
+		collar.scale = Vector3(0.44, 0.44, 0.42)
+		_head.add_child(glass)
+		_body.add_child(collar)
+		_bubble = [glass, collar]
+
+
+func _add_accessory(part_name: String, hip: Vector3, size: float) -> void:
+	var spots: Dictionary = rig.get("spots", {})
+	var spot: Array = spots.get(part_name, spots.get("top", [0, 1.9, 0, 1.0]))
+	var node := Clay.part("trinkets", part_name)
+	var on_body: bool = spots.has(part_name) and spot.size() > 4 and spot[4] == "body"
+	node.position = Vector3(spot[0], spot[1], spot[2]) - (hip if on_body else hip + _head.position)
+	node.scale = Vector3.ONE * float(spot[3]) * size
+	(_body if on_body else _head).add_child(node)
+
+
+## 공기 없는 곳에서는 유리 헬멧을 쓴다. 로봇과 물곰은 쓰지 않는다.
+func set_helmet(on: bool) -> void:
+	for node: Node3D in _bubble:
+		node.visible = on
+
+
+func set_tint(color: Color) -> void:
+	for node: Node in find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.material_override is ShaderMaterial and str(mesh.name) in ["body", "head", "arm", "leg", "tail"]:
+			mesh.set_instance_shader_parameter("tint", color)
+
+
+# ── 몸짓 ──
+
+func wave(seconds: float = 1.6) -> void:
+	_wave = seconds
+
+
+func cheer(seconds: float = 1.6) -> void:
+	_cheer = seconds
+	hop(0.5)
+
+
+func talk(seconds: float) -> void:
+	_talk = seconds
+
+
+func hop(height: float = 0.7) -> void:
+	if _hop >= 0.0:
+		return
+	_hop = 0.0
+	_hop_height = height / maxf(gravity_scale, 0.12) if gravity_scale < 1.0 else height
+	_hop_seconds = 0.62 / sqrt(maxf(gravity_scale, 0.12))
+
+
+func is_hopping() -> bool:
+	return _hop >= 0.0
+
+
+## 표정: smile, open, oh, sad, cat
+func set_mood(mood: String) -> void:
+	if _mouth == null or mood == _mood:
+		return
+	_mood = mood
+	_mouth.mesh = Clay.bundle("gear")["parts"][mood]
+
+
+func mood_home() -> void:
+	if rig.get("mouth") != null:
+		set_mood(rig["mouth"][4])
+
+
+## 고개를 돌려 바라본다(왼쪽/오른쪽, 위/아래, 라디안)
+func look(yaw: float, pitch: float = 0.0) -> void:
+	_look_target = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.5))
+
+
+func hold(node: Node3D) -> void:
+	drop()
+	_held = node
+	if _arms.size() > 0:
+		_arms[0].add_child(node)
+
+
+func drop() -> void:
+	if _held != null:
+		_held.queue_free()
+		_held = null
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	var walking := clampf(walk_speed, 0.0, 1.6)
+	_phase += delta * (5.0 + 5.5 * walking) * (1.0 if walking > 0.02 else 0.0)
+	var calm := 1.0 if lively else 0.0
+	var stride := sin(_phase) * 0.72 * minf(walking, 1.0)
+	var breathe := sin(_time * 2.1) * 0.012 * calm
+
+	# 몸: 숨쉬기와 걸음의 오르내림
+	var bob := absf(sin(_phase)) * 0.055 * minf(walking, 1.0)
+	var squash := 0.0
+	var lift := 0.0
+	if _hop >= 0.0:
+		_hop += delta
+		var t := _hop / _hop_seconds
+		if t >= 1.0:
+			_hop = -1.0
+			squash = 0.0
+		else:
+			lift = 4.0 * _hop_height * t * (1.0 - t)
+			squash = -0.10 * sin(t * PI) + 0.16 * (smoothstep(0.86, 1.0, t))
+	var hip := _pivot(rig.get("pivots", {}), "body")
+	_body.position = hip + Vector3(0, bob + lift, 0)
+	_body.scale = Vector3(1.0 + squash * 0.6 - breathe * 0.5, 1.0 - squash + breathe, 1.0 + squash * 0.6 - breathe * 0.5)
+	_body.rotation.z = sin(_phase) * 0.045 * minf(walking, 1.0)
+	_body.rotation.x = -0.07 * minf(walking, 1.0)
+	for index: int in range(_legs.size()):
+		var sign_ := 1.0 if index == 0 else -1.0
+		var leg := _legs[index]
+		var base := _pivot(rig.get("pivots", {}), "leg")
+		base.x *= sign_
+		leg.position = base + Vector3(0, lift + maxf(0.0, sin(_phase * 1.0 + (0.0 if index == 0 else PI))) * 0.05 * minf(walking, 1.0), 0)
+		if rig.get("walk", "") == "roll":
+			leg.rotation.x = 0.0
+			leg.get_child(0).rotation.x = 0.0
+		else:
+			leg.rotation.x = stride * sign_ if _hop < 0.0 else 0.35 * sign_
+
+	# 팔: 걸을 때 엇갈려 흔들고, 인사하면 한 팔을 든다
+	_wave = maxf(_wave - delta, 0.0)
+	_cheer = maxf(_cheer - delta, 0.0)
+	for index: int in range(_arms.size()):
+		var sign_ := 1.0 if index == 0 else -1.0
+		var arm := _arms[index]
+		var goal := Vector3(-stride * sign_ * 0.9, 0, sin(_time * 2.1) * 0.04 * calm * sign_)
+		if _cheer > 0.0:
+			goal = Vector3(-0.2, 0, sign_ * (2.15 + sin(_time * 14.0) * 0.18))
+		elif _wave > 0.0 and index == 0:
+			goal = Vector3(-0.25, 0, 2.2 + sin(_time * 11.0) * 0.32)
+		elif _held != null and index == 0:
+			goal = Vector3(-0.9, 0, 0.3)
+		arm.rotation = arm.rotation.lerp(goal, 1.0 - exp(-delta * 14.0))
+
+	# 고개와 꼬리
+	_look = _look.lerp(_look_target, 1.0 - exp(-delta * 7.0))
+	_talk = maxf(_talk - delta, 0.0)
+	var nod := sin(_time * 9.0) * 0.045 if _talk > 0.0 else 0.0
+	_head.rotation = Vector3(_look.y + nod + sin(_time * 0.9) * 0.015 * calm, _look.x + sin(_time * 0.6 + _seed) * 0.05 * calm, sin(_time * 0.75 + _seed) * 0.03 * calm)
+	if _tail != null:
+		if rig.get("tail", "") == "wag":
+			_tail.rotation.y = sin(_time * (13.0 if _cheer > 0.0 or walking > 0.1 else 6.5)) * 0.35 * calm
+		else:
+			_tail.rotation = Vector3(sin(_time * 1.3) * 0.08, sin(_time * 1.9) * 0.28, 0) * calm
+	if _talk > 0.0 and _mouth != null:
+		_mouth.scale.y = _mouth.scale.x * (0.75 + absf(sin(_time * 13.0)) * 0.5)
+	elif _mouth != null:
+		_mouth.scale.y = _mouth.scale.x
+
+	# 눈 깜빡임
+	if _blink > 0.0:
+		_blink -= delta
+	elif lively:
+		_next_blink -= delta
+		if _next_blink <= 0.0:
+			_blink = BLINK_SECONDS
+			_next_blink = 2.2 + fmod(_time * 7.3 + _seed, 2.6)
+	var open := 1.0 - 0.9 * sin(clampf(_blink / BLINK_SECONDS, 0.0, 1.0) * PI)
+	for eye: Node3D in _eyes:
+		var size: float = eye.get_meta("size")
+		eye.scale = Vector3(size, size * open, size)
