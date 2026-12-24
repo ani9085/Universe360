@@ -216,19 +216,19 @@
     },
     {
       "id": "advanced_industry",
-      "research": 40,
+      "research": 60,
       "name": "확장 산업",
       "effect": "얼음·실리콘 채굴과 부품 공장 해금"
     },
     {
       "id": "autonomous_construction",
-      "research": 60,
+      "research": 120,
       "name": "자율 건설",
       "effect": "기지가 스스로 시설을 늘리는 자율 운영 해금"
     },
     {
       "id": "fuel_synthesis",
-      "research": 80,
+      "research": 200,
       "name": "연료 합성",
       "effect": "얼음으로 연료를 만드는 연료 합성기 해금"
     }

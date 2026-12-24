@@ -141,6 +141,11 @@ func upgrade(id: String) -> Dictionary:
 	return {}
 
 
+## 그 업그레이드를 해금하는 데 필요한 누적 연구량.
+func upgrade_research(id: String) -> int:
+	return int(upgrade(id).get("research", 0))
+
+
 ## 누적 연구량으로 해금된 업그레이드 ID 목록(정의 순서).
 func unlocked(research: int) -> Array:
 	var ids: Array = []

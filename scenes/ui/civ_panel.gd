@@ -170,7 +170,7 @@ func _colony_section(state: Dictionary, colony_id: String) -> Control:
 	autopilot.disabled = not unlocked
 	autopilot.add_theme_font_size_override("font_size", 20)
 	autopilot.tooltip_text = "기지가 재고를 써서 스스로 시설을 늘립니다." if unlocked \
-			else "연구 60 '자율 건설'을 해금하면 쓸 수 있습니다."
+			else "연구 %d '자율 건설'을 해금하면 쓸 수 있습니다." % _session.balance.upgrade_research("autonomous_construction")
 	autopilot.toggled.connect(func(pressed: bool) -> void: autopilot_requested.emit(colony_id, pressed))
 	header.add_child(autopilot)
 	column.add_child(header)

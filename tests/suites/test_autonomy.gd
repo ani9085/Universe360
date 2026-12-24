@@ -66,14 +66,18 @@ static func _autopilot_rules(t: RefCounted) -> void:
 	var game: RefCounted = t.landed()
 	var before: Dictionary = game.router.snapshot()
 	var command := {"type": "SET_AUTOPILOT", "colony_id": MOON, "enabled": true}
-	t.code(game.dispatch(command), "LOCKED", "연구 60 전에는 잠김")
+	t.code(game.dispatch(command), "LOCKED", "자율 건설 해금 전에는 잠김")
 	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
 	t.patch(game, func(state: Dictionary) -> void:
-		state["research"] = 60
+		state["research"] = 119
+	)
+	t.code(game.dispatch(command), "LOCKED", "연구 119 에서도 잠김")
+	t.patch(game, func(state: Dictionary) -> void:
+		state["research"] = 120
 	)
 	t.code(game.dispatch({"type": "SET_AUTOPILOT", "colony_id": "sol.venus", "enabled": true}), "INVALID_TARGET", "없는 기지")
 	t.code(game.dispatch({"type": "SET_AUTOPILOT", "colony_id": MOON, "enabled": "on"}), "INVALID_TARGET", "잘못된 값")
-	t.ok(game.dispatch(command)["ok"], "연구 60 이후 자율 운영 켜기")
+	t.ok(game.dispatch(command)["ok"], "연구 120 이후 자율 운영 켜기")
 	t.eq(t.colony_of(game)["autopilot"], true, "설정 저장")
 	game.dispatch({"type": "TAKEOFF"})
 	t.ok(game.dispatch({"type": "SET_AUTOPILOT", "colony_id": MOON, "enabled": false})["ok"], "궤도에서도 원격으로 끌 수 있다")
@@ -106,7 +110,7 @@ static func _autonomous_growth(t: RefCounted) -> void:
 	t.ok(int(counts.get("lab", 0)) >= 2, "연구소 2곳 이상 (%d)" % int(counts.get("lab", 0)))
 	t.ok(int(counts.get("fuel_plant", 0)) >= 1, "연료 합성기 건설 (%d)" % int(counts.get("fuel_plant", 0)))
 	t.eq(report["stage_name"], "자율기지", "발전 단계: 자율기지")
-	t.ok(first.state()["research"] >= 80, "연구가 계속 쌓여 모든 기술 해금 (%d)" % first.state()["research"])
+	t.ok(first.state()["research"] >= 200, "연구가 계속 쌓여 모든 기술 해금 (%d)" % first.state()["research"])
 	t.ok(int(report["stopped"].get("NO_POWER", 0)) == 0, "전력 부족으로 멈춘 시설 없음")
 	t.eq(Schema.validate_state(first.router.snapshot()), "", "장기 실행 뒤에도 상태가 올바르다")
 	var colony: Dictionary = first.state()["colonies"][MOON]
@@ -131,7 +135,7 @@ static func _grown_colony(t: RefCounted) -> RefCounted:
 	for _step: int in range(4):
 		game.dispatch(game.advisor.recommend(game.state(), MOON)[0]["command"])
 	game.router.step_ticks(120)
-	while game.state()["research"] < 60:
+	while game.state()["research"] < 120:
 		game.router.step_ticks(10)
 	game.dispatch({"type": "SET_AUTOPILOT", "colony_id": MOON, "enabled": true})
 	game.dispatch({"type": "TAKEOFF"})

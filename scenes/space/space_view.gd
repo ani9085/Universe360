@@ -368,8 +368,8 @@ func _build_ui() -> void:
 	_notice.offset_top = -40
 	_notice.offset_bottom = -12
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice.add_theme_constant_override("outline_size", 4)
-	_notice.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_notice.add_theme_constant_override("outline_size", 3)
+	_notice.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	_ui.add_child(_notice)
 
 	_pilot_banner = Ui.panel(Ui.box(Color(0.05, 0.16, 0.12, 0.92), 8, 16, Ui.GOOD, 9))

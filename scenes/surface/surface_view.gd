@@ -500,13 +500,13 @@ func _build_ui() -> void:
 	help.visible = Settings.value("show_help")
 	_ui.add_child(help)
 
-	var notice := Ui.label(NOTICE_TEXT, 16, Ui.DIM)
+	var notice := Ui.label(NOTICE_TEXT, 16, Color(0.9, 0.92, 0.97))
 	notice.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	notice.offset_top = -40
 	notice.offset_bottom = -12
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	notice.add_theme_constant_override("outline_size", 4)
-	notice.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	notice.add_theme_constant_override("outline_size", 3)
+	notice.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	_ui.add_child(notice)
 	_rebuild_left()
 
@@ -896,7 +896,7 @@ func _rebuild_right() -> void:
 	autopilot.button_pressed = colony.get("autopilot", false)
 	autopilot.disabled = not autopilot_unlocked
 	autopilot.add_theme_font_size_override("font_size", 17)
-	autopilot.tooltip_text = "" if autopilot_unlocked else "연구 60 '자율 건설'을 해금하면 쓸 수 있어요."
+	autopilot.tooltip_text = "" if autopilot_unlocked else "연구 %d '자율 건설'을 해금하면 쓸 수 있어요." % _session.balance.upgrade_research("autonomous_construction")
 	autopilot.toggled.connect(func(pressed: bool) -> void:
 		_session.dispatch({"type": "SET_AUTOPILOT", "colony_id": _colony_id, "enabled": pressed})
 	)
@@ -928,7 +928,7 @@ func _cell_text() -> String:
 	if not deposit.is_empty():
 		text += "\n%s 더미 — 남은 양 %d" % [Schema.resource_name(deposit["resource"]), int(deposit["remaining"])]
 		if deposit["resource"] != "ore" and str(_session.balance.mineable(deposit["resource"])["upgrade"]) not in _session.unlocked():
-			text += "\n(연구 40 '확장 산업' 뒤에 캘 수 있어요)"
+			text += "\n(연구 %d '확장 산업' 뒤에 캘 수 있어요)" % _session.balance.upgrade_research("advanced_industry")
 	for building: Dictionary in colony["buildings"]:
 		if building["grid_x"] == cell.x and building["grid_y"] == cell.y:
 			var reason: String = _report.get("statuses", {}).get(building["id"], "")

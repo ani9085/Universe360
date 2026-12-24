@@ -34,6 +34,10 @@ func list(state: Dictionary) -> Array:
 	for planet: String in PLANETS:
 		if planet in discovered:
 			visited_planets += 1
+	var need_mining: int = _balance.upgrade_research("mining_efficiency_1")
+	var need_industry: int = _balance.upgrade_research("advanced_industry")
+	var need_autonomy: int = _balance.upgrade_research("autonomous_construction")
+	var need_fuel: int = _balance.upgrade_research("fuel_synthesis")
 	var entries: Array = [
 		["fly_moon", "달로 날아가요", "왼쪽 목록에서 '달'을 누르고 '출발!' 버튼을 눌러요.", MOON in discovered],
 		["land_moon", "달에 착륙해요", "달에 도착하면 '착륙하기' 버튼을 눌러요.", colonies.has(MOON)],
@@ -44,16 +48,16 @@ func list(state: Dictionary) -> Array:
 		["refiner", "정제기를 지어요", "광석을 금속으로 바꿔 주는 '정제기'를 지어요.", _built(colonies, "refiner")],
 		["storage", "창고를 지어요", "짐이 가득 차면 기계가 멈춰요. '창고'를 지어 자리를 늘려요.", _built(colonies, "storage")],
 		["lab", "연구소를 지어요", "'연구소'가 금속으로 새 기술을 연구해요.", _built(colonies, "lab")],
-		["research20", "연구 20을 모아요", "연구소가 일하면 연구가 쌓여요. 채굴이 더 빨라져요!", research >= 20],
+		["research_mining", "연구 %d을 모아요" % need_mining, "연구소가 일하면 연구가 쌓여요. 채굴이 더 빨라져요!", research >= need_mining],
 		["fly_mars", "화성으로 떠나요", "'이륙하기'를 누르고 지도에서 '화성'으로 출발해요. 달 기지는 혼자서도 일해요.", MARS in discovered],
 		["land_mars", "화성에 착륙해요", "화성에 도착하면 '착륙하기'를 눌러요.", colonies.has(MARS)],
 		["all_friends", "한 행성의 친구를 모두 사귀어요", "원주민 %d명을 모두 찾아 인사해요." % _balance.native_count(),
 				best_friends >= _balance.native_count()],
-		["research40", "연구 40을 모아요", "얼음·실리콘 채굴과 부품 공장이 열려요.", research >= 40],
+		["research_industry", "연구 %d을 모아요" % need_industry, "얼음·실리콘 채굴과 부품 공장이 열려요.", research >= need_industry],
 		["assembler", "부품 공장을 지어요", "실리콘 채굴기와 '부품 공장'을 지으면 기지가 스스로 부품을 만들어요.", _built(colonies, "assembler")],
-		["research60", "연구 60을 모아요", "기지가 스스로 자라는 '자율 건설'이 열려요.", research >= 60],
+		["research_autonomy", "연구 %d을 모아요" % need_autonomy, "기지가 스스로 자라는 '자율 건설'이 열려요.", research >= need_autonomy],
 		["autopilot", "자율 운영을 켜요", "기지 화면에서 '자율 운영'을 켜면 기지가 알아서 커져요.", autopilot],
-		["fuel", "연료 합성기를 지어요", "연구 80이 되면 얼음으로 연료를 만들 수 있어요.", _built(colonies, "fuel_plant")],
+		["fuel", "연료 합성기를 지어요", "연구 %d이 되면 얼음으로 연료를 만들 수 있어요." % need_fuel, _built(colonies, "fuel_plant")],
 		["grand_tour", "행성 8개를 모두 방문해요", "수성부터 해왕성까지 모든 행성의 궤도에 가 봐요.", visited_planets >= PLANETS.size()],
 	]
 	var missions: Array = []

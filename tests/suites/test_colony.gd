@@ -318,14 +318,14 @@ static func _extended_industry(t: RefCounted) -> void:
 	t.suite("colony — 확장 산업 (연구 해금 뒤)")
 	var game: RefCounted = t.landed()
 	t.patch(game, func(state: Dictionary) -> void:
-		state["research"] = 80
+		state["research"] = 200
 		state["colonies"][MOON]["capacity"] = 400
 		state["colonies"][MOON]["inventory"] = {"metal": 200, "parts": 40, "ice": 20}
 	)
 	t.build_free(game, "solar")
 	t.build_free(game, "solar")
-	t.ok(t.build_miner(game, t.deposits_of(game, "silicon")[0])["ok"], "연구 40 이후 실리콘 채굴 가능")
-	t.ok(t.build_miner(game, t.deposits_of(game, "ice")[0])["ok"], "연구 40 이후 얼음 채굴 가능")
+	t.ok(t.build_miner(game, t.deposits_of(game, "silicon")[0])["ok"], "확장 산업 해금 뒤 실리콘 채굴 가능")
+	t.ok(t.build_miner(game, t.deposits_of(game, "ice")[0])["ok"], "확장 산업 해금 뒤 얼음 채굴 가능")
 	t.ok(t.build_free(game, "assembler")["ok"], "부품 공장 건설")
 	t.ok(t.build_free(game, "fuel_plant")["ok"], "연료 합성기 건설")
 	var parts_before: int = t.inventory(game, "parts")
