@@ -21,6 +21,7 @@ const Stargaze := preload("res://scenes/surface/stargaze.gd")
 const SkySheet := preload("res://scenes/ui/sky_sheet.gd")
 const SkyShapes := preload("res://src/content/sky_shapes.gd")
 const Clay := preload("res://scenes/common/clay.gd")
+const Rocket := preload("res://scenes/surface/rocket.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -33,7 +34,7 @@ const RADIUS := PlanetMap.RADIUS
 const TALK_REACH := 13.0
 const PICK_REACH := 7.0
 const HINT_REACH := 46.0
-const SHIP_SCALE := 2.7
+const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
 const COMPANY: Array = [Vector2(7.5, 4.5), Vector2(-7.5, 4.5), Vector2(12.5, 10.0)]   ## 길동무가 걷는 자리(옆, 뒤)
 
 var world: Node3D
@@ -50,7 +51,6 @@ var _place := ""
 var _pins: Control
 var _ship: Node3D
 var _see: RefCounted = SeeThrough.new()
-var _flame: MeshInstance3D
 var _hidden: Array = []       ## [{id, way, node, flat}]
 var _friends: Array = []      ## 길동무 [{node, way}]
 var _use: Dictionary = {}     ## 지금 할 수 있는 일 {kind, words, index}
@@ -110,7 +110,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		_see.add(home["node"])
 	if world.symbol != null:
 		_see.add(world.symbol)
-	_see.add(_ship)
+	_see.add(_ship.body)
 	_refresh_walls()
 	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
 	# 로켓이 마을 상징물을 가리지 않게 착륙장 옆에 내려선다.
@@ -149,16 +149,9 @@ func _exit_tree() -> void:
 # ───────────────────────── 로켓 ─────────────────────────
 
 func _build_ship() -> void:
-	_ship = Node3D.new()
+	_ship = Rocket.new()
 	add_child(_ship)
-	var body := Clay.prop("ship")
-	body.scale = Vector3.ONE * SHIP_SCALE
-	_ship.add_child(body)
-	_flame = BodyStyle.glow_quad(17.0, Color("#ffb04a"), 2.2, 2.2)
-	_flame.position.y = 1.0
-	_flame.visible = false
-	_ship.add_child(_flame)
-	_ship.position = Vector3(0, RADIUS + 0.6, 0)
+	_ship.setup(RADIUS, 0.6, Color(str(world.look["ground"][2])))
 
 
 func _land() -> void:
@@ -170,17 +163,7 @@ func _land() -> void:
 	if Settings.value("calm"):
 		_step_out()
 	else:
-		_ship.position.y = RADIUS + 130.0
-		_flame.visible = true
-		Sfx.play("retro", 0.8, 1.3)
-		var tween := create_tween()
-		tween.tween_property(_ship, "position:y", RADIUS + 0.6, 1.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tween.tween_callback(func() -> void:
-			_flame.visible = false
-			Sfx.play("boom")
-		)
-		tween.tween_interval(0.25)
-		tween.tween_callback(_step_out)
+		_ship.land(_step_out)
 	_show_title(first)
 
 
@@ -188,6 +171,9 @@ func _step_out() -> void:
 	_landing = false
 	walker.hero.visible = true
 	walker.hero.skip()
+	walker.raise = 0.0
+	for person: Dictionary in folk.people:
+		person["node"].wave(2.2)
 	walker.reach = 50.0
 	walker.tilt = 0.27
 	walker.frozen = _main.overlay_open()
@@ -198,15 +184,35 @@ func depart(done: Callable) -> void:
 	_landing = true
 	walker.frozen = true
 	walker.hero.visible = false
-	_flame.visible = true
-	walker.reach = 90.0
-	Sfx.play("liftoff")
+	walker.reach = 84.0
+	walker.tilt = 0.16
 	if Settings.value("calm"):
+		Sfx.play("liftoff")
 		done.call()
 		return
-	var tween := create_tween()
-	tween.tween_property(_ship, "position:y", RADIUS + 170.0, 1.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_callback(done)
+	for person: Dictionary in folk.people:
+		person["node"].wave(6.0)
+	_ship.lift(_show_count, done)
+
+
+## 하늘에 큼직하게 셋, 둘, 하나.
+func _show_count(index: int) -> void:
+	if is_instance_valid(_title):
+		_title.queue_free()
+	var word := Ui.sticker(Ui.title(COUNTS[index], 132), 26)
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	word.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	word.offset_top = 70
+	_ui.add_child(word)
+	_title = word
+	word.pivot_offset = word.get_combined_minimum_size() * 0.5
+	word.scale = Vector2.ONE * 0.6
+	var tween := word.create_tween()
+	tween.tween_property(word, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if index == 3:
+		tween.tween_interval(0.8)
+		tween.tween_property(word, "modulate:a", 0.0, 0.3)
 
 
 ## 도착한 곳의 이름을 하늘에 잠깐 띄운다. 처음 온 곳이면 한마디를 덧붙인다.
@@ -348,6 +354,10 @@ func _process(delta: float) -> void:
 		gazing.update(delta)
 		return
 	walker.company = folk.ways()
+	walker.shake = _ship.shake
+	if _ship.busy():
+		# 카메라가 로켓을 따라 고개를 든다.
+		walker.raise = minf(_ship.height * 0.62, 88.0)
 	walker.update(delta)
 	folk.update(delta, walker.normal, _talking)
 	_walk_friends(delta)
@@ -364,8 +374,6 @@ func _process(delta: float) -> void:
 	_show_pins()
 	if walker.walked > 60.0:
 		_main.hud.hide_help()
-	if _flame.visible:
-		_flame.scale = Vector3.ONE * (0.9 + 0.2 * sin(_time * 40.0))
 
 
 func _refresh_walls() -> void:
@@ -617,6 +625,11 @@ func _finish_game(stars: int, index: int) -> void:
 # ───────────────────────── 입력 ─────────────────────────
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _landing and _ship.busy() and not _main.overlay_open():
+		# 바쁜 사람은 아무 단추나 눌러 장면을 건너뛴다.
+		if event.is_action_pressed("u360_jump") or event.is_action_pressed("u360_use") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			_ship.skip()
+		return
 	if _landing or gazing != null or _main.overlay_open():
 		return
 	if event.is_action_pressed("u360_use"):

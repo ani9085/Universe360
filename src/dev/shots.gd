@@ -1,6 +1,6 @@
 extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
-## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
+## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
 const Schema := preload("res://src/contracts/schema.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
@@ -80,7 +80,7 @@ func _go(name_: String) -> void:
 	var parts := name_.split("/")
 	var head := parts[0]
 	var value := head.get_slice("=", 1) if "=" in head else ""
-	var seconds := 3.2
+	var seconds := 4.4
 	if "@" in value:
 		seconds = float(value.get_slice("@", 1))
 		value = value.get_slice("@", 0)
@@ -132,6 +132,10 @@ func _act(word: String) -> void:
 	var view: Node = _main.view
 	var value := word.get_slice("=", 1)
 	match word.get_slice("=", 0):
+		"lift":
+			# 떠나는 장면의 몇 초째
+			view.depart(func() -> void: pass)
+			await wait(float(value))
 		"walk":
 			var walker: Node3D = view.walker
 			var flat: Vector2 = walker.flat()

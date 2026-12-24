@@ -5,6 +5,7 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
+const Puffs := preload("res://scenes/common/puffs.gd")
 
 const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.6                 ## 인형 키는 2 × SIZE m
@@ -25,6 +26,8 @@ var tilt := 0.27                  ## 내려다보는 각도(라디안)
 var goal := Vector3.INF           ## 눌러서 걷기: 가려는 곳(단위 벡터)
 var goal_done := Callable()
 var frozen := false
+var raise := 0.0                  ## 바라보는 곳을 이만큼(m) 위로 든다. 로켓을 올려다볼 때
+var shake := 0.0                  ## 카메라 흔들림(m)
 var walked := 0.0
 var walls: Array = []             ## [{normal, radius}] 밀려나는 둥근 자리
 var facing_point := Vector3.INF   ## 이야기하는 상대 자리. 있으면 둘을 함께 비춘다
@@ -45,6 +48,9 @@ var _jump := 0.7
 var _pad_lift := 0.55
 var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
 var _talk_side := 1.0
+var _raised := 0.0
+var _dust: Node3D                 ## 발끝에서 폴싹 이는 먼지
+var _dust_color := Color.WHITE
 
 
 func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
@@ -55,8 +61,18 @@ func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
 	hero.gravity_scale = options.get("gravity", 1.0)
 	_jump = 0.62 * options.get("jump", 1.0)
 	var ground: String = options.get("ground", "grass")
-	hero.stepped.connect(func(_left: bool) -> void: Sfx.pace(hero_id, ground if flat().length() > 10.9 else "stone"))
-	hero.landed.connect(func() -> void: Sfx.play("land", 0.7))
+	_dust = Puffs.new().setup(40)
+	_dust.floor_radius = RADIUS - 6.0
+	add_child(_dust)
+	_dust_color = Color(options.get("print_color", Color.GRAY)).lightened(0.55)
+	hero.stepped.connect(func(left: bool) -> void:
+		Sfx.pace(hero_id, ground if flat().length() > 10.9 else "stone")
+		_kick(1, 1.1 if left else -1.1, 0.32)
+	)
+	hero.landed.connect(func() -> void:
+		Sfx.play("land", 0.7)
+		_kick(9, 0.0, 0.5)
+	)
 	keep_prints = options.get("keep_prints", false)
 	camera = Camera3D.new()
 	camera.fov = 44.0
@@ -336,7 +352,12 @@ func _follow(delta: float) -> void:
 		_eye = _eye.lerp(eye, ease_)
 		_at = _at.lerp(at, ease_)
 		_up = _up.lerp(up, ease_).normalized()
-	camera.look_at_from_position(_eye, _at, _up)
+	_raised = lerpf(_raised, raise, 1.0 - exp(-7.0 * delta))
+	var jolt := Vector3.ZERO
+	if shake > 0.01:
+		var beat := Time.get_ticks_msec() * 0.001
+		jolt = Vector3(sin(beat * 71.0), sin(beat * 59.0 + 1.3), sin(beat * 83.0 + 2.1)) * shake
+	camera.look_at_from_position(_eye + jolt, _at + _up * _raised + jolt * 0.4, _up)
 
 
 # ───────────────────────── 발자국 ─────────────────────────
@@ -372,6 +393,16 @@ func _build_prints(color: Color) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3.ONE * -200.0, Vector3.ONE * 400.0)
 	add_child(node)
+
+
+## 발밑에서 먼지 덩이를 폴싹 일으킨다.
+func _kick(count: int, side: float, size: float) -> void:
+	if not hero.visible or Settings.value("calm"):
+		return
+	var right := heading.cross(normal).normalized()
+	for index: int in range(count):
+		var way := right * side - heading * 1.6 if count == 1 else heading.rotated(normal, TAU * index / count) * 5.0
+		_dust.puff(hero.global_position + right * side * 0.7 + normal * 0.25, way + normal * 1.6, size * randf_range(0.8, 1.3), 0.42, _dust_color, 2.4, 0.0)
 
 
 func _leave_print() -> void:

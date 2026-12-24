@@ -78,16 +78,16 @@ const GROUNDS := {
 	"grass": [{"noise": "high", "from": 2600.0, "long": 0.07, "loud": 0.16, "fade": 3.0}, {"noise": "band", "from": 1900.0, "at": 0.025, "long": 0.05, "loud": 0.3, "fade": 3.0}],
 	"sand": [{"noise": "band", "from": 1700.0, "to": 1100.0, "long": 0.1, "loud": 0.55, "fade": 3.0}],
 	"snow": [{"noise": "band", "from": 850.0, "to": 1700.0, "long": 0.12, "loud": 0.9, "fade": 1.6, "throb": [74.0, 0.85]}],
-	"dust": [{"noise": "low", "from": 760.0, "to": 320.0, "long": 0.09, "loud": 0.6, "fade": 3.0}],
-	"stone": [{"from": 940.0, "long": 0.04, "loud": 0.2, "fade": 5.0, "tones": [[1.0, 1.0], [2.41, 0.5]]}, {"noise": "band", "from": 2400.0, "long": 0.02, "loud": 0.5}],
+	"dust": [{"noise": "low", "from": 760.0, "to": 320.0, "long": 0.09, "loud": 1.6, "fade": 3.0}],
+	"stone": [{"from": 940.0, "long": 0.04, "loud": 0.2, "fade": 5.0, "tones": [[1.0, 1.0], [2.41, 0.5]]}, {"noise": "band", "from": 2400.0, "long": 0.02, "loud": 1.0}],
 	"glass": [{"from": 2093.0, "long": 0.22, "loud": 0.14, "fade": 5.0, "tones": GLASS}, {"noise": "band", "from": 2600.0, "long": 0.04, "loud": 0.35, "throb": [90.0, 0.9]}],
-	"cloth": [{"noise": "low", "from": 460.0, "to": 260.0, "long": 0.11, "loud": 0.8, "fade": 2.6}],
+	"cloth": [{"noise": "low", "from": 460.0, "to": 260.0, "long": 0.11, "loud": 1.9, "fade": 2.6}],
 	"wood": [{"from": 330.0, "to": 300.0, "long": 0.08, "loud": 0.5, "fade": 4.0, "tones": WOOD}],
 	"paper": [{"noise": "band", "from": 2600.0, "to": 3600.0, "long": 0.09, "loud": 0.5, "swell": true}],
 	"water": [{"from": 460.0, "to": 1150.0, "bend": 0.5, "long": 0.06, "loud": 0.3, "tones": ROUND}, {"noise": "band", "from": 1500.0, "long": 0.09, "loud": 0.4, "fade": 3.0}],
 	"jelly": [{"from": 150.0, "to": 270.0, "long": 0.15, "loud": 0.44, "fade": 2.0, "wobble": [21.0, 0.2], "tones": ROUND}],
 	"crisp": [{"noise": "band", "from": 3300.0, "long": 0.08, "loud": 0.7, "fade": 2.0, "throb": [95.0, 0.9]}],
-	"cloud": [{"noise": "low", "from": 1000.0, "to": 420.0, "long": 0.15, "loud": 0.5, "swell": true}],
+	"cloud": [{"noise": "low", "from": 1000.0, "to": 420.0, "long": 0.15, "loud": 1.1, "swell": true}],
 }
 ## 걸을 때 음계를 오르내리는 모양. 왼발과 오른발이 번갈아 한 음씩 낸다.
 const STROLL: Array = [0, 2, 1, 3, 2, 4, 3, 1, 0, 2, 4, 5, 4, 2, 3, 1]

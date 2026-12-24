@@ -10,6 +10,7 @@ const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Clay := preload("res://scenes/common/clay.gd")
+const Flame := preload("res://scenes/common/flame.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const SpaceScale := preload("res://scenes/space/space_scale.gd")
@@ -42,6 +43,7 @@ var deep: Node3D
 var flight: Node3D
 var ship: Node3D
 var tail: MeshInstance3D
+var flame: MeshInstance3D         ## 날아가는 동안의 불꽃
 var light: DirectionalLight3D
 var labels: Control
 var ruler: Control
@@ -131,6 +133,10 @@ func _build_stage() -> void:
 	tail = BodyStyle.glow_quad(3.4, Color("#ffc27a"), 0.9, 2.2)
 	tail.position = Vector3(0, -0.5, 0)
 	ship.add_child(tail)
+	flame = Flame.make(0.92, 3.6)
+	flame.position.y = 0.36
+	flame.visible = false
+	ship.add_child(flame)
 	add_child(ship)
 	_route = Ribbon.new().setup(Ui.POSTBOX, 5.0, 1)
 	_route.paint.set_shader_parameter("second", Color("#6f9fd8"))

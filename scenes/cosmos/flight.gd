@@ -11,6 +11,7 @@ const Gauge := preload("res://scenes/ui/gauge.gd")
 const PortalShader := preload("res://scenes/cosmos/shaders/portal.gdshader")
 const TunnelShader := preload("res://scenes/cosmos/shaders/wormhole.gdshader")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
+const Flame := preload("res://scenes/common/flame.gd")
 
 const LETTERS_AT := [0.17, 0.33, 0.49, 0.65, 0.81]
 const GATE_TIME := 3.0            ## 둥근 문으로 들어가는 시간(틱)
@@ -277,6 +278,7 @@ func _place_ship(at: Vector3, f: Vector3, r: Vector3, h: Vector3, unit: float) -
 	ship.basis = Basis(nose.cross(lift), nose, lift).orthonormalized().scaled(Vector3.ONE * unit)
 	ship.position = at
 	_view.tail.scale = Vector3.ONE * (1.25 + 0.12 * sin(Time.get_ticks_msec() * 0.03))
+	Flame.burn(_view.flame, 0.8 + 0.2 * _push.length())
 
 
 # ───────────────────────── 같은 식구 안에서 ─────────────────────────

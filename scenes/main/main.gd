@@ -166,6 +166,7 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 	if sheet.has_signal("closed"):
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
+	Sfx.play("open", 0.5)
 
 
 func close_sheet() -> void:
@@ -175,6 +176,7 @@ func close_sheet() -> void:
 	_sheet = null
 	_sheet_holds = false
 	Ui.leave(old)
+	Sfx.play("close", 0.45)
 	hud.set_quiet(0)
 	hud.refresh(session.state())
 	if view != null and view.has_method("on_sheet_closed"):
