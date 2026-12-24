@@ -828,14 +828,14 @@ func play_slingshot(forced_tier: int = -1) -> void:
 	var game := Games.create("slingshot")
 	game.setup_game(_main, {"place": place, "hero": _session.hero_id(), "tier": forced_tier if forced_tier >= 0 else clampi(best, 0, 2)})
 	game.finished.connect(func(stars: int) -> void:
-		_main.music.hush(false)
+		_main.hush(false)
 		_main.close_sheet()
 		if stars >= 0:
 			_session.dispatch({"type": "SLINGSHOT", "place_id": place, "stars": stars})
 	)
 	_show_papers(false)
 	_main.open_sheet(game)
-	_main.music.hush(game.quiet_music)
+	_main.hush(game.quiet_music)
 
 
 func open_capsule() -> void:

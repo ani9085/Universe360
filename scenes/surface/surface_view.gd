@@ -25,6 +25,7 @@ const BodyStyle := preload("res://scenes/space/body_style.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Ambience := preload("res://src/ui/ambience.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 
@@ -91,6 +92,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		"gravity": clampf(session.worlds.weight(_place, gravity), 0.06, 1.3),
 		"jump": session.balance.perk(hero, "jump_percent", 100) / 100.0,
 		"keep_prints": _place == Schema.MOON,
+		"ground": Ambience.ground(_place),
 		"print_color": Color(str(world.look["ground"][3])).darkened(0.35),
 	})
 	folk = Neighbours.new()
@@ -170,11 +172,12 @@ func _land() -> void:
 	else:
 		_ship.position.y = RADIUS + 130.0
 		_flame.visible = true
+		Sfx.play("retro", 0.8, 1.3)
 		var tween := create_tween()
 		tween.tween_property(_ship, "position:y", RADIUS + 0.6, 1.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_callback(func() -> void:
 			_flame.visible = false
-			Sfx.play("thud")
+			Sfx.play("boom")
 		)
 		tween.tween_interval(0.25)
 		tween.tween_callback(_step_out)
@@ -197,7 +200,7 @@ func depart(done: Callable) -> void:
 	walker.hero.visible = false
 	_flame.visible = true
 	walker.reach = 90.0
-	Sfx.play("launch")
+	Sfx.play("liftoff")
 	if Settings.value("calm"):
 		done.call()
 		return
@@ -515,7 +518,7 @@ func play_game(index: int, forced_tier: int = -1) -> void:
 	game.setup_game(_main, {"place": _place, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": forced_tier if forced_tier >= 0 else clampi(int(level * 0.75), 0, 2)})
 	game.finished.connect(func(stars: int) -> void: _finish_game(stars, index))
 	_main.open_sheet(game)
-	_main.music.hush(game.quiet_music)
+	_main.hush(game.quiet_music)
 
 
 ## 착륙장을 놀이 무대로 바꾼다. 로켓과 걷던 인형들은 잠깐 자리를 비운다.
@@ -601,7 +604,7 @@ func _hide_title() -> void:
 
 
 func _finish_game(stars: int, index: int) -> void:
-	_main.music.hush(false)
+	_main.hush(false)
 	_main.close_sheet()
 	if stars < 0:
 		return

@@ -4,6 +4,7 @@ extends Node
 
 const Settings := preload("res://src/ui/settings.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
+const Sfx := preload("res://src/ui/sfx.gd")
 
 const RATE := 22050
 const PLAYERS := 14
@@ -30,6 +31,7 @@ func _ready() -> void:
 		return
 	for _index: int in range(PLAYERS):
 		var player := AudioStreamPlayer.new()
+		player.bus = "Music"
 		add_child(player)
 		_players.append(player)
 
@@ -40,6 +42,7 @@ func play_world(key: String) -> void:
 	_key = key
 	_tune = SPACE if key == "space" else Looks.of(key)["tune"]
 	_compose(hash(key))
+	Sfx.set_scale(int(_tune["root"]), _tune["scale"])
 	_step = 0
 	_loops = 0
 	_clock = -1.2
@@ -88,7 +91,7 @@ func _compose(seed: int) -> void:
 
 
 func _process(delta: float) -> void:
-	var goal := _wanted if Settings.value("music") else 0.0
+	var goal := _wanted if int(Settings.value("music")) > 0 else 0.0
 	_volume = move_toward(_volume, goal, delta * 0.8)
 	if _tune.is_empty() or _volume <= 0.001:
 		return

@@ -317,7 +317,7 @@ func paint(c: Control) -> void:
 			if reach > 0.0:
 				c.draw_arc(from, reach, -PI * 0.28 if ring["own"] else PI * 0.72, PI * 0.28 if ring["own"] else PI * 1.28, 32, Color(Ui.STAR if ring["own"] else Ui.PAPER, 0.5 * (1.0 - age)), 3.0, true)
 	var show := _seen
-	if _kind in ["mean", "line"] and tier >= 1 and Settings.value("sound") and _state != "show":
+	if _kind in ["mean", "line"] and tier >= 1 and int(Settings.value("sound")) > 0 and _state != "show":
 		show = []       # 귀로만 듣는다(소리를 껐다면 그림을 보여 준다)
 		if _state == "answer":
 			words_at(c, "귀 기울여 들어요", Vector2(540, 360), 34, Ui.PAPER, "title")

@@ -8,6 +8,9 @@ const BLINK_SECONDS := 0.13
 
 var model: String = ""
 var rig: Dictionary = {}
+signal stepped(left: bool)   ## 발이 땅에 닿을 때
+signal landed                ## 뛰었다가 내려앉을 때
+
 var walk_speed := 0.0        ## 0 = 서 있음, 1 = 보통 걸음
 var gravity_scale := 1.0     ## 뛸 때의 중력(지구 = 1)
 var lively := true           ## 끄면 가만히 있는다(움직임 줄이기, 사진 찍기)
@@ -342,7 +345,10 @@ func _turn_parts(delta: float, walking: float) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	var walking := clampf(walk_speed, 0.0, 1.6)
+	var pace := floori(_phase / PI)
 	_phase += delta * (5.0 + 5.5 * walking) * (1.0 if walking > 0.02 else 0.0)
+	if floori(_phase / PI) != pace and _hop < 0.0:
+		stepped.emit(pace % 2 == 0)
 	var calm := 1.0 if lively else 0.0
 	var stride := sin(_phase) * 0.72 * minf(walking, 1.0)
 	var breathe := sin(_time * 2.1) * 0.012 * calm
@@ -357,6 +363,7 @@ func _process(delta: float) -> void:
 		if t >= 1.0:
 			_hop = -1.0
 			squash = 0.0
+			landed.emit()
 		else:
 			lift = 4.0 * _hop_height * t * (1.0 - t)
 			squash = -0.10 * sin(t * PI) + 0.16 * (smoothstep(0.86, 1.0, t))

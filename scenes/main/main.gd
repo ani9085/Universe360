@@ -8,6 +8,8 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Music := preload("res://src/ui/music.gd")
+const Ambience := preload("res://src/ui/ambience.gd")
+const Looks := preload("res://scenes/surface/world_looks.gd")
 const Hud := preload("res://scenes/ui/hud.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
@@ -46,6 +48,7 @@ var session: RefCounted
 var view: Node3D
 var hud: Control
 var music: Node
+var ambience: Node
 var _world: Node3D
 var _ui: Control
 var _view_ui: Control
@@ -81,8 +84,11 @@ func _ready() -> void:
 	session.notice.connect(_on_notice)
 	session.command_done.connect(_on_command_done)
 	Sfx.install(self)
+	Settings.apply_sound()
 	music = Music.new()
 	add_child(music)
+	ambience = Ambience.new()
+	add_child(ambience)
 
 	_world = Node3D.new()
 	_world.name = "World"
@@ -265,7 +271,7 @@ func show_title() -> void:
 	_world.add_child(view)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
-	music.play_world("sol.earth")
+	_play_place("sol.earth")
 
 
 func start_new(hero_id: String) -> void:
@@ -394,10 +400,20 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	hud.set_place(kind)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
-	if on_ground:
-		music.play_world(str(ship["body_id"]))
-	else:
-		music.play_world("space")
+	_play_place(str(ship["body_id"]) if on_ground else "space")
+
+
+## 그곳의 음악과 배경 소리로 바꾼다. 공기가 없는 곳에서는 바깥 소리가 먹먹해진다.
+func _play_place(place: String) -> void:
+	music.play_world(place)
+	ambience.play_place(place)
+	Sfx.set_air(place == "space" or float(Looks.of(place).get("air", 1.0)) > 0.05)
+
+
+## 음악과 배경 소리를 함께 낮춘다.
+func hush(on: bool) -> void:
+	music.hush(on)
+	ambience.hush(on)
 
 
 ## 화면이 바뀔 때 짧게 어두워졌다 밝아진다.

@@ -3,8 +3,9 @@ extends RefCounted
 
 const Sfx := preload("res://src/ui/sfx.gd")
 const PATH := "user://settings.cfg"
-## calm: 움직임 줄이기, easy: 놀이를 느긋하게, music: 배경음악, light: 느린 컴퓨터에서 3D 그림을 가볍게
-const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": true, "music": true, "calm": false, "easy": false, "light": false}
+## calm: 움직임 줄이기, easy: 놀이를 느긋하게, light: 느린 컴퓨터에서 3D 그림을 가볍게
+## sound, music: 소리와 음악의 크기. 0(끔)부터 4(크게)까지
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false}
 const LIGHT_SCALE := 0.7          ## 가볍게 그릴 때 3D 화면의 가로세로 배율. 글자는 늘 또렷하게 그린다
 
 static var _values: Dictionary = {}
@@ -28,9 +29,10 @@ static func set_value(key: String, new_value: Variant) -> void:
 
 static func apply() -> void:
 	_ensure()
-	Sfx.enabled = _values["sound"]
+	Sfx.enabled = int(_values["sound"]) > 0
 	if DisplayServer.get_name() == "headless":
 		return
+	apply_sound()
 	var wanted := DisplayServer.WINDOW_MODE_FULLSCREEN if _values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
 	var current := DisplayServer.window_get_mode()
 	if _values["fullscreen"] != (current in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]):
@@ -38,6 +40,13 @@ static func apply() -> void:
 	DisplayServer.window_set_vsync_mode(
 			DisplayServer.VSYNC_ENABLED if _values["vsync"] else DisplayServer.VSYNC_DISABLED)
 	_apply_light(_values["light"])
+
+
+## 소리 길이 생긴 뒤에도 한 번 더 불러 크기를 맞춘다.
+static func apply_sound() -> void:
+	_ensure()
+	Sfx.set_level(["Paper", "Field", "Air"], int(_values["sound"]))
+	Sfx.set_level(["Music"], int(_values["music"]))
 
 
 ## 저장하지 않고 이번만 바꿔 본다(빠르기를 잴 때).

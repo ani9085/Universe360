@@ -1,59 +1,176 @@
 extends RefCounted
-## 효과음. 소리 파일 없이 코드로 만든 짧은 음을 재생한다(자체 제작, 외부 자산 없음).
+## 효과음. 소리 파일 없이 synth.gd 로 지은 짧은 소리를 재생한다(자체 제작, 외부 자산 없음).
 ## Sfx.install(노드) 로 재생기를 붙인 뒤 Sfx.play("click") 처럼 쓴다. 헤드리스에서는 아무것도 하지 않는다.
+##
+## 소리가 나는 자리는 둘이다. 종이(화면 조작)는 Paper, 바깥(걸음·로켓·놀이)은 Field.
+## 공기가 없는 곳에서는 바깥 소리가 먹먹해진다. 발소리가 옷과 몸을 타고 들리기 때문이다.
 
-const RATE := 22050
-const PLAYERS := 6
-# 음표 목록: [시작 주파수, 끝 주파수, 길이(초), 크기]. 주파수가 변하면 미끄러지는 소리가 난다.
+const Synth := preload("res://src/ui/synth.gd")
+
+const PLAYERS := 18
+const LOUD := 0.62
+const BELL: Array = [[1.0, 1.0], [2.0, 0.34], [3.01, 0.13], [4.2, 0.07]]
+const WOOD: Array = [[1.0, 1.0], [3.9, 0.22], [9.2, 0.05]]
+const GLASS: Array = [[1.0, 1.0], [2.76, 0.34], [5.4, 0.12]]
+const ROUND: Array = [[1.0, 1.0], [2.0, 0.16]]
+
 const SOUNDS := {
-	"click": [[740.0, 740.0, 0.045, 0.3]],
-	"build": [[392.0, 392.0, 0.07, 0.45], [587.0, 587.0, 0.07, 0.45], [784.0, 784.0, 0.14, 0.45]],
-	"good": [[659.0, 659.0, 0.08, 0.35], [880.0, 880.0, 0.14, 0.35]],
-	"mission": [[523.0, 523.0, 0.09, 0.4], [659.0, 659.0, 0.09, 0.4], [784.0, 784.0, 0.09, 0.4], [1047.0, 1047.0, 0.24, 0.4]],
-	"friend": [[880.0, 880.0, 0.09, 0.38], [1175.0, 1175.0, 0.09, 0.38], [1397.0, 1397.0, 0.2, 0.38]],
-	"error": [[196.0, 150.0, 0.18, 0.4]],
-	"launch": [[80.0, 340.0, 1.1, 0.45]],
-	"arrive": [[784.0, 784.0, 0.1, 0.35], [988.0, 988.0, 0.1, 0.35], [1175.0, 1175.0, 0.26, 0.35]],
-	"hop": [[420.0, 780.0, 0.1, 0.28]],
-	"found": [[988.0, 988.0, 0.06, 0.3], [1319.0, 1319.0, 0.06, 0.3], [1760.0, 1760.0, 0.2, 0.3]],
-	"stamp": [[150.0, 62.0, 0.1, 0.95], [96.0, 70.0, 0.08, 0.35]],
-	"letter": [[1047.0, 1047.0, 0.08, 0.28], [1319.0, 1319.0, 0.08, 0.28], [1568.0, 1568.0, 0.22, 0.28]],
-	"tick": [[1240.0, 1240.0, 0.025, 0.26]],
-	"tock": [[620.0, 620.0, 0.03, 0.34]],
-	"thud": [[130.0, 52.0, 0.13, 0.95]],
-	"miss": [[262.0, 196.0, 0.16, 0.32]],
-	"pop": [[340.0, 920.0, 0.06, 0.36]],
-	"slam": [[210.0, 58.0, 0.11, 1.0], [70.0, 50.0, 0.06, 0.5]],
-	"star": [[1175.0, 1175.0, 0.07, 0.34], [1568.0, 1568.0, 0.2, 0.34]],
-	"step": [[190.0, 120.0, 0.03, 0.14]],
+	# 종이와 도장
+	"click": [{"noise": "band", "from": 2300.0, "to": 900.0, "long": 0.03, "loud": 0.8, "fade": 5.0}, {"from": 430.0, "to": 250.0, "long": 0.05, "loud": 0.3, "fade": 5.0}],
+	"open": [{"noise": "band", "from": 1300.0, "to": 3600.0, "long": 0.2, "loud": 0.5, "swell": true}, {"noise": "high", "from": 4200.0, "long": 0.1, "at": 0.05, "loud": 0.1, "swell": true}],
+	"close": [{"noise": "band", "from": 3200.0, "to": 1000.0, "long": 0.15, "loud": 0.45, "swell": true}],
+	"stamp": [{"from": 160.0, "to": 58.0, "long": 0.14, "loud": 0.95, "fade": 4.0}, {"noise": "low", "from": 1500.0, "to": 300.0, "long": 0.07, "loud": 0.8, "fade": 5.0}],
+	"letter": [{"from": 1046.5, "long": 0.5, "loud": 0.26, "fade": 5.0, "tones": BELL}, {"from": 1318.5, "at": 0.09, "long": 0.5, "loud": 0.26, "fade": 5.0, "tones": BELL},
+			{"from": 1568.0, "at": 0.18, "long": 0.7, "loud": 0.26, "fade": 5.0, "tones": BELL}, {"noise": "band", "from": 1500.0, "to": 3600.0, "long": 0.16, "loud": 0.35, "swell": true}],
+	# 잘됐을 때와 아쉬울 때
+	"build": [{"from": 392.0, "long": 0.3, "loud": 0.5, "fade": 6.0, "tones": WOOD}, {"from": 587.3, "at": 0.08, "long": 0.3, "loud": 0.5, "fade": 6.0, "tones": WOOD},
+			{"from": 784.0, "at": 0.16, "long": 0.4, "loud": 0.5, "fade": 6.0, "tones": WOOD}, {"noise": "low", "from": 900.0, "long": 0.05, "loud": 0.5, "fade": 5.0}],
+	"good": [{"from": 659.3, "long": 0.35, "loud": 0.4, "fade": 6.0, "tones": WOOD}, {"from": 880.0, "at": 0.08, "long": 0.45, "loud": 0.42, "fade": 6.0, "tones": WOOD}],
+	"mission": [{"from": 523.3, "long": 0.7, "loud": 0.3, "fade": 5.0, "tones": BELL}, {"from": 659.3, "at": 0.09, "long": 0.7, "loud": 0.3, "fade": 5.0, "tones": BELL},
+			{"from": 784.0, "at": 0.18, "long": 0.7, "loud": 0.3, "fade": 5.0, "tones": BELL}, {"from": 1046.5, "at": 0.27, "long": 1.0, "loud": 0.34, "fade": 5.0, "tones": BELL},
+			{"from": 2093.0, "at": 0.36, "long": 0.8, "loud": 0.08, "fade": 5.0, "tones": GLASS}],
+	"friend": [{"from": 700.0, "to": 880.0, "bend": 0.5, "long": 0.14, "loud": 0.34, "fade": 3.0, "tones": ROUND}, {"from": 940.0, "to": 1174.7, "bend": 0.5, "at": 0.1, "long": 0.14, "loud": 0.34, "fade": 3.0, "tones": ROUND},
+			{"from": 1120.0, "to": 1396.9, "bend": 0.5, "at": 0.2, "long": 0.3, "loud": 0.34, "fade": 4.0, "tones": ROUND}],
+	"error": [{"from": 233.1, "long": 0.12, "loud": 0.4, "fade": 3.0, "tones": WOOD}, {"from": 196.0, "to": 185.0, "at": 0.12, "long": 0.24, "loud": 0.4, "fade": 4.0, "tones": WOOD}],
+	"miss": [{"from": 330.0, "to": 208.0, "long": 0.24, "loud": 0.34, "fade": 2.4, "tones": ROUND, "wobble": [9.0, 0.05]}],
+	"found": [{"from": 987.8, "long": 0.3, "loud": 0.26, "fade": 5.0, "tones": GLASS}, {"from": 1318.5, "at": 0.06, "long": 0.3, "loud": 0.26, "fade": 5.0, "tones": GLASS},
+			{"from": 1760.0, "at": 0.12, "long": 0.5, "loud": 0.26, "fade": 5.0, "tones": GLASS}, {"from": 2637.0, "at": 0.2, "long": 0.7, "loud": 0.1, "fade": 5.0, "tones": GLASS}],
+	"star": [{"from": 1174.7, "long": 0.4, "loud": 0.3, "fade": 5.0, "tones": GLASS}, {"from": 1568.0, "at": 0.07, "long": 0.6, "loud": 0.32, "fade": 5.0, "tones": GLASS}],
+	"arrive": [{"from": 784.0, "long": 0.5, "loud": 0.28, "fade": 5.0, "tones": BELL}, {"from": 987.8, "at": 0.1, "long": 0.5, "loud": 0.28, "fade": 5.0, "tones": BELL},
+			{"from": 1174.7, "at": 0.2, "long": 0.8, "loud": 0.3, "fade": 5.0, "tones": BELL}],
+	# 놀이
+	"tick": [{"from": 1320.0, "long": 0.05, "loud": 0.4, "fade": 6.0, "tones": [[1.0, 1.0], [2.7, 0.3]]}],
+	"tock": [{"from": 820.0, "long": 0.06, "loud": 0.46, "fade": 6.0, "tones": [[1.0, 1.0], [2.7, 0.3]]}],
+	"thud": [{"from": 140.0, "to": 48.0, "long": 0.2, "loud": 0.95, "fade": 4.0}, {"noise": "low", "from": 500.0, "to": 160.0, "long": 0.12, "loud": 0.7, "fade": 4.0}],
+	"pop": [{"from": 340.0, "to": 1080.0, "bend": 0.6, "long": 0.07, "loud": 0.5, "fade": 2.0, "tones": ROUND}],
+	"slam": [{"from": 210.0, "to": 52.0, "long": 0.18, "loud": 1.0, "fade": 4.0}, {"noise": "band", "from": 1700.0, "to": 500.0, "long": 0.06, "loud": 0.9, "fade": 4.0}],
+	"step": [{"from": 190.0, "to": 120.0, "long": 0.04, "loud": 0.3, "fade": 3.0}],
+	"hop": [{"from": 360.0, "to": 1060.0, "bend": 0.55, "long": 0.15, "loud": 0.4, "fade": 1.6, "tones": ROUND}],
+	"land": [{"from": 230.0, "to": 110.0, "long": 0.09, "loud": 0.55, "fade": 3.0, "tones": ROUND}, {"noise": "low", "from": 800.0, "to": 300.0, "long": 0.08, "loud": 0.5, "fade": 3.0}],
+	# 로켓
+	"count": [{"from": 659.3, "long": 0.18, "loud": 0.42, "fade": 3.4, "tones": WOOD}],
+	"go": [{"from": 1318.5, "long": 0.55, "loud": 0.34, "fade": 3.6, "tones": BELL}, {"from": 1975.5, "at": 0.05, "long": 0.5, "loud": 0.12, "fade": 3.6, "tones": GLASS}],
+	"launch": [{"noise": "low", "from": 260.0, "to": 2400.0, "long": 1.4, "loud": 0.9, "swell": true, "throb": [21.0, 0.3]}, {"from": 62.0, "to": 150.0, "long": 1.3, "loud": 0.4, "swell": true}],
+	"ignite": [{"noise": "low", "from": 160.0, "to": 900.0, "long": 0.95, "loud": 1.0, "attack": 0.5, "fade": 0.4, "throb": [17.0, 0.5]}, {"from": 44.0, "to": 58.0, "long": 0.95, "loud": 0.5, "attack": 0.4, "fade": 0.3},
+			{"noise": "band", "from": 2600.0, "to": 3600.0, "long": 0.4, "loud": 0.35, "throb": [38.0, 0.9], "fade": 3.0}],
+	"liftoff": [{"noise": "low", "from": 1500.0, "to": 420.0, "long": 2.9, "loud": 1.0, "attack": 0.05, "fade": 1.9, "throb": [23.0, 0.35]}, {"noise": "band", "from": 3000.0, "to": 700.0, "long": 2.6, "loud": 0.5, "fade": 2.4, "throb": [31.0, 0.5]},
+			{"from": 52.0, "to": 96.0, "long": 2.8, "loud": 0.6, "fade": 1.6}],
+	"retro": [{"noise": "low", "from": 420.0, "to": 1300.0, "long": 2.7, "loud": 0.9, "attack": 1.3, "fade": 0.0, "throb": [23.0, 0.35]}, {"from": 96.0, "to": 50.0, "long": 2.7, "loud": 0.45, "attack": 1.2, "fade": 0.0}],
+	"boom": [{"from": 100.0, "to": 36.0, "long": 0.5, "loud": 1.0, "fade": 4.0}, {"noise": "low", "from": 620.0, "to": 110.0, "long": 0.7, "loud": 0.9, "fade": 4.0}, {"noise": "high", "from": 2600.0, "long": 0.45, "at": 0.03, "loud": 0.12, "fade": 3.0}],
+	"hatch": [{"noise": "high", "from": 3000.0, "long": 0.16, "loud": 0.22, "swell": true}, {"from": 300.0, "to": 820.0, "bend": 0.5, "at": 0.13, "long": 0.09, "loud": 0.45, "fade": 2.0, "tones": ROUND}],
+	"whoosh": [{"noise": "band", "from": 500.0, "to": 2600.0, "bend": 0.7, "long": 0.42, "loud": 0.9, "swell": true}],
+	"splash": [{"noise": "band", "from": 1800.0, "to": 700.0, "long": 0.3, "loud": 0.9, "fade": 4.0}, {"from": 420.0, "to": 1200.0, "bend": 0.5, "at": 0.05, "long": 0.07, "loud": 0.3, "tones": ROUND},
+			{"from": 620.0, "to": 1500.0, "bend": 0.5, "at": 0.13, "long": 0.06, "loud": 0.24, "tones": ROUND}],
 }
+## 화면 조작 소리. 나머지는 모두 바깥에서 난다.
+const PAPER: Array = ["click", "open", "close", "stamp", "letter", "mission", "error", "found", "friend", "count", "go"]
+
+## 걸을 때 나는 "뿅". 끝나는 높이를 1000Hz 로 맞춰 두고, 그 행성 음악의 음으로 옮겨 낸다.
+const FEET := {
+	"haru": [{"from": 540.0, "to": 1000.0, "bend": 0.5, "long": 0.1, "loud": 0.5, "attack": 0.006, "fade": 3.0, "tones": ROUND}],
+	"bori": [{"from": 270.0, "to": 500.0, "bend": 0.5, "long": 0.09, "loud": 0.6, "attack": 0.004, "fade": 3.0, "tones": [[1.0, 1.0], [2.0, 0.34], [3.0, 0.12]]}],
+	"nabi": [{"from": 720.0, "to": 1000.0, "bend": 0.6, "long": 0.07, "loud": 0.34, "attack": 0.014, "fade": 2.4, "tones": [[1.0, 1.0]]}],
+	"dalgrak": [{"from": 1000.0, "long": 0.06, "loud": 0.3, "attack": 0.002, "fade": 2.6, "tones": [[1.0, 1.0], [3.0, 0.28], [5.0, 0.12]]}, {"from": 3120.0, "long": 0.07, "loud": 0.09, "fade": 5.0, "tones": [[1.0, 1.0], [1.51, 0.6]]}],
+	"kkomul": [{"from": 860.0, "to": 470.0, "long": 0.05, "loud": 0.4, "fade": 1.0, "tones": ROUND}, {"from": 470.0, "to": 1000.0, "bend": 0.6, "at": 0.045, "long": 0.09, "loud": 0.5, "fade": 2.6, "tones": ROUND}],
+}
+## 발밑에 따라 덧붙는 소리.
+const GROUNDS := {
+	"grass": [{"noise": "high", "from": 2600.0, "long": 0.07, "loud": 0.16, "fade": 3.0}, {"noise": "band", "from": 1900.0, "at": 0.025, "long": 0.05, "loud": 0.3, "fade": 3.0}],
+	"sand": [{"noise": "band", "from": 1700.0, "to": 1100.0, "long": 0.1, "loud": 0.55, "fade": 3.0}],
+	"snow": [{"noise": "band", "from": 850.0, "to": 1700.0, "long": 0.12, "loud": 0.9, "fade": 1.6, "throb": [74.0, 0.85]}],
+	"dust": [{"noise": "low", "from": 760.0, "to": 320.0, "long": 0.09, "loud": 0.6, "fade": 3.0}],
+	"stone": [{"from": 940.0, "long": 0.04, "loud": 0.2, "fade": 5.0, "tones": [[1.0, 1.0], [2.41, 0.5]]}, {"noise": "band", "from": 2400.0, "long": 0.02, "loud": 0.5}],
+	"glass": [{"from": 2093.0, "long": 0.22, "loud": 0.14, "fade": 5.0, "tones": GLASS}, {"noise": "band", "from": 2600.0, "long": 0.04, "loud": 0.35, "throb": [90.0, 0.9]}],
+	"cloth": [{"noise": "low", "from": 460.0, "to": 260.0, "long": 0.11, "loud": 0.8, "fade": 2.6}],
+	"wood": [{"from": 330.0, "to": 300.0, "long": 0.08, "loud": 0.5, "fade": 4.0, "tones": WOOD}],
+	"paper": [{"noise": "band", "from": 2600.0, "to": 3600.0, "long": 0.09, "loud": 0.5, "swell": true}],
+	"water": [{"from": 460.0, "to": 1150.0, "bend": 0.5, "long": 0.06, "loud": 0.3, "tones": ROUND}, {"noise": "band", "from": 1500.0, "long": 0.09, "loud": 0.4, "fade": 3.0}],
+	"jelly": [{"from": 150.0, "to": 270.0, "long": 0.15, "loud": 0.44, "fade": 2.0, "wobble": [21.0, 0.2], "tones": ROUND}],
+	"crisp": [{"noise": "band", "from": 3300.0, "long": 0.08, "loud": 0.7, "fade": 2.0, "throb": [95.0, 0.9]}],
+	"cloud": [{"noise": "low", "from": 1000.0, "to": 420.0, "long": 0.15, "loud": 0.5, "swell": true}],
+}
+## 걸을 때 음계를 오르내리는 모양. 왼발과 오른발이 번갈아 한 음씩 낸다.
+const STROLL: Array = [0, 2, 1, 3, 2, 4, 3, 1, 0, 2, 4, 5, 4, 2, 3, 1]
+const MUFFLE := 0
 
 static var enabled := true
 static var _players: Array = []
 static var _streams: Dictionary = {}
+static var _lock := Mutex.new()
 static var _next := 0
+static var _root := 60
+static var _scale: Array = [0, 2, 4, 7, 9]
+static var _paces := 0
 
 
 static func install(host: Node) -> void:
 	_players.clear()
 	if DisplayServer.get_name() == "headless":
 		return
+	_make_buses()
 	for _index: int in range(PLAYERS):
 		var player := AudioStreamPlayer.new()
-		player.volume_db = -11.0
 		host.add_child(player)
 		_players.append(player)
+	WorkerThreadPool.add_task(_warm_up)
 
 
-static func play(name: String) -> void:
+## 소리 길: Paper(종이), Field(바깥), Air(곳마다의 배경 소리), Music(음악). 크기는 설정이 정한다.
+static func _make_buses() -> void:
+	for name: String in ["Paper", "Field", "Air", "Music"]:
+		if AudioServer.get_bus_index(name) >= 0:
+			continue
+		var at := AudioServer.bus_count
+		AudioServer.add_bus(at)
+		AudioServer.set_bus_name(at, name)
+		AudioServer.set_bus_send(at, "Master")
+		if name in ["Field", "Air"]:
+			var muffle := AudioEffectLowPassFilter.new()
+			muffle.cutoff_hz = 900.0
+			muffle.resonance = 0.4
+			AudioServer.add_bus_effect(at, muffle, MUFFLE)
+			AudioServer.set_bus_effect_enabled(at, MUFFLE, false)
+		if name != "Air":
+			var room := AudioEffectReverb.new()
+			room.room_size = {"Paper": 0.24, "Field": 0.42, "Music": 0.62}[name]
+			room.damping = 0.55
+			room.hipass = 0.12
+			room.wet = {"Paper": 0.07, "Field": 0.12, "Music": 0.2}[name]
+			AudioServer.add_bus_effect(at, room)
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var guard := AudioEffectHardLimiter.new()
+		guard.ceiling_db = -0.6
+		AudioServer.add_bus_effect(0, guard)
+
+
+## 0(끔)~4(크게)를 소리 길의 크기로 바꾼다.
+static func set_level(names: Array, level: int) -> void:
+	for name: String in names:
+		var at := AudioServer.get_bus_index(name)
+		if at < 0:
+			continue
+		AudioServer.set_bus_mute(at, level <= 0)
+		AudioServer.set_bus_volume_db(at, [-60.0, -16.0, -8.0, -2.0, 3.0][clampi(level, 0, 4)])
+
+
+## 공기가 있는 곳인지. 없으면 바깥 소리가 옷 속에서처럼 먹먹하게 들린다.
+static func set_air(there: bool) -> void:
+	for name: String in ["Field", "Air"]:
+		var at := AudioServer.get_bus_index(name)
+		if at >= 0 and AudioServer.get_bus_effect_count(at) > MUFFLE:
+			AudioServer.set_bus_effect_enabled(at, MUFFLE, not there and name == "Field")
+
+
+## 걸음이 배경 음악과 어울리도록 그 행성의 음계를 알려 준다.
+static func set_scale(root: int, scale: Array) -> void:
+	_root = root
+	_scale = scale
+
+
+static func play(name: String, loud: float = 1.0, pitch: float = 1.0) -> void:
 	if not enabled or _players.is_empty() or not SOUNDS.has(name):
 		return
-	var player: AudioStreamPlayer = _players[_next % _players.size()]
-	if not is_instance_valid(player):
-		return
-	_next += 1
-	player.stream = _stream(name)
-	player.play()
+	_start(_stream(name, SOUNDS[name]), "Paper" if name in PAPER else "Field", loud, pitch)
 
 
 ## 정한 높이(Hz)의 맑은 음 하나. 노래를 듣고 따라 하는 놀이가 쓴다.
@@ -61,12 +178,7 @@ static func note(frequency: float, seconds: float = 0.42, loud: float = 0.42) ->
 	if not enabled or _players.is_empty():
 		return
 	var key := "note|%.2f|%.2f|%.2f" % [frequency, seconds, loud]
-	var player: AudioStreamPlayer = _players[_next % _players.size()]
-	if not is_instance_valid(player):
-		return
-	_next += 1
-	player.stream = _made(key, [[frequency, frequency, seconds, loud]], false)
-	player.play()
+	_start(_stream(key, [{"from": frequency, "long": seconds, "loud": loud, "fade": 3.2, "tones": [[1.0, 1.0], [2.0, 0.28], [3.0, 0.1]]}]), "Field", 1.0, 1.0)
 
 
 ## 이웃이 말할 때의 웅얼거림 한 토막. height: 목소리 높이(1 = 보통)
@@ -74,47 +186,72 @@ static func voice(height: float) -> void:
 	if not enabled or _players.is_empty():
 		return
 	var step := clampi(int(round(height * 12.0)), 7, 26)
-	var player: AudioStreamPlayer = _players[_next % _players.size()]
-	if not is_instance_valid(player):
-		return
-	_next += 1
 	var base := 30.0 * step
-	player.stream = _made("voice|%d" % step, [[base * 0.94, base * 1.1, 0.05, 0.17]], false)
+	_start(_stream("voice|%d" % step, [{"from": base * 0.92, "to": base * 1.12, "long": 0.07, "loud": 0.3, "attack": 0.008, "fade": 1.6, "tones": [[1.0, 1.0], [2.0, 0.4], [3.0, 0.16]]}]), "Field", 0.8, 1.0)
+
+
+## 한 걸음. who: 주인공(발소리의 목소리), ground: 발밑
+static func pace(who: String, ground: String, loud: float = 1.0) -> void:
+	if not enabled or _players.is_empty():
+		return
+	var degree: int = STROLL[_paces % STROLL.size()]
+	_paces += 1
+	var size := _scale.size()
+	var pitch := _root + 12 + int(_scale[degree % size]) + 12 * int(degree / float(size))
+	var hertz := 440.0 * pow(2.0, (pitch - 69) / 12.0)
+	var left := 1.0 if _paces % 2 == 0 else 0.84
+	_start(_stream("foot|%s" % who, FEET.get(who, FEET["haru"])), "Field", 0.3 * loud * left, hertz / 1000.0)
+	if GROUNDS.has(ground):
+		_start(_stream("ground|%s" % ground, GROUNDS[ground]), "Field", 0.42 * loud * left, randf_range(0.92, 1.1))
+
+
+## 다른 재생기(배경 소리)도 같은 창고를 쓴다.
+static func stream_of(key: String, layers: Array, seconds: float = 0.0, blend: float = 0.0) -> AudioStreamWAV:
+	return _stream(key, layers, seconds, blend)
+
+
+static func has_stream(key: String) -> bool:
+	_lock.lock()
+	var there := _streams.has(key)
+	_lock.unlock()
+	return there
+
+
+static func _start(stream: AudioStreamWAV, bus: String, loud: float, pitch: float) -> void:
+	var player: AudioStreamPlayer = null
+	for _try: int in range(_players.size()):
+		var candidate: AudioStreamPlayer = _players[_next % _players.size()]
+		_next += 1
+		if not is_instance_valid(candidate):
+			return
+		player = candidate
+		if not candidate.playing:
+			break
+	player.stream = stream
+	player.bus = bus
+	player.pitch_scale = clampf(pitch, 0.1, 4.0)
+	player.volume_db = linear_to_db(maxf(loud * LOUD, 0.0001))
 	player.play()
 
 
-static func _stream(name: String) -> AudioStreamWAV:
-	return _made(name, SOUNDS[name], name == "launch")
+static func _stream(key: String, layers: Array, seconds: float = 0.0, blend: float = 0.0) -> AudioStreamWAV:
+	_lock.lock()
+	var kept: AudioStreamWAV = _streams.get(key)
+	_lock.unlock()
+	if kept != null:
+		return kept
+	var made := Synth.stream(Synth.render(layers, seconds, blend), blend > 0.0)
+	_lock.lock()
+	_streams[key] = made
+	_lock.unlock()
+	return made
 
 
-static func _made(name: String, notes: Array, rumble: bool) -> AudioStreamWAV:
-	if _streams.has(name):
-		return _streams[name]
-	var samples := PackedFloat32Array()
-	var noise := RandomNumberGenerator.new()
-	noise.seed = 7
-	for note: Array in notes:
-		var count := int(float(note[2]) * RATE)
-		var phase := 0.0
-		for index: int in range(count):
-			var progress := float(index) / maxf(count, 1.0)
-			var frequency := lerpf(float(note[0]), float(note[1]), progress)
-			phase += TAU * frequency / RATE
-			var attack := minf(float(index) / (0.004 * RATE), 1.0)
-			var release := minf(float(count - index) / (0.012 * RATE), 1.0)
-			var envelope := attack * release * (exp(-3.2 * progress) if not rumble else sin(PI * progress))
-			var wave := sin(phase) + 0.28 * sin(phase * 2.0) + 0.1 * sin(phase * 3.0)
-			if rumble:
-				wave = wave * 0.5 + noise.randf_range(-1.0, 1.0) * 0.6
-			samples.append(wave * envelope * float(note[3]))
-	var bytes := PackedByteArray()
-	bytes.resize(samples.size() * 2)
-	for index: int in range(samples.size()):
-		bytes.encode_s16(index * 2, int(clampf(samples[index], -1.0, 1.0) * 32000.0))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.stereo = false
-	stream.data = bytes
-	_streams[name] = stream
-	return stream
+## 자주 쓰는 소리를 뒤에서 미리 지어 둔다. 처음 날 때 화면이 멈칫하지 않게.
+static func _warm_up() -> void:
+	for name: String in SOUNDS:
+		_stream(name, SOUNDS[name])
+	for who: String in FEET:
+		_stream("foot|%s" % who, FEET[who])
+	for ground: String in GROUNDS:
+		_stream("ground|%s" % ground, GROUNDS[ground])

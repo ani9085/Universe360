@@ -54,6 +54,9 @@ func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
 	hero.setup(hero_id, {"size": SIZE, "seed": 1.0, "helmet": options.get("helmet", false)})
 	hero.gravity_scale = options.get("gravity", 1.0)
 	_jump = 0.62 * options.get("jump", 1.0)
+	var ground: String = options.get("ground", "grass")
+	hero.stepped.connect(func(_left: bool) -> void: Sfx.pace(hero_id, ground if flat().length() > 10.9 else "stone"))
+	hero.landed.connect(func() -> void: Sfx.play("land", 0.7))
 	keep_prints = options.get("keep_prints", false)
 	camera = Camera3D.new()
 	camera.fov = 44.0

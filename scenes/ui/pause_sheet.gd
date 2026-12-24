@@ -4,9 +4,10 @@ extends "res://scenes/ui/sheet.gd"
 const Settings := preload("res://src/ui/settings.gd")
 
 const OPTIONS: Array = [
-	["fullscreen", "전체 화면으로 보기"], ["sound", "소리 켜기"], ["music", "음악 켜기"],
+	["fullscreen", "전체 화면으로 보기"],
 	["calm", "움직임 줄이기"], ["light", "느린 컴퓨터에 맞춰 가볍게 그리기"], ["easy", "놀이를 느긋하게 하기"], ["show_help", "조작법 보여 주기"],
 ]
+const LEVELS: Array = [["sound", "소리 크기"], ["music", "음악 크기"]]
 const KEYS: Array = [
 	[["W", "A", "S", "D"], "걷기"], [["Space"], "뛰기"], [["F"], "말 걸기, 줍기"], [["Q", "E"], "둘러보기"],
 	[["M"], "지도"], [["B"], "우표첩"], [["C"], "기지"], [["Esc"], "메뉴"],
@@ -57,6 +58,8 @@ func _show_main() -> void:
 		Ui.focus(go)
 	var options := Ui.column(2)
 	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for level: Array in LEVELS:
+		options.add_child(_loudness(level[0], level[1]))
 	for option: Array in OPTIONS:
 		options.add_child(Ui.toggle(option[1], Settings.value(option[0]), func(on: bool) -> void: Settings.set_value(option[0], on)))
 	line.add_child(options)
@@ -77,6 +80,36 @@ func _show_main() -> void:
 	var source := Ui.link("글꼴과 자료를 만든 곳 보기", _show_credits, Ui.SMALL)
 	source.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	body.add_child(source)
+
+
+## 크기를 다섯 칸으로 고르는 막대. 맨 왼쪽은 끄기.
+func _loudness(key: String, words: String) -> Control:
+	var line := Ui.row(18)
+	line.custom_minimum_size.y = 44
+	var name_ := Ui.text(words)
+	name_.custom_minimum_size.x = 110
+	line.add_child(name_)
+	var bar := HSlider.new()
+	bar.min_value = 0
+	bar.max_value = 4
+	bar.step = 1
+	bar.tick_count = 5
+	bar.ticks_on_borders = true
+	bar.value = int(Settings.value(key))
+	bar.custom_minimum_size.x = 210
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(bar)
+	var told := Ui.text("", Ui.SMALL, Ui.INK_SOFT)
+	var tell := func() -> void: told.text = ["꺼짐", "아주 작게", "작게", "보통", "크게"][int(bar.value)]
+	tell.call()
+	line.add_child(told)
+	bar.value_changed.connect(func(value: float) -> void:
+		Settings.set_value(key, int(value))
+		tell.call()
+		if key == "sound":
+			Ui.Sfx.play("good")
+	)
+	return line
 
 
 func _show_credits() -> void:
