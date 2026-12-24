@@ -4,6 +4,7 @@ extends RefCounted
 
 signal state_changed(state: Dictionary)
 signal notice(message: String, kind: String)
+signal command_done(type: String, ok: bool)
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Balance := preload("res://src/core/balance.gd")
@@ -71,6 +72,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 			notice.emit(result["message"], "good")
 	else:
 		notice.emit(result["message"], "error")
+	command_done.emit(str(command.get("type", "")), result["ok"])
 	return result
 
 

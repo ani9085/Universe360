@@ -59,7 +59,7 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 | 우주 지도 | 왼쪽 드래그 회전 · 휠 확대/축소 · 천체/이름 클릭 선택 · `F` 시점 이동 · `M` 인근 항성 지도 · `H` 도움말 |
 | 수동 조종(`V`) | `W/S` 전진·후진 · `A/D` 회전 · `Q/E` 하강·상승 · `Space` 정지 — 행성 쪽으로 나아가면 그곳으로 출발 |
 | 꼬마 행성 | `WASD` 걷기 · `Space` 점프 · 휠 확대/축소(멀리 빼면 행성 전체) · 오른쪽 드래그·`Q/E` 둘러보기 · 시설 버튼 → 땅 클릭 |
-| 공통 | `1/2/3` 배속 1×/10×/60× · `P` 일시정지 · `C` 문명 현황 · `Esc` 메뉴 |
+| 공통 | `1/2/3` 배속 1×/10×/60× · `P` 일시정지 · `C` 문명 현황 · `Esc` 메뉴(옵션에서 전체 화면·효과음) |
 
 ## 테스트
 
@@ -94,7 +94,7 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 | `scenes/characters/` | 꼬마 우주비행사·개척자·원주민 모형 |
 | `data/catalog/bodies.json` | 실제 천체 수치와 출처 (`tools/build_catalog.py`로 생성) |
 | `data/balance/balance.json` | 게임 규칙 수치(모두 게임 가정) |
-| `tests/` | 헤드리스 테스트와 JPL Horizons 기준값 |
+| `tests/` | 헤드리스 테스트(규칙·데이터·전체 플레이)와 JPL Horizons 기준값 |
 | `docs/spec/` | 원본 명세서 6개 (병렬 개발 전제의 v0.1 문서) |
 
 모든 상태 변경은 `Session.dispatch(command)`와 고정 1초 tick으로만 일어납니다. 화면은 상태를 읽기만 합니다.
@@ -130,6 +130,6 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 
 ## 아직 하지 않은 것
 
-- 안드로이드 빌드, 터치 조작, 소리·음악.
+- 안드로이드 빌드, 터치 조작, 배경 음악(효과음은 코드로 만든 것이 들어 있습니다).
 - 실제 어린이 플레이테스트와 밸런스 조정.
 - 가스 행성의 위성(이오·유로파·타이탄 등) 착륙, 인근 항성으로의 이동.

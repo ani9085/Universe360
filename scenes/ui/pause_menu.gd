@@ -110,6 +110,7 @@ func _build_options() -> void:
 		["fullscreen", "전체 화면"],
 		["vsync", "수직 동기화 (화면 주사율에 맞춤)"],
 		["show_help", "조작 도움말 표시"],
+		["sound", "효과음"],
 	]:
 		var key: String = entry[0]
 		var toggle := CheckButton.new()

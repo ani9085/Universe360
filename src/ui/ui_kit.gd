@@ -2,6 +2,8 @@ extends RefCounted
 ## UI 공통 도구: 테마, 색, 자주 쓰는 컨트롤 생성기. 모든 화면이 같은 모양을 쓰도록 한다.
 ## 글꼴은 번들하지 않고 시스템의 한글 글꼴(맑은 고딕 등)을 사용한다.
 
+const Sfx := preload("res://src/ui/sfx.gd")
+
 const TEXT := Color(0.91, 0.94, 0.98)
 const DIM := Color(0.58, 0.65, 0.75)
 const ACCENT := Color(0.37, 0.83, 1.0)
@@ -126,6 +128,7 @@ static func button(text: String, callback: Callable = Callable(), size: int = 20
 	created.focus_mode = Control.FOCUS_NONE
 	# 패널을 자주 다시 그리므로, 누르는 순간 바로 동작하게 한다(뗄 때까지 기다리지 않음).
 	created.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	created.pressed.connect(func() -> void: Sfx.play("click"))
 	if callback.is_valid():
 		created.pressed.connect(callback)
 	return created

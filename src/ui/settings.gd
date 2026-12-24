@@ -1,8 +1,9 @@
 extends RefCounted
 ## 사용자 옵션(user://settings.cfg). 게임 상태와는 별개로 저장한다.
 
+const Sfx := preload("res://src/ui/sfx.gd")
 const PATH := "user://settings.cfg"
-const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true}
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": true}
 
 static var _values: Dictionary = {}
 static var _loaded := false
@@ -25,6 +26,7 @@ static func set_value(key: String, new_value: Variant) -> void:
 
 static func apply() -> void:
 	_ensure()
+	Sfx.enabled = _values["sound"]
 	if DisplayServer.get_name() == "headless":
 		return
 	var wanted := DisplayServer.WINDOW_MODE_FULLSCREEN if _values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED

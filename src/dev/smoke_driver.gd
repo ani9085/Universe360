@@ -59,6 +59,13 @@ func _run_smoke() -> void:
 	await _wait(1.2)
 	_check(session.state()["ship"]["body_id"] == "sol.earth", "새 게임은 지구 궤도에서 시작")
 	await _shot("02_earth_orbit")
+	# 마우스 드래그·휠로 시점이 움직이는지 확인한다.
+	var yaw_before: float = _main.view.get("_camera_yaw")
+	await _drag(MOUSE_BUTTON_LEFT, Vector2(760, 870), Vector2(170, 50))
+	_check(absf(float(_main.view.get("_camera_yaw")) - yaw_before) > 0.2, "우주 지도: 왼쪽 드래그로 시점 회전")
+	var zoom_before: float = _main.view.get("_camera_distance_target")
+	await _wheel(MOUSE_BUTTON_WHEEL_UP, Vector2(760, 870))
+	_check(float(_main.view.get("_camera_distance_target")) < zoom_before, "우주 지도: 휠로 확대")
 	var view: Node = _main.view
 	view.call("_select", "sol.saturn", true)
 	await _wait(1.6)
@@ -113,6 +120,16 @@ func _run_smoke() -> void:
 	Input.action_release("u360_brake")
 	_check((view.get("_player_normal") as Vector3).distance_to(normal_before) > 0.05, "걷기: W 키로 우주비행사가 걸어간다")
 	_check(view.call("_cell_under", Vector2(960, 620)) != Vector2i(-1, -1), "화면 가운데 아래의 땅이 격자 칸으로 잡힌다")
+	var forward_before: Vector3 = view.get("_camera_forward")
+	var elevation_before: float = view.get("_elevation")
+	await _drag(MOUSE_BUTTON_RIGHT, Vector2(960, 800), Vector2(190, -70))
+	_check((view.get("_camera_forward") as Vector3).distance_to(forward_before) > 0.2
+			and absf(float(view.get("_elevation")) - elevation_before) > 0.1, "꼬마 행성: 오른쪽 드래그로 둘러보기")
+	var distance_before: float = view.get("_distance_target")
+	await _wheel(MOUSE_BUTTON_WHEEL_DOWN, Vector2(960, 800))
+	_check(float(view.get("_distance_target")) > distance_before, "꼬마 행성: 휠로 축소")
+	view.set("_elevation", 0.66)
+	view.set("_distance_target", 105.0)
 	view.call("_unload_all")
 	await _wait(0.6)
 	for _step: int in range(5):
@@ -278,6 +295,46 @@ func _run_perf() -> void:
 func _with_metal(state: Dictionary, amount: int) -> Dictionary:
 	state["colonies"]["sol.earth.moon"]["inventory"]["metal"] = amount
 	return state
+
+
+func _to_window(point: Vector2) -> Vector2:
+	return point * Vector2(get_window().size) / Vector2(get_viewport().get_visible_rect().size)
+
+
+## 실제 마우스 이벤트로 드래그한다(누르기 → 여러 번 움직이기 → 떼기).
+func _drag(button: MouseButton, from: Vector2, delta: Vector2) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = button
+	press.pressed = true
+	press.position = _to_window(from)
+	press.global_position = press.position
+	Input.parse_input_event(press)
+	await _wait(0.05)
+	for step: int in range(6):
+		var motion := InputEventMouseMotion.new()
+		motion.position = _to_window(from + delta * (step + 1) / 6.0)
+		motion.global_position = motion.position
+		motion.relative = _to_window(delta / 6.0)
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT
+		Input.parse_input_event(motion)
+		await _wait(0.03)
+	var release := InputEventMouseButton.new()
+	release.button_index = button
+	release.pressed = false
+	release.position = _to_window(from + delta)
+	release.global_position = release.position
+	Input.parse_input_event(release)
+	await _wait(0.1)
+
+
+func _wheel(button: MouseButton, at: Vector2) -> void:
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = button
+	wheel.pressed = true
+	wheel.position = _to_window(at)
+	wheel.global_position = wheel.position
+	Input.parse_input_event(wheel)
+	await _wait(0.1)
 
 
 func _check(condition: bool, label: String) -> void:

@@ -11,6 +11,7 @@ const SUITES := {
 	"colony": preload("res://tests/suites/test_colony.gd"),
 	"autonomy": preload("res://tests/suites/test_autonomy.gd"),
 	"integration": preload("res://tests/suites/test_integration.gd"),
+	"playthrough": preload("res://tests/suites/test_playthrough.gd"),
 }
 
 

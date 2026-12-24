@@ -16,6 +16,7 @@ const CuteCharacter := preload("res://scenes/characters/cute_character.gd")
 const ShipModel := preload("res://scenes/space/ship_model.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const SkyShader := preload("res://scenes/space/shaders/sky.gdshader")
+const Sfx := preload("res://src/ui/sfx.gd")
 
 const RESOLUTION := 128
 const SIZE := 512.0
@@ -81,6 +82,7 @@ var _natives: Array = []
 var _pioneers: Array = []
 var _random := RandomNumberGenerator.new()
 var _greet_cooldown := 0.0
+var _solid: Dictionary = {}
 
 var _building_nodes: Dictionary = {}
 var _deposit_labels: Dictionary = {}
@@ -551,11 +553,20 @@ func _update_player(delta: float) -> void:
 			var forward := _tangent(_camera_forward, _player_normal)
 			var right := forward.cross(_player_normal).normalized()
 			var direction := (forward * steer.y + right * steer.x).normalized()
-			_player_normal = (_player_normal + direction * WALK_SPEED * delta / RADIUS).normalized()
+			var stride := WALK_SPEED * delta / RADIUS
+			# 건물·자원 더미·로켓은 통과하지 못한다. 막히면 한쪽 방향으로만 미끄러져 본다.
+			for attempt: Vector3 in [direction, forward * signf(steer.y), right * signf(steer.x)]:
+				if attempt.length() < 0.5:
+					continue
+				var candidate := (_player_normal + attempt.normalized() * stride).normalized()
+				if not _is_blocked(candidate) or _is_blocked(_player_normal):
+					_player_normal = candidate
+					break
 			_player_heading = _tangent(direction, _player_normal)
 			walking = true
-		if Input.is_action_just_pressed("u360_brake"):
+		if Input.is_action_just_pressed("u360_brake") and not _player.call("is_hopping"):
 			_player.call("hop")
+			Sfx.play("hop")
 	_camera_forward = _tangent(_camera_forward, _player_normal)
 	_player_heading = _tangent(_player_heading, _player_normal)
 	var flat := PlanetMap.from_sphere(_player_normal)
@@ -700,6 +711,21 @@ func _update_labels() -> void:
 		_marker_label.visible = false
 
 
+## 그 자리에 건물·자원 더미·로켓이 있어 걸어 들어갈 수 없는지.
+func _is_blocked(normal: Vector3) -> bool:
+	var flat := PlanetMap.from_sphere(normal)
+	if flat.length() < 6.5:
+		return true
+	var cell := PlanetMap.cell_of(flat)
+	if cell.x < 0:
+		return false
+	var key := cell.y * GRID + cell.x
+	if not _solid.has(key):
+		return false
+	var center := PlanetMap.cell_center(cell.x, cell.y)
+	return maxf(absf(flat.x - center.x), absf(flat.y - center.y)) < float(_solid[key])
+
+
 ## 3D 위치 위에 글자를 띄운다. 행성 뒤편이면 숨긴다.
 func _position_label(tag: Label, world: Vector3, camera_position: Vector3, allowed: bool) -> void:
 	var facing := world.normalized().dot((camera_position - world).normalized())
@@ -718,6 +744,11 @@ func _sync_buildings() -> void:
 	if colony.is_empty():
 		return
 	_report = _session.colony.evaluate(_state, _colony_id)
+	_solid.clear()
+	for deposit: Dictionary in colony["deposits"]:
+		_solid[int(deposit["grid_y"]) * GRID + int(deposit["grid_x"])] = 5.0
+	for building: Dictionary in colony["buildings"]:
+		_solid[int(building["grid_y"]) * GRID + int(building["grid_x"])] = 7.2
 	var present := {}
 	for building: Dictionary in colony["buildings"]:
 		var building_id: String = building["id"]
@@ -1098,6 +1129,7 @@ func _take_off() -> void:
 	if not _build_type.is_empty():
 		_choose_build("")
 	_rocket.call("set_thrust", 1.0)
+	Sfx.play("launch")
 	if _rocket_tween != null:
 		_rocket_tween.kill()
 	_rocket_tween = create_tween()

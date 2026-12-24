@@ -6,6 +6,7 @@ const Session := preload("res://src/core/session.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Sfx := preload("res://src/ui/sfx.gd")
 const Hud := preload("res://scenes/ui/hud.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
 const StartMenu := preload("res://scenes/ui/start_menu.gd")
@@ -15,6 +16,8 @@ const SpaceView := preload("res://scenes/space/space_view.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 
 const TOAST_LOG_KINDS: Array = ["ARRIVAL", "UPGRADE", "AUTO_BUILD"]
+const COMMAND_SOUNDS := {"TRAVEL": "launch", "LAND": "arrive", "BUILD": "build", "BEFRIEND": "friend", "RESUPPLY": "good", "SET_AUTOPILOT": "good"}
+const QUIET_COMMANDS: Array = ["SET_POSE", "SET_TARGET", "SET_SPEED", "SET_PAUSED", "TRANSFER", "TAKEOFF"]
 const ACTIONS := {
 	"u360_forward": [KEY_W, KEY_UP], "u360_back": [KEY_S, KEY_DOWN],
 	"u360_left": [KEY_A, KEY_LEFT], "u360_right": [KEY_D, KEY_RIGHT],
@@ -57,6 +60,8 @@ func _ready() -> void:
 	session = Session.new(save_path)
 	session.state_changed.connect(_on_state_changed)
 	session.notice.connect(_on_notice)
+	session.command_done.connect(_on_command_done)
+	Sfx.install(self)
 
 	_world = Node3D.new()
 	_world.name = "World"
@@ -260,6 +265,7 @@ func _on_state_changed(state: Dictionary) -> void:
 		for entry: Dictionary in state["log"]:
 			if int(entry["seq"]) > _last_log_seq and entry["kind"] in TOAST_LOG_KINDS:
 				toast(entry["text"], "good" if entry["kind"] != "ARRIVAL" else "info")
+				Sfx.play("arrive" if entry["kind"] == "ARRIVAL" else "mission")
 	_last_log_seq = int(state["log_seq"])
 
 
@@ -271,6 +277,7 @@ func _refresh_mission(state: Dictionary) -> void:
 		return
 	if not _mission_key.is_empty() and not _loading and int(progress["done"]) > 0:
 		toast("임무 완료! 별 %d개째예요." % int(progress["done"]), "warm")
+		Sfx.play("mission")
 	_mission_key = key
 	_mission.visible = true
 	if current.is_empty():
@@ -306,6 +313,15 @@ func _free_view() -> void:
 	view = null
 	_view_kind = ""
 	Ui.clear(_view_ui)
+
+
+func _on_command_done(type: String, ok: bool) -> void:
+	if not _in_game or _loading:
+		return
+	if not ok:
+		Sfx.play("error")
+	elif COMMAND_SOUNDS.has(type):
+		Sfx.play(COMMAND_SOUNDS[type])
 
 
 func _on_notice(message: String, kind: String) -> void:
