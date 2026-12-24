@@ -6,14 +6,16 @@ signal spoke(seconds: float)
 signal cheered
 signal wants_game
 signal asked_hint
+signal wants_sky
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
-const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Games := preload("res://scenes/games/registry.gd")
+const Speech := preload("res://scenes/ui/speech.gd")
 
 const LEFT := 760.0
+const MOST := 5              ## 한 번에 보여 주는 단추 수
 
 var stops_walk := true
 
@@ -25,11 +27,7 @@ var _speech: Label
 var _extra: VBoxContainer
 var _acts: VBoxContainer
 var _page := ""
-var _voice := 1.0
-var _shown := 0.0
-var _pace := 26.0
 var _story := 0
-var _blip := 0
 
 
 func setup_talk(main: Node, place: String, index: int) -> void:
@@ -38,7 +36,6 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	_index = index
 	var session: RefCounted = main.session
 	_person = session.worlds.neighbour(place, index, session.hero_id())
-	_voice = 0.82 + fposmod(float(hash(_person["name"])) * 0.00137, 0.55)
 	setup(_person["name"], 1280, {"side": "bottom", "shade": false, "head": false})
 	var line := Ui.row(40)
 	body.add_child(line)
@@ -51,7 +48,9 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	kind.size_flags_vertical = Control.SIZE_SHRINK_END
 	names.add_child(kind)
 	left.add_child(names)
-	_speech = Ui.para("", LEFT, 26)
+	_speech = Speech.new()
+	_speech.setup(_person["name"], LEFT)
+	_speech.spoke.connect(func(seconds: float) -> void: spoke.emit(seconds))
 	left.add_child(_speech)
 	_extra = Ui.column(8)
 	left.add_child(_extra)
@@ -76,29 +75,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 # ── 말하기 ──
 
 func _say(words: String) -> void:
-	_speech.add_theme_font_override("font", Ui.font())
-	_speech.add_theme_font_size_override("font_size", 26)
-	_speech.text = Ui.keep(words)
-	_pace = 26.0 * _speech.text.length() / maxf(words.length(), 1.0)
-	_shown = 0.0
-	_blip = 0
-	_speech.visible_ratio = 1.0 if Settings.value("calm") else 0.0
-	spoke.emit(words.length() * 0.045 + 0.3)
-
-
-func _process(delta: float) -> void:
-	if _speech == null or _speech.visible_ratio >= 1.0:
-		return
-	_shown += delta * _pace
-	var count := _speech.text.length()
-	_speech.visible_characters = mini(int(_shown), count)
-	if int(_shown) >= count:
-		_speech.visible_ratio = 1.0
-	if int(_shown / _pace * 10.0) > _blip:
-		_blip = int(_shown / _pace * 10.0)
-		var letter := _speech.text.unicode_at(clampi(int(_shown), 0, count - 1))
-		if letter > 32:
-			Sfx.voice(_voice * (1.0 + float(letter % 7) * 0.045))
+	_speech.say(words)
 
 
 ## 처음 배운 말 한마디.
@@ -139,9 +116,12 @@ func _show_choices() -> void:
 	var wish: Dictionary = session.worlds.wish(_where)
 	if not wish.is_empty() and not bond["gift"] and int(wish.get("from", 0)) == _index:
 		_acts.add_child(Ui.button("부탁 듣기", _show_wish))
-	_acts.add_child(Ui.button("이야기 듣기", _tell_story))
+	if session.bond.level(state, _where) >= session.balance.gaze_level():
+		_acts.add_child(Ui.button("같이 별 보기", func() -> void: wants_sky.emit()))
 	if bond["found"].size() < session.balance.found_count():
 		_acts.add_child(Ui.button("숨은 물건 묻기", _ask_hint))
+	if _acts.get_child_count() < MOST:
+		_acts.add_child(Ui.button("이야기 듣기", _tell_story))
 	if first == null:
 		first = _acts.get_child(_acts.get_child_count() - 1)
 	Ui.focus(first)
@@ -151,8 +131,7 @@ func _show_letter() -> void:
 	_page = "letter"
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
-	_speech.text = ""
-	_speech.visible_ratio = 1.0
+	_speech.hush()
 	_extra.add_child(Ui.text(post["title"], Ui.HEAD, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["body"], LEFT, 30))
 	_extra.add_child(Ui.text("%s 보냄" % post["from"], Ui.SMALL, Ui.INK_SOFT))
@@ -171,7 +150,7 @@ func _show_reply(post: Dictionary) -> void:
 		return
 	cheered.emit()
 	Ui.clear(_extra)
-	_speech.text = ""
+	_speech.hush()
 	_extra.add_child(Ui.text("%s에게 보내는 답장" % post["from"], Ui.BODY, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["reply"], LEFT, 30))
 	var next: Dictionary = _main.session.bond.delivery(_main.session.state())

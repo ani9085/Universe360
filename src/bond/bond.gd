@@ -2,11 +2,12 @@ extends RefCounted
 ## 이웃과의 사이(친밀도)·배달·중계소 놀이 규칙.
 ## 계약: apply(state, command) -> {ok, code, message, state}. 입력 상태는 고치지 않는다.
 ##   CHOOSE_HERO{hero_id}  GREET{place_id, neighbour_id}  GIFT{place_id}  COLLECT{place_id, item_id}
-##   PLAY{place_id, stars}  DELIVER{place_id}  SLINGSHOT{place_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
+##   PLAY{place_id, stars}  GAZE{place_id}  DELIVER{place_id}  SLINGSHOT{place_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
 ##
 ## 규칙(모두 게임 설정):
 ##  * 얻은 점수 × 지금 단계의 배율만큼 연료가 바로 찬다. 단계가 오르면 연료 탱크도 커진다.
 ##  * 놀이는 새로 딴 별마다 많이, 이미 딴 별은 조금 준다. 별 0개는 쉬지 않고 바로 다시 할 수 있다.
+##  * '아는 사이'부터 함께 별을 볼 수 있다. 곳마다 처음 한 번 점수를 준다.
 ##  * 별 3개를 처음 따거나 '단짝'이 되면 우주가 이론 편지를 보낸다.
 
 const Schema := preload("res://src/contracts/schema.gd")
@@ -37,6 +38,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _collect(state, command)
 		"PLAY":
 			return _play(state, command)
+		"GAZE":
+			return _gaze(state, command)
 		"DELIVER":
 			return _deliver(state, command)
 		"SLINGSHOT":
@@ -199,6 +202,22 @@ func _play(state: Dictionary, command: Dictionary) -> Dictionary:
 	Schema.add_log(next, "PLAY", message, place_id)
 	if stars >= _balance.max_stars():
 		_letters.grant(next, "stars:%s" % place_id)
+	return Schema.result(true, "OK", message, next)
+
+
+## 함께 별 보기. 처음이면 친해지고, 다음부터는 그냥 좋아서 본다.
+func _gaze(state: Dictionary, command: Dictionary) -> Dictionary:
+	var place_id: String = command["place_id"]
+	if _worlds.sky(place_id).is_empty():
+		return _error(state, "INVALID_TARGET", "여기서는 별을 볼 수 없어요.")
+	if level(state, place_id) < _balance.gaze_level():
+		return _error(state, "LOCKED", "'%s'가 되면 함께 별을 볼 수 있어요." % _balance.bond_level_name(_balance.gaze_level()))
+	var next := state.duplicate(true)
+	if Schema.bond_of(state, place_id)["gazed"]:
+		return Schema.result(true, "OK", "", next)
+	_open(next, place_id)["gazed"] = true
+	var message := "%s에서 함께 별을 봤어요. %s" % [_worlds.title(place_id), _gain_text(_add_points(next, place_id, _balance.bond_points("gaze")))]
+	Schema.add_log(next, "GAZE", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
 

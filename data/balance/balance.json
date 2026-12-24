@@ -540,7 +540,8 @@
    "wish": 20,
    "found": 3,
    "new_star": 10,
-   "star_again": 4
+   "star_again": 4,
+   "gaze": 10
   },
   "research": {
    "greet": 3,
@@ -549,7 +550,8 @@
   },
   "game_rest_ticks": 30,
   "max_stars": 3,
-  "letter_level": 3
+  "letter_level": 3,
+  "gaze_level": 1
  },
  "relay": {
   "note": "블랙홀 중계소의 편지 새총. 새 기록이면 별마다 new_star, 다시 하면 별마다 star_again 만큼 연료를 받는다.",

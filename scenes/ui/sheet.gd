@@ -1,6 +1,6 @@
 extends Control
 ## 펼친 종이 한 장. 윗변에 항공 줄무늬, 제목 줄, 내용이 있다. 한 화면에 하나만 펼친다(main.gd 가 지킨다).
-## side: center | left | right | bottom.  top 을 주면 윗변을 그 높이에 고정한다.  shade 를 켜면 뒤 화면을 어둡게 덮고 바깥을 누르면 닫힌다.
+## side: center | left | right | bottom.  top 을 주면 윗변을, floor 를 주면 아랫변을 그만큼 띄워 고정한다.  shade 를 켜면 뒤 화면을 어둡게 덮고 바깥을 누르면 닫힌다.
 
 signal closed
 
@@ -15,6 +15,7 @@ var _head: HBoxContainer
 var _scroll: ScrollContainer
 var _scroll_limit := 0.0
 var _top := -1.0
+var _floor := -1.0
 var _rise := 0.0
 
 
@@ -23,6 +24,7 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	_side = options.get("side", "center")
 	closable = options.get("closable", true)
 	_top = float(options.get("top", -1.0))
+	_floor = float(options.get("floor", -1.0))
 	Ui.full(self)
 	if options.get("shade", _side == "center"):
 		var shade := ColorRect.new()
@@ -128,4 +130,6 @@ func _place() -> void:
 			panel.position = (area - own) * 0.5
 	if _top >= 0.0:
 		panel.position.y = _top
+	elif _floor >= 0.0:
+		panel.position.y = area.y - own.y - _floor
 	panel.position = panel.position.round() + Vector2(0, _rise)

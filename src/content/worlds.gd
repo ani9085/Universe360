@@ -4,6 +4,7 @@ extends RefCounted
 
 const JsonUtil := preload("res://src/core/json_util.gd")
 const WORLDS_PATH := "res://data/worlds/worlds.json"
+const STARGAZING_PATH := "res://data/worlds/stargazing.json"
 const HEROES_PATH := "res://data/heroes.json"
 const POST_PATH := "res://data/post/deliveries.json"
 const EARTH := "sol.earth"
@@ -12,6 +13,7 @@ var errors: Array = []
 var _worlds: Dictionary = {}
 var _order: Array = []
 var _waypoints: Dictionary = {}
+var _skies: Dictionary = {}
 var _heroes: Dictionary = {}
 var _hero_order: Array = []
 var _deliveries: Array = []
@@ -25,6 +27,7 @@ static func load_default() -> RefCounted:
 		content._order.append(world["id"])
 	for place: Dictionary in data.get("waypoints", []):
 		content._waypoints[place["id"]] = place
+	content._skies = content._read(STARGAZING_PATH).get("skies", {})
 	for hero: Dictionary in content._read(HEROES_PATH).get("heroes", []):
 		content._heroes[hero["id"]] = hero
 		content._hero_order.append(hero["id"])
@@ -91,6 +94,11 @@ func game(id: String) -> String:
 ## 기지를 지을 수 있는 곳인지. 우체국·극장·도서관은 함께 쓰는 곳이라 짓지 않는다.
 func allows_base(id: String) -> bool:
 	return bool(_worlds.get(id, {}).get("base", false))
+
+
+## 이웃과 나란히 앉아 별을 볼 때의 글 {open, own, known[{id, words, mark, spot}], veil, flip, alias, galaxy}
+func sky(id: String) -> Dictionary:
+	return _skies.get(id, {})
 
 
 func wish(id: String) -> Dictionary:

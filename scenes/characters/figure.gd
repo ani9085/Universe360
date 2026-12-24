@@ -13,6 +13,8 @@ var gravity_scale := 1.0     ## 뛸 때의 중력(지구 = 1)
 var lively := true           ## 끄면 가만히 있는다(움직임 줄이기, 사진 찍기)
 var flying := 0.0            ## 0 = 땅, 1 = 날기. 팔을 뒤로 모으고 다리를 뻗는다. 날개 있는 이웃은 크게 퍼덕인다
 
+var seated := 0.0            ## 1 = 다리를 앞으로 뻗고 바닥에 앉기
+
 var _body := Node3D.new()
 var _head := Node3D.new()
 var _arms: Array[Node3D] = []
@@ -305,6 +307,8 @@ func _process(delta: float) -> void:
 		squash += cos(_phase * 2.0) * 0.055 * minf(walking, 1.0)
 		stride *= 0.45
 	var hip := _pivot(rig.get("pivots", {}), "body")
+	if seated > 0.0 and not _legs.is_empty():
+		lift -= maxf(_pivot(rig.get("pivots", {}), "leg").y - 0.12, 0.0) * seated
 	_body.position = hip + Vector3(0, bob + lift, 0)
 	_body.scale = Vector3(1.0 + squash * 0.6 - breathe * 0.5, 1.0 - squash + breathe, 1.0 + squash * 0.6 - breathe * 0.5)
 	_body.rotation.z = sin(_phase) * 0.045 * minf(walking, 1.0)
@@ -322,6 +326,9 @@ func _process(delta: float) -> void:
 			leg.rotation.x = stride * sign_ if _hop < 0.0 else 0.35 * sign_
 			if flying > 0.0:
 				leg.rotation.x = lerpf(leg.rotation.x, 0.22 + sin(_time * 3.0 + index * PI) * 0.16, flying)
+			if seated > 0.0:
+				# 앉아서 발을 까딱까딱
+				leg.rotation.x = lerpf(leg.rotation.x, 1.42 + sin(_time * 2.2 + index * 1.9) * 0.08 * calm, seated)
 
 	# 팔: 걸을 때 엇갈려 흔들고, 인사하면 한 팔을 든다
 	_wave = maxf(_wave - delta, 0.0)

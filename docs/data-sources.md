@@ -104,8 +104,26 @@
 | 물속 소리의 빠르기 | [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound) |
 | 처음 확인된 외계행성 PSR B1257+12 | [Space.com](https://www.space.com/35253-exoplanet-discovery-anniversary-25-years.html) |
 | 갈릴레이가 1609년에 본 달의 산 | [NASA](https://solarsystem.nasa.gov/news/2009/02/25/our-solar-system-galileos-observations-of-the-moon-jupiter-venus-and-the-sun) |
+| 알파 센타우리 쪽에서 보면 해가 카시오페이아에 0.5등급 안팎으로 보임(이 게임의 셈은 0.40등급) | [telescope.live](https://telescope.live/gallery/alpha-centauri-8), [Centauri Dreams](https://www.centauri-dreams.org/2013/02/25/looking-back-from-deep-space/) |
+| 뉴허라이즌스가 찍은 가까운 별의 자리 바뀜 | [arXiv 2506.21666](https://arxiv.org/abs/2506.21666) |
+| 북두칠성 가운데 다섯 별이 함께 움직임 | [NASA APOD](https://science.nasa.gov/image-article/apod-2006-march-17-the-big-dipper-cluster/) |
+| 안타레스 이름의 뜻(화성의 맞수) | [Etymonline](https://www.etymonline.com/word/antares) |
+| 베텔게우스의 크기(목성 궤도 언저리) | [ESO](https://www.eso.org/public/news/eso0927/), [NASA APOD](https://science.nasa.gov/image-article/apod-1996-january-22-betelgeuse-betelgeuse-betelgeuse/) |
+| 수성의 북극성은 용자리 오미크론, 수성과 달의 까만 하늘, 금성에서 별이 안 보임 | [Extraterrestrial sky](https://en.wikipedia.org/wiki/Extraterrestrial_sky), [Omicron Draconis](https://en.wikipedia.org/wiki/Omicron_Draconis) |
+| 화성의 북쪽 하늘 한가운데 가까이에 밝은 별이 없음 | [NASA APOD](https://science.nasa.gov/image-article/apod-2019-november-30-star-trails-for-a-red-planet/) |
+| 금성의 구름과 타이탄의 안개 | [ESA](https://www.esa.int/Science_Exploration/Space_Science/Chasing_clouds_on_Venus), [NASA](https://science.nasa.gov/image-detail/pia02238) |
+| 이오의 아주 옅은 공기 | [NASA APOD](https://science.nasa.gov/image-article/apod-2026-january-20-io-in-true-color/) |
+| 공기가 없으면 별이 반짝거리지 않음 | [위스콘신 대학교](https://news.wisc.edu/curiosities-why-do-stars-appear-to-twinkle-in-the-night-sky) |
+| 안드로메다 은하는 맨눈으로 보는 가장 먼 것 가운데 하나 | [NASA APOD](https://science.nasa.gov/image-article/apod-2023-march-22-m31-the-andromeda-galaxy/) |
+| 오리온 대성운과 백조자리 X-1의 자리 | [Orion Nebula](https://en.wikipedia.org/wiki/Orion_Nebula), [Cygnus X-1](https://en.wikipedia.org/wiki/Cygnus_X-1) |
+| 은하 원반에서 멀어질수록 별이 드물어짐(얇은 원반의 두께 척도 300 pc) | [Jurić+ 2008](https://arxiv.org/abs/astro-ph/0510520) |
+| 프록시마 b의 자전은 아직 모름(늘 같은 쪽이거나 3:2) | [arXiv 1608.06813](https://arxiv.org/abs/1608.06813) |
 | 작은 물방울이 더 높은 소리를 냄 | [Minnaert resonance](https://en.wikipedia.org/wiki/Minnaert_resonance) |
 | 흙벽돌이 방사선을 조금 막음 | [Planetary and Space Science 2022](https://ui.adsabs.harvard.edu/abs/2022P&SS..21805517L/abstract) |
+
+이오의 하늘이 늘 까맣다는 말은 공기가 거의 없다는 사실에서 미루어 적은 것입니다.
+별 보기 화면의 별자리는 Hipparcos의 시차로 별마다 거리를 구해, 그 세계의 자리에서 본 방향과 밝기로 다시 셈한 모양입니다.
+지구에서 6.5등급보다 어두운 별은 목록에 없으므로, 그곳에서만 밝게 보일 별은 빠져 있습니다(먼 세계의 첫 화면에 적어 둡니다).
 
 MoM-z14의 지금 거리 339억 광년은 적색편이 14.44를 표준 우주론(H0 67.66, Ωm 0.3111)에 넣어 직접 계산한 값입니다.
 천체 겉모습의 색은 사진을 보고 고른 그림 색이며, 측정값이 아닙니다.

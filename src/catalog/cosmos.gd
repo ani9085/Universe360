@@ -32,6 +32,10 @@ static func from_ecliptic(value: PackedFloat64Array) -> Vector3:
 	return Vector3(out[0], out[1], out[2])
 
 
+static func vector(xyz: Array) -> Vector3:
+	return Vector3(float(xyz[0]), float(xyz[1]), float(xyz[2]))
+
+
 static func landmarks(level: String) -> Array:
 	return (facts().get("landmarks", []) as Array).filter(func(mark: Dictionary) -> bool: return mark["level"] == level)
 

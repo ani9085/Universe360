@@ -726,7 +726,7 @@ func _marks_deep() -> Array:
 			mark["words"] = "태양계"
 			mark["key"] = "sol" if here_root == "sol" else (aim if aim.begins_with("sol") else "sol.earth")
 		if root == "andromeda":
-			mark["words"] = "안드로메다은하의 %s" % _short(id)
+			mark["words"] = "안드로메다 은하의 %s" % _short(id)
 			mark["radius"] = deep.disc_radius("andromeda") * 0.6
 		if root == here_root:
 			mark.merge({"kind": "here", "note": "지금 여기", "rank": 1.0}, true)

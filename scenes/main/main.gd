@@ -23,7 +23,7 @@ const DEV_SAVE_PATH := "user://dev_check/save_v3.json"
 const TOAST_LOG_KINDS := {"UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm"}
 const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이만큼 띄엄띄엄 알린다.
 const COMMAND_SOUNDS := {"TRAVEL": "launch", "LAND": "arrive", "BUILD": "build", "GREET": "friend", "GIFT": "friend",
-		"COLLECT": "found", "DELIVER": "stamp", "SLINGSHOT": "good", "SET_AUTOPILOT": "good", "WRITE_CAPSULE": "stamp"}
+		"COLLECT": "found", "DELIVER": "stamp", "SLINGSHOT": "good", "SET_AUTOPILOT": "good", "WRITE_CAPSULE": "stamp", "GAZE": "friend"}
 const ACTIONS := {
 	"u360_forward": [KEY_W, KEY_UP], "u360_back": [KEY_S, KEY_DOWN],
 	"u360_left": [KEY_A, KEY_LEFT], "u360_right": [KEY_D, KEY_RIGHT],
@@ -60,6 +60,7 @@ var _last_log_seq := 0
 var _away_told := -AWAY_NEWS_TICKS   ## 떠나 있는 기지의 소식을 마지막으로 띄운 때(tick)
 var _capsule_told := -1           ## 도착을 알린 시간 우체통 편지(보낸 때)
 var _loading := false
+var _blinking := false
 var _in_game := false
 
 
@@ -387,6 +388,21 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 func _curtain() -> void:
 	_fade.color.a = 1.0
 	_fade.create_tween().tween_property(_fade, "color:a", 0.0, 0.5).set_ease(Tween.EASE_OUT)
+
+
+## 눈을 한 번 감았다 뜨는 사이에 장면을 바꾼다.
+func blink(change: Callable) -> void:
+	if _blinking:
+		return
+	_blinking = true
+	var tween := _fade.create_tween()
+	tween.tween_property(_fade, "color:a", 1.0, 0.25).set_ease(Tween.EASE_IN)
+	tween.tween_callback(func() -> void:
+		_blinking = false
+		if change.is_valid():
+			change.call()
+	)
+	tween.tween_property(_fade, "color:a", 0.0, 0.5).set_ease(Tween.EASE_OUT)
 
 
 func _free_view() -> void:

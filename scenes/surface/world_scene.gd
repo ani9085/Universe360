@@ -29,7 +29,9 @@ const HOUSE_SCALE := 3.0
 const LANDMARK_SCALE := 3.15
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
 const SKY_REACH := 6000.0
+const STAR_REACH := 7000.0
 const NEIGHBOURS := 5
+const CLEAR_NIGHT: Array = [Color("#070c18"), Color("#1a2236")]
 
 var id := ""
 var look: Dictionary = {}
@@ -41,6 +43,10 @@ var symbol: Node3D             ## 상징물 모형
 var clear_spots: Array = []    ## [{flat, radius}] 걸어 들어갈 수 없는 곳
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
+var sky_turn := Basis.IDENTITY   ## 은하 좌표 → 이 하늘의 방향(별자리를 세우느라 돌리기 전)
+var here_ly := Vector3.ZERO      ## 이 세계의 별이 있는 자리(광년, 은하 좌표). 태양계는 원점
+var clear_sky := 0.0             ## 1 이면 구름과 안개를 걷어 낸 하늘(별 보기)
+var bodies: Array = []           ## 하늘에 뜬 천체 [{node, way, degrees}]
 
 var _heights := PackedFloat32Array()
 var _mask := PackedByteArray()
@@ -48,6 +54,8 @@ var _flats: Array = []         ## 평평하게 다진 자리 [{flat, radius, hig
 var _sky: Node3D
 var _dome: ShaderMaterial
 var _stars: ShaderMaterial
+var _star_node: MeshInstance3D
+var _discs: Array = []           ## 해의 동그라미와 번진 빛
 var _environment: Environment
 var _sun: DirectionalLight3D
 var _sun2: DirectionalLight3D
@@ -319,9 +327,7 @@ func _build_sky(jd: float) -> void:
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sky.add_child(dome)
 	# 은하 좌표를 화면에 눕히는 방향: 은하 중심이 앞쪽 하늘에 비스듬히 걸리게 한다.
-	var turn := Basis.from_euler(Vector3(0.62, -0.5, 0.95)) * Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
-	_dome.set_shader_parameter("band_axis", turn * Vector3(0, 0, 1))
-	_dome.set_shader_parameter("band_center", turn * Vector3(1, 0, 0))
+	sky_turn = Basis.from_euler(Vector3(0.62, -0.5, 0.95)) * Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 	_dome.set_shader_parameter("sun", sun_way)
 	_dome.set_shader_parameter("height", float(look.get("air_height", 1.0)))
 	_dome.set_shader_parameter("curtain", float(look.get("curtain", 0.0)))
@@ -331,17 +337,45 @@ func _build_sky(jd: float) -> void:
 		_dome.set_shader_parameter("band", 0.35)
 		_dome.set_shader_parameter("dust", 2.6)
 	else:
-		var here := Vector3.ZERO
 		if root_id != "sol":
-			here = Cosmos.from_ecliptic(_ephemeris.star_position_ly(root_id))
-		var stars: MeshInstance3D = StarField.create(here, turn, 7000.0, {"faint": 6.2})
-		_stars = stars.material_override
-		_sky.add_child(stars)
+			here_ly = Cosmos.from_ecliptic(_ephemeris.star_position_ly(root_id))
+		_star_node = StarField.create(here_ly, sky_turn, STAR_REACH, {"faint": 6.2})
+		_stars = _star_node.material_override
+		_sky.add_child(_star_node)
+	turn_stars(Basis.IDENTITY)
 	_add_disc("sun", sun_way)
 	if look.has("sun2"):
 		_add_disc("sun2", Looks.direction(look["sun2"]["way"]))
 	for entry: Array in look.get("sky", []):
 		_add_body(str(entry[0]), Looks.direction(entry[1]), float(entry[2]), jd)
+
+
+## 별과 은하수를 통째로 돌린다. 별자리를 보기 좋게 세울 때 쓴다.
+func turn_stars(basis_: Basis) -> void:
+	if _star_node != null:
+		_star_node.basis = basis_
+	_dome.set_shader_parameter("band_axis", basis_ * sky_turn * Vector3(0, 0, 1))
+	_dome.set_shader_parameter("band_center", basis_ * sky_turn * Vector3(1, 0, 0))
+
+
+## 하늘에 매다는 것(별자리 선)의 부모. 카메라를 따라다닌다.
+func sky_root() -> Node3D:
+	return _sky
+
+
+func show_suns(shown: bool) -> void:
+	for node: Node3D in _discs:
+		node.visible = shown
+
+
+## 공기에 떠다니는 티끌. 별을 볼 때는 별과 헷갈리지 않게 끈다.
+func show_motes(shown: bool) -> void:
+	_motes.visible = shown
+
+
+func show_clouds(shown: bool) -> void:
+	if _clouds != null:
+		_clouds.visible = shown
 
 
 ## 빛이 way 쪽으로 나아가는 방향 기저.
@@ -370,6 +404,7 @@ func _add_disc(key: String, way: Vector3) -> void:
 		var haze := BodyStyle.glow_quad(SKY_REACH * 1.5, Color(str(setting["color"])), 0.32, 1.7)
 		haze.position = way * SKY_REACH
 		_sky.add_child(haze)
+		_discs.append(haze)
 		return
 	var ball := MeshInstance3D.new()
 	var shape := SphereMesh.new()
@@ -386,6 +421,7 @@ func _add_disc(key: String, way: Vector3) -> void:
 	var halo := BodyStyle.glow_quad(maxf(shape.radius * 9.0, SKY_REACH * 0.16), Color(str(setting["color"])), 0.85, 3.0)
 	halo.position = way * (SKY_REACH - shape.radius)
 	_sky.add_child(halo)
+	_discs.append_array([ball, halo])
 
 
 ## 이 세계에서 별(해)까지의 거리(km). 위성은 모행성의 궤도 반지름을 쓴다.
@@ -432,6 +468,7 @@ func _add_body(body_id: String, way: Vector3, grow: float, _jd: float) -> void:
 	ball.rotation_degrees = Vector3(14.0, 0.0, float(BodyStyle.style(body_id).get("tilt", 0.0)))
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sky.add_child(ball)
+	bodies.append({"node": ball, "way": way, "degrees": minf(degrees * grow, 60.0)})
 	var ring_color: Variant = BodyStyle.style(body_id).get("ring")
 	if ring_color != null:
 		var plane := PlaneMesh.new()
@@ -463,6 +500,7 @@ func _add_galaxy(way: Vector3, grow: float) -> void:
 	node.basis = Basis.looking_at(way, Vector3(0.35, 1.0, 0.1)).rotated(way, 0.5) * Basis.from_scale(Vector3(1.0, 0.62, 1.0))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sky.add_child(node)
+	bodies.append({"node": node, "way": way, "degrees": degrees * grow})
 
 
 # ───────────────────────── 마을 ─────────────────────────
@@ -834,6 +872,12 @@ func follow(eye: Transform3D, up: Vector3, focus: Vector3, delta: float) -> void
 	_dome.set_shader_parameter("dusk_amount", dusk)
 	# 공기가 두꺼울수록, 해가 높을수록 별이 묻힌다.
 	var veil := clampf(1.0 - air * day * 1.25, 0.0, 1.0) * (0.0 if air >= 1.35 else 1.0)
+	if clear_sky > 0.0:
+		veil = lerpf(veil, 1.0, clear_sky)
+		_dome.set_shader_parameter("zenith", Color(str(night[0])).lerp(CLEAR_NIGHT[0], clear_sky))
+		_dome.set_shader_parameter("horizon", Color(str(night[1])).lerp(CLEAR_NIGHT[1], clear_sky))
+		_dome.set_shader_parameter("below", Color(str(night[1])).lerp(CLEAR_NIGHT[1], clear_sky))
+		_dome.set_shader_parameter("dusk_amount", dusk * (1.0 - clear_sky))
 	_dome.set_shader_parameter("band", veil * (0.35 if id == "andromeda.library" else 1.0))
 	_dome.set_shader_parameter("dust", veil * (2.6 if id == "andromeda.library" else 1.0))
 	if _stars != null:

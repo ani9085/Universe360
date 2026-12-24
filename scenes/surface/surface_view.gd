@@ -17,6 +17,9 @@ const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 const BaseSheet := preload("res://scenes/ui/base_sheet.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const Stage := preload("res://scenes/games/stage.gd")
+const Stargaze := preload("res://scenes/surface/stargaze.gd")
+const SkySheet := preload("res://scenes/ui/sky_sheet.gd")
+const SkyShapes := preload("res://src/content/sky_shapes.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
@@ -37,6 +40,7 @@ var walker: Node3D
 var folk: Node3D
 var yard: Node3D
 var stage: Node3D             ## 놀이하는 동안의 무대
+var gazing: Node3D            ## 이웃과 별을 보는 동안의 자리
 
 var _session: RefCounted
 var _main: Node
@@ -125,6 +129,8 @@ func on_state(_state: Dictionary) -> void:
 
 func on_sheet_closed() -> void:
 	_leave_stage()
+	if gazing != null:
+		_main.blink(_leave_gaze)
 	if _talking >= 0:
 		_talking = -1
 		walker.end_talk()
@@ -292,7 +298,7 @@ func _bring_friends(state: Dictionary) -> void:
 		add_child(node)
 		made[1]["size"] = float(made[1]["size"]) * 0.72
 		node.setup(made[0], made[1])
-		_friends.append({"node": node, "way": walker.normal, "slot": index})
+		_friends.append({"node": node, "way": walker.normal, "slot": index, "made": made})
 
 
 func _walk_friends(delta: float) -> void:
@@ -334,6 +340,9 @@ func _process(delta: float) -> void:
 	if stage != null:
 		# 놀이하는 동안에는 무대가 하늘과 카메라를 맡는다.
 		folk.update(delta, walker.normal, _talking)
+		return
+	if gazing != null:
+		gazing.update(delta)
 		return
 	walker.company = folk.ways()
 	walker.update(delta)
@@ -452,6 +461,7 @@ func talk_to(index: int) -> void:
 		walker.hero.cheer(1.2)
 	)
 	sheet.wants_game.connect(func() -> void: play_game(index))
+	sheet.wants_sky.connect(func() -> void: _main.blink(gaze.bind(index)))
 	sheet.asked_hint.connect(func() -> void: sheet.tell_hint(_give_hint()))
 	sheet.setup_talk(_main, _place, index)
 	_main.open_sheet(sheet, false)
@@ -539,6 +549,43 @@ func _leave_stage() -> void:
 	walker.camera.make_current()
 
 
+## 해가 진 쪽으로 자리를 옮겨 이웃과 나란히 앉아 별을 본다.
+func gaze(index: int) -> void:
+	_leave_stage()
+	_leave_gaze()
+	_hide_title()
+	_talking = -1
+	walker.end_talk()
+	var hero: String = _session.hero_id()
+	var person: Dictionary = _session.worlds.neighbour(_place, index, hero)
+	var sky: Dictionary = _session.worlds.sky(_place)
+	gazing = Stargaze.new()
+	add_child(gazing)
+	gazing.setup(world, {
+		"place": _place, "hero": hero, "person": person, "index": index, "galaxy": sky.get("galaxy", false), "rise": sky.get("rise", false), "veiled": sky.has("veil"),
+		"helmet": world.look.get("helmet", true) and hero not in ["dalgrak", "kkomul"],
+		"walls": yard.walls if yard != null else [], "friends": _friends.map(func(friend: Dictionary) -> Array: return friend["made"]),
+	})
+	for node: Node3D in _stage_hides():
+		node.visible = false
+	_pins.show_pins([], gazing.camera)
+	var sheet := SkySheet.new()
+	var shapes: Array = [] if sky.get("galaxy", false) else SkyShapes.of_place(_place, sky, world.here_ly)
+	sheet.setup_sky(_main, _place, person, gazing, shapes, world.here_ly.length())
+	_main.open_sheet(sheet)
+
+
+func _leave_gaze() -> void:
+	if gazing == null:
+		return
+	remove_child(gazing)
+	gazing.queue_free()
+	gazing = null
+	for node: Node3D in _stage_hides():
+		node.visible = true
+	walker.camera.make_current()
+
+
 func _stage_hides() -> Array:
 	var all: Array = [_ship, walker, folk]
 	for friend: Dictionary in _friends:
@@ -567,7 +614,7 @@ func _finish_game(stars: int, index: int) -> void:
 # ───────────────────────── 입력 ─────────────────────────
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _landing or _main.overlay_open():
+	if _landing or gazing != null or _main.overlay_open():
 		return
 	if event.is_action_pressed("u360_use"):
 		use()

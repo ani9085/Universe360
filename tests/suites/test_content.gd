@@ -2,6 +2,8 @@ extends RefCounted
 ## 글과 우주 데이터: 세계 14곳, 주인공, 편지, 배달, 은하 지도 파일이 서로 맞물리는지.
 
 const Catalog := preload("res://src/catalog/catalog.gd")
+const Cosmos := preload("res://src/catalog/cosmos.gd")
+const SkyShapes := preload("res://src/content/sky_shapes.gd")
 
 const RESOURCES: Array = ["ore", "metal", "ice", "silicon", "parts"]
 
@@ -12,6 +14,7 @@ static func run(t: RefCounted) -> void:
 	_deliveries(t)
 	_travel(t)
 	_cosmos(t)
+	_skies(t)
 	_voice(t)
 
 
@@ -117,6 +120,59 @@ static func _cosmos(t: RefCounted) -> void:
 	t.ok(cosmos["constellations"].size() >= 5, "별자리 %d개" % cosmos["constellations"].size())
 
 
+## 함께 보는 별자리: 말이 셈한 결과와 맞는지까지 본다.
+static func _skies(t: RefCounted) -> void:
+	t.suite("content — 세계마다 올려다보는 별자리")
+	var game: RefCounted = t.session()
+	var own := {}
+	for id: String in game.worlds.world_ids():
+		var sky: Dictionary = game.worlds.sky(id)
+		var root: String = game.catalog.system_of(id)
+		var here := Vector3.ZERO if root in ["sol", "andromeda"] else Cosmos.from_ecliptic(game.ephemeris.star_position_ly(root))
+		if sky.get("galaxy", false):
+			t.ok(str(sky["open"]).length() > 20, "%s: 우리 은하를 올려다본다" % id)
+			continue
+		var shapes: Array = SkyShapes.of_place(id, sky, here)
+		var fine: bool = str(sky.get("open", "")).length() > 20 and shapes.size() >= 2
+		for shape: Dictionary in shapes:
+			fine = fine and str(shape["words"]).length() > 10 and absf((shape["centre"] as Vector3).length() - 1.0) < 0.001
+			for line: Array in shape["lines"]:
+				fine = fine and int(line[0]) < shape["ways"].size() and int(line[1]) < shape["ways"].size() and line[0] != line[1]
+			if shape["own"]:
+				own[shape["name"]] = true
+				fine = fine and shape["faint"] == 0
+			if here == Vector3.ZERO:
+				fine = fine and shape["bend"] < 0.01
+		t.ok(fine, "%s: 별자리 %s" % [id, ", ".join(shapes.map(func(shape: Dictionary) -> String: return shape["name"]))])
+		for shape: Dictionary in shapes:
+			if here == Vector3.ZERO or shape["own"] or shape["id"] == "sun":
+				continue
+			var words: String = shape["words"]
+			var bend: float = shape["bend"]
+			var said := "해" if shape["sun"] else ("거의 똑같" if bend < 2.0 else ("찌그러" if bend < 12.0 else "흩어"))
+			t.ok(words.contains(said), "%s의 %s: 어긋남 %.1f도에 맞는 말" % [id, shape["name"], bend])
+			t.eq(words.contains("안 보여"), int(shape["faint"]) > 0, "%s의 %s: 안 보이는 별 %d개" % [id, shape["name"], shape["faint"]])
+			if shape["bend"] < 40.0 and not shape["sun"]:
+				var now: PackedVector2Array = SkyShapes.flatten(shape["ways"], shape["centre"], shape["up"])
+				var along := 0.0
+				var across := 0.0
+				for index: int in range(now.size()):
+					along += now[index].dot(shape["sketch"][index])
+					across += (shape["sketch"][index] as Vector2).cross(now[index])
+				t.ok(absf(atan2(across, along)) < 0.35, "%s의 %s: 지구에서 본 그림과 같은 쪽으로 선다" % [id, shape["name"]])
+	t.eq(own.size(), 10, "이웃들이 그린 별자리 열 가지: %s" % ", ".join(own.keys()))
+	var proxima := Cosmos.from_ecliptic(game.ephemeris.star_position_ly("proxima"))
+	t.near(SkyShapes.sun_light(proxima), 0.4, 0.1, "프록시마에서 본 해의 밝기(등급)")
+	var cassiopeia: Dictionary = SkyShapes.of_place("proxima.b", game.worlds.sky("proxima.b"), proxima)[1]
+	t.ok(cassiopeia["sun"] and cassiopeia["lines"][-1] == [4, 5], "프록시마 b 에서는 해가 카시오페이아 끝에 이어진다")
+	var trappist := Cosmos.from_ecliptic(game.ephemeris.star_position_ly("trappist1"))
+	t.ok(SkyShapes.sun_light(trappist) < SkyShapes.SEEN and SkyShapes.sun_light(trappist) > 5.0, "TRAPPIST-1 에서 해는 겨우 보인다 (%.1f등급)" % SkyShapes.sun_light(trappist))
+	# 우리 새와 지구의 사냥꾼은 별 넷을 함께 쓴다.
+	var bird: Array = SkyShapes.own_shapes()["kepler16.moon"]["stars"].map(func(star: Array) -> Vector3: return Cosmos.vector(star))
+	var hunter: Array = Cosmos.constellations().filter(func(made: Dictionary) -> bool: return made["id"] == "orion")[0]["stars"]
+	t.eq(hunter.filter(func(star: Array) -> bool: return bird.any(func(own_star: Vector3) -> bool: return own_star.distance_to(Cosmos.vector(star)) < 0.5)).size(), 4, "새 그림자자리와 오리온이 함께 쓰는 별")
+
+
 ## 화면에 나오는 글은 모두 해요체이고, 조사는 '을(를)'처럼 비워 두지 않는다.
 static func _voice(t: RefCounted) -> void:
 	t.suite("content — 글투")
@@ -133,7 +189,7 @@ static func _voice(t: RefCounted) -> void:
 					found.append("%s: %s" % [file, line.strip_edges()])
 	t.eq(found, [], "딱딱한 말투나 채우지 않은 조사가 없다")
 	var left: Array = []
-	for path: String in ["balance/balance", "post/deliveries", "heroes", "cosmos/sights"]:
+	for path: String in ["balance/balance", "post/deliveries", "heroes", "cosmos/sights", "worlds/stargazing"]:
 		for line: String in FileAccess.get_file_as_string("res://data/%s.json" % path).split("\n"):
 			# note 는 만드는 사람이 읽는 설명이라 화면에 나오지 않는다.
 			if "\"note\"" not in line and stiff.search(line) != null:

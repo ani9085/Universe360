@@ -26,7 +26,7 @@ const NAVIGATION_COMMANDS: Array = ["TRAVEL", "LAND", "TAKEOFF", "RESUPPLY", "SE
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
-const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER"]
+const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE"]
 const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "WRITE_CAPSULE", "OPEN_CAPSULE"]
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
@@ -64,7 +64,7 @@ static func new_colony(body_id: String, seed: int, generator_version: int, capac
 
 ## 한 곳의 이웃과 쌓은 사이. greeted·found 는 번호 목록, best 는 놀이 최고 별.
 static func new_bond() -> Dictionary:
-	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0}
+	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0, "gazed": false}
 
 
 ## 그곳의 사이. 아직 없으면 빈 값(상태에 넣지는 않는다).
@@ -215,7 +215,7 @@ static func _validate_bonds(state: Dictionary) -> String:
 		if not place_id is String or not bond is Dictionary:
 			return "사이 기록이 올바르지 않습니다."
 		if not _ints(bond, ["points", "best", "plays"]) or not _ints(bond, ["last_game"], -1) or bond["best"] > 3 \
-				or typeof(bond.get("gift")) != TYPE_BOOL:
+				or typeof(bond.get("gift")) != TYPE_BOOL or typeof(bond.get("gazed")) != TYPE_BOOL:
 			return "%s 의 친밀도가 올바르지 않습니다." % place_id
 		for list_key: String in ["greeted", "found"]:
 			if not _unique_indices(bond.get(list_key)):

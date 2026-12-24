@@ -249,7 +249,7 @@ func _run_smoke() -> void:
 	await _wait(1.6)
 	await _shot("title")
 	await _begin()
-	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "treasure": _treasure, "base": _base,
+	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "treasure": _treasure, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "relay": _relay, "far": _far, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in OS.get_cmdline_user_args():
@@ -487,6 +487,38 @@ func _deliver() -> void:
 	await _press("다음 편지 받기")
 	await _wait(0.4)
 	await _play_here("moon_game")
+
+
+## 편지를 전해 아는 사이가 된 이웃과 나란히 앉아 별을 본다.
+func _gaze() -> void:
+	_note("■ 이웃과 별 보기")
+	var view: Node = _main.view
+	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
+	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "이웃 앞까지 걸어간다")
+	await _wait(0.4)
+	await _key(KEY_F)
+	await _wait(1.0)
+	var before: Dictionary = Schema.bond_of(_state(), "sol.earth.moon")
+	await _press("같이 별 보기")
+	if not _check(await _until(func() -> bool: return view.gazing != null, 3.0), "해가 진 쪽에 돗자리를 편다"):
+		return
+	await _wait(1.0)
+	_check(get_viewport().get_camera_3d() == view.gazing.camera and not view.walker.visible, "카메라가 돗자리 뒤로 옮겨 간다")
+	await _press("첫 별자리 보기")
+	_check(await _until(func() -> bool: return view.gazing.drawn(), 9.0), "이웃의 별자리가 끝까지 이어진다")
+	await _shot("gaze")
+	var glance: Vector2 = view.gazing._glance
+	await _drag(Vector2(420, 260), Vector2(260, 60))
+	_check(view.gazing._glance != glance, "하늘을 끌어 둘러본다")
+	await _press("다음 별자리 보기")
+	_check(await _until(func() -> bool: return view.gazing.drawn(), 9.0), "지구의 별자리도 이어진다")
+	await _shot("gaze_known")
+	var after: Dictionary = Schema.bond_of(_state(), "sol.earth.moon")
+	_check(after["gazed"] and int(after["points"]) == int(before["points"]) + (0 if before["gazed"] else 10), "함께 본 만큼 친밀도가 오른다")
+	await _press("별 보기 마치기")
+	_check(await _until(func() -> bool: return view.gazing == null, 3.0), "별 보기를 마친다")
+	await _wait(0.7)
+	_check(get_viewport().get_camera_3d() == view.walker.camera and view.walker.visible and _main.sheet() == null, "걷던 자리로 돌아온다")
 
 
 func _treasure() -> void:

@@ -12,6 +12,7 @@ const MARS := "sol.mars"
 static func run(t: RefCounted) -> void:
 	_greet_and_levels(t)
 	_play(t)
+	_gaze(t)
 	_gift(t)
 	_collect(t)
 	_deliver(t)
@@ -96,6 +97,34 @@ static func _play(t: RefCounted) -> void:
 		t.code(game.dispatch({"type": "PLAY", "place_id": MOON, "stars": wrong}), "INVALID_TARGET", "잘못된 별 %s" % str(wrong))
 	game.dispatch({"type": "TAKEOFF"})
 	t.code(game.dispatch(play), "INVALID_MODE", "궤도에서는 놀 수 없다")
+
+
+static func _gaze(t: RefCounted) -> void:
+	t.suite("bond — 나란히 앉아 별 보기")
+	var game: RefCounted = t.session(360, false)
+	t.patch(game, func(state: Dictionary) -> void: state["hero"] = "nabi")
+	t.teleport(game, MOON)
+	var gaze := {"type": "GAZE", "place_id": MOON}
+	var before: Dictionary = game.router.snapshot()
+	var refused: Dictionary = game.dispatch(gaze)
+	t.code(refused, "LOCKED", "낯선 사이에는 아직 함께 보지 않는다")
+	t.ok(str(refused["message"]).contains("아는 사이"), "언제 볼 수 있는지 알려 준다")
+	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
+	t.patch(game, func(state: Dictionary) -> void:
+		state["bonds"][MOON] = Schema.new_bond()
+		state["bonds"][MOON]["points"] = 20
+		state["bonds"][MOON]["greeted"] = [0]
+	)
+	t.fuel(game, 0)
+	t.ok(game.dispatch(gaze)["ok"], "아는 사이면 함께 본다")
+	t.eq(Schema.bond_of(game.state(), MOON)["points"], 30, "처음 함께 보면 친밀도 +10")
+	t.eq(game.state()["ship"]["fuel"], 15, "10점 × 1.5배")
+	t.eq(Schema.bond_of(game.state(), MOON)["gazed"], true, "함께 본 기록")
+	before = game.router.snapshot()
+	t.ok(game.dispatch(gaze)["ok"], "또 봐도 된다")
+	t.eq(game.router.snapshot(), before, "두 번째부터는 점수를 주지 않는다")
+	game.dispatch({"type": "TAKEOFF"})
+	t.code(game.dispatch(gaze), "INVALID_MODE", "궤도에서는 나란히 앉을 수 없다")
 
 
 static func _gift(t: RefCounted) -> void:

@@ -42,7 +42,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 
 - **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, mail, capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
 - **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
-- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays}`
+- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -61,7 +61,7 @@ Navigation.quote(state, target_id) -> {ok, code, message, fuel, ticks, emergency
 Navigation.apply(state, command) -> Result     TRAVEL, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
 Navigation.step(state) -> state
 
-Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, DELIVER, SLINGSHOT, WRITE_CAPSULE, OPEN_CAPSULE
+Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DELIVER, SLINGSHOT, WRITE_CAPSULE, OPEN_CAPSULE
 Bond.level(state, place_id) -> int             0 낯선 사이 … 4 식구
 Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
@@ -69,7 +69,8 @@ Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 �
 
 Letters.apply(state, command) -> Result        READ_LETTER
 Letters.grant(state, trigger) -> String        도착·단계·별 3개가 편지를 부른다
-Worlds.world(id) / waypoint(id) / hero(id)     이야기 자료
+Worlds.world(id) / waypoint(id) / hero(id) / sky(id)     이야기 자료, 별 보기에서 이웃이 할 말
+SkyShapes.of_place(place_id, sky, here) -> Array   그 자리에서 본 별자리 [{name, words, ways, lights, lines, bend, faint, …}]
 
 Colony.create(body_id, world_seed) -> Colony
 Colony.apply(state, command) -> Result         BUILD, TRANSFER, SET_AUTOPILOT
@@ -103,6 +104,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"PLAY","place_id":"sol.earth.moon","stars":3}   놀이 결과(별 0~3)
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}
+{"type":"GAZE","place_id":"sol.earth.moon"}             같이 별 보기. '아는 사이'부터, 친밀도는 곳마다 처음 한 번만
 {"type":"SLINGSHOT","place_id":"m87","stars":2}         중계소 놀이 결과
 {"type":"WRITE_CAPSULE","place_id":"m87","text":"…"}    {"type":"OPEN_CAPSULE"}
 {"type":"READ_LETTER","letter_id":"…","choice":1}       choice 를 빼면 읽기만
@@ -113,7 +115,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"SET_SPEED","speed":10}   {"type":"SET_PAUSED","paused":true}
 ```
 
-GREET·GIFT·COLLECT·PLAY·DELIVER와 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
+GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER와 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
 
 ## tick과 저장
 

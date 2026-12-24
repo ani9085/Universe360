@@ -1,6 +1,6 @@
 extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
-## 이름: title, pick, settings, w=<세계>[@초][/walk=<m>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], map…
+## 이름: title, pick, settings, w=<세계>[@초][/walk=<m>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
 const Schema := preload("res://src/contracts/schema.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
@@ -118,6 +118,8 @@ func _go(name_: String) -> void:
 			await wait(0.8)
 		"game":
 			await _game(value, parts)
+		"gaze":
+			await _gaze(value, parts)
 		"map":
 			await _map(value, parts)
 
@@ -251,6 +253,30 @@ func _game(value: String, parts: PackedStringArray) -> void:
 		elif act.begins_with("result"):
 			game.finish_play(int(act.get_slice("=", 1)))
 	await wait(seconds)
+
+
+## gaze=<세계>[/page=<쪽>][/with=<이웃>][/hero=<주인공>][/t=<초>][/company=<길동무 수>]
+func _gaze(place: String, parts: PackedStringArray) -> void:
+	var options := {}
+	for index: int in range(1, parts.size()):
+		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1)
+	_stage(place, true, func(state: Dictionary) -> void:
+		var bond: Dictionary = Schema.new_bond()
+		bond["points"] = 30
+		bond["greeted"] = [0, 1, 2, 3, 4]
+		state["bonds"][place] = bond
+		state["hero"] = options.get("hero", "haru")
+	)
+	await wait(0.5)
+	if options.has("company"):
+		await _befriend(int(options["company"]))
+		await wait(0.5)
+	_main.view.gaze(int(options.get("with", 0)))
+	await wait(0.4)
+	for _index: int in range(int(options.get("page", 0))):
+		_main.sheet()._go_on()
+		await wait(0.9)
+	await wait(float(options.get("t", 4.5)))
 
 
 func _open_slingshot(place: String, tier: int) -> void:

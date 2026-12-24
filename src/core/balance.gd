@@ -98,6 +98,11 @@ func letter_level() -> int:
 	return int(_bond().get("letter_level", 3))
 
 
+## 이 단계부터 이웃과 나란히 앉아 별을 볼 수 있다.
+func gaze_level() -> int:
+	return int(_bond().get("gaze_level", 1))
+
+
 func game_rest_ticks(hero_id: String = "") -> int:
 	return int(_bond().get("game_rest_ticks", 30)) * perk(hero_id, "rest_percent", 100) / 100
 
