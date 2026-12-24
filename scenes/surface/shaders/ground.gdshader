@@ -15,6 +15,9 @@ uniform float radius = 160.0;
 uniform float level = -100.0;      // 물 높이
 uniform vec3 symbol = vec3(0.0, 1.0, 0.0); // 마을 상징물이 선 쪽
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
+uniform vec3 lap = vec3(0.0);      // 한 바퀴 길의 축. 0 이면 길이 없다(굴렁쇠 굴리기)
+uniform vec3 lap_light : source_color = vec3(0.90, 0.84, 0.70);
+uniform vec3 lap_dark : source_color = vec3(0.72, 0.60, 0.42);
 uniform float wet_shine = 0.0;
 varying vec3 place;
 
@@ -287,6 +290,17 @@ void fragment() {
 		path = max(path, mask * on);
 	}
 	base = mix(base, trail_color * (0.96 + 0.08 * grain), path * 0.92);
+
+	// 놀이할 때만 나타나는 한 바퀴 길: 토성 고리처럼 나란한 홈이 팬 띠
+	if (dot(lap, lap) > 0.5) {
+		float off = asin(clamp(dot(p, lap), -1.0, 1.0)) * radius;
+		float on = smoothstep(8.6, 8.2, abs(off)) * smoothstep(10.2, 10.8, s);
+		float ringlet = noise(vec3(off * 0.9 + 40.0, 0.5, 0.5)) * 0.55 + noise(vec3(off * 2.7 + 9.0, 3.5, 0.5)) * 0.45;
+		vec3 road = mix(lap_light, lap_dark, smoothstep(0.35, 0.75, ringlet) * 0.75);
+		road = mix(road, lap_dark * 0.55, smoothstep(0.42, 0.24, abs(abs(off) - 5.6)));     // 카시니 틈 같은 검은 줄 둘
+		road = mix(road, vec3(0.97, 0.95, 0.90), smoothstep(0.34, 0.18, abs(abs(off) - 8.0)));
+		base = mix(base, road, on);
+	}
 
 	base *= 0.965 + 0.07 * grain;
 	ALBEDO = base;

@@ -50,6 +50,8 @@ var sky_turn := Basis.IDENTITY   ## 은하 좌표 → 이 하늘의 방향(별�
 var here_ly := Vector3.ZERO      ## 이 세계의 별이 있는 자리(광년, 은하 좌표). 태양계는 원점
 var clear_sky := 0.0             ## 1 이면 구름과 안개를 걷어 낸 하늘(별 보기)
 var bodies: Array = []           ## 하늘에 뜬 천체 [{node, way, degrees}]
+var _soil: ShaderMaterial        ## 땅의 재질
+var _lap_by: Object
 var ring_up := Vector3.ZERO      ## 고리에 선 마을에서 고리 판의 위쪽. 다른 곳은 0
 
 var _heights := PackedFloat32Array()
@@ -226,6 +228,7 @@ func _build_ground() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var paint := ShaderMaterial.new()
+	_soil = paint
 	paint.shader = GroundShader
 	var colors: Array = look["ground"]
 	paint.set_shader_parameter("style", int(colors[0]))
@@ -792,6 +795,21 @@ func clear_band(from: Vector2, to: Vector2, radius: float) -> void:
 		if not item["gone"] and flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, from, to)) < radius:
 			item["gone"] = true
 			_resize(item, 0.0)
+
+
+## 행성을 한 바퀴 도는 길을 땅에 그리고 그 위의 것들을 치운다. axis 는 길이 도는 축, by 는 길을 빌린 놀이.
+func show_lap(axis: Vector3, heading: Vector3, by: Object) -> void:
+	_lap_by = by
+	_soil.set_shader_parameter("lap", axis)
+	var way := Vector2(heading.x, heading.z).normalized() * PI * RADIUS
+	clear_band(-way, way, 11.0)
+
+
+## 빌린 놀이가 끝나면 길을 지운다. 그사이 다른 놀이가 빌렸으면 그대로 둔다.
+func hide_lap(by: Object) -> void:
+	if _lap_by == by:
+		_lap_by = null
+		_soil.set_shader_parameter("lap", Vector3.ZERO)
 
 
 ## 카메라와 인형들(ends) 사이를 가리는 나무와 바위를 잠깐 움츠린다. 비켜나면 다시 자란다.

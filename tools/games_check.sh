@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 열다섯 놀이를 어려움 세 단계로 끝까지 자동으로 해 본다.  사용: tools/games_check.sh [이름,이름…]
+# 열아홉 놀이를 어려움 세 단계로 끝까지 자동으로 해 본다.  사용: tools/games_check.sh [이름,이름…]
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
 LOG="docs/evidence/_tmp/games_check.log"

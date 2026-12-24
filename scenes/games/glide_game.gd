@@ -43,7 +43,7 @@ func info() -> Dictionary:
 
 func prepare() -> void:
 	stage.land()
-	_heading = _pick_heading()
+	_heading = stage.pick_lap()
 	_right = _heading.cross(Vector3.UP)
 	_along = 0.0
 	_side = 0.0
@@ -69,28 +69,6 @@ func prepare() -> void:
 			_wings.append(hinge)
 	_place_hoops()
 	_flap(0.0)
-
-
-## 집과 상징물이 길을 막지 않는 쪽으로 날아 나간다.
-func _pick_heading() -> Vector3:
-	var best := Vector3.FORWARD
-	var least := INF
-	for step: int in range(24):
-		var flat: Vector2 = stage.ahead.rotated(deg_to_rad(30.0 + step * 15.0))
-		var way := Vector3(flat.x, 0, flat.y)
-		var side := way.cross(Vector3.UP)
-		var cost := absf(step - 1.0) * 0.02
-		for spot: Dictionary in stage.world.clear_spots:
-			var at: Vector2 = spot["flat"]
-			if at.length() < 14.0:
-				continue
-			var gap: float = absf(asin(clampf(PlanetMap.normal_at(at.x, at.y).dot(side), -1.0, 1.0))) * PlanetMap.RADIUS - float(spot["radius"])
-			if gap < 16.0:
-				cost += (16.0 - gap) * (3.0 if float(spot["radius"]) > 10.0 else 1.0)
-		if cost < least:
-			least = cost
-			best = way
-	return best
 
 
 func _place_hoops() -> void:

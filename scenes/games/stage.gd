@@ -77,6 +77,28 @@ func _pick_way() -> Vector2:
 	return way
 
 
+## 행성을 한 바퀴 도는 놀이의 길. 집과 상징물이 길을 막지 않는 쪽을 고른다(전역 방향).
+func pick_lap(room: float = 16.0) -> Vector3:
+	var best := Vector3.FORWARD
+	var least := INF
+	for step: int in range(24):
+		var flat := ahead.rotated(deg_to_rad(30.0 + step * 15.0))
+		var way := Vector3(flat.x, 0, flat.y)
+		var side := way.cross(Vector3.UP)
+		var cost := absf(step - 1.0) * 0.02
+		for spot: Dictionary in world.clear_spots:
+			var at: Vector2 = spot["flat"]
+			if at.length() < 14.0:
+				continue
+			var gap: float = absf(asin(clampf(PlanetMap.normal_at(at.x, at.y).dot(side), -1.0, 1.0))) * PlanetMap.RADIUS - float(spot["radius"])
+			if gap < room:
+				cost += (room - gap) * (3.0 if float(spot["radius"]) > 10.0 else 1.0)
+		if cost < least:
+			least = cost
+			best = way
+	return best
+
+
 func _figure(made: Array) -> Node3D:
 	var node := Figure.new()
 	add_child(node)
@@ -188,4 +210,4 @@ func on_screen(point: Vector3) -> Vector2:
 
 
 func head_of(node: Node3D) -> Vector2:
-	return on_screen(node.position + Vector3(0, node.scale.x * 2.15, 0))
+	return camera.unproject_position(node.global_transform * Vector3(0, 2.15, 0))
