@@ -1,72 +1,125 @@
 # UNIVERSE 360
 
-## 첫 탐험 플레이테스트
+실제 태양계를 날아다니며, 작고 동그란 행성 위에 스스로 자라는 기지를 세우는 아기자기한 우주 개척 게임입니다.
+어린이도 화면 위의 임무를 하나씩 따라 하면 끝까지 할 수 있도록 만들었습니다.
 
-`integration/first-flight`에서 프로젝트를 실행하면 지구에서 출발합니다. WASD로 우주선을 움직여 달의 고리에 다가가거나 **달로 날아가기**를 누릅니다. 달에 도착하면 **착륙하기 → 광석 찾기 → 채굴 시작하기**로 첫 광석을 모을 수 있습니다. 이륙하면 화성을 목표로 제시합니다. 세부 건설과 재고는 **기지 관리**에서 열 수 있습니다.
+- **엔진**: Godot 4.7.2 (`4.7.2.stable.official.ed1daf0bf`), GDScript, Forward+ 렌더러
+- **대상**: Windows x64 (1920×1080 기준). 네트워크·외부 서버·LLM 없이 실행됩니다.
+- **자산**: 모형·무늬·글꼴 모두 코드로 만들거나 시스템 글꼴을 씁니다. 외부 자산이 없습니다.
 
-Godot 4.7.2 콘솔 실행 파일 경로를 `$godot`에 넣고 저장소 루트에서 실행합니다.
+| 우주 지도 | 꼬마 행성 기지 |
+|---|---|
+| ![태양계](docs/evidence/screens/05_solar_system.jpg) | ![달 기지](docs/evidence/screens/09c_close_up.jpg) |
+| ![지구 궤도](docs/evidence/screens/02_earth_orbit.jpg) | ![행성 전체](docs/evidence/screens/09b_whole_planet.jpg) |
+
+## 어떻게 노는 게임인가
+
+1. **지구 궤도에서 출발** — 연료 100, 금속 50, 얼음 20, 부품 20을 싣고 시작합니다.
+2. **행성으로 날아가기** — 지도에서 천체를 고르고 `출발!`을 누르거나, `V`로 로켓을 직접 몰아 그쪽으로 날아갑니다.
+3. **착륙** — 달·화성·수성·금성은 걸어 다닐 수 있는 꼬마 행성입니다. 꼬마 우주비행사가 `WASD`로 걸어 다닙니다.
+4. **기지 짓기** — 짐을 내리고 태양광 발전기 → 채굴기 → 정제기 → 창고 → 연구소 순으로 짓습니다. 도우미가 다음에 지을 것과 자리를 알려 줍니다.
+5. **원주민 친구** — 행성마다 상상 속 원주민(달에는 달토끼)이 삽니다. 다가가면 친구가 되고 연구가 조금 오릅니다.
+6. **다른 행성으로** — 이륙해서 떠나도 기지는 계속 일합니다. 연구가 쌓이면 부품 공장, 자율 건설, 연료 합성이 열립니다.
+7. **자율 발전** — `자율 운영`을 켜면 기지가 재고를 써서 스스로 시설을 늘립니다.
+
+화면 위쪽의 **임무 띠**가 지금 할 일을 알려 주고, `C`(문명 현황)에서 임무 수첩·기지별 재고와 생산·연구를 볼 수 있습니다.
+
+## 실행
 
 ```powershell
-& $godot --path .
-& $godot --headless --path . --fixed-fps 60 --script res://tests/expedition/run.gd
+.\run_game.bat
 ```
 
-첫 탐험은 `user://expedition_v1.json`에 저장합니다. 착륙과 이륙, 채굴기 설치와 첫 광석 획득 시 자동으로 저장합니다. 비행 중에는 기본 배속의 여행 시간을 줄여 달까지 약 3초, 화성까지 약 10초가 걸립니다.
-
-Windows 빌드를 만들려면 Godot 4.7.2 Windows x64 내보내기 템플릿으로 `Windows x64` 프리셋을 사용합니다. [통합 테스트 범위](docs/first-flight.md)
-
-## G0 기반 프로젝트
-
-실제 천문학 데이터를 바탕으로 우주를 탐험하고 문명을 발전시키는 게임입니다. 이 브랜치는 A0 개발 빌드입니다. 한국어 시작 화면에서 지구 궤도 세션을 열고, 게임 배속과 일시정지를 조작하고, 로컬 저장과 복원을 시험할 수 있습니다.
-
-## 설치와 실행
-
-검증 환경은 Windows x64, **Godot 4.7.2 Standard** (`4.7.2.stable.official.ed1daf0bf`), GDScript, Forward+입니다. 두 개발 브랜치에서 같은 엔진을 사용합니다. Windows x86_64 ZIP을 내려받아 기본 실행 파일과 콘솔 실행 파일을 같은 폴더에 풉니다. Godot Engine은 MIT 라이선스입니다. [Godot 4.7.2 릴리스](https://godotengine.org/download/archive/4.7.2-stable/) · [Godot 라이선스](https://godotengine.org/license/)
-
-저장소 루트에서 다음 PowerShell 명령을 실행합니다. 에디터에서는 `project.godot`을 가져온 뒤 F5를 눌러도 됩니다.
+또는 Godot 실행 파일을 직접 지정합니다. 에디터에서 `project.godot`을 열고 F5를 눌러도 됩니다.
 
 ```powershell
-$godot = 'C:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe'
-& $godot --version
+$godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 & $godot --path .
 ```
 
-메뉴는 마우스 또는 Tab과 Enter로 조작합니다. 세션에서 Esc는 일시정지 또는 재개입니다. 저장은 `user://save_v1.json`에 기록하며, 그 직전의 정상 파일은 `user://save_v1.json.bak`에 보관합니다. Windows 기본 경로는 `%APPDATA%\Universe360`입니다. 저장이 손상되면 정상 백업을 선택해 불러올 수 있습니다.
+저장 파일은 `%APPDATA%\Universe360\save_v2.json`이며, 직전 정상 저장은 `save_v2.json.bak`에 남습니다.
+착륙·이륙 때 자동 저장하고, 손상된 파일은 오류를 알리며 백업 복구를 고를 수 있습니다.
+
+### 조작
+
+| 화면 | 조작 |
+|---|---|
+| 우주 지도 | 왼쪽 드래그 회전 · 휠 확대/축소 · 천체/이름 클릭 선택 · `F` 시점 이동 · `M` 인근 항성 지도 · `H` 도움말 |
+| 수동 조종(`V`) | `W/S` 전진·후진 · `A/D` 회전 · `Q/E` 하강·상승 · `Space` 정지 — 행성 쪽으로 나아가면 그곳으로 출발 |
+| 꼬마 행성 | `WASD` 걷기 · `Space` 점프 · 휠 확대/축소(멀리 빼면 행성 전체) · 오른쪽 드래그·`Q/E` 둘러보기 · 시설 버튼 → 땅 클릭 |
+| 공통 | `1/2/3` 배속 1×/10×/60× · `P` 일시정지 · `C` 문명 현황 · `Esc` 메뉴 |
 
 ## 테스트
 
 ```powershell
-& $godot --headless --path . --script res://tests/core/run.gd
+# 규칙·데이터 검사 (헤드리스, 성공 0 / 실패 1)
+& $godot --headless --path . --script res://tests/run_all.gd
+& $godot --headless --path . --script res://tests/run_all.gd -- colony      # 이름에 colony 가 든 묶음만
+
+# 실제 창에서 전체 흐름 자동 실행 + 스크린샷
+& $godot --path . --resolution 1920x1080 -- --smoke=C:\temp\u360_smoke
+
+# 성능 계측 (초:출력 폴더)
+& $godot --path . --resolution 1920x1080 -- --perf=300:C:\temp\u360_perf
 ```
 
-러너는 성공 시 0, 실패 시 1을 반환합니다. GUI 실행과 프로세스 재시작 검증 명령은 [A0 검증 기록](docs/a0-verification.md)에 있습니다. 테스트는 임시 저장 경로를 사용합니다.
+스크립트에 문법 오류가 있으면 Godot이 끝나지 않고 멈추므로, 자동화할 때는 시간 제한을 걸거나
+먼저 `tools/check_scripts.sh`로 전체 스크립트를 파싱해 보세요. 결과와 측정값은 [docs/verification.md](docs/verification.md)에 있습니다.
 
-## 모듈 계약
+## 구조
 
 | 위치 | 역할 |
-| --- | --- |
-| `src/contracts/schema.gd` | 상태 및 기지 초기값, 명령 결과, 저장 스키마 검증 |
-| `src/core/` | 상태 스냅샷, 고정 tick, 명령 라우터, JSON 저장 및 복원 |
-| `src/contracts/mocks/` | 카탈로그, 항법, 기지 계약의 독립 실행용 구현 |
-| `scenes/main/` | 시작 화면과 세션 UI, 어댑터 조립 |
-| `tests/core/` | 코어 및 시작 화면 검증 |
+|---|---|
+| `src/contracts/schema.gd` | 게임 상태 스키마 v2: 기본값·검증·명령 결과 형식 |
+| `src/core/` | 고정 tick 시계, 상태 보관소, 명령 라우터, JSON 저장소, 세션(조립 지점), 밸런스 접근자 |
+| `src/catalog/` | 천체 카탈로그(출처 포함)와 단순 궤도 모델 |
+| `src/navigation/` | 이동·연료·착륙·이륙·보급·비상 귀환 |
+| `src/colony/` | seed 기반 지형·자원 노드, 건설·전력·채굴·정제·연구, 원주민 친구 |
+| `src/autonomy/` | 규칙 기반 추천(Advisor), 자율 건설(Governor), 단계별 임무(Missions) |
+| `scenes/main/` | 최상위 노드: 화면 전환, 공통 UI |
+| `scenes/space/` | 3D 태양계 지도·비행, 인근 항성 지도, 절차 생성 셰이더 |
+| `scenes/surface/` | 꼬마 행성 표면·기지 화면, 시설 모형 |
+| `scenes/characters/` | 꼬마 우주비행사·개척자·원주민 모형 |
+| `data/catalog/bodies.json` | 실제 천체 수치와 출처 (`tools/build_catalog.py`로 생성) |
+| `data/balance/balance.json` | 게임 규칙 수치(모두 게임 가정) |
+| `tests/` | 헤드리스 테스트와 JPL Horizons 기준값 |
+| `docs/spec/` | 원본 명세서 6개 (병렬 개발 전제의 v0.1 문서) |
 
-Main이 어댑터를 연결합니다. Router에 의존성을 주입하면 각 모듈을 상대 모듈의 스텁과 실행할 수 있습니다. UI는 Router에 명령을 보내고 분리된 상태 스냅샷을 받습니다. Router는 매 tick마다 항법, 기지, tick 증가, 상태 변경 이벤트 순으로 처리합니다. 배속은 1×·10×·60×입니다. 프레임마다 최대 120 tick을 처리하고 초과분은 다음 프레임으로 넘깁니다.
+모든 상태 변경은 `Session.dispatch(command)`와 고정 1초 tick으로만 일어납니다. 화면은 상태를 읽기만 합니다.
+매 tick: 항법 → 모든 기지 생산 → 자율 건설 → tick 증가. 인터페이스는 [CONTRACT.md](CONTRACT.md)에 정리했습니다.
 
-G0에서 사용하는 천체 이름과 관계는 테스트 fixture입니다. 물리 수치는 비워 두었으며 관측 자료나 외부 자산을 포함하지 않습니다. 시작 화면의 궤도 그림은 자체 제작한 도형입니다. 좌표와 데이터 출처 규칙은 [MVP_SPEC.md](MVP_SPEC.md)와 [CONTRACT.md](CONTRACT.md)에 있습니다.
+## 실제 데이터와 게임 설정의 구분
 
-## 다음 브랜치
+| 종류 | 내용 | 출처 |
+|---|---|---|
+| 관측값 | 행성 반지름·질량·자전/공전 주기, 달 반지름, 태양 반지름·질량, 인근 항성 시차 | NASA/JPL SSD, NASA NSSDCA, ESA Gaia DR3, Hipparcos |
+| 모델·파생값 | 행성·달의 위치(JPL 근사 궤도요소), km·광년 환산, 달 질량(GM÷G) | JPL SSD |
+| 게임 설정 | 착륙 가능 여부, 지형·자원·매장량, 이동 시간·연료, 시설 수치, 원주민 | 이 게임 |
 
-GitHub의 `feat/g0-platform`은 G0 검토 브랜치입니다. G0 승인 후 두 모듈을 동일한 G0 커밋에서 별도 worktree로 시작합니다. 기존 브랜치가 있으면 `git worktree list`와 `git branch --all`로 먼저 확인합니다.
+- 행성 위치는 JPL "Approximate Positions of the Planets" Table 1로 계산한 **모델값**이며, JPL Horizons(DE441) 기준값과 비교해
+  방향 0.074° / 거리 0.08% 이내입니다(4개 시각). 달은 평균 요소만 쓰는 모델이라 2.5° / 1.1% 이내입니다.
+- 화면의 거리·크기는 보기 쉽게 압축했고(실제 비율 아님), 화면에 안내를 표시합니다.
+- **꼬마 행성의 지형·크기와 원주민은 상상으로 만든 것**입니다. 실제 이 천체들에서 생명체가 발견된 적은 없습니다.
+- 확인하지 못한 값(인근 항성의 반지름·질량)은 `null`로 두었습니다. 자세한 내용은 [docs/data-sources.md](docs/data-sources.md).
 
-```powershell
-git fetch origin
-git worktree add -b feat/navigation ../Universe360-nav origin/feat/g0-platform
-git worktree add -b feat/colony ../Universe360-colony origin/feat/g0-platform
-```
+## 명세와 달라진 점
 
-1. `feat/navigation`에서 [TASK_CODEX.md](TASK_CODEX.md)의 A1을 실행합니다.
-2. `feat/colony`에서 [TASK_CLAUDE.md](TASK_CLAUDE.md)의 B1을 병렬 실행합니다. 각 모듈의 독립 테스트 결과를 자체 PR에 기록합니다.
-3. 두 모듈 PR 검토 후 통합 담당이 A2에서 어댑터와 씬을 실제 구현으로 교체하고 통합 테스트와 Windows export를 진행합니다.
+원본 명세(`docs/spec/`)는 Codex와 Claude Code의 병렬 개발을 전제로 했지만, 이 버전은 Claude Code가 전체를 단일 구조로 다시 만들었습니다.
+명세의 P0 규칙과 검증 기준(T01~T12)은 그대로 지키고, 다음을 더했습니다.
 
-공유 파일 소유권과 변경 절차는 [AGENTS.md](AGENTS.md) 및 [CONTRACT.md](CONTRACT.md)를 따릅니다.
+- **아기자기한 방향 전환**: 표면을 평평한 구역 대신 작은 공 모양 행성으로 보여 주고, 걸어 다니는 캐릭터·원주민·임무 안내를 넣었습니다.
+  게임 규칙의 512 m × 512 m 격자는 그대로이고, 화면에서만 둥글게 입힙니다.
+- **착륙 범위**: 달·화성에 더해 수성·금성(암석 천체)에도 착륙할 수 있습니다. 가스 행성·태양은 착륙할 수 없습니다.
+- **이동 범위**: 태양계 모든 행성의 궤도까지 갈 수 있습니다(구역 기반 연료·시간, 지구→달 5·20초, 지구→화성 20·60초는 명세와 같음).
+- **막힘 방지**: 지구 궤도 보급(연료·기본 자재), 연료가 모자라도 지구로 돌아가는 비상 저속 귀환.
+- **연구 해금 확장 산업**: 얼음·실리콘 채굴, 부품 공장(연구 40), 자율 건설(60), 연료 합성(80).
+- **교착 방지 규칙**: 연구소·부품 공장은 건설용 금속 비축분을 남기고, 부품·연료·얼음·실리콘은 재고 상한까지만 만듭니다.
+- **스키마 v2**: 저장 경로가 `save_v2.json`으로 바뀌었습니다. 이전 빌드의 저장 파일은 읽지 않습니다.
+
+## 아직 하지 않은 것
+
+- **Windows 실행 파일(.exe) 내보내기**: `export_presets.cfg`는 준비했지만 Godot 내보내기 템플릿(약 1 GB)이 설치되어 있지 않아 만들지 않았습니다.
+  템플릿을 설치한 뒤 `& $godot --headless --path . --export-release "Windows x64" build/windows/Universe360.exe`로 만들 수 있습니다.
+- 안드로이드 빌드, 터치 조작, 소리·음악.
+- 실제 어린이 플레이테스트와 밸런스 조정(연구 속도가 빠른 편입니다).
+- 가스 행성의 위성(이오·유로파·타이탄 등) 착륙, 인근 항성으로의 이동.

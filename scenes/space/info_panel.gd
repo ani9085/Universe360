@@ -113,7 +113,7 @@ func _rebuild(state: Dictionary, body_id: String, quote: Dictionary) -> void:
 				resupply.add_theme_color_override("font_color", Ui.WARM)
 			_column.add_child(resupply)
 	elif quote["ok"]:
-		var text := "자동 항법 시작 — 연료 %d · 약 %d초" % [quote["fuel"], quote["ticks"]]
+		var text := "출발! — 연료 %d · 약 %d초" % [quote["fuel"], quote["ticks"]]
 		if quote["emergency"]:
 			text = "비상 저속 귀환 — 남은 연료 %d · 약 %d초" % [quote["fuel"], quote["ticks"]]
 		_column.add_child(Ui.primary_button(text, func() -> void: travel_requested.emit(body_id)))
@@ -196,4 +196,4 @@ func _no_landing_reason(body: Dictionary) -> String:
 		return "항성에는 착륙할 수 없습니다."
 	if body.get("subtype") == "gas":
 		return "가스 행성에는 단단한 표면이 없어 착륙할 수 없습니다."
-	return "이번 버전에서 착륙할 수 있는 곳은 달과 화성입니다."
+	return "지구는 고향 별이라 보급만 받을 수 있어요."

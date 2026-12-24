@@ -275,7 +275,7 @@ func _build_stars() -> void:
 func _build_ship() -> void:
 	_ship = ShipModel.new()
 	_ship.name = "Ship"
-	_ship.scale = Vector3.ONE * 0.85
+	_ship.scale = Vector3.ONE * 0.95
 	add_child(_ship)
 
 
@@ -379,7 +379,7 @@ func _build_ui() -> void:
 	_pilot_banner.offset_right = 420
 	_pilot_banner.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_pilot_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	var banner_text := Ui.label("수동 조종 중 — W/S 전진·후진, A/D 회전, Q/E 하강·상승, Space 정지. 달·화성·지구 쪽으로 나아가면 그곳으로 출발합니다.", 18, Ui.TEXT)
+	var banner_text := Ui.label("수동 조종 중 — W/S 전진·후진, A/D 회전, Q/E 하강·상승, Space 정지. 가고 싶은 행성 쪽으로 나아가면 그곳으로 출발해요.", 18, Ui.TEXT)
 	banner_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	banner_text.custom_minimum_size.x = 800
 	banner_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -557,7 +557,7 @@ func _check_departure(ship: Dictionary) -> void:
 		_ship_velocity = _ship_velocity.slide(_ship_offset.normalized()) * 0.5
 		if _hint_cooldown <= 0.0:
 			_hint_cooldown = 4.0
-			_main.toast("이 방향에는 갈 수 있는 곳이 없습니다. 달·화성·지구 쪽으로 나아가세요.", "warm")
+			_main.toast("이쪽에는 갈 곳이 없어요. 행성이 있는 쪽으로 날아가 보세요.", "warm")
 		return
 	_travel_cooldown = 2.5
 	var result: Dictionary = _session.dispatch({"type": "TRAVEL", "body_id": best})

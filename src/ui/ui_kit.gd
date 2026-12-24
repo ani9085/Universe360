@@ -48,13 +48,13 @@ static func theme() -> Theme:
 	built.default_font_size = 20
 	built.set_color("font_color", "Label", TEXT)
 	built.set_constant("line_spacing", "Label", 4)
-	built.set_stylebox("panel", "PanelContainer", box(PANEL, 10, 16, LINE))
+	built.set_stylebox("panel", "PanelContainer", box(PANEL, 18, 16, LINE))
 	built.set_stylebox("panel", "Panel", box(PANEL, 10, 0, LINE))
-	built.set_stylebox("normal", "Button", box(BUTTON, 7, 12, LINE, 8))
-	built.set_stylebox("hover", "Button", box(BUTTON_HOVER, 7, 12, ACCENT, 8))
-	built.set_stylebox("pressed", "Button", box(BUTTON_PRESSED, 7, 12, ACCENT, 8))
-	built.set_stylebox("disabled", "Button", box(BUTTON_DISABLED, 7, 12, Color(0.2, 0.24, 0.3, 0.6), 8))
-	built.set_stylebox("focus", "Button", box(Color(0, 0, 0, 0), 7, 12, ACCENT, 8, 2))
+	built.set_stylebox("normal", "Button", box(BUTTON, 12, 12, LINE, 8))
+	built.set_stylebox("hover", "Button", box(BUTTON_HOVER, 12, 12, ACCENT, 8))
+	built.set_stylebox("pressed", "Button", box(BUTTON_PRESSED, 12, 12, ACCENT, 8))
+	built.set_stylebox("disabled", "Button", box(BUTTON_DISABLED, 12, 12, Color(0.2, 0.24, 0.3, 0.6), 8))
+	built.set_stylebox("focus", "Button", box(Color(0, 0, 0, 0), 12, 12, ACCENT, 8, 2))
 	built.set_color("font_color", "Button", TEXT)
 	built.set_color("font_hover_color", "Button", Color.WHITE)
 	built.set_color("font_pressed_color", "Button", Color.WHITE)
@@ -131,12 +131,15 @@ static func button(text: String, callback: Callable = Callable(), size: int = 20
 	return created
 
 
-## 강조 버튼(주요 행동).
+## 강조 버튼(주요 행동). 눈에 잘 띄는 노란 버튼.
 static func primary_button(text: String, callback: Callable = Callable(), size: int = 22) -> Button:
 	var created := button(text, callback, size)
-	created.add_theme_stylebox_override("normal", box(Color(0.1, 0.36, 0.55, 0.98), 7, 14, ACCENT, 10))
-	created.add_theme_stylebox_override("hover", box(Color(0.14, 0.47, 0.7, 1.0), 7, 14, Color.WHITE, 10))
-	created.add_theme_stylebox_override("pressed", box(Color(0.2, 0.58, 0.82, 1.0), 7, 14, Color.WHITE, 10))
+	created.add_theme_stylebox_override("normal", box(Color(1.0, 0.74, 0.22), 14, 14, Color(1.0, 0.9, 0.6), 10, 2))
+	created.add_theme_stylebox_override("hover", box(Color(1.0, 0.82, 0.36), 14, 14, Color.WHITE, 10, 2))
+	created.add_theme_stylebox_override("pressed", box(Color(0.95, 0.62, 0.15), 14, 14, Color.WHITE, 10, 2))
+	created.add_theme_stylebox_override("disabled", box(Color(0.45, 0.4, 0.3, 0.7), 14, 14, Color(0, 0, 0, 0), 10))
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		created.add_theme_color_override(state, Color(0.16, 0.1, 0.05))
 	return created
 
 

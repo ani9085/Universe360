@@ -35,6 +35,10 @@ var _menu: Control
 var _pause: Control
 var _civ: Control
 var _fade: ColorRect
+var _mission: PanelContainer
+var _mission_title: Label
+var _mission_hint: Label
+var _mission_key := ""
 var _view_kind := ""
 var _last_log_seq := 0
 var _loading := false
@@ -98,6 +102,28 @@ func _ready() -> void:
 	_pause.quit_requested.connect(func() -> void: get_tree().quit())
 	_pause.closed.connect(_on_pause_closed)
 
+	_mission = Ui.panel(Ui.box(Color(0.1, 0.08, 0.2, 0.93), 16, 18, Ui.WARM, 8))
+	_mission.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_mission.offset_top = 84
+	_mission.offset_left = -430
+	_mission.offset_right = 430
+	_mission.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_mission.mouse_filter = Control.MOUSE_FILTER_STOP
+	_mission.tooltip_text = "문명 현황(C)에서 임무 수첩을 볼 수 있어요."
+	var mission_column := Ui.vbox(0)
+	_mission.add_child(mission_column)
+	_mission_title = Ui.label("", 22, Ui.WARM)
+	_mission_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mission_hint = Ui.label("", 17, Ui.TEXT)
+	_mission_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mission_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mission_hint.custom_minimum_size.x = 820
+	mission_column.add_child(_mission_title)
+	mission_column.add_child(_mission_hint)
+	_mission.visible = false
+	_ui.add_child(_mission)
+	_ui.move_child(_mission, _civ.get_index())  # 문명 현황·메뉴 창 아래에 깔리게 한다
+
 	_toasts = Toasts.new()
 	_ui.add_child(_toasts)
 	_fade = ColorRect.new()
@@ -160,6 +186,8 @@ func _show_start_menu() -> void:
 	session.active = false
 	_free_view()
 	_hud.visible = false
+	_mission.visible = false
+	_mission_key = ""
 	_civ.visible = false
 	_pause.visible = false
 	_menu.configure(session.save_store.has_save())
@@ -171,7 +199,7 @@ func _new_game() -> void:
 	_view_kind = ""
 	_enter_game()
 	session.new_game(randi_range(1, 999999))
-	toast("지구 궤도에서 출발합니다. 달을 선택하고 '자동 항법 시작'을 눌러 보세요.", "info")
+	toast("지구 궤도에서 출발해요! 화면 위의 임무를 하나씩 따라 해 보세요.", "info")
 
 
 func _continue_game() -> void:
@@ -222,11 +250,30 @@ func _on_state_changed(state: Dictionary) -> void:
 	_apply_screen(state)
 	_hud.refresh(state)
 	_civ.mark_dirty()
+	_refresh_mission(state)
 	if not _loading:
 		for entry: Dictionary in state["log"]:
 			if int(entry["seq"]) > _last_log_seq and entry["kind"] in TOAST_LOG_KINDS:
 				toast(entry["text"], "good" if entry["kind"] != "ARRIVAL" else "info")
 	_last_log_seq = int(state["log_seq"])
+
+
+func _refresh_mission(state: Dictionary) -> void:
+	var progress: Dictionary = session.missions.progress(state)
+	var current: Dictionary = session.missions.current(state)
+	var key := "%s|%d" % [current.get("id", "done"), int(progress["done"])]
+	if key == _mission_key:
+		return
+	if not _mission_key.is_empty() and not _loading and int(progress["done"]) > 0:
+		toast("임무 완료! 별 %d개째예요." % int(progress["done"]), "warm")
+	_mission_key = key
+	_mission.visible = true
+	if current.is_empty():
+		_mission_title.text = "★ 임무 %d / %d — 모든 임무를 해냈어요!" % [progress["done"], progress["total"]]
+		_mission_hint.text = "이제 마음껏 탐험하고 기지를 키워 보세요."
+	else:
+		_mission_title.text = "★ 임무 %d / %d — %s" % [int(progress["done"]) + 1, progress["total"], current["title"]]
+		_mission_hint.text = current["hint"]
 
 
 func _apply_screen(state: Dictionary) -> void:

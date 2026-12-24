@@ -1,0 +1,71 @@
+extends RefCounted
+## 평면 착륙 구역(512 m × 512 m, 중심이 착륙장)을 작은 공 모양 행성에 둥글게 입히는 변환.
+## 게임 규칙은 평면 격자 그대로이고, 이 변환은 화면 표현에만 쓴다.
+## 착륙장이 행성의 꼭대기(+Y)이고, 착륙장에서의 거리가 그대로 구면 위 거리(호의 길이)가 된다.
+
+const RADIUS := 160.0
+const HALF := 256.0
+const CELL := 16.0
+
+
+## 평면 좌표 (x, z) 미터와 높이 → 행성 위 3D 위치.
+static func to_sphere(x: float, z: float, height: float = 0.0) -> Vector3:
+	return normal_at(x, z) * (RADIUS + height)
+
+
+## 그 지점의 바깥쪽 방향(위).
+static func normal_at(x: float, z: float) -> Vector3:
+	var distance := sqrt(x * x + z * z)
+	if distance < 0.0001:
+		return Vector3.UP
+	var angle := distance / RADIUS
+	var sine := sin(angle)
+	return Vector3(x / distance * sine, cos(angle), z / distance * sine)
+
+
+## 행성 위(또는 근처) 3D 위치 → 평면 좌표 (x, z).
+static func from_sphere(point: Vector3) -> Vector2:
+	var normal := point.normalized()
+	var angle := acos(clampf(normal.y, -1.0, 1.0))
+	var flat := Vector2(normal.x, normal.z)
+	if flat.length() < 0.000001:
+		return Vector2.ZERO
+	return flat.normalized() * angle * RADIUS
+
+
+static func in_zone(flat: Vector2) -> bool:
+	return absf(flat.x) < HALF and absf(flat.y) < HALF
+
+
+static func cell_of(flat: Vector2) -> Vector2i:
+	if not in_zone(flat):
+		return Vector2i(-1, -1)
+	return Vector2i(int(floor((flat.x + HALF) / CELL)), int(floor((flat.y + HALF) / CELL)))
+
+
+static func cell_center(grid_x: int, grid_y: int) -> Vector2:
+	return Vector2((grid_x + 0.5) * CELL - HALF, (grid_y + 0.5) * CELL - HALF)
+
+
+## 위쪽이 normal 이고 forward 를 바라보는 방향 기저.
+static func basis_for(normal: Vector3, forward_hint: Vector3 = Vector3.FORWARD) -> Basis:
+	var up := normal.normalized()
+	var forward := forward_hint - up * forward_hint.dot(up)
+	if forward.length() < 0.001:
+		forward = Vector3.RIGHT - up * Vector3.RIGHT.dot(up)
+	forward = forward.normalized()
+	var right := forward.cross(up).normalized()
+	return Basis(right, up, -forward)
+
+
+## 반지름 radius 인 구와 광선의 가장 가까운 교점. 만나지 않으면 Vector3.INF.
+static func ray_hit(origin: Vector3, direction: Vector3, radius: float = RADIUS) -> Vector3:
+	var b := origin.dot(direction)
+	var c := origin.dot(origin) - radius * radius
+	var discriminant := b * b - c
+	if discriminant < 0.0:
+		return Vector3.INF
+	var travel := -b - sqrt(discriminant)
+	if travel < 0.0:
+		return Vector3.INF
+	return origin + direction * travel

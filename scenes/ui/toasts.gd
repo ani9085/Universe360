@@ -2,8 +2,8 @@ extends VBoxContainer
 ## 화면 위쪽 가운데에 잠깐 떴다 사라지는 알림.
 
 const Ui := preload("res://src/ui/ui_kit.gd")
-const MAX_TOASTS := 5
-const LIFETIME := 4.5
+const MAX_TOASTS := 3
+const LIFETIME := 3.4
 
 var _last_text := ""
 var _last_time := -10.0
@@ -14,7 +14,7 @@ func _ready() -> void:
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", 6)
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
-	offset_top = 84
+	offset_top = 162
 	offset_left = -430
 	offset_right = 430
 	grow_horizontal = Control.GROW_DIRECTION_BOTH

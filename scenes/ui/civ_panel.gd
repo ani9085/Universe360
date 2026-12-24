@@ -81,6 +81,7 @@ func _process(delta: float) -> void:
 
 func _rebuild(state: Dictionary) -> void:
 	Ui.clear(_content)
+	_content.add_child(_mission_section(state))
 	_content.add_child(_research_section(state))
 	var colonies: Dictionary = state["colonies"]
 	if colonies.is_empty():
@@ -94,6 +95,32 @@ func _rebuild(state: Dictionary) -> void:
 			_content.add_child(_colony_section(state, colony_id))
 	_content.add_child(_discovery_section(state))
 	_content.add_child(_log_section(state))
+
+
+func _mission_section(state: Dictionary) -> Control:
+	var section := Ui.panel(Ui.box(Color(0.1, 0.08, 0.2, 0.9), 12, 16, Ui.WARM))
+	var column := Ui.vbox(6)
+	section.add_child(column)
+	var progress: Dictionary = _session.missions.progress(state)
+	column.add_child(Ui.label("임무 수첩  ★ %d / %d" % [progress["done"], progress["total"]], 24, Ui.WARM))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 4)
+	var next_shown := false
+	for mission: Dictionary in _session.missions.list(state):
+		var done: bool = mission["done"]
+		var color: Color = Ui.GOOD if done else Ui.DIM
+		var mark := "★" if done else "☆"
+		if not done and not next_shown:
+			next_shown = true
+			color = Color.WHITE
+			mark = "▶"
+		var title := Ui.label("%s  %s" % [mark, mission["title"]], 19, color)
+		title.custom_minimum_size.x = 420
+		grid.add_child(title)
+	column.add_child(grid)
+	return section
 
 
 func _research_section(state: Dictionary) -> Control:

@@ -11,7 +11,8 @@ uniform float seed = 0.0;
 uniform float band_count = 9.0;
 uniform float spin = 0.02;
 uniform vec3 sun_position = vec3(0.0);
-uniform float ambient = 0.03;
+uniform float ambient = 0.14;
+uniform float toon = 0.8; // 1 에 가까울수록 만화처럼 밝기를 계단식으로 나눈다
 uniform float atmosphere = 0.0;
 uniform vec3 atmosphere_color : source_color = vec3(0.4, 0.6, 1.0);
 uniform float flat_light = 0.0; // 1 이면 조명을 무시하고 고르게 밝힌다(항성 지도 표식용)
@@ -95,6 +96,7 @@ void fragment() {
 	vec3 normal = normalize(world_normal);
 	vec3 to_sun = normalize(sun_position - world_position);
 	float light = smoothstep(-0.1, 0.4, dot(normal, to_sun));
+	light = mix(light, floor(light * 3.0 + 0.5) / 3.0, toon);
 	light = mix(light, 1.0, flat_light);
 	vec3 lit = base * (ambient + (1.0 - ambient) * light);
 	vec3 to_camera = normalize(CAMERA_POSITION_WORLD - world_position);
