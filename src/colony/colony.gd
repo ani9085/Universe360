@@ -1,402 +1,447 @@
 extends RefCounted
-
-# Colony module (B1). Implements the CONTRACT.md Colony interface:
-#   create(body_id, world_seed) -> colony Dictionary
-#   apply(state, command)       -> {ok, code, message, state}   (BUILD, TRANSFER)
-#   step(state)                 -> state                         (fixed 1 s tick, every colony)
-# plus read-only helpers for UI (summarize, placement_problem, cost_shortage).
-#
-# Rules (MVP_SPEC section 4, all game assumptions):
-#  * Colony inventory starts empty. Build costs are paid from the COLONY inventory,
-#    so resources must be moved from the ship with TRANSFER first.
-#  * Only ore deposits can be mined in P0; ice/silicon deposits are info-only.
-#  * apply() never mutates its input. Failure returns the unchanged state and a Korean message.
-#  * step() processes colonies in id order, buildings in solar -> miner -> refiner -> lab order,
-#    and equal types in numeric building-id order. Power is not stored; it is allocated every tick
-#    in that order. A building draws power only if it actually runs (no partial consumption).
-#  * Research unlocks are decided from the global research at the START of the tick, so the result
-#    does not depend on colony processing order.
+## 기지(행성 표면 산업) 모듈.
+## 계약: create(body_id, world_seed) -> colony
+##       apply(state, command) -> {ok, code, message, state}   BUILD, TRANSFER, SET_AUTOPILOT
+##       step(state) -> state                                  모든 기지를 고정 tick 으로 진행
+## 읽기 전용 도우미: evaluate, placement_problem, cost_shortage, find_deposit_at
+##
+## 규칙(MVP_SPEC 4장, 모두 게임 가정):
+##  * 기지 재고는 비어 있는 채로 시작한다. 건설 비용은 기지 재고에서 낸다(우주선에서 먼저 이전).
+##  * 처리 순서는 발전 → 채굴 → 정제 → (부품) → (연료) → 연구, 같은 종류는 시설 ID 숫자 오름차순.
+##  * 전력은 저장되지 않고 매 tick 위 순서대로 배분한다. 실제로 가동한 시설만 전력을 쓴다.
+##  * 전력·재료·저장 공간이 모자라면 그 시설의 생산은 통째로 멈춘다(부분 소비 없음).
+##    예외: 자원 노드 잔량이 채굴량보다 적으면 남은 만큼만 캔다.
+##  * 연구소·부품 공장은 건설용 금속 비축분(reserve)을 남기고, 부품·연료는 재고 상한(stock_limit)까지만 만든다.
+##    (연구소가 금속을 모두 써 버려 기지가 더 자라지 못하는 교착을 막는 게임 규칙)
+##  * 연구 해금은 tick 시작 시점의 전역 연구량으로 정하므로 기지 처리 순서와 무관하다.
+##  * apply/step 은 입력 상태를 수정하지 않는다.
 
 const Schema := preload("res://src/contracts/schema.gd")
-const Balance := preload("res://src/colony/balance.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 
-const GENERATOR_VERSION := Terrain.GENERATOR_VERSION
-const UPGRADE_MINING := "mining_efficiency_1"
-const RESOURCE_KO := {"ore": "광석", "metal": "금속", "ice": "얼음", "silicon": "실리콘", "parts": "부품"}
+const STATUS_OK := ""
+const NO_POWER := "NO_POWER"
+const NO_INPUT := "NO_INPUT"
+const STORAGE_FULL := "STORAGE_FULL"
+const DEPOSIT_EMPTY := "DEPOSIT_EMPTY"
+const RESERVE := "RESERVE"
+const STOCKED := "STOCKED"
 const REASON_TEXT := {
 	"": "가동 중",
 	"NO_POWER": "전력 부족",
 	"NO_INPUT": "재료 부족",
 	"STORAGE_FULL": "저장 공간 부족",
 	"DEPOSIT_EMPTY": "노드 고갈",
+	"RESERVE": "건설용 자재 비축 중",
+	"STOCKED": "재고 충분 — 대기",
 }
+const STAGES: Array = ["미개척", "전초기지", "채굴기지", "산업기지", "자립기지", "자율기지"]
 
-var balance: RefCounted
+var _balance: RefCounted
+var _catalog: RefCounted
 
 
-func _init(custom_balance: RefCounted = null) -> void:
-	balance = custom_balance if custom_balance != null else Balance.load_default()
+func _init(balance: RefCounted, catalog: RefCounted = null) -> void:
+	_balance = balance
+	_catalog = catalog
 
 
 func create(body_id: String, world_seed: int) -> Dictionary:
-	if not balance.is_valid():
-		push_error(balance.error)
-		return {}
-	var seed := Terrain.colony_seed(world_seed, body_id)
-	var colony := Schema.new_colony(body_id, seed, GENERATOR_VERSION)
-	colony["capacity"] = balance.data["storage"]["base_capacity"]
-	colony["deposits"] = Terrain.generate_deposits(seed, GENERATOR_VERSION, balance)
+	var seed: int = Terrain.colony_seed(world_seed, body_id)
+	var colony: Dictionary = Schema.new_colony(body_id, seed, Terrain.GENERATOR_VERSION, _balance.base_capacity())
+	colony["deposits"] = Terrain.generate_deposits(body_id, seed, Terrain.GENERATOR_VERSION,
+			_balance.deposit_counts(), _balance.deposit_amount())
 	return colony
 
 
 func apply(state: Dictionary, command: Dictionary) -> Dictionary:
-	if not balance.is_valid():
-		return _fail(state, "INVALID_STATE", "기지 밸런스 데이터를 불러오지 못했습니다. " + balance.error)
 	match command.get("type"):
 		"BUILD":
 			return _build(state, command)
 		"TRANSFER":
 			return _transfer(state, command)
-	return _fail(state, "UNKNOWN_COMMAND", "지원하지 않는 기지 명령입니다.")
+		"SET_AUTOPILOT":
+			return _set_autopilot(state, command)
+	return _error(state, "UNKNOWN_COMMAND", "지원하지 않는 기지 명령입니다.")
 
 
 func step(state: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
-	if not balance.is_valid():
+	var colonies: Dictionary = next["colonies"]
+	if colonies.is_empty():
 		return next
-	var research_at_start: int = next["research"]
-	var ids: Array = next["colonies"].keys()
-	ids.sort()
-	for colony_id: String in ids:
-		var result := _run_colony(next["colonies"][colony_id], research_at_start, false)
-		next["research"] += result["research_gained"]
+	var before: Array = _balance.unlocked(int(next["research"]))
+	var colony_ids: Array = colonies.keys()
+	colony_ids.sort()
+	var gained := 0
+	for colony_id: String in colony_ids:
+		var report := _process(colonies[colony_id], before)
+		gained += int(report["research"])
+	if gained > 0:
+		next["research"] += gained
+		for upgrade_id: String in _balance.unlocked(int(next["research"])):
+			if upgrade_id not in before:
+				var upgrade: Dictionary = _balance.upgrade(upgrade_id)
+				Schema.add_log(next, "UPGRADE", "연구 %d 달성 — %s 해금: %s" % [
+						int(upgrade["research"]), upgrade["name"], upgrade["effect"]])
 	return next
 
 
-# ---- read-only helpers for UI and tests ------------------------------------------------------
-
-func capacity_of(colony: Dictionary) -> int:
-	var count := 0
+## 기지의 다음 tick 을 미리 계산한 현황. 상태는 바꾸지 않는다.
+## {exists, capacity, used, free, inventory, power_supply, power_used, power_demand,
+##  statuses{시설 ID: 사유}, stopped{사유: 개수}, rates{자원: tick 당 증감}, research_rate,
+##  counts{종류: 개수}, running, stage, stage_name}
+func evaluate(state: Dictionary, colony_id: String) -> Dictionary:
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colonies.has(colony_id):
+		return {"exists": false}
+	var colony: Dictionary = colonies[colony_id].duplicate(true)
+	var inventory_before: Dictionary = colony["inventory"].duplicate()
+	var used_before: int = Schema.total(inventory_before)
+	var report := _process(colony, _balance.unlocked(int(state["research"])))
+	var rates := {}
+	for resource: String in Schema.RESOURCES:
+		var delta: int = Schema.amount(colony["inventory"], resource) - Schema.amount(inventory_before, resource)
+		if delta != 0:
+			rates[resource] = delta
+	var counts := {}
+	var demand := 0
 	for building: Dictionary in colony["buildings"]:
-		if building["type"] == "warehouse":
-			count += 1
-	var bonus: int = balance.building("warehouse").get("capacity_bonus", 0)
-	return balance.data["storage"]["base_capacity"] + count * bonus
+		counts[building["type"]] = int(counts.get(building["type"], 0)) + 1
+		var power: int = int(_balance.building(building["type"]).get("power", 0))
+		if power < 0:
+			demand -= power
+	var stopped := {}
+	var running := 0
+	for building_id: String in report["statuses"]:
+		var reason: String = report["statuses"][building_id]
+		if reason == STATUS_OK:
+			running += 1
+		else:
+			stopped[reason] = int(stopped.get(reason, 0)) + 1
+	var stage := _stage(colonies[colony_id], counts, report, state)
+	return {
+		"exists": true, "capacity": int(colony["capacity"]), "used": used_before,
+		"free": int(colony["capacity"]) - used_before, "inventory": inventory_before,
+		"power_supply": report["power_supply"], "power_used": report["power_used"], "power_demand": demand,
+		"statuses": report["statuses"], "stopped": stopped, "rates": rates,
+		"research_rate": report["research"], "counts": counts, "running": running,
+		"stage": stage, "stage_name": STAGES[stage],
+	}
 
 
-func used_storage(colony: Dictionary) -> int:
-	return _total(colony["inventory"])
+## 건설 위치·종류 검사. {code, message, deposit_id} — code 가 "OK" 면 배치 가능.
+func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, grid_x: Variant,
+		grid_y: Variant, requested_deposit: Variant = null) -> Dictionary:
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colony_id is String or not colonies.has(colony_id):
+		return _placement("INVALID_TARGET", "기지를 찾을 수 없습니다.")
+	if not _balance.has_building(type):
+		return _placement("INVALID_TARGET", "알 수 없는 시설입니다.")
+	var colony: Dictionary = colonies[colony_id]
+	var unlocked: Array = _balance.unlocked(int(state["research"]))
+	var required: String = _balance.required_upgrade(type)
+	if not required.is_empty() and required not in unlocked:
+		var upgrade: Dictionary = _balance.upgrade(required)
+		return _placement("LOCKED", "%s은(는) 연구 %d에서 해금됩니다 (%s)." % [
+				_balance.building_name(type), int(upgrade.get("research", 0)), upgrade.get("name", required)])
+	if typeof(grid_x) != TYPE_INT or typeof(grid_y) != TYPE_INT or not Terrain.in_grid(grid_x, grid_y):
+		return _placement("INVALID_PLACEMENT", "착륙 구역 밖에는 지을 수 없습니다.")
+	if Terrain.is_pad(grid_x, grid_y):
+		return _placement("INVALID_PLACEMENT", "착륙장 위에는 지을 수 없습니다.")
+	if not Terrain.is_buildable(colony["body_id"], colony["seed"], colony["generator_version"], grid_x, grid_y):
+		return _placement("INVALID_PLACEMENT", "경사가 급해서 지을 수 없는 곳입니다.")
+	for building: Dictionary in colony["buildings"]:
+		if building["grid_x"] == grid_x and building["grid_y"] == grid_y:
+			return _placement("INVALID_PLACEMENT", "이미 시설이 있는 칸입니다.")
+	var deposit := find_deposit_at(colony, grid_x, grid_y)
+	var needs_deposit: bool = _balance.building(type).get("needs_deposit", false)
+	if not needs_deposit:
+		if not deposit.is_empty():
+			return _placement("INVALID_PLACEMENT", "자원 노드 위에는 채굴기만 지을 수 있습니다.")
+		if requested_deposit != null:
+			return _placement("INVALID_PLACEMENT", "이 시설은 자원 노드를 지정할 수 없습니다.")
+		return _placement("OK", "")
+	if deposit.is_empty():
+		return _placement("INVALID_PLACEMENT", "%s은(는) 자원 노드 위에만 지을 수 있습니다." % _balance.building_name(type))
+	if requested_deposit != null and requested_deposit != deposit["id"]:
+		return _placement("INVALID_PLACEMENT", "지정한 자원 노드가 이 칸에 없습니다.")
+	var rule: Dictionary = _balance.mineable(deposit["resource"])
+	var resource_name: String = Schema.resource_name(deposit["resource"])
+	if not rule["known"]:
+		return _placement("INVALID_PLACEMENT", "%s 노드는 채굴할 수 없습니다." % resource_name)
+	if not str(rule["upgrade"]).is_empty() and rule["upgrade"] not in unlocked:
+		var needed: Dictionary = _balance.upgrade(rule["upgrade"])
+		return _placement("LOCKED", "%s 채굴은 연구 %d에서 해금됩니다 (%s)." % [
+				resource_name, int(needed.get("research", 0)), needed.get("name", rule["upgrade"])])
+	return _placement("OK", "", deposit["id"])
 
 
-func cost_shortage(colony: Dictionary, building_type: String) -> Dictionary:
+## 건설 비용 중 기지 재고에 모자란 양. {자원: 부족량}
+func cost_shortage(colony: Dictionary, type: String) -> Dictionary:
 	var shortage := {}
-	var cost: Dictionary = balance.cost(building_type)
+	var cost: Dictionary = _balance.cost(type)
 	for resource: String in cost:
-		var missing: int = cost[resource] - colony["inventory"].get(resource, 0)
+		var missing: int = int(cost[resource]) - Schema.amount(colony["inventory"], resource)
 		if missing > 0:
 			shortage[resource] = missing
 	return shortage
 
 
-# Returns {} when the placement is valid, otherwise {"code", "message"}.
-func placement_problem(colony: Dictionary, building_type: String, grid_x: Variant, grid_y: Variant,
-		deposit_id: Variant) -> Dictionary:
-	var grid: Dictionary = balance.data["grid"]
-	var cells: int = grid["cells"]
-	if typeof(grid_x) != TYPE_INT or typeof(grid_y) != TYPE_INT:
-		return _problem("INVALID_PLACEMENT", "격자 좌표는 정수여야 합니다.")
-	if grid_x < 0 or grid_y < 0 or grid_x >= cells or grid_y >= cells:
-		return _problem("INVALID_PLACEMENT", "건설 구역(%d m × %d m) 밖입니다." % [grid["size_m"], grid["size_m"]])
-	var pad: Array = grid["landing_pad_cell"]
-	var reserved: int = grid.get("landing_pad_reserved_radius_cells", 0)
-	if maxi(absi(grid_x - pad[0]), absi(grid_y - pad[1])) <= reserved:
-		return _problem("INVALID_PLACEMENT", "착륙대에는 건설할 수 없습니다.")
-	for building: Dictionary in colony["buildings"]:
-		if building["grid_x"] == grid_x and building["grid_y"] == grid_y:
-			return _problem("INVALID_PLACEMENT", "이미 시설이 있는 칸입니다.")
-	var deposit := _deposit_at(colony, grid_x, grid_y)
-	if building_type == "miner":
-		var needed: String = balance.building("miner")["requires_deposit_resource"]
-		if deposit.is_empty():
-			return _problem("INVALID_PLACEMENT", "채굴기는 광석 노드 위에만 건설할 수 있습니다.")
-		if deposit["resource"] != needed:
-			return _problem("INVALID_PLACEMENT", "이 노드는 정보 표시용입니다. P0에서는 광석 노드만 채굴할 수 있습니다.")
-		if deposit_id == null:
-			return _problem("INVALID_PLACEMENT", "채굴기는 광석 노드를 지정해야 합니다.")
-		if deposit_id != deposit["id"]:
-			return _problem("INVALID_PLACEMENT", "지정한 노드가 선택한 칸의 노드와 다릅니다.")
-		if deposit["remaining"] <= 0:
-			return _problem("INVALID_PLACEMENT", "고갈된 노드에는 건설할 수 없습니다.")
-		for building: Dictionary in colony["buildings"]:
-			if building["deposit_id"] == deposit["id"]:
-				return _problem("INVALID_PLACEMENT", "이미 채굴기가 배치된 노드입니다.")
-		return {}
-	if not deposit.is_empty():
-		return _problem("INVALID_PLACEMENT", "자원 노드 위에는 채굴기만 건설할 수 있습니다.")
-	if deposit_id != null:
-		return _problem("INVALID_PLACEMENT", "이 시설은 노드를 지정할 수 없습니다.")
-	return {}
-
-
-# Dry-run of the NEXT tick for the colony summary UI. Does not change state.
-func summarize(state: Dictionary, colony_id: String) -> Dictionary:
-	if not balance.is_valid() or not state["colonies"].has(colony_id):
-		return {}
-	var colony: Dictionary = state["colonies"][colony_id].duplicate(true)
-	var predicted := _run_colony(colony, state["research"], true)
-	var source: Dictionary = state["colonies"][colony_id]
-	var counts := {}
-	var entries: Array = []
-	for entry: Dictionary in predicted["buildings"]:
-		counts[entry["type"]] = counts.get(entry["type"], 0) + 1
-		entry["name_ko"] = balance.building(entry["type"]).get("name_ko", entry["type"])
-		entry["reason_ko"] = REASON_TEXT.get(entry["reason"], entry["reason"])
-		entries.append(entry)
-	var remaining := {}
-	for deposit: Dictionary in source["deposits"]:
-		remaining[deposit["resource"]] = remaining.get(deposit["resource"], 0) + deposit["remaining"]
-	var inventory := {}
-	for resource: String in Schema.RESOURCES:
-		inventory[resource] = source["inventory"].get(resource, 0)
-	var unlock: Dictionary = balance.data["research"][UPGRADE_MINING]
-	var mining_unlocked: bool = UPGRADE_MINING in source["upgrades"] or state["research"] >= unlock["threshold"]
-	return {
-		"colony_id": colony_id, "body_id": source["body_id"], "inventory": inventory,
-		"used_storage": _total(source["inventory"]), "capacity": capacity_of(source),
-		"power_supply": predicted["power_supply"], "power_used": predicted["power_used"],
-		"buildings": entries, "counts": counts, "deposit_remaining": remaining,
-		"research_global": state["research"], "research_colony": source["research"],
-		"research_threshold": unlock["threshold"], "mining_unlocked": mining_unlocked,
-		"miner_rate": balance.building("miner")["mine_rate"]
-				+ (unlock["miner_rate_bonus"] if mining_unlocked else 0),
-		"ship_cargo": state["ship"]["cargo"].duplicate(true), "ship_cargo_total": _total(state["ship"]["cargo"]),
-		"ship_cargo_limit": balance.data["storage"]["ship_cargo_limit"],
-	}
-
-
-# ---- commands ---------------------------------------------------------------------------------
-
-func _build(state: Dictionary, command: Dictionary) -> Dictionary:
-	var located := _locate(state, command.get("colony_id"))
-	if not located.is_empty():
-		return _fail(state, located["code"], located["message"])
-	var building_type: Variant = command.get("building_type")
-	if not building_type is String or building_type not in Balance.BUILDING_TYPES:
-		return _fail(state, "INVALID_TARGET", "알 수 없는 시설 종류입니다.")
-	var next := state.duplicate(true)
-	var colony: Dictionary = next["colonies"][command["colony_id"]]
-	var grid_x: Variant = command.get("grid_x")
-	var grid_y: Variant = command.get("grid_y")
-	var deposit_id: Variant = command.get("deposit_id")
-	var problem := placement_problem(colony, building_type, grid_x, grid_y, deposit_id)
-	if not problem.is_empty():
-		return _fail(state, problem["code"], problem["message"])
-	var shortage := cost_shortage(colony, building_type)
-	if not shortage.is_empty():
-		return _fail(state, "INSUFFICIENT_RESOURCE", "기지 재고가 부족합니다: " + _describe(shortage) + " 더 필요합니다. 우주선에서 먼저 이전하세요.")
-	var cost: Dictionary = balance.cost(building_type)
-	for resource: String in cost:
-		colony["inventory"][resource] = colony["inventory"].get(resource, 0) - cost[resource]
-	var building := {
-		"id": "b%d" % next["next_entity_id"], "type": building_type,
-		"grid_x": grid_x, "grid_y": grid_y, "deposit_id": deposit_id,
-	}
-	next["next_entity_id"] += 1
-	colony["buildings"].append(building)
-	colony["capacity"] = capacity_of(colony)
-	var name_ko: String = balance.building(building_type).get("name_ko", building_type)
-	return Schema.result(true, "OK", "%s을(를) 건설했습니다." % name_ko, next)
-
-
-func _transfer(state: Dictionary, command: Dictionary) -> Dictionary:
-	var located := _locate(state, command.get("colony_id"))
-	if not located.is_empty():
-		return _fail(state, located["code"], located["message"])
-	var resource: Variant = command.get("resource")
-	var amount: Variant = command.get("amount")
-	var direction: Variant = command.get("direction")
-	if not resource is String or resource not in Schema.RESOURCES:
-		return _fail(state, "INVALID_TARGET", "알 수 없는 자원입니다.")
-	if typeof(amount) != TYPE_INT or amount <= 0:
-		return _fail(state, "INVALID_TARGET", "이전 수량은 1 이상의 정수여야 합니다.")
-	if direction not in ["ship_to_colony", "colony_to_ship"]:
-		return _fail(state, "INVALID_TARGET", "이전 방향이 올바르지 않습니다.")
-	var next := state.duplicate(true)
-	var colony: Dictionary = next["colonies"][command["colony_id"]]
-	var ship_cargo: Dictionary = next["ship"]["cargo"]
-	var inventory: Dictionary = colony["inventory"]
-	var to_colony: bool = direction == "ship_to_colony"
-	var source: Dictionary = ship_cargo if to_colony else inventory
-	var target: Dictionary = inventory if to_colony else ship_cargo
-	var limit: int = capacity_of(colony) if to_colony else balance.data["storage"]["ship_cargo_limit"]
-	if source.get(resource, 0) < amount:
-		var where := "우주선 화물" if to_colony else "기지 재고"
-		return _fail(state, "INSUFFICIENT_RESOURCE", "%s이(가) 부족합니다 (보유 %d, 요청 %d)." % [where, source.get(resource, 0), amount])
-	if _total(target) + amount > limit:
-		var what := "기지 저장 공간" if to_colony else "우주선 화물 한도"
-		return _fail(state, "CAPACITY_EXCEEDED", "%s이(가) 부족합니다 (한도 %d, 이전 후 %d)." % [what, limit, _total(target) + amount])
-	source[resource] = source.get(resource, 0) - amount
-	target[resource] = target.get(resource, 0) + amount
-	var text := "%s %d 단위를 %s(으)로 이전했습니다." % [RESOURCE_KO.get(resource, resource), amount, "기지" if to_colony else "우주선"]
-	return Schema.result(true, "OK", text, next)
-
-
-func _locate(state: Dictionary, colony_id: Variant) -> Dictionary:
-	if not colony_id is String or not state["colonies"].has(colony_id):
-		return _problem("INVALID_TARGET", "기지를 찾을 수 없습니다.")
-	var ship: Dictionary = state["ship"]
-	if ship["mode"] != Schema.SURFACE or ship["body_id"] != state["colonies"][colony_id]["body_id"]:
-		return _problem("INVALID_MODE", "해당 기지의 표면에 착륙해 있어야 합니다.")
-	return {}
-
-
-# ---- production tick --------------------------------------------------------------------------
-
-# Mutates `colony` in place. Returns {research_gained, power_supply, power_used, buildings}.
-func _run_colony(colony: Dictionary, research_at_start: int, preview: bool) -> Dictionary:
-	var unlock: Dictionary = balance.data["research"][UPGRADE_MINING]
-	if research_at_start >= unlock["threshold"] and UPGRADE_MINING not in colony["upgrades"]:
-		colony["upgrades"].append(UPGRADE_MINING)
-	colony["capacity"] = capacity_of(colony)
-	var capacity: int = colony["capacity"]
-	var inventory: Dictionary = colony["inventory"]
-	var bonus: int = unlock["miner_rate_bonus"] if UPGRADE_MINING in colony["upgrades"] else 0
-	var by_type := {}
-	for building: Dictionary in colony["buildings"]:
-		if not by_type.has(building["type"]):
-			by_type[building["type"]] = []
-		by_type[building["type"]].append(building)
-	for list: Array in by_type.values():
-		list.sort_custom(_building_before)
-	var report: Array = []
-	var gained := 0
-	var power_supply := 0
-	var power_left := 0
-	var power_used := 0
-	for type: String in balance.data["process_order"]:
-		for building: Dictionary in by_type.get(type, []):
-			var info: Dictionary = balance.building(type)
-			var reason := ""
-			var produced := {}
-			var research_output := 0
-			match type:
-				"solar":
-					power_supply += info["power_supply"]
-					power_left += info["power_supply"]
-				"miner":
-					var deposit := _deposit_by_id(colony, building["deposit_id"])
-					var amount := 0
-					if power_left < info["power_use"]:
-						reason = "NO_POWER"
-					elif deposit.is_empty() or deposit["remaining"] <= 0:
-						reason = "DEPOSIT_EMPTY"
-					else:
-						amount = mini(info["mine_rate"] + bonus, deposit["remaining"])
-						if _total(inventory) + amount > capacity:
-							reason = "STORAGE_FULL"
-					if reason.is_empty():
-						power_left -= info["power_use"]
-						power_used += info["power_use"]
-						deposit["remaining"] -= amount
-						inventory["ore"] = inventory.get("ore", 0) + amount
-						if preview:
-							produced["ore"] = amount
-				"refiner", "lab":
-					var input: Dictionary = info["input"]
-					var output: Dictionary = info.get("output", {})
-					if power_left < info["power_use"]:
-						reason = "NO_POWER"
-					elif not _has_all(inventory, input):
-						reason = "NO_INPUT"
-					elif _total(inventory) - _total(input) + _total(output) > capacity:
-						reason = "STORAGE_FULL"
-					if reason.is_empty():
-						power_left -= info["power_use"]
-						power_used += info["power_use"]
-						for resource: String in input:
-							inventory[resource] -= input[resource]
-						for resource: String in output:
-							inventory[resource] = inventory.get(resource, 0) + output[resource]
-						if preview:
-							produced = output
-						if type == "lab":
-							research_output = info["research_output"]
-							gained += research_output
-							colony["research"] += research_output
-			if preview:
-				var status := "RUNNING" if reason.is_empty() else "STOPPED"
-				report.append(_report_building(building, status, reason, produced, research_output))
-	if preview:
-		for warehouse: Dictionary in by_type.get("warehouse", []):
-			report.append(_report_building(warehouse, "PASSIVE", "", {}, 0))
-	return {"research_gained": gained, "power_supply": power_supply, "power_used": power_used, "buildings": report}
-
-
-static func _report_building(building: Dictionary, status: String, reason: String, produced: Dictionary,
-		research_output: int) -> Dictionary:
-	return {
-		"id": building["id"], "type": building["type"], "grid_x": building["grid_x"], "grid_y": building["grid_y"],
-		"status": status, "reason": reason, "produced": produced.duplicate(), "research_output": research_output,
-	}
-
-
-static func _building_before(a: Dictionary, b: Dictionary) -> bool:
-	var number_a := _id_number(a["id"])
-	var number_b := _id_number(b["id"])
-	if number_a != number_b:
-		return number_a < number_b
-	return a["id"] < b["id"]
-
-
-static func _id_number(id: String) -> int:
-	var digits := ""
-	for character in id:
-		if character >= "0" and character <= "9":
-			digits += character
-	return digits.to_int() if not digits.is_empty() else 0
-
-
-static func _total(items: Dictionary) -> int:
-	var sum := 0
-	for amount: Variant in items.values():
-		sum += amount
-	return sum
-
-
-static func _has_all(inventory: Dictionary, needs: Dictionary) -> bool:
-	for resource: String in needs:
-		if inventory.get(resource, 0) < needs[resource]:
-			return false
-	return true
-
-
-static func _deposit_at(colony: Dictionary, grid_x: int, grid_y: int) -> Dictionary:
+static func find_deposit_at(colony: Dictionary, grid_x: int, grid_y: int) -> Dictionary:
 	for deposit: Dictionary in colony["deposits"]:
 		if deposit["grid_x"] == grid_x and deposit["grid_y"] == grid_y:
 			return deposit
 	return {}
 
 
-static func _deposit_by_id(colony: Dictionary, deposit_id: Variant) -> Dictionary:
+static func find_deposit(colony: Dictionary, deposit_id: Variant) -> Dictionary:
 	for deposit: Dictionary in colony["deposits"]:
 		if deposit["id"] == deposit_id:
 			return deposit
 	return {}
 
 
-static func _describe(amounts: Dictionary) -> String:
-	var parts: PackedStringArray = []
-	var keys: Array = amounts.keys()
-	keys.sort()
-	for resource: String in keys:
-		parts.append("%s %d" % [RESOURCE_KO.get(resource, resource), amounts[resource]])
+static func reason_text(reason: String) -> String:
+	return REASON_TEXT.get(reason, reason)
+
+
+static func format_cost(cost: Dictionary) -> String:
+	var parts: Array = []
+	for resource: String in Schema.RESOURCES:
+		if cost.has(resource):
+			parts.append("%s %d" % [Schema.resource_name(resource), int(cost[resource])])
 	return ", ".join(parts)
 
 
-static func _problem(code: String, message: String) -> Dictionary:
-	return {"code": code, "message": message}
+func colony_name(colony_id: String) -> String:
+	if _catalog != null and _catalog.has_body(colony_id):
+		return "%s 기지" % _catalog.short_name(colony_id)
+	return "%s 기지" % colony_id
 
 
-static func _fail(state: Dictionary, code: String, message: String) -> Dictionary:
+func _build(state: Dictionary, command: Dictionary) -> Dictionary:
+	var colony_id: Variant = command.get("colony_id")
+	var type: Variant = command.get("building_type")
+	var grid_x: Variant = command.get("grid_x")
+	var grid_y: Variant = command.get("grid_y")
+	var problem := placement_problem(state, colony_id, type, grid_x, grid_y, command.get("deposit_id"))
+	if problem["code"] != "OK":
+		return _error(state, problem["code"], problem["message"])
+	var shortage := cost_shortage(state["colonies"][colony_id], type)
+	if not shortage.is_empty():
+		var missing: Array = []
+		for resource: String in shortage:
+			missing.append("%s %d" % [Schema.resource_name(resource), shortage[resource]])
+		return _error(state, "INSUFFICIENT_RESOURCE", "%s 건설 비용이 기지에 모자랍니다: %s 부족. 우주선에서 자원을 옮겨 주세요." % [
+				_balance.building_name(type), ", ".join(missing)])
+	var next := state.duplicate(true)
+	var colony: Dictionary = next["colonies"][colony_id]
+	var inventory: Dictionary = colony["inventory"]
+	var cost: Dictionary = _balance.cost(type)
+	for resource: String in cost:
+		inventory[resource] = Schema.amount(inventory, resource) - int(cost[resource])
+	var building_id := "b%d" % int(next["next_entity_id"])
+	next["next_entity_id"] += 1
+	colony["buildings"].append({
+		"id": building_id, "type": type, "grid_x": grid_x, "grid_y": grid_y, "deposit_id": problem["deposit_id"],
+	})
+	colony["capacity"] += int(_balance.building(type).get("capacity", 0))
+	var message := "%s을(를) 건설했습니다." % _balance.building_name(type)
+	if command.get("autonomous", false):
+		Schema.add_log(next, "AUTO_BUILD", "%s 자율 건설: %s" % [colony_name(colony_id), _balance.building_name(type)], colony["body_id"])
+	return Schema.result(true, "OK", message, next)
+
+
+func _transfer(state: Dictionary, command: Dictionary) -> Dictionary:
+	var colony_id: Variant = command.get("colony_id")
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colony_id is String or not colonies.has(colony_id):
+		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+	var resource: Variant = command.get("resource")
+	if resource not in Schema.RESOURCES:
+		return _error(state, "INVALID_TARGET", "옮길 수 없는 자원입니다.")
+	var amount: Variant = command.get("amount")
+	if typeof(amount) != TYPE_INT or amount <= 0:
+		return _error(state, "INVALID_TARGET", "옮길 양은 1 이상의 정수여야 합니다.")
+	var direction: Variant = command.get("direction")
+	if direction not in ["ship_to_colony", "colony_to_ship"]:
+		return _error(state, "INVALID_TARGET", "이전 방향이 올바르지 않습니다.")
+	var name: String = Schema.resource_name(resource)
+	var next := state.duplicate(true)
+	var ship: Dictionary = next["ship"]
+	var cargo: Dictionary = ship["cargo"]
+	var colony: Dictionary = next["colonies"][colony_id]
+	var inventory: Dictionary = colony["inventory"]
+	if resource == "fuel":
+		if direction != "colony_to_ship":
+			return _error(state, "INVALID_TARGET", "연료는 기지에서 우주선으로만 옮길 수 있습니다.")
+		if Schema.amount(inventory, "fuel") < amount:
+			return _error(state, "INSUFFICIENT_RESOURCE", "기지에 연료가 %d밖에 없습니다." % Schema.amount(inventory, "fuel"))
+		if ship["fuel"] + amount > _balance.fuel_capacity():
+			return _error(state, "CAPACITY_EXCEEDED", "연료 탱크가 넘칩니다. 남은 공간 %d." % (_balance.fuel_capacity() - ship["fuel"]))
+		inventory["fuel"] = Schema.amount(inventory, "fuel") - amount
+		ship["fuel"] += amount
+		return Schema.result(true, "OK", "연료 %d을(를) 우주선에 채웠습니다." % amount, next)
+	if direction == "ship_to_colony":
+		if Schema.amount(cargo, resource) < amount:
+			return _error(state, "INSUFFICIENT_RESOURCE", "우주선에 %s이(가) %d밖에 없습니다." % [name, Schema.amount(cargo, resource)])
+		var free: int = int(colony["capacity"]) - Schema.total(inventory)
+		if amount > free:
+			return _error(state, "CAPACITY_EXCEEDED", "기지 저장 공간이 모자랍니다. 남은 공간 %d. 창고를 지으면 늘어납니다." % free)
+		cargo[resource] = Schema.amount(cargo, resource) - amount
+		inventory[resource] = Schema.amount(inventory, resource) + amount
+		return Schema.result(true, "OK", "%s %d을(를) 기지로 옮겼습니다." % [name, amount], next)
+	if Schema.amount(inventory, resource) < amount:
+		return _error(state, "INSUFFICIENT_RESOURCE", "기지에 %s이(가) %d밖에 없습니다." % [name, Schema.amount(inventory, resource)])
+	var room: int = _balance.cargo_capacity() - Schema.total(cargo)
+	if amount > room:
+		return _error(state, "CAPACITY_EXCEEDED", "우주선 화물칸이 모자랍니다. 남은 공간 %d." % room)
+	inventory[resource] = Schema.amount(inventory, resource) - amount
+	cargo[resource] = Schema.amount(cargo, resource) + amount
+	return Schema.result(true, "OK", "%s %d을(를) 우주선으로 옮겼습니다." % [name, amount], next)
+
+
+func _set_autopilot(state: Dictionary, command: Dictionary) -> Dictionary:
+	var colony_id: Variant = command.get("colony_id")
+	var colonies: Dictionary = state.get("colonies", {})
+	if not colony_id is String or not colonies.has(colony_id):
+		return _error(state, "INVALID_TARGET", "기지를 찾을 수 없습니다.")
+	var enabled: Variant = command.get("enabled")
+	if typeof(enabled) != TYPE_BOOL:
+		return _error(state, "INVALID_TARGET", "자율 운영 설정이 올바르지 않습니다.")
+	var required: String = str(_balance.autonomy().get("requires", ""))
+	if enabled and not required.is_empty() and required not in _balance.unlocked(int(state["research"])):
+		var upgrade: Dictionary = _balance.upgrade(required)
+		return _error(state, "LOCKED", "자율 운영은 연구 %d에서 해금됩니다 (%s)." % [
+				int(upgrade.get("research", 0)), upgrade.get("name", required)])
+	var next := state.duplicate(true)
+	next["colonies"][colony_id]["autopilot"] = enabled
+	var message := "%s 자율 운영을 %s." % [colony_name(colony_id), "켰습니다" if enabled else "껐습니다"]
+	Schema.add_log(next, "AUTOPILOT", message, next["colonies"][colony_id]["body_id"])
+	return Schema.result(true, "OK", message, next)
+
+
+## 기지 하나의 1 tick. colony 를 직접 수정한다(호출자가 복사본을 넘긴다).
+func _process(colony: Dictionary, unlocked: Array) -> Dictionary:
+	var inventory: Dictionary = colony["inventory"]
+	var capacity: int = int(colony["capacity"])
+	var by_type := {}
+	var supply := 0
+	var statuses := {}
+	for building: Dictionary in colony["buildings"]:
+		var type: String = building["type"]
+		if not by_type.has(type):
+			by_type[type] = []
+		by_type[type].append(building)
+		var power: int = int(_balance.building(type).get("power", 0))
+		if power > 0:
+			supply += power
+		if power >= 0:
+			statuses[building["id"]] = STATUS_OK
+	var available := supply
+	var research := 0
+	var mining_bonus: int = _balance.mining_bonus(unlocked)
+	for type: String in _balance.process_order():
+		if not by_type.has(type):
+			continue
+		var definition: Dictionary = _balance.building(type)
+		var need: int = -int(definition.get("power", 0))
+		if need <= 0:
+			continue
+		var group: Array = by_type[type]
+		group.sort_custom(_by_numeric_id)
+		for building: Dictionary in group:
+			var reason := STATUS_OK
+			if available < need:
+				reason = NO_POWER
+			elif definition.has("mine"):
+				reason = _mine(colony, building, int(definition["mine"]) + mining_bonus, capacity,
+						definition.get("stock_limit", {}))
+			else:
+				reason = _craft(inventory, definition, capacity)
+				if reason == STATUS_OK:
+					var gained: int = int(definition.get("research", 0))
+					research += gained
+					colony["research"] += gained
+			if reason == STATUS_OK:
+				available -= need
+			statuses[building["id"]] = reason
+	colony["upgrades"] = unlocked.duplicate()
+	return {"power_supply": supply, "power_used": supply - available, "statuses": statuses, "research": research}
+
+
+func _mine(colony: Dictionary, building: Dictionary, rate: int, capacity: int, limits: Dictionary) -> String:
+	var deposit := find_deposit(colony, building["deposit_id"])
+	if deposit.is_empty() or int(deposit["remaining"]) <= 0:
+		return DEPOSIT_EMPTY
+	var amount: int = mini(rate, int(deposit["remaining"]))
+	var inventory: Dictionary = colony["inventory"]
+	if limits.has(deposit["resource"]) and Schema.amount(inventory, deposit["resource"]) >= int(limits[deposit["resource"]]):
+		return STOCKED
+	if Schema.total(inventory) + amount > capacity:
+		return STORAGE_FULL
+	deposit["remaining"] -= amount
+	var resource: String = deposit["resource"]
+	inventory[resource] = Schema.amount(inventory, resource) + amount
+	return STATUS_OK
+
+
+func _craft(inventory: Dictionary, definition: Dictionary, capacity: int) -> String:
+	var inputs: Dictionary = definition.get("inputs", {})
+	var outputs: Dictionary = definition.get("outputs", {})
+	var consumed := 0
+	for resource: String in inputs:
+		if Schema.amount(inventory, resource) < int(inputs[resource]):
+			return NO_INPUT
+		consumed += int(inputs[resource])
+	var reserve: Dictionary = definition.get("reserve", {})
+	for resource: String in reserve:
+		if Schema.amount(inventory, resource) - int(inputs.get(resource, 0)) < int(reserve[resource]):
+			return RESERVE
+	var limits: Dictionary = definition.get("stock_limit", {})
+	for resource: String in limits:
+		if Schema.amount(inventory, resource) >= int(limits[resource]):
+			return STOCKED
+	var produced := 0
+	for resource: String in outputs:
+		produced += int(outputs[resource])
+	if Schema.total(inventory) - consumed + produced > capacity:
+		return STORAGE_FULL
+	for resource: String in inputs:
+		inventory[resource] = Schema.amount(inventory, resource) - int(inputs[resource])
+	for resource: String in outputs:
+		inventory[resource] = Schema.amount(inventory, resource) + int(outputs[resource])
+	return STATUS_OK
+
+
+func _stage(colony: Dictionary, counts: Dictionary, report: Dictionary, state: Dictionary) -> int:
+	if colony["buildings"].is_empty():
+		return 0
+	var stage := 1
+	if int(counts.get("miner", 0)) > 0 and int(counts.get("solar", 0)) > 0:
+		stage = 2
+	if stage == 2 and int(counts.get("refiner", 0)) > 0 and int(counts.get("lab", 0)) > 0:
+		stage = 3
+	if stage == 3 and int(counts.get("assembler", 0)) > 0:
+		stage = 4
+	var required: String = str(_balance.autonomy().get("requires", ""))
+	if stage == 4 and colony.get("autopilot", false) and required in _balance.unlocked(int(state["research"])):
+		stage = 5
+	return stage
+
+
+static func _by_numeric_id(a: Dictionary, b: Dictionary) -> bool:
+	return _numeric_id(a["id"]) < _numeric_id(b["id"])
+
+
+static func _numeric_id(id: String) -> int:
+	return int(id.substr(1)) if id.length() > 1 and id.substr(1).is_valid_int() else 0
+
+
+func _placement(code: String, message: String, deposit_id: Variant = null) -> Dictionary:
+	return {"code": code, "message": message, "deposit_id": deposit_id}
+
+
+func _error(state: Dictionary, code: String, message: String) -> Dictionary:
 	return Schema.result(false, code, message, state.duplicate(true))

@@ -1,0 +1,192 @@
+extends RefCounted
+## 공통 플랫폼: 스키마, 시계, 라우터, 저장소.
+
+const Schema := preload("res://src/contracts/schema.gd")
+const Clock := preload("res://src/core/clock.gd")
+const SaveStore := preload("res://src/core/save_store.gd")
+
+
+static func run(t: RefCounted) -> void:
+	_schema(t)
+	_clock(t)
+	_router(t)
+	_save(t)
+
+
+static func _schema(t: RefCounted) -> void:
+	t.suite("core/schema — T01 새 게임 초기 상태")
+	var game: RefCounted = t.session(777)
+	var state: Dictionary = game.router.snapshot()
+	t.eq(Schema.validate_state(state), "", "새 게임 상태가 스키마를 통과한다")
+	t.eq(state["schema_version"], 2, "schema_version = 2")
+	t.eq(state["world_seed"], 777, "world_seed 보존")
+	t.eq(state["ship"]["body_id"], "sol.earth", "지구에서 시작")
+	t.eq(state["ship"]["mode"], "ORBIT", "궤도 상태로 시작")
+	t.eq(state["ship"]["fuel"], 100, "연료 100")
+	t.eq(state["ship"]["cargo"]["metal"], 50, "금속 50")
+	t.eq(state["ship"]["cargo"]["ice"], 20, "얼음 20")
+	t.eq(state["ship"]["cargo"]["parts"], 20, "부품 20")
+	t.eq(state["ship"]["cargo"]["ore"], 0, "광석 0")
+	t.eq(state["research"], 0, "연구 0")
+	t.eq(state["tick"], 0, "tick 0")
+	t.eq(state["speed"], 1, "배속 1×")
+	t.eq(state["paused"], false, "일시정지 아님")
+	t.ok(state["colonies"].is_empty(), "기지 없음")
+
+	t.suite("core/schema — 잘못된 상태 거부")
+	var broken: Dictionary = state.duplicate(true)
+	broken["ship"]["fuel"] = -1
+	t.ok(not Schema.is_valid(broken), "음수 연료 거부")
+	broken = state.duplicate(true)
+	broken["speed"] = 5
+	t.ok(not Schema.is_valid(broken), "허용되지 않은 배속 거부")
+	broken = state.duplicate(true)
+	broken["ship"]["cargo"]["gold"] = 3
+	t.ok(not Schema.is_valid(broken), "알 수 없는 자원 거부")
+	broken = state.duplicate(true)
+	broken["ship"]["mode"] = "FLIGHT"
+	t.ok(not Schema.is_valid(broken), "목적지 없는 비행 상태 거부")
+	broken = state.duplicate(true)
+	broken["schema_version"] = 1
+	t.ok(not Schema.is_valid(broken), "다른 스키마 버전 거부")
+	broken = state.duplicate(true)
+	broken["tick"] = 1.5
+	t.ok(not Schema.is_valid(broken), "정수가 아닌 tick 거부")
+	broken = state.duplicate(true)
+	broken.erase("log")
+	t.ok(not Schema.is_valid(broken), "필드 누락 거부")
+	t.ok(not Schema.is_valid("문자열"), "사전이 아닌 값 거부")
+
+
+static func _clock(t: RefCounted) -> void:
+	t.suite("core/clock — 고정 tick")
+	var clock := Clock.new()
+	clock.accumulate(0.4, 1)
+	t.ok(not clock.take_tick(), "0.4초에는 tick 없음")
+	clock.accumulate(0.6, 1)
+	t.ok(clock.take_tick(), "1.0초에 tick 1회")
+	t.ok(not clock.take_tick(), "남은 tick 없음")
+	clock.accumulate(0.25, 10)
+	var count := 0
+	while clock.take_tick():
+		count += 1
+	t.eq(count, 2, "10× 0.25초 = 2 tick, 0.5초는 이월")
+	t.near(clock.fraction(), 0.5, 1.0e-6, "이월분 0.5")
+	clock.accumulate(-1.0, 1)
+	clock.accumulate(NAN, 1)
+	t.near(clock.fraction(), 0.5, 1.0e-6, "음수·NaN delta 는 무시")
+	clock.reset()
+	t.near(clock.fraction(), 0.0, 1.0e-9, "reset 후 0")
+
+
+static func _router(t: RefCounted) -> void:
+	t.suite("core/router — 명령과 tick")
+	var game: RefCounted = t.session()
+	var before: Dictionary = game.router.snapshot()
+	var result: Dictionary = game.dispatch({"type": "SET_SPEED", "speed": 10})
+	t.ok(result["ok"], "SET_SPEED 10 성공")
+	t.eq(game.state()["speed"], 10, "배속 10 반영")
+	result = game.dispatch({"type": "SET_SPEED", "speed": 7})
+	t.code(result, "INVALID_SPEED", "잘못된 배속 거부")
+	t.eq(game.state()["speed"], 10, "거부 후 배속 불변")
+	result = game.dispatch({"type": "SET_PAUSED", "paused": "yes"})
+	t.code(result, "INVALID_PAUSE", "잘못된 일시정지 값 거부")
+	result = game.dispatch({"type": "WARP"})
+	t.code(result, "UNKNOWN_COMMAND", "알 수 없는 명령 거부")
+	result = game.dispatch({})
+	t.code(result, "UNKNOWN_COMMAND", "type 없는 명령 거부")
+	game.dispatch({"type": "SET_SPEED", "speed": 1})
+	t.eq(game.router.snapshot(), before, "성공·실패 명령 뒤 원래 상태와 동일")
+
+	var snapshot: Dictionary = game.router.snapshot()
+	snapshot["ship"]["fuel"] = 1
+	snapshot["ship"]["cargo"]["metal"] = 9999
+	t.eq(game.state()["ship"]["fuel"], 100, "스냅샷을 고쳐도 실제 상태는 불변 (deep copy)")
+
+	t.eq(game.advance(0.5), 0, "0.5초: tick 없음")
+	t.eq(game.advance(0.5), 1, "누적 1초: tick 1")
+	t.eq(game.state()["tick"], 1, "tick = 1")
+	game.dispatch({"type": "SET_PAUSED", "paused": true})
+	t.eq(game.advance(5.0), 0, "일시정지 중 tick 없음")
+	t.eq(game.state()["tick"], 1, "일시정지 중 tick 불변")
+	game.dispatch({"type": "SET_PAUSED", "paused": false})
+	t.eq(game.advance(0.0), 0, "일시정지 중 시간은 누적되지 않는다")
+	game.dispatch({"type": "SET_SPEED", "speed": 60})
+	t.eq(game.advance(5.0), 120, "프레임당 최대 120 tick")
+	t.eq(game.advance(0.0), 120, "남은 180 tick 중 120 처리")
+	t.eq(game.advance(0.0), 60, "잔여 60 tick 처리")
+	t.eq(game.state()["tick"], 301, "누적 tick 보존 (1 + 300)")
+
+	var emitted: Array = []
+	game.state_changed.connect(func(current: Dictionary) -> void: emitted.append(current["tick"]))
+	game.dispatch({"type": "SET_SPEED", "speed": 1})
+	game.advance(1.0)
+	t.eq(emitted.size(), 2, "명령과 tick 마다 state_changed 발생")
+
+
+static func _save(t: RefCounted) -> void:
+	t.suite("core/save — T11 저장·복원")
+	var game: RefCounted = t.landed(4242)
+	t.build_free(game, "solar")
+	t.build_miner(game, t.deposits_of(game, "ore")[0])
+	game.router.step_ticks(7)
+	game.dispatch({"type": "SET_SPEED", "speed": 10})
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	t.ok(not store.has_save(), "처음에는 저장 없음")
+	t.code(store.load_state(), "NO_SAVE", "저장 없이 불러오면 NO_SAVE")
+	var saved: Dictionary = game.save_game()
+	t.ok(saved["ok"], "저장 성공")
+	t.ok(store.has_save(), "저장 파일 존재")
+	var original: Dictionary = game.router.snapshot()
+
+	var other: RefCounted = t.session(1)
+	var loaded: Dictionary = other.load_game()
+	t.ok(loaded["ok"], "다른 세션에서 불러오기 성공")
+	t.eq(other.router.snapshot(), original, "자원·시간·시설·위치·연료·seed 가 완전히 같다")
+	t.eq(typeof(other.state()["tick"]), TYPE_INT, "tick 은 정수로 복원")
+	t.eq(typeof(other.state()["ship"]["local_pose"]["position"][0]), TYPE_FLOAT, "local_pose 는 실수로 복원")
+	other.router.step_ticks(25)
+	game.router.step_ticks(25)
+	t.eq(other.router.snapshot(), game.router.snapshot(), "복원 후 25 tick 진행 결과도 동일")
+
+	t.suite("core/save — 백업과 손상 복구")
+	game.save_game()
+	t.ok(store.has_backup(), "두 번째 저장에서 이전 파일이 백업된다")
+	var newest: Dictionary = game.router.snapshot()
+	var file := FileAccess.open(store.path, FileAccess.WRITE)
+	file.store_string("{ 이건 JSON 이 아님 ")
+	file.close()
+	loaded = store.load_state()
+	t.code(loaded, "CORRUPT", "손상 파일은 CORRUPT")
+	t.ok(loaded["backup_available"], "백업 복구 가능 표시")
+	var restored: Dictionary = other.load_backup()
+	t.ok(restored["ok"], "백업에서 복구 성공")
+	t.eq(other.router.snapshot(), original, "백업은 직전 정상 저장과 같다")
+	saved = game.save_game()
+	t.ok(saved["ok"], "손상 파일 위에 다시 저장 성공")
+	t.eq(store.load_state()["state"], newest, "다시 저장한 내용이 읽힌다")
+	t.eq(store.load_backup()["state"], original, "손상 파일은 백업을 덮어쓰지 않는다")
+
+	file = FileAccess.open(store.path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"schema_version": 2, "tick": 3}))
+	file.close()
+	t.code(store.load_state(), "CORRUPT", "필드가 빠진 저장은 CORRUPT")
+
+	t.suite("core/save — 미래 스키마 보호")
+	var future: Dictionary = original.duplicate(true)
+	future["schema_version"] = 99
+	file = FileAccess.open(store.path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(future))
+	file.close()
+	loaded = store.load_state()
+	t.code(loaded, "FUTURE_SCHEMA", "미래 스키마는 불러오지 않는다")
+	saved = store.save(game.router.snapshot())
+	t.code(saved, "FUTURE_SCHEMA", "미래 스키마 파일은 덮어쓰지 않는다")
+	t.code(store.load_state(), "FUTURE_SCHEMA", "미래 스키마 파일이 그대로 남아 있다")
+	var invalid: Dictionary = original.duplicate(true)
+	invalid["ship"]["fuel"] = -5
+	store.delete_all()
+	t.code(store.save(invalid), "INVALID_STATE", "올바르지 않은 상태는 저장하지 않는다")
+	t.ok(not store.has_save(), "실패한 저장은 파일을 남기지 않는다")
+	store.delete_all()

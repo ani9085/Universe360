@@ -1,166 +1,265 @@
 extends RefCounted
+## 착륙 구역(512 m × 512 m) 절차 생성기.
+## 같은 (천체 ID, seed, 생성기 버전)이면 항상 같은 지형·자원 배치를 만든다.
+## 정수 해시와 사칙연산·sqrt 만 사용하고 결과를 정수(cm)로 양자화해 플랫폼과 무관하게 재현된다.
+## 실측 지형이 아니라 생성 지형이다.
 
-# Deterministic 512 m x 512 m landing zone generator.
-# Same (colony seed, generator_version, body_id, balance) -> identical deposits and heights.
-# The terrain is procedurally GENERATED, not surveyed data (MVP_SPEC section 5).
-# No global RNG, clock or network is used.
+const GENERATOR_VERSION := 2
+const GRID := 32
+const CELL_M := 16.0
+const SIZE_M := 512.0
+const PAD_MIN := 15
+const PAD_MAX := 16
+const MAX_CELL_RELIEF_CM := 320
+const MASK32 := 0xFFFFFFFF
 
-const GENERATOR_VERSION := 1
-const DEPOSIT_ORDER := ["ore", "ice", "silicon"]
-const PLACEMENT_TRIES := 200
+const PROFILES := {
+	"sol.earth.moon": {
+		"label": "달의 바다 가장자리", "amplitude_cm": 420.0, "wavelength_m": 150.0, "octaves": 4,
+		"craters": 16, "crater_min_m": 14.0, "crater_max_m": 64.0, "crater_depth": 0.16,
+		"stretch": 1.0,
+	},
+	"sol.mars": {
+		"label": "화성 평원", "amplitude_cm": 620.0, "wavelength_m": 210.0, "octaves": 4,
+		"craters": 5, "crater_min_m": 18.0, "crater_max_m": 46.0, "crater_depth": 0.10,
+		"stretch": 2.2,
+	},
+}
+const DEFAULT_PROFILE := {
+	"label": "미탐사 지형", "amplitude_cm": 400.0, "wavelength_m": 160.0, "octaves": 4,
+	"craters": 8, "crater_min_m": 14.0, "crater_max_m": 50.0, "crater_depth": 0.12, "stretch": 1.0,
+}
+
+static var _cache: Dictionary = {}
 
 
-# Stable 32-bit FNV-1a so the seed does not depend on the engine's String.hash().
+static func hash32(value: int) -> int:
+	var x := value & MASK32
+	x = (((x >> 16) ^ x) * 0x45D9F3B) & MASK32
+	x = (((x >> 16) ^ x) * 0x45D9F3B) & MASK32
+	x = (x >> 16) ^ x
+	return x & MASK32
+
+
+static func hash_string(text: String) -> int:
+	var hashed := 2166136261
+	for byte: int in text.to_utf8_buffer():
+		hashed = ((hashed ^ byte) * 16777619) & MASK32
+	return hashed
+
+
+## 세계 seed 와 천체 ID 에서 기지(착륙 구역) seed 를 만든다.
 static func colony_seed(world_seed: int, body_id: String) -> int:
-	var h := 2166136261
-	for byte: int in body_id.to_utf8_buffer():
-		h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
-	return world_seed ^ h
+	return hash32((world_seed & MASK32) ^ hash_string(body_id)) & 0x7FFFFFFF
 
 
-static func generate_deposits(seed: int, generator_version: int, balance: RefCounted) -> Array:
-	var data: Dictionary = balance.data
-	var grid: Dictionary = data["grid"]
-	var settings: Dictionary = data["deposit"]
-	var cells: int = grid["cells"]
-	var margin: int = settings["edge_margin_cells"]
-	var spacing: int = settings["min_spacing_cells"]
-	var pad: Array = grid["landing_pad_cell"]
-	var pad_cell := Vector2i(pad[0], pad[1])
-	var clear: int = settings["landing_clear_radius_cells"]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = (seed ^ (generator_version * 2654435761)) & 0x7FFFFFFFFFFFFFFF
-	var counts: Dictionary = settings["counts"]
-	var resources: Array = []
-	for resource: String in DEPOSIT_ORDER:
-		if counts.has(resource):
-			resources.append(resource)
-	var extra: Array = counts.keys()
-	extra.sort()
-	for resource: String in extra:
-		if resource not in resources:
-			resources.append(resource)
-	var placed: Array[Vector2i] = []
-	var deposits: Array = []
-	var number := 1
-	for resource: String in resources:
-		for _i in range(counts[resource]):
-			var cell := _pick_cell(rng, placed, cells, margin, spacing, pad_cell, clear)
-			if cell.x < 0:
-				continue
-			placed.append(cell)
-			deposits.append({
-				"id": "d%d" % number, "resource": resource, "remaining": settings["initial_remaining"],
-				"grid_x": cell.x, "grid_y": cell.y,
-			})
-			number += 1
-	return deposits
+static func profile(body_id: String) -> Dictionary:
+	return PROFILES.get(body_id, DEFAULT_PROFILE)
 
 
-static func _pick_cell(rng: RandomNumberGenerator, placed: Array[Vector2i], cells: int, margin: int,
-		spacing: int, pad: Vector2i, clear: int) -> Vector2i:
-	var low := margin
-	var high := cells - 1 - margin
-	for _try in range(PLACEMENT_TRIES):
-		var candidate := Vector2i(rng.randi_range(low, high), rng.randi_range(low, high))
-		if _cell_ok(candidate, placed, spacing, pad, clear):
-			return candidate
-	for y in range(low, high + 1):
-		for x in range(low, high + 1):
-			var candidate := Vector2i(x, y)
-			if _cell_ok(candidate, placed, spacing, pad, clear):
-				return candidate
-	return Vector2i(-1, -1)
+static func is_pad(grid_x: int, grid_y: int) -> bool:
+	return grid_x >= PAD_MIN and grid_x <= PAD_MAX and grid_y >= PAD_MIN and grid_y <= PAD_MAX
 
 
-static func _cell_ok(cell: Vector2i, placed: Array[Vector2i], spacing: int, pad: Vector2i, clear: int) -> bool:
-	if maxi(absi(cell.x - pad.x), absi(cell.y - pad.y)) < clear:
+static func in_grid(grid_x: int, grid_y: int) -> bool:
+	return grid_x >= 0 and grid_x < GRID and grid_y >= 0 and grid_y < GRID
+
+
+## (x, y) 미터 지점의 높이(cm). 착륙장 주변은 평탄하게 다듬는다.
+static func height_cm(body_id: String, seed: int, version: int, x_m: float, y_m: float) -> int:
+	var data := _terrain(body_id, seed, version)
+	return _sample(data, x_m, y_m)
+
+
+## 격자 꼭짓점 높이(cm). 크기 (GRID+1)².
+static func corner_heights(body_id: String, seed: int, version: int) -> PackedInt32Array:
+	return _terrain(body_id, seed, version)["corners"]
+
+
+## 격자 칸 중앙 높이(cm).
+static func cell_height_cm(body_id: String, seed: int, version: int, grid_x: int, grid_y: int) -> int:
+	var corners: PackedInt32Array = corner_heights(body_id, seed, version)
+	var stride := GRID + 1
+	var sum := corners[grid_y * stride + grid_x] + corners[grid_y * stride + grid_x + 1] \
+			+ corners[(grid_y + 1) * stride + grid_x] + corners[(grid_y + 1) * stride + grid_x + 1]
+	return int(sum / 4)
+
+
+## 건설 가능 여부 마스크(GRID², 1 = 가능). 경사가 급한 칸은 0. 착륙장·자원 노드는 따로 판정한다.
+static func buildable_mask(body_id: String, seed: int, version: int) -> PackedByteArray:
+	return _terrain(body_id, seed, version)["mask"]
+
+
+static func is_buildable(body_id: String, seed: int, version: int, grid_x: int, grid_y: int) -> bool:
+	if not in_grid(grid_x, grid_y):
 		return false
-	for other: Vector2i in placed:
-		if maxi(absi(cell.x - other.x), absi(cell.y - other.y)) < spacing:
-			return false
-	return true
+	return buildable_mask(body_id, seed, version)[grid_y * GRID + grid_x] == 1
 
 
-# Vertex height grid, (cells + 1)^2 entries, index = vy * (cells + 1) + vx.
-# Vertex (vx, vy) sits at the corner of cell (vx, vy); world position = vertex * cell_m - size / 2.
-static func generate_heights(seed: int, generator_version: int, body_id: String, balance: RefCounted) -> PackedFloat32Array:
-	var data: Dictionary = balance.data
-	var cells: int = data["grid"]["cells"]
-	var profile: Dictionary = balance.terrain_profile(body_id)
-	var pad: Array = data["grid"]["landing_pad_cell"]
-	var clear: float = float(data["deposit"]["landing_clear_radius_cells"])
-	var rng := RandomNumberGenerator.new()
-	rng.seed = (seed ^ (generator_version * 40503) ^ 0x5BD1E995) & 0x7FFFFFFFFFFFFFFF
-	var craters: Array = []
-	var radius_range: Array = profile["crater_radius_cells"]
-	for _i in range(int(profile["crater_count"])):
-		craters.append([
-			rng.randf_range(4.0, cells - 4.0), rng.randf_range(4.0, cells - 4.0),
-			rng.randf_range(float(radius_range[0]), float(radius_range[1])),
-		])
-	var relief: float = profile["relief_m"]
-	var depth: float = profile["crater_depth_m"]
-	var base: float = profile["base_height_m"]
-	var lattice_seed := seed & 0xFFFFFFFF
-	var heights := PackedFloat32Array()
-	heights.resize((cells + 1) * (cells + 1))
-	for vy in range(cells + 1):
-		for vx in range(cells + 1):
-			var noise := _fbm(lattice_seed, float(vx), float(vy))
-			var h := base + relief * (noise - 0.5) * 2.0
-			for crater: Array in craters:
-				var t: float = Vector2(vx - crater[0], vy - crater[1]).length() / crater[2]
-				if t < 1.0:
-					h -= depth * (1.0 - t * t)
-				elif t < 1.3:
-					h += depth * 0.25 * (1.0 - (t - 1.0) / 0.3)
-			var pad_distance := Vector2(vx - pad[0], vy - pad[1]).length()
-			h *= smoothstep(clear * 0.5, clear * 1.5, pad_distance)
-			heights[vy * (cells + 1) + vx] = h
+## 화면용 높이 격자. resolution × resolution 칸으로 나눈 (resolution+1)² 개의 높이(cm).
+static func height_grid(body_id: String, seed: int, version: int, resolution: int) -> PackedInt32Array:
+	var data := _terrain(body_id, seed, version)
+	var heights := PackedInt32Array()
+	heights.resize((resolution + 1) * (resolution + 1))
+	var step := SIZE_M / resolution
+	for row: int in range(resolution + 1):
+		for column: int in range(resolution + 1):
+			heights[row * (resolution + 1) + column] = _sample(data, column * step, row * step)
 	return heights
 
 
-static func height_at(heights: PackedFloat32Array, cells: int, cell_m: float, x: float, z: float) -> float:
-	var half := cells * cell_m * 0.5
-	var fx := clampf((x + half) / cell_m, 0.0, float(cells) - 0.0001)
-	var fy := clampf((z + half) / cell_m, 0.0, float(cells) - 0.0001)
-	var ix := int(fx)
-	var iy := int(fy)
-	var tx := fx - ix
-	var ty := fy - iy
-	var stride := cells + 1
-	var top := lerpf(heights[iy * stride + ix], heights[iy * stride + ix + 1], tx)
-	var bottom := lerpf(heights[(iy + 1) * stride + ix], heights[(iy + 1) * stride + ix + 1], tx)
-	return lerpf(top, bottom, ty)
+## 자원 노드 배치. counts = {자원: 개수}, amount = 노드당 매장량.
+static func generate_deposits(body_id: String, seed: int, version: int, counts: Dictionary, amount: int) -> Array:
+	var mask := buildable_mask(body_id, seed, version)
+	var deposits: Array = []
+	var taken: Array = []
+	var center := (PAD_MIN + PAD_MAX) / 2.0
+	var attempt := 0
+	var order: Array = ["ore", "ice", "silicon"]
+	for resource: String in order:
+		var wanted := int(counts.get(resource, 0))
+		for index: int in range(wanted):
+			var near_pad := resource == "ore" and index == 0
+			var found := false
+			for relax: int in range(3):
+				var spacing := 3 - relax
+				for _try: int in range(4000):
+					attempt += 1
+					var cell := hash32(seed ^ ((attempt * 0x9E3779B1) & MASK32) ^ (version * 7919)) % (GRID * GRID)
+					var grid_x := cell % GRID
+					var grid_y := int(cell / GRID)
+					if mask[cell] != 1 or is_pad(grid_x, grid_y):
+						continue
+					var distance := maxf(absf(grid_x - center), absf(grid_y - center))
+					if distance < 2.5 or distance > 13.5:
+						continue
+					if near_pad and relax == 0 and distance > 6.5:
+						continue
+					var crowded := false
+					for other: Vector2i in taken:
+						if maxi(absi(other.x - grid_x), absi(other.y - grid_y)) < spacing:
+							crowded = true
+							break
+					if crowded:
+						continue
+					taken.append(Vector2i(grid_x, grid_y))
+					deposits.append({
+						"id": "d%d" % (deposits.size() + 1), "resource": resource, "remaining": amount,
+						"grid_x": grid_x, "grid_y": grid_y,
+					})
+					found = true
+					break
+				if found:
+					break
+	return deposits
 
 
-static func _fbm(lattice_seed: int, x: float, y: float) -> float:
-	var total := 0.0
-	var weight := 0.55
-	var norm := 0.0
-	for octave in range(3):
-		var size := 24.0 / pow(2.0, octave)
-		total += weight * _value_noise(lattice_seed + octave * 7919, x / size, y / size)
-		norm += weight
-		weight *= 0.5
-	return total / norm
+## 지형과 자원 배치를 요약한 지문. 재현성 검사(T05)에 쓴다.
+static func fingerprint(body_id: String, seed: int, version: int, counts: Dictionary, amount: int) -> int:
+	var hashed := hash32(seed ^ hash_string(body_id) ^ version)
+	for height: int in corner_heights(body_id, seed, version):
+		hashed = hash32(hashed ^ (height & MASK32))
+	for flag: int in buildable_mask(body_id, seed, version):
+		hashed = hash32(hashed * 31 + flag)
+	for deposit: Dictionary in generate_deposits(body_id, seed, version, counts, amount):
+		hashed = hash32(hashed ^ hash_string("%s:%s:%d:%d" % [
+				deposit["id"], deposit["resource"], deposit["grid_x"], deposit["grid_y"]]))
+	return hashed
 
 
-static func _value_noise(lattice_seed: int, x: float, y: float) -> float:
-	var ix := floori(x)
-	var iy := floori(y)
-	var tx := smoothstep(0.0, 1.0, x - ix)
-	var ty := smoothstep(0.0, 1.0, y - iy)
-	var a := _lattice(lattice_seed, ix, iy)
-	var b := _lattice(lattice_seed, ix + 1, iy)
-	var c := _lattice(lattice_seed, ix, iy + 1)
-	var d := _lattice(lattice_seed, ix + 1, iy + 1)
-	return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), ty)
+static func _terrain(body_id: String, seed: int, version: int) -> Dictionary:
+	var key := "%s|%d|%d" % [body_id, seed, version]
+	if _cache.has(key):
+		return _cache[key]
+	var shape: Dictionary = profile(body_id)
+	var craters: Array = []
+	var crater_seed := hash32(seed ^ 0xC2A7E3 ^ (version * 131))
+	for index: int in range(int(shape["craters"])):
+		var base := hash32(crater_seed + index * 2654435761)
+		var radius: float = float(shape["crater_min_m"]) + (float(shape["crater_max_m"]) - float(shape["crater_min_m"])) \
+				* _unit(hash32(base ^ 0x51ED27)) * _unit(hash32(base ^ 0x51ED27))
+		craters.append({
+			"x": _unit(hash32(base ^ 0x1B873593)) * SIZE_M, "y": _unit(hash32(base ^ 0x85EBCA6B)) * SIZE_M,
+			"radius": radius, "depth_cm": radius * 100.0 * float(shape["crater_depth"]),
+		})
+	var data := {"shape": shape, "seed": seed ^ (version * 0x632BE5AB), "craters": craters}
+	var stride := GRID + 1
+	var corners := PackedInt32Array()
+	corners.resize(stride * stride)
+	for row: int in range(stride):
+		for column: int in range(stride):
+			corners[row * stride + column] = _sample(data, column * CELL_M, row * CELL_M)
+	var mask := PackedByteArray()
+	mask.resize(GRID * GRID)
+	for grid_y: int in range(GRID):
+		for grid_x: int in range(GRID):
+			var a := corners[grid_y * stride + grid_x]
+			var b := corners[grid_y * stride + grid_x + 1]
+			var c := corners[(grid_y + 1) * stride + grid_x]
+			var d := corners[(grid_y + 1) * stride + grid_x + 1]
+			var relief := maxi(maxi(a, b), maxi(c, d)) - mini(mini(a, b), mini(c, d))
+			mask[grid_y * GRID + grid_x] = 1 if relief <= MAX_CELL_RELIEF_CM else 0
+	data["corners"] = corners
+	data["mask"] = mask
+	_cache[key] = data
+	return data
 
 
-static func _lattice(lattice_seed: int, x: int, y: int) -> float:
-	var h := (lattice_seed ^ ((x * 374761393) & 0xFFFFFFFF) ^ ((y * 668265263) & 0xFFFFFFFF)) & 0xFFFFFFFF
-	h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
-	h = h ^ (h >> 16)
-	return float(h & 0xFFFF) / 65535.0
+static func _sample(data: Dictionary, x_m: float, y_m: float) -> int:
+	var shape: Dictionary = data["shape"]
+	var seed: int = data["seed"]
+	var height := 0.0
+	var amplitude: float = shape["amplitude_cm"]
+	var frequency: float = 1.0 / float(shape["wavelength_m"])
+	var stretch: float = shape["stretch"]
+	for octave: int in range(int(shape["octaves"])):
+		var noise := _value_noise(seed + octave * 1013, x_m * frequency / stretch, y_m * frequency)
+		height += amplitude * (noise * 2.0 - 1.0)
+		amplitude *= 0.5
+		frequency *= 2.0
+	for crater: Dictionary in data["craters"]:
+		var dx: float = x_m - crater["x"]
+		var dy: float = y_m - crater["y"]
+		var ratio: float = sqrt(dx * dx + dy * dy) / crater["radius"]
+		if ratio >= 1.4:
+			continue
+		var depth: float = crater["depth_cm"]
+		if ratio < 1.0:
+			var bowl := 1.0 - ratio * ratio
+			height -= depth * bowl * bowl
+		var rim := 0.0
+		if ratio >= 0.7 and ratio < 1.0:
+			rim = (ratio - 0.7) / 0.3
+		elif ratio >= 1.0:
+			rim = 1.0 - (ratio - 1.0) / 0.4
+		height += depth * 0.3 * rim * rim
+	# 착륙장 주변 40 m 는 평탄, 90 m 까지 서서히 자연 지형으로.
+	var cx := x_m - SIZE_M * 0.5
+	var cy := y_m - SIZE_M * 0.5
+	var blend := clampf((sqrt(cx * cx + cy * cy) - 40.0) / 50.0, 0.0, 1.0)
+	blend = blend * blend * (3.0 - 2.0 * blend)
+	return int(round(height * blend))
+
+
+static func _value_noise(seed: int, x: float, y: float) -> float:
+	var ix := int(floor(x))
+	var iy := int(floor(y))
+	var fx := x - ix
+	var fy := y - iy
+	var ux := fx * fx * (3.0 - 2.0 * fx)
+	var uy := fy * fy * (3.0 - 2.0 * fy)
+	var v00 := _lattice(seed, ix, iy)
+	var v10 := _lattice(seed, ix + 1, iy)
+	var v01 := _lattice(seed, ix, iy + 1)
+	var v11 := _lattice(seed, ix + 1, iy + 1)
+	var top := v00 + (v10 - v00) * ux
+	var bottom := v01 + (v11 - v01) * ux
+	return top + (bottom - top) * uy
+
+
+static func _lattice(seed: int, ix: int, iy: int) -> float:
+	return _unit(hash32((seed & MASK32) ^ hash32(((ix & 0xFFFF) * 73856093) ^ ((iy & 0xFFFF) * 19349663))))
+
+
+static func _unit(hashed: int) -> float:
+	return float(hashed & MASK32) / 4294967295.0

@@ -1,0 +1,91 @@
+{
+  "balance_version": 2,
+  "note": "이 파일의 모든 수치는 게임 규칙(가정)이며 실제 관측값이 아닙니다. MVP_SPEC 4장의 초기 밸런스에, 연구로 해금되는 확장 시설을 더했습니다.",
+  "start": {
+    "body_id": "sol.earth",
+    "fuel": 100,
+    "cargo": {"metal": 50, "ice": 20, "parts": 20}
+  },
+  "ship": {"fuel_capacity": 100, "cargo_capacity": 200},
+  "time": {
+    "hours_per_tick": 1,
+    "epoch_jd": 2461406.5,
+    "epoch_label": "2027-01-01 00:00"
+  },
+  "routes": [
+    {"a": "sol.earth", "b": "sol.earth.moon", "fuel": 5, "ticks": 20},
+    {"a": "sol.earth", "b": "sol.mars", "fuel": 20, "ticks": 60},
+    {"a": "sol.earth.moon", "b": "sol.mars", "fuel": 20, "ticks": 60}
+  ],
+  "emergency_return": {"body_id": "sol.earth", "tick_multiplier": 3},
+  "resupply": {"body_id": "sol.earth", "cargo_floor": {"parts": 20, "metal": 50}},
+  "colony": {
+    "base_capacity": 100,
+    "deposit_amount": 1000,
+    "deposit_counts": {"ore": 4, "ice": 2, "silicon": 2}
+  },
+  "process_order": ["solar", "miner", "refiner", "assembler", "fuel_plant", "lab"],
+  "build_menu": ["solar", "miner", "refiner", "storage", "lab", "assembler", "fuel_plant"],
+  "buildings": {
+    "solar": {
+      "name": "태양광 발전기", "summary": "전력 +10",
+      "cost": {"metal": 10, "parts": 2}, "power": 10
+    },
+    "miner": {
+      "name": "채굴기", "summary": "자원 노드에서 2 채굴",
+      "cost": {"metal": 10, "parts": 2}, "power": -3, "mine": 2, "needs_deposit": true,
+      "stock_limit": {"ice": 60, "silicon": 60}
+    },
+    "refiner": {
+      "name": "정제기", "summary": "광석 2 → 금속 1",
+      "cost": {"metal": 15, "parts": 3}, "power": -4,
+      "inputs": {"ore": 2}, "outputs": {"metal": 1}
+    },
+    "storage": {
+      "name": "창고", "summary": "저장 용량 +100",
+      "cost": {"metal": 5}, "power": 0, "capacity": 100
+    },
+    "lab": {
+      "name": "연구소", "summary": "금속 1 → 연구 1 (금속 25 비축)",
+      "cost": {"metal": 10, "parts": 5}, "power": -2,
+      "inputs": {"metal": 1}, "research": 1,
+      "reserve": {"metal": 25}
+    },
+    "assembler": {
+      "name": "부품 공장", "summary": "금속 2 + 실리콘 1 → 부품 1",
+      "cost": {"metal": 20, "parts": 4}, "power": -4,
+      "inputs": {"metal": 2, "silicon": 1}, "outputs": {"parts": 1},
+      "reserve": {"metal": 20}, "stock_limit": {"parts": 30},
+      "requires": "advanced_industry"
+    },
+    "fuel_plant": {
+      "name": "연료 합성기", "summary": "얼음 2 → 연료 1",
+      "cost": {"metal": 20, "parts": 5}, "power": -5,
+      "inputs": {"ice": 2}, "outputs": {"fuel": 1},
+      "stock_limit": {"fuel": 40},
+      "requires": "fuel_synthesis"
+    }
+  },
+  "mineable": {
+    "ore": null,
+    "ice": "advanced_industry",
+    "silicon": "advanced_industry"
+  },
+  "upgrades": [
+    {"id": "mining_efficiency_1", "research": 20, "name": "채굴 효율 I", "effect": "모든 채굴기의 채굴량 +1"},
+    {"id": "advanced_industry", "research": 40, "name": "확장 산업", "effect": "얼음·실리콘 채굴과 부품 공장 해금"},
+    {"id": "autonomous_construction", "research": 60, "name": "자율 건설", "effect": "기지가 스스로 시설을 늘리는 자율 운영 해금"},
+    {"id": "fuel_synthesis", "research": 80, "name": "연료 합성", "effect": "얼음으로 연료를 만드는 연료 합성기 해금"}
+  ],
+  "mining_bonus": {"mining_efficiency_1": 1},
+  "autonomy": {
+    "requires": "autonomous_construction",
+    "interval_ticks": 5,
+    "max_labs": 3,
+    "max_assemblers": 2,
+    "max_fuel_plants": 1,
+    "max_storages": 6,
+    "storage_threshold_percent": 85
+  },
+  "log_limit": 40
+}

@@ -1,141 +1,700 @@
 {
+  "catalog_version": 2,
+  "generated_by": "tools/build_catalog.py",
+  "constants": {
+    "au_km": 149597870.7,
+    "light_year_km": 9460730472580.0,
+    "ly_per_pc": 3.261563777,
+    "obliquity_deg": 23.43929111,
+    "source": "https://ssd.jpl.nasa.gov/astro_par.html",
+    "retrieved_at": "2026-12-24T00:53Z"
+  },
   "sources": {
-    "jpl_planet_physical": {
+    "jpl_approx_pos": {
+      "title": "JPL SSD — Approximate Positions of the Planets (Table 1)",
+      "source_url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html",
+      "retrieved_at": "2026-12-24T00:53Z",
+      "data_status": "modelled",
+      "epoch": "J2000.0 (JD 2451545.0 TDB), 유효 구간 1800–2050 AD",
+      "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다. J2000 평균 황도·춘분점 기준 케플러 요소와 세기당 변화율. 근사 모델이며 정밀 천체력이 아닙니다."
+    },
+    "jpl_planet_phys": {
+      "title": "JPL SSD — Planetary Physical Parameters",
       "source_url": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
-      "retrieved_at": "2026-11-25",
+      "retrieved_at": "2026-12-24T00:53Z",
       "data_status": "observed",
       "epoch": null,
-      "license_note": "NASA/JPL Solar System Dynamics public-domain numerical data; no endorsement."
+      "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다."
     },
-    "jpl_planet_orbit": {
-      "source_url": "https://ssd.jpl.nasa.gov/planets/approx_pos.html#tables",
-      "retrieved_at": "2026-11-25",
-      "data_status": "modelled",
-      "epoch": "2000-01-01T12:00:00 TDB (J2000)",
-      "license_note": "NASA/JPL Solar System Dynamics public-domain numerical data; no endorsement. Table 1; semimajor axis converted from au to km and initial mean longitude used in a circular model."
-    },
-    "jpl_lunar_physical": {
+    "jpl_sat_phys": {
+      "title": "JPL SSD — Planetary Satellite Physical Parameters",
       "source_url": "https://ssd.jpl.nasa.gov/sats/phys_par/",
-      "retrieved_at": "2026-11-25",
+      "retrieved_at": "2026-12-24T00:53Z",
       "data_status": "observed",
       "epoch": null,
-      "license_note": "NASA/JPL Solar System Dynamics public-domain numerical data; no endorsement."
+      "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다."
     },
-    "jpl_lunar_orbit": {
+    "jpl_sat_mass_derived": {
+      "title": "JPL SSD 위성 GM ÷ CODATA 2018 G (파생값)",
+      "source_url": "https://ssd.jpl.nasa.gov/sats/phys_par/",
+      "retrieved_at": "2026-12-24T00:53Z",
+      "data_status": "modelled",
+      "epoch": null,
+      "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다. 질량은 GM(4902.800 km^3/s^2)을 G(6.67430e-11)로 나눈 파생값입니다."
+    },
+    "jpl_sat_elem": {
+      "title": "JPL SSD — Planetary Satellite Mean Elements",
       "source_url": "https://ssd.jpl.nasa.gov/sats/elem/",
-      "retrieved_at": "2026-11-25",
+      "retrieved_at": "2026-12-24T00:53Z",
       "data_status": "modelled",
-      "epoch": "2000-01-01T12:00:00 TDB (J2000)",
-      "license_note": "NASA/JPL Solar System Dynamics public-domain numerical data; no endorsement. Lunar mean elements; circular phase is mean anomaly plus argument of periapsis and longitude of ascending node."
+      "epoch": "2000-01-01.5 TDB, 황도 기준 평균 요소 (DE405/LE405)",
+      "license_note": "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다. 평균 요소와 세차 주기만 사용한 단순 모델이며 섭동항은 포함하지 않습니다."
     },
-    "jpl_solar_mass": {
-      "source_url": "https://ssd.jpl.nasa.gov/astro_par.html",
-      "retrieved_at": "2026-11-25",
-      "data_status": "modelled",
-      "epoch": null,
-      "license_note": "NASA/JPL Solar System Dynamics public-domain numerical data; no endorsement. Mass estimated from DE440 GM and CODATA G, rounded."
-    },
-    "jpl_lunar_mass": {
-      "source_url": "https://ssd.jpl.nasa.gov/sats/phys_par/",
-      "retrieved_at": "2026-11-25",
-      "data_status": "modelled",
-      "epoch": null,
-      "license_note": "NASA/JPL Solar System Dynamics public-domain numerical data; no endorsement. Mass estimated from DE440 GM and CODATA G, rounded."
-    },
-    "nasa_solar_radius": {
-      "source_url": "https://science.nasa.gov/universe/glossary/",
-      "retrieved_at": "2026-11-25",
-      "data_status": "modelled",
-      "epoch": null,
-      "license_note": "Public reference; numerical fact only. No imagery or report text redistributed. Nominal solar radius."
-    },
-    "nasa_proxima": {
-      "source_url": "https://science.nasa.gov/sun/facts/",
-      "retrieved_at": "2026-11-25",
+    "nssdca_sun": {
+      "title": "NASA NSSDCA — Sun Fact Sheet",
+      "source_url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html",
+      "retrieved_at": "2026-12-24T00:53Z",
       "data_status": "observed",
       "epoch": null,
-      "license_note": "Public reference; numerical fact only. No imagery or report text redistributed."
+      "license_note": "NASA NSSDCA 공개 수치 자료. 수치만 사용합니다."
     },
-    "esa_stars": {
-      "source_url": "https://www.esa.int/gsp/ACT/doc/ARI/ARI%20Study%20Report/ACT-RPT-MAD-ARI-03-4102b-InterstellarTravels-Padova.pdf",
-      "retrieved_at": "2026-11-25",
+    "gaia_dr3": {
+      "title": "ESA Gaia DR3 — gaiadr3.gaia_source (Gaia Archive TAP)",
+      "source_url": "https://gea.esac.esa.int/archive/",
+      "retrieved_at": "2026-12-24T00:56Z",
       "data_status": "observed",
-      "epoch": null,
-      "license_note": "Public reference; numerical fact only. No imagery or report text redistributed. Table 1, Sun-relative distances rounded."
+      "epoch": "Gaia DR3 기준 시각 J2016.0 (ICRS)",
+      "license_note": "This work has made use of data from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC). 거리는 1/시차로 환산했고 고유운동은 반영하지 않았습니다."
     },
-    "game_landing": {
+    "hipparcos_new": {
+      "title": "Hipparcos, the New Reduction (van Leeuwen 2007) — Gaia Archive public.hipparcos_newreduction",
+      "source_url": "https://gea.esac.esa.int/archive/",
+      "retrieved_at": "2026-12-24T02:04Z",
+      "data_status": "observed",
+      "epoch": "Hipparcos 기준 시각 J1991.25 (ICRS)",
+      "license_note": "ESA Hipparcos 임무 자료(van Leeuwen 2007 재처리). 시리우스는 너무 밝아 Gaia DR3에 없어 Hipparcos 시차를 사용했습니다. 거리는 1/시차로 환산했습니다."
+    },
+    "game_rule": {
+      "title": "UNIVERSE 360 게임 규칙",
       "source_url": null,
       "retrieved_at": null,
-      "data_status": "modelled",
+      "data_status": "generated",
       "epoch": null,
-      "license_note": "UNIVERSE 360 landing eligibility is a gameplay rule."
+      "license_note": "착륙 가능 여부, 자원, 지형, 이동 비용은 게임 설정이며 관측 자료가 아닙니다."
     }
   },
   "bodies": [
     {
-      "id": "sol", "parent_id": null, "name": "태양 (Sun)", "kind": "star",
-      "radius_km": 695700, "orbit_radius_km": null, "distance_ly": null, "landable": false,
-      "mass_kg": 1.9884e+30, "phase_deg": null, "period_days": null, "provenance": {"radius_km":"nasa_solar_radius","mass_kg":"jpl_solar_mass","landable":"game_landing"}
+      "id": "sol",
+      "parent_id": null,
+      "name": "태양 (Sun)",
+      "name_ko": "태양",
+      "name_en": "Sun",
+      "kind": "star",
+      "subtype": "sun",
+      "radius_km": 695700.0,
+      "orbit_radius_km": null,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 1.9884e+30,
+      "notes": [],
+      "provenance": {
+        "radius_km": "nssdca_sun",
+        "mass_kg": "nssdca_sun",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.mercury", "parent_id": "sol", "name": "수성 (Mercury)", "kind": "planet",
-      "radius_km": 2439.4, "orbit_radius_km": 57909227, "distance_ly": null, "landable": false,
-      "mass_kg": 3.30103e+23, "phase_deg": 252.2503235, "period_days": 87.96926, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.mercury",
+      "parent_id": "sol",
+      "name": "수성 (Mercury)",
+      "name_ko": "수성",
+      "name_en": "Mercury",
+      "kind": "planet",
+      "subtype": "rocky",
+      "radius_km": 2439.4,
+      "equatorial_radius_km": 2440.53,
+      "orbit_radius_km": 57909226.5,
+      "orbit_radius_au": 0.38709927,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 3.30103e+23,
+      "rotation_period_days": 58.6462,
+      "orbital_period_days": 87.969257,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          0.38709927,
+          3.7e-07
+        ],
+        "e": [
+          0.20563593,
+          1.906e-05
+        ],
+        "i_deg": [
+          7.00497902,
+          -0.00594749
+        ],
+        "mean_longitude_deg": [
+          252.2503235,
+          149472.67411175
+        ],
+        "long_peri_deg": [
+          77.45779628,
+          0.16047689
+        ],
+        "long_node_deg": [
+          48.33076593,
+          -0.12534081
+        ]
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.venus", "parent_id": "sol", "name": "금성 (Venus)", "kind": "planet",
-      "radius_km": 6051.8, "orbit_radius_km": 108209475, "distance_ly": null, "landable": false,
-      "mass_kg": 4.86731e+24, "phase_deg": 181.9790995, "period_days": 224.7008, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.venus",
+      "parent_id": "sol",
+      "name": "금성 (Venus)",
+      "name_ko": "금성",
+      "name_en": "Venus",
+      "kind": "planet",
+      "subtype": "rocky",
+      "radius_km": 6051.8,
+      "equatorial_radius_km": 6051.8,
+      "orbit_radius_km": 108209475.0,
+      "orbit_radius_au": 0.72333566,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 4.86731e+24,
+      "rotation_period_days": -243.018,
+      "orbital_period_days": 224.7008,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          0.72333566,
+          3.9e-06
+        ],
+        "e": [
+          0.00677672,
+          -4.107e-05
+        ],
+        "i_deg": [
+          3.39467605,
+          -0.0007889
+        ],
+        "mean_longitude_deg": [
+          181.9790995,
+          58517.81538729
+        ],
+        "long_peri_deg": [
+          131.60246718,
+          0.00268329
+        ],
+        "long_node_deg": [
+          76.67984255,
+          -0.27769418
+        ]
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.earth", "parent_id": "sol", "name": "지구 (Earth)", "kind": "planet",
-      "radius_km": 6371.0084, "orbit_radius_km": 149598261, "distance_ly": null, "landable": false,
-      "mass_kg": 5.97217e+24, "phase_deg": 100.46457166, "period_days": 365.25636, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.earth",
+      "parent_id": "sol",
+      "name": "지구 (Earth)",
+      "name_ko": "지구",
+      "name_en": "Earth",
+      "kind": "planet",
+      "subtype": "rocky",
+      "radius_km": 6371.0084,
+      "equatorial_radius_km": 6378.1366,
+      "orbit_radius_km": 149598261.0,
+      "orbit_radius_au": 1.00000261,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 5.97217e+24,
+      "rotation_period_days": 0.99726968,
+      "orbital_period_days": 365.25636,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          1.00000261,
+          5.62e-06
+        ],
+        "e": [
+          0.01671123,
+          -4.392e-05
+        ],
+        "i_deg": [
+          -1.531e-05,
+          -0.01294668
+        ],
+        "mean_longitude_deg": [
+          100.46457166,
+          35999.37244981
+        ],
+        "long_peri_deg": [
+          102.93768193,
+          0.32327364
+        ],
+        "long_node_deg": [
+          0.0,
+          0.0
+        ]
+      },
+      "notes": [
+        "궤도 요소는 지구–달 질량중심(EM Bary) 값입니다. 지구 중심과의 차이는 약 4,700 km 이하입니다."
+      ],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.mars", "parent_id": "sol", "name": "화성 (Mars)", "kind": "planet",
-      "radius_km": 3389.5, "orbit_radius_km": 227943822, "distance_ly": null, "landable": true,
-      "mass_kg": 6.41691e+23, "phase_deg": -4.55343205, "period_days": 686.97959, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.earth.moon",
+      "parent_id": "sol.earth",
+      "name": "달 (Moon)",
+      "name_ko": "달",
+      "name_en": "Moon",
+      "kind": "moon",
+      "subtype": "rocky",
+      "radius_km": 1737.4,
+      "orbit_radius_km": 384400.0,
+      "distance_ly": null,
+      "landable": true,
+      "mass_kg": 7.3458e+22,
+      "orbital_period_days": 27.322,
+      "elements": {
+        "frame": "ecliptic",
+        "epoch_jd": 2451545.0,
+        "a_km": 384400.0,
+        "e": 0.0554,
+        "arg_peri_deg": 318.15,
+        "mean_anomaly_deg": 135.27,
+        "i_deg": 5.16,
+        "node_deg": 125.08,
+        "period_days": 27.322,
+        "apsis_period_yr": 5.997,
+        "node_period_yr": 18.6,
+        "model": "jpl_sat_mean_elements"
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_sat_phys",
+        "mass_kg": "jpl_sat_mass_derived",
+        "orbit_radius_km": "jpl_sat_elem",
+        "orbital_period_days": "jpl_sat_elem",
+        "elements": "jpl_sat_elem",
+        "position": "jpl_sat_elem",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.jupiter", "parent_id": "sol", "name": "목성 (Jupiter)", "kind": "planet",
-      "radius_km": 69911, "orbit_radius_km": 778340817, "distance_ly": null, "landable": false,
-      "mass_kg": 1.898125e+27, "phase_deg": 34.39644051, "period_days": 4332.82013, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.mars",
+      "parent_id": "sol",
+      "name": "화성 (Mars)",
+      "name_ko": "화성",
+      "name_en": "Mars",
+      "kind": "planet",
+      "subtype": "rocky",
+      "radius_km": 3389.5,
+      "equatorial_radius_km": 3396.19,
+      "orbit_radius_km": 227943822.0,
+      "orbit_radius_au": 1.52371034,
+      "distance_ly": null,
+      "landable": true,
+      "mass_kg": 6.41691e+23,
+      "rotation_period_days": 1.02595676,
+      "orbital_period_days": 686.97959,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          1.52371034,
+          1.847e-05
+        ],
+        "e": [
+          0.0933941,
+          7.882e-05
+        ],
+        "i_deg": [
+          1.84969142,
+          -0.00813131
+        ],
+        "mean_longitude_deg": [
+          -4.55343205,
+          19140.30268499
+        ],
+        "long_peri_deg": [
+          -23.94362959,
+          0.44441088
+        ],
+        "long_node_deg": [
+          49.55953891,
+          -0.29257343
+        ]
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.saturn", "parent_id": "sol", "name": "토성 (Saturn)", "kind": "planet",
-      "radius_km": 58232, "orbit_radius_km": 1426666414, "distance_ly": null, "landable": false,
-      "mass_kg": 5.68317e+26, "phase_deg": 49.95424423, "period_days": 10755.69864, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.jupiter",
+      "parent_id": "sol",
+      "name": "목성 (Jupiter)",
+      "name_ko": "목성",
+      "name_en": "Jupiter",
+      "kind": "planet",
+      "subtype": "gas",
+      "radius_km": 69911.0,
+      "equatorial_radius_km": 71492.0,
+      "orbit_radius_km": 778340817.0,
+      "orbit_radius_au": 5.202887,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 1.898125e+27,
+      "rotation_period_days": 0.41354,
+      "orbital_period_days": 4332.8201,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          5.202887,
+          -0.00011607
+        ],
+        "e": [
+          0.04838624,
+          -0.00013253
+        ],
+        "i_deg": [
+          1.30439695,
+          -0.00183714
+        ],
+        "mean_longitude_deg": [
+          34.39644051,
+          3034.74612775
+        ],
+        "long_peri_deg": [
+          14.72847983,
+          0.21252668
+        ],
+        "long_node_deg": [
+          100.47390909,
+          0.20469106
+        ]
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.uranus", "parent_id": "sol", "name": "천왕성 (Uranus)", "kind": "planet",
-      "radius_km": 25362, "orbit_radius_km": 2870658171, "distance_ly": null, "landable": false,
-      "mass_kg": 8.68099e+25, "phase_deg": 313.23810451, "period_days": 30687.153, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.saturn",
+      "parent_id": "sol",
+      "name": "토성 (Saturn)",
+      "name_ko": "토성",
+      "name_en": "Saturn",
+      "kind": "planet",
+      "subtype": "gas",
+      "radius_km": 58232.0,
+      "equatorial_radius_km": 60268.0,
+      "orbit_radius_km": 1426666410.0,
+      "orbit_radius_au": 9.53667594,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 5.68317e+26,
+      "rotation_period_days": 0.44401,
+      "orbital_period_days": 10755.699,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          9.53667594,
+          -0.0012506
+        ],
+        "e": [
+          0.05386179,
+          -0.00050991
+        ],
+        "i_deg": [
+          2.48599187,
+          0.00193609
+        ],
+        "mean_longitude_deg": [
+          49.95424423,
+          1222.49362201
+        ],
+        "long_peri_deg": [
+          92.59887831,
+          -0.41897216
+        ],
+        "long_node_deg": [
+          113.66242448,
+          -0.28867794
+        ]
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.neptune", "parent_id": "sol", "name": "해왕성 (Neptune)", "kind": "planet",
-      "radius_km": 24622, "orbit_radius_km": 4498396417, "distance_ly": null, "landable": false,
-      "mass_kg": 1.024092e+26, "phase_deg": -55.12002969, "period_days": 60190.02963, "provenance": {"radius_km":"jpl_planet_physical","mass_kg":"jpl_planet_physical","orbit_radius_km":"jpl_planet_orbit","position":"jpl_planet_orbit","landable":"game_landing"}
+      "id": "sol.uranus",
+      "parent_id": "sol",
+      "name": "천왕성 (Uranus)",
+      "name_ko": "천왕성",
+      "name_en": "Uranus",
+      "kind": "planet",
+      "subtype": "gas",
+      "radius_km": 25362.0,
+      "equatorial_radius_km": 25559.0,
+      "orbit_radius_km": 2870658170.0,
+      "orbit_radius_au": 19.18916464,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 8.68099e+25,
+      "rotation_period_days": -0.71833,
+      "orbital_period_days": 30687.153,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          19.18916464,
+          -0.00196176
+        ],
+        "e": [
+          0.04725744,
+          -4.397e-05
+        ],
+        "i_deg": [
+          0.77263783,
+          -0.00242939
+        ],
+        "mean_longitude_deg": [
+          313.23810451,
+          428.48202785
+        ],
+        "long_peri_deg": [
+          170.9542763,
+          0.40805281
+        ],
+        "long_node_deg": [
+          74.01692503,
+          0.04240589
+        ]
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "sol.earth.moon", "parent_id": "sol.earth", "name": "달 (Moon)", "kind": "moon",
-      "radius_km": 1737.4, "orbit_radius_km": 384400, "distance_ly": null, "landable": true,
-      "mass_kg": 7.3458e+22, "phase_deg": 218.5, "period_days": 27.322, "provenance": {"radius_km":"jpl_lunar_physical","mass_kg":"jpl_lunar_mass","orbit_radius_km":"jpl_lunar_orbit","position":"jpl_lunar_orbit","landable":"game_landing"}
+      "id": "sol.neptune",
+      "parent_id": "sol",
+      "name": "해왕성 (Neptune)",
+      "name_ko": "해왕성",
+      "name_en": "Neptune",
+      "kind": "planet",
+      "subtype": "gas",
+      "radius_km": 24622.0,
+      "equatorial_radius_km": 24764.0,
+      "orbit_radius_km": 4498396420.0,
+      "orbit_radius_au": 30.06992276,
+      "distance_ly": null,
+      "landable": false,
+      "mass_kg": 1.024092e+26,
+      "rotation_period_days": 0.67125,
+      "orbital_period_days": 60190.03,
+      "elements": {
+        "model": "jpl_approx_pos_table1",
+        "epoch_jd": 2451545.0,
+        "a_au": [
+          30.06992276,
+          0.00026291
+        ],
+        "e": [
+          0.00859048,
+          5.105e-05
+        ],
+        "i_deg": [
+          1.77004347,
+          0.00035372
+        ],
+        "mean_longitude_deg": [
+          -55.12002969,
+          218.45945325
+        ],
+        "long_peri_deg": [
+          44.96476227,
+          -0.32241464
+        ],
+        "long_node_deg": [
+          131.78422574,
+          -0.00508664
+        ]
+      },
+      "notes": [],
+      "provenance": {
+        "radius_km": "jpl_planet_phys",
+        "equatorial_radius_km": "jpl_planet_phys",
+        "mass_kg": "jpl_planet_phys",
+        "rotation_period_days": "jpl_planet_phys",
+        "orbital_period_days": "jpl_planet_phys",
+        "orbit_radius_km": "jpl_approx_pos",
+        "elements": "jpl_approx_pos",
+        "position": "jpl_approx_pos",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "nearby.proxima-centauri", "parent_id": null, "name": "프록시마 센타우리 (Proxima Centauri)", "kind": "star",
-      "radius_km": null, "orbit_radius_km": null, "distance_ly": 4.24, "landable": false,
-      "mass_kg": null, "phase_deg": null, "period_days": null, "provenance": {"distance_ly":"nasa_proxima","landable":"game_landing"}
+      "id": "nearby.proxima-centauri",
+      "parent_id": null,
+      "name": "프록시마 센타우리 (Proxima Centauri)",
+      "name_ko": "프록시마 센타우리",
+      "name_en": "Proxima Centauri",
+      "kind": "star",
+      "subtype": "nearby",
+      "radius_km": null,
+      "orbit_radius_km": null,
+      "distance_ly": 4.2465,
+      "distance_pc": 1.30197,
+      "landable": false,
+      "mass_kg": null,
+      "designation": "Gaia DR3 5853498713190525696",
+      "ra_deg": 217.39232147200883,
+      "dec_deg": -62.67607511676666,
+      "parallax_mas": 768.0665391873573,
+      "parallax_error_mas": 0.049872905,
+      "notes": [
+        "반지름·질량은 이번 조회에서 확인하지 않아 비워 두었습니다."
+      ],
+      "provenance": {
+        "distance_ly": "gaia_dr3",
+        "parallax_mas": "gaia_dr3",
+        "position": "gaia_dr3",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "nearby.barnards-star", "parent_id": null, "name": "바너드별 (Barnard's Star)", "kind": "star",
-      "radius_km": null, "orbit_radius_km": null, "distance_ly": 5.96, "landable": false,
-      "mass_kg": null, "phase_deg": null, "period_days": null, "provenance": {"distance_ly":"esa_stars","landable":"game_landing"}
+      "id": "nearby.barnards-star",
+      "parent_id": null,
+      "name": "바너드별 (Barnard's Star)",
+      "name_ko": "바너드별",
+      "name_en": "Barnard's Star",
+      "kind": "star",
+      "subtype": "nearby",
+      "radius_km": null,
+      "orbit_radius_km": null,
+      "distance_ly": 5.9629,
+      "distance_pc": 1.82823,
+      "landable": false,
+      "mass_kg": null,
+      "designation": "Gaia DR3 4472832130942575872",
+      "ra_deg": 269.44850252543836,
+      "dec_deg": 4.739420051112412,
+      "parallax_mas": 546.975939730948,
+      "parallax_error_mas": 0.040116355,
+      "notes": [
+        "반지름·질량은 이번 조회에서 확인하지 않아 비워 두었습니다."
+      ],
+      "provenance": {
+        "distance_ly": "gaia_dr3",
+        "parallax_mas": "gaia_dr3",
+        "position": "gaia_dr3",
+        "landable": "game_rule"
+      }
     },
     {
-      "id": "nearby.sirius", "parent_id": null, "name": "시리우스 (Sirius)", "kind": "star",
-      "radius_km": null, "orbit_radius_km": null, "distance_ly": 8.58, "landable": false,
-      "mass_kg": null, "phase_deg": null, "period_days": null, "provenance": {"distance_ly":"esa_stars","landable":"game_landing"}
+      "id": "nearby.sirius",
+      "parent_id": null,
+      "name": "시리우스 (Sirius)",
+      "name_ko": "시리우스",
+      "name_en": "Sirius",
+      "kind": "star",
+      "subtype": "nearby",
+      "radius_km": null,
+      "orbit_radius_km": null,
+      "distance_ly": 8.6009,
+      "distance_pc": 2.63706,
+      "landable": false,
+      "mass_kg": null,
+      "designation": "HIP 32349",
+      "ra_deg": 101.2885410520664,
+      "dec_deg": -16.713143062644765,
+      "parallax_mas": 379.21,
+      "parallax_error_mas": 1.58,
+      "notes": [
+        "반지름·질량은 이번 조회에서 확인하지 않아 비워 두었습니다."
+      ],
+      "provenance": {
+        "distance_ly": "hipparcos_new",
+        "parallax_mas": "hipparcos_new",
+        "position": "hipparcos_new",
+        "landable": "game_rule"
+      }
     }
   ]
 }

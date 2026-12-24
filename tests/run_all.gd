@@ -1,0 +1,32 @@
+extends SceneTree
+## 헤드리스 테스트 러너. 성공 0, 실패 1 로 끝난다.
+##   godot --headless --path . --script res://tests/run_all.gd
+##   godot --headless --path . --script res://tests/run_all.gd -- colony   (이름에 colony 가 든 묶음만)
+
+const Harness := preload("res://tests/harness.gd")
+const SUITES := {
+	"core": preload("res://tests/suites/test_core.gd"),
+	"catalog": preload("res://tests/suites/test_catalog.gd"),
+	"navigation": preload("res://tests/suites/test_navigation.gd"),
+	"colony": preload("res://tests/suites/test_colony.gd"),
+	"autonomy": preload("res://tests/suites/test_autonomy.gd"),
+	"integration": preload("res://tests/suites/test_integration.gd"),
+}
+
+
+func _init() -> void:
+	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	var harness := Harness.new()
+	for name: String in SUITES:
+		var wanted := filters.is_empty()
+		for filter: String in filters:
+			if name.contains(filter):
+				wanted = true
+		if wanted:
+			SUITES[name].run(harness)
+	var exit_code: int = harness.summary()
+	var cleanup := DirAccess.open("user://test_tmp")
+	if cleanup != null:
+		for file: String in cleanup.get_files():
+			cleanup.remove(file)
+	quit(exit_code)

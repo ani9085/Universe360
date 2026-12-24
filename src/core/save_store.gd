@@ -1,119 +1,121 @@
 extends RefCounted
+## JSON 저장소. 임시 파일에 쓰고 → 다시 읽어 검증하고 → 기존 정상 파일을 백업으로 돌린 뒤 교체한다.
+## 저장에 실패하면 기존 파일을 그대로 둔다. 미래 스키마 파일은 덮어쓰지 않고 오류로 알린다.
 
 const Schema := preload("res://src/contracts/schema.gd")
-const SaveJson := preload("res://src/core/save_json.gd")
-const DEFAULT_PATH := "user://save_v1.json"
-var _path: String
-var _json := SaveJson.new()
+const JsonUtil := preload("res://src/core/json_util.gd")
+const DEFAULT_PATH := "user://save_v2.json"
+
+var path: String
+var backup_path: String
+var temp_path: String
 
 
-func _init(path: String = DEFAULT_PATH) -> void:
-	_path = path
+func _init(save_path: String = DEFAULT_PATH) -> void:
+	path = save_path
+	backup_path = save_path + ".bak"
+	temp_path = save_path + ".tmp"
 
 
-func load_primary() -> Dictionary:
-	return _read_current(_path)
+func has_save() -> bool:
+	return FileAccess.file_exists(path) or FileAccess.file_exists(backup_path)
+
+
+func has_backup() -> bool:
+	return FileAccess.file_exists(backup_path)
+
+
+## {ok, code, message}
+func save(state: Dictionary) -> Dictionary:
+	var problem: String = Schema.validate_state(state)
+	if not problem.is_empty():
+		return _result(false, "INVALID_STATE", "저장할 수 없는 상태입니다: %s" % problem)
+	var existing := _read(path)
+	if existing["code"] == "FUTURE_SCHEMA":
+		return _result(false, "FUTURE_SCHEMA", "더 새로운 버전의 저장 파일이 있어 덮어쓰지 않았습니다.")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	if file == null:
+		return _result(false, "WRITE_FAILED", "저장 파일을 쓸 수 없습니다. 기존 저장은 그대로입니다.")
+	file.store_string(JSON.stringify(state, "\t"))
+	file.close()
+	var written := _read(temp_path)
+	if not written["ok"]:
+		_remove(temp_path)
+		return _result(false, "WRITE_FAILED", "저장한 내용을 확인하지 못했습니다. 기존 저장은 그대로입니다.")
+	var had_main := FileAccess.file_exists(path)
+	if had_main:
+		if existing["ok"]:
+			_remove(backup_path)
+			if _rename(path, backup_path) != OK:
+				_remove(temp_path)
+				return _result(false, "WRITE_FAILED", "기존 저장을 백업하지 못했습니다. 기존 저장은 그대로입니다.")
+		else:
+			_remove(path)
+	if _rename(temp_path, path) != OK:
+		if had_main and existing["ok"]:
+			_rename(backup_path, path)
+		_remove(temp_path)
+		return _result(false, "WRITE_FAILED", "저장 파일을 교체하지 못했습니다. 기존 저장은 그대로입니다.")
+	return _result(true, "OK", "저장했습니다.")
+
+
+## {ok, code, message, state, backup_available}
+func load_state() -> Dictionary:
+	var loaded := _read(path)
+	loaded["backup_available"] = false
+	if not loaded["ok"] and loaded["code"] != "FUTURE_SCHEMA":
+		loaded["backup_available"] = _read(backup_path)["ok"]
+		if loaded["code"] == "NO_SAVE" and loaded["backup_available"]:
+			loaded["code"] = "CORRUPT"
+			loaded["message"] = "저장 파일이 없지만 백업이 남아 있습니다."
+	return loaded
 
 
 func load_backup() -> Dictionary:
-	return _read_current(_path + ".bak")
+	var loaded := _read(backup_path)
+	loaded["backup_available"] = false
+	if not loaded["ok"] and loaded["code"] == "NO_SAVE":
+		loaded["message"] = "백업 파일이 없습니다."
+	return loaded
 
 
-func save(state: Dictionary) -> Dictionary:
-	if not Schema.validate_state(state):
-		return Schema.result(false, "INVALID_STATE", "저장할 게임 상태가 올바르지 않습니다.")
-	var current := load_primary()
-	if current["code"] in ["FUTURE_SCHEMA", "READ_FAILED"]:
-		return current
-	var staged := _path + ".tmp"
-	var written := _stage(staged, state)
-	if not written["ok"]:
-		return written
-	if current["ok"]:
-		var backed_up := _backup(current["state"])
-		if not backed_up["ok"]:
-			DirAccess.remove_absolute(staged)
-			return backed_up
-	if not _replace(staged, _path):
-		DirAccess.remove_absolute(staged)
-		return Schema.result(false, "REPLACE_FAILED", "저장 파일을 교체할 수 없습니다.")
-	return Schema.result(true, "OK", "게임을 저장했습니다.")
+func delete_all() -> void:
+	for target: String in [path, backup_path, temp_path]:
+		_remove(target)
 
 
-func _read_current(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".previous"):
-		return _read(path + ".previous")
-	return _read(path)
+func _read(target: String) -> Dictionary:
+	if not FileAccess.file_exists(target):
+		return _loaded(false, "NO_SAVE", "저장 파일이 없습니다.")
+	var parsed: Dictionary = JsonUtil.read(target)
+	if not parsed["ok"] or not parsed["data"] is Dictionary:
+		return _loaded(false, "CORRUPT", "저장 파일이 손상되어 읽을 수 없습니다.")
+	var data: Dictionary = parsed["data"]
+	var version: Variant = data.get("schema_version")
+	if typeof(version) == TYPE_INT and version > Schema.VERSION:
+		return _loaded(false, "FUTURE_SCHEMA",
+				"이 저장 파일은 더 새로운 버전(스키마 %d)에서 만들어져 불러올 수 없습니다. 파일은 그대로 두었습니다." % version)
+	if typeof(version) == TYPE_INT and version < Schema.VERSION:
+		return _loaded(false, "OLD_SCHEMA", "이전 버전(스키마 %d)의 저장 파일이라 불러올 수 없습니다." % version)
+	var state: Dictionary = Schema.normalize(data)
+	if not Schema.is_valid(state):
+		return _loaded(false, "CORRUPT", "저장 파일의 내용이 올바르지 않습니다.")
+	return _loaded(true, "OK", "불러왔습니다.", state)
 
 
-func _read(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return Schema.result(false, "NOT_FOUND", "저장 파일이 없습니다.")
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return Schema.result(false, "READ_FAILED", "저장 파일을 열 수 없습니다.")
-	var size := file.get_length()
-	var bytes := file.get_buffer(size)
-	file.close()
-	if bytes.size() != size:
-		return Schema.result(false, "READ_FAILED", "저장 파일을 끝까지 읽을 수 없습니다.")
-	var data: Variant = _json.parse(bytes.get_string_from_utf8())
-	if data is Dictionary:
-		var version: Variant = data.get("schema_version")
-		if typeof(version) in [TYPE_INT, TYPE_FLOAT] and version > Schema.VERSION:
-			return Schema.result(false, "FUTURE_SCHEMA", "더 최신 버전에서 만든 저장입니다. 해당 버전에서 열어 주세요.")
-		if Schema.validate_state(data):
-			return Schema.result(true, "OK", "저장 파일을 불러왔습니다.", data)
-	return Schema.result(false, "CORRUPT_SAVE", "저장 파일이 손상되었거나 형식이 올바르지 않습니다.")
+func _rename(from: String, to: String) -> Error:
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
 
 
-func _stage(path: String, state: Dictionary) -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return Schema.result(false, "WRITE_FAILED", "임시 저장 파일을 만들 수 없습니다.")
-	var written := file.store_string(JSON.stringify(state, "\t", true, true) + "\n")
-	file.flush()
-	var write_error := file.get_error()
-	file.close()
-	var verified := _read(path)
-	if not written or write_error != OK or not verified["ok"] or verified["state"] != state:
-		DirAccess.remove_absolute(path)
-		return Schema.result(false, "WRITE_FAILED", "임시 저장 파일을 기록하고 검증할 수 없습니다.")
-	return verified
+func _remove(target: String) -> void:
+	if FileAccess.file_exists(target):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 
 
-func _backup(state: Dictionary) -> Dictionary:
-	var path := _path + ".bak"
-	var prior := load_backup()
-	if prior["code"] in ["FUTURE_SCHEMA", "READ_FAILED"]:
-		return prior
-	var backup_stage := path + ".tmp"
-	var staged := _stage(backup_stage, state)
-	if not staged["ok"]:
-		return Schema.result(false, "BACKUP_FAILED", "이전 저장을 백업할 수 없습니다.")
-	if not _replace(backup_stage, path):
-		DirAccess.remove_absolute(backup_stage)
-		return Schema.result(false, "BACKUP_FAILED", "이전 저장을 백업할 수 없습니다.")
-	return staged
+func _result(ok: bool, code: String, message: String) -> Dictionary:
+	return {"ok": ok, "code": code, "message": message}
 
 
-func _replace(staged: String, path: String) -> bool:
-	# Windows Godot's rename removes an existing destination first.
-	# Move it aside explicitly so a failed install can restore the original.
-	var previous := path + ".previous"
-	if FileAccess.file_exists(previous):
-		if FileAccess.file_exists(path):
-			if DirAccess.remove_absolute(previous) != OK:
-				return false
-		elif DirAccess.rename_absolute(previous, path) != OK:
-			return false
-	var had_file := FileAccess.file_exists(path)
-	if had_file and DirAccess.rename_absolute(path, previous) != OK:
-		return false
-	if DirAccess.rename_absolute(staged, path) != OK:
-		if had_file:
-			DirAccess.rename_absolute(previous, path)
-		return false
-	if had_file:
-		DirAccess.remove_absolute(previous)
-	return true
+func _loaded(ok: bool, code: String, message: String, state: Dictionary = {}) -> Dictionary:
+	return {"ok": ok, "code": code, "message": message, "state": state, "backup_available": false}

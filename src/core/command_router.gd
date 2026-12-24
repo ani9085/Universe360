@@ -1,28 +1,41 @@
 extends RefCounted
+## 명령 라우터. 모든 상태 변경은 dispatch(command) 와 고정 tick(advance) 으로만 일어난다.
+## 매 tick: Navigation.step → Colony.step(모든 기지) → Governor.step(자율 운영) → tick 증가.
 
-signal state_changed(snapshot: Dictionary)
+signal state_changed(state: Dictionary)
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Clock := preload("res://src/core/clock.gd")
-const GameState := preload("res://src/core/game_state.gd")
-var _game: GameState
+
+var _game: RefCounted
 var _clock := Clock.new()
 var _navigation: RefCounted
 var _colony: RefCounted
+var _governor: RefCounted
 
 
-func _init(game: GameState, navigation: RefCounted, colony: RefCounted) -> void:
+func _init(game: RefCounted, navigation: RefCounted, colony: RefCounted, governor: RefCounted = null) -> void:
 	_game = game
 	_navigation = navigation
 	_colony = colony
+	_governor = governor
 
 
 func snapshot() -> Dictionary:
 	return _game.snapshot()
 
 
-func new_game(world_seed: int) -> void:
-	_game.reset(world_seed)
+## 복사 없이 읽는 현재 상태. 읽기 전용으로만 쓴다.
+func peek() -> Dictionary:
+	return _game.peek()
+
+
+func tick_fraction() -> float:
+	return 0.0 if _game.peek()["paused"] else _clock.fraction()
+
+
+func new_game(world_seed: int, start: Dictionary = {}) -> void:
+	_game.reset(world_seed, start)
 	_clock.reset()
 	state_changed.emit(snapshot())
 
@@ -37,72 +50,101 @@ func restore(state: Dictionary) -> bool:
 
 func dispatch(command: Dictionary) -> Dictionary:
 	var type: Variant = command.get("type")
-	var next := snapshot()
+	var current := snapshot()
 	var response: Dictionary
-	match type:
-		"SET_SPEED":
-			var speed: Variant = command.get("speed")
-			if typeof(speed) != TYPE_INT or speed not in Schema.SPEEDS:
-				return _failure("INVALID_SPEED", "배속은 1×, 10×, 60× 중에서 선택하세요.")
-			next["speed"] = speed
-			response = Schema.result(true, "OK", "", next)
-		"SET_PAUSED":
-			if typeof(command.get("paused")) != TYPE_BOOL:
-				return _failure("INVALID_PAUSE", "일시정지 상태가 올바르지 않습니다.")
-			next["paused"] = command["paused"]
-			response = Schema.result(true, "OK", "", next)
-		_:
-			if type in Schema.NAVIGATION_COMMANDS:
-				response = _navigation.apply(next, command.duplicate(true))
-			elif type in Schema.COLONY_COMMANDS:
-				if not _at_colony(next, command.get("colony_id")):
-					return _failure("INVALID_MODE", "해당 기지의 표면에서만 사용할 수 있습니다.")
-				response = _colony.apply(next, command.duplicate(true))
-			else:
-				return _failure("UNKNOWN_COMMAND", "지원하지 않는 명령입니다.")
+	if type == "SET_SPEED":
+		var speed: Variant = command.get("speed")
+		if typeof(speed) != TYPE_INT or speed not in Schema.SPEEDS:
+			return _failure("INVALID_SPEED", "배속은 1×, 10×, 60× 중에서 고르세요.")
+		current["speed"] = speed
+		response = Schema.result(true, "OK", "", current)
+	elif type == "SET_PAUSED":
+		if typeof(command.get("paused")) != TYPE_BOOL:
+			return _failure("INVALID_PAUSE", "일시정지 값이 올바르지 않습니다.")
+		current["paused"] = command["paused"]
+		response = Schema.result(true, "OK", "", current)
+	elif type in Schema.NAVIGATION_COMMANDS:
+		response = _navigation.apply(current, command.duplicate(true))
+	elif type in Schema.SURFACE_COLONY_COMMANDS:
+		if not _at_colony(current, command.get("colony_id")):
+			return _failure("INVALID_MODE", "그 기지가 있는 천체의 표면에 착륙해 있을 때만 할 수 있습니다.")
+		response = _colony.apply(current, command.duplicate(true))
+	elif type in Schema.REMOTE_COLONY_COMMANDS:
+		response = _colony.apply(current, command.duplicate(true))
+	else:
+		return _failure("UNKNOWN_COMMAND", "지원하지 않는 명령입니다.")
 	if not response.get("ok", false):
 		return _failure(response["code"], response["message"])
 	var candidate: Dictionary = response["state"]
-	if type == "LAND" and (not Schema.validate_state(candidate) or not _create_colony_if_missing(candidate)):
-		return _failure("INVALID_STATE", "착륙 상태 또는 초기 기지 상태가 올바르지 않습니다.")
+	var message: String = response["message"]
+	if type == "LAND":
+		var founded := _create_colony_if_missing(candidate)
+		if founded < 0:
+			return _failure("INVALID_STATE", "착륙 지점의 기지 정보를 만들지 못했습니다.")
+		if founded > 0:
+			message += " 새 착륙 구역에 기지 터를 확보했습니다."
 	if not _game.replace(candidate):
-		return _failure("INVALID_STATE", "모듈이 올바르지 않은 게임 상태를 반환했습니다.")
+		push_error("router: 모듈이 올바르지 않은 상태를 돌려줬습니다 — %s" % _game.last_error)
+		return _failure("INVALID_STATE", "명령을 처리하다 문제가 생겼습니다. 상태는 바뀌지 않았습니다.")
 	var updated := snapshot()
-	state_changed.emit(updated.duplicate(true))
-	return Schema.result(true, "OK", response["message"], updated)
+	state_changed.emit(updated)
+	return Schema.result(true, "OK", message, updated)
 
 
+## 프레임 delta 를 누적해 필요한 만큼 tick 을 진행한다. 처리한 tick 수를 돌려준다.
 func advance(delta: float) -> int:
-	var state := snapshot()
+	var state: Dictionary = _game.peek()
 	if state["paused"]:
 		return 0
 	_clock.accumulate(delta, state["speed"])
 	var processed := 0
-	while processed < Clock.MAX_TICKS_PER_FRAME and not state["paused"] and _clock.take_tick():
-		var tick: int = state["tick"] + 1
-		var next: Dictionary = _navigation.step(state)
-		next = _colony.step(next)
-		next["tick"] = tick
-		if not _game.replace(next):
-			push_error("A module returned invalid state during a tick.")
+	while processed < Clock.MAX_TICKS_PER_FRAME and _clock.take_tick():
+		if not _tick():
 			break
 		processed += 1
+	if processed > 0:
 		state_changed.emit(snapshot())
-		state = snapshot()
 	return processed
 
 
-func _create_colony_if_missing(state: Dictionary) -> bool:
+## 시계와 일시정지를 무시하고 정확히 count tick 을 진행한다(테스트·검증용).
+func step_ticks(count: int) -> int:
+	var processed := 0
+	for _index: int in range(count):
+		if not _tick():
+			break
+		processed += 1
+	if processed > 0:
+		state_changed.emit(snapshot())
+	return processed
+
+
+func _tick() -> bool:
+	var state: Dictionary = _game.peek()
+	var tick: int = int(state["tick"]) + 1
+	var next: Dictionary = _navigation.step(state)
+	next = _colony.step(next)
+	if _governor != null:
+		next = _governor.step(next)
+	next["tick"] = tick
+	if not _game.replace(next):
+		push_error("router: tick 처리 중 올바르지 않은 상태 — %s" % _game.last_error)
+		return false
+	return true
+
+
+## 착륙한 천체에 기지가 없으면 만든다. 반환: 1 새로 만듦, 0 이미 있음, -1 실패.
+func _create_colony_if_missing(state: Dictionary) -> int:
 	var body_id: String = state["ship"]["body_id"]
 	var colonies: Dictionary = state["colonies"]
-	for base: Dictionary in colonies.values():
-		if base["body_id"] == body_id:
-			return true
-	var colony: Dictionary = _colony.create(body_id, state["world_seed"])
-	if not Schema.valid_colony(colony) or colony["body_id"] != body_id or colonies.has(colony["id"]):
-		return false
+	for existing: Dictionary in colonies.values():
+		if existing["body_id"] == body_id:
+			return 0
+	var colony: Dictionary = _colony.create(body_id, int(state["world_seed"]))
+	if not Schema.validate_colony(colony).is_empty() or colony["body_id"] != body_id or colonies.has(colony["id"]):
+		return -1
 	colonies[colony["id"]] = colony
-	return true
+	return 1
 
 
 func _at_colony(state: Dictionary, colony_id: Variant) -> bool:

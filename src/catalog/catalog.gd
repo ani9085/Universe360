@@ -1,134 +1,157 @@
 extends RefCounted
+## 천체 카탈로그(data/catalog/bodies.json). 실제 관측·모델 수치와 그 출처를 제공한다.
+## 계약: get_body(id) -> Dictionary, list_bodies(parent_id) -> Array
 
+const JsonUtil := preload("res://src/core/json_util.gd")
 const DEFAULT_PATH := "res://data/catalog/bodies.json"
-const KINDS := ["star", "planet", "moon"]
-const MEASUREMENTS := ["radius_km", "orbit_radius_km", "distance_ly", "mass_kg"]
-const DETAILS := ["mass_kg", "phase_deg", "period_days"]
-const PROVENANCE_KEYS := ["source_url", "retrieved_at", "data_status", "epoch", "license_note"]
+const STATUSES: Array = ["observed", "modelled", "generated"]
+const KINDS: Array = ["star", "planet", "moon"]
+const NUMERIC_FIELDS: Array = ["radius_km", "orbit_radius_km", "distance_ly", "mass_kg"]
+const STATUS_KO := {"observed": "관측값", "modelled": "모델·파생값", "generated": "게임 설정"}
 
-var error := ""
-var _bodies := {}
-var _details := {}
-
-
-func _init(path: String = DEFAULT_PATH) -> void:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		error = "천체 카탈로그 파일을 열 수 없습니다."
-		return
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
-		error = "천체 카탈로그 JSON 형식이 올바르지 않습니다."
-		return
-	error = _import(json.data)
-	if not error.is_empty():
-		_bodies.clear()
-		_details.clear()
+var errors: Array = []
+var _bodies: Dictionary = {}
+var _order: Array = []
+var _sources: Dictionary = {}
+var _constants: Dictionary = {}
 
 
+static func load_default() -> RefCounted:
+	return load_from(DEFAULT_PATH)
+
+
+static func load_from(path: String) -> RefCounted:
+	var catalog: RefCounted = new()
+	var loaded: Dictionary = JsonUtil.read(path)
+	if not loaded["ok"] or not loaded["data"] is Dictionary:
+		catalog.errors.append(loaded["error"] if not loaded["ok"] else "카탈로그 형식이 올바르지 않습니다.")
+		push_error("catalog: %s" % catalog.errors[0])
+		return catalog
+	catalog.load_data(loaded["data"])
+	return catalog
+
+
+func load_data(data: Dictionary) -> void:
+	_bodies.clear()
+	_order.clear()
+	_sources = data.get("sources", {})
+	_constants = data.get("constants", {})
+	for body: Variant in data.get("bodies", []):
+		if body is Dictionary and body.get("id") is String and not _bodies.has(body["id"]):
+			_bodies[body["id"]] = body
+			_order.append(body["id"])
+		else:
+			errors.append("ID 가 없거나 중복된 천체가 있습니다.")
+	errors.append_array(validate())
+
+
+func has_body(id: Variant) -> bool:
+	return id is String and _bodies.has(id)
+
+
+## 천체 정보의 사본. 없는 ID 는 빈 사전.
 func get_body(id: String) -> Dictionary:
-	return _bodies.get(id, {}).duplicate(true)
+	if not _bodies.has(id):
+		return {}
+	return _bodies[id].duplicate(true)
 
 
-func list_bodies(parent_id: String) -> Array:
-	var result: Array[Dictionary] = []
-	for body: Dictionary in _bodies.values():
-		if body["parent_id"] == parent_id or (parent_id.is_empty() and body["parent_id"] == null):
-			result.append(body.duplicate(true))
+## parent_id 바로 아래 천체들. 최상위(태양·인근 항성)는 빈 문자열로 조회한다.
+func list_bodies(parent_id: String = "") -> Array:
+	var result: Array = []
+	for id: String in _order:
+		var parent: Variant = _bodies[id].get("parent_id")
+		if (parent == null and parent_id.is_empty()) or (parent is String and parent == parent_id):
+			result.append(_bodies[id].duplicate(true))
 	return result
 
 
-func get_details(id: String) -> Dictionary:
-	return _details.get(id, {}).duplicate(true)
+func ids() -> Array:
+	return _order.duplicate()
 
 
-func _import(data: Dictionary) -> String:
-	var sources: Variant = data.get("sources")
-	var rows: Variant = data.get("bodies")
-	if not sources is Dictionary or not rows is Array or rows.is_empty():
-		return "천체 카탈로그에 천체 또는 출처가 없습니다."
-	for source: Variant in sources.values():
-		if not _valid_source(source):
-			return "천체 카탈로그의 출처 정보가 올바르지 않습니다."
-	for row: Variant in rows:
-		if not row is Dictionary:
-			return "천체 레코드 형식이 올바르지 않습니다."
-		var row_error := _import_body(row, sources)
-		if not row_error.is_empty():
-			return row_error
-	for id: String in _bodies:
-		if not _valid_parent_chain(id):
-			return "존재하지 않거나 순환하는 부모 천체: %s" % id
-	return ""
+func display_name(id: String) -> String:
+	if not _bodies.has(id):
+		return id
+	return str(_bodies[id].get("name", id))
 
 
-func _import_body(row: Dictionary, sources: Dictionary) -> String:
-	var id: Variant = row.get("id")
-	var name: Variant = row.get("name")
-	var parent: Variant = row.get("parent_id")
-	var kind: Variant = row.get("kind")
-	var landable: Variant = row.get("landable")
-	if not id is String or id.is_empty() or _bodies.has(id) or not name is String or name.is_empty():
-		return "천체 ID 또는 이름이 올바르지 않습니다."
-	if not row.has("parent_id") or (parent != null and (not parent is String or parent.is_empty())):
-		return "부모 천체 ID가 올바르지 않습니다: %s" % id
-	if kind not in KINDS or typeof(landable) != TYPE_BOOL:
-		return "천체 종류 또는 착륙 규칙이 올바르지 않습니다: %s" % id
-	var references: Variant = row.get("provenance")
-	if not references is Dictionary or not references.has("landable"):
-		return "천체 출처가 누락되었습니다: %s" % id
-	var provenance := {}
-	for key: String in references:
-		var source_id: Variant = references[key]
-		if not source_id is String or not sources.has(source_id):
-			return "알 수 없는 출처입니다: %s / %s" % [id, key]
-		provenance[key] = sources[source_id]
-
-	for field: String in MEASUREMENTS:
-		var value: Variant = row.get(field)
-		if value != null and (not _finite_number(value) or value <= 0.0 or not provenance.has(field)):
-			return "천체 측정값 또는 출처가 올바르지 않습니다: %s / %s" % [id, field]
-
-	var phase: Variant = row.get("phase_deg")
-	var period: Variant = row.get("period_days")
-	if parent != null and (row.get("orbit_radius_km") == null or not _finite_number(phase) \
-			or not _finite_number(period) or period <= 0.0 or not provenance.has("position")):
-		return "공전 모델이 누락되었거나 올바르지 않습니다: %s" % id
-	_bodies[id] = {
-		"id": id, "parent_id": parent, "name": name, "kind": kind,
-		"radius_km": row.get("radius_km"), "orbit_radius_km": row.get("orbit_radius_km"),
-		"distance_ly": row.get("distance_ly"), "landable": landable, "provenance": provenance,
-	}
-	var details := {}
-	for key: String in DETAILS:
-		details[key] = row.get(key)
-	_details[id] = details
-	return ""
+func short_name(id: String) -> String:
+	if not _bodies.has(id):
+		return id
+	return str(_bodies[id].get("name_ko", _bodies[id].get("name", id)))
 
 
-func _valid_parent_chain(id: String) -> bool:
-	var visited := {}
-	var current: Variant = id
-	while current != null:
-		if visited.has(current) or not _bodies.has(current):
-			return false
-		visited[current] = true
-		current = _bodies[current]["parent_id"]
-	return true
+func constants() -> Dictionary:
+	return _constants.duplicate(true)
 
 
-func _valid_source(source: Variant) -> bool:
-	if not source is Dictionary or not source.has_all(PROVENANCE_KEYS):
-		return false
-	if source["data_status"] not in ["observed", "modelled", "generated"]:
-		return false
-	if not source["license_note"] is String or source["license_note"].is_empty():
-		return false
-	if source["source_url"] == null:
-		return source["data_status"] != "observed" and source["retrieved_at"] == null
-	return source["source_url"] is String and source["source_url"].begins_with("https://") \
-			and source["retrieved_at"] is String and not source["retrieved_at"].is_empty()
+func source(key: String) -> Dictionary:
+	return _sources.get(key, {}).duplicate(true)
 
 
-func _finite_number(value: Variant) -> bool:
-	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(value))
+## 천체의 특정 필드가 어디서 왔는지. 기록이 없으면 빈 사전.
+func provenance(id: String, field: String) -> Dictionary:
+	if not _bodies.has(id):
+		return {}
+	var key: Variant = _bodies[id].get("provenance", {}).get(field)
+	if not key is String or not _sources.has(key):
+		return {}
+	var record: Dictionary = _sources[key].duplicate(true)
+	record["key"] = key
+	return record
+
+
+static func status_label(status: String) -> String:
+	return STATUS_KO.get(status, status)
+
+
+## 데이터 무결성 검사. 문제 설명 목록을 돌려준다(비어 있으면 정상).
+func validate() -> Array:
+	var problems: Array = []
+	for key: Variant in _sources:
+		var record: Variant = _sources[key]
+		if not record is Dictionary:
+			problems.append("출처 %s 형식 오류" % key)
+			continue
+		if record.get("data_status") not in STATUSES:
+			problems.append("출처 %s: data_status 가 올바르지 않습니다." % key)
+		for field: String in ["source_url", "retrieved_at", "epoch", "license_note"]:
+			if not record.has(field):
+				problems.append("출처 %s: %s 필드가 없습니다." % [key, field])
+		if not record.get("license_note") is String or str(record.get("license_note")).is_empty():
+			problems.append("출처 %s: license_note 가 비어 있습니다." % key)
+		if record.get("data_status") != "generated" and not record.get("source_url") is String:
+			problems.append("출처 %s: 관측·모델 자료에 source_url 이 없습니다." % key)
+	for id: String in _order:
+		var body: Dictionary = _bodies[id]
+		var parent: Variant = body.get("parent_id")
+		if parent != null and not _bodies.has(parent):
+			problems.append("%s: 부모 %s 가 없습니다." % [id, parent])
+		if not body.get("name") is String or str(body.get("name")).is_empty():
+			problems.append("%s: name 이 없습니다." % id)
+		if body.get("kind") not in KINDS:
+			problems.append("%s: kind 가 올바르지 않습니다." % id)
+		if typeof(body.get("landable")) != TYPE_BOOL:
+			problems.append("%s: landable 이 불리언이 아닙니다." % id)
+		var provenance_map: Variant = body.get("provenance")
+		if not provenance_map is Dictionary:
+			problems.append("%s: provenance 가 없습니다." % id)
+			continue
+		for field: Variant in provenance_map:
+			if not _sources.has(provenance_map[field]):
+				problems.append("%s: %s 의 출처 %s 가 없습니다." % [id, field, provenance_map[field]])
+		if not provenance_map.has("landable"):
+			problems.append("%s: landable 의 출처가 없습니다." % id)
+		for field: String in NUMERIC_FIELDS:
+			if not body.has(field) and field != "mass_kg":
+				problems.append("%s: %s 필드가 없습니다." % [id, field])
+				continue
+			var number: Variant = body.get(field)
+			if number == null:
+				continue
+			if typeof(number) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(number)) or float(number) <= 0.0:
+				problems.append("%s: %s 가 양수가 아닙니다." % [id, field])
+			elif not provenance_map.has(field):
+				problems.append("%s: %s 의 출처가 없습니다." % [id, field])
+	return problems
