@@ -11,6 +11,7 @@ var rig: Dictionary = {}
 var walk_speed := 0.0        ## 0 = 서 있음, 1 = 보통 걸음
 var gravity_scale := 1.0     ## 뛸 때의 중력(지구 = 1)
 var lively := true           ## 끄면 가만히 있는다(움직임 줄이기, 사진 찍기)
+var flying := 0.0            ## 0 = 땅, 1 = 날기. 팔을 뒤로 모으고 다리를 뻗는다. 날개 있는 이웃은 크게 퍼덕인다
 
 var _body := Node3D.new()
 var _head := Node3D.new()
@@ -35,6 +36,7 @@ var _mood := "smile"
 var _look := Vector2.ZERO
 var _look_target := Vector2.ZERO
 var _seed := 0.0
+var _lamp: MeshInstance3D
 
 
 ## look 의 키: tint(Color), size(float), accessory(조각 이름), helmet(bool), seed(float)
@@ -86,6 +88,8 @@ func setup(name_: String, look: Dictionary = {}) -> Node3D:
 		var on_head: bool = extra in rig.get("on_head", [])
 		node.position = _pivot(pivots, extra) - (hip + _head.position if on_head else hip)
 		(_head if on_head else _body).add_child(node)
+		if rig.get("blink", "") == extra:
+			_lamp = node
 	if parts.has("tail"):
 		_tail = Node3D.new()
 		_tail.position = _pivot(pivots, "tail") - hip
@@ -179,6 +183,12 @@ func _add_gear(hip: Vector3) -> void:
 		_head.add_child(glass)
 		_body.add_child(collar)
 		_bubble = [glass, collar]
+
+
+## 몸에 무언가를 매단다(날개 따위). at 은 발밑을 원점으로 한 인형 좌표.
+func wear(node: Node3D, at: Vector3) -> void:
+	node.position = at - _pivot(rig.get("pivots", {}), "body")
+	_body.add_child(node)
 
 
 func _add_accessory(part_name: String, hip: Vector3, size: float) -> void:
@@ -283,6 +293,12 @@ func _process(delta: float) -> void:
 		else:
 			lift = 4.0 * _hop_height * t * (1.0 - t)
 			squash = -0.10 * sin(t * PI) + 0.16 * (smoothstep(0.86, 1.0, t))
+	var bouncy: bool = rig.get("walk", "") == "bob"
+	if bouncy:
+		# 통통 튀거나 꿈틀거리며 걷는 이웃
+		bob = absf(sin(_phase)) * 0.13 * minf(walking, 1.0)
+		squash += cos(_phase * 2.0) * 0.055 * minf(walking, 1.0)
+		stride *= 0.45
 	var hip := _pivot(rig.get("pivots", {}), "body")
 	_body.position = hip + Vector3(0, bob + lift, 0)
 	_body.scale = Vector3(1.0 + squash * 0.6 - breathe * 0.5, 1.0 - squash + breathe, 1.0 + squash * 0.6 - breathe * 0.5)
@@ -299,6 +315,8 @@ func _process(delta: float) -> void:
 			leg.get_child(0).rotation.x = 0.0
 		else:
 			leg.rotation.x = stride * sign_ if _hop < 0.0 else 0.35 * sign_
+			if flying > 0.0:
+				leg.rotation.x = lerpf(leg.rotation.x, 0.22 + sin(_time * 3.0 + index * PI) * 0.16, flying)
 
 	# 팔: 걸을 때 엇갈려 흔들고, 인사하면 한 팔을 든다
 	_wave = maxf(_wave - delta, 0.0)
@@ -313,7 +331,16 @@ func _process(delta: float) -> void:
 			goal = Vector3(-0.25, 0, 2.2 + sin(_time * 11.0) * 0.32)
 		elif _held != null and index == 0:
 			goal = Vector3(-0.9, 0, 0.3)
-		arm.rotation = arm.rotation.lerp(goal, 1.0 - exp(-delta * 14.0))
+		elif flying > 0.0:
+			goal = Vector3(0.35, 0, sign_ * 0.75) * flying
+		if rig.get("wings", false):
+			goal = _wing_goal(sign_, walking)
+		arm.rotation = arm.rotation.lerp(goal, 1.0 - exp(-delta * (30.0 if rig.get("wings", false) else 14.0)))
+
+	if _lamp != null:
+		# 펄서처럼 고르게 깜빡이는 등불. 눈이 편하도록 천천히, 부드럽게.
+		var beat := pow(maxf(sin(_time * 2.6), 0.0), 6.0) * calm
+		_lamp.set_instance_shader_parameter("warm_glow", 0.15 + 0.85 * beat)
 
 	# 고개와 꼬리
 	_look = _look.lerp(_look_target, 1.0 - exp(-delta * 7.0))
@@ -342,3 +369,17 @@ func _process(delta: float) -> void:
 	for eye: Node3D in _eyes:
 		var size: float = eye.get_meta("size")
 		eye.scale = Vector3(size, size * open, size)
+
+
+## 날개 달린 이웃(백조, 날개콩)의 팔은 걸을 때 흔들지 않고 퍼덕인다.
+func _wing_goal(sign_: float, walking: float) -> Vector3:
+	if not lively:
+		return Vector3.ZERO
+	if _cheer > 0.0 or (_wave > 0.0 and sign_ > 0.0):
+		return Vector3(0, 0, sign_ * (0.55 + sin(_time * 17.0) * 0.5))
+	if flying > 0.0:
+		return Vector3(0, 0, sign_ * (0.12 + sin(_time * 12.0) * 0.62) * flying)
+	var flutter := sin(_time * 11.0) * 0.28 * minf(walking, 1.0)
+	# 서 있을 때는 이따금 한 번씩 파르르
+	var rest := pow(maxf(sin(_time * 0.9 + _seed), 0.0), 12.0) * sin(_time * 24.0) * 0.22
+	return Vector3(0, 0, sign_ * (flutter + rest + 0.05))

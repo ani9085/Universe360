@@ -190,5 +190,5 @@ func touch(_at: Vector2, kind: String) -> void:
 
 
 func auto_play(_delta: float) -> void:
-	if _hit == 0 and _state == "fall" and _fall - _clock < 0.03:
+	if _hit == 0 and (_state == "rest" or (_state == "fall" and _fall - _clock < 0.03)):
 		press("act")

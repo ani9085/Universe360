@@ -187,17 +187,20 @@ func _game(value: String, parts: PackedStringArray) -> void:
 		var word := parts[index]
 		match word.get_slice("=", 0):
 			"tier": tier = int(word.get_slice("=", 1))
+			"on": place = word.get_slice("=", 1)
 			"t": seconds = float(word.get_slice("=", 1))
 			_: acts.append(word)
-	if not _main._in_game or _main.session.state()["ship"]["body_id"] != place:
+	if value != "slingshot" and (not _main._in_game or _main.session.state()["ship"]["body_id"] != place):
 		_stage(place, true)
 		await wait(0.5)
 	if _main.sheet() != null:
 		_main.close_sheet()
-	_main.view.play_game(1)
+	if value == "slingshot":
+		_open_slingshot(place, tier)
+	else:
+		_main.view.play_game(1, tier)
 	await wait(0.6)
 	var game: Control = _main.sheet()
-	game.tier = tier
 	if not "intro" in acts:
 		game.start_play()
 	for act: String in acts:
@@ -206,6 +209,16 @@ func _game(value: String, parts: PackedStringArray) -> void:
 		elif act.begins_with("result"):
 			game.finish_play(int(act.get_slice("=", 1)))
 	await wait(seconds)
+
+
+func _open_slingshot(place: String, tier: int) -> void:
+	const Games := preload("res://scenes/games/registry.gd")
+	if not _main._in_game or _main.session.state()["ship"]["body_id"] != place:
+		_stage(place, false)
+	var game := Games.create("slingshot")
+	game.setup_game(_main, {"place": place, "hero": _main.session.hero_id(), "tier": tier})
+	game.finished.connect(func(_stars: int) -> void: _main.close_sheet())
+	_main.open_sheet(game)
 
 
 func _map(value: String, _parts: PackedStringArray) -> void:

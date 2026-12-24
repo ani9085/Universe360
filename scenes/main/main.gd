@@ -65,7 +65,7 @@ func _ready() -> void:
 	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다.
 	var save_path := SAVE_PATH
 	for argument: String in OS.get_cmdline_user_args():
-		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots"):
+		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots") or argument.begins_with("--games"):
 			save_path = DEV_SAVE_PATH
 	session = Session.new(save_path)
 	session.state_changed.connect(_on_state_changed)
@@ -411,6 +411,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/smoke_driver.gd"
 		elif argument.begins_with("--shots"):
 			script = "res://src/dev/shots.gd"
+		elif argument.begins_with("--games"):
+			script = "res://src/dev/games_check.gd"
 		if script.is_empty() or not ResourceLoader.exists(script):
 			continue
 		var driver: Node = load(script).new()

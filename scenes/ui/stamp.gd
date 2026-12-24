@@ -111,7 +111,8 @@ func _draw_art() -> void:
 
 
 ## 도형 목록을 node 의 draw 안에서 그린다. 미니게임 결과표 등에서도 쓴다.
-static func paint(node: Control, art: Array, ink: Callable, unit: float) -> void:
+static func paint(node: Control, art: Array, ink: Callable, unit: float, at: Vector2 = Vector2.ZERO) -> void:
+	node.draw_set_transform(at, 0.0, Vector2.ONE)
 	for shape: Array in art:
 		var n: Array = shape
 		match shape[0]:
@@ -152,9 +153,9 @@ static func paint(node: Control, art: Array, ink: Callable, unit: float) -> void
 					line.append(Vector2(lerpf(float(n[1]), float(n[2]), t), float(n[3]) + sin(t * TAU * float(n[5])) * float(n[4])) * unit)
 				node.draw_polyline(line, ink.call(int(n[7])), float(n[6]) * unit, true)
 			"oval":
-				node.draw_set_transform(Vector2(n[1], n[2]) * unit, deg_to_rad(float(n[5])), Vector2(float(n[3]), float(n[4])) * unit)
+				node.draw_set_transform(at + Vector2(n[1], n[2]) * unit, deg_to_rad(float(n[5])), Vector2(float(n[3]), float(n[4])) * unit)
 				node.draw_circle(Vector2.ZERO, 1.0, ink.call(int(n[6])), true, -1.0, false)
-				node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				node.draw_set_transform(at, 0.0, Vector2.ONE)
 			"star":
 				node.draw_colored_polygon(star_points(Vector2(n[1], n[2]) * unit, float(n[3]) * unit), ink.call(int(n[4])))
 			"spiral":
@@ -168,6 +169,7 @@ static func paint(node: Control, art: Array, ink: Callable, unit: float) -> void
 				for index: int in range(int(n[5])):
 					var way := Vector2.from_angle(TAU * index / float(n[5]))
 					node.draw_line((Vector2(n[1], n[2]) + way * float(n[3])) * unit, (Vector2(n[1], n[2]) + way * float(n[4])) * unit, ink.call(int(n[7])), float(n[6]) * unit, true)
+	node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 static func star_points(center: Vector2, radius: float, inner: float = 0.46) -> PackedVector2Array:

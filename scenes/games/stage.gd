@@ -24,6 +24,9 @@ var _goal_from := Vector3.ZERO
 var _goal_to := Vector3.ZERO
 var _speed := 0.0
 var _shake := 0.0
+var _flying := false           ## 카메라를 놀이가 직접 옮길 때(날기)
+var _up := Vector3.UP
+var _focus := Vector3.ZERO
 var _lamp := OmniLight3D.new()
 
 
@@ -79,7 +82,8 @@ func _figure(made: Array) -> Node3D:
 	add_child(node)
 	var look: Dictionary = made[1].duplicate()
 	node.setup(made[0], look)
-	node.gravity_scale = clampf(float(_info.get("gravity", 1.0)), 0.06, 1.3)
+	# 무대에서는 폴짝 뛰어도 화면 안에 남게 중력을 조금 올려 잡는다(물건이 떨어지는 빠르기는 놀이마다 실제 값을 쓴다).
+	node.gravity_scale = clampf(float(_info.get("gravity", 1.0)), 0.42, 1.3)
 	return node
 
 
@@ -140,7 +144,24 @@ func shake(amount: float) -> void:
 		_shake = maxf(_shake, amount)
 
 
+## 카메라를 전역 좌표로 직접 놓는다. 행성을 한 바퀴 도는 놀이가 쓴다.
+func fly(where: Transform3D, up: Vector3, focus: Vector3) -> void:
+	_flying = true
+	camera.global_transform = where
+	_up = up
+	_focus = focus
+	_lamp.global_position = focus + up * 13.0 + where.basis.z * 9.0
+
+
+func land() -> void:
+	_flying = false
+	_lamp.position = Vector3(-7, 15, 17)
+
+
 func update(delta: float) -> void:
+	if _flying:
+		world.follow(camera.global_transform, _up, _focus, delta)
+		return
 	if _speed > 0.0:
 		var pull := 1.0 - exp(-delta * _speed)
 		_from = _from.lerp(_goal_from, pull)

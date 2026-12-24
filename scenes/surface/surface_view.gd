@@ -446,7 +446,8 @@ func _give_hint() -> String:
 	return "저쪽 %d미터쯤에서 뭔가 반짝이는 걸 봤어. 화면에 표시해 둘게." % int(round(closest / 10.0) * 10.0)
 
 
-func play_game(index: int) -> void:
+## forced_tier 는 검증 도구가 어려움을 정해 열어 볼 때만 쓴다.
+func play_game(index: int, forced_tier: int = -1) -> void:
 	var id: String = _session.worlds.game(_place)
 	if not Games.has(id):
 		return
@@ -455,7 +456,7 @@ func play_game(index: int) -> void:
 	var level: int = _session.balance.bond_level(int(Schema.bond_of(state, _place)["points"]))
 	_enter_stage(index, person)
 	var game := Games.create(id)
-	game.setup_game(_main, {"place": _place, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": clampi(int(level * 0.75), 0, 2)})
+	game.setup_game(_main, {"place": _place, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": forced_tier if forced_tier >= 0 else clampi(int(level * 0.75), 0, 2)})
 	game.finished.connect(func(stars: int) -> void: _finish_game(stars, index))
 	_main.open_sheet(game)
 	_main.music.hush(game.quiet_music)

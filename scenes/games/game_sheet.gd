@@ -62,7 +62,7 @@ var _main: Node
 var _info: Dictionary = {}
 var _style := "board"
 var _canvas: Control
-var _front: Control            ## 종이 이름표들이 놓이는 층
+var _papers: Control            ## 종이 이름표들이 놓이는 층
 var _intro: Control
 var _result: Control
 var _pips: Control
@@ -78,7 +78,7 @@ var _staged := false
 var _tag: PanelContainer
 var _tag_goal: Label
 var _guide: PanelContainer
-var _stars := 0
+var _earned := 0
 
 
 # ───────────────────────── 이어받는 쪽이 채울 것 ─────────────────────────
@@ -150,10 +150,11 @@ func _ready() -> void:
 		board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		board.custom_minimum_size = board_size
 		board.size = board_size
+		board.clip_contents = true
 		board.draw.connect(func() -> void: paint(board))
 		add_child(board)
-	_front = Ui.full(Control.new())
-	add_child(_front)
+	_papers = Ui.full(Control.new())
+	add_child(_papers)
 	_build_tags()
 	resized.connect(_layout)
 	prepare()
@@ -179,7 +180,7 @@ func _build_tags() -> void:
 	_tag_goal = Ui.text(str(_info.get("goal", "")), Ui.SMALL, Ui.INK_SOFT)
 	words.add_child(_tag_goal)
 	tag.add_child(words)
-	_front.add_child(tag)
+	_papers.add_child(tag)
 	# 오른쪽 위: 닫기
 	var corner := Ui.paper(6, 6)
 	corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -188,13 +189,13 @@ func _build_tags() -> void:
 	corner.offset_right = -28
 	corner.offset_top = 28
 	corner.add_child(Ui.icon_button("close", "놀이 그만하기 (Esc)", close))
-	_front.add_child(corner)
+	_papers.add_child(corner)
 	# 위 가운데: 진행 칸
 	_pips = Control.new()
 	_pips.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pips.draw.connect(_draw_pips)
-	_front.add_child(_pips)
+	_papers.add_child(_pips)
 	# 아래 가운데: 글쇠 안내
 	_guide = Ui.paper(20, 10)
 	_guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -205,14 +206,14 @@ func _build_tags() -> void:
 	_guide.offset_bottom = -26
 	_guide.add_child(_key_line(_info.get("keys", [])))
 	_guide.visible = false
-	_front.add_child(_guide)
+	_papers.add_child(_guide)
 	# 이웃의 말풍선
 	_balloon = Ui.paper(20, 12)
 	_balloon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_balloon_label = Ui.text("", Ui.BODY, Ui.INK)
 	_balloon.add_child(_balloon_label)
 	_balloon.visible = false
-	_front.add_child(_balloon)
+	_papers.add_child(_balloon)
 
 
 func _id() -> String:
@@ -286,7 +287,7 @@ func _panel(width: float) -> Control:
 	var body := Ui.column(18)
 	margin.add_child(body)
 	holder.set_meta("body", body)
-	_front.add_child(holder)
+	_papers.add_child(holder)
 	Ui.enter(holder)
 	return holder
 
@@ -455,7 +456,7 @@ func pop(words: String, at: Vector2, color: Color = Ui.STAR, high: int = 54) -> 
 	var label := Ui.title(words, high, color)
 	label.add_theme_color_override("font_outline_color", Ui.INK if color.get_luminance() > 0.4 else Ui.PAPER)
 	label.add_theme_constant_override("outline_size", 14)
-	_front.add_child(label)
+	_papers.add_child(label)
 	label.reset_size()
 	var spot := at - label.size * 0.5
 	label.position = spot
@@ -509,7 +510,7 @@ func choices(list: Array, wide: float = 210.0) -> void:
 		made.add_child(line)
 		_choices.add_child(made)
 	_guide.visible = false
-	_front.add_child(_choices)
+	_papers.add_child(_choices)
 
 
 func clear_choices() -> void:
@@ -568,16 +569,16 @@ func finish_play(stars: int) -> void:
 		return
 	phase = "result"
 	_tag.visible = false
-	_stars = clampi(stars, 0, 3)
+	_earned = clampi(stars, 0, 3)
 	_guide.visible = false
 	_balloon.visible = false
 	_balloon_left = 0.0
 	clear_choices()
-	if stage != null and _stars >= 2:
+	if stage != null and _earned >= 2:
 		stage.hero.cheer(1.6)
 		stage.guest.cheer(1.8)
 		stage.cheer_crowd()
-	Sfx.play("mission" if _stars >= 2 else "good")
+	Sfx.play("mission" if _earned >= 2 else "good")
 	await get_tree().create_timer(0.1 if auto else 0.8).timeout
 	if is_inside_tree():
 		_show_result()
@@ -592,20 +593,20 @@ func _show_result() -> void:
 	stamps.draw.connect(func() -> void: _draw_stars(stamps, shown[0]))
 	body.add_child(stamps)
 	var lines: Dictionary = _info.get("lines", {})
-	body.add_child(Ui.para(str(lines.get(_stars, "")), 600.0, 26))
+	body.add_child(Ui.para(str(lines.get(_earned, "")), 600.0, 26))
 	var why := Ui.column(6)
 	why.add_child(Ui.text(str(_info.get("why_title", "이 놀이에 담긴 우주")), Ui.SMALL, Ui.AIRBLUE, true))
 	why.add_child(Ui.para(str(_info.get("why", "")), 600.0))
 	body.add_child(why)
 	var line := Ui.row(16)
-	var again := Ui.action("다시 하기", restart, 24) if _stars < 2 else Ui.button("다시 하기", restart, 24)
-	var home := Ui.button(_home_words(), leave, 24) if _stars < 2 else Ui.action(_home_words(), leave, 24)
-	line.add_child(again if _stars < 2 else home)
-	line.add_child(home if _stars < 2 else again)
+	var again := Ui.action("다시 하기", restart, 24) if _earned < 2 else Ui.button("다시 하기", restart, 24)
+	var home := Ui.button(_home_words(), leave, 24) if _earned < 2 else Ui.action(_home_words(), leave, 24)
+	line.add_child(again if _earned < 2 else home)
+	line.add_child(home if _earned < 2 else again)
 	body.add_child(line)
 	Ui.focus(line.get_child(0))
 	# 별 도장을 하나씩 쾅
-	for number: int in range(_stars):
+	for number: int in range(_earned):
 		await get_tree().create_timer(0.05 if auto else (0.45 if number == 0 else 0.34)).timeout
 		if not is_inside_tree():
 			return
@@ -634,11 +635,11 @@ func _draw_stars(c: Control, count: int) -> void:
 
 
 func leave() -> void:
-	finished.emit(_stars)
+	finished.emit(_earned)
 
 
 func close() -> void:
-	finished.emit(_stars if phase == "result" else -1)
+	finished.emit(_earned if phase == "result" else -1)
 
 
 func restart() -> void:
@@ -691,6 +692,49 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		held.erase(name_)
 		release(name_)
+
+
+# ───────────────────────── 판 놀이 도우미 ─────────────────────────
+
+## 판으로 하는 놀이: 주인공은 왼쪽, 이웃은 오른쪽에 서서 함께 본다.
+func sit_beside_board() -> void:
+	if stage == null:
+		return
+	stage.put(stage.hero, -15.7, -1.0, -5.0, 9.0)
+	stage.put(stage.guest, 15.7, -1.0, 5.0, 9.0)
+	stage.view(Vector3(0, 8.5, 31), Vector3(0, 5.2, 0))
+
+
+## 판 위에 놓는 글. 줄이 바뀌며, 바꿀 때는 write() 를 쓴다.
+func board_text(area: Rect2, words: String = "", high: int = Ui.BODY, color: Color = Ui.INK) -> Label:
+	var label := Ui.para(words, area.size.x, high, color)
+	label.position = area.position
+	label.size = area.size
+	board.add_child(label)
+	return label
+
+
+static func write(label: Label, words: String) -> void:
+	label.text = Ui.keep(words)
+
+
+## 두 잉크로 찍은 색. 0 종이, 1 진한 잉크, 2 밝은 잉크, 3 두 잉크가 겹친 색
+func ink(number: int) -> Color:
+	match number:
+		0: return Ui.STAMP_PAPER
+		1: return ink_a
+		2: return ink_b
+	return Color(ink_a.r * ink_b.r, ink_a.g * ink_b.g, ink_a.b * ink_b.b).lerp(ink_a, 0.18)
+
+
+## 글쇠 모양을 그림으로.
+func key_at(c: CanvasItem, name_: String, at: Vector2, on: bool = false) -> void:
+	var font := Ui.font("bold")
+	var wide := maxf(font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 20.0, 34.0)
+	var style := Ui.outline(Ui.INK, 0, 0, 2, Ui.STAR if on else Ui.STAMP_PAPER)
+	style.border_width_bottom = 4
+	c.draw_style_box(style, Rect2(at - Vector2(wide * 0.5, 17), Vector2(wide, 34)))
+	words_at(c, name_, at + Vector2(0, -1), Ui.SMALL)
 
 
 # ───────────────────────── 그리는 도우미 ─────────────────────────
