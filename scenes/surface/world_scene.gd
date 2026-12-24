@@ -37,6 +37,7 @@ var sun_way := Vector3.UP
 var homes: Array = []          ## [{flat, door(단위 벡터), node}] 이웃 순서대로
 var landmark := Vector2.INF    ## 상징물의 평면 좌표
 var landmark_radius := 0.0
+var symbol: Node3D             ## 상징물 모형
 var clear_spots: Array = []    ## [{flat, radius}] 걸어 들어갈 수 없는 곳
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
@@ -472,7 +473,7 @@ func _build_village() -> void:
 	pad.setup(_catalog.short_name(id))
 	place(pad, Vector2.ZERO)
 	if landmark != Vector2.INF:
-		var symbol := Clay.prop(str(look["landmark"]))
+		symbol = Clay.prop(str(look["landmark"]))
 		place(symbol, landmark, 0.0, -landmark, 0.0, LANDMARK_SCALE)
 		add_child(symbol)
 		landmark_radius = 9.5

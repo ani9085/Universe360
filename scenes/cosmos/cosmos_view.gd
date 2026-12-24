@@ -90,8 +90,9 @@ func setup(session: RefCounted, ui: Control, main: Node) -> void:
 	if _mode == Schema.FLIGHT:
 		_begin_flight(state)
 		return
-	_restore_pose(state)
 	_arrive(state)
+	if _mode == Schema.ORBIT:
+		_restore_pose(state)
 
 
 func _exit_tree() -> void:
@@ -218,11 +219,14 @@ func prepare_save() -> void:
 	_session.dispatch({"type": "SET_POSE", "position": [ship.position.x, ship.position.y, ship.position.z], "rotation": [_lat, _lon, 0.0]})
 
 
+## 끄기 전에 배가 떠 있던 자리로 돌아가, 배가 있는 쪽에서 바라본다.
 func _restore_pose(state: Dictionary) -> void:
 	var turned: Array = state["ship"]["local_pose"].get("rotation", [0.0, 0.0, 0.0])
 	if absf(float(turned[0])) + absf(float(turned[1])) > 0.001:
 		_lat = clampf(float(turned[0]), -1.1, 1.1)
 		_lon = float(turned[1])
+		_yaw_to = _lon + 0.42 if system.kind == "blackhole" else _lon - 0.3
+		_settle()
 
 
 ## 눈앞의 것을 바로 제자리에(부드럽게 옮기지 않고) 놓는다.

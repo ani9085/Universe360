@@ -47,5 +47,5 @@
   "Kapteyn": "캅테인별", "Teegarden's Star": "티가든별", "eps Ind A": "인디언자리 엡실론", "51 Peg": "페가수스자리 51", "55 Cnc": "게자리 55",
   "KOI-351": "케플러-90", "TRAPPIST-1": "트라피스트-1", "HD 209458": "오시리스의 별(HD 209458)", "Kepler-16": "케플러-16"
  },
- "farthest": {"ra_deg": 150.1, "dec_deg": 2.2, "billion_ly": 33.9}
+ "farthest": {"ra_deg": 150.093, "dec_deg": 2.273, "billion_ly": 33.9}
 }

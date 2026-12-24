@@ -1,6 +1,7 @@
 extends Node
 ## 진짜 창에서 처음부터 끝까지 눌러 보는 자동 검사.
 ##   godot --path . -- --smoke=<폴더>          첫 화면 → 배달 → 지도 → 비행 → 기지 → 블랙홀 → 열네 세계. 화면을 남기고 끝난다.
+##   godot --path . -- --smoke=<폴더> --only=far,tour   배달을 시작한 뒤 고른 단계만 해 본다(고치는 동안 쓴다).
 ##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔).
 ## 글쇠와 마우스 사건을 창에 직접 넣어 플레이어가 누르는 길을 그대로 지난다.
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
@@ -248,18 +249,15 @@ func _run_smoke() -> void:
 	await _wait(1.6)
 	await _shot("title")
 	await _begin()
-	await _earth()
-	await _chart()
-	await _fly_to_moon()
-	await _deliver()
-	await _treasure()
-	await _base()
-	await _album()
-	await _save_and_load()
-	await _halfway()
-	await _relay()
-	await _far()
-	await _tour()
+	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "treasure": _treasure, "base": _base,
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "relay": _relay, "far": _far, "tour": _tour}
+	var only := PackedStringArray()
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--only="):
+			only = argument.trim_prefix("--only=").split(",")
+	for step: String in steps:
+		if only.is_empty() or step in only:
+			await (steps[step] as Callable).call()
 
 
 func _begin() -> void:
@@ -530,12 +528,15 @@ func _base() -> void:
 	await _walk_to(piles[0]["way"], 26.0, 24.0)
 	view.walker.stop()
 	await _wait(0.4)
-	# 더미가 종이에 가리지 않는 쪽에 올 때까지 E 로 둘러본다
-	var pile_at: Vector3 = piles[0]["way"] * (PlanetMap.RADIUS + 2.0)
+	# 더미의 땅이 종이나 집에 가리지 않고 보일 때까지 E 로 둘러본다
+	var pile_flat := PlanetMap.from_sphere(piles[0]["way"])
+	var pile_at: Vector3 = view.world.point(pile_flat.x, pile_flat.y, 0.4)
 	_send_key(KEY_E, true)
 	_check(await _until(func() -> bool:
 		var camera: Camera3D = view.walker.camera
-		return not camera.is_position_behind(pile_at) and Rect2(420, 300, 640, 480).has_point(camera.unproject_position(pile_at))
+		if camera.is_position_behind(pile_at) or not Rect2(420, 300, 640, 560).has_point(camera.unproject_position(pile_at)):
+			return false
+		return view._cell_under(camera.unproject_position(pile_at)) == PlanetMap.cell_of(pile_flat)
 	, 9.0), "E 로 둘러보면 더미가 보인다")
 	_send_key(KEY_E, false)
 	await _wait(0.6)
@@ -659,7 +660,8 @@ func _halfway() -> void:
 	await _press("이어서 배달하기")
 	await _until(func() -> bool: return _main._in_game and _main._view_kind == "cosmos", 6.0)
 	await _wait(0.6)
-	_check(absf(angle_difference(lon, _main.view._lon)) < 0.12, "배가 떠 있던 자리가 그대로이다(%.2f → %.2f)" % [lon, _main.view._lon])
+	# 가만히 두어도 배는 1초에 0.1씩 천천히 돈다
+	_check(absf(angle_difference(lon, _main.view._lon)) < 0.4, "배가 떠 있던 자리가 그대로이다(%.2f → %.2f)" % [lon, _main.view._lon])
 
 
 ## 다 친해진 뒤의 먼 길: 길동무와 걷고, 지구에서 블랙홀까지 바로 난다.

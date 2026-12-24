@@ -234,7 +234,7 @@ static func _times(value: float) -> String:
 	return "%.1f" % value if value < 10.0 else str(int(round(value)))
 
 
-## 가장 먼 은하의 자리(광년, 은하 좌표). 방향은 코스모스 하늘 구역으로 어림했다.
+## 가장 먼 은하의 자리(광년, 은하 좌표). 방향은 논문에 적힌 자리이고 거리는 셈한 값이다.
 func farthest_at() -> Vector3:
 	var spot: Dictionary = _sights.get("farthest", {})
 	var rows: Array = Cosmos.facts().get("icrs_to_galactic", [])

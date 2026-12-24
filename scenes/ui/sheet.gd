@@ -48,7 +48,9 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	var inside := Ui.column(20)
 	margin.add_child(inside)
 	_head = Ui.row(16)
-	if options.get("head", true) and (not title.is_empty() or closable):
+	inside.add_child(_head)
+	_head.visible = options.get("head", true) and (not title.is_empty() or closable)
+	if _head.visible:
 		var names := Ui.column(4)
 		names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if not title.is_empty():
@@ -60,7 +62,6 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 			var shut := Ui.icon_button("close", "닫기 (Esc)", close)
 			shut.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			_head.add_child(shut)
-		inside.add_child(_head)
 	body = Ui.column(16)
 	body.custom_minimum_size.x = width - 80.0
 	_scroll_limit = float(options.get("scroll", 0.0))

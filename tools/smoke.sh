@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # 진짜 창에서 처음부터 끝까지 눌러 보는 검사.  사용: tools/smoke.sh   결과: docs/evidence/_tmp/smoke/
 #   EXE=build/windows/Universe360.exe tools/smoke.sh   내보낸 실행 파일로 검사한다.
+#   ONLY=halfway,far tools/smoke.sh                    고른 단계만 해 본다(earth chart fly deliver treasure base album save halfway relay far tour).
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
 OUT="$(pwd -W)/docs/evidence/_tmp/${NAME:-smoke}"
 mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/result.txt
+MORE=(); [ -n "$ONLY" ] && MORE=("--only=$ONLY")
 if [ -n "$EXE" ]; then
-	timeout "${LIMIT:-560}" "$EXE" --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" > "$OUT.log" 2>&1
+	timeout "${LIMIT:-560}" "$EXE" --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "${MORE[@]}" > "$OUT.log" 2>&1
 else
-	timeout "${LIMIT:-560}" "$GODOT" --path . --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" > "$OUT.log" 2>&1
+	timeout "${LIMIT:-560}" "$GODOT" --path . --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "${MORE[@]}" > "$OUT.log" 2>&1
 fi
 CODE=$?
 grep -E "실패|통과|■" "$OUT/result.txt"

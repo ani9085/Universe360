@@ -76,6 +76,40 @@
 달은 평균 요소만 써서 출차·변동이 빠져 있습니다. 미마스는 테티스와 서로 끌어당겨 몇 해 만에 10° 넘게 밀리는데, 이 모델은 그 효과를 넣지 않았습니다.
 게임에서는 화면 배치에만 씁니다.
 
+## 글로 옮긴 사실을 확인한 곳
+
+화면에 적는 이야기와 한 줄 설명은 아래 자료로 확인했습니다. 편지 54통은 편지마다 출처를 따로 적습니다.
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 포보스가 화성에 가까워지고 언젠가 고리가 될 수 있음 | [NASA Phobos](https://science.nasa.gov/mars/moons/phobos/), [UC 버클리](https://vcresearch.berkeley.edu/node/19928) |
+| 미마스의 허셜 구덩이가 지름의 3분의 1 | [NASA Mimas](https://science.nasa.gov/saturn/moons/mimas) |
+| 엔셀라두스의 물기둥이 토성 E 고리를 만듦 | [NASA Cassini](https://science.nasa.gov/missions/cassini/put-a-ring-on-it/) |
+| 테티스의 1,000 km 넘는 골짜기 | [NASA, The Great Rift](https://science.nasa.gov/photojournal/the-great-rift/) |
+| 디오네의 얼음 절벽 | [NASA, Dione's Surprise](https://science.nasa.gov/photojournal/diones-surprise/) |
+| 이아페투스의 흰 쪽과 까만 쪽 | [NASA Iapetus](https://science.nasa.gov/saturn/moons/iapetus/) |
+| 에어리얼이 가장 밝고 움브리엘이 가장 어두움 | [NASA Uranus Moons](https://science.nasa.gov/uranus/moons/facts), [NASA Umbriel](https://science.nasa.gov/uranus/moons/umbriel) |
+| 하우메아의 네 시간 하루, 마케마케의 이름 | [영국 왕립천문대](https://www.rmg.co.uk/stories/space-astronomy/dwarf-planets-pluto-ceres-haumea-makemake-eris) |
+| 에리스 발견과 명왕성이 왜행성이 된 일 | [NASA Eris](https://science.nasa.gov/dwarf-planets/eris/) |
+| 세레스의 소금 자국 | [NASA Dawn](https://www.nasa.gov/missions/dawn/mystery-solved-bright-areas-on-ceres-come-from-salty-water-below/) |
+| 명왕성의 하트와 푸른 안개 | [NASA New Horizons](https://science.nasa.gov/photojournal/a-heart-on-pluto), [NASA, 10 Things](https://science.nasa.gov/missions/new-horizons/10-things-looking-back-at-pluto/) |
+| TRAPPIST-1e의 공기를 웹 망원경이 살피는 중 | [NASA Webb 2025](https://science.nasa.gov/missions/webb/nasa-webb-looks-at-earth-sized-habitable-zone-exoplanet-trappist-1-e) |
+| 가장 먼 은하 MoM-z14 | [arXiv 2505.11263](https://arxiv.org/abs/2505.11263), [ESA Webb](https://esawebb.org/news/weic2603/) |
+| 관측 가능한 우주의 크기 | [Observable universe](https://en.wikipedia.org/wiki/Observable_universe) |
+| 백조자리 X-1의 짝별 | [arXiv 2411.12507](https://arxiv.org/pdf/2411.12507) |
+| 가위바위보의 버릇(이긴 손을 또 내고, 지면 바꿈) | [Wang, Xu, Zhou 2014](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5376050/) |
+| 아폴로 15호의 망치와 깃털 | [NASA NSSDCA](https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_15_feather_drop.html) |
+| 프록시마의 2019년 플레어 | [ALMA](https://www.almaobservatory.org/en/press-releases/record-breaking-stellar-flare-from-nearby-star-recorded-in-multiple-wavelengths-for-the-first-time/) |
+| 유로파 바다의 물이 지구의 두 배쯤 | [NASA Europa Clipper](https://science.nasa.gov/mission/europa-clipper/why-europa-evidence-for-an-ocean/) |
+| 물속 소리의 빠르기 | [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound) |
+| 처음 확인된 외계행성 PSR B1257+12 | [Space.com](https://www.space.com/35253-exoplanet-discovery-anniversary-25-years.html) |
+| 갈릴레이가 1609년에 본 달의 산 | [NASA](https://solarsystem.nasa.gov/news/2009/02/25/our-solar-system-galileos-observations-of-the-moon-jupiter-venus-and-the-sun) |
+| 작은 물방울이 더 높은 소리를 냄 | [Minnaert resonance](https://en.wikipedia.org/wiki/Minnaert_resonance) |
+| 흙벽돌이 방사선을 조금 막음 | [Planetary and Space Science 2022](https://ui.adsabs.harvard.edu/abs/2022P&SS..21805517L/abstract) |
+
+MoM-z14의 지금 거리 339억 광년은 적색편이 14.44를 표준 우주론(H0 67.66, Ωm 0.3111)에 넣어 직접 계산한 값입니다.
+천체 겉모습의 색은 사진을 보고 고른 그림 색이며, 측정값이 아닙니다.
+
 ## 이용 조건 메모
 
 - NASA/JPL 자료는 공개 수치만 사용했고, NASA·JPL의 보증이나 제휴를 뜻하지 않습니다.

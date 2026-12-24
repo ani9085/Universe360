@@ -145,7 +145,7 @@ func update(delta: float) -> void:
 					done.call()
 			else:
 				var before := normal
-				_step(tangent(goal - normal, normal), minf(SPEED * delta, left))
+				_step(_way_around(goal), minf(SPEED * delta, left))
 				walking = true
 				var turn_to := ahead.signed_angle_to(heading, normal)
 				ahead = ahead.rotated(normal, clampf(turn_to, -1.0, 1.0) * delta * 0.9)
@@ -164,6 +164,27 @@ func update(delta: float) -> void:
 	_stand()
 	_follow(delta)
 	_light_lamp(delta)
+
+
+## 눌러서 걸을 때 나아갈 방향. 둥근 것(집, 바위, 시설)이 길을 막으면 그 곁을 스치는 쪽으로 튼다.
+func _way_around(target: Vector3) -> Vector3:
+	var straight := tangent(target - normal, normal)
+	var far := normal.angle_to(target)
+	var nearest := INF
+	var way := straight
+	for wall: Dictionary in walls:
+		var center: Vector3 = wall["normal"]
+		var gap := normal.angle_to(center)
+		var wide: float = float(wall["angle"]) + 0.8 / RADIUS
+		if gap > far or gap >= nearest or target.angle_to(center) < wide:
+			continue
+		var toward := tangent(center - normal, normal)
+		var side := toward.signed_angle_to(straight, normal)
+		var half := asin(clampf(sin(wide) / maxf(sin(gap), 0.0001), 0.0, 1.0))
+		if absf(side) < half:
+			nearest = gap
+			way = toward.rotated(normal, half if side >= 0.0 else -half)
+	return way
 
 
 ## 상대를 바라본 채로 물러선다. 막혀서 못 물러나면 false.

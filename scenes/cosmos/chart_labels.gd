@@ -111,15 +111,17 @@ func _measure(mark: Dictionary) -> Vector2:
 
 
 func _draw() -> void:
+	# 점과 소인을 먼저 찍고 그 위에 이름표를 얹는다. 남의 점이 이름을 덮지 않게.
 	for entry: Dictionary in _shown:
-		var mark: Dictionary = entry["mark"]
-		var key: String = entry["key"]
-		if key == selected and not entry.get("outside", false):
+		if entry["key"] == selected and not entry.get("outside", false):
 			_draw_postmark(entry["at"], maxf(float(entry["radius"]) + 13.0, 20.0))
-		if mark.get("dot", false) and float(entry["radius"]) < 3.0:
+		if entry["mark"].get("dot", false) and float(entry["radius"]) < 3.0:
 			draw_circle(entry["at"], 3.0, Color(Ui.PAPER, 0.85), true, -1.0, true)
+	for entry: Dictionary in _shown:
 		if entry["hidden"]:
 			continue
+		var mark: Dictionary = entry["mark"]
+		var key: String = entry["key"]
 		var box: Rect2 = entry["box"]
 		var words: String = mark["words"]
 		var line := box.position.y + box.size.y * 0.5 + Ui.SMALL * 0.36

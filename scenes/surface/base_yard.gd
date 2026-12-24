@@ -17,6 +17,7 @@ var build_type := ""
 var hover := Vector2i(-1, -1)
 var report: Dictionary = {}
 var walls: Array = []            ## 시설과 더미가 막는 자리 [{flat, radius}]
+var see_through: RefCounted      ## 카메라를 막는 시설을 비쳐 보이게 하는 도우미
 
 var _session: RefCounted
 var _world: Node3D
@@ -139,12 +140,16 @@ func sync(state: Dictionary, at_once: bool = false) -> void:
 			_world.place(node, _center(building), 0.0, -_center(building))
 			_world.clear_cell(int(building["grid_y"]) * GRID + int(building["grid_x"]))
 			_nodes[id] = node
+			node.set_meta("flat", _center(building))
+			if see_through != null:
+				see_through.add(node)
 			if not at_once and not Settings.value("calm"):
 				var full := node.scale
 				node.scale = full * 0.05
 				node.create_tween().tween_property(node, "scale", full, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		var reason: String = report["statuses"].get(id, "")
 		var kind := "running" if reason.is_empty() else ("waiting" if reason in ["RESERVE", "STOCKED"] else "stopped")
+		_nodes[id].set_meta("reason", reason)
 		if _nodes[id].get_meta("status_kind", "") != kind:
 			Models.set_status(_nodes[id], kind)
 			_nodes[id].set_meta("status_kind", kind)
@@ -160,6 +165,21 @@ func _process(delta: float) -> void:
 	var calm: bool = Settings.value("calm")
 	for id: String in _nodes:
 		Models.animate(_nodes[id], _time, delta, calm)
+
+
+## 멈춘 까닭마다 가장 가까운 시설 하나에만 표시를 띄운다. 큰 기지가 느낌표로 뒤덮이지 않게 한다.
+func mark_nearest(hero: Vector2) -> void:
+	var best := {}
+	for id: String in _nodes:
+		var reason: String = _nodes[id].get_meta("reason", "")
+		if reason.is_empty():
+			continue
+		var gap: float = hero.distance_to(_nodes[id].get_meta("flat"))
+		if not best.has(reason) or gap < best[reason][0]:
+			best[reason] = [gap, id]
+	var chosen: Array = best.values().map(func(pair: Array) -> String: return pair[1])
+	for id: String in _nodes:
+		Models.show_mark(_nodes[id], id in chosen)
 
 
 # ── 짓기 ──

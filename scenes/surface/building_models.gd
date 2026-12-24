@@ -40,10 +40,15 @@ static func create(type: String) -> Node3D:
 ## kind: running | waiting | stopped
 static func set_status(building: Node3D, kind: String) -> void:
 	var mark: Label3D = building.get_meta("status")
-	mark.visible = MARKS.has(kind)
+	mark.visible = false
 	mark.text = str(MARKS.get(kind, ""))
 	mark.modulate = Ui.POSTBOX if kind == "stopped" else Ui.INK
 	building.set_meta("running", kind == "running")
+
+
+static func show_mark(building: Node3D, shown: bool) -> void:
+	var mark: Label3D = building.get_meta("status")
+	mark.visible = shown and not mark.text.is_empty()
 
 
 ## 가동 중인 시설을 살아 있는 듯 움직인다.

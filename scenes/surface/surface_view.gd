@@ -11,6 +11,7 @@ const Walker := preload("res://scenes/surface/walker.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const BaseYard := preload("res://scenes/surface/base_yard.gd")
 const Pins := preload("res://scenes/ui/pins.gd")
+const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const TalkSheet := preload("res://scenes/ui/talk_sheet.gd")
 const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 const BaseSheet := preload("res://scenes/ui/base_sheet.gd")
@@ -29,6 +30,7 @@ const TALK_REACH := 13.0
 const PICK_REACH := 7.0
 const HINT_REACH := 46.0
 const SHIP_SCALE := 2.7
+const COMPANY: Array = [Vector2(7.5, 4.5), Vector2(-7.5, 4.5), Vector2(12.5, 10.0)]   ## 길동무가 걷는 자리(옆, 뒤)
 
 var world: Node3D
 var walker: Node3D
@@ -42,6 +44,7 @@ var _ui: Control
 var _place := ""
 var _pins: Control
 var _ship: Node3D
+var _see: RefCounted = SeeThrough.new()
 var _flame: MeshInstance3D
 var _hidden: Array = []       ## [{id, way, node, flat}]
 var _friends: Array = []      ## 길동무 [{node, way}]
@@ -91,11 +94,17 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	folk.setup(world, _place, session.worlds.neighbours(_place, hero))
 	if session.worlds.allows_base(_place):
 		yard = BaseYard.new()
+		yard.see_through = _see
 		add_child(yard)
 		yard.setup(session, world, _place)
 	_hide_things(land)
 	_bring_friends(state)
 	_build_ship()
+	for home: Dictionary in world.homes:
+		_see.add(home["node"])
+	if world.symbol != null:
+		_see.add(world.symbol)
+	_see.add(_ship)
 	_refresh_walls()
 	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
 	# 로켓이 마을 상징물을 가리지 않게 착륙장 옆에 내려선다.
@@ -290,7 +299,13 @@ func _walk_friends(delta: float) -> void:
 	var side: Vector3 = walker.heading.cross(walker.normal).normalized()
 	for friend: Dictionary in _friends:
 		var slot: int = friend["slot"]
-		var spot: Vector3 = (walker.normal + (-walker.heading * (9.0 + slot * 5.0) + side * (5.0 if slot % 2 == 0 else -5.0)) / RADIUS).normalized()
+		var beside: Vector2 = COMPANY[slot % COMPANY.size()]
+		var spot: Vector3 = (walker.normal + (side * beside.x - walker.heading * beside.y) / RADIUS).normalized()
+		# 서 있는 이웃과 겹치지 않게 비켜선다.
+		for other: Vector3 in folk.ways():
+			var close: float = RADIUS * spot.angle_to(other)
+			if close < 6.5:
+				spot = (spot + walker.tangent(spot - other, spot) * (6.5 - close) / RADIUS).normalized()
 		var way: Vector3 = friend["way"]
 		var gap := RADIUS * way.angle_to(spot)
 		var node: Node3D = friend["node"]
@@ -330,6 +345,9 @@ func _process(delta: float) -> void:
 	if _talking >= 0:
 		seen.append(folk.people[_talking]["node"].global_position + folk.way_of(_talking) * float(folk.people[_talking]["node"].scale.x) * 1.4)
 	world.part_view(walker.camera.global_position, seen, delta)
+	_see.update(walker.camera.global_position, seen, delta)
+	if yard != null and Engine.get_process_frames() % 15 == 0:
+		yard.mark_nearest(walker.flat())
 	_find_use()
 	_show_pins()
 	if walker.walked > 60.0:

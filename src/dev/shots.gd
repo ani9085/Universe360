@@ -170,8 +170,50 @@ func _act(word: String) -> void:
 		"base":
 			view.toggle_base()
 			await wait(0.7)
+		"grown":
+			_grow(int(value))
+			await wait(1.0)
+		"behind":
+			# 시설 너머에 서서 카메라가 시설에 막히는 장면.
+			var node: Node3D = view.yard._nodes.values()[int(value)]
+			var flat: Vector2 = node.get_meta("flat")
+			view.walker.put(flat + flat.normalized() * 11.0, flat.normalized())
+			await wait(1.4)
+		"company":
+			await _befriend(int(value))
+			await wait(3.0)
 		"wait":
 			await wait(float(value))
+
+
+## 이곳 기지가 스스로 자란 모습(찍기 전용).
+func _grow(ticks: int) -> void:
+	var state: Dictionary = _main.session.state()
+	var base: Dictionary = state["colonies"][state["ship"]["body_id"]]
+	state["research"] = 220
+	base["inventory"] = {"metal": 70, "parts": 30}
+	base["autopilot"] = true
+	_main.session.router.restore(state)
+	_main.session.router.step_ticks(ticks)
+
+
+## 다른 곳 이웃 몇과 단짝이 된 상태로 다시 내린다(길동무 보기).
+func _befriend(count: int) -> void:
+	var state: Dictionary = _main.session.state()
+	var here: String = state["ship"]["body_id"]
+	for place: String in _main.session.worlds.world_ids():
+		if count <= 0 or place == here or place == Schema.EARTH:
+			continue
+		var bond: Dictionary = Schema.new_bond()
+		bond["points"] = 100
+		bond["greeted"] = [0, 1, 2, 3, 4]
+		bond["gift"] = true
+		state["bonds"][place] = bond
+		count -= 1
+	state["ship"]["mode"] = Schema.ORBIT
+	_main.session.router.restore(state)
+	await wait(0.4)
+	_main.session.dispatch({"type": "LAND", "body_id": here})
 
 
 func _game(value: String, parts: PackedStringArray) -> void:
@@ -196,7 +238,7 @@ func _game(value: String, parts: PackedStringArray) -> void:
 	if _main.sheet() != null:
 		_main.close_sheet()
 	if value == "slingshot":
-		_open_slingshot(place, tier)
+		await _open_slingshot(place, tier)
 	else:
 		_main.view.play_game(1, tier)
 	await wait(0.6)
@@ -212,13 +254,10 @@ func _game(value: String, parts: PackedStringArray) -> void:
 
 
 func _open_slingshot(place: String, tier: int) -> void:
-	const Games := preload("res://scenes/games/registry.gd")
 	if not _main._in_game or _main.session.state()["ship"]["body_id"] != place:
 		_stage(place, false)
-	var game := Games.create("slingshot")
-	game.setup_game(_main, {"place": place, "hero": _main.session.hero_id(), "tier": tier})
-	game.finished.connect(func(_stars: int) -> void: _main.close_sheet())
-	_main.open_sheet(game)
+		await wait(0.6)
+	_main.view.play_slingshot(tier)
 
 
 ## map=<지금 있는 곳>[/ground][/mail=<편지 번호>][/pick=<고를 것>][/frame][/stop=<0~7>][/zoom=<광년 자릿수>][/yaw=][/tilt=][/reach=<배>][/bare][/wait=]
