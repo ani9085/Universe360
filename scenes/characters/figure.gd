@@ -14,6 +14,8 @@ var lively := true           ## 끄면 가만히 있는다(움직임 줄이기, 
 var flying := 0.0            ## 0 = 땅, 1 = 날기. 팔을 뒤로 모으고 다리를 뻗는다. 날개 있는 이웃은 크게 퍼덕인다
 
 var seated := 0.0            ## 1 = 다리를 앞으로 뻗고 바닥에 앉기
+var north := Vector3.ZERO    ## 나침이의 코가 가리킬 쪽(월드 방향). 0 이면 살랑거리기만 한다
+var swell := 0.0             ## 부풀이가 숨을 더 들이마신 만큼(0 = 평소)
 
 var _body := Node3D.new()
 var _head := Node3D.new()
@@ -43,6 +45,8 @@ var _lamp: MeshInstance3D
 var _face: Node3D                    ## 눈과 입이 붙는 곳. 모로 누운 이웃은 얼굴도 함께 눕는다
 var _spinning: Dictionary = {}       ## 몸 아래에서 도는 조각(팽이 치마) {조각: 1초에 도는 바퀴}
 var _ring: Node3D                    ## 허리에서 빙빙 도는 고리
+var _ears: Array[Node3D] = []        ## 저마다 쫑긋거리는 귀
+var _needle: Node3D                  ## 나침이의 코
 
 
 ## look 의 키: tint(Color), size(float), accessory(조각 이름), helmet(bool), seed(float)
@@ -93,8 +97,19 @@ func setup(name_: String, look: Dictionary = {}) -> Node3D:
 				holder.position = at
 				add_child(holder)
 				_legs.append(holder)
+	if parts.has("ear"):
+		for sign_: float in [1.0, -1.0]:
+			var holder := Node3D.new()
+			var at := _pivot(pivots, "ear")
+			at.x *= sign_
+			var mesh := Clay.part(name_, "ear")
+			mesh.scale.x = sign_
+			holder.position = at - hip - _head.position
+			holder.add_child(mesh)
+			_head.add_child(holder)
+			_ears.append(holder)
 	for extra: String in parts:
-		if extra in ["body", "head", "arm", "leg", "tail"]:
+		if extra in ["body", "head", "arm", "leg", "tail", "ear"]:
 			continue
 		var node := Clay.part(name_, extra)
 		var on_head: bool = extra in rig.get("on_head", [])
@@ -102,6 +117,8 @@ func setup(name_: String, look: Dictionary = {}) -> Node3D:
 		(_head if on_head else _body).add_child(node)
 		if rig.get("blink", "") == extra:
 			_lamp = node
+		if rig.get("needle", "") == extra:
+			_needle = node
 		if rig.get("spin", {}).has(extra):
 			_spinning[node] = float(rig["spin"][extra])
 		if rig.get("hula", {}).get("part", "") == extra:
@@ -297,6 +314,17 @@ func drop() -> void:
 		_held = null
 
 
+## 나침이의 코. 몸을 어디로 돌려도 별 쪽을 가리키고, 멈출 때는 바늘처럼 살랑거린다.
+func _point_needle(delta: float, calm: float) -> void:
+	var goal := 0.0
+	if north != Vector3.ZERO:
+		var here := _body.global_basis.orthonormalized().inverse() * north
+		if Vector2(here.x, here.y).length() > 0.08:
+			goal = atan2(-here.x, here.y)
+	goal += (sin(_time * 2.6 + _seed) * 0.10 + sin(_time * 7.1) * 0.03) * calm
+	_needle.rotation.z = lerp_angle(_needle.rotation.z, goal, 1.0 - exp(-delta * 5.0))
+
+
 ## 팽이 치마와 허리 고리. 신날수록 빨리 돈다.
 func _turn_parts(delta: float, walking: float) -> void:
 	if not lively:
@@ -348,6 +376,9 @@ func _process(delta: float) -> void:
 		lift -= maxf(_pivot(rig.get("pivots", {}), "leg").y - 0.12, 0.0) * seated
 	_body.position = hip + Vector3(0, bob + lift, 0)
 	_body.scale = Vector3(1.0 + squash * 0.6 - breathe * 0.5, 1.0 - squash + breathe, 1.0 + squash * 0.6 - breathe * 0.5)
+	if rig.has("puff"):
+		# 부풀이는 숨을 크게 쉰다. 신나면 더 빨리 부푼다.
+		_body.scale *= 1.0 + float(rig["puff"]) * (0.5 - 0.5 * cos(_time * (4.2 if _cheer > 0.0 else 1.3) + _seed)) * calm + swell
 	_body.rotation.z = sin(_phase) * 0.045 * minf(walking, 1.0) + sin(_time * 1.35 + _seed) * float(rig.get("sway", 0.0)) * calm
 	_body.rotation.x = -0.07 * minf(walking, 1.0)
 	if rig.get("walk", "") == "float":
@@ -388,6 +419,13 @@ func _process(delta: float) -> void:
 			goal = _wing_goal(sign_, walking)
 		arm.rotation = arm.rotation.lerp(goal, 1.0 - exp(-delta * (30.0 if rig.get("wings", false) else 14.0)))
 
+	for index: int in range(_ears.size()):
+		# 두 귀가 따로따로 소리를 찾는다. 가끔 한쪽이 쫑긋한다.
+		var twitch := pow(maxf(sin(_time * 0.9 + _seed + index * 2.6), 0.0), 18.0) * sin(_time * 30.0) * 0.16
+		var turn_ := sin(_time * 0.55 + index * 2.1 + _seed) * 0.24
+		_ears[index].rotation = Vector3(sin(_time * 0.7 + index * 1.3) * 0.10, (1.0 if index == 0 else -1.0) * turn_, twitch) * calm
+	if _needle != null:
+		_point_needle(delta, calm)
 	if _lamp != null:
 		# 펄서처럼 고르게 깜빡이는 등불. 눈이 편하도록 천천히, 부드럽게.
 		var beat := pow(maxf(sin(_time * 2.6), 0.0), 6.0) * calm

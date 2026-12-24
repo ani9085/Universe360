@@ -17,13 +17,13 @@ RAW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'buil
 
 
 # 사람은 가까이서 보므로 더 촘촘하게
-DETAIL = {'heroes': 0.62, 'folk': 0.66, 'props': 0.72, 'games': 0.80, 'base': 0.80}
+DETAIL = {'heroes': 0.62, 'folk': 0.66, 'starfolk': 0.66, 'props': 0.72, 'starprops': 0.72, 'games': 0.80, 'stargames': 0.80, 'base': 0.80}
 
 
 def registry():
     from importlib import import_module
     out = {}
-    for name in ('heroes', 'folk', 'props', 'games', 'base'):
+    for name in DETAIL:
         try:
             for key, make in import_module(name).MODELS.items():
                 out[key] = (make, DETAIL[name])
