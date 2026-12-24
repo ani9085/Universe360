@@ -7,13 +7,22 @@ const JsonUtil := preload("res://src/core/json_util.gd")
 
 const PLANETS: Array = ["sol.mercury", "sol.venus", "sol.earth", "sol.mars", "sol.jupiter", "sol.saturn",
 		"sol.uranus", "sol.neptune"]
-const STARS: Array = ["nearby.proxima-centauri", "nearby.barnards-star", "nearby.sirius"]
+const DWARFS: Array = ["sol.ceres", "sol.pluto", "sol.haumea", "sol.makemake", "sol.eris"]
+const ROOTS: Array = ["andromeda", "cygx1", "gaiabh1", "kepler16", "m87", "proxima", "psr1257", "sgra", "sol", "trappist1"]
+const BLACK_HOLES: Array = ["gaiabh1", "cygx1", "sgra", "m87"]
+const LANDABLE: Array = ["andromeda.library", "kepler16.moon", "proxima.b", "psr1257.c", "sol.earth", "sol.earth.moon",
+		"sol.jupiter.europa", "sol.jupiter.io", "sol.mars", "sol.mercury", "sol.pluto", "sol.saturn.titan", "sol.venus",
+		"trappist1.e"]
 # JPL 이 밝힌 근사식 오차(1800–2050)는 경도 기준 최대 600각초(토성) 수준이다. 여유를 두고 0.25° 로 검사한다.
 const PLANET_ANGLE_TOLERANCE_DEG := 0.25
 const PLANET_DISTANCE_TOLERANCE := 0.005
 # 달은 평균 요소만 쓰는 모델이라 출차·변동 등 섭동항(최대 수 도)이 빠져 있다.
 const MOON_ANGLE_TOLERANCE_DEG := 6.0
 const MOON_DISTANCE_TOLERANCE := 0.06
+# 다른 위성은 2027-01-01 의 타원 궤도를 그대로 이어 쓴다. 미마스는 테티스와의 공명 때문에 몇 해 만에 10° 넘게 밀린다.
+const FAR_MOON_TOLERANCE_DEG := {"sol.saturn.mimas": 15.0, "sol.saturn.enceladus": 5.0}
+const FAR_MOON_DEFAULT_DEG := 2.5
+const DWARF_TOLERANCE_DEG := 0.5
 
 
 static func run(t: RefCounted) -> void:
@@ -22,26 +31,40 @@ static func run(t: RefCounted) -> void:
 	_provenance(t, catalog)
 	_validation(t)
 	_ephemeris(t, catalog)
-	_stars(t, catalog)
+	_moons_and_dwarfs(t, catalog)
+	_other_systems(t, catalog)
 
 
 static func _contents(t: RefCounted, catalog: RefCounted) -> void:
-	t.suite("catalog — T02 태양·8행성·달·인근 항성 3개")
+	t.suite("catalog — T02 태양계와 다른 계")
 	t.eq(catalog.errors, [], "카탈로그 무결성 오류 없음")
 	t.ok(catalog.has_body("sol"), "태양이 있다")
 	for id: String in PLANETS:
 		var body: Dictionary = catalog.get_body(id)
 		t.ok(not body.is_empty() and body["kind"] == "planet" and body["parent_id"] == "sol", "%s 는 태양의 행성" % id)
-	t.eq(catalog.list_bodies("sol").size(), 8, "태양 아래 행성 8개")
+	for id: String in DWARFS:
+		t.eq(catalog.get_body(id).get("kind"), "dwarf", "%s 는 왜행성" % id)
+	t.eq(catalog.list_bodies("sol").size(), 13, "태양 아래 행성 8개와 왜행성 5개")
 	var moon: Dictionary = catalog.get_body("sol.earth.moon")
 	t.eq(moon.get("parent_id"), "sol.earth", "달의 부모는 지구")
 	t.eq(moon.get("kind"), "moon", "달의 종류는 moon")
-	for id: String in STARS:
-		var star: Dictionary = catalog.get_body(id)
-		t.ok(star.get("kind") == "star" and star.get("parent_id") == null, "%s 는 최상위 항성" % id)
-		t.ok(star.get("distance_ly") != null and float(star["distance_ly"]) > 4.0, "%s 의 거리(광년)가 기록됨" % id)
-	t.eq(catalog.list_bodies("").size(), 4, "최상위 천체는 태양과 인근 항성 3개")
-	t.eq(catalog.get_body("sol.pluto"), {}, "없는 ID 는 빈 사전")
+	t.eq(catalog.list_bodies("sol.jupiter").size(), 4, "목성의 갈릴레이 위성 4개")
+	t.eq(catalog.list_bodies("sol.saturn").size(), 7, "토성의 큰 위성 7개")
+	t.eq(catalog.list_bodies("trappist1").size(), 7, "TRAPPIST-1 의 행성 7개")
+	var roots: Array = catalog.list_bodies("").map(func(body: Dictionary) -> String: return body["id"])
+	roots.sort()
+	t.eq(roots, ROOTS, "최상위 천체는 태양과 다른 별·블랙홀·은하")
+	for id: String in ROOTS:
+		if id != "sol":
+			t.ok(float(catalog.get_body(id)["distance_ly"]) > 4.0, "%s 의 거리(광년)가 기록됨" % id)
+	for id: String in BLACK_HOLES:
+		t.ok(catalog.get_body(id)["kind"] == "blackhole" and float(catalog.get_body(id)["solar_masses"]) > 5.0, "%s 는 블랙홀이고 질량이 있다" % id)
+	t.eq(catalog.get_body("sol.planet9"), {}, "없는 ID 는 빈 사전")
+	t.eq(catalog.system_of("sol.jupiter.io"), "sol", "이오는 태양계에 속한다")
+	t.eq(catalog.system_of("kepler16.moon"), "kepler16", "두그림자는 케플러-16계에 속한다")
+	t.eq(catalog.system_bodies("psr1257").size(), 4, "펄서계는 펄서와 행성 3개")
+	t.ok(catalog.is_imagined("kepler16.moon") and catalog.is_imagined("andromeda.library"), "상상으로 만든 두 곳은 imagined")
+	t.ok(not catalog.is_imagined("sol.pluto"), "명왕성은 실제 천체")
 
 	t.suite("catalog — 계약 필드와 착륙 규칙")
 	var landable: Array = []
@@ -54,15 +77,17 @@ static func _contents(t: RefCounted, catalog: RefCounted) -> void:
 		if body["landable"]:
 			landable.append(id)
 	landable.sort()
-	t.eq(landable, ["sol.earth.moon", "sol.mars", "sol.mercury", "sol.venus"], "착륙 가능 천체는 지구를 뺀 암석 천체 (달·화성·수성·금성)")
+	t.eq(landable, LANDABLE, "내릴 수 있는 곳 14군데")
 	var copy: Dictionary = catalog.get_body("sol.earth")
 	copy["radius_km"] = 1.0
 	t.ok(float(catalog.get_body("sol.earth")["radius_km"]) > 6000.0, "get_body 는 사본을 돌려준다")
 	t.near(float(catalog.get_body("sol.earth")["radius_km"]), 6371.0084, 0.001, "지구 평균 반지름 (JPL)")
 	t.near(float(catalog.get_body("sol.earth.moon")["orbit_radius_km"]), 384400.0, 0.5, "달 궤도 긴반지름 (JPL)")
 	t.near(float(catalog.get_body("sol.mars")["orbit_radius_km"]) / 149597870.7, 1.52371034, 1.0e-6, "화성 궤도 긴반지름 au (JPL)")
-	t.near(float(catalog.get_body("nearby.proxima-centauri")["distance_ly"]), 4.2465, 0.001, "프록시마 거리 = 1/시차 (Gaia DR3)")
-	t.eq(catalog.get_body("nearby.sirius")["radius_km"], null, "확인하지 않은 값은 null")
+	t.near(float(catalog.get_body("proxima")["distance_ly"]), 4.244, 0.005, "프록시마까지 약 4.24광년 (NASA Exoplanet Archive)")
+	t.near(float(catalog.get_body("sgra")["radius_km"]), 2.95325 * 4.3e6, 5.0e4, "궁수자리 A* 사건의 지평선 = 2GM/c²")
+	t.eq(catalog.get_body("sol.haumea")["radius_km"], null, "확인하지 않은 값은 null")
+	t.eq(catalog.get_body("kepler16.moon")["radius_km"], null, "상상의 달에는 관측값을 적지 않는다")
 
 
 static func _provenance(t: RefCounted, catalog: RefCounted) -> void:
@@ -74,7 +99,10 @@ static func _provenance(t: RefCounted, catalog: RefCounted) -> void:
 			if body.get(field) == null:
 				continue
 			var record: Dictionary = catalog.provenance(id, field)
-			if record.is_empty() or record.get("data_status") not in ["observed", "modelled"] \
+			if catalog.is_imagined(id):
+				if record.get("data_status") != "generated":
+					missing.append("%s.%s (상상인데 관측값처럼 적힘)" % [id, field])
+			elif record.is_empty() or record.get("data_status") not in ["observed", "modelled"] \
 					or not record.get("source_url") is String or not record.get("retrieved_at") is String:
 				missing.append("%s.%s" % [id, field])
 		if catalog.provenance(id, "landable").get("data_status") != "generated":
@@ -82,7 +110,7 @@ static func _provenance(t: RefCounted, catalog: RefCounted) -> void:
 	t.eq(missing, [], "모든 수치에 출처·조회 시각·자료 상태가 있고 착륙 규칙은 게임 설정으로 표시")
 	t.eq(catalog.provenance("sol.mars", "position").get("data_status"), "modelled", "행성 위치는 모델값으로 표시")
 	t.eq(catalog.provenance("sol.mars", "radius_km").get("data_status"), "observed", "행성 반지름은 관측값으로 표시")
-	t.ok(str(catalog.provenance("nearby.sirius", "distance_ly").get("license_note")).length() > 10, "이용 조건 메모가 있다")
+	t.ok(str(catalog.provenance("trappist1", "distance_ly").get("license_note")).length() > 10, "이용 조건 메모가 있다")
 	t.eq(catalog.provenance("sol.mars", "없는필드"), {}, "기록이 없는 필드는 빈 사전")
 
 
@@ -133,11 +161,11 @@ static func _ephemeris(t: RefCounted, catalog: RefCounted) -> void:
 	t.suite("ephemeris — 거리·궤도·날짜")
 	var jd := 2461406.5
 	t.eq(ephemeris.position_km("sol", jd), PackedFloat64Array([0.0, 0.0, 0.0]), "태양은 원점")
-	t.eq(ephemeris.position_km("nearby.sirius", jd), PackedFloat64Array(), "항성은 태양계 좌표가 없다")
+	t.eq(ephemeris.position_km("proxima", jd), PackedFloat64Array([0.0, 0.0, 0.0]), "다른 별은 자기 계의 원점")
 	t.near(ephemeris.distance_km("sol.earth", "sol.earth.moon", jd), 384400.0, 30000.0, "지구–달 거리 약 38만 km")
 	var earth_sun: float = ephemeris.distance_km("sol", "sol.earth", jd)
 	t.near(earth_sun / ephemeris.au_km(), 1.0, 0.02, "태양–지구 거리 약 1 au")
-	t.eq(ephemeris.distance_km("sol.earth", "nearby.sirius", jd), -1.0, "계산할 수 없는 거리는 -1")
+	t.eq(ephemeris.distance_km("sol.earth", "proxima.b", jd), -1.0, "다른 계 사이의 km 거리는 계산하지 않는다(-1)")
 	var orbit: Array = ephemeris.orbit_points_km("sol.mars", jd, 64)
 	t.eq(orbit.size(), 64, "궤도선 표본 64개")
 	var min_radius := INF
@@ -154,21 +182,58 @@ static func _ephemeris(t: RefCounted, catalog: RefCounted) -> void:
 	t.eq(Ephemeris.format_date(2461587.5), "2027-07-01 00:00", "2027-07-01 변환")
 
 
-static func _stars(t: RefCounted, catalog: RefCounted) -> void:
-	t.suite("ephemeris — 인근 항성 방향")
+static func _moons_and_dwarfs(t: RefCounted, catalog: RefCounted) -> void:
+	t.suite("ephemeris — 위성과 왜행성을 Horizons 와 비교")
 	var ephemeris: RefCounted = Ephemeris.new(catalog)
-	for id: String in STARS:
+	var fixture: Dictionary = JsonUtil.read("res://tests/fixtures/horizons_moons.json")
+	if not t.ok(fixture["ok"], "위성 기준값 파일을 읽었다"):
+		return
+	var report: Array = []
+	for id: String in fixture["data"]["moons"]:
+		var worst := 0.0
+		for row: Dictionary in fixture["data"]["moons"][id]:
+			worst = maxf(worst, _angle_deg(ephemeris.relative_position_km(id, float(row["jd"])), row))
+		var tolerance: float = FAR_MOON_TOLERANCE_DEG.get(id, FAR_MOON_DEFAULT_DEG)
+		t.ok(worst <= tolerance, "%s 방향 오차 ≤ %.1f° (최대 %.2f°)" % [id, tolerance, worst])
+		if worst > 1.0:
+			report.append("%s %.2f°" % [id, worst])
+	print("  측정: 1°를 넘는 위성 — %s" % ", ".join(report))
+	var dwarf_worst := 0.0
+	for id: String in fixture["data"]["dwarfs"]:
+		for row: Dictionary in fixture["data"]["dwarfs"][id]:
+			var angle := _angle_deg(ephemeris.position_km(id, float(row["jd"])), row)
+			dwarf_worst = maxf(dwarf_worst, angle)
+			t.ok(angle <= DWARF_TOLERANCE_DEG, "%s 방향 오차 ≤ %.1f° (%.3f°)" % [id, DWARF_TOLERANCE_DEG, angle])
+	print("  측정: 왜행성 최대 %.3f°" % dwarf_worst)
+	# 명왕성과 카론은 서로 같은 얼굴을 보며 돈다: 카론의 공전 주기 = 명왕성의 자전 주기.
+	t.near(float(catalog.get_body("sol.pluto.charon")["orbital_period_days"]),
+			absf(float(catalog.get_body("sol.pluto")["rotation_period_days"])), 0.001, "카론의 공전 = 명왕성의 자전")
+
+
+static func _other_systems(t: RefCounted, catalog: RefCounted) -> void:
+	t.suite("ephemeris — 다른 별까지의 방향과 거리")
+	var ephemeris: RefCounted = Ephemeris.new(catalog)
+	var jd := 2461406.5
+	for id: String in ROOTS:
+		if id == "sol":
+			continue
 		var direction: PackedFloat64Array = ephemeris.star_direction(id)
 		var length := sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2])
 		t.near(length, 1.0, 1.0e-9, "%s 방향은 단위 벡터" % id)
-		var position: PackedFloat64Array = ephemeris.star_position_ly(id)
-		var distance := sqrt(position[0] * position[0] + position[1] * position[1] + position[2] * position[2])
-		t.near(distance, float(catalog.get_body(id)["distance_ly"]), 1.0e-6, "%s 거리 보존" % id)
-	# 프록시마는 황위 약 -44°, 바너드별은 약 +28°, 시리우스는 약 -40° (적도 좌표를 황도 좌표로 돌린 결과).
-	t.near(rad_to_deg(asin(ephemeris.star_direction("nearby.proxima-centauri")[2])), -44.8, 1.0, "프록시마 황위")
-	t.near(rad_to_deg(asin(ephemeris.star_direction("nearby.barnards-star")[2])), 28.1, 1.0, "바너드별 황위")
-	t.near(rad_to_deg(asin(ephemeris.star_direction("nearby.sirius")[2])), -39.6, 1.0, "시리우스 황위")
+		t.near(ephemeris.distance_ly("sol.earth", id, jd) / float(catalog.get_body(id)["distance_ly"]), 1.0, 1.0e-9, "%s 거리 보존" % id)
+	# 적도 좌표를 황도 좌표로 돌린 결과: 프록시마의 황위는 약 -44.8°, 은하 중심은 약 -5.6°.
+	t.near(rad_to_deg(asin(ephemeris.star_direction("proxima")[2])), -44.8, 1.0, "프록시마 황위")
+	t.near(rad_to_deg(asin(ephemeris.star_direction("sgra")[2])), -5.6, 0.3, "은하 중심 황위")
 	t.eq(ephemeris.star_direction("sol.mars"), PackedFloat64Array(), "행성에는 항성 방향이 없다")
+	var light_hours: float = ephemeris.distance_ly("sol", "sol.pluto", jd) * 365.25 * 24.0
+	t.ok(light_hours > 4.0 and light_hours < 6.9, "명왕성까지 햇빛은 몇 시간 걸린다 (%.2f시간)" % light_hours)
+	# TRAPPIST-1 이웃 행성의 주기 비 8:5, 5:3, 3:2, 3:2, 4:3, 3:2 (편지와 놀이에서 쓰는 값).
+	var ratios: Array = [8.0 / 5.0, 5.0 / 3.0, 1.5, 1.5, 4.0 / 3.0, 1.5]
+	var planets: Array = ["b", "c", "d", "e", "f", "g", "h"]
+	for index: int in range(6):
+		var inner := float(catalog.get_body("trappist1.%s" % planets[index])["orbital_period_days"])
+		var outer := float(catalog.get_body("trappist1.%s" % planets[index + 1])["orbital_period_days"])
+		t.near(outer / inner, ratios[index], 0.025, "TRAPPIST-1 %s:%s 주기 비" % [planets[index + 1], planets[index]])
 
 
 static func _angle_deg(model: PackedFloat64Array, row: Dictionary) -> float:

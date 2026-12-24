@@ -1,0 +1,238 @@
+[
+ {
+  "id": "alpha-cen",
+  "level": "near",
+  "name": "알파 센타우리",
+  "hip": 71683,
+  "note": "태양과 가장 가까운 이웃 별 무리예요. 프록시마도 이 식구입니다."
+ },
+ {
+  "id": "sirius",
+  "level": "near",
+  "name": "시리우스",
+  "hip": 32349,
+  "note": "밤하늘에서 가장 밝은 별이에요."
+ },
+ {
+  "id": "procyon",
+  "level": "near",
+  "name": "프로키온",
+  "hip": 37279,
+  "note": "겨울 대삼각형의 한 꼭짓점이에요."
+ },
+ {
+  "id": "vega",
+  "level": "near",
+  "name": "직녀성(베가)",
+  "hip": 91262,
+  "note": "견우성과 마주 보는 여름 별이에요."
+ },
+ {
+  "id": "altair",
+  "level": "near",
+  "name": "견우성(알타이르)",
+  "hip": 97649,
+  "note": "아주 빨리 돌아서 옆으로 납작한 별이에요."
+ },
+ {
+  "id": "fomalhaut",
+  "level": "near",
+  "name": "포말하우트",
+  "hip": 113368,
+  "note": "먼지 고리를 두른 젊은 별이에요."
+ },
+ {
+  "id": "arcturus",
+  "level": "near",
+  "name": "아르크투루스",
+  "hip": 69673,
+  "note": "봄밤에 가장 밝은 주황빛 별이에요."
+ },
+ {
+  "id": "aldebaran",
+  "level": "near",
+  "name": "알데바란",
+  "hip": 21421,
+  "note": "황소의 눈에 해당하는 붉은 별이에요."
+ },
+ {
+  "id": "betelgeuse",
+  "level": "milkyway",
+  "name": "베텔게우스",
+  "hip": 27989,
+  "note": "언젠가 초신성으로 터질 붉은 초거성이에요. 10만 년 안쪽으로 봅니다."
+ },
+ {
+  "id": "rigel",
+  "level": "milkyway",
+  "name": "리겔",
+  "hip": 24436,
+  "note": "오리온의 발끝에 있는 푸른 초거성이에요."
+ },
+ {
+  "id": "polaris",
+  "level": "milkyway",
+  "name": "북극성",
+  "hip": 11767,
+  "note": "지구의 북쪽 축이 거의 이 별을 가리켜요."
+ },
+ {
+  "id": "deneb",
+  "level": "milkyway",
+  "name": "데네브",
+  "hip": 102098,
+  "note": "백조의 꼬리. 아주 멀지만 스스로 엄청나게 밝아요."
+ },
+ {
+  "id": "pleiades",
+  "level": "milkyway",
+  "name": "플레이아데스(좀생이별)",
+  "open": "Melotte 22",
+  "note": "함께 태어난 젊은 별 무리예요."
+ },
+ {
+  "id": "eagle",
+  "level": "milkyway",
+  "name": "독수리 성운 별무리",
+  "open": "NGC 6611",
+  "note": "'창조의 기둥' 사진이 찍힌 곳이에요."
+ },
+ {
+  "id": "orion-nebula",
+  "level": "milkyway",
+  "name": "오리온 대성운",
+  "ra": 83.8221,
+  "dec": -5.3911,
+  "distance": 1500,
+  "note": "지금도 새 별이 태어나는 구름이에요."
+ },
+ {
+  "id": "crab",
+  "level": "milkyway",
+  "name": "게 성운",
+  "ra": 83.6331,
+  "dec": 22.0145,
+  "distance": 6500,
+  "note": "1054년에 사람들이 본 초신성이 남긴 흔적이에요."
+ },
+ {
+  "id": "omega-cen",
+  "level": "milkyway",
+  "name": "오메가 센타우리",
+  "globular": "NGC 5139",
+  "note": "우리 은하에서 가장 큰 구상성단이에요."
+ },
+ {
+  "id": "tuc47",
+  "level": "milkyway",
+  "name": "큰부리새자리 47",
+  "globular": "NGC 104",
+  "note": "맨눈으로도 보이는 구상성단이에요."
+ },
+ {
+  "id": "m13",
+  "level": "milkyway",
+  "name": "헤라클레스 구상성단",
+  "globular": "NGC 6205",
+  "note": "1974년 아레시보 메시지를 보낸 곳이에요."
+ },
+ {
+  "id": "lmc",
+  "level": "galaxies",
+  "name": "대마젤란은하",
+  "galaxy": "LMC",
+  "note": "남반구 밤하늘에 구름처럼 보이는 이웃 은하예요."
+ },
+ {
+  "id": "smc",
+  "level": "galaxies",
+  "name": "소마젤란은하",
+  "galaxy": "SMC",
+  "note": "대마젤란은하 곁의 작은 은하예요."
+ },
+ {
+  "id": "m33",
+  "level": "galaxies",
+  "name": "삼각형자리 은하",
+  "galaxy": "MESSIER033",
+  "note": "우리 은하 동네에서 세 번째로 큰 은하예요."
+ },
+ {
+  "id": "m81",
+  "level": "galaxies",
+  "name": "보데 은하(M81)",
+  "galaxy": "MESSIER081",
+  "note": "나선팔이 뚜렷한 가까운 은하예요."
+ },
+ {
+  "id": "cena",
+  "level": "galaxies",
+  "name": "센타우루스 A",
+  "galaxy": "NGC5128",
+  "note": "검은 먼지 띠를 두른 은하예요."
+ },
+ {
+  "id": "m101",
+  "level": "galaxies",
+  "name": "바람개비 은하(M101)",
+  "galaxy": "MESSIER101",
+  "note": "정면으로 보이는 큰 나선은하예요."
+ },
+ {
+  "id": "m51",
+  "level": "galaxies",
+  "name": "소용돌이 은하(M51)",
+  "galaxy": "NGC5194",
+  "note": "작은 짝 은하와 손을 잡고 있어요."
+ },
+ {
+  "id": "m104",
+  "level": "galaxies",
+  "name": "솜브레로 은하(M104)",
+  "galaxy": "NGC4594",
+  "note": "챙 넓은 모자를 닮았어요."
+ },
+ {
+  "id": "virgo",
+  "level": "galaxies",
+  "name": "처녀자리 은하단",
+  "galaxy": "MESSIER_087",
+  "note": "은하 천여 개가 모인 가까운 은하단이에요. M87이 가운데 있어요.",
+  "distance": 55.0
+ },
+ {
+  "id": "fornax",
+  "level": "galaxies",
+  "name": "화로자리 은하단",
+  "galaxy": "NGC_1399",
+  "note": "처녀자리 다음으로 가까운 은하단이에요."
+ },
+ {
+  "id": "centaurus",
+  "level": "galaxies",
+  "name": "센타우루스자리 은하단",
+  "galaxy": "NGC_4696",
+  "note": "라니아케아 초은하단의 한 부분이에요."
+ },
+ {
+  "id": "norma",
+  "level": "galaxies",
+  "name": "거대 끌개 쪽(직각자자리)",
+  "galaxy": "ESO_137-_G_006",
+  "note": "주변 은하들이 이쪽으로 흘러가요."
+ },
+ {
+  "id": "perseus",
+  "level": "galaxies",
+  "name": "페르세우스자리 은하단",
+  "galaxy": "NGC_1275",
+  "note": "은하 필라멘트가 지나가는 큰 은하단이에요."
+ },
+ {
+  "id": "coma",
+  "level": "galaxies",
+  "name": "머리털자리 은하단",
+  "note": "1933년 츠비키가 암흑물질의 낌새를 처음 알아챈 곳이에요.",
+  "galaxy": "13000812+2758370"
+ }
+]

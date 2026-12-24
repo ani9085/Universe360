@@ -2,8 +2,9 @@ extends RefCounted
 ## 단순 궤도 모델. 카탈로그의 궤도 요소로 주어진 시각의 위치를 계산한다(정밀 천체력 아님).
 ##  - 행성: JPL "Approximate Positions of the Planets" Table 1 의 케플러 요소와 세기당 변화율
 ##  - 달: JPL 위성 평균 요소 + 근점·교점 세차 주기
-##  - 인근 항성: 적경·적위·시차에서 구한 고정 방향과 거리
-## 좌표는 J2000 평균 황도 기준 태양 중심 직교좌표(km)이며 64비트 float 배열로 다룬다.
+##  - 위성·왜행성·외계 행성: 한 시점의 타원 궤도(kepler_fixed)를 그대로 이어 쓴다
+##  - 다른 별·블랙홀·은하: 적경·적위와 거리에서 구한 고정 위치
+## 좌표는 J2000 평균 황도 기준, 그 계의 뿌리 천체(태양계면 태양) 중심 직교좌표(km)이며 64비트 float 배열로 다룬다.
 ## 화면 표시 전용이며 게임 시뮬레이션 상태에는 쓰지 않는다.
 
 const J2000_JD := 2451545.0
@@ -33,18 +34,16 @@ func au_km() -> float:
 
 ## 궤도 모델로 위치를 낼 수 있는 태양계 천체인지.
 func has_position(body_id: String) -> bool:
-	return body_id == "sol" or _elements.has(body_id)
+	return _elements.has(body_id) or (_catalog.has_body(body_id) and _catalog.system_of(body_id) == body_id)
 
 
-## 태양 중심 황도 좌표(km). 계산할 수 없으면 빈 배열.
+## 그 계의 중심에서 본 황도 좌표(km). 계산할 수 없으면 빈 배열.
 func position_km(body_id: String, jd: float) -> PackedFloat64Array:
-	if body_id == "sol":
-		return PackedFloat64Array([0.0, 0.0, 0.0])
 	if not _elements.has(body_id):
-		return PackedFloat64Array()
+		return PackedFloat64Array([0.0, 0.0, 0.0]) if has_position(body_id) else PackedFloat64Array()
 	var relative := relative_position_km(body_id, jd)
 	var parent_id: Variant = _elements[body_id]["parent_id"]
-	if parent_id == null or parent_id == "sol":
+	if parent_id == null or not _elements.has(parent_id):
 		return relative
 	var parent := position_km(parent_id, jd)
 	if parent.is_empty():
@@ -61,8 +60,10 @@ func relative_position_km(body_id: String, jd: float) -> PackedFloat64Array:
 	return _orbital_to_ecliptic(kepler, kepler["mean_anomaly"])
 
 
-## 두 태양계 천체 사이의 거리(km). 계산할 수 없으면 -1.
+## 같은 계에 있는 두 천체 사이의 거리(km). 계산할 수 없으면 -1.
 func distance_km(from_id: String, to_id: String, jd: float) -> float:
+	if _catalog.system_of(from_id) != _catalog.system_of(to_id):
+		return -1.0
 	var a := position_km(from_id, jd)
 	var b := position_km(to_id, jd)
 	if a.is_empty() or b.is_empty():
@@ -84,7 +85,7 @@ func orbit_points_km(body_id: String, jd: float, count: int) -> Array:
 	return points
 
 
-## 인근 항성의 황도 좌표 단위 방향 벡터. 위치 정보가 없으면 빈 배열.
+## 다른 별·블랙홀·은하의 황도 좌표 단위 방향 벡터. 위치 정보가 없으면 빈 배열.
 func star_direction(body_id: String) -> PackedFloat64Array:
 	var body: Dictionary = _catalog.get_body(body_id)
 	if body.is_empty() or body.get("ra_deg") == null or body.get("dec_deg") == null:
@@ -99,7 +100,7 @@ func star_direction(body_id: String) -> PackedFloat64Array:
 	return PackedFloat64Array([x, y * cos_e + z * sin_e, -y * sin_e + z * cos_e])
 
 
-## 인근 항성의 태양 기준 위치(광년).
+## 다른 계의 태양 기준 위치(광년).
 func star_position_ly(body_id: String) -> PackedFloat64Array:
 	var direction := star_direction(body_id)
 	var body: Dictionary = _catalog.get_body(body_id)
@@ -107,6 +108,20 @@ func star_position_ly(body_id: String) -> PackedFloat64Array:
 		return PackedFloat64Array()
 	var distance := float(body["distance_ly"])
 	return PackedFloat64Array([direction[0] * distance, direction[1] * distance, direction[2] * distance])
+
+
+## 두 천체 사이의 거리(광년). 같은 계 안이면 km 에서 환산한다. 모르면 -1.
+func distance_ly(from_id: String, to_id: String, jd: float) -> float:
+	var from_root: String = _catalog.system_of(from_id)
+	var to_root: String = _catalog.system_of(to_id)
+	if from_root == to_root:
+		var km := distance_km(from_id, to_id, jd)
+		return -1.0 if km < 0.0 else km / float(_catalog.constants().get("light_year_km", 9.4607304725808e12))
+	var a := PackedFloat64Array([0.0, 0.0, 0.0]) if from_root == "sol" else star_position_ly(from_root)
+	var b := PackedFloat64Array([0.0, 0.0, 0.0]) if to_root == "sol" else star_position_ly(to_root)
+	if a.is_empty() or b.is_empty():
+		return -1.0
+	return sqrt(pow(a[0] - b[0], 2.0) + pow(a[1] - b[1], 2.0) + pow(a[2] - b[2], 2.0))
 
 
 static func jd_to_calendar(jd: float) -> Dictionary:
@@ -136,8 +151,11 @@ static func format_date(jd: float) -> String:
 
 
 func _kepler_at(elements: Dictionary, jd: float) -> Dictionary:
-	if elements.get("model") == "jpl_sat_mean_elements":
-		return _satellite_kepler(elements, jd)
+	match elements.get("model"):
+		"jpl_sat_mean_elements":
+			return _satellite_kepler(elements, jd)
+		"kepler_fixed":
+			return _fixed_kepler(elements, jd)
 	return _planet_kepler(elements, jd)
 
 
@@ -153,6 +171,16 @@ func _planet_kepler(elements: Dictionary, jd: float) -> Dictionary:
 		"a": a, "e": e, "i": inclination,
 		"arg_peri": deg_to_rad(long_peri - long_node), "node": deg_to_rad(long_node),
 		"mean_anomaly": deg_to_rad(fposmod(mean_longitude - long_peri + 180.0, 360.0) - 180.0),
+	}
+
+
+func _fixed_kepler(elements: Dictionary, jd: float) -> Dictionary:
+	var days := jd - float(elements["epoch_jd"])
+	var mean_anomaly := float(elements["mean_anomaly_deg"]) + 360.0 * days / float(elements["period_days"])
+	return {
+		"a": float(elements["a_km"]), "e": float(elements["e"]), "i": deg_to_rad(float(elements["i_deg"])),
+		"arg_peri": deg_to_rad(float(elements["arg_peri_deg"])), "node": deg_to_rad(float(elements["node_deg"])),
+		"mean_anomaly": deg_to_rad(fposmod(mean_anomaly + 180.0, 360.0) - 180.0),
 	}
 
 

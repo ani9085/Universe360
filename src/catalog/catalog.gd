@@ -5,7 +5,7 @@ extends RefCounted
 const JsonUtil := preload("res://src/core/json_util.gd")
 const DEFAULT_PATH := "res://data/catalog/bodies.json"
 const STATUSES: Array = ["observed", "modelled", "generated"]
-const KINDS: Array = ["star", "planet", "moon"]
+const KINDS: Array = ["star", "planet", "moon", "dwarf", "pulsar", "blackhole", "galaxy", "imagined"]
 const NUMERIC_FIELDS: Array = ["radius_km", "orbit_radius_km", "distance_ly", "mass_kg"]
 const STATUS_KO := {"observed": "관측값", "modelled": "모델·파생값", "generated": "게임 설정"}
 
@@ -68,6 +68,37 @@ func list_bodies(parent_id: String = "") -> Array:
 
 func ids() -> Array:
 	return _order.duplicate()
+
+
+## 이 천체가 속한 계의 뿌리(태양계면 "sol", 블랙홀·은하는 자기 자신).
+func system_of(id: String) -> String:
+	var current := id
+	for _depth: int in range(8):
+		if not _bodies.has(current):
+			return ""
+		var parent: Variant = _bodies[current].get("parent_id")
+		if parent == null:
+			return current
+		current = parent
+	return current
+
+
+## 한 계에 속한 모든 천체 id (뿌리 포함, 카탈로그 순서).
+func system_bodies(root_id: String) -> Array:
+	return _order.filter(func(id: String) -> bool: return system_of(id) == root_id)
+
+
+## 태양에서 이 천체가 속한 계까지의 거리(광년). 태양계 안은 0.
+func distance_ly(id: String) -> float:
+	var root := system_of(id)
+	if root.is_empty():
+		return 0.0
+	var value: Variant = _bodies[root].get("distance_ly")
+	return 0.0 if value == null else float(value)
+
+
+func is_imagined(id: String) -> bool:
+	return _bodies.has(id) and _bodies[id].get("kind") == "imagined"
 
 
 func display_name(id: String) -> String:

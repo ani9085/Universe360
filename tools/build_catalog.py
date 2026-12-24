@@ -9,10 +9,15 @@
 
 수치를 고칠 때는 반드시 출처 페이지를 다시 조회하고 RETRIEVED 값을 갱신한다.
 확인하지 못한 값은 None(null)으로 두고 추정값을 넣지 않는다.
+위성·왜행성·외계 행성계·블랙홀은 catalog_far.py 에 있다.
 """
 import json
 import math
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import catalog_far  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "catalog", "bodies.json")
 
@@ -28,8 +33,6 @@ PC_KM = AU_KM * 648000.0 / math.pi
 LY_PER_PC = PC_KM / LY_KM
 
 RETRIEVED_JPL = "2026-12-24T00:53Z"
-RETRIEVED_GAIA = "2026-12-24T00:56Z"
-RETRIEVED_HIP = "2026-12-24T02:04Z"
 
 NASA_NOTE = "NASA/JPL 공개 수치 자료. 수치만 사용하며 NASA·JPL의 보증이나 제휴를 뜻하지 않습니다."
 
@@ -98,22 +101,6 @@ SOURCES = {
         "epoch": None,
         "license_note": "NASA NSSDCA 공개 수치 자료. 수치만 사용합니다.",
     },
-    "gaia_dr3": {
-        "title": "ESA Gaia DR3 — gaiadr3.gaia_source (Gaia Archive TAP)",
-        "source_url": "https://gea.esac.esa.int/archive/",
-        "retrieved_at": RETRIEVED_GAIA,
-        "data_status": "observed",
-        "epoch": "Gaia DR3 기준 시각 J2016.0 (ICRS)",
-        "license_note": "This work has made use of data from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC). 거리는 1/시차로 환산했고 고유운동은 반영하지 않았습니다.",
-    },
-    "hipparcos_new": {
-        "title": "Hipparcos, the New Reduction (van Leeuwen 2007) — Gaia Archive public.hipparcos_newreduction",
-        "source_url": "https://gea.esac.esa.int/archive/",
-        "retrieved_at": RETRIEVED_HIP,
-        "data_status": "observed",
-        "epoch": "Hipparcos 기준 시각 J1991.25 (ICRS)",
-        "license_note": "ESA Hipparcos 임무 자료(van Leeuwen 2007 재처리). 시리우스는 너무 밝아 Gaia DR3에 없어 Hipparcos 시차를 사용했습니다. 거리는 1/시차로 환산했습니다.",
-    },
     "game_rule": {
         "title": "UNIVERSE 360 게임 규칙",
         "source_url": None,
@@ -165,7 +152,9 @@ PLANET_NAMES = [
 GRAVITY = {"mercury": 3.70, "venus": 8.87, "earth": 9.80, "mars": 3.71, "jupiter": 24.79, "saturn": 10.44,
            "uranus": 8.87, "neptune": 11.15}
 GAS_GIANTS = {"jupiter", "saturn", "uranus", "neptune"}
-LANDABLE = {"sol.mercury", "sol.venus", "sol.earth.moon", "sol.mars"}  # 게임 규칙: 암석 천체(지구 제외)
+# 게임 규칙: 꼬마 행성으로 내릴 수 있는 곳
+LANDABLE = {"sol.earth", "sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter.io",
+            "sol.jupiter.europa", "sol.saturn.titan", "sol.pluto"}
 
 # ── 달: JPL sats/phys_par (GM, 평균 반지름), sats/elem (평균 요소) ──
 MOON_GM_KM3_S2 = 4902.800
@@ -180,16 +169,6 @@ MOON_ELEMENTS = {
 # ── 태양: NSSDCA Sun Fact Sheet ──
 SUN_RADIUS_KM = 695700.0
 SUN_MASS_KG = 1988400.0e24
-
-# ── 인근 항성: (id, 한글, 영문, 출처, 식별자, ra[deg], dec[deg], 시차[mas], 시차 오차[mas]) ──
-STARS = [
-    ("nearby.proxima-centauri", "프록시마 센타우리", "Proxima Centauri", "gaia_dr3",
-     "Gaia DR3 5853498713190525696", 217.39232147200883, -62.67607511676666, 768.0665391873573, 0.049872905),
-    ("nearby.barnards-star", "바너드별", "Barnard's Star", "gaia_dr3",
-     "Gaia DR3 4472832130942575872", 269.44850252543836, 4.739420051112412, 546.975939730948, 0.040116355),
-    ("nearby.sirius", "시리우스", "Sirius", "hipparcos_new",
-     "HIP 32349", 101.2885410520664, -16.713143062644765, 379.21, 1.58),
-]
 
 
 def sig(value, digits=7):
@@ -232,23 +211,6 @@ def planet(key, ko, en):
     }
 
 
-def star(body_id, ko, en, source, designation, ra, dec, plx, plx_err):
-    distance_pc = 1000.0 / plx
-    return {
-        "id": body_id, "parent_id": None, "name": f"{ko} ({en})", "name_ko": ko, "name_en": en,
-        "kind": "star", "subtype": "nearby",
-        "radius_km": None, "orbit_radius_km": None,
-        "distance_ly": sig(distance_pc * LY_PER_PC, 5), "distance_pc": sig(distance_pc, 6),
-        "landable": False, "mass_kg": None,
-        "designation": designation, "ra_deg": ra, "dec_deg": dec,
-        "parallax_mas": plx, "parallax_error_mas": plx_err,
-        "notes": ["반지름·질량은 이번 조회에서 확인하지 않아 비워 두었습니다."],
-        "provenance": {
-            "distance_ly": source, "parallax_mas": source, "position": source, "landable": "game_rule",
-        },
-    }
-
-
 def build():
     bodies = [{
         "id": "sol", "parent_id": None, "name": "태양 (Sun)", "name_ko": "태양", "name_en": "Sun",
@@ -277,17 +239,19 @@ def build():
                     "elements": "jpl_sat_elem", "position": "jpl_sat_elem", "landable": "game_rule",
                 },
             })
-    for row in STARS:
-        bodies.append(star(*row))
+        else:
+            bodies.extend(catalog_far.moons_of(key, LANDABLE))
+    bodies.extend(catalog_far.dwarfs(AU_KM, LANDABLE))
+    bodies.extend(catalog_far.far_bodies(AU_KM, LY_PER_PC))
     return {
-        "catalog_version": 2,
+        "catalog_version": 3,
         "generated_by": "tools/build_catalog.py",
         "constants": {
             "au_km": AU_KM, "light_year_km": sig(LY_KM, 12), "ly_per_pc": sig(LY_PER_PC, 10),
             "obliquity_deg": sig(OBLIQUITY_ARCSEC / 3600.0, 10),
             "source": "https://ssd.jpl.nasa.gov/astro_par.html", "retrieved_at": RETRIEVED_JPL,
         },
-        "sources": SOURCES,
+        "sources": {**SOURCES, **catalog_far.SOURCES},
         "bodies": bodies,
     }
 
