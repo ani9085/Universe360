@@ -18,12 +18,18 @@ const Colony := preload("res://src/colony/colony.gd")
 const Advisor := preload("res://src/autonomy/advisor.gd")
 const Governor := preload("res://src/autonomy/governor.gd")
 const Missions := preload("res://src/autonomy/missions.gd")
+const Worlds := preload("res://src/content/worlds.gd")
+const Letters := preload("res://src/letters/letters.gd")
+const Bond := preload("res://src/bond/bond.gd")
 
-const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF"]
+const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "DELIVER", "PLAY", "SLINGSHOT", "WRITE_CAPSULE"]
 
 var catalog: RefCounted
 var balance: RefCounted
 var ephemeris: RefCounted
+var worlds: RefCounted
+var letters: RefCounted
+var bond: RefCounted
 var navigation: RefCounted
 var colony: RefCounted
 var advisor: RefCounted
@@ -40,13 +46,16 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	catalog = Catalog.load_default()
 	balance = Balance.load_default()
 	ephemeris = Ephemeris.new(catalog)
-	navigation = Navigation.new(catalog, balance)
-	colony = Colony.new(balance, catalog)
+	worlds = Worlds.load_default()
+	letters = Letters.load_default()
+	bond = Bond.new(balance, worlds, letters, catalog)
+	navigation = Navigation.new(catalog, balance, letters)
+	colony = Colony.new(balance, catalog, worlds)
 	advisor = Advisor.new(balance, colony)
 	governor = Governor.new(balance, colony, advisor)
-	missions = Missions.new(balance)
+	missions = Missions.new(balance, worlds, catalog, navigation)
 	game = GameState.new(360, balance.start())
-	router = CommandRouter.new(game, navigation, colony, governor)
+	router = CommandRouter.new(game, navigation, colony, governor, bond, letters)
 	router.state_changed.connect(_on_state_changed)
 	save_store = SaveStore.new(save_path)
 
@@ -54,6 +63,18 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 func new_game(world_seed: int) -> void:
 	active = true
 	router.new_game(world_seed, balance.start())
+
+
+## 화면에서 새 게임을 시작한다: 집배원을 고르고 지구 우체국 앞마당에 선다.
+func begin(world_seed: int, hero_id: String) -> void:
+	new_game(world_seed)
+	router.dispatch({"type": "CHOOSE_HERO", "hero_id": hero_id})
+	router.dispatch({"type": "LAND", "body_id": Schema.EARTH})
+
+
+## 주인공의 이름과 글. 아직 고르지 않았으면 빈 사전.
+func hero() -> Dictionary:
+	return worlds.hero(str(router.peek()["hero"]))
 
 
 ## 읽기 전용 현재 상태(복사하지 않는다).
@@ -67,7 +88,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled:
 			var saved: Dictionary = save_store.save(router.peek())
 			if not saved["ok"]:
-				notice.emit("자동 저장 실패: %s" % saved["message"], "error")
+				notice.emit("저절로 저장하지 못했어요. %s" % saved["message"], "error")
 		if not str(result["message"]).is_empty():
 			notice.emit(result["message"], "good")
 	else:
@@ -116,13 +137,15 @@ func unlocked() -> Array:
 
 func _restore(loaded: Dictionary) -> Dictionary:
 	if loaded["ok"]:
+		if loaded.get("migrated", false):
+			letters.backfill(loaded["state"], balance)
 		if router.restore(loaded["state"]):
 			active = true
-			notice.emit("저장한 게임을 불러왔습니다.", "good")
+			notice.emit("이어서 시작해요.", "good")
 		else:
 			loaded["ok"] = false
 			loaded["code"] = "CORRUPT"
-			loaded["message"] = "저장 파일의 내용이 올바르지 않습니다."
+			loaded["message"] = "저장 파일의 내용이 올바르지 않아요."
 	return loaded
 
 

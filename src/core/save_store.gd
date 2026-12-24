@@ -4,7 +4,9 @@ extends RefCounted
 
 const Schema := preload("res://src/contracts/schema.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
-const DEFAULT_PATH := "user://save_v2.json"
+const DEFAULT_PATH := "user://save_v3.json"
+# 예전 저장. 읽기만 하고 고치거나 지우지 않는다.
+const LEGACY_PATH := "user://save_v2.json"
 
 var path: String
 var backup_path: String
@@ -18,7 +20,12 @@ func _init(save_path: String = DEFAULT_PATH) -> void:
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(path) or FileAccess.file_exists(backup_path)
+	return FileAccess.file_exists(path) or FileAccess.file_exists(backup_path) or _has_legacy()
+
+
+## 기본 저장 자리를 쓸 때만 예전 판(v2)의 저장을 찾아본다.
+func _has_legacy() -> bool:
+	return path == DEFAULT_PATH and FileAccess.file_exists(LEGACY_PATH)
 
 
 func has_backup() -> bool:
@@ -29,46 +36,48 @@ func has_backup() -> bool:
 func save(state: Dictionary) -> Dictionary:
 	var problem: String = Schema.validate_state(state)
 	if not problem.is_empty():
-		return _result(false, "INVALID_STATE", "저장할 수 없는 상태입니다: %s" % problem)
+		return _result(false, "INVALID_STATE", "지금은 저장할 수 없어요: %s" % problem)
 	var existing := _read(path)
 	if existing["code"] == "FUTURE_SCHEMA":
-		return _result(false, "FUTURE_SCHEMA", "더 새로운 버전의 저장 파일이 있어 덮어쓰지 않았습니다.")
+		return _result(false, "FUTURE_SCHEMA", "더 새로운 판의 저장 파일이 있어 덮어쓰지 않았어요.")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
-		return _result(false, "WRITE_FAILED", "저장 파일을 쓸 수 없습니다. 기존 저장은 그대로입니다.")
+		return _result(false, "WRITE_FAILED", "저장 파일을 쓸 수 없어요. 앞서 저장한 것은 그대로 있어요.")
 	file.store_string(JSON.stringify(state, "\t"))
 	file.close()
 	var written := _read(temp_path)
 	if not written["ok"]:
 		_remove(temp_path)
-		return _result(false, "WRITE_FAILED", "저장한 내용을 확인하지 못했습니다. 기존 저장은 그대로입니다.")
+		return _result(false, "WRITE_FAILED", "저장한 내용을 확인하지 못했어요. 앞서 저장한 것은 그대로 있어요.")
 	var had_main := FileAccess.file_exists(path)
 	if had_main:
 		if existing["ok"]:
 			_remove(backup_path)
 			if _rename(path, backup_path) != OK:
 				_remove(temp_path)
-				return _result(false, "WRITE_FAILED", "기존 저장을 백업하지 못했습니다. 기존 저장은 그대로입니다.")
+				return _result(false, "WRITE_FAILED", "예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요.")
 		else:
 			_remove(path)
 	if _rename(temp_path, path) != OK:
 		if had_main and existing["ok"]:
 			_rename(backup_path, path)
 		_remove(temp_path)
-		return _result(false, "WRITE_FAILED", "저장 파일을 교체하지 못했습니다. 기존 저장은 그대로입니다.")
-	return _result(true, "OK", "저장했습니다.")
+		return _result(false, "WRITE_FAILED", "저장 파일을 바꾸지 못했어요. 앞서 저장한 것은 그대로 있어요.")
+	return _result(true, "OK", "저장했어요.")
 
 
-## {ok, code, message, state, backup_available}
+## {ok, code, message, state, backup_available, migrated}
 func load_state() -> Dictionary:
 	var loaded := _read(path)
+	if loaded["code"] == "NO_SAVE" and _has_legacy() and not has_backup():
+		loaded = _read(LEGACY_PATH)
 	loaded["backup_available"] = false
 	if not loaded["ok"] and loaded["code"] != "FUTURE_SCHEMA":
 		loaded["backup_available"] = _read(backup_path)["ok"]
 		if loaded["code"] == "NO_SAVE" and loaded["backup_available"]:
 			loaded["code"] = "CORRUPT"
-			loaded["message"] = "저장 파일이 없지만 백업이 남아 있습니다."
+			loaded["message"] = "저장 파일은 없지만 예비 저장이 남아 있어요."
 	return loaded
 
 
@@ -76,7 +85,7 @@ func load_backup() -> Dictionary:
 	var loaded := _read(backup_path)
 	loaded["backup_available"] = false
 	if not loaded["ok"] and loaded["code"] == "NO_SAVE":
-		loaded["message"] = "백업 파일이 없습니다."
+		loaded["message"] = "예비 저장이 없어요."
 	return loaded
 
 
@@ -87,21 +96,28 @@ func delete_all() -> void:
 
 func _read(target: String) -> Dictionary:
 	if not FileAccess.file_exists(target):
-		return _loaded(false, "NO_SAVE", "저장 파일이 없습니다.")
+		return _loaded(false, "NO_SAVE", "저장 파일이 없어요.")
 	var parsed: Dictionary = JsonUtil.read(target)
 	if not parsed["ok"] or not parsed["data"] is Dictionary:
-		return _loaded(false, "CORRUPT", "저장 파일이 손상되어 읽을 수 없습니다.")
+		return _loaded(false, "CORRUPT", "저장 파일이 망가져서 읽을 수 없어요.")
 	var data: Dictionary = parsed["data"]
 	var version: Variant = data.get("schema_version")
 	if typeof(version) == TYPE_INT and version > Schema.VERSION:
 		return _loaded(false, "FUTURE_SCHEMA",
-				"이 저장 파일은 더 새로운 버전(스키마 %d)에서 만들어져 불러올 수 없습니다. 파일은 그대로 두었습니다." % version)
+				"더 새로운 판(스키마 %d)에서 만든 저장 파일이라 열 수 없어요. 파일은 그대로 두었어요." % version)
+	var migrated := false
+	if typeof(version) == TYPE_INT and version == 2:
+		data = Schema.migrate_v2(data)
+		migrated = true
+		version = data["schema_version"]
 	if typeof(version) == TYPE_INT and version < Schema.VERSION:
-		return _loaded(false, "OLD_SCHEMA", "이전 버전(스키마 %d)의 저장 파일이라 불러올 수 없습니다." % version)
+		return _loaded(false, "OLD_SCHEMA", "너무 오래된 판(스키마 %d)의 저장 파일이라 열 수 없어요." % version)
 	var state: Dictionary = Schema.normalize(data)
 	if not Schema.is_valid(state):
-		return _loaded(false, "CORRUPT", "저장 파일의 내용이 올바르지 않습니다.")
-	return _loaded(true, "OK", "불러왔습니다.", state)
+		return _loaded(false, "CORRUPT", "저장 파일의 내용이 올바르지 않아요.")
+	var result := _loaded(true, "OK", "불러왔어요.", state)
+	result["migrated"] = migrated
+	return result
 
 
 func _rename(from: String, to: String) -> Error:

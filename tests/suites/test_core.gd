@@ -18,11 +18,11 @@ static func _schema(t: RefCounted) -> void:
 	var game: RefCounted = t.session(777, false)
 	var state: Dictionary = game.router.snapshot()
 	t.eq(Schema.validate_state(state), "", "새 게임 상태가 스키마를 통과한다")
-	t.eq(state["schema_version"], 2, "schema_version = 2")
+	t.eq(state["schema_version"], 3, "schema_version = 3")
 	t.eq(state["world_seed"], 777, "world_seed 보존")
 	t.eq(state["ship"]["body_id"], "sol.earth", "지구에서 시작")
 	t.eq(state["ship"]["mode"], "ORBIT", "궤도 상태로 시작")
-	t.eq(state["ship"]["fuel"], 20, "연료 20 (달까지 갈 만큼 — 나머지는 문화교류로 얻는다)")
+	t.eq(state["ship"]["fuel"], 20, "연료 20 (화성까지 갈 만큼 — 나머지는 이웃과 친해져서 얻는다)")
 	t.eq(game.balance.fuel_capacity_for(state), 40, "연료 탱크 40")
 	t.eq(state["ship"]["cargo"]["metal"], 50, "금속 50")
 	t.eq(state["ship"]["cargo"]["ice"], 20, "얼음 20")
@@ -33,6 +33,8 @@ static func _schema(t: RefCounted) -> void:
 	t.eq(state["speed"], 1, "배속 1×")
 	t.eq(state["paused"], false, "일시정지 아님")
 	t.ok(state["colonies"].is_empty(), "기지 없음")
+	t.ok(state["bonds"].is_empty() and state["relays"].is_empty() and state["mail"] == 0, "사이·중계소·배달 기록 없음")
+	t.eq(game.router.peek()["hero"], "haru", "검사용 세션은 하루로 시작")
 
 	t.suite("core/schema — 잘못된 상태 거부")
 	var broken: Dictionary = state.duplicate(true)
@@ -48,7 +50,7 @@ static func _schema(t: RefCounted) -> void:
 	broken["ship"]["mode"] = "FLIGHT"
 	t.ok(not Schema.is_valid(broken), "목적지 없는 비행 상태 거부")
 	broken = state.duplicate(true)
-	broken["schema_version"] = 1
+	broken["schema_version"] = 2
 	t.ok(not Schema.is_valid(broken), "다른 스키마 버전 거부")
 	broken = state.duplicate(true)
 	broken["tick"] = 1.5
@@ -56,6 +58,17 @@ static func _schema(t: RefCounted) -> void:
 	broken = state.duplicate(true)
 	broken.erase("log")
 	t.ok(not Schema.is_valid(broken), "필드 누락 거부")
+	broken = state.duplicate(true)
+	broken["bonds"][Schema.MOON] = Schema.new_bond()
+	broken["bonds"][Schema.MOON]["greeted"] = [1, 1]
+	t.ok(not Schema.is_valid(broken), "같은 이웃을 두 번 적은 기록 거부")
+	broken = state.duplicate(true)
+	broken["bonds"][Schema.MOON] = Schema.new_bond()
+	broken["bonds"][Schema.MOON]["best"] = 4
+	t.ok(not Schema.is_valid(broken), "별 4개 기록 거부")
+	broken = state.duplicate(true)
+	broken["capsule"] = {"text": "안녕"}
+	t.ok(not Schema.is_valid(broken), "덜 적힌 시간 우체통 거부")
 	t.ok(not Schema.is_valid("문자열"), "사전이 아닌 값 거부")
 
 
@@ -170,9 +183,37 @@ static func _save(t: RefCounted) -> void:
 	t.eq(store.load_backup()["state"], original, "손상 파일은 백업을 덮어쓰지 않는다")
 
 	file = FileAccess.open(store.path, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"schema_version": 2, "tick": 3}))
+	file.store_string(JSON.stringify({"schema_version": 3, "tick": 3}))
 	file.close()
 	t.code(store.load_state(), "CORRUPT", "필드가 빠진 저장은 CORRUPT")
+
+	t.suite("core/save — 예전 저장(v2)을 옮겨 온다")
+	var old: Dictionary = original.duplicate(true)
+	old["schema_version"] = 2
+	for key: String in ["hero", "bonds", "relays", "mail", "capsule", "letters"]:
+		old.erase(key)
+	var old_colony: Dictionary = old["colonies"][Schema.MOON]
+	old_colony["friends"] = [0, 2]
+	old_colony["helped"] = true
+	old_colony["found"] = [1, 3, 7]
+	old_colony["stars"] = 3
+	old_colony["last_exchange"] = 5
+	var old_text := JSON.stringify(old)
+	file = FileAccess.open(store.path, FileAccess.WRITE)
+	file.store_string(old_text)
+	file.close()
+	loaded = other.load_game()
+	t.ok(loaded["ok"], "v2 저장을 불러온다")
+	var moved: Dictionary = other.router.snapshot()
+	t.eq(moved["schema_version"], 3, "v3 으로 바뀐다")
+	t.eq(moved["hero"], "haru", "주인공은 하루로 이어진다")
+	t.eq(moved["bonds"][Schema.MOON]["greeted"], [0, 2], "인사한 이웃을 옮긴다")
+	t.eq(moved["bonds"][Schema.MOON]["found"], [1, 3], "이제 없는 번호의 보물은 뺀다")
+	t.eq(moved["bonds"][Schema.MOON]["points"], 2 * 6 + 20 + 30 + 2 * 3, "한 일을 친밀도로 바꾼다")
+	t.ok(not moved["colonies"][Schema.MOON].has("friends"), "기지에서는 이웃 기록을 뺀다")
+	t.eq(moved["colonies"][Schema.MOON]["buildings"], original["colonies"][Schema.MOON]["buildings"], "지은 시설은 그대로")
+	t.ok("stars:sol.earth.moon" in _triggers(other, moved["letters"]["received"]), "별 3개를 딴 곳의 편지를 채워 준다")
+	t.eq(FileAccess.get_file_as_string(store.path), old_text, "불러오기만 해서는 예전 파일을 고치지 않는다")
 
 	t.suite("core/save — 미래 스키마 보호")
 	var future: Dictionary = original.duplicate(true)
@@ -191,3 +232,7 @@ static func _save(t: RefCounted) -> void:
 	t.code(store.save(invalid), "INVALID_STATE", "올바르지 않은 상태는 저장하지 않는다")
 	t.ok(not store.has_save(), "실패한 저장은 파일을 남기지 않는다")
 	store.delete_all()
+
+
+static func _triggers(game: RefCounted, ids: Array) -> Array:
+	return ids.map(func(id: String) -> String: return game.letters.letter(id)["on"])

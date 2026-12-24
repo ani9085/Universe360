@@ -1,0 +1,144 @@
+extends RefCounted
+## 세계·이웃·주인공·배달 편지의 글(data/worlds, data/heroes.json, data/post).
+## 글만 담는다. 점수·우표값 같은 규칙 수치는 balance.json 에 있다.
+
+const JsonUtil := preload("res://src/core/json_util.gd")
+const WORLDS_PATH := "res://data/worlds/worlds.json"
+const HEROES_PATH := "res://data/heroes.json"
+const POST_PATH := "res://data/post/deliveries.json"
+const EARTH := "sol.earth"
+
+var errors: Array = []
+var _worlds: Dictionary = {}
+var _order: Array = []
+var _waypoints: Dictionary = {}
+var _heroes: Dictionary = {}
+var _hero_order: Array = []
+var _deliveries: Array = []
+
+
+static func load_default() -> RefCounted:
+	var content: RefCounted = new()
+	var data: Dictionary = content._read(WORLDS_PATH)
+	for world: Dictionary in data.get("worlds", []):
+		content._worlds[world["id"]] = world
+		content._order.append(world["id"])
+	for place: Dictionary in data.get("waypoints", []):
+		content._waypoints[place["id"]] = place
+	for hero: Dictionary in content._read(HEROES_PATH).get("heroes", []):
+		content._heroes[hero["id"]] = hero
+		content._hero_order.append(hero["id"])
+	content._deliveries = content._read(POST_PATH).get("deliveries", [])
+	return content
+
+
+func _read(path: String) -> Dictionary:
+	var loaded: Dictionary = JsonUtil.read(path)
+	if loaded["ok"] and loaded["data"] is Dictionary:
+		return loaded["data"]
+	errors.append("%s: %s" % [path, loaded["error"]])
+	push_error("worlds: %s" % errors[-1])
+	return {}
+
+
+# ── 세계 ──
+
+## 내려서 이웃을 만날 수 있는 곳(이야기 순서).
+func world_ids() -> Array:
+	return _order.duplicate()
+
+
+func has_world(id: String) -> bool:
+	return _worlds.has(id)
+
+
+func world(id: String) -> Dictionary:
+	return _worlds.get(id, {})
+
+
+func waypoint_ids() -> Array:
+	return _waypoints.keys()
+
+
+func waypoint(id: String) -> Dictionary:
+	return _waypoints.get(id, {})
+
+
+## 편지 새총이 있는 블랙홀 중계소인지.
+func is_relay(id: String) -> bool:
+	return bool(_waypoints.get(id, {}).get("relay", false))
+
+
+## 그곳에 붙인 이름(발자국 마을, 가이아 BH1 중계소…).
+func title(id: String) -> String:
+	if _worlds.has(id):
+		return str(_worlds[id]["title"])
+	return str(_waypoints.get(id, {}).get("title", ""))
+
+
+func arrive_text(id: String) -> String:
+	return str(world(id).get("arrive", _waypoints.get(id, {}).get("arrive", "")))
+
+
+func species(id: String) -> String:
+	return str(_worlds.get(id, {}).get("species", "이웃"))
+
+
+func game(id: String) -> String:
+	return str(_worlds.get(id, {}).get("game", ""))
+
+
+## 기지를 지을 수 있는 곳인지. 우체국·극장·도서관은 함께 쓰는 곳이라 짓지 않는다.
+func allows_base(id: String) -> bool:
+	return bool(_worlds.get(id, {}).get("base", false))
+
+
+func wish(id: String) -> Dictionary:
+	return _worlds.get(id, {}).get("wish", {})
+
+
+## 숨은 물건 {name, items[[이름, 이야기]…]}
+func found(id: String) -> Dictionary:
+	return _worlds.get(id, {}).get("found", {"name": "물건", "items": []})
+
+
+## 그곳의 이웃 다섯. 지구에는 국장님과, 고르지 않은 주인공 넷이 있다(hero 칸에 id 가 있다).
+func neighbours(id: String, hero_id: String = "") -> Array:
+	var result: Array = _worlds.get(id, {}).get("neighbours", []).duplicate(true)
+	if id == EARTH:
+		for other: String in _hero_order:
+			if other != hero_id and result.size() < 5:
+				var hero_data: Dictionary = _heroes[other]
+				result.append({"name": hero_data["name"], "word": hero_data["word"], "meaning": hero_data["meaning"],
+						"hello": hero_data["hello"], "talk": hero_data["talk"], "hero": other})
+	return result
+
+
+func neighbour(id: String, index: int, hero_id: String = "") -> Dictionary:
+	var all := neighbours(id, hero_id)
+	return all[index] if index >= 0 and index < all.size() else {}
+
+
+# ── 주인공 ──
+
+func hero_ids() -> Array:
+	return _hero_order.duplicate()
+
+
+func has_hero(id: Variant) -> bool:
+	return id is String and _heroes.has(id)
+
+
+func hero(id: String) -> Dictionary:
+	return _heroes.get(id, {})
+
+
+# ── 배달 편지 ──
+
+func delivery_count() -> int:
+	return _deliveries.size()
+
+
+## index 번째 배달 편지. 모두 전했으면 빈 사전.
+func delivery(index: int) -> Dictionary:
+	return _deliveries[index] if index >= 0 and index < _deliveries.size() else {}

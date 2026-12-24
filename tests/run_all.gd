@@ -9,6 +9,8 @@ const SUITES := {
 	"catalog": preload("res://tests/suites/test_catalog.gd"),
 	"navigation": preload("res://tests/suites/test_navigation.gd"),
 	"colony": preload("res://tests/suites/test_colony.gd"),
+	"bond": preload("res://tests/suites/test_bond.gd"),
+	"content": preload("res://tests/suites/test_content.gd"),
 	"autonomy": preload("res://tests/suites/test_autonomy.gd"),
 	"integration": preload("res://tests/suites/test_integration.gd"),
 	"playthrough": preload("res://tests/suites/test_playthrough.gd"),

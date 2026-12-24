@@ -19,8 +19,8 @@ static func run(t: RefCounted) -> void:
 	_extended_industry(t)
 	_evaluate(t)
 	_planet_traits(t)
-	_exchange(t)
 	_native_homes(t)
+	_shared_places(t)
 
 
 static func _terrain(t: RefCounted) -> void:
@@ -342,12 +342,13 @@ static func _extended_industry(t: RefCounted) -> void:
 	t.eq(game.colony.evaluate(game.state(), MOON)["stage_name"], "채굴 캠프", "발전기와 채굴기가 있으면 채굴 캠프 단계")
 
 	t.patch(game, func(state: Dictionary) -> void:
-		state["ship"]["fuel"] = 97
-		state["colonies"][MOON]["stars"] = 3
+		state["ship"]["fuel"] = 47
+		state["bonds"][MOON] = Schema.new_bond()
+		state["bonds"][MOON]["points"] = 20
 	)
 	var transfer := {"type": "TRANSFER", "colony_id": MOON, "resource": "fuel", "amount": 3, "direction": "colony_to_ship"}
 	t.ok(game.dispatch(transfer)["ok"], "기지 연료를 우주선에 주유")
-	t.eq(game.state()["ship"]["fuel"], 100, "연료 100 (별 3개로 커진 탱크 가득)")
+	t.eq(game.state()["ship"]["fuel"], 50, "연료 50 (한 단계 친해져 커진 탱크 가득)")
 	t.code(game.dispatch(_with(transfer, {"amount": 1})), "CAPACITY_EXCEEDED", "연료 탱크 용량 초과")
 	t.eq(t.inventory(game, "fuel"), 1, "거부 시 기지 연료 그대로")
 
@@ -434,7 +435,7 @@ static func _planet_traits(t: RefCounted) -> void:
 		var report: Dictionary = game.colony.evaluate(game.state(), body_id)
 		t.eq(report["power_supply"], expected[body_id], "%s: 발전기 1대 전력 %d (햇빛 %d%%)" % [body_id, expected[body_id], report["solar_percent"]])
 		var planet: Dictionary = game.balance.planet(body_id)
-		t.ok(str(planet["title"]).length() > 1 and str(planet["trait"]).length() > 5, "%s: 이름과 특징 설명이 있다" % body_id)
+		t.ok(str(planet["power_note"]).length() > 5, "%s: 발전 세기를 설명하는 글이 있다" % body_id)
 		var total := 0
 		for resource: String in planet["deposit_counts"]:
 			total += int(planet["deposit_counts"][resource])
@@ -445,69 +446,53 @@ static func _planet_traits(t: RefCounted) -> void:
 	t.near(float(catalog.get_body(MARS)["surface_gravity_ms2"]), 3.71, 0.001, "화성 표면 중력 (JPL)")
 	t.eq(catalog.provenance(MOON, "surface_gravity_ms2").get("data_status"), "modelled", "중력은 파생값으로 표시")
 
-	t.suite("colony — 원주민의 소원 (우정 배달)")
+	t.suite("colony — 부탁을 들어준 이웃은 채굴을 거든다")
 	var game: RefCounted = t.landed(360, MOON, false)
-	var gift := {"type": "GIFT", "colony_id": MOON}
-	var before: Dictionary = game.router.snapshot()
-	t.code(game.dispatch(gift), "LOCKED", "친구가 되기 전에는 소원을 모른다")
-	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
-	game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": 0})
-	var research_before: int = game.state()["research"]
-	var result: Dictionary = game.dispatch(gift)
-	t.ok(result["ok"], "달토끼에게 얼음 10 선물")
-	t.eq(game.state()["ship"]["cargo"]["ice"], 10, "우주선 얼음 20 → 10")
-	t.eq(game.state()["ship"]["cargo"]["metal"], 60, "답례로 금속 +10")
-	t.eq(game.state()["colonies"][MOON]["helped"], true, "소원 완료 기록")
-	t.eq(game.state()["research"] - research_before, 10, "행성 이야기를 들려줘서 연구 +10")
-	before = game.router.snapshot()
-	t.code(game.dispatch(gift), "INVALID_TARGET", "소원은 한 번만")
-	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
+	game.dispatch({"type": "GREET", "place_id": MOON, "neighbour_id": 0})
+	t.ok(game.dispatch({"type": "GIFT", "place_id": MOON})["ok"], "달토끼에게 얼음 10")
 	for resource: String in ["metal", "parts"]:
 		game.dispatch({"type": "TRANSFER", "colony_id": MOON, "resource": resource, "amount": 20, "direction": "ship_to_colony"})
 	t.build_free(game, "solar")
 	t.build_miner(game, t.deposits_of(game, "ore")[0])
 	game.router.step_ticks(4)
-	t.eq(t.inventory(game, "ore"), 12, "소원을 들어준 행성은 원주민이 도와 채굴 +1 (4 tick 에 12)")
+	t.eq(t.inventory(game, "ore"), 12, "거들어 주어 채굴 +1 (4 tick 에 12)")
 
-	game = t.landed(360, MARS, false)
-	game.dispatch({"type": "BEFRIEND", "colony_id": MARS, "native_id": 1})
-	t.patch(game, func(state: Dictionary) -> void:
-		state["ship"]["cargo"]["metal"] = 5
-		state["colonies"][MARS]["inventory"]["metal"] = 8
-	)
-	before = game.router.snapshot()
-	t.code(game.dispatch({"type": "GIFT", "colony_id": MARS}), "INSUFFICIENT_RESOURCE", "금속 13 으로는 20 을 선물할 수 없다")
-	t.eq(game.router.snapshot(), before, "거부 후 상태 불변 (부분 차감 없음)")
-	t.patch(game, func(state: Dictionary) -> void:
-		state["colonies"][MARS]["inventory"]["metal"] = 30
-	)
-	t.ok(game.dispatch({"type": "GIFT", "colony_id": MARS})["ok"], "우주선과 기지의 금속을 합쳐 선물")
-	t.eq(game.state()["ship"]["cargo"]["metal"], 0, "우주선 것을 먼저 쓴다")
-	t.eq(t.inventory(game, "metal", MARS), 15, "모자란 만큼만 기지에서")
-	t.eq(game.state()["ship"]["cargo"]["ice"], 30, "화성의 답례: 얼음 +10")
-	game.dispatch({"type": "TAKEOFF"})
-	t.code(game.dispatch({"type": "GIFT", "colony_id": MARS}), "INVALID_MODE", "궤도에서는 선물할 수 없다")
-
-	t.suite("colony — 숨은 보물 찾기")
+	t.suite("colony — 숨은 물건 자리")
 	game = t.landed()
 	var colony: Dictionary = t.colony_of(game)
-	var spots: Array = Terrain.treasure_spots(MOON, colony["seed"], colony["generator_version"], 8, 60, 460)
-	t.eq(spots.size(), 8, "보물 자리 8곳")
-	t.eq(Terrain.treasure_spots(MOON, colony["seed"], colony["generator_version"], 8, 60, 460), spots, "보물 자리는 seed 로 재현")
+	var spots: Array = Terrain.treasure_spots(MOON, colony["seed"], colony["generator_version"], 5, 60, 460)
+	t.eq(spots.size(), 5, "물건 자리 5곳")
+	t.eq(Terrain.treasure_spots(MOON, colony["seed"], colony["generator_version"], 5, 60, 460), spots, "물건 자리는 seed 로 재현")
 	var inside := true
 	for spot: Vector2i in spots:
 		if spot.x < 60 or spot.x > 460 or spot.y < 0 or spot.y >= 3600:
 			inside = false
-	t.ok(inside, "보물은 착륙장에서 60~460 m, 방향 0~360°")
-	research_before = game.state()["research"]
-	t.ok(game.dispatch({"type": "COLLECT", "colony_id": MOON, "item_id": 3})["ok"], "보물 줍기")
-	t.eq(t.colony_of(game)["found"], [3], "찾은 보물 기록")
-	t.eq(game.state()["research"] - research_before, 2, "연구 +2")
-	before = game.router.snapshot()
-	t.code(game.dispatch({"type": "COLLECT", "colony_id": MOON, "item_id": 3}), "INVALID_TARGET", "같은 보물은 한 번만")
-	t.code(game.dispatch({"type": "COLLECT", "colony_id": MOON, "item_id": 8}), "INVALID_TARGET", "없는 보물")
-	t.code(game.dispatch({"type": "COLLECT", "colony_id": MOON, "item_id": -1}), "INVALID_TARGET", "음수 번호")
-	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
+	t.ok(inside, "착륙장에서 60~460 m, 방향 0~360°")
+
+
+## 우체국·극장·도서관은 함께 쓰는 곳이라 기지를 짓지 않는다. 나머지 열한 곳은 지을 수 있다.
+static func _shared_places(t: RefCounted) -> void:
+	t.suite("colony — 열네 세계의 터")
+	var game: RefCounted = t.session()
+	var shared: Array = []
+	for body_id: String in game.worlds.world_ids():
+		t.teleport(game, body_id)
+		var colony: Dictionary = game.state()["colonies"][body_id]
+		var homes: Array = Terrain.native_spots(body_id, colony["seed"], colony["generator_version"], 5, colony["deposits"])
+		t.eq(homes.size(), 5, "%s: 이웃 다섯의 집 자리" % body_id)
+		t.eq(Schema.validate_colony(colony), "", "%s: 기지 스키마 통과" % body_id)
+		t.ok(Terrain.profile(body_id) != Terrain.DEFAULT_PROFILE, "%s: 그곳만의 지형" % body_id)
+		t.patch(game, func(state: Dictionary) -> void:
+			state["colonies"][body_id]["inventory"]["metal"] = 40
+			state["colonies"][body_id]["inventory"]["parts"] = 20
+		)
+		var built: Dictionary = t.build_free(game, "solar", body_id)
+		if game.worlds.allows_base(body_id):
+			t.ok(built["ok"], "%s: 발전기를 지을 수 있다" % body_id)
+		else:
+			shared.append(body_id)
+			t.code(built, "INVALID_PLACEMENT", "%s: 함께 쓰는 곳이라 짓지 않는다" % body_id)
+	t.eq(shared, ["sol.earth", "kepler16.moon", "andromeda.library"], "짓지 않는 곳 셋")
 
 
 static func _native_homes(t: RefCounted) -> void:
@@ -529,45 +514,6 @@ static func _native_homes(t: RefCounted) -> void:
 			state["colonies"][MOON]["inventory"]["metal"] = 40
 		)
 	t.ok(safe, "도우미가 고르는 빈자리는 원주민의 집을 피한다 (12번 연속 건설)")
-
-
-static func _exchange(t: RefCounted) -> void:
-	t.suite("colony — 문화교류: 별을 받으면 연료가 차고 탱크가 커진다")
-	var game: RefCounted = t.landed(360, MOON, false)
-	t.patch(game, func(state: Dictionary) -> void:
-		state["ship"]["fuel"] = 15
-	)
-	var play := {"type": "EXCHANGE", "colony_id": MOON, "stars": 3}
-	var before: Dictionary = game.router.snapshot()
-	t.code(game.dispatch(play), "LOCKED", "친구가 되기 전에는 문화교류를 할 수 없다")
-	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
-	game.dispatch({"type": "BEFRIEND", "colony_id": MOON, "native_id": 0})
-	t.eq(game.balance.fuel_capacity_for(game.state()), 40, "처음 연료 탱크 40")
-	t.ok(game.dispatch({"type": "EXCHANGE", "colony_id": MOON, "stars": 0})["ok"], "별 0개: 다시 도전 가능")
-	t.eq(game.state()["ship"]["fuel"], 15, "별 0개는 연료 변화 없음")
-	t.eq(game.colony.exchange_wait(game.state(), MOON), 0, "별 0개는 쉬는 시간 없음")
-	t.ok(game.dispatch({"type": "EXCHANGE", "colony_id": MOON, "stars": 2})["ok"], "별 2개")
-	t.eq(game.state()["ship"]["fuel"], 45, "연료 +30 (별 1개당 15)")
-	t.eq(game.balance.fuel_capacity_for(game.state()), 80, "탱크 40 → 80 (별 1개당 +20)")
-	t.eq(t.colony_of(game)["stars"], 2, "행성별 최고 별 기록")
-	before = game.router.snapshot()
-	t.code(game.dispatch(play), "LOCKED", "쉬는 시간에는 다시 할 수 없다")
-	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
-	t.eq(game.colony.exchange_wait(game.state(), MOON), 60, "쉬는 시간 60 tick")
-	game.router.step_ticks(60)
-	t.ok(game.dispatch(play)["ok"], "쉬는 시간이 지나면 다시 가능 (별 3개)")
-	t.eq(game.balance.fuel_capacity_for(game.state()), 100, "최고 기록이 오르면 탱크 100")
-	t.eq(game.state()["ship"]["fuel"], 90, "연료 +45")
-	game.router.step_ticks(60)
-	game.dispatch({"type": "EXCHANGE", "colony_id": MOON, "stars": 1})
-	t.eq(t.colony_of(game)["stars"], 3, "낮은 점수로 최고 기록이 내려가지 않는다")
-	t.eq(game.state()["ship"]["fuel"], 100, "연료는 탱크 용량까지만 찬다")
-	t.code(game.dispatch({"type": "EXCHANGE", "colony_id": MOON, "stars": 4}), "INVALID_TARGET", "별 4개는 없다")
-	t.code(game.dispatch({"type": "EXCHANGE", "colony_id": MOON, "stars": "많이"}), "INVALID_TARGET", "잘못된 값")
-	for body_id: String in [MOON, MARS, "sol.mercury", "sol.venus"]:
-		var game_info: Dictionary = game.balance.planet(body_id).get("exchange", {})
-		t.ok(game_info.get("mode") in ["rhythm", "memory"] and str(game_info.get("name", "")).length() > 3,
-				"%s: 행성마다 다른 문화교류 놀이 (%s)" % [body_id, game_info.get("name", "")])
 
 
 static func Session_planet(body_id: String, t: RefCounted) -> Dictionary:

@@ -31,16 +31,84 @@ func fuel_capacity() -> int:
 	return int(data.get("ship", {}).get("fuel_capacity", 100))
 
 
-## 연료 탱크 용량. 문화교류에서 받은 별(행성별 최고 기록의 합)만큼 커진다.
+## 연료 탱크 용량. 모든 곳의 친밀도 단계를 더한 만큼 커진다.
 func fuel_capacity_for(state: Dictionary) -> int:
-	var stars := 0
-	for colony: Dictionary in state.get("colonies", {}).values():
-		stars += int(colony.get("stars", 0))
-	return fuel_capacity() + stars * int(exchange().get("capacity_per_star", 20))
+	return fuel_capacity() + total_levels(state) * int(_bond().get("capacity_per_level", 10))
 
 
-func exchange() -> Dictionary:
-	return data.get("exchange", {})
+# ── 친밀도 ──
+
+func _bond() -> Dictionary:
+	return data.get("bond", {})
+
+
+func bond_levels() -> Array:
+	return _bond().get("levels", [{"name": "낯선 사이", "points": 0, "fuel_percent": 100}])
+
+
+## 점수에 맞는 친밀도 단계(0부터).
+func bond_level(points: int) -> int:
+	var level := 0
+	var levels := bond_levels()
+	for index: int in range(levels.size()):
+		if points >= int(levels[index]["points"]):
+			level = index
+	return level
+
+
+func bond_level_name(level: int) -> String:
+	var levels := bond_levels()
+	return str(levels[clampi(level, 0, levels.size() - 1)]["name"])
+
+
+## 다음 단계까지 필요한 누적 점수. 마지막 단계면 -1.
+func next_level_points(points: int) -> int:
+	for entry: Dictionary in bond_levels():
+		if points < int(entry["points"]):
+			return int(entry["points"])
+	return -1
+
+
+func total_levels(state: Dictionary) -> int:
+	var sum := 0
+	for bond: Dictionary in state.get("bonds", {}).values():
+		sum += bond_level(int(bond.get("points", 0)))
+	return sum
+
+
+func level_fuel_percent(level: int) -> int:
+	var levels := bond_levels()
+	return int(levels[clampi(level, 0, levels.size() - 1)].get("fuel_percent", 100))
+
+
+func bond_points(kind: String) -> int:
+	return int(_bond().get("points", {}).get(kind, 0))
+
+
+func bond_research(kind: String) -> int:
+	return int(_bond().get("research", {}).get(kind, 0))
+
+
+func max_stars() -> int:
+	return int(_bond().get("max_stars", 3))
+
+
+## 이 단계가 되면 단짝 편지가 온다.
+func letter_level() -> int:
+	return int(_bond().get("letter_level", 3))
+
+
+func game_rest_ticks(hero_id: String = "") -> int:
+	return int(_bond().get("game_rest_ticks", 30)) * perk(hero_id, "rest_percent", 100) / 100
+
+
+func relay() -> Dictionary:
+	return data.get("relay", {})
+
+
+## 주인공의 특기 수치. 없으면 fallback.
+func perk(hero_id: String, key: String, fallback: int = 0) -> int:
+	return int(data.get("heroes", {}).get(hero_id, {}).get(key, fallback))
 
 
 func resupply_fuel() -> int:
@@ -60,24 +128,23 @@ func epoch_jd() -> float:
 
 
 ## 두 천체 사이의 이동 규칙 {fuel, ticks}. 갈 수 없으면 빈 사전.
-## 태양계를 안쪽부터 구역으로 나누고, 구역 차이만큼 연료와 시간이 든다(게임 규칙).
-func route(from_id: String, to_id: String) -> Dictionary:
+## 우표값은 받는 곳마다 정해져 있고, 같은 식구(지구와 달, 목성의 달끼리…)는 더 싸다(게임 규칙).
+func route(from_id: String, to_id: String, hero_id: String = "") -> Dictionary:
 	var travel: Dictionary = data.get("travel", {})
-	var zones: Dictionary = travel.get("zones", {})
-	if from_id == to_id or not zones.has(from_id) or not zones.has(to_id):
+	var places: Dictionary = travel.get("places", {})
+	if from_id == to_id or not places.has(to_id):
 		return {}
-	var gap: int = absi(int(zones[from_id]) - int(zones[to_id]))
-	if gap == 0:
-		var near: Dictionary = travel.get("same_zone", {"fuel": 5, "ticks": 20})
-		return {"fuel": int(near["fuel"]), "ticks": int(near["ticks"])}
-	var base: Dictionary = travel.get("base", {"fuel": 10, "ticks": 30})
-	var step: Dictionary = travel.get("per_zone", {"fuel": 10, "ticks": 30})
-	return {"fuel": int(base["fuel"]) + int(step["fuel"]) * gap, "ticks": int(base["ticks"]) + int(step["ticks"]) * gap}
+	var fare: Dictionary = places[to_id]
+	for family: Array in travel.get("families", []):
+		if from_id in family and to_id in family:
+			fare = travel.get("near", fare)
+	var percent := perk(hero_id, "fuel_percent", 100)
+	return {"fuel": int(ceil(int(fare["fuel"]) * percent / 100.0)), "ticks": int(fare["ticks"])}
 
 
 ## 이동할 수 있는 천체 ID 목록.
 func route_bodies() -> Array:
-	return data.get("travel", {}).get("zones", {}).keys()
+	return data.get("travel", {}).get("places", {}).keys()
 
 
 func emergency_body() -> String:
@@ -192,52 +259,30 @@ func autonomy() -> Dictionary:
 	return data.get("autonomy", {})
 
 
-## 그 행성의 개성(이름, 특징, 햇빛 세기, 자원 분포, 원주민의 소원).
+## 그 행성의 규칙 수치(발전 세기, 자원 분포, 답례). 글은 worlds.json 에 있다.
 func planet(body_id: String) -> Dictionary:
 	var table: Dictionary = data.get("planets", {})
-	var fallback: Dictionary = table.get("default", {})
+	var merged: Dictionary = table.get("default", {}).duplicate(true)
 	var entry: Dictionary = table.get(body_id, {})
-	var merged: Dictionary = fallback.duplicate(true)
 	for key: Variant in entry:
 		merged[key] = entry[key]
 	return merged
 
 
-## 태양광 발전 배율(%). 행성마다 햇빛 세기가 다르다.
+## 발전 배율(%). 행성마다 햇빛이나 땅의 열이 다르다.
 func solar_percent(body_id: String) -> int:
 	return int(planet(body_id).get("solar_percent", 100))
 
 
-## 원주민의 소원 {resource, amount, text, thanks}. 없으면 빈 사전.
-func wish(body_id: String) -> Dictionary:
-	return planet(body_id).get("wish", {})
-
-
-func wish_research() -> int:
-	return int(data.get("natives", {}).get("wish_research", 10))
-
-
 func helper_mining_bonus() -> int:
-	return int(data.get("natives", {}).get("helper_mining_bonus", 1))
+	return int(data.get("neighbours", {}).get("helper_mining_bonus", 1))
 
 
-func treasure_count() -> int:
-	return int(data.get("treasures", {}).get("count", 8))
-
-
-func treasure_research() -> int:
-	return int(data.get("treasures", {}).get("research", 2))
-
-
+## 한 곳에 사는 이웃 수.
 func native_count() -> int:
-	return int(data.get("natives", {}).get("count", 5))
+	return int(data.get("neighbours", {}).get("count", 5))
 
 
-func friend_research() -> int:
-	return int(data.get("natives", {}).get("friend_research", 3))
-
-
-## 그 천체에 사는 상상 속 원주민의 이름.
-func native_name(body_id: String) -> String:
-	var natives: Dictionary = data.get("natives", {})
-	return str(natives.get("names", {}).get(body_id, natives.get("default_name", "꼬마 친구")))
+## 한 곳에 숨은 물건 수.
+func found_count() -> int:
+	return int(data.get("found", {}).get("count", 5))

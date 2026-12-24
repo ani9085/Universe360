@@ -64,11 +64,26 @@ func session(world_seed: int = 360, full_tank: bool = true) -> RefCounted:
 	var created: RefCounted = Session.new(TEST_SAVE)
 	created.autosave_enabled = false
 	created.new_game(world_seed)
+	created.dispatch({"type": "CHOOSE_HERO", "hero_id": "haru"})
 	if full_tank:
-		patch(created, func(state: Dictionary) -> void:
-			state["ship"]["fuel"] = 100
-		)
+		fuel(created, 100)
 	return created
+
+
+func fuel(game: RefCounted, amount: int) -> void:
+	patch(game, func(state: Dictionary) -> void:
+		state["ship"]["fuel"] = amount
+	)
+
+
+## 어디든 연료 걱정 없이 데려다 놓는다(우표값과 상관없는 검사용).
+func teleport(game: RefCounted, body_id: String, surface: bool = true) -> void:
+	patch(game, func(state: Dictionary) -> void:
+		state["ship"]["mode"] = Schema.ORBIT
+		state["ship"]["body_id"] = body_id
+	)
+	if surface:
+		game.dispatch({"type": "LAND", "body_id": body_id})
 
 
 ## 지구에서 body_id 로 이동해 궤도에 도착한 세션.
@@ -80,7 +95,7 @@ func arrive(game: RefCounted, body_id: String) -> void:
 	game.router.step_ticks(int(game.state()["ship"]["travel_ticks_remaining"]))
 
 
-## 달에 착륙하고 화물을 모두 기지로 옮긴 세션.
+## body_id 에 내려 화물을 모두 기지로 옮긴 세션(기본은 달).
 func landed(world_seed: int = 360, body_id: String = Schema.MOON, unload: bool = true) -> RefCounted:
 	var game := session(world_seed)
 	arrive(game, body_id)

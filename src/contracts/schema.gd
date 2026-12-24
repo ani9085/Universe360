@@ -1,8 +1,8 @@
 extends RefCounted
-## 게임 상태 스키마 v2 — 기본값, 정규화, 검증, 명령 결과 형식.
+## 게임 상태 스키마 v3 — 기본값, 정규화, 검증, 이전 저장 옮기기, 명령 결과 형식.
 ## 상태는 순수 Dictionary/Array/int/bool/String 으로만 구성한다(local_pose 만 float).
 
-const VERSION := 2
+const VERSION := 3
 const SPEEDS: Array = [1, 10, 60]
 const CARGO_RESOURCES: Array = ["ore", "metal", "ice", "silicon", "parts"]
 const RESOURCES: Array = ["ore", "metal", "ice", "silicon", "parts", "fuel"]
@@ -20,10 +20,15 @@ const MARS := "sol.mars"
 const GRID_SIZE := 32
 const CELL_M := 16.0
 const LOG_LIMIT := 40
+const CAPSULE_LENGTH := 60
 
 const NAVIGATION_COMMANDS: Array = ["TRAVEL", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
-const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER", "BEFRIEND", "GIFT", "COLLECT", "EXCHANGE"]
+const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
+# 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
+const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER"]
+const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "WRITE_CAPSULE", "OPEN_CAPSULE"]
+const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
 
 static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
@@ -42,6 +47,8 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
+		"hero": "", "bonds": {}, "relays": {}, "mail": 0, "capsule": null,
+		"letters": {"received": [], "read": [], "right": []},
 		"colonies": {}, "research": 0, "next_entity_id": 1,
 		"discovered": [body_id], "log": [], "log_seq": 0,
 	}
@@ -51,9 +58,18 @@ static func new_colony(body_id: String, seed: int, generator_version: int, capac
 	return {
 		"id": body_id, "body_id": body_id, "seed": seed, "generator_version": generator_version,
 		"inventory": {}, "capacity": capacity, "buildings": [], "deposits": [],
-		"research": 0, "upgrades": [], "autopilot": false, "friends": [], "helped": false, "found": [],
-		"stars": 0, "last_exchange": -1,
+		"research": 0, "upgrades": [], "autopilot": false,
 	}
+
+
+## 한 곳의 이웃과 쌓은 사이. greeted·found 는 번호 목록, best 는 놀이 최고 별.
+static func new_bond() -> Dictionary:
+	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0}
+
+
+## 그곳의 사이. 아직 없으면 빈 값(상태에 넣지는 않는다).
+static func bond_of(state: Dictionary, place_id: String) -> Dictionary:
+	return state.get("bonds", {}).get(place_id, new_bond())
 
 
 static func result(ok: bool, code: String, message: String, state: Dictionary = {}) -> Dictionary:
@@ -119,6 +135,11 @@ static func validate_state(value: Variant) -> String:
 		return "speed 가 허용된 배속이 아닙니다."
 	if not _ints(state, ["tick", "research", "log_seq"]) or not _ints(state, ["next_entity_id"], 1):
 		return "tick/research/log_seq/next_entity_id 가 올바르지 않습니다."
+	if not state.get("hero") is String or not _ints(state, ["mail"]):
+		return "hero/mail 이 올바르지 않습니다."
+	var bond_problem := _validate_bonds(state)
+	if not bond_problem.is_empty():
+		return bond_problem
 	var ship_problem := _validate_ship(state.get("ship"))
 	if not ship_problem.is_empty():
 		return ship_problem
@@ -154,18 +175,6 @@ static func validate_colony(value: Variant) -> String:
 		return "capacity/research/generator_version 이 올바르지 않습니다."
 	if typeof(colony.get("autopilot")) != TYPE_BOOL or not _strings(colony.get("upgrades")):
 		return "autopilot/upgrades 가 올바르지 않습니다."
-	if typeof(colony.get("helped")) != TYPE_BOOL:
-		return "helped 가 불리언이 아닙니다."
-	if not _ints(colony, ["stars"]) or not _ints(colony, ["last_exchange"], -1) or colony["stars"] > 3:
-		return "stars/last_exchange 가 올바르지 않습니다."
-	for list_key: String in ["friends", "found"]:
-		if not colony.get(list_key) is Array:
-			return "%s 가 배열이 아닙니다." % list_key
-		var seen := {}
-		for entry: Variant in colony[list_key]:
-			if typeof(entry) != TYPE_INT or entry < 0 or seen.has(entry):
-				return "%s 에 올바르지 않은 값이 있습니다." % list_key
-			seen[entry] = true
 	if not _valid_inventory(colony.get("inventory"), RESOURCES):
 		return "재고가 올바르지 않습니다."
 	if total(colony["inventory"]) > colony["capacity"]:
@@ -196,6 +205,69 @@ static func validate_colony(value: Variant) -> String:
 		cells[cell] = true
 		building_ids[building["id"]] = true
 	return ""
+
+
+static func _validate_bonds(state: Dictionary) -> String:
+	if not state.get("bonds") is Dictionary or not state.get("relays") is Dictionary:
+		return "bonds/relays 가 사전 형식이 아닙니다."
+	for place_id: Variant in state["bonds"]:
+		var bond: Variant = state["bonds"][place_id]
+		if not place_id is String or not bond is Dictionary:
+			return "사이 기록이 올바르지 않습니다."
+		if not _ints(bond, ["points", "best", "plays"]) or not _ints(bond, ["last_game"], -1) or bond["best"] > 3 \
+				or typeof(bond.get("gift")) != TYPE_BOOL:
+			return "%s 의 친밀도가 올바르지 않습니다." % place_id
+		for list_key: String in ["greeted", "found"]:
+			if not _unique_indices(bond.get(list_key)):
+				return "%s 의 %s 가 올바르지 않습니다." % [place_id, list_key]
+	for place_id: Variant in state["relays"]:
+		var relay: Variant = state["relays"][place_id]
+		if not place_id is String or not relay is Dictionary or not _ints(relay, ["best"]) \
+				or not _ints(relay, ["last_game"], -1) or relay["best"] > 3:
+			return "중계소 기록이 올바르지 않습니다."
+	var letters: Variant = state.get("letters")
+	if not letters is Dictionary:
+		return "letters 가 사전 형식이 아닙니다."
+	for list_key: String in ["received", "read", "right"]:
+		if not _strings(letters.get(list_key)):
+			return "letters.%s 가 올바르지 않습니다." % list_key
+	var capsule: Variant = state.get("capsule")
+	if capsule != null and (not capsule is Dictionary or not capsule.get("text") is String \
+			or not _ints(capsule, ["written", "due"]) or not _ids(capsule, ["place_id"])):
+		return "시간 우체통이 올바르지 않습니다."
+	return ""
+
+
+## v2 저장을 v3 으로 옮긴다. 기지에 적혀 있던 친구·소원·별을 이웃과의 사이(bonds)로 나눈다.
+static func migrate_v2(old: Dictionary) -> Dictionary:
+	var state := old.duplicate(true)
+	state["schema_version"] = VERSION
+	state["hero"] = "haru"
+	state["mail"] = 0
+	state["relays"] = {}
+	state["capsule"] = null
+	state["letters"] = {"received": [], "read": [], "right": []}
+	var bonds := {}
+	var colonies: Variant = state.get("colonies")
+	if colonies is Dictionary:
+		for colony_id: Variant in colonies:
+			var colony: Variant = colonies[colony_id]
+			if not colony is Dictionary or not colony.get("body_id") is String:
+				continue
+			var bond := new_bond()
+			var friends: Array = colony.get("friends", [])
+			bond["greeted"] = friends.filter(func(index: Variant) -> bool: return typeof(index) == TYPE_INT and index < 5)
+			bond["gift"] = bool(colony.get("helped", false))
+			bond["found"] = colony.get("found", []).filter(func(index: Variant) -> bool: return typeof(index) == TYPE_INT and index < 5)
+			bond["best"] = clampi(int(colony.get("stars", 0)), 0, 3)
+			bond["last_game"] = int(colony.get("last_exchange", -1))
+			bond["plays"] = 1 if bond["best"] > 0 else 0
+			bond["points"] = bond["greeted"].size() * 6 + (20 if bond["gift"] else 0) + bond["best"] * 10 + bond["found"].size() * 3
+			bonds[colony["body_id"]] = bond
+			for key: String in ["friends", "helped", "found", "stars", "last_exchange"]:
+				colony.erase(key)
+	state["bonds"] = bonds
+	return state
 
 
 static func _validate_ship(value: Variant) -> String:
@@ -259,6 +331,17 @@ static func _ints(data: Dictionary, keys: Array, minimum: int = 0) -> bool:
 		var value: Variant = data.get(key)
 		if typeof(value) != TYPE_INT or value < minimum:
 			return false
+	return true
+
+
+static func _unique_indices(value: Variant) -> bool:
+	if not value is Array:
+		return false
+	var seen := {}
+	for entry: Variant in value:
+		if typeof(entry) != TYPE_INT or entry < 0 or seen.has(entry):
+			return false
+		seen[entry] = true
 	return true
 
 

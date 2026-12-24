@@ -25,6 +25,8 @@ const PROFILES := {
 		"stretch": 2.2,
 	},
 }
+# 실제 특징에서 착안한 생성 지형: 유로파는 크레이터가 거의 없이 매끈하고, 타이탄은 길게 뻗은 모래 언덕,
+# 명왕성은 넓은 얼음 들판, 이오는 화산이 계속 땅을 새로 덮어 충돌 구덩이가 없다.
 const EXTRA_PROFILES := {
 	"sol.mercury": {
 		"label": "수성 크레이터 평원", "amplitude_cm": 380.0, "wavelength_m": 130.0, "octaves": 4,
@@ -33,6 +35,46 @@ const EXTRA_PROFILES := {
 	"sol.venus": {
 		"label": "금성 화산 평원", "amplitude_cm": 520.0, "wavelength_m": 240.0, "octaves": 3,
 		"craters": 3, "crater_min_m": 20.0, "crater_max_m": 40.0, "crater_depth": 0.08, "stretch": 1.4,
+	},
+	"sol.earth": {
+		"label": "지구 풀밭 언덕", "amplitude_cm": 340.0, "wavelength_m": 190.0, "octaves": 3,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.2,
+	},
+	"sol.jupiter.io": {
+		"label": "이오 유황 들판", "amplitude_cm": 460.0, "wavelength_m": 170.0, "octaves": 4,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
+	},
+	"sol.jupiter.europa": {
+		"label": "유로파 얼음판", "amplitude_cm": 150.0, "wavelength_m": 130.0, "octaves": 3,
+		"craters": 1, "crater_min_m": 14.0, "crater_max_m": 26.0, "crater_depth": 0.05, "stretch": 3.0,
+	},
+	"sol.saturn.titan": {
+		"label": "타이탄 모래 언덕", "amplitude_cm": 430.0, "wavelength_m": 90.0, "octaves": 3,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 3.4,
+	},
+	"sol.pluto": {
+		"label": "명왕성 얼음 들판", "amplitude_cm": 360.0, "wavelength_m": 230.0, "octaves": 4,
+		"craters": 6, "crater_min_m": 14.0, "crater_max_m": 42.0, "crater_depth": 0.11, "stretch": 1.0,
+	},
+	"proxima.b": {
+		"label": "프록시마 b 노을 띠", "amplitude_cm": 500.0, "wavelength_m": 200.0, "octaves": 4,
+		"craters": 4, "crater_min_m": 16.0, "crater_max_m": 40.0, "crater_depth": 0.08, "stretch": 1.6,
+	},
+	"trappist1.e": {
+		"label": "TRAPPIST-1e 붉은 풀밭", "amplitude_cm": 420.0, "wavelength_m": 220.0, "octaves": 4,
+		"craters": 2, "crater_min_m": 16.0, "crater_max_m": 36.0, "crater_depth": 0.07, "stretch": 1.0,
+	},
+	"kepler16.moon": {
+		"label": "두그림자 무대 언덕", "amplitude_cm": 300.0, "wavelength_m": 160.0, "octaves": 3,
+		"craters": 3, "crater_min_m": 14.0, "crater_max_m": 38.0, "crater_depth": 0.09, "stretch": 1.0,
+	},
+	"psr1257.c": {
+		"label": "PSR c 검은 돌밭", "amplitude_cm": 540.0, "wavelength_m": 150.0, "octaves": 4,
+		"craters": 10, "crater_min_m": 14.0, "crater_max_m": 48.0, "crater_depth": 0.13, "stretch": 1.0,
+	},
+	"andromeda.library": {
+		"label": "맨뒷장 도서관 마당", "amplitude_cm": 180.0, "wavelength_m": 240.0, "octaves": 2,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
 	},
 }
 const DEFAULT_PROFILE := {
@@ -69,8 +111,8 @@ static func profile(body_id: String) -> Dictionary:
 	return EXTRA_PROFILES.get(body_id, DEFAULT_PROFILE)
 
 
-## 행성 곳곳에 숨은 보물의 자리(착륙장 기준 평면 좌표, 미터). 착륙장에서 near_m 이상, far_m 이하.
-## 화면에서는 이 좌표를 둥근 행성에 입히므로 행성 뒷면까지 흩어진다.
+## 행성 곳곳에 숨은 물건의 자리(착륙장 기준 평면 좌표, 미터). 착륙장에서 near_m 이상, far_m 이하.
+## 화면에서는 이 좌표를 둥근 행성에 입히므로 뒷면까지 흩어진다.
 static func treasure_spots(body_id: String, seed: int, version: int, count: int, near_m: int, far_m: int) -> Array:
 	var spots: Array = []
 	var attempt := 0
@@ -90,7 +132,7 @@ static func treasure_spots(body_id: String, seed: int, version: int, count: int,
 	return spots
 
 
-## 원주민의 집이 있는 칸 {칸 번호: true}. 이 칸에는 시설을 지을 수 없다.
+## 이웃의 집이 있는 칸 {칸 번호: true}. 이 칸에는 시설을 지을 수 없다.
 static func native_cells(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
 	var key := "homes|%s|%d|%d|%d" % [body_id, seed, version, count]
 	if _cache.has(key):
@@ -102,7 +144,7 @@ static func native_cells(body_id: String, seed: int, version: int, count: int, d
 	return cells
 
 
-## 원주민이 사는 자리(격자 칸). 건설 가능한 칸 중 착륙장과 자원 노드를 피해 고른다. 화면 표현 전용.
+## 이웃이 사는 자리(격자 칸). 건설 가능한 칸 중 착륙장과 자원 노드를 피해 고른다. 화면 표현 전용.
 static func native_spots(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Array:
 	var mask := buildable_mask(body_id, seed, version)
 	var taken := {}

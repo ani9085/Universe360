@@ -37,7 +37,7 @@ static func _full_loop(t: RefCounted) -> void:
 	while game.state()["ship"]["mode"] == "FLIGHT" and frames < 10000:
 		game.advance(1.0 / 60.0)
 		frames += 1
-	t.eq(game.state()["tick"], 20, "달 도착까지 20 tick (10× 에서 약 2초)")
+	t.eq(game.state()["tick"], 12, "달 도착까지 12 tick (10× 에서 1초 남짓)")
 	t.ok(game.dispatch({"type": "LAND", "body_id": MOON})["ok"], "③ 달 착륙")
 	t.ok(game.save_store.has_save(), "착륙 후 자동 저장")
 	for resource: String in ["metal", "parts"]:
@@ -54,7 +54,7 @@ static func _full_loop(t: RefCounted) -> void:
 	t.ok(game.dispatch({"type": "TAKEOFF"})["ok"], "⑥ 달 이륙")
 	t.ok(game.dispatch({"type": "TRAVEL", "body_id": MARS})["ok"], "⑦ 화성으로 출발")
 	game.router.step_ticks(60)
-	t.eq(game.state()["ship"]["body_id"], MARS, "화성 궤도 도착")
+	t.eq(game.state()["ship"]["body_id"], MARS, "화성 궤도 도착 (24 tick 뒤)")
 	t.ok(game.dispatch({"type": "LAND", "body_id": MARS})["ok"], "⑧ 화성 착륙")
 	t.ok(game.dispatch({"type": "TRANSFER", "colony_id": MARS, "resource": "metal", "amount": 20,
 			"direction": "ship_to_colony"})["ok"], "달에서 실어 온 금속을 화성 기지에 내린다")
@@ -68,7 +68,7 @@ static func _full_loop(t: RefCounted) -> void:
 	t.ok(reopened.load_game()["ok"], "⑪ 재실행 후 이어하기")
 	t.eq(reopened.router.snapshot(), final_state, "T11 자원·시간·시설·위치·연료·seed 가 저장 전과 같다")
 	t.eq(reopened.state()["ship"]["mode"], "SURFACE", "화성 표면에서 이어진다")
-	t.eq(reopened.state()["ship"]["fuel"], 75, "연료 75 (달 5 + 화성 20 사용)")
+	t.eq(reopened.state()["ship"]["fuel"], 80, "연료 80 (달 5 + 화성 15 사용)")
 	t.eq(reopened.state()["world_seed"], 360, "seed 복원")
 	t.eq(reopened.state()["colonies"].size(), 2, "기지 2곳 복원")
 	game.save_store.delete_all()
