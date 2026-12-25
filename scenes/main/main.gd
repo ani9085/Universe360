@@ -22,6 +22,7 @@ const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const CosmosView := preload("res://scenes/cosmos/cosmos_view.gd")
 const PlanetsSheet := preload("res://scenes/ui/planets_sheet.gd")
 const PlanetCardSheet := preload("res://scenes/ui/planet_card_sheet.gd")
+const TongueSheet := preload("res://scenes/ui/tongue_sheet.gd")
 const StampsSheet := preload("res://scenes/ui/stamps_sheet.gd")
 const TreasureSheet := preload("res://scenes/ui/treasure_sheet.gd")
 const TripsSheet := preload("res://scenes/ui/trips_sheet.gd")
@@ -272,6 +273,13 @@ func open_album(sheet_id: String = "") -> void:
 func open_stamps(place: String = "") -> void:
 	var made := StampsSheet.new()
 	made.setup_stamps(self, place)
+	open_sheet(made)
+
+
+## 이곳 이웃들의 말
+func open_tongue(place: String) -> void:
+	var made := TongueSheet.new()
+	made.setup_tongue(self, place)
 	open_sheet(made)
 
 

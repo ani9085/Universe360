@@ -4,6 +4,7 @@ extends "res://scenes/ui/sheet.gd"
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Alien := preload("res://src/content/alien.gd")
 
 var _main: Node
 
@@ -58,6 +59,8 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	var more := Ui.link(Say.t("진짜 숫자가 적힌 카드 보기"), func() -> void: main.open_card(place), Ui.BODY)
 	var links := Ui.row(32)
 	links.add_child(more)
+	if Alien.has(place):
+		links.add_child(Ui.link(Say.t("이곳의 말 보기"), func() -> void: main.open_tongue(place), Ui.BODY))
 	if Schema.bond_of(session.state(), place)["dug"]:
 		links.add_child(Ui.link(Say.t("찾은 보물 다시 보기"), func() -> void: main.open_treasure(place), Ui.BODY))
 	body.add_child(links)

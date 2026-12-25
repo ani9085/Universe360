@@ -80,7 +80,7 @@ static func _draw_mark(sheet: Control, place_name: String) -> void:
 	sheet.draw_arc(middle, 468.0, 0, TAU, 160, ink, 15.0, true)
 	sheet.draw_arc(middle, 440.0, 0, TAU, 160, ink, 5.0, true)
 	sheet.draw_arc(middle, 300.0, 0, TAU, 128, ink, 6.0, true)
-	_circle_text(sheet, Say.t("우주 우체국"), 344.0, -PI * 0.5, 84, false)
+	_circle_text(sheet, Say.t("별빛 우체국"), 344.0, -PI * 0.5, 84, false)
 	_circle_text(sheet, place_name, 398.0, PI * 0.5, 76, true)
 	for side: float in [-1.0, 1.0]:
 		var star := PackedVector2Array()

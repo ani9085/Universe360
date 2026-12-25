@@ -33,6 +33,7 @@ const BOTH := {"ko": "%s %s", "en": "%s and %s", "ja": "%sと%s", "zh": "%s和%s
 static var tongue := "ko"
 static var missed: Dictionary = {}        ## 옮긴 글이 없어 우리말 그대로 나간 것(검사할 때 본다)
 static var _book: Dictionary = {}
+static var _back: Dictionary = {}         ## 옮긴 글 → 우리말 원문(쓸 때 한 번 만든다)
 static var _decimal := RegEx.create_from_string("(\\d)\\.(\\d)")
 static var _linked := RegEx.create_from_string("(mill(?:ón|ones|ions?)|milliards?|(?:mi|bi|tri)lh(?:ão|ões)|bill(?:ón|ones)) (?=\\p{L})(?!d'|(?:de|y|et|e|en|em|a|à|por|pour|para) )")
 ## 이름 앞의 관사가 바로 앞의 짧은 말과 붙는 자리: "de el Sol" → "del Sol", "em a Lua" → "na Lua", "de Io" → "d'Io"
@@ -50,6 +51,7 @@ static var _elided := RegEx.create_from_string("(millions?|milliards?) de (?=[a�
 static func use(wanted: String) -> void:
 	tongue = wanted if wanted in TONGUES else "ko"
 	_book = {}
+	_back = {}
 	if tongue == "ko":
 		return
 	var file := FileAccess.open(FOLDER + tongue + ".json", FileAccess.READ)
@@ -69,6 +71,17 @@ static func t(words: String) -> String:
 			missed[words] = true
 		return words
 	return _book[words]
+
+
+## 화면에 나온 글의 우리말 원문. 값이 들어간 문장처럼 찾을 수 없으면 받은 글을 그대로 돌려준다.
+static func source(words: String) -> String:
+	if tongue == "ko":
+		return words
+	if _back.is_empty():
+		for key: String in _book:
+			if not _back.has(_book[key]):
+				_back[_book[key]] = key
+	return _back.get(words, words)
 
 
 ## 문장 속에 넣을 이름. 영어로는 달과 해 앞에 the 를 붙이고(Fly to the Moon), 이름 앞의 The 는 작게 쓴다

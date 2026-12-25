@@ -1,4 +1,4 @@
-# UNIVERSE 360 작업 규칙
+# Dear Universe 작업 규칙
 
 이 저장소는 Claude Code 단독 개발 구조입니다. 병렬 개발을 전제로 한 원본 규칙은 `docs/spec/AGENTS.md`에 남아 있습니다.
 

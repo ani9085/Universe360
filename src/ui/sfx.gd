@@ -6,6 +6,7 @@ extends RefCounted
 ## 공기가 없는 곳에서는 바깥 소리가 먹먹해진다. 발소리가 옷과 몸을 타고 들리기 때문이다.
 
 const Synth := preload("res://src/ui/synth.gd")
+const Voices := preload("res://src/ui/voices.gd")
 
 const PLAYERS := 18
 const LOUD := 0.62
@@ -203,6 +204,13 @@ static func voice(height: float) -> void:
 	var step := clampi(int(round(height * 12.0)), 7, 26)
 	var base := 30.0 * step
 	_start(_stream("voice|%d" % step, [{"from": base * 0.92, "to": base * 1.12, "long": 0.07, "loud": 0.3, "attack": 0.008, "fade": 1.6, "tones": [[1.0, 1.0], [2.0, 0.4], [3.0, 0.16]]}]), "Field", 0.8, 1.0)
+
+
+## 이웃 말의 글자 하나. who: 종족의 목소리(voices.gd), hertz: 높이
+static func syllable(who: String, hertz: float, loud: float = 1.0) -> void:
+	if not enabled or _players.is_empty() or not Voices.ALL.has(who):
+		return
+	_start(_stream("say|%s" % who, Voices.ALL[who]), "Field", 0.78 * loud, hertz / 440.0)
 
 
 ## 한 걸음. who: 주인공(발소리의 목소리), ground: 발밑

@@ -1,4 +1,4 @@
-# UNIVERSE 360 — 우주 우체국
+# Dear Universe — 별빛 우체국
 
 별마다 사는 이웃에게 편지를 전하는 아기자기한 우주 탐험 게임입니다.
 우체국 집배원이 되어 꼬마 행성에 내리고, 이웃과 놀고, 친해진 만큼 연료를 얻어 더 먼 별로 떠납니다.
@@ -34,7 +34,7 @@
 
 | 곳 | 이웃들의 마을 | 놀이 | 놀면서 알게 되는 것 |
 |---|---|---|---|
-| 지구 | 우주 우체국: 편지가 떠나고 돌아오는 집 | 가위바위보 | 먼저 우주에 다녀온 이들 |
+| 지구 | 별빛 우체국: 편지가 떠나고 돌아오는 집 | 가위바위보 | 먼저 우주에 다녀온 이들 |
 | 달 | 발자국 마을: 발자국이 지워지지 않는 곳 | 달방아 찧기 | 지구의 6분의 1인 중력, 바람 없는 땅 |
 | 화성 | 붉은 먼지 공방: 무엇이든 고쳐 쓰는 곳 | 도구 만들기 | 녹, 유리, 산소, 메탄 연료 |
 | 금성 | 거꾸로 마을: 해가 서쪽에서 뜨는 곳 | 거꾸로 놀이 (져야 이기는 가위바위보) | 거꾸로 도는 자전 |
@@ -106,11 +106,11 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 
 ### Windows 실행 파일
 
-`build/windows/Universe360.exe`는 Godot 없이 실행되는 단일 파일입니다(저장소에는 올리지 않습니다).
+`build/windows/DearUniverse.exe`는 Godot 없이 실행되는 단일 파일입니다(저장소에는 올리지 않습니다).
 다시 만들려면 Godot 내보내기 템플릿이 필요합니다. 공식 템플릿을 설치했다면:
 
 ```powershell
-& $godot --headless --path . --export-release "Windows x64" build/windows/Universe360.exe
+& $godot --headless --path . --export-release "Windows x64" build/windows/DearUniverse.exe
 ```
 
 템플릿이 없고 같은 Godot 버전으로 예전에 내보낸 exe가 있다면 `tools/recover_export_template.py`로 템플릿을 되살려 쓸 수 있습니다(스크립트 설명 참고).

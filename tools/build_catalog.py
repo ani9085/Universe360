@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UNIVERSE 360 천체 카탈로그 생성기.
+"""Dear Universe 천체 카탈로그 생성기.
 
 공개 자료에서 직접 조회한 수치를 그대로 옮겨 적고(아래 표), 파생값(km 환산, 광년 환산,
 질량 환산)을 계산해 data/catalog/bodies.json 을 만든다. 게임은 이 JSON 만 읽으며
@@ -102,7 +102,7 @@ SOURCES = {
         "license_note": "NASA NSSDCA 공개 수치 자료. 수치만 사용합니다.",
     },
     "game_rule": {
-        "title": "UNIVERSE 360 게임 규칙",
+        "title": "Dear Universe 게임 규칙",
         "source_url": None,
         "retrieved_at": None,
         "data_status": "generated",

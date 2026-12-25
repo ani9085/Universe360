@@ -241,6 +241,9 @@ func _act(word: String) -> void:
 			if not buttons.is_empty():
 				buttons[0].pressed.emit()
 			await wait(1.0)
+		"tongue":
+			_main.open_tongue(value)
+			await wait(0.8)
 		"near":
 			var person: Dictionary = view.folk.people[int(value)]
 			var flat: Vector2 = person["flat"]

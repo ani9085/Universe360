@@ -47,7 +47,7 @@ def leafball(f, c, r, color, light, seed=1.0):
     f.paint(sphere((c[0] - r * 0.35, c[1] + r * 0.55, c[2] - r * 0.25), r * 0.62), light, r * 0.5, 0.6)
 
 
-# ── 지구: 우주 우체국 ──
+# ── 지구: 별빛 우체국 ──
 
 def postoffice():
     f = Field(0.02)

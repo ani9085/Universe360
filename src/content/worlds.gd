@@ -31,9 +31,10 @@ static func load_default() -> RefCounted:
 	var data: Dictionary = content._read(WORLDS_PATH)
 	var raw: Variant = JsonUtil.read_raw(WORLDS_PATH)["data"]
 	for at: int in range((data.get("worlds", []) as Array).size()):
-		# 노래로 된 말은 다른 말로 볼 때도 우리말 계이름으로 음을 찾는다
+		# 이웃의 말은 다른 말로 볼 때도 우리말로 적은 소리와 뜻에서 글자와 음을 찾는다
 		for index: int in range((data["worlds"][at]["neighbours"] as Array).size()):
 			data["worlds"][at]["neighbours"][index]["song"] = raw["worlds"][at]["neighbours"][index]["word"]
+			data["worlds"][at]["neighbours"][index]["means"] = raw["worlds"][at]["neighbours"][index]["meaning"]
 	for world: Dictionary in data.get("worlds", []):
 		content._worlds[world["id"]] = world
 		content._order.append(world["id"])

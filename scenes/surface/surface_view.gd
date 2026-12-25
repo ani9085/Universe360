@@ -659,6 +659,17 @@ func talk_to(index: int) -> void:
 		node.cheer(1.6)
 		walker.hero.cheer(1.2)
 	)
+	sheet.gestured.connect(func(kind: String) -> void:
+		if kind == "wave":
+			walker.hero.wave(2.0)
+			node.wave(2.4)
+		elif kind == "echo":
+			walker.hero.talk(1.0)
+			node.hop(0.6)
+		else:
+			walker.hero.hop(0.4)
+			node.cheer(1.6)
+	)
 	sheet.wants_game.connect(func() -> void: play_game(index))
 	sheet.wants_sky.connect(func() -> void: _main.blink(gaze.bind(index)))
 	sheet.wants_map.connect(open_map_sheet)

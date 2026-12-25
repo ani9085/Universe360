@@ -12,7 +12,7 @@ Godot 은 "템플릿 exe + 게임 데이터(PCK)" 를 이어 붙여 실행 파�
     custom_template/release="<출력 템플릿 exe 의 절대 경로>"
     custom_template/debug="<출력 템플릿 exe 의 절대 경로>"
 
-    godot --headless --path . --export-release "Windows x64" build/windows/Universe360.exe
+    godot --headless --path . --export-release "Windows x64" build/windows/DearUniverse.exe
 
 주의: 예전 exe 를 만든 Godot 버전과 지금 쓰는 에디터 버전이 같아야 한다.
 """

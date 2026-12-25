@@ -1,5 +1,6 @@
 extends "res://scenes/ui/sheet.gd"
 ## 이웃과 이야기하는 종이. 화면 아래에 펼쳐지고, 위쪽에는 진짜 둘의 모습이 보인다.
+## 이웃은 저마다의 말로 이야기하고, 번역이 자막으로 따라 나온다. 그곳에 처음 왔을 때는 번역기도 말을 몰라서 몸짓으로 먼저 마음을 전한다.
 ## 첫 만남이면 인사부터 한다. 편지 건네기, 놀기, 부탁, 숨은 물건 묻기를 여기서 고른다.
 
 signal spoke(seconds: float)
@@ -8,15 +9,28 @@ signal wants_game
 signal asked_hint
 signal wants_sky
 signal wants_map
+signal gestured(kind: String)
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const Speech := preload("res://scenes/ui/speech.gd")
+const Alien := preload("res://src/content/alien.gd")
+const Line := preload("res://scenes/ui/alien_line.gd")
+const TongueSheet := preload("res://scenes/ui/tongue_sheet.gd")
 
 const LEFT := 760.0
 const MOST := 5              ## 한 번에 보여 주는 단추 수
+## 말이 통하지 않을 때 마음을 전하는 몸짓 [단추, 그다음에 일어난 일]
+const GESTURES := {
+	"wave": ["손 흔들기", "손을 크게 흔들었어요. %s 똑같이 흔들어요."],
+	"echo": ["들은 말 따라 하기", "들은 소리를 따라 했어요. %s 깜짝 놀라 다시 말해 줘요."],
+	"draw": ["그림 그려 보이기", "땅에 지구와 우체통을 그렸어요. %s 그 옆에 자기 집을 그려요."],
+}
+## 이곳 말로 말했을 때 이웃이 하는 말
+const DELIGHT: Array = ["와, 방금 우리말로 한 거야? 한 번만 더 해 줘!", "소리가 조금 웃기지만 다 알아들었어.", "우리 할머니가 들으면 깜짝 놀라실 거야.",
+		"너희 말로는 뭐라고 해? 나도 따라 해 볼게.", "발음이 나보다 좋은데? 언제 연습했어?"]
 
 var stops_walk := true
 
@@ -29,6 +43,11 @@ var _extra: VBoxContainer
 var _acts: VBoxContainer
 var _page := ""
 var _story := 0
+var _how: Dictionary = {}          ## 이곳의 말. 우리말이 통하는 곳이면 비어 있다
+var _line: HFlowContainer
+var _links: HBoxContainer
+var _last: Dictionary = {}
+var _praise := 0
 
 
 func setup_talk(main: Node, place: String, index: int) -> void:
@@ -49,10 +68,25 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	kind.size_flags_vertical = Control.SIZE_SHRINK_END
 	names.add_child(kind)
 	left.add_child(names)
+	_how = Alien.tongue(place)
+	if not _how.is_empty():
+		_links = Ui.row(24)
+		_links.size_flags_vertical = Control.SIZE_SHRINK_END
+		_links.add_child(Ui.link(Say.t("다시 듣기"), _again, Ui.SMALL))
+		_links.add_child(Ui.link(Say.t("이곳 말로 말하기"), _show_words, Ui.SMALL))
+		names.add_child(Ui.gap(0))
+		names.add_child(_links)
+		_line = Line.new()
+		_line.setup(LEFT)
+		_line.asked.connect(func(word: Dictionary) -> void: _sound(Alien.phrase(_where, [word])))
+		left.add_child(_line)
 	_speech = Speech.new()
 	_speech.setup(_person["name"], LEFT)
 	_speech.spoke.connect(func(seconds: float) -> void: spoke.emit(seconds))
 	left.add_child(_speech)
+	if _line != null:
+		_speech.utterer().reached.connect(_line.light)
+		_speech.utterer().over.connect(_line.light.bind(-1))
 	_extra = Ui.column(8)
 	left.add_child(_extra)
 	_acts = Ui.column(10)
@@ -65,18 +99,118 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	if greeted:
 		_say(_person["talk"])
 		_show_choices()
+	elif not _how.is_empty() and Schema.bond_of(session.state(), place)["greeted"].is_empty():
+		_first_contact()
 	else:
-		_say(_person["hello"])
-		session.dispatch({"type": "GREET", "place_id": place, "neighbour_id": index})
-		cheered.emit.call_deferred()
-		_show_word()
-		_show_choices()
+		_greet()
+
+
+func _greet() -> void:
+	_main.session.dispatch({"type": "GREET", "place_id": _where, "neighbour_id": _index})
+	_say(_person["hello"])
+	cheered.emit.call_deferred()
+	_show_word()
+	_show_choices()
+
+
+# ── 첫 만남 ──
+
+## 이곳에 처음 왔다. 번역기도 아직 말을 몰라서 자막이 비어 있다. 어떤 몸짓이든 통한다.
+func _first_contact() -> void:
+	_page = "first"
+	_links.visible = false
+	var said: String = Say.source(_person["hello"])
+	_last = Alien.speak(_where, said, TongueSheet.lexicon(_main.session, _where))
+	_line.write(_last, _how)
+	_speech.say_in(_last, _how, "……?")
+	_extra.add_child(Ui.para(Say.t("번역기도 처음 듣는 말이에요. 말 대신 마음을 전해 볼까요?"), LEFT, Ui.BODY, Ui.INK_SOFT))
+	Ui.clear(_acts)
+	var first: Button
+	for kind: String in GESTURES:
+		var one := Ui.button(Say.t(GESTURES[kind][0]), _gesture.bind(kind))
+		_acts.add_child(one)
+		if first == null:
+			first = one
+	Ui.focus(first)
+
+
+func _gesture(kind: String) -> void:
+	_page = "understood"
+	gestured.emit(kind)
+	Sfx.play("found")
+	Ui.clear(_extra)
+	_speech.hush()
+	_speech.say(Say.t(GESTURES[kind][1]) % Korean.josa(_person["name"], "이"))
+	var word := {"raw": _person.get("song", _person["word"]), "text": _person["word"], "gloss": _person["meaning"], "known": true}
+	_last = Alien.phrase(_where, [word])
+	_line.write(_last, _how, 44.0)
+	_sound(_last)
+	_extra.add_child(Ui.para(Say.t("번역기가 첫 낱말을 알아들었어요. '%s'에는 '%s'라는 뜻이 있대요. 말이 달라도 마음은 통해요.") % [_person["word"], _person["meaning"]], LEFT, Ui.BODY, Ui.INK))
+	Ui.clear(_acts)
+	var next := Ui.action(Say.t("이야기 나누기"), func() -> void:
+		Ui.clear(_extra)
+		_links.visible = true
+		_greet()
+	)
+	_acts.add_child(next)
+	Ui.focus(next)
 
 
 # ── 말하기 ──
 
 func _say(words: String) -> void:
-	_speech.say(words)
+	if _how.is_empty():
+		_speech.say(words)
+		return
+	_last = Alien.speak(_where, Say.source(words), TongueSheet.lexicon(_main.session, _where))
+	_line.visible = true
+	_line.write(_last, _how)
+	_speech.say_in(_last, _how, words)
+
+
+func _sound(spoken: Dictionary) -> void:
+	_speech.utterer().play(spoken, _how["voice"], _person["name"])
+	spoke.emit(Alien.seconds(spoken) + 0.2)
+
+
+func _again() -> void:
+	if not _last.is_empty():
+		_sound(_last)
+
+
+func _quiet() -> void:
+	_speech.hush()
+	if _line != null:
+		_line.visible = false
+
+
+## 배운 낱말로 말을 건다. 어떤 낱말이든 이웃이 반가워한다.
+func _show_words() -> void:
+	if _page != "talk":
+		return
+	_page = "words"
+	Ui.clear(_acts)
+	var known := TongueSheet.lexicon(_main.session, _where).filter(func(entry: Dictionary) -> bool: return entry["known"])
+	var first: Button
+	for entry: Dictionary in known.slice(0, MOST - 1):
+		var one := Ui.button("%s  %s" % [entry["text"], entry["gloss"]], _speak.bind(entry))
+		_acts.add_child(one)
+		if first == null:
+			first = one
+	_acts.add_child(Ui.button(Say.t("다른 이야기 하기"), func() -> void:
+		Ui.clear(_extra)
+		_show_choices()
+	))
+	Ui.focus(first if first != null else _acts.get_child(0))
+
+
+func _speak(entry: Dictionary) -> void:
+	Ui.clear(_extra)
+	gestured.emit("echo")
+	_say(Say.t(DELIGHT[_praise % DELIGHT.size()]))
+	_praise += 1
+	cheered.emit()
+	_extra.add_child(Ui.para(Say.t("내가 '%s' 하고 말했어요.") % entry["text"], LEFT, Ui.SMALL, Ui.INK_SOFT))
 
 
 ## 처음 배운 말 한마디.
@@ -134,7 +268,7 @@ func _show_letter() -> void:
 	_page = "letter"
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
-	_speech.hush()
+	_quiet()
 	_extra.add_child(Ui.text(post["title"], Ui.HEAD, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["body"], LEFT, 30))
 	_extra.add_child(Ui.text(Say.t("%s 보냄") % post["from"], Ui.SMALL, Ui.INK_SOFT))
@@ -153,7 +287,7 @@ func _show_reply(post: Dictionary) -> void:
 		return
 	cheered.emit()
 	Ui.clear(_extra)
-	_speech.hush()
+	_quiet()
 	_extra.add_child(Ui.text(Say.t("%s에게 보내는 답장") % post["from"], Ui.BODY, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["reply"], LEFT, 30))
 	var next: Dictionary = _main.session.bond.delivery(_main.session.state())

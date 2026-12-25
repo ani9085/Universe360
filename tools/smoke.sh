@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 진짜 창에서 처음부터 끝까지 눌러 보는 검사.  사용: tools/smoke.sh   결과: docs/evidence/_tmp/smoke/
-#   EXE=build/windows/Universe360.exe tools/smoke.sh   내보낸 실행 파일로 검사한다.
+#   EXE=build/windows/DearUniverse.exe tools/smoke.sh   내보낸 실행 파일로 검사한다.
 #   TONGUE=en tools/smoke.sh                          영어로 해 보며 남은 우리말과 잘린 글도 찾는다.
 #   ONLY=halfway,far tools/smoke.sh                    고른 단계만 해 본다(earth chart fly deliver gaze treasure base album save halfway drift trip exo relay far tour).
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"

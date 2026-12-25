@@ -140,6 +140,12 @@ static func famous() -> Dictionary:
 	return _famous
 
 
+## 그 마을에 사는 종족
+static func kind_of(id: String) -> String:
+	var made := Exo.traits(id)
+	return "" if made.is_empty() else str(KIND[made["climate"]])
+
+
 static func forget() -> void:
 	_famous = {}
 	_made = {}
@@ -176,9 +182,9 @@ static func world(id: String) -> Dictionary:
 		"id": id, "title": told.get("title", title_of(made)), "species": Say.t(SPECIES[kind]), "base": false, "game": game,
 		"arrive": told.get("arrive", _arrive(made)), "found": {"name": Say.t(ITEM_BOX), "items": items}, "kind": kind,
 		"neighbours": [
-			{"name": Say.t(names[0]), "word": Say.sound(words[0]), "song": words[0], "meaning": Say.t("안녕"), "hello": Say.t(_pick(HELLO[kind], made["seed"], 3)), "talk": Say.t(HINTS[hint])},
-			{"name": Say.t(names[1]), "word": Say.sound(words[1]), "song": words[1], "meaning": Say.t("고마워"), "hello": second[0], "talk": second[1]},
-			{"name": Say.t(names[2]), "word": Say.sound(words[2]), "song": words[2], "meaning": Say.t("또 만나"), "hello": third[0], "talk": third[1]},
+			{"name": Say.t(names[0]), "word": Say.sound(words[0]), "song": words[0], "means": "안녕", "meaning": Say.t("안녕"), "hello": Say.t(_pick(HELLO[kind], made["seed"], 3)), "talk": Say.t(HINTS[hint])},
+			{"name": Say.t(names[1]), "word": Say.sound(words[1]), "song": words[1], "means": "고마워", "meaning": Say.t("고마워"), "hello": second[0], "talk": second[1]},
+			{"name": Say.t(names[2]), "word": Say.sound(words[2]), "song": words[2], "means": "또 만나", "meaning": Say.t("또 만나"), "hello": third[0], "talk": third[1]},
 		],
 	}
 	return _made[id]

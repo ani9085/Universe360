@@ -27,6 +27,8 @@ const Stamp := preload("res://scenes/ui/stamp.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Registry := preload("res://scenes/games/registry.gd")
+const Alien := preload("res://src/content/alien.gd")
+const Utter := preload("res://scenes/ui/utter.gd")
 
 const KEY_NAMES := {
 	KEY_A: "left", KEY_LEFT: "left", KEY_D: "right", KEY_RIGHT: "right", KEY_W: "up", KEY_UP: "up", KEY_S: "down", KEY_DOWN: "down",
@@ -51,6 +53,7 @@ var stage: Node3D              ## 3D 무대. 중계소에서는 null
 var board: Control             ## 그림판(style 이 board 일 때)
 var board_size := Vector2(1080, 700)
 var place := ""
+var _utter: Node
 var hero_id := "haru"
 var person: Dictionary = {}
 var index := 0
@@ -451,7 +454,20 @@ func say(words: String, seconds: float = 2.6) -> void:
 	_place_balloon()
 	if stage != null:
 		stage.guest.talk(minf(seconds, 1.4))
-	Sfx.voice(1.1)
+	_babble(words)
+
+
+## 놀이하면서도 이웃은 제 말로 소리 낸다. 짧게 세 낱말까지만.
+func _babble(words: String) -> void:
+	if not Alien.has(place):
+		Sfx.voice(1.1)
+		return
+	if _utter == null:
+		_utter = Utter.new()
+		add_child(_utter)
+	var spoken: Dictionary = Alien.speak(place, Say.source(words), [])
+	spoken["beats"] = (spoken["beats"] as Array).filter(func(beat: Dictionary) -> bool: return int(beat["word"]) < 3)
+	_utter.play(spoken, Alien.tongue(place)["voice"], place)
 
 
 func _place_balloon() -> void:
