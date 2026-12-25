@@ -18,6 +18,7 @@ static func run(t: RefCounted) -> void:
 	_deliver(t)
 	_letters(t)
 	_relay(t)
+	_trips(t)
 	_heroes(t)
 	_korean(t)
 
@@ -278,6 +279,33 @@ static func _relay(t: RefCounted) -> void:
 	game.router.step_ticks(120)
 	t.ok(game.dispatch({"type": "OPEN_CAPSULE"})["ok"], "120 tick 뒤에 도착한다")
 	t.eq(game.state()["capsule"], null, "읽고 나면 비워진다")
+
+
+static func _trips(t: RefCounted) -> void:
+	t.suite("bond — 별자리 편지 길")
+	var game: RefCounted = t.session(360, false)
+	var fly := {"type": "TRIP", "trip_id": "orion", "stars": 2}
+	t.fuel(game, 0)
+	t.ok(game.dispatch(fly)["ok"], "오리온자리 편지 길을 별 2개로")
+	t.eq(game.state()["ship"]["fuel"], 16, "새 별마다 연료 8")
+	t.ok(game.letters.letter_for("trips:1") in game.state()["letters"]["received"], "처음 다녀오면 편지")
+	t.fuel(game, 0)
+	fly["stars"] = 3
+	game.dispatch(fly)
+	t.eq(game.state()["ship"]["fuel"], 12, "새 별 8 + 이미 딴 별 2×2")
+	fly["stars"] = 1
+	game.dispatch(fly)
+	t.eq(game.state()["trips"]["orion"]["best"], 3, "가장 좋은 기록이 남는다")
+	t.eq(Schema.validate_state(game.router.snapshot()), "", "여행 기록도 스키마를 통과한다")
+	t.code(game.dispatch({"type": "TRIP", "trip_id": "nowhere", "stars": 1}), "INVALID_TARGET", "없는 별자리")
+	t.code(game.dispatch({"type": "TRIP", "trip_id": "leo", "stars": 0}), "INVALID_TARGET", "별 0개는 없다")
+	t.code(game.dispatch({"type": "TRIP", "trip_id": "leo", "stars": 4}), "INVALID_TARGET", "별 4개도 없다")
+	for id: String in ["leo", "lyra", "cygnus", "gemini"]:
+		game.dispatch({"type": "TRIP", "trip_id": id, "stars": 1})
+	t.ok(game.letters.letter_for("trips:5") in game.state()["letters"]["received"], "다섯 곳을 다녀오면 또 편지")
+	var old: Dictionary = game.router.snapshot()
+	old.erase("trips")
+	t.eq(Schema.validate_state(Schema.normalize(old)), "", "편지 길이 없던 때의 저장도 읽는다")
 
 
 static func _heroes(t: RefCounted) -> void:

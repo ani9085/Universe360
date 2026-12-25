@@ -30,10 +30,18 @@ static func color_of(index: float) -> Color:
 	return Color("#ffe3b0").lerp(Color("#ff9d66"), (t - 0.9) / 0.9)
 
 
+static func _among(spots: Array, place: Vector3) -> bool:
+	for spot: Vector3 in spots:
+		if absf(spot.x - place.x) < 0.02 and absf(spot.y - place.y) < 0.02 and absf(spot.z - place.z) < 0.02:
+			return true
+	return false
+
+
 ## position: 보는 곳(광년, 은하 좌표). turn: 은하 좌표 → 화면 좌표. 밝기 한계 faint 등급까지.
 static func create(position: Vector3, turn: Basis, radius: float, options: Dictionary = {}) -> MeshInstance3D:
 	var faint: float = options.get("faint", 6.3)
 	var gain: float = options.get("gain", 1.0)
+	var omit: Array = options.get("omit", [])      # 따로 그리는 별의 자리(광년)
 	var data := sky()
 	var points := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -60,7 +68,7 @@ static func create(position: Vector3, turn: Basis, radius: float, options: Dicti
 				continue   # 태양계 안이면 태양은 별이 아니라 해다
 			magnitude = SUN_ABSOLUTE + 5.0 * log(distance / 32.6156) / log(10.0)
 		else:
-			if distance < OWN:
+			if distance < OWN or (not omit.is_empty() and _among(omit, place)):
 				continue
 			var from_sun := maxf(place.length(), 0.01)
 			magnitude += 5.0 * log(distance / from_sun) / log(10.0)

@@ -17,6 +17,7 @@ static func run(t: RefCounted) -> void:
 	_skies(t)
 	_options(t)
 	_voice(t)
+	_star_trips(t)
 
 
 static func _worlds(t: RefCounted) -> void:
@@ -183,6 +184,35 @@ static func _skies(t: RefCounted) -> void:
 	var bird: Array = SkyShapes.own_shapes()["kepler16.moon"]["stars"].map(func(star: Array) -> Vector3: return Cosmos.vector(star))
 	var hunter: Array = Cosmos.constellations().filter(func(made: Dictionary) -> bool: return made["id"] == "orion")[0]["stars"]
 	t.eq(hunter.filter(func(star: Array) -> bool: return bird.any(func(own_star: Vector3) -> bool: return own_star.distance_to(Cosmos.vector(star)) < 0.5)).size(), 4, "새 그림자자리와 오리온이 함께 쓰는 별")
+
+
+## 별자리 편지 길: 모든 별을 한 번씩 들르고, 별마다 할 말이 있다.
+static func _star_trips(t: RefCounted) -> void:
+	t.suite("content — 별자리 편지 길")
+	var Trips: GDScript = load("res://src/content/star_trips.gd")
+	t.eq(Trips.ids().size(), 25, "별자리 스물다섯")
+	var wrong: Array = []
+	var blank: Array = []
+	for made: Dictionary in Trips.all():
+		var stars: Array = Trips.stars(made)
+		var order: Array = Trips.route(made)
+		var seen := {}
+		for index: int in order:
+			seen[index] = true
+		if order.size() != stars.size() or seen.size() != stars.size():
+			wrong.append(made["id"])
+		for star: Dictionary in stars:
+			var words: String = Trips.lines_of(star, 2026)
+			if words.is_empty() or "%" in words or "null" in words or Trips.title(star).is_empty() or not (star["at"] as Vector3).is_finite() or star["wide"] <= 0.0:
+				blank.append([made["id"], star["hip"], words])
+		if (Trips.stamp(made)["picture"] as Texture2D).get_width() < 100:
+			blank.append([made["id"], "우표"])
+	t.eq(wrong, [], "들르는 차례는 모든 별을 꼭 한 번씩 지난다")
+	t.eq(blank, [], "별마다 이름과 소개가 있다")
+	var orion: Array = Trips.stars(Trips.of("orion"))
+	var red: Dictionary = orion.filter(func(star: Dictionary) -> bool: return star["hip"] == 27989)[0]
+	t.near(red["far"], 548.0, 5.0, "베텔기우스까지의 거리는 더 나은 측정값을 쓴다")
+	t.ok(red["heat"] < 4200.0, "베텔기우스는 붉은 별이다")
 
 
 ## 화면에 나오는 글은 모두 해요체이고, 조사는 '을(를)'처럼 비워 두지 않는다.

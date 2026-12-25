@@ -44,6 +44,11 @@ static func constellations() -> Array:
 	return facts().get("constellations", [])
 
 
+## 별자리를 부르는 이름. 북두칠성은 큰곰자리의 일부라서 '자리'를 붙이지 않는다.
+static func called(made: Dictionary) -> String:
+	return made["name"] if str(made["name"]).ends_with("성") else "%s자리" % made["name"]
+
+
 ## 행성을 거느린 별 [[이름, [x, y, z], 온도, 별의 수, [[글자, 주기, 반지름, 온도, 연도]…]]…]
 static func hosts() -> Array:
 	if _hosts.is_empty():

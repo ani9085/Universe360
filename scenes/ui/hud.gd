@@ -30,6 +30,7 @@ var _album_badge: Label
 var _album_tool: Button
 var _base_tool: Button
 var _map_tool: Button
+var _trips_tool: Button
 var _kind := ""
 var _task_key := ""
 var _shown_fuel := -1.0
@@ -145,6 +146,7 @@ func _build_tools() -> void:
 	_tools.offset_bottom = -36
 	add_child(_tools)
 	_map_tool = _tool("map", "지도", "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
+	_trips_tool = _tool("constellation", "별자리 책", "K", func() -> void: _main.open_trips())
 	_album_tool = _tool("album", "우표첩", "B", func() -> void: _main.open_album())
 	_base_tool = _tool("base", "기지", "C", func() -> void: _main.view.call("toggle_base"))
 	_tool("menu", "메뉴", "Esc", func() -> void: _main.open_pause())
@@ -187,6 +189,7 @@ func set_place(kind: String) -> void:
 	_place.visible = on_ground
 	_base_tool.visible = on_ground and _session.worlds.allows_base(kind.get_slice(":", 1))
 	_map_tool.text = "지도" if on_ground else "지도 접기"
+	_trips_tool.visible = not on_ground
 	if on_ground:
 		Ui.enter(_place, 0.4, Vector2(-16, 0))
 

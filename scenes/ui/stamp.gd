@@ -59,6 +59,9 @@ func _draw() -> void:
 		var font: Font = Ui.font("title")
 		var high := size.x * 0.125
 		draw_string(font, Vector2(size.x * 0.09, size.y - size.x * 0.085), "우주 %d" % _number, HORIZONTAL_ALIGNMENT_LEFT, -1, int(high), ink)
+	elif _letter.has("label"):
+		draw_string(Ui.font("title"), Vector2(size.x * 0.09, size.y - size.x * 0.075), str(_letter["label"]), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.84, int(size.x * 0.135),
+				Color(str(_letter["stamp"]["inks"][0])))
 
 
 static func _shifted(points: PackedVector2Array, by: Vector2) -> PackedVector2Array:
@@ -107,6 +110,9 @@ func _ink(index: int) -> Color:
 
 
 func _draw_art() -> void:
+	if _letter.has("picture"):
+		_art.draw_texture_rect(_letter["picture"], Rect2(Vector2.ZERO, _art.size), false)
+		return
 	paint(_art, _letter["stamp"]["art"], _ink, _art.size.x / 100.0)
 
 
@@ -187,7 +193,7 @@ func _draw_mark(mark: Control) -> void:
 		return
 	var unit := size.x / 100.0
 	var red := Color(Ui.POSTBOX, 0.88)
-	var center := Vector2(72, 88) * unit
+	var center := Vector2(72, 30 if _letter.has("label") else 88) * unit      # 이름이 적힌 우표는 이름을 가리지 않게 위에 찍는다
 	mark.draw_set_transform(center, -0.24, Vector2.ONE)
 	mark.draw_arc(Vector2.ZERO, 21.0 * unit, 0, TAU, 72, red, 2.0 * unit, true)
 	mark.draw_arc(Vector2.ZERO, 14.0 * unit, 0, TAU, 72, red, 1.0 * unit, true)

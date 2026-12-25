@@ -714,6 +714,11 @@
   "letter_level": 3,
   "gaze_level": 1
  },
+ "trip": {
+  "note": "별자리 편지 길. 새로 딴 별마다 new_star, 이미 딴 별마다 star_again 만큼 연료를 받는다. 쉬는 시간은 없다.",
+  "new_star": 8,
+  "star_again": 2
+ },
  "relay": {
   "note": "블랙홀 중계소의 편지 새총. 새 기록이면 별마다 new_star, 다시 하면 별마다 star_again 만큼 연료를 받는다.",
   "new_star": 20,

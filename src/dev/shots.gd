@@ -126,6 +126,47 @@ func _go(name_: String) -> void:
 			await _gaze(value, parts)
 		"map":
 			await _map(value, parts)
+		"trips":
+			_stage("sol.earth", true, func(state: Dictionary) -> void:
+				state["trips"] = {"dipper": {"best": 3}, "orion": {"best": 2}, "lyra": {"best": 1}}
+			)
+			await wait(0.8)
+			_main.open_trips(value)
+			await wait(0.8)
+		"trip":
+			await _trip(value, parts)
+
+
+## trip=<별자리>[/at=<몇 번째 별+구간 0~1>][/side][/home][/post][/menu]
+func _trip(id: String, parts: PackedStringArray) -> void:
+	_stage("sol.earth", true)
+	await wait(0.6)
+	_main._begin_trip(id)
+	await wait(0.3)
+	var sheet: Control = _main.sheet()
+	var stage: Node3D = _main.trip
+	stage.auto = true
+	for index: int in range(1, parts.size()):
+		var value := parts[index].get_slice("=", 1)
+		match parts[index].get_slice("=", 0):
+			"at":
+				stage.jump(int(value.get_slice("+", 0)), float(value.get_slice("+", 1)) if "+" in value else 0.0)
+				await wait(0.5)
+			"side", "home", "post":
+				if stage.mode == "fly":
+					stage.jump(stage.order.size() - 1, 0.99)
+					await wait(1.2)
+				if parts[index] != "side":
+					sheet._go_home()
+				if parts[index] == "post":
+					stage.dust_caught = int(stage.dust_total() * 0.6)
+					sheet._post()
+				await wait(4.2)
+			"menu":
+				sheet.close()
+				await wait(0.6)
+			"wait":
+				await wait(float(value))
 
 
 func _act(word: String) -> void:

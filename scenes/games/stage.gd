@@ -104,6 +104,7 @@ func _figure(made: Array) -> Node3D:
 	add_child(node)
 	var look: Dictionary = made[1].duplicate()
 	node.setup(made[0], look)
+	node.north = world.sun_way        # 놀이 무대에서도 나침이의 바늘은 북극성을 가리킨다
 	# 무대에서는 폴짝 뛰어도 화면 안에 남게 중력을 조금 올려 잡는다(물건이 떨어지는 빠르기는 놀이마다 실제 값을 쓴다).
 	node.gravity_scale = clampf(float(_info.get("gravity", 1.0)), 0.42, 1.3)
 	return node

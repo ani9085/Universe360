@@ -111,6 +111,10 @@ func relay() -> Dictionary:
 	return data.get("relay", {})
 
 
+func trip() -> Dictionary:
+	return data.get("trip", {})
+
+
 ## 주인공의 특기 수치. 없으면 fallback.
 func perk(hero_id: String, key: String, fallback: int = 0) -> int:
 	return int(data.get("heroes", {}).get(hero_id, {}).get(key, fallback))

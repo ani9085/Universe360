@@ -19,6 +19,9 @@ const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const CosmosView := preload("res://scenes/cosmos/cosmos_view.gd")
+const TripsSheet := preload("res://scenes/ui/trips_sheet.gd")
+const TripStage := preload("res://scenes/cosmos/trip_stage.gd")
+const TripSheet := preload("res://scenes/cosmos/trip_sheet.gd")
 
 const SAVE_PATH := "user://save_v3.json"
 const DEV_SAVE_PATH := "user://dev_check/save_v3.json"
@@ -33,7 +36,7 @@ const ACTIONS := {
 	"u360_left": [KEY_A, KEY_LEFT], "u360_right": [KEY_D, KEY_RIGHT],
 	"u360_turn_left": [KEY_Q], "u360_turn_right": [KEY_E],
 	"u360_jump": [KEY_SPACE], "u360_use": [KEY_F],
-	"u360_map": [KEY_M], "u360_album": [KEY_B], "u360_base": [KEY_C],
+	"u360_map": [KEY_M], "u360_album": [KEY_B], "u360_base": [KEY_C], "u360_trips": [KEY_K],
 }
 const PAD_ACTIONS := {
 	"u360_jump": JOY_BUTTON_A, "u360_use": JOY_BUTTON_X, "u360_map": JOY_BUTTON_Y, "u360_album": JOY_BUTTON_BACK,
@@ -49,6 +52,7 @@ var view: Node3D
 var hud: Control
 var music: Node
 var ambience: Node
+var trip: Node3D                   ## 별자리 편지 길을 나는 동안의 무대. 그동안 view 는 잠깐 떼어 둔다.
 var _world: Node3D
 var _ui: Control
 var _view_ui: Control
@@ -148,6 +152,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_map()
 	elif event.is_action_pressed("u360_album"):
 		open_album()
+	elif event.is_action_pressed("u360_trips"):
+		open_trips()
 	elif event.is_action_pressed("u360_base") and view.has_method("toggle_base"):
 		view.call("toggle_base")
 	else:
@@ -239,6 +245,62 @@ func open_album(sheet_id: String = "") -> void:
 	var made := AlbumSheet.new()
 	made.setup_album(self, sheet_id)
 	open_sheet(made)
+
+
+## 별자리 책. id 를 주면 그 별자리를 펼친다.
+func open_trips(id: String = "") -> void:
+	if _sheet != null and view.has_method("on_sheet_closed"):
+		view.call("on_sheet_closed")        # 별을 보다가 펼쳤으면 별 보기 자리를 치운다
+	var made := TripsSheet.new()
+	made.setup_trips(self, id)
+	open_sheet(made)
+
+
+## 별자리 편지 길을 떠난다. 있던 화면은 그대로 떼어 두었다가 돌아오면 다시 붙인다.
+func fly_trip(id: String) -> void:
+	if not _in_game or trip != null or session.state()["ship"]["mode"] == Schema.FLIGHT:
+		return
+	Sfx.play("launch", 0.8)
+	blink(func() -> void: _begin_trip(id))
+
+
+func _begin_trip(id: String) -> void:
+	_drop_sheet()
+	if trip == null:
+		_world.remove_child(view)
+		_view_ui.visible = false
+	else:
+		_world.remove_child(trip)
+		trip.queue_free()
+	trip = TripStage.new()
+	_world.add_child(trip)
+	trip.setup(id)
+	var made := TripSheet.new()
+	made.setup_trip(self, trip, id)
+	made.left.connect(func(again: bool) -> void:
+		if again:
+			blink(func() -> void: _begin_trip(id))
+		else:
+			blink(func() -> void: _end_trip(id))
+	, CONNECT_ONE_SHOT)
+	open_sheet(made)
+	_play_place("space")
+
+
+func _end_trip(id: String) -> void:
+	if trip == null:
+		return
+	_drop_sheet()
+	_world.remove_child(trip)
+	trip.queue_free()
+	trip = null
+	_world.add_child(view)
+	_view_ui.visible = true
+	var state: Dictionary = session.state()
+	_apply_screen(state)
+	hud.refresh(state)
+	_play_place(str(state["ship"]["body_id"]) if _view_kind.begins_with("surface") else "space")
+	open_trips(id)
 
 
 ## 시간 우체통. 블랙홀 곁에서는 쓰고, 다 온 편지는 우표첩에서도 연다.
@@ -378,6 +440,8 @@ func _on_state_changed(state: Dictionary) -> void:
 
 
 func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
+	if trip != null:
+		return            # 떼어 둔 화면은 돌아온 다음에 맞춘다
 	var ship: Dictionary = state["ship"]
 	var on_ground: bool = ship["mode"] == Schema.SURFACE
 	if not on_ground:

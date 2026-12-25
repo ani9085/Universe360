@@ -24,6 +24,7 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		var tab := Ui.choice(entry["name"], false, func() -> void: _open_page(id), Ui.SMALL)
 		_tabs[id] = tab
 		tabs.add_child(tab)
+	add_to_head(Ui.button("별자리 책 펼치기", func() -> void: main.open_trips(), Ui.SMALL))
 	if main.capsule_due():
 		tabs.add_child(Ui.spring())
 		var old := Ui.button("그때의 내가 보낸 편지 열기", func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL)

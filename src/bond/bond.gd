@@ -2,7 +2,7 @@ extends RefCounted
 ## 이웃과의 사이(친밀도)·배달·중계소 놀이 규칙.
 ## 계약: apply(state, command) -> {ok, code, message, state}. 입력 상태는 고치지 않는다.
 ##   CHOOSE_HERO{hero_id}  GREET{place_id, neighbour_id}  GIFT{place_id}  COLLECT{place_id, item_id}
-##   PLAY{place_id, stars}  GAZE{place_id}  DELIVER{place_id}  SLINGSHOT{place_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
+##   PLAY{place_id, stars}  GAZE{place_id}  DELIVER{place_id}  SLINGSHOT{place_id, stars}  TRIP{trip_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
 ##
 ## 규칙(모두 게임 설정):
 ##  * 얻은 점수 × 지금 단계의 배율만큼 연료가 바로 찬다. 단계가 오르면 연료 탱크도 커진다.
@@ -12,6 +12,7 @@ extends RefCounted
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Cosmos := preload("res://src/catalog/cosmos.gd")
 
 var _balance: RefCounted
 var _worlds: RefCounted
@@ -44,6 +45,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _deliver(state, command)
 		"SLINGSHOT":
 			return _slingshot(state, command)
+		"TRIP":
+			return _trip(state, command)
 		"WRITE_CAPSULE":
 			return _write_capsule(state, command)
 		"OPEN_CAPSULE":
@@ -266,6 +269,31 @@ func _slingshot(state: Dictionary, command: Dictionary) -> Dictionary:
 	if stars >= _balance.max_stars():
 		_letters.grant(next, "stars:%s" % place_id)
 	return Schema.result(true, "OK", message, next)
+
+
+## 별자리 편지 길: 별자리 하나의 별을 차례로 돌며 소인을 찍고 왔다. 날아가는 중만 아니면 어디서든 다녀올 수 있다.
+func _trip(state: Dictionary, command: Dictionary) -> Dictionary:
+	var trip_id: Variant = command.get("trip_id")
+	var name := ""
+	for made: Dictionary in Cosmos.constellations():
+		if made["id"] == trip_id:
+			name = Cosmos.called(made)
+	if name.is_empty():
+		return _error(state, "INVALID_TARGET", "그런 별자리 길은 없어요.")
+	if state["ship"]["mode"] == Schema.FLIGHT:
+		return _error(state, "INVALID_MODE", "다른 곳으로 가는 중이에요. 도착한 다음에 떠나요.")
+	var stars: Variant = command.get("stars")
+	if typeof(stars) != TYPE_INT or stars < 1 or stars > _balance.max_stars():
+		return _error(state, "INVALID_TARGET", "여행 결과가 올바르지 않아요.")
+	var next := state.duplicate(true)
+	var before: int = int(next["trips"].get(trip_id, {}).get("best", 0))
+	next["trips"][trip_id] = {"best": maxi(before, stars)}
+	var rules: Dictionary = _balance.trip()
+	var gained := _add_fuel(next, maxi(stars - before, 0) * int(rules.get("new_star", 8)) + mini(stars, before) * int(rules.get("star_again", 2)))
+	var message := "%s 편지 길을 다녀왔어요. 별 %d개, 연료 +%d." % [name, stars, gained]
+	Schema.add_log(next, "TRIP", message, str(next["ship"]["body_id"]))
+	_letters.grant(next, "trips:%d" % next["trips"].size())
+	return Schema.result(true, "OK", "", next)            # 결과는 다녀온 화면의 종이가 알려 준다
 
 
 ## 시간 우체통: 블랙홀 가까이에 둔 편지는 천천히 나이 든다. 얼마 뒤의 나에게 도착한다.

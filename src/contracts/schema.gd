@@ -27,7 +27,7 @@ const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
 const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE"]
-const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "WRITE_CAPSULE", "OPEN_CAPSULE"]
+const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE"]
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
 
@@ -47,7 +47,7 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
-		"hero": "", "bonds": {}, "relays": {}, "mail": 0, "capsule": null,
+		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null,
 		"letters": {"received": [], "read": [], "right": []},
 		"colonies": {}, "research": 0, "next_entity_id": 1,
 		"discovered": [body_id], "log": [], "log_seq": 0,
@@ -113,6 +113,9 @@ static func normalize(state: Dictionary) -> Dictionary:
 				for number: Variant in pose[key]:
 					numbers.append(float(number) if typeof(number) in [TYPE_INT, TYPE_FLOAT] else number)
 				pose[key] = numbers
+	# 별자리 편지 길이 생기기 전의 v3 저장
+	if state.get("schema_version") == VERSION and not state.has("trips"):
+		state["trips"] = {}
 	return state
 
 
@@ -225,6 +228,12 @@ static func _validate_bonds(state: Dictionary) -> String:
 		if not place_id is String or not relay is Dictionary or not _ints(relay, ["best"]) \
 				or not _ints(relay, ["last_game"], -1) or relay["best"] > 3:
 			return "중계소 기록이 올바르지 않습니다."
+	if not state.get("trips") is Dictionary:
+		return "trips 가 사전 형식이 아닙니다."
+	for trip_id: Variant in state["trips"]:
+		var trip: Variant = state["trips"][trip_id]
+		if not trip_id is String or not trip is Dictionary or not _ints(trip, ["best"], 1) or trip["best"] > 3:
+			return "별자리 편지 길 기록이 올바르지 않습니다."
 	var letters: Variant = state.get("letters")
 	if not letters is Dictionary:
 		return "letters 가 사전 형식이 아닙니다."
@@ -245,6 +254,7 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 	state["hero"] = "haru"
 	state["mail"] = 0
 	state["relays"] = {}
+	state["trips"] = {}
 	state["capsule"] = null
 	state["letters"] = {"received": [], "read": [], "right": []}
 	var bonds := {}

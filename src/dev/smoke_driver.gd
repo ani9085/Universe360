@@ -251,7 +251,7 @@ func _run_smoke() -> void:
 	await _shot("title")
 	await _begin()
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "treasure": _treasure, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "relay": _relay, "far": _far, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "trip": _trip, "relay": _relay, "far": _far, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--only="):
@@ -695,6 +695,58 @@ func _halfway() -> void:
 	await _wait(0.6)
 	# 가만히 두어도 배는 1초에 0.1씩 천천히 돈다
 	_check(absf(angle_difference(lon, _main.view._lon)) < 0.4, "배가 떠 있던 자리가 그대로이다(%.2f → %.2f)" % [lon, _main.view._lon])
+
+
+## 별자리 책을 펴고, 별자리 하나를 끝까지 날아 편지를 부친 다음 있던 곳으로 돌아온다.
+func _trip() -> void:
+	_note("■ 별자리 편지 길")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void: state["ship"]["fuel"] = 10)
+	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	var view: Node = _main.view
+	await _key(KEY_K)
+	await _wait(0.8)
+	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_trips"), "K 로 별자리 책을 편다"):
+		return
+	await _press("거문고자리")
+	await _wait(0.3)
+	_check(_main.sheet().picked == "lyra", "별자리를 고른다")
+	await _shot("trip_book")
+	await _press("편지 싣고 떠나기")
+	_check(await _until(func() -> bool: return _main.trip != null, 4.0), "별자리 편지 길을 떠난다")
+	await _wait(1.2)
+	var stage: Node = _main.trip
+	var way: Vector2 = stage._off
+	await _hold(KEY_D, 0.6)
+	_check(stage._off.x > way.x + 0.2, "배를 옆으로 움직인다(%.2f → %.2f)" % [way.x, stage._off.x])
+	await _key(KEY_ESCAPE)
+	await _wait(0.4)
+	var here: float = stage.progress()
+	await _wait(0.6)
+	_check(is_equal_approx(here, stage.progress()), "Esc 로 멈춘다")
+	await _press("이어서 날기")
+	stage.auto = true
+	await _shot("trip_fly")
+	Engine.time_scale = 3.0
+	_check(await _until(func() -> bool: return stage.settled(), 60.0), "별을 모두 들른다(별가루 %d / %d)" % [stage.dust_caught, stage.dust_total()])
+	Engine.time_scale = 1.0
+	await _shot("trip_side")
+	await _press("태양에서 바라보기")
+	await _wait(4.0)
+	await _shot("trip_home")
+	await _press("편지 부치기")
+	await _wait(0.8)
+	_check(_state()["trips"].has("lyra") and int(_state()["ship"]["fuel"]) > 10, "소인이 찍히고 연료가 찬다(%d)" % int(_state()["ship"]["fuel"]))
+	await _shot("trip_post")
+	await _press("다른 별자리 고르기")
+	_check(await _until(func() -> bool: return _main.trip == null and _main.sheet() != null, 4.0), "책으로 돌아온다")
+	await _wait(0.8)
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.view == view and view.is_inside_tree() and get_viewport().get_camera_3d() == view.walker.camera and _main.hud.visible, "있던 곳과 화면이 그대로이다")
+	var stood: Vector3 = view.walker.normal
+	await _hold(KEY_W, 0.8)
+	_check(view.walker.distance_to(stood) > 0.5, "돌아와서 다시 걷는다")
+	await _shot("trip_back")
 
 
 ## 다 친해진 뒤의 먼 길: 길동무와 걷고, 지구에서 블랙홀까지 바로 난다.

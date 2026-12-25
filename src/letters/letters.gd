@@ -83,6 +83,8 @@ func backfill(state: Dictionary, balance: RefCounted) -> void:
 			grant(state, "level3:%s" % place_id)
 		if bond["gazed"]:
 			grant(state, "gaze")
+	for count: int in range(1, state["trips"].size() + 1):
+		grant(state, "trips:%d" % count)
 	for place_id: String in state["relays"]:
 		if int(state["relays"][place_id]["best"]) >= 3:
 			grant(state, "stars:%s" % place_id)

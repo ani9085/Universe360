@@ -278,9 +278,11 @@ static func _paint_text(target: Button, color: Color) -> void:
 
 ## 글쇠로 바로 누를 수 있게 초점을 준다. 테두리는 글쇠를 쓰기 시작해야 보인다.
 static func focus(target: Control) -> void:
+	var id := target.get_instance_id()          # 초점을 주기 전에 종이가 접힐 수 있어 번호로 기억한다
 	(func() -> void:
-		if is_instance_valid(target) and target.is_inside_tree():
-			target.grab_focus(true)
+		var found := instance_from_id(id) as Control
+		if found != null and found.is_inside_tree():
+			found.grab_focus(true)
 	).call_deferred()
 
 
