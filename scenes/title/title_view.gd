@@ -26,6 +26,7 @@ var _heroes: Array = []       ## [{id, node, flat}]
 var _picking := false
 var _index := 2
 var _menu: Control
+var _tongues: Control
 var _card: Control
 var _card_name: Label
 var _card_kind: Label
@@ -147,6 +148,7 @@ func _build_menu() -> void:
 	_menu.position = Vector2(112, 150)
 	_ui.add_child(_menu)
 	var name_ := Ui.title("UNIVERSE\n360", 148)
+	name_.add_theme_font_override("font", Ui.font("logo"))
 	name_.add_theme_constant_override("line_spacing", -34)
 	_menu.add_child(name_)
 	_menu.add_child(Ui.gap(10))
@@ -165,12 +167,26 @@ func _build_menu() -> void:
 		first = Ui.action(Say.t("집배원 고르기"), _start_pick, Ui.HEAD)
 		list.add_child(first)
 	list.add_child(_paper_button(Say.t("설정"), func() -> void: _main.open_pause()))
-	for tongue: String in Say.TONGUES:
-		if tongue != Say.tongue:
-			list.add_child(_paper_button(Say.TONGUES[tongue], func() -> void: _main.change_tongue(tongue)))
 	list.add_child(_paper_button(Say.t("끝내기"), func() -> void: get_tree().quit()))
+	_tongues = _tongue_row()
+	_ui.add_child(_tongues)
 	Ui.focus(first)
 	Ui.enter(_menu, 0.15)
+
+
+## 오른쪽 위에 화면 말을 저마다 제 말로 적어 둔다. 지금 말을 못 읽는 사람도 제 말을 찾을 수 있어야 한다.
+func _tongue_row() -> Control:
+	var row := Ui.row(24)
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.offset_right = -56
+	row.offset_top = 40
+	for tongue: String in Say.TONGUES:
+		if tongue == Say.tongue:
+			row.add_child(Ui.text(Say.TONGUES[tongue], Ui.SMALL, Ui.INK, true))
+		else:
+			row.add_child(Ui.link(Say.TONGUES[tongue], func() -> void: _main.change_tongue(tongue), Ui.SMALL, Ui.INK))
+	return row
 
 
 func _paper_button(words: String, callback: Callable) -> Button:
@@ -202,6 +218,7 @@ func _start_pick() -> void:
 	_picking = true
 	if _menu != null:
 		Ui.leave(_menu)
+		Ui.leave(_tongues)
 		_menu = null
 	_card = Ui.full(Control.new())
 	_ui.add_child(_card)

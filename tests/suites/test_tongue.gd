@@ -3,6 +3,7 @@ extends RefCounted
 
 const Say := preload("res://src/core/say.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Ui := preload("res://src/ui/ui_kit.gd")
 const Check := preload("res://tests/tongue_check.gd")
 
 
@@ -43,6 +44,7 @@ static func _words(t: RefCounted) -> void:
 	t.eq(Korean.josa("Mars", "으로"), "Mars", "조사를 붙이지 않는다")
 	t.eq(Say.sound("타닥"), "Tadak", "별나라 말은 소리대로 적는다")
 	t.eq(Say.large(4.65e10), "46.5 billion", "큰 수")
+	_numbers(t)
 	Say.use("xx")
 	t.eq(Say.tongue, "ko", "모르는 말이면 우리말로 둔다")
 	t.eq(Say.t("달토끼"), "달토끼", "우리말은 그대로")
@@ -50,12 +52,36 @@ static func _words(t: RefCounted) -> void:
 	Say.missed.clear()
 
 
-## 말은 켤 때 한 번 정하므로, 영어로 켠 게임은 따로 띄워서 본다.
+## 큰 수, 소수점, 이름을 붙이는 차례는 말마다 다르다.
+static func _numbers(t: RefCounted) -> void:
+	var wanted := {
+		"ja": ["38万", "250万", "1.5", "250万光年"], "zh": ["38万", "250万", "1.5", "250万光年"], "en": ["384,400", "2.5 million", "1.5", "2.5 million light-years"],
+		"es": ["384 400", "2,5 millones", "1,5", "2,5 millones de años luz"], "fr": ["384 400", "2,5 millions", "1,5", "2,5 millions d'années-lumière"],
+		"de": ["384 400", "2,5 Millionen", "1,5", "2,5 Millionen Lichtjahre"], "pt": ["384 400", "2,5 milhões", "1,5", "2,5 milhões de anos-luz"],
+	}
+	var far := {"ja": "%s光年", "zh": "%s光年", "en": "%s light-years", "es": "%s años luz", "fr": "%s années-lumière", "de": "%s Lichtjahre", "pt": "%s anos-luz"}
+	for tongue: String in wanted:
+		Say.use(tongue)
+		t.eq([Ui.korean_number(384400.0), Ui.korean_number(2.5e6), Say.fit("%.1f" % 1.5), Say.fit(far[tongue] % Ui.korean_number(2.5e6))].map(func(words: String) -> String: return words.replace("\u00a0", " ")),
+				wanted[tongue], "%s: 수" % Say.TONGUES[tongue])
+	Say.use("fr")
+	t.eq(Say.placed("aux deux soleils", "Plage de lave"), "Plage de lave aux deux soleils", "꾸미는 말이 뒤에 오는 말")
+	t.eq(Say.fit(Say.fit("2,5 millions d'années")), "2,5 millions d'années", "두 번 맞춰도 그대로")
+	Say.use("de")
+	t.eq(Say.placed("Zwei-Sonnen-", "Lavaküste"), "Zwei-Sonnen-Lavaküste", "이어 붙이는 말")
+	Say.use("ja")
+	t.eq([Say.sound("타닥"), Say.sound("빙글"), Say.sound("여보세요")], ["タダク", "ビングル", "ヨボセヨ"], "일본말로는 가타카나로 적는다")
+
+
+## 말은 켤 때 한 번 정하므로, 다른 말로 켠 게임은 따로 띄워서 본다.
 static func _whole(t: RefCounted) -> void:
-	t.suite("tongue — 영어로 켠 게임")
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/tongue_check.gd", "--", "en"])
-	var lines: PackedStringArray = FileAccess.get_file_as_string(Check.REPORT).split("\n")
-	t.ok(code == 0, "세계·이웃·외계행성·놀이·별자리의 글이 모두 옮겨졌다")
-	if code != 0:
-		for line: String in lines.slice(maxi(0, lines.size() - 40)):
-			print("    ", line)
+	for tongue: String in Say.TONGUES:
+		if tongue == "ko":
+			continue
+		t.suite("tongue — %s 로 켠 게임" % Say.TONGUES[tongue])
+		var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/tongue_check.gd", "--", tongue])
+		var lines: PackedStringArray = FileAccess.get_file_as_string(Check.REPORT).split("\n")
+		t.ok(code == 0, "세계·이웃·외계행성·놀이·별자리의 글이 모두 옮겨졌다")
+		if code != 0:
+			for line: String in lines.slice(maxi(0, lines.size() - 40)):
+				print("    ", line)

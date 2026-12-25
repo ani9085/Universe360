@@ -80,7 +80,7 @@ static func star_facts(star: Dictionary, beside: bool = false) -> Array:
 
 static func _about(value: float) -> String:
 	if value < 10.0:
-		return "%.1f" % value
+		return Say.fit("%.1f" % value)
 	return Ui.korean_number(snappedf(value, 1.0 if value < 100.0 else pow(10.0, floorf(log(value) / log(10.0)) - 1.0)))
 
 
@@ -98,7 +98,7 @@ static func facts(session: RefCounted, place: String) -> Array:
 		out.append([Say.t("몸무게"), session.worlds.afloat(place)])
 	elif gravity != null and place != Schema.EARTH:
 		var weight: float = 30.0 * float(gravity) / 9.80665
-		out.append([Say.t("몸무게"), Say.t("지구에서 30 kg인 아이가 %s kg쯤으로 느껴요.") % ("%.1f" % weight if weight < 10.0 else str(int(round(weight))))])
+		out.append([Say.t("몸무게"), Say.fit(Say.t("지구에서 30 kg인 아이가 %s kg쯤으로 느껴요.") % ("%.1f" % weight if weight < 10.0 else str(int(round(weight)))))])
 	if place == Schema.EARTH:
 		out.append([Say.t("햇빛"), Say.t("해를 떠난 빛은 8분 20초쯤 뒤에 이 마당에 닿아요.")])
 	var distance := light_text(session, place)
@@ -108,14 +108,14 @@ static func facts(session: RefCounted, place: String) -> Array:
 		out.append_array(star_facts(body_))
 	elif body_.get("radius_km") != null and place != Schema.EARTH:
 		var times: float = float(body_["radius_km"]) / 6371.0084
-		out.append([Say.t("크기"), Say.t("지구 지름의 %s배예요.") % ("%.2f" % times if times < 1.0 else "%.1f" % times)])
+		out.append([Say.t("크기"), Say.fit(Say.t("지구 지름의 %s배예요.") % ("%.2f" % times if times < 1.0 else "%.1f" % times))])
 	if body_.get("orbital_period_days") != null and body_["kind"] != "moon":
 		var days: float = float(body_["orbital_period_days"])
 		out.append([Say.t("한 해"), Say.t("해를 한 바퀴 도는 데 %s걸려요. 그사이 9억 4천만 km를 달려요.") % Say.t("365일이 조금 넘게 ") if place == Schema.EARTH
-				else Say.t("별을 한 바퀴 도는 데 지구 날로 %s일이 걸려요.") % (Ui.korean_number(days) if days >= 20.0 else "%.1f" % days)])
+				else Say.fit(Say.t("별을 한 바퀴 도는 데 지구 날로 %s일이 걸려요.") % (Ui.korean_number(days) if days >= 20.0 else "%.1f" % days))])
 	elif body_.get("orbital_period_days") != null:
-		out.append([Say.t("한 바퀴"), Say.t("%s 한 바퀴 도는 데 지구 날로 %.1f일이 걸려요.") % [
-				Korean.josa(session.catalog.short_name(body_["parent_id"]), "을"), float(body_["orbital_period_days"])]])
+		out.append([Say.t("한 바퀴"), Say.fit(Say.t("%s 한 바퀴 도는 데 지구 날로 %.1f일이 걸려요.") % [
+				Korean.josa(session.catalog.short_name(body_["parent_id"]), "을"), float(body_["orbital_period_days"])])])
 	if body_.get("equilibrium_temperature_k") != null:
 		var warm := int(round(float(body_["equilibrium_temperature_k"]) - 273.15))
 		out.append([Say.t("온도"), Say.t("공기가 없다고 셈하면 영하 %d도쯤이에요.") % -warm if warm < 0 else (Say.t("공기가 없다고 셈하면 영상 %d도쯤이에요.") % warm if warm < 100
@@ -129,11 +129,11 @@ static func facts(session: RefCounted, place: String) -> Array:
 static func _exo_facts(session: RefCounted, place: String) -> Array:
 	var made := Exo.traits(place)
 	var out: Array = [[Say.t("거리"), light_text(session, place)]]
-	out.append([Say.t("크기"), Say.t("지구 지름의 %s배예요.") % _times(float(made["radius"])) if made["sized"] else Say.t("아직 재지 못했어요.")])
+	out.append([Say.t("크기"), Say.fit(Say.t("지구 지름의 %s배예요.") % _times(float(made["radius"]))) if made["sized"] else Say.t("아직 재지 못했어요.")])
 	out.append([Say.t("무게"), (Say.t("적어도 지구의 %s배예요.") if made["at_least"] else Say.t("지구의 %s배예요.")) % _times(float(made["mass"])) if made["weighed"] else Say.t("아직 재지 못했어요.")])
 	if made["period"] != null:
 		var days := float(made["period"])
-		out.append([Say.t("한 해"), Say.t("지구의 %s년이에요.") % _times(days / 365.25) if days >= 1000.0 else (Say.t("지구 날로 %s일이에요.") % (str(int(round(days))) if days >= 20.0 else "%.1f" % days)
+		out.append([Say.t("한 해"), Say.fit(Say.t("지구의 %s년이에요.") % _times(days / 365.25)) if days >= 1000.0 else (Say.fit(Say.t("지구 날로 %s일이에요.") % (str(int(round(days))) if days >= 20.0 else "%.1f" % days))
 				if days >= 1.0 else Say.t("%d시간이에요.") % int(round(days * 24.0)))])
 	if made["warmth"] != null:
 		var warm := int(round(float(made["warmth"]) - 273.15))
@@ -146,7 +146,7 @@ static func _exo_facts(session: RefCounted, place: String) -> Array:
 
 
 static func _times(value: float) -> String:
-	return "%.2f" % value if value < 1.0 else ("%.1f" % value if value < 10.0 else Ui.korean_number(round(value)))
+	return Say.fit("%.2f" % value) if value < 1.0 else (Say.fit("%.1f" % value) if value < 10.0 else Ui.korean_number(round(value)))
 
 
 ## 지구에서 빛으로 얼마나 걸리는지.
@@ -164,12 +164,12 @@ static func light_text(session: RefCounted, place: String) -> String:
 
 static func span_text(seconds: float) -> String:
 	if seconds < 90.0:
-		return Say.t("%.1f초") % seconds
+		return Say.fit(Say.t("%.1f초") % seconds)
 	if seconds < 5400.0:
 		return Say.t("%d분") % int(round(seconds / 60.0))
 	if seconds < 172800.0:
-		return Say.t("%.1f시간") % (seconds / 3600.0)
+		return Say.fit(Say.t("%.1f시간") % (seconds / 3600.0))
 	var years := seconds / 86400.0 / 365.25
 	if years < 1.0:
 		return Say.t("%d일") % int(round(seconds / 86400.0))
-	return Say.t("%s년") % (("%.1f" % years) if years < 20.0 else Ui.korean_number(years))
+	return Say.fit(Say.t("%s년") % (("%.1f" % years) if years < 20.0 else Ui.korean_number(years)))

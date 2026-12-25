@@ -145,9 +145,11 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER와 BUILD·TRANSFER는 로켓이 그곳
 ## 다른 말
 
 - 화면에 나가는 글은 모두 `Say.t("우리말")`을 지납니다. 값을 끼울 때는 문장을 통째로 옮기고 자리표를 씁니다: `Say.t("%s까지 %d") % [곳, 연료]`. `data/`의 글은 읽는 쪽에서 `Say.t`나 `Say.over`로 옮깁니다.
-- 글을 더하거나 고치면 `python tools/build_lang.py en`이 빠진 글, 자리표가 다른 글, 안 쓰는 글을 알려 줍니다. `todo <폴더>`로 옮길 글을 꺼내고 `add <파일>`로 합칩니다.
+- 글을 더하거나 고치면 `python tools/build_lang.py <말>`(모두 보려면 `all`)이 빠진 글, 자리표가 다른 글, 안 쓰는 글을 알려 줍니다. `todo <폴더>`로 옮길 글을 꺼내고 `add <파일>`로 합칩니다.
 - 문장 속의 이름은 `Say.named(이름)`이나 `Korean.josa(…)`를 지나야 영어에서 "the Moon"이 됩니다.
-- 말은 켤 때 한 번 정하고(`Settings.tongue()`), 바꾸면 저장하고 다시 엽니다. 다른 말을 더하려면 `Say.TONGUES`와 `data/lang/<말>.json`이면 됩니다.
+- 말은 켤 때 한 번 정하고(`Settings.tongue()`), 바꾸면 저장하고 다시 엽니다. 다른 말을 더하려면 `Say`의 표(`TONGUES`, `COUNTS`, `BOTH`, 필요하면 `NAMED`)와 `data/lang/<말>.json`이면 됩니다.
+- 소수점과 큰 수의 꼴은 말마다 다릅니다. 수를 끼운 문장은 `Say.fit(Say.t("…%s…") % 수)`로 감쌉니다("2,5 millones de años luz"). 꾸미는 말과 이름은 `Say.placed`로 붙입니다(유럽 말 몇은 뒤에서 꾸밉니다).
+- 한국어와 유럽 말은 함께 실은 글꼴로, 일본어와 중국어는 컴퓨터에 있는 글꼴로 그립니다(`ui_kit.gd`의 `LOCAL_FACES`).
 
 ## 새 놀이·새 행성을 더할 때
 

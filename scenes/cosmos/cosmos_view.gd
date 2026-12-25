@@ -793,7 +793,7 @@ func _marks_deep() -> Array:
 	var turned := _yaw + 0.55
 	for ly: float in deep.rings():
 		if deep.ring_shown(ly) > 0.45:
-			out.append({"key": "ring:%d" % int(log(ly) / log(10.0)), "at": Vector3(sin(turned), 0, cos(turned)) * ly * deep.per_ly(), "words": Say.t("%s 광년") % Ui.korean_number(ly) if ly >= 1.0e4 else Say.t("%s광년") % Ui.korean_number(ly), "kind": "scale", "rank": 9.0, "radius": 0.0})
+			out.append({"key": "ring:%d" % int(log(ly) / log(10.0)), "at": Vector3(sin(turned), 0, cos(turned)) * ly * deep.per_ly(), "words": Say.fit(Say.t("%s 광년") % Ui.korean_number(ly)) if ly >= 1.0e4 else Say.fit(Say.t("%s광년") % Ui.korean_number(ly)), "kind": "scale", "rank": 9.0, "radius": 0.0})
 	return out
 
 

@@ -206,7 +206,7 @@ func _choose_wave() -> void:
 		_solve()
 		pop(Say.t("행성이에요!"), board.position + Vector2(540, 180))
 		var name_: String = _main.session.catalog.short_name("psr1257." + _letter)
-		write(_foot, Say.t("실제로는 %.1f일에 한 바퀴예요. 보이지 않던 행성 %s 찾았어요.%s") % [_true, Korean.josa(name_, "을"), Say.t(" 바로 지금 서 있는 이곳이에요!") if _letter == "c" else ""])
+		write(_foot, Say.fit(Say.t("실제로는 %.1f일에 한 바퀴예요. 보이지 않던 행성 %s 찾았어요.%s") % [_true, Korean.josa(name_, "을"), Say.t(" 바로 지금 서 있는 이곳이에요!") if _letter == "c" else ""]))
 		Sfx.play("mission")
 		stage.guest.cheer(1.2)
 	else:
@@ -218,7 +218,7 @@ func _choose_wave() -> void:
 			_finish_ask(-1)
 			_period = _true
 			_solve()
-			write(_foot, Say.t("물결의 길이는 %.1f일이었어요. 점과 물결이 겹치는 걸 보세요.") % _true)
+			write(_foot, Say.fit(Say.t("물결의 길이는 %.1f일이었어요. 점과 물결이 겹치는 걸 보세요.") % _true))
 		else:
 			write(_foot, Say.t("물결이 점들과 아직 어긋나요. 오른쪽 위의 '어긋남'이 가장 작아질 때를 찾아요."))
 
@@ -335,7 +335,7 @@ func _paint_wave(c: Control) -> void:
 	c.draw_line(Vector2(PLOT.position.x + 12, y), Vector2(PLOT.position.x + 12 + wide, y), Ui.POSTBOX, 4.0, true)
 	for x: float in [PLOT.position.x + 12, PLOT.position.x + 12 + wide]:
 		c.draw_line(Vector2(x, y - 10), Vector2(x, y + 10), Ui.POSTBOX, 4.0, true)
-	words_at(c, Say.t("%.1f일") % _period, Vector2(PLOT.position.x + 12 + wide * 0.5, y + 26), 26, Ui.POSTBOX_PRESS)
+	words_at(c, Say.fit(Say.t("%.1f일") % _period), Vector2(PLOT.position.x + 12 + wide * 0.5, y + 26), 26, Ui.POSTBOX_PRESS)
 	# 어긋남
 	var bar := Rect2(PLOT.end.x - 224, PLOT.position.y + 20, 204, 18)
 	words_at(c, Say.t("어긋남"), Vector2(bar.position.x - 40, bar.get_center().y), 18)

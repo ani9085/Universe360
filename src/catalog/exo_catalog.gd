@@ -219,9 +219,9 @@ static func star_name(raw: String) -> String:
 	if words.size() >= 2 and SKY.has(words[1]):
 		# 별자리 이름이 들어 있는 별은 별자리부터 부른다: bet Pic → 화가자리 베타
 		var first := Say.t(GREEK.get(words[0], words[0]))
-		if Say.tongue != "ko":
+		if Say.tongue != "ko" and Say.tongue not in Say.SQUARE:
 			return " ".join([first, GENITIVE[words[1]]] + Array(words.slice(2)))      # 51 Pegasi, Beta Pictoris
-		return " ".join([Say.t("%s자리 %s") % [SKY[words[1]], first]] + Array(words.slice(2)))
+		return " ".join([Say.t("%s자리 %s") % [Say.t(SKY[words[1]]), first]] + Array(words.slice(2)))
 	for pair: Array in [["Kepler-", Say.t("케플러-")], ["TRAPPIST-", Say.t("트라피스트-")], ["GJ ", Say.t("글리제 ")], ["Gl ", Say.t("글리제 ")], ["Wolf ", Say.t("볼프 ")], ["Ross ", Say.t("로스 ")], ["Qatar-", Say.t("카타르-")]]:
 		if raw.begins_with(pair[0]):
 			return pair[1] + raw.trim_prefix(pair[0])

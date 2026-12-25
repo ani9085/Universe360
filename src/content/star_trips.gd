@@ -106,7 +106,7 @@ static func rounded(far: float) -> float:
 static func far_words(far: float) -> String:
 	var value := rounded(far)
 	if far < 20.0:
-		return Say.t("약 %s광년") % (str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value)
+		return Say.fit(Say.t("약 %s광년") % (str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value))
 	if value < 1000.0:
 		return Say.t("약 %d광년") % int(value)
 	return Say.t("약 %d,%03d광년") % [int(value) / 1000, int(value) % 1000]

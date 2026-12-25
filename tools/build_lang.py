@@ -1,7 +1,8 @@
 """다른 말로 옮긴 글을 모으고 검사한다. 우리말이 원문이고, data/lang/<말>.json 은 {우리말: 옮긴 글} 이다.
 
 python tools/build_lang.py en                 옮기지 않은 글이 몇 개인지, 틀린 자리가 있는지 알려 준다(있으면 1 로 끝난다)
-python tools/build_lang.py en todo <폴더>     옮기지 않은 글을 묶음마다 파일로 적는다(#번호 [나온 자리] 다음 줄부터 원문)
+python tools/build_lang.py all                모든 말을 검사한다
+python tools/build_lang.py en todo <폴더>     옮기지 않은 글을 묶음마다 파일로 적는다(#번호 [나온 자리] 다음 줄부터 원문). 영어가 아니면 "= " 다음에 영어도 적는다
 python tools/build_lang.py en add <파일> …    "#번호" 와 옮긴 글을 적은 파일을 <폴더>/index.json 의 번호로 찾아 합친다
 """
 import collections
@@ -94,8 +95,25 @@ def sure(english):
         english.setdefault(body["name"], body["name_en"])
 
 
-def faults(source, target, where):
+LATIN = {"es", "fr", "de", "pt"}
+# 유럽 말에서 값 앞에 오면 뒤에 오는 이름의 관사와 붙어 버리거나 이름의 꼴을 바꾸는 말: "de el Sol" → "del Sol"
+CLASH = {"es": r"\b(?:de|a) %s", "fr": r"\b(?:de|à) %s|d'%s|l'%s", "pt": r"\b(?:de|a|em|por) %s", "de": r"\b(?:zu|von|bei|mit|nach|aus) %s"}
+# 값이 이름이 아니라 수나 횟수라서 괜찮은 문장은 원문에 이런 글이 있다
+COUNTED = re.compile(r"%s ?(?:광년|년|배|도|개|일|시간|km|kg|킬로|퍼센트|곳|번|까지 커지|걸려|뒤에 닿|떨어져)|%d|%\.\d?f")
+
+
+def faults(source, target, where, tongue, english):
     out = []
+    if tongue in LATIN and re.search(CLASH[tongue], target) and not COUNTED.search(source):
+        out.append("이름 앞의 전치사")
+    if tongue in LATIN and target == english and len(re.findall("[a-z]{3,}", target)) > 3:
+        out.append("영어 그대로")
+    if tongue in ("ja", "zh") and re.search("[a-z]{3,} [a-z]{3,} [a-z]{3,}", target):
+        out.append("영어가 남음")
+    if tongue in ("ja", "zh") and re.search(r"(?<=[\u3040-\u30ff\u4e00-\u9fff])[,.!?](?=[\u3040-\u30ff\u4e00-\u9fff]|$)", target):
+        out.append("반각 부호")
+    if tongue == "zh" and re.search("[\u3040-\u30ff]", target):
+        out.append("가나가 섞임")
     if FORMAT.findall(source) != FORMAT.findall(target):
         out.append("값 자리가 다름 %s → %s" % (FORMAT.findall(source), FORMAT.findall(target)))
     if KOREAN.search(target):
@@ -106,13 +124,18 @@ def faults(source, target, where):
         out.append("앞뒤 빈칸")
     if "—" in target or "–" in target:
         out.append("긴 줄표")
-    if re.search("[‘’“”…]", target) and not re.search("[‘’“”…]", source):
+    if re.search("[‘’…]" if tongue == "zh" else "[‘’“”…]", target) and not re.search("[‘’“”…]", source):
         out.append("둥근 따옴표나 줄임표")
     return out
 
 
 def main():
+    if sys.argv[1] == "all":
+        wrong = [os.path.basename(path)[:-5] for path in sorted(glob.glob("data/lang/*.json"))
+                 if os.system('"%s" "%s" %s' % (sys.executable, __file__, os.path.basename(path)[:-5]))]
+        sys.exit(1 if wrong else 0)
     tongue = sys.argv[1]
+    english = json.load(io.open("data/lang/en.json", encoding="utf-8"))
     path = "data/lang/%s.json" % tongue
     book = json.load(io.open(path, encoding="utf-8")) if os.path.exists(path) else {}
     texts = collect()
@@ -149,17 +172,29 @@ def main():
         groups = collections.OrderedDict()
         for number, words in enumerate(missing):
             index[str(number)] = words
-            groups.setdefault(texts[words][0], []).append("#%d [%s]\n%s\n" % (number, texts[words][1], words))
+            where = texts[words][1] if tongue == "en" else texts[words][1].split(" | ")[0][:46]
+            beside = "" if tongue == "en" else "= %s\n" % english.get(words, "")
+            groups.setdefault(texts[words][0], []).append("#%d [%s]\n%s\n%s" % (number, where, words, beside))
         io.open(folder + "/index.json", "w", encoding="utf-8", newline="\n").write(json.dumps(index, ensure_ascii=False))
         for group, rows in groups.items():
-            io.open("%s/%s.txt" % (folder, group), "w", encoding="utf-8", newline="\n").write("\n".join(rows))
-            print("%-12s %4d개 %6d자" % (group, len(rows), sum(map(len, rows))))
+            # 한 번에 옮기기 좋게 나눈다
+            parts, size = [[]], 0
+            for row in rows:
+                if size + len(row) > 34000:
+                    parts.append([])
+                    size = 0
+                parts[-1].append(row)
+                size += len(row)
+            for number, part in enumerate(parts):
+                name = group if len(parts) == 1 else "%s_%d" % (group, number + 1)
+                io.open("%s/%s.txt" % (folder, name), "w", encoding="utf-8", newline="\n").write("\n".join(part))
+                print("%-14s %4d개 %6d자" % (name, len(part), sum(map(len, part))))
     wrong = 0
     for words, target in ordered.items():
-        for fault in faults(words, target, texts[words]):
+        for fault in faults(words, target, texts[words], tongue, english.get(words, "")):
             wrong += 1
             print("틀림 [%s] %s\n   %r\n   %r" % (texts[words][1][:90], fault, words[:160], target[:160]))
-    print("원문 %d, 옮김 %d, 남음 %d, 틀림 %d, 버림 %d" % (len(texts), len(ordered), len(missing), wrong, len(gone)))
+    print("%s: 원문 %d, 옮김 %d, 남음 %d, 틀림 %d, 버림 %d" % (tongue, len(texts), len(ordered), len(missing), wrong, len(gone)))
     sys.exit(1 if missing or wrong else 0)
 
 

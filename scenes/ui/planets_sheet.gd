@@ -228,8 +228,8 @@ static func facts(session: RefCounted, id: String) -> Array:
 	if made.is_empty():
 		return out
 	var far := float(made["ly"])
-	out.append([Say.t("거리"), Say.t("%s광년") % ("%.1f" % far if far < 100.0 else Ui.korean_number(far))])
-	out.append([Say.t("크기"), Say.t("지구의 %s배") % _times(float(made["radius"])) if made["sized"] else Say.t("아직 몰라요")])
+	out.append([Say.t("거리"), Say.fit(Say.t("%s광년") % ("%.1f" % far if far < 100.0 else Ui.korean_number(far)))])
+	out.append([Say.t("크기"), Say.fit(Say.t("지구의 %s배") % _times(float(made["radius"]))) if made["sized"] else Say.t("아직 몰라요")])
 	if made["weighed"]:
 		out.append([Say.t("무게"), (Say.t("지구의 %s배 넘게") if made["at_least"] else Say.t("지구의 %s배")) % _times(float(made["mass"]))])
 	if made["warmth"] != null:
@@ -237,11 +237,11 @@ static func facts(session: RefCounted, id: String) -> Array:
 		out.append([Say.t("온도"), Say.t("%s %s도쯤") % [Say.t("영하") if warm < 0 else Say.t("영상"), Ui.thousands(absi(warm))]])
 	if made["period"] != null:
 		var days := float(made["period"])
-		out.append([Say.t("한 해"), Say.t("%s시간") % ("%.1f" % (days * 24.0)) if days < 1.0 else (Say.t("%s일") % ("%.1f" % days if days < 100.0 else Ui.korean_number(round(days))) if days < 3000.0
-				else Say.t("%s년") % Ui.korean_number(round(days / 365.25)))])
+		out.append([Say.t("한 해"), Say.fit(Say.t("%s시간") % ("%.1f" % (days * 24.0))) if days < 1.0 else (Say.fit(Say.t("%s일") % ("%.1f" % days if days < 100.0 else Ui.korean_number(round(days)))) if days < 3000.0
+				else Say.fit(Say.t("%s년") % Ui.korean_number(round(days / 365.25))))])
 	out.append([Say.t("찾은 해"), Say.t("%d년") % int(made["year"])])
 	return out
 
 
 static func _times(value: float) -> String:
-	return "%.2f" % value if value < 1.0 else ("%.1f" % value if value < 10.0 else Ui.korean_number(round(value)))
+	return Say.fit("%.2f" % value) if value < 1.0 else (Say.fit("%.1f" % value) if value < 10.0 else Ui.korean_number(round(value)))

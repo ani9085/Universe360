@@ -40,12 +40,28 @@ static var _fonts: Dictionary = {}
 
 # ── 글꼴 ──
 
+## 한자를 쓰는 말은 글자가 너무 많아 글꼴을 함께 싣지 않고, 이 컴퓨터에 있는 글꼴을 빌려 쓴다. 앞에 적은 것부터 찾는다.
+const LOCAL_FACES := {
+	"ja": ["Yu Gothic UI", "Yu Gothic", "Meiryo", "BIZ UDPGothic", "MS PGothic", "Hiragino Sans", "Noto Sans CJK JP"],
+	"zh": ["Microsoft YaHei UI", "Microsoft YaHei", "DengXian", "SimHei", "PingFang SC", "Noto Sans CJK SC"],
+}
+const LOCAL_LETTER := {"ja": ["UD Digi Kyokasho NP-R", "UD Digi Kyokasho N-R", "Yu Gothic UI", "Yu Gothic", "Meiryo"], "zh": ["KaiTi", "Microsoft YaHei UI", "Microsoft YaHei"]}
+
+
+## text 화면 글, bold 굵은 글, title 제목, letter 편지, logo 게임 이름(말이 바뀌어도 그대로)
 static func font(kind: String = "text") -> Font:
 	if _fonts.has(kind):
 		return _fonts[kind]
 	var made: Font
+	if LOCAL_FACES.has(Say.tongue) and kind != "logo":
+		var local := SystemFont.new()
+		local.font_names = PackedStringArray(LOCAL_LETTER[Say.tongue] if kind == "letter" else LOCAL_FACES[Say.tongue])
+		local.font_weight = 700 if kind in ["title", "bold"] else 500
+		local.fallbacks = [load("res://assets/fonts/NotoSansKR-VF.ttf")]
+		_fonts[kind] = local
+		return local
 	match kind:
-		"title":
+		"title", "logo":
 			made = load("res://assets/fonts/BMEULJIRO.ttf")
 		"letter":
 			made = load("res://assets/fonts/BMYEONSUNG.ttf")
@@ -56,7 +72,8 @@ static func font(kind: String = "text") -> Font:
 			variation.variation_opentype = {server.name_to_tag("wght"): 700 if kind == "bold" else 480}
 			made = variation
 	if made is FontFile:
-		made.fallbacks = [font()]        # é, ö 처럼 이 글꼴에 없는 글자는 화면 글꼴로
+		# é, ñ 은 이 글꼴의 획으로 만든 글자로, 그 밖에 없는 글자는 화면 글꼴로
+		made.fallbacks = [load("res://assets/fonts/U360LetterAccents.ttf" if kind == "letter" else "res://assets/fonts/U360SignboardAccents.ttf"), font()]
 	_fonts[kind] = made
 	return made
 
@@ -455,33 +472,28 @@ static func resource_color(resource: String) -> Color:
 
 ## 1234567 → "1,234,567"
 static func thousands(value: float) -> String:
-	var whole := str(int(round(absf(value))))
-	var grouped := ""
-	while whole.length() > 3:
-		grouped = "," + whole.substr(whole.length() - 3) + grouped
-		whole = whole.substr(0, whole.length() - 3)
-	return ("-" if value < 0.0 else "") + whole + grouped
+	return Say.number(value)
 
 
-## 큰 수를 우리말 단위로. 384400 → "38만 4천", 4.3e6 → "430만"
+## 큰 수를 그 말의 단위로. 384400 → "38만", 4.3e6 → "430만", "4.3 million"
 static func korean_number(value: float) -> String:
 	var amount := absf(value)
 	var sign_ := "-" if value < 0.0 else ""
-	if Say.tongue != "ko" and amount >= 1.0e4:
+	if Say.tongue != "ko" and Say.tongue not in Say.SQUARE and amount >= 1.0e4:
 		return Say.large(value)
-	for unit: Array in [[1.0e12, "조"], [1.0e8, "억"], [1.0e4, "만"]]:
+	for unit: Array in Say.COUNTS[Say.tongue]:
 		var size: float = unit[0]
 		if amount >= size:
 			var count := amount / size
 			if count >= 100.0:
-				return "%s%s%s" % [sign_, thousands(round(count)), unit[1]]
+				return sign_ + unit[1] % thousands(round(count))
 			if count >= 10.0:
-				return "%s%s%s" % [sign_, str(int(round(count))), unit[1]]
+				return sign_ + unit[1] % str(int(round(count)))
 			var tenth := snappedf(count, 0.1)
-			return "%s%s%s" % [sign_, str(int(tenth)) if is_equal_approx(tenth, round(tenth)) else "%.1f" % tenth, unit[1]]
+			return sign_ + unit[1] % (str(int(tenth)) if is_equal_approx(tenth, round(tenth)) else "%.1f" % tenth)
 	if amount >= 10.0 or is_equal_approx(amount, round(amount)):
 		return sign_ + thousands(amount)
-	return "%s%.*f" % [sign_, 1 if amount >= 1.0 else 2, amount]
+	return Say.fit("%s%.*f" % [sign_, 1 if amount >= 1.0 else 2, amount])
 
 
 ## 5.97217e24 → "5.972 × 10²⁴"
@@ -493,4 +505,4 @@ static func scientific(value: float, digits: int = 3) -> String:
 	var raised := ""
 	for character: String in str(exponent):
 		raised += superscripts.get(character, character)
-	return "%.*f × 10%s" % [digits, value / pow(10.0, exponent), raised]
+	return Say.fit("%.*f × 10%s" % [digits, value / pow(10.0, exponent), raised])

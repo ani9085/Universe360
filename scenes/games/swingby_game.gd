@@ -230,7 +230,7 @@ func _settle(gain: float, hit: bool) -> void:
 	if mark > 0:
 		pop(Say.t("쌩!"), board.position + Vector2(540, 250))
 		Sfx.play("good" if mark == 2 else "friend")
-		write(_foot, Say.t("빠르기가 %.1f배가 됐어요. 연료는 한 방울도 쓰지 않았어요.") % gain)
+		write(_foot, Say.fit(Say.t("빠르기가 %.1f배가 됐어요. 연료는 한 방울도 쓰지 않았어요.") % gain))
 	else:
 		_x = _best_x
 		_path = _trace(_x, 9.0)
@@ -347,4 +347,4 @@ func _draw_speed(c: Control) -> void:
 	var first := area.position.x + area.size.x / top
 	c.draw_line(Vector2(first, area.position.y - 5), Vector2(first, area.end.y + 5), Ui.PAPER, 2.5, true)
 	words_at(c, Say.t("떠날 때"), Vector2(first, area.end.y + 20), 18, Ui.PAPER)
-	words_at(c, Say.t("빠르기 %.1f배") % _shown, Vector2(area.position.x - 62, area.position.y + 8), 20, Ui.PAPER)
+	words_at(c, Say.fit(Say.t("빠르기 %.1f배") % _shown), Vector2(area.position.x - 62, area.position.y + 8), 20, Ui.PAPER)

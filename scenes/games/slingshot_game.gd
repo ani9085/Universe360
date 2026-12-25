@@ -153,11 +153,11 @@ func _real_words() -> String:
 	if km < 1000.0:
 		size_ = Say.t("지름 %d km 정도") % int(round(km * 2.0))
 	elif km < 1.0e8:
-		size_ = Say.t("지구 지름의 %s배 정도") % Ui.korean_number(km * 2.0 / 12742.0)
+		size_ = Say.fit(Say.t("지구 지름의 %s배 정도") % Ui.korean_number(km * 2.0 / 12742.0))
 	else:
 		size_ = Say.t("반지름만 해와 지구 사이의 %d배 정도") % int(round(km / 1.495978707e8))
 	var name_: String = _main.session.catalog.short_name(place)
-	return Say.t("%s 태양 %s만큼 무거워요. 검은 부분은 %s예요.") % [Korean.josa(name_, "은"), (Ui.korean_number(_solar) + Say.t(" 개")) if _solar > 1000.0 else (Say.t("%.0f개") % _solar), size_]
+	return Say.fit(Say.t("%s 태양 %s만큼 무거워요. 검은 부분은 %s예요.") % [Korean.josa(name_, "은"), (Ui.korean_number(_solar) + Say.t(" 개")) if _solar > 1000.0 else (Say.t("%.0f개") % _solar), size_])
 
 
 func _preview() -> void:
@@ -248,7 +248,7 @@ func _arrive() -> void:
 	pop(Say.t("쏙!"), board.position + _box + Vector2(0, -50))
 	Sfx.play("stamp")
 	Sfx.play("friend")
-	write(_foot, Say.t("도착했어요! 우리 시계로 %.2f초 걸렸는데, 편지에 붙인 시계는 %.2f초만 흘렀어요. 블랙홀 곁에서는 시간이 느리게 가요.") % [_far_clock, _own_clock])
+	write(_foot, Say.fit(Say.t("도착했어요! 우리 시계로 %.2f초 걸렸는데, 편지에 붙인 시계는 %.2f초만 흘렀어요. 블랙홀 곁에서는 시간이 느리게 가요.") % [_far_clock, _own_clock]))
 
 
 func _miss(words: String) -> void:

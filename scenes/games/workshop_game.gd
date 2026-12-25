@@ -155,7 +155,7 @@ func _forge() -> void:
 	if recipe.is_empty():
 		_wasted += 1
 		_streak += 1
-		var both: String = ("%s %s" if Say.tongue == "ko" else "%s and %s") % [Korean.josa(Say.t(Items.NAMES[_slots[0]]), "와"), Say.t(Items.NAMES[_slots[1]])] if _slots[0] != _slots[1] else Say.t("%s 두 개") % Say.t(Items.NAMES[_slots[0]])
+		var both: String = Say.both(Korean.josa(Say.t(Items.NAMES[_slots[0]]), "와"), Say.t(Items.NAMES[_slots[1]])) if _slots[0] != _slots[1] else Say.t("%s 두 개") % Say.t(Items.NAMES[_slots[0]])
 		write(_words, Say.t("%s만으로는 아무 일도 일어나지 않아요.") % both)
 		Sfx.play("miss")
 		if _streak >= 2:
@@ -183,7 +183,7 @@ func _forge() -> void:
 func _hint() -> void:
 	var step := _next_step(_target, {})
 	if not step.is_empty():
-		var both: String = Say.t("%s 두 개") % Say.t(Items.NAMES[step[0]]) if step[0] == step[1] else ("%s %s" if Say.tongue == "ko" else "%s and %s") % [Korean.josa(Say.t(Items.NAMES[step[0]]), "와"), Say.t(Items.NAMES[step[1]])]
+		var both: String = Say.t("%s 두 개") % Say.t(Items.NAMES[step[0]]) if step[0] == step[1] else Say.both(Korean.josa(Say.t(Items.NAMES[step[0]]), "와"), Say.t(Items.NAMES[step[1]]))
 		say(Say.t("%s, 같이 두드려 볼까?") % both, 4.0)
 
 

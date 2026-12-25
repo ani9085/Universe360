@@ -2,6 +2,7 @@ extends RefCounted
 ## 사용자 옵션(user://settings.cfg). 게임 상태와는 별개로 저장한다.
 
 const Sfx := preload("res://src/ui/sfx.gd")
+const Say := preload("res://src/core/say.gd")
 const PATH := "user://settings.cfg"
 ## calm: 움직임 줄이기, easy: 놀이를 느긋하게, light: 느린 컴퓨터에서 3D 그림을 가볍게
 ## tongue: 화면에 쓰는 말. 비어 있으면 컴퓨터의 말을 따른다
@@ -43,10 +44,10 @@ static func apply() -> void:
 	_apply_light(_values["light"])
 
 
-## 화면에 쓸 말. 고른 적이 없으면 우리말 컴퓨터에서는 우리말, 그 밖에는 영어로 시작한다.
+## 화면에 쓸 말. 고른 적이 없으면 그 컴퓨터의 말로, 옮긴 글이 없는 말이면 영어로 시작한다.
 static func tongue() -> String:
 	var chosen: String = value("tongue")
-	return chosen if not chosen.is_empty() else ("ko" if OS.get_locale_language() == "ko" else "en")
+	return chosen if not chosen.is_empty() else (OS.get_locale_language() if Say.TONGUES.has(OS.get_locale_language()) else "en")
 
 
 ## 소리 길이 생긴 뒤에도 한 번 더 불러 크기를 맞춘다.

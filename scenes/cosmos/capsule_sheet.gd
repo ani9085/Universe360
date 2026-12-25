@@ -45,7 +45,7 @@ func _fill() -> void:
 
 func _fill_write(right: Control) -> void:
 	var slow := 1.0 / sqrt(1.0 - 1.0 / NEAR)
-	right.add_child(Ui.para(Say.t("우체통은 블랙홀 바로 곁에 매달아 둬요. 그곳에서 1분이 지나는 동안 여기서는 %.1f분이 지나요. 그래서 편지는 조금만 나이 든 채 나중의 나에게 도착해요.") % slow, 520))
+	right.add_child(Ui.para(Say.fit(Say.t("우체통은 블랙홀 바로 곁에 매달아 둬요. 그곳에서 1분이 지나는 동안 여기서는 %.1f분이 지나요. 그래서 편지는 조금만 나이 든 채 나중의 나에게 도착해요.") % slow), 520))
 	right.add_child(Ui.text(Say.t("나중의 나에게 하고 싶은 말"), Ui.BODY, Ui.INK, true))
 	_words = LineEdit.new()
 	_words.max_length = Schema.CAPSULE_LENGTH

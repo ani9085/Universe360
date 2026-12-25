@@ -11,6 +11,8 @@ const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const WORLDS_PATH := "res://data/worlds/worlds.json"
 const STARGAZING_PATH := "res://data/worlds/stargazing.json"
 const HEROES_PATH := "res://data/heroes.json"
+const HEROES_ABROAD := {"ja": {"haru": "ハル", "bori": "ボリ", "nabi": "ナビ", "dalgrak": "ダルグラク", "kkomul": "コムル"},
+		"zh": {"haru": "哈鲁", "bori": "波莉", "nabi": "娜比", "dalgrak": "当啷", "kkomul": "咕咕"}}      ## 로마자를 쓰지 않는 말
 const POST_PATH := "res://data/post/deliveries.json"
 const EARTH := "sol.earth"
 
@@ -40,7 +42,7 @@ static func load_default() -> RefCounted:
 	content._skies = content._read(STARGAZING_PATH).get("skies", {})
 	for hero: Dictionary in content._read(HEROES_PATH).get("heroes", []):
 		if Say.tongue != "ko":
-			hero["name"] = str(hero["id"]).capitalize()      # 집배원의 이름은 소리대로 적는다
+			hero["name"] = HEROES_ABROAD.get(Say.tongue, {}).get(hero["id"], str(hero["id"]).capitalize())      # 집배원의 이름은 소리대로 적는다
 		content._heroes[hero["id"]] = hero
 		content._hero_order.append(hero["id"])
 	content._deliveries = content._read(POST_PATH).get("deliveries", [])

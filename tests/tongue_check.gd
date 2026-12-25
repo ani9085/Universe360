@@ -13,6 +13,13 @@ var _passed := 0
 var _failed := 0
 var _hangul := RegEx.create_from_string("[가-힣ㄱ-ㅎㅏ-ㅣ]")
 var _hole := RegEx.create_from_string("%[sdf]|%\\.|<null>|<EMPTY>|\\bnan\\b|\\binf\\b|  | ,| \\.(?!\\d)")
+## 관사가 붙은 이름이나 수를 끼워 넣었을 때 어긋나는 꼴: "de el Sol", "2 millones años", "1.5 años"
+var _clash := {
+	"es": RegEx.create_from_string("\\b(?:de|a) el (?:Sol|sol)\\b|mill(?:ón|ones) (?!de |y |en )\\p{L}|\\d\\.\\d (?!b|c|d)\\p{L}{3,}"),
+	"fr": RegEx.create_from_string("\\b(?:de|à) le Soleil\\b|\\bde (?:Io|Europe|Uranus|Encelade|Orion|Altaïr)\\b|millions? (?!de |d'|et |en )\\p{L}|\\d\\.\\d \\p{L}{3,}"),
+	"pt": RegEx.create_from_string("\\b(?:de|em|por) (?:o Sol|a Lua|a Terra)\\b|milh(?:ão|ões) (?!de |e |em )\\p{L}|\\d\\.\\d \\p{L}{3,}"),
+	"de": RegEx.create_from_string("\\d\\.\\d (?!Uhr)\\p{L}{3,}"),
+}
 
 
 func _init() -> void:
@@ -94,7 +101,9 @@ func _all(value: Variant) -> Array:
 func _fault(words: String) -> String:
 	if _hangul.search(words) != null:
 		return "우리말 남음"
-	return "빈자리" if _hole.search(words) != null else ""
+	if _hole.search(words) != null:
+		return "빈자리"
+	return "말본" if _clash.has(Say.tongue) and _clash[Say.tongue].search(words) != null else ""
 
 
 func _ok(good: bool, what: String) -> void:

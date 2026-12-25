@@ -149,7 +149,7 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 			var best: int = int(state["relays"].get(id, {}).get("best", 0))
 			data["rows"].append([Say.t("새총"), Say.t("별 %d개를 받았어요.") % best if best > 0 else Say.t("아직 쏘아 보지 않았어요.")])
 			if body.get("solar_masses") != null:
-				data["rows"].append([Say.t("무게"), Say.t("태양의 %s 배예요.") % Ui.korean_number(float(body["solar_masses"]))])
+				data["rows"].append([Say.t("무게"), Say.fit(Say.t("태양의 %s 배예요.") % Ui.korean_number(float(body["solar_masses"])))])
 				data["subtitle"] = Say.t("블랙홀 중계소")
 	else:
 		data["words"] = str(_sights.get("bodies", {}).get(id, ""))
@@ -213,7 +213,7 @@ func _landmark(id: String) -> Dictionary:
 		if mark["id"] != id:
 			continue
 		var far: float = float(mark["distance"]) * (1.0e6 if mark["level"] == "galaxies" else 1.0)
-		var words := Ui.korean_number(far) if far >= 100.0 else "%.1f" % far
+		var words := Ui.korean_number(far) if far >= 100.0 else Say.fit("%.1f" % far)
 		return {"title": mark["name"], "words": mark["note"], "note": Say.t(NOT_YET),
 				"subtitle": {"near": Say.t("가까운 별"), "milkyway": Say.t("우리 은하 안"), "galaxies": Say.t("우리 은하 밖")}[mark["level"]],
 				"rows": [[Say.t("거리"), Say.t("%s 광년이에요.") % words], [Say.t("별빛"), Say.t("지금 보이는 빛은 %s 년 전에 떠났어요.") % words]]}
@@ -229,7 +229,7 @@ func host_name(raw: String) -> String:
 func _host(star: Array) -> Dictionary:
 	var planets: Array = star[4]
 	var far := Vector3(float(star[1][0]), float(star[1][1]), float(star[1][2])).length()
-	var rows: Array = [[Say.t("거리"), Say.t("%s 광년. 지금 보이는 빛은 그만큼 오래전에 떠났어요.") % (Ui.korean_number(far) if far >= 100.0 else "%.1f" % far)]]
+	var rows: Array = [[Say.t("거리"), Say.fit(Say.t("%s 광년. 지금 보이는 빛은 그만큼 오래전에 떠났어요.") % (Ui.korean_number(far) if far >= 100.0 else "%.1f" % far))]]
 	if star[2] != null:
 		var kelvin := float(star[2])
 		var compare := Say.t("태양과 비슷해요.") if absf(kelvin - SUN_K) < 300.0 else (Say.t("태양보다 뜨거워요.") if kelvin > SUN_K else Say.t("태양보다 차가워요."))
@@ -245,10 +245,10 @@ func _host(star: Array) -> Dictionary:
 		if planet[4] != null:
 			years.append(int(planet[4]))
 	if not sizes.is_empty():
-		rows.append([Say.t("크기"), Say.t("지구 지름의 %s배예요.") % _times(sizes.min()) if sizes.size() == 1 or is_equal_approx(sizes.min(), sizes.max())
-				else Say.t("지구 지름의 %s배에서 %s배까지 있어요.") % [_times(sizes.min()), _times(sizes.max())]])
+		rows.append([Say.t("크기"), Say.fit(Say.t("지구 지름의 %s배예요.") % _times(sizes.min())) if sizes.size() == 1 or is_equal_approx(sizes.min(), sizes.max())
+				else Say.fit(Say.t("지구 지름의 %s배에서 %s배까지 있어요.") % [_times(sizes.min()), _times(sizes.max())])])
 	if not days.is_empty():
-		rows.append([Say.t("한 해"), Say.t("%s 지구 날로 %s일이에요.") % ["" if days.size() == 1 else Say.t("가장 짧은 곳은"), ("%.1f" % days.min()) if days.min() < 20.0 else Ui.korean_number(round(days.min()))]])
+		rows.append([Say.t("한 해"), Say.fit(Say.t("%s 지구 날로 %s일이에요.") % ["" if days.size() == 1 else Say.t("가장 짧은 곳은"), ("%.1f" % days.min()) if days.min() < 20.0 else Ui.korean_number(round(days.min()))])])
 		rows[-1][1] = str(rows[-1][1]).strip_edges()
 	if not years.is_empty():
 		rows.append([Say.t("찾은 해"), Say.t("%d년에 찾았어요.") % years.min() if years.min() == years.max() else Say.t("%d년부터 하나씩 찾았어요.") % years.min()])
@@ -258,7 +258,7 @@ func _host(star: Array) -> Dictionary:
 
 
 static func _times(value: float) -> String:
-	return "%.1f" % value if value < 10.0 else str(int(round(value)))
+	return Say.fit("%.1f" % value) if value < 10.0 else str(int(round(value)))
 
 
 ## 가장 먼 은하의 자리(광년, 은하 좌표). 방향은 논문에 적힌 자리이고 거리는 셈한 값이다.

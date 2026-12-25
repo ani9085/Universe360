@@ -199,7 +199,7 @@ func paint(c: Control) -> void:
 
 
 static func _days(days: float) -> String:
-	return Say.t("%.1f일에 한 바퀴") % days if days < 100.0 else Say.t("%d일에 한 바퀴") % roundi(days)
+	return Say.fit(Say.t("%.1f일에 한 바퀴") % days) if days < 100.0 else Say.t("%d일에 한 바퀴") % roundi(days)
 
 
 static func _color(letter: String) -> Color:

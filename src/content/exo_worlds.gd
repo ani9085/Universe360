@@ -240,7 +240,7 @@ static func _arrive(made: Dictionary) -> String:
 static func title_of(made: Dictionary) -> String:
 	var marks := marks_of(made)
 	var place: String = Say.t(_pick(GROUND_NAMES[made["climate"]], made["seed"], 2))
-	return Say.t("%s %s") % [marks[(int(made["order"]) - 1) % mini(marks.size(), 3)], place]
+	return Say.placed(marks[(int(made["order"]) - 1) % mini(marks.size(), 3)], place)
 
 
 static func marks_of(made: Dictionary) -> Array:

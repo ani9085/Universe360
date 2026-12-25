@@ -4,6 +4,7 @@ extends "res://scenes/games/game_sheet.gd"
 
 const CHANT := ["무", "궁", "화", " ", "꽃", "이", " ", "피", "었", "습", "니", "다"]
 const CHANT_ABROAD := ["Mu", "gung", "hwa", " ", "kko", "chi", " ", "pi", "eot", "seum", "ni", "da"]      ## 다른 말로 볼 때도 우리 놀이의 노래를 소리대로 적는다
+const CHANT_KANA := ["ム", "グン", "ファ", " ", "ッコ", "チ", " ", "ピ", "オッ", "スム", "ニ", "ダ"]
 const START := 17.0                       ## 출발선의 z
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
@@ -42,7 +43,7 @@ func _fact() -> String:
 	if _main != null:
 		var radius := float(_main.session.catalog.get_body("sol.mercury")["radius_km"])
 		speed = TAU * radius / (175.94 * 24.0)
-	return Say.t("수성은 아주 천천히 돌아서, 해가 떴다가 다시 뜨는 데 지구의 176일이 걸려요. 그래서 낮과 밤의 경계는 적도에서도 한 시간에 %.1f킬로미터쯤만 움직여요. 걸어서도 따돌릴 수 있어요.") % speed
+	return Say.fit(Say.t("수성은 아주 천천히 돌아서, 해가 떴다가 다시 뜨는 데 지구의 176일이 걸려요. 그래서 낮과 밤의 경계는 적도에서도 한 시간에 %.1f킬로미터쯤만 움직여요. 걸어서도 따돌릴 수 있어요.") % speed)
 
 
 func prepare() -> void:
@@ -216,7 +217,7 @@ func paint(c: Control) -> void:
 		var font := Ui.font("title")
 		var x := area.position.x + 48.0
 		for slot: int in range(CHANT.size()):
-			var piece: String = CHANT[slot] if Say.tongue == "ko" else CHANT_ABROAD[slot]
+			var piece: String = CHANT[slot] if Say.tongue == "ko" else (CHANT_KANA if Say.tongue == "ja" else CHANT_ABROAD)[slot]
 			var wide := 48.0 if Say.tongue == "ko" else font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 4.0
 			if piece == " ":
 				wide = 20.0

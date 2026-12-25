@@ -85,12 +85,12 @@ func _real_words() -> String:
 	if _made["period"] == null or _made["star_radius"] == null or not _made["sized"]:
 		return words
 	var share := pow(float(_made["radius"]) * Exo.EARTH_KM / (float(_made["star_radius"]) * Exo.SUN_KM), 2.0) * 100.0
-	var part := Say.t("%.1f퍼센트쯤") % share if share >= 0.1 else (Say.t("%.2f퍼센트쯤") % share if share >= 0.01 else Say.t("0.01퍼센트보다 적게"))
+	var part := Say.fit(Say.t("%.1f퍼센트쯤") % share) if share >= 0.1 else (Say.fit(Say.t("%.2f퍼센트쯤") % share) if share >= 0.01 else Say.t("0.01퍼센트보다 적게"))
 	return Say.t("진짜로는 %s일마다 한 번, 별빛이 %s 어두워져요. %s") % [_days(float(_made["period"])), part, words]
 
 
 static func _days(value: float) -> String:
-	return Ui.thousands(int(round(value))) if value >= 20.0 else "%.1f" % value
+	return Ui.thousands(int(round(value))) if value >= 20.0 else Say.fit("%.1f" % value)
 
 
 func begin() -> void:
