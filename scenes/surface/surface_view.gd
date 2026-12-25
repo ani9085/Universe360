@@ -300,7 +300,7 @@ func _hide_things(land: Dictionary) -> void:
 		if index in got:
 			continue
 		var angle := deg_to_rad(spots[index].y * 0.1)
-		var flat := Vector2(cos(angle), sin(angle)) * float(spots[index].x)
+		var flat: Vector2 = world.dry_near(Vector2(cos(angle), sin(angle)) * float(spots[index].x))
 		var node := Node3D.new()
 		var box := Clay.prop("giftbox")
 		box.scale = Vector3.ONE * 2.3

@@ -11,6 +11,7 @@ const Say := preload("res://src/core/say.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
 
 var _main: Node
@@ -23,6 +24,7 @@ var _shots := 0
 var _left: Dictionary = {}
 var _frames: PackedFloat32Array = []
 var _measuring := false
+var _strangers := 0              ## 검사 중에 끼어든 진짜 마우스의 수
 var _lines: PackedStringArray = []
 
 
@@ -49,11 +51,20 @@ func _ready() -> void:
 	_note(verdict)
 	for failure: String in _failures:
 		_note("실패: " + failure)
+	if _strangers > 0:
+		_note("검사 중에 끼어든 진짜 마우스: %d번(듣지 않음)" % _strangers)
 	var report := FileAccess.open(_output.path_join("result.txt"), FileAccess.WRITE)
 	if report != null:
 		report.store_string("\n".join(_lines) + "\n")
 		report.close()
 	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+## 검사하는 동안 진짜 마우스가 창 위를 지나가면 단추 누름이 취소된다. 로봇이 보낸 것만 듣는다.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse and event.device != MINE:
+		_strangers += 1
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
@@ -136,6 +147,7 @@ func _mouse(at: Vector2, button: MouseButton = MOUSE_BUTTON_NONE, down: bool = f
 	var window := get_viewport().get_final_transform() * at
 	if button == MOUSE_BUTTON_NONE:
 		var move := InputEventMouseMotion.new()
+		move.device = MINE
 		move.position = window
 		move.global_position = window
 		move.relative = relative * get_viewport().get_final_transform().get_scale()
@@ -143,6 +155,7 @@ func _mouse(at: Vector2, button: MouseButton = MOUSE_BUTTON_NONE, down: bool = f
 		Input.parse_input_event(move)
 		return
 	var event := InputEventMouseButton.new()
+	event.device = MINE
 	event.button_index = button
 	event.pressed = down
 	event.position = window
@@ -216,7 +229,7 @@ func _press(words: String, under: Node = null) -> bool:
 	await _click(area.get_center())
 	# 다른 프로그램이 앞으로 나오면 창이 누름을 놓칠 때가 있다. 단추가 그대로 있으면 한 번만 더 눌러 본다.
 	if not heard[0] and is_instance_valid(button) and button.is_visible_in_tree():
-		_note("  (단추 '%s' 한 번 더 누름)" % words)
+		_note("  (단추 '%s' 한 번 더 누름. 끼어든 마우스 %d번, 창이 앞에 있음 %s)" % [words, _strangers, get_window().has_focus()])
 		await _wait(0.6)
 		await _click(button.get_global_rect().get_center())
 	return _check(heard[0], "단추 '%s' 누르기" % words)

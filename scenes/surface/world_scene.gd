@@ -282,6 +282,16 @@ func is_deep(flat: Vector2) -> bool:
 	return look.has("water") and foot_at(flat.x, flat.y) < level + 0.35 and not (flat.length() < shore() and scenery.by_stream(PlanetMap.normal_at(flat.x, flat.y), LIP_REACH))
 
 
+## 그 자리가 물속이거나 집·바위에 묻혀 있으면, 걸어가 닿을 수 있는 가장 가까운 자리로 옮긴다.
+func dry_near(flat: Vector2) -> Vector2:
+	for ring: int in range(0, 30):
+		for turn: int in range(maxi(ring * 5, 1)):
+			var spot := flat + Vector2.from_angle(TAU * turn / maxf(ring * 5.0, 1.0) + ring) * ring * 3.0
+			if not is_wet(spot) and clear_spots.all(func(wall: Dictionary) -> bool: return spot.distance_to(wall["flat"]) > float(wall["radius"]) + 2.5):
+				return spot
+	return flat
+
+
 ## 발밑의 강 이름("water", "lava" …). 강이 아니면 ""
 func stream_at(flat: Vector2) -> String:
 	return scenery.liquid(PlanetMap.normal_at(flat.x, flat.y), flat)

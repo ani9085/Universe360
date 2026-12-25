@@ -2,6 +2,7 @@ extends Node3D
 ## 주인공의 걸음과 카메라. 작은 공 위에서는 '위'가 서 있는 자리마다 다르므로 방향을 모두 접평면에서 셈한다.
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Route := preload("res://scenes/surface/route.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -55,6 +56,13 @@ var _dust_color := Color.WHITE
 var _leap: Dictionary = {}        ## 용암이나 메탄을 뛰어넘는 중 {from, to, t, seconds, high}
 var _stream := ""                 ## 발밑의 강
 var _splash_wait := 0.0
+var _route: Array = []           ## 물을 돌아가는 길목(단위 벡터). 비었으면 곧장 간다
+var _finder: RefCounted
+var _look_wait := 0.0
+var _planned := false            ## 걸려서 길을 새로 찾아 본 적이 있는가
+var _stuck := 0
+var _stuck_at := INF
+var _side := 0                   ## 막힌 것을 어느 쪽으로 돌아가는 중인가. 1 왼쪽, -1 오른쪽, 0 막힌 것이 없음
 var _floor := 0.0
 var _lag := 0.0                   ## 턱을 넘을 때 아직 따라잡지 못한 높이
 
@@ -125,6 +133,11 @@ static func tangent(vector: Vector3, up: Vector3) -> Vector3:
 func walk_to(way: Vector3, done: Callable = Callable()) -> void:
 	goal = way
 	goal_done = done
+	_side = 0
+	_planned = false
+	_stuck = 0
+	_stuck_at = INF
+	_plan(false)
 
 
 func stop() -> void:
@@ -175,15 +188,30 @@ func update(delta: float) -> void:
 					done.call()
 			else:
 				var before := normal
-				_step(_way_around(goal), minf(SPEED * delta, left))
+				_step(_way_around(_next_stop(delta)), minf(SPEED * delta, left))
 				walking = true
 				var turn_to := ahead.signed_angle_to(heading, normal)
 				ahead = ahead.rotated(normal, clampf(turn_to, -1.0, 1.0) * delta * 0.9)
 				if _leap.is_empty() and RADIUS * before.angle_to(normal) < SPEED * delta * 0.12:
-					var blocked_done := goal_done
-					stop()
-					if blocked_done.is_valid():
-						blocked_done.call()
+					# 걸렸다. 한 번은 길을 새로 찾아 보고, 그래도 안 되면 그 자리에서 멈춘다.
+					if not _planned:
+						_planned = true
+						_plan(true)
+					if _route.is_empty():
+						var blocked_done := goal_done
+						stop()
+						if blocked_done.is_valid():
+							blocked_done.call()
+					elif distance_to(goal) < _stuck_at - 2.0:
+						_stuck_at = distance_to(goal)
+						_stuck = 0
+					else:
+						_stuck += 1
+						if _stuck > 20:
+							var given_up := goal_done
+							stop()
+							if given_up.is_valid():
+								given_up.call()
 		if Input.is_action_just_pressed("u360_jump"):
 			jump()
 	elif facing_point != Vector3.INF and distance_to(facing_point) < TALK_GAP:
@@ -197,25 +225,97 @@ func update(delta: float) -> void:
 	_light_lamp(delta)
 
 
-## 눌러서 걸을 때 나아갈 방향. 둥근 것(집, 바위, 시설)이 길을 막으면 그 곁을 스치는 쪽으로 튼다.
+## 눌러서 걸을 때 나아갈 방향. 둥근 것(집, 바위, 시설, 서 있는 이웃)이 길을 막으면 그 곁을 스치는 쪽으로 튼다.
+## 둘 사이가 좁아 지나갈 수 없으면 한 덩어리로 보고 통째로 돌아간다. 한번 고른 쪽은 길이 트일 때까지 바꾸지 않는다.
 func _way_around(target: Vector3) -> Vector3:
 	var straight := tangent(target - normal, normal)
 	var far := normal.angle_to(target)
-	var nearest := INF
-	var way := straight
+	var things: Array = []           ## [가운데, 벌어진 각, 떨어진 각, 곧은 길에서 벗어난 각, 가려진 반쪽 각]
 	for wall: Dictionary in walls:
-		var center: Vector3 = wall["normal"]
-		var gap := normal.angle_to(center)
-		var wide: float = float(wall["angle"]) + 0.8 / RADIUS
-		if gap > far or gap >= nearest or target.angle_to(center) < wide:
-			continue
-		var toward := tangent(center - normal, normal)
-		var side := toward.signed_angle_to(straight, normal)
-		var half := asin(clampf(sin(wide) / maxf(sin(gap), 0.0001), 0.0, 1.0))
-		if absf(side) < half:
-			nearest = gap
-			way = toward.rotated(normal, half if side >= 0.0 else -half)
+		_add_thing(things, wall["normal"], float(wall["angle"]), 0.8, straight, target, far)
+	for other: Vector3 in company:
+		_add_thing(things, other, ELBOW / RADIUS, 0.8, straight, target, far)
+	var group: Array = []
+	var way := straight
+	for _again: int in range(6):
+		var blocker := _first_in_way(things, group, straight.signed_angle_to(way, normal))
+		if blocker.is_empty():
+			break
+		_gather(group, things, blocker)
+		# 덩어리가 가리는 왼쪽 끝과 오른쪽 끝
+		var low := 0.0
+		var high := 0.0
+		for _pass: int in range(group.size()):
+			for thing: Array in group:
+				if thing[3] - thing[4] <= high and thing[3] + thing[4] >= low:
+					low = minf(low, thing[3] - thing[4])
+					high = maxf(high, thing[3] + thing[4])
+		if high - low >= TAU:
+			break
+		if _side == 0:
+			_side = 1 if high < -low else -1
+		way = straight.rotated(normal, high if _side > 0 else low)
+	if group.is_empty():
+		_side = 0
 	return way
+
+
+## 지금 바라보고 걸을 곳. 물을 돌아가는 길이 있으면 다음 길목이고, 앞의 길목이 곧장 보이면 하나씩 건너뛴다.
+func _next_stop(delta: float) -> Vector3:
+	while _route.size() > 1 and distance_to(_route[0]) < 1.6:
+		_route.pop_front()
+	_look_wait -= delta
+	if _route.size() > 1 and _look_wait <= 0.0:
+		_look_wait = 0.1
+		for index: int in range(mini(_route.size() - 1, 8), 0, -1):
+			if _finder.is_open(normal, _route[index], walls, _planned):
+				_route = _route.slice(index)
+				break
+	return goal if _route.is_empty() else _route[0]
+
+
+## 곧은 길을 물이 가로막으면 돌아가는 길을 찾아 둔다. 물 한가운데를 눌렀으면 물가까지만 간다.
+func _plan(must: bool) -> void:
+	_route = []
+	if _world == null or _world.is_deep(PlanetMap.from_sphere(goal)):
+		return
+	if _finder == null:
+		_finder = Route.new().setup(_world)
+	if must:
+		_route = _finder.find(normal, goal, walls, true)
+	if _route.is_empty() and (must or not _finder.is_open(normal, goal)):
+		_route = _finder.find(normal, goal, walls)
+
+
+## solid: 들어갈 수 없는 속(각), spare: 넉넉히 비켜 갈 틈(m). 갈 곳이 그 틈 안에 있으면 틈을 줄인다.
+func _add_thing(things: Array, center: Vector3, solid: float, spare: float, straight: Vector3, target: Vector3, far: float) -> void:
+	var gap := normal.angle_to(center)
+	var inside := target.angle_to(center)
+	if gap > far or inside < solid:
+		return
+	var wide := minf(solid + spare / RADIUS, maxf(inside - 0.2 / RADIUS, solid))
+	things.append([center, wide, gap, straight.signed_angle_to(tangent(center - normal, normal), normal),
+			asin(clampf(sin(wide) / maxf(sin(gap), 0.0001), 0.0, 1.0))])
+
+
+## 그쪽으로 갈 때 가장 먼저 걸리는 것. 이미 피하기로 한 것은 뺀다.
+static func _first_in_way(things: Array, group: Array, turned: float) -> Array:
+	var found: Array = []
+	for thing: Array in things:
+		if absf(angle_difference(turned, thing[3])) < thing[4] - 0.0001 and (found.is_empty() or thing[2] < found[2]) and thing not in group:
+			found = thing
+	return found
+
+
+## 사이로 지나갈 수 없을 만큼 붙어 있는 것을 모두 한 덩어리로 묶는다.
+static func _gather(group: Array, things: Array, first: Array) -> void:
+	var fresh: Array = [first]
+	while not fresh.is_empty():
+		var one: Array = fresh.pop_back()
+		group.append(one)
+		for thing: Array in things:
+			if thing not in group and thing not in fresh and (one[0] as Vector3).angle_to(thing[0]) < one[1] + thing[1]:
+				fresh.append(thing)
 
 
 ## 상대를 바라본 채로 물러선다. 막혀서 못 물러나면 false.
