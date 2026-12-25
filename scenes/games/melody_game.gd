@@ -211,7 +211,7 @@ func _meaning(numbers: Array) -> String:
 	var parts: Array = []
 	for number: int in numbers:
 		parts.append(str(_words[number]["mean"]))
-	return ", ".join(parts)
+	return Say.listed(parts)
 
 
 func _ring(tone: String, own: bool) -> void:

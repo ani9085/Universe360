@@ -34,7 +34,7 @@ static var tongue := "ko"
 static var missed: Dictionary = {}        ## 옮긴 글이 없어 우리말 그대로 나간 것(검사할 때 본다)
 static var _book: Dictionary = {}
 static var _decimal := RegEx.create_from_string("(\\d)\\.(\\d)")
-static var _linked := RegEx.create_from_string("(mill(?:ón|ones|ions?)|milliards?|(?:mi|bi|tri)lh(?:ão|ões)|bill(?:ón|ones)) (?=\\p{L})(?!(?:de|y|et|e|en|em|a|à|por|pour|para) )")
+static var _linked := RegEx.create_from_string("(mill(?:ón|ones|ions?)|milliards?|(?:mi|bi|tri)lh(?:ão|ões)|bill(?:ón|ones)) (?=\\p{L})(?!d'|(?:de|y|et|e|en|em|a|à|por|pour|para) )")
 static var _elided := RegEx.create_from_string("(millions?|milliards?) de (?=[aàâeéèêiîoôuhAEÉIOUH])")
 
 
@@ -85,6 +85,16 @@ static func placed(mark: String, name: String) -> String:
 	if tongue in AFTER:
 		return name + " " + mark
 	return mark + ("" if tongue in SQUARE or mark.ends_with("-") else " ") + name
+
+
+## 여럿을 늘어놓는다: "얼음, 철", "氷、鉄"
+static func listed(parts: Variant) -> String:
+	return ("、" if tongue in SQUARE else ", ").join(PackedStringArray(parts))
+
+
+## 이어 붙인 문장 사이의 빈칸을 없앤다. 일본말과 중국말은 문장을 띄어 쓰지 않는다.
+static func tight(words: String) -> String:
+	return words.replace("。 ", "。").replace("！ ", "！").replace("？ ", "？") if tongue in SQUARE else words
 
 
 ## 두 가지를 잇는다: "얼음과 돌", "ice and stone". 우리말은 앞 낱말에 조사가 이미 붙어 있다.

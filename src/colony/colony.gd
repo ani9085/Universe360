@@ -225,7 +225,7 @@ static func format_cost(cost: Dictionary) -> String:
 	for resource: String in Schema.RESOURCES:
 		if cost.has(resource):
 			parts.append("%s %d" % [Schema.resource_name(resource), int(cost[resource])])
-	return ", ".join(parts)
+	return Say.listed(parts)
 
 
 func colony_name(colony_id: String) -> String:
@@ -248,7 +248,7 @@ func _build(state: Dictionary, command: Dictionary) -> Dictionary:
 		for resource: String in shortage:
 			missing.append("%s %d" % [Schema.resource_name(resource), shortage[resource]])
 		return _error(state, "INSUFFICIENT_RESOURCE", Say.t("%s 지으려면 %s 더 있어야 해요. 창고에서 우주선 짐을 내려 보세요.") % [
-				Korean.josa(_balance.building_name(type), "을"), Korean.josa(", ".join(missing), "이")])
+				Korean.josa(_balance.building_name(type), "을"), Korean.josa(Say.listed(missing), "이")])
 	var next := state.duplicate(true)
 	var colony: Dictionary = next["colonies"][colony_id]
 	var inventory: Dictionary = colony["inventory"]

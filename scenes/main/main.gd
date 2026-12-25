@@ -182,6 +182,8 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 	_sheet_layer.add_child(sheet)
 	if sheet.has_signal("closed"):
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
+	if holds:
+		_toasts.sweep()
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 	Sfx.play("open", 0.5)
 

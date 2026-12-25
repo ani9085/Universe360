@@ -156,7 +156,7 @@ func _land(state: Dictionary, command: Dictionary) -> Dictionary:
 	if target == _balance.resupply_body():
 		var added := _refill(next)
 		if not added.is_empty():
-			message = Say.t("우체국에서 짐을 채웠어요: %s.") % ", ".join(added)
+			message = Say.t("우체국에서 짐을 채웠어요: %s.") % Say.listed(added)
 	Schema.add_log(next, "LANDING", (Say.t("%s에 내렸어요. %s") % [name, message]).strip_edges(), target)
 	return Schema.result(true, "OK", message, next)
 
@@ -182,7 +182,7 @@ func _resupply(state: Dictionary) -> Dictionary:
 	var added := _refill(next)
 	if added.is_empty():
 		return Schema.result(true, "OK", Say.t("더 채울 것이 없어요. 연료는 이웃과 친해지면 더 차요."), next)
-	var message := Say.t("우체국에서 짐을 채웠어요: %s.") % ", ".join(added)
+	var message := Say.t("우체국에서 짐을 채웠어요: %s.") % Say.listed(added)
 	Schema.add_log(next, "RESUPPLY", message, depot)
 	return Schema.result(true, "OK", message, next)
 

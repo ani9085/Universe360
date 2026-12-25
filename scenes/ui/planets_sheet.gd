@@ -204,7 +204,7 @@ func _show(id: String) -> void:
 	var known: bool = state["bonds"].has(id)
 	if known:
 		var bond: Dictionary = Schema.bond_of(state, id)
-		_detail.add_child(Ui.para(Say.t("우체통이 서 있어요. 이웃과 %s") % preload("res://src/core/korean.gd").josa(session.balance.bond_level_name(session.balance.bond_level(int(bond["points"]))), "이에요") + "."
+		_detail.add_child(Ui.para(Say.t("우체통이 서 있어요. 이웃과 %s") % preload("res://src/core/korean.gd").josa(session.balance.bond_level_name(session.balance.bond_level(int(bond["points"]))), "이에요") + ("。" if Say.tongue in Say.SQUARE else ".")
 				if session.balance.has_box(id, bond) else Say.t("이웃 %d명과 모두 인사하고 놀이에서 별을 하나 받으면 우체통이 서요.") % session.balance.native_count(id), SIDE))
 	if id == state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT:
 		_detail.add_child(Ui.para(Say.t("지금 여기 있어요."), SIDE, Ui.BODY, Ui.INK_SOFT))

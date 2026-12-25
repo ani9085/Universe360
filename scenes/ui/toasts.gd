@@ -45,6 +45,7 @@ func show_message(words: String, kind: String = "info") -> void:
 		label.custom_minimum_size.x = 820.0
 	line.add_child(label)
 	slip.add_child(line)
+	slip.set_meta("since", now)
 	add_child(slip)
 	while get_child_count() > LIMIT:
 		var oldest := get_child(0)
@@ -57,3 +58,11 @@ func show_message(words: String, kind: String = "info") -> void:
 	tween.tween_interval(maxf(2.6, words.length() * 0.07 + 1.2))
 	tween.tween_property(slip, "modulate:a", 0.0, 0.15)
 	tween.tween_callback(slip.queue_free)
+
+
+## 읽을 종이를 펼치면 앞서 뜬 쪽지를 거둔다(제목을 가리지 않게). 방금 뜬 것은 둔다.
+func sweep() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	for slip: Control in get_children():
+		if now - float(slip.get_meta("since", 0.0)) > 0.6:
+			slip.create_tween().tween_property(slip, "modulate:a", 0.0, 0.15).finished.connect(slip.queue_free)

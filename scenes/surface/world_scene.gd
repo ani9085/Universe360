@@ -1121,4 +1121,4 @@ func sky_sentence() -> String:
 		if float(note["grow"]) > 1.05:
 			var grow := float(note["grow"])
 			parts.append(Say.fit(Say.t("%s %s배") % [note["name"], str(int(round(grow))) if grow >= 10.0 else ("%.1f" % grow).trim_suffix(".0")]))
-	return "" if parts.is_empty() else Say.t("하늘에 뜬 천체는 잘 보이게 키워 그렸어요: %s.") % ", ".join(parts)
+	return "" if parts.is_empty() else Say.t("하늘에 뜬 천체는 잘 보이게 키워 그렸어요: %s.") % Say.listed(parts)

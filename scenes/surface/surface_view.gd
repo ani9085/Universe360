@@ -220,13 +220,17 @@ func _show_count(index: int) -> void:
 		tween.tween_property(word, "modulate:a", 0.0, 0.3)
 
 
+const TITLE_WIDTH := 880.0      ## 양쪽 위의 종이 사이에 들어가는 폭
+
+
 ## 도착한 곳의 이름을 하늘에 잠깐 띄운다. 처음 온 곳이면 한마디를 덧붙인다.
 func _show_title(first: bool) -> void:
 	_title = Ui.column(6)
 	_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_title.offset_top = 58
-	var name_ := Ui.sticker(Ui.title(_session.worlds.title(_place), 84), 20)
+	var words: String = _session.worlds.title(_place)
+	var name_ := Ui.sticker(Ui.title(words, Ui.fitted(words, "title", 84, TITLE_WIDTH)), 20)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_child(name_)
 	if _session.worlds.is_exo(_place):
@@ -239,7 +243,10 @@ func _show_title(first: bool) -> void:
 		var slip := Ui.paper(24, 14)
 		slip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var line := Ui.text(_session.worlds.arrive_text(_place).replace(". ", ".\n"))
+		var said: String = _session.worlds.arrive_text(_place).replace(". ", ".\n").replace("。", "。\n").trim_suffix("\n")
+		var line := Ui.text(said)
+		if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", 1000, TITLE_WIDTH * 1000.0 / Ui.BODY) < 1000):
+			line = Ui.para(said, TITLE_WIDTH - 60.0)
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.add_theme_constant_override("line_spacing", 5)
 		slip.add_child(line)

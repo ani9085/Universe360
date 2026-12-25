@@ -57,7 +57,7 @@ static func font(kind: String = "text") -> Font:
 		var local := SystemFont.new()
 		local.font_names = PackedStringArray(LOCAL_LETTER[Say.tongue] if kind == "letter" else LOCAL_FACES[Say.tongue])
 		local.font_weight = 700 if kind in ["title", "bold"] else 500
-		local.fallbacks = [load("res://assets/fonts/NotoSansKR-VF.ttf")]
+		local.fallbacks = [_noto(700 if kind in ["title", "bold"] else 480)]
 		_fonts[kind] = local
 		return local
 	match kind:
@@ -66,15 +66,20 @@ static func font(kind: String = "text") -> Font:
 		"letter":
 			made = load("res://assets/fonts/BMYEONSUNG.ttf")
 		_:
-			var variation := FontVariation.new()
-			variation.base_font = load("res://assets/fonts/NotoSansKR-VF.ttf")
-			var server := TextServerManager.get_primary_interface()
-			variation.variation_opentype = {server.name_to_tag("wght"): 700 if kind == "bold" else 480}
-			made = variation
+			made = _noto(700 if kind == "bold" else 480)
 	if made is FontFile:
 		# é, ñ 은 이 글꼴의 획으로 만든 글자로, 그 밖에 없는 글자는 화면 글꼴로
-		made.fallbacks = [load("res://assets/fonts/U360LetterAccents.ttf" if kind == "letter" else "res://assets/fonts/U360SignboardAccents.ttf"), font()]
+		var accents: FontFile = load("res://assets/fonts/U360LetterAccents.ttf" if kind == "letter" else "res://assets/fonts/U360SignboardAccents.ttf")
+		accents.set_script_support_override("Latn", true)      # 작은 글꼴이라 엔진이 로마자 글꼴로 알아보지 못하고 뒤로 미룬다
+		made.fallbacks = [accents, font()]
 	_fonts[kind] = made
+	return made
+
+
+static func _noto(weight: int) -> FontVariation:
+	var made := FontVariation.new()
+	made.base_font = load("res://assets/fonts/NotoSansKR-VF.ttf")
+	made.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	return made
 
 
@@ -154,7 +159,7 @@ static func outline(color: Color, side: int = 0, top: int = 0, width: int = 2, f
 
 static func text(words: String, size: int = BODY, color: Color = INK, bold: bool = false) -> Label:
 	var label := Label.new()
-	label.text = words
+	label.text = Say.tight(words)
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	if bold:
@@ -164,11 +169,20 @@ static func text(words: String, size: int = BODY, color: Color = INK, bold: bool
 
 
 ## 화면 제목(을지로체).
+## 폭에 들어가는 글자 크기. 말에 따라 같은 이름이 갑절까지 길어진다.
+static func fitted(words: String, kind: String, size: int, width: float) -> int:
+	var wide := font(kind).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return size if wide <= width else int(size * width / wide)
+
+
 static func title(words: String, size: int = TITLE, color: Color = INK) -> Label:
 	var label := text(words, size, color)
 	label.add_theme_font_override("font", font("title"))
 	label.add_theme_constant_override("line_spacing", 2)
 	return label
+
+
+const SMALL_KANA := "ぁぃぅぇぉっゃゅょァィゥェォッャュョー"      ## 줄 머리에 오면 읽기 어려운 글자
 
 
 ## 낱말 가운데서 줄이 바뀌지 않게, 붙어 있는 한글 사이에 '이음표(U+2060)'를 넣는다.
@@ -177,7 +191,7 @@ static func keep(words: String) -> String:
 	var before := 0
 	for index: int in range(words.length()):
 		var letter_ := words.unicode_at(index)
-		if before > 32 and letter_ > 32 and (_is_hangul(letter_) or _is_hangul(before)):
+		if before > 32 and letter_ > 32 and (_is_hangul(letter_) or _is_hangul(before) or words[index] in SMALL_KANA):
 			out.append(String.chr(0x2060))
 		out.append(words[index])
 		before = letter_
@@ -263,6 +277,26 @@ static func mark_chosen(target: Button, chosen: bool) -> void:
 
 
 ## 밑줄 있는 글 단추.
+## 화면 말을 저마다 제 말로 적은 여덟 낱말. 글꼴이 섞여도 글자의 밑선이 나란하게 놓는다.
+static func tongues(into: Container, callback: Callable) -> void:
+	var rises := {}
+	for tongue: String in Say.TONGUES:
+		var line := TextLine.new()
+		line.add_string(Say.TONGUES[tongue], font("bold" if tongue == Say.tongue else "text"), SMALL)
+		rises[tongue] = line.get_line_ascent()
+	for tongue: String in Say.TONGUES:
+		var name_: Control
+		if tongue == Say.tongue:
+			name_ = text(Say.TONGUES[tongue], SMALL, INK, true)
+		else:
+			name_ = link(Say.TONGUES[tongue], callback.bind(tongue), SMALL, INK)
+		name_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var seat := MarginContainer.new()
+		seat.add_theme_constant_override("margin_top", roundi(rises.values().max() - rises[tongue]))
+		seat.add_child(name_)
+		into.add_child(seat)
+
+
 static func link(words: String, callback: Callable = Callable(), size: int = BODY, color: Color = AIRBLUE) -> LinkButton:
 	var made := LinkButton.new()
 	made.text = words

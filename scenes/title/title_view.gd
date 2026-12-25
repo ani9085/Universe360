@@ -181,11 +181,7 @@ func _tongue_row() -> Control:
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	row.offset_right = -56
 	row.offset_top = 40
-	for tongue: String in Say.TONGUES:
-		if tongue == Say.tongue:
-			row.add_child(Ui.text(Say.TONGUES[tongue], Ui.SMALL, Ui.INK, true))
-		else:
-			row.add_child(Ui.link(Say.TONGUES[tongue], func() -> void: _main.change_tongue(tongue), Ui.SMALL, Ui.INK))
+	Ui.tongues(row, _main.change_tongue)
 	return row
 
 

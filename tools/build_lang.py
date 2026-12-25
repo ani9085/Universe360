@@ -11,6 +11,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -99,7 +100,7 @@ LATIN = {"es", "fr", "de", "pt"}
 # 유럽 말에서 값 앞에 오면 뒤에 오는 이름의 관사와 붙어 버리거나 이름의 꼴을 바꾸는 말: "de el Sol" → "del Sol"
 CLASH = {"es": r"\b(?:de|a) %s", "fr": r"\b(?:de|à) %s|d'%s|l'%s", "pt": r"\b(?:de|a|em|por) %s", "de": r"\b(?:zu|von|bei|mit|nach|aus) %s"}
 # 값이 이름이 아니라 수나 횟수라서 괜찮은 문장은 원문에 이런 글이 있다
-COUNTED = re.compile(r"%s ?(?:광년|년|배|도|개|일|시간|km|kg|킬로|퍼센트|곳|번|까지 커지|걸려|뒤에 닿|떨어져)|%d|%\.\d?f")
+COUNTED = re.compile(r"%s ?(?:광년|년|배|도|개|일|시간|km|kg|킬로|퍼센트|곳|번|까지 커지|걸려|뒤에 닿|떨어져)|해가 %s인|%s 형제가|한 해가 %s인|행성이 %s이야|%s 형제|우리는 %s마다|가장 가까운 %s까지는|%d|%\.\d?f")
 
 
 def faults(source, target, where, tongue, english):
@@ -132,7 +133,7 @@ def faults(source, target, where, tongue, english):
 def main():
     if sys.argv[1] == "all":
         wrong = [os.path.basename(path)[:-5] for path in sorted(glob.glob("data/lang/*.json"))
-                 if os.system('"%s" "%s" %s' % (sys.executable, __file__, os.path.basename(path)[:-5]))]
+                 if subprocess.call([sys.executable, __file__, os.path.basename(path)[:-5]])]
         sys.exit(1 if wrong else 0)
     tongue = sys.argv[1]
     english = json.load(io.open("data/lang/en.json", encoding="utf-8"))

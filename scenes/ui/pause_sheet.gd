@@ -96,11 +96,7 @@ func _tongues() -> Control:
 	picks.add_theme_constant_override("h_separation", 18)
 	picks.add_theme_constant_override("v_separation", 8)
 	picks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for tongue: String in Say.TONGUES:
-		if tongue == Say.tongue:
-			picks.add_child(Ui.text(Say.TONGUES[tongue], Ui.SMALL, Ui.INK, true))
-		else:
-			picks.add_child(Ui.link(Say.TONGUES[tongue], func() -> void: _main.change_tongue(tongue), Ui.SMALL, Ui.INK))
+	Ui.tongues(picks, _main.change_tongue)
 	picks.add_child(Ui.text(Say.t("바꾸면 저장하고 다시 열어요."), Ui.SMALL, Ui.INK_SOFT))
 	line.add_child(picks)
 	return line
