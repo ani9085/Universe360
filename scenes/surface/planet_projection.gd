@@ -69,3 +69,38 @@ static func ray_hit(origin: Vector3, direction: Vector3, radius: float = RADIUS)
 	if travel < 0.0:
 		return Vector3.INF
 	return origin + direction * travel
+
+
+const TALLEST := 90.0          ## 가장 높은 산보다 넉넉히 높은 곳. 여기서부터 땅을 찾아 내려간다.
+const DEEPEST := 30.0
+
+
+## 광선이 산과 언덕까지 셈한 진짜 땅에 처음 닿는 점. height(flat: Vector2) -> float 는 그 자리의 땅 높이(m).
+## 땅에 닿지 않고 하늘로 나가면 Vector3.INF.
+static func land_hit(origin: Vector3, direction: Vector3, height: Callable) -> Vector3:
+	var travel := 0.0
+	if origin.length() > RADIUS + TALLEST:
+		var enter := ray_hit(origin, direction, RADIUS + TALLEST)
+		if enter == Vector3.INF:
+			return Vector3.INF
+		travel = origin.distance_to(enter)
+	var before := travel
+	for _index: int in range(600):
+		var at := origin + direction * travel
+		var gap: float = at.length() - RADIUS - float(height.call(from_sphere(at)))
+		if gap <= 0.0:
+			# 땅을 막 지나쳤다. 지나치기 앞과 뒤 사이를 반씩 좁혀 간다.
+			var after := travel
+			for _half: int in range(12):
+				var middle := (before + after) * 0.5
+				var spot := origin + direction * middle
+				if spot.length() - RADIUS > float(height.call(from_sphere(spot))):
+					before = middle
+				else:
+					after = middle
+			return origin + direction * after
+		if at.length() > RADIUS + TALLEST + 1.0 and at.dot(direction) > 0.0 or at.length() < RADIUS - DEEPEST:
+			return Vector3.INF
+		before = travel
+		travel += clampf(gap * 0.5, 0.5, 12.0)
+	return Vector3.INF

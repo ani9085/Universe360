@@ -734,6 +734,7 @@ func _base() -> void:
 		_send_key(KEY_E, false)
 		if found:
 			break
+		_note("  (더미까지 %.0f m, 보이지 않음)" % view.walker.distance_to(pile["way"]))
 	_check(found, "E 로 둘러보면 더미가 보인다")
 	await _wait(0.6)
 	var placed := false

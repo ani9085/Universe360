@@ -912,9 +912,11 @@ func _choose_build(type: String) -> void:
 		sheet.call("on_state", _session.state())
 
 
+## 화면의 한 점 아래에 보이는 땅. 산비탈을 누르면 산 너머가 아니라 그 비탈이다.
 func _ground_under(screen: Vector2) -> Vector3:
 	var camera: Camera3D = walker.camera
-	return PlanetMap.ray_hit(camera.project_ray_origin(screen), camera.project_ray_normal(screen), RADIUS + 1.0)
+	return PlanetMap.land_hit(camera.project_ray_origin(screen), camera.project_ray_normal(screen),
+			func(flat: Vector2) -> float: return maxf(world.height_at(flat.x, flat.y), world.level))
 
 
 func _cell_under(screen: Vector2) -> Vector2i:
