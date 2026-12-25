@@ -222,10 +222,14 @@ def main(raw):
         mark["distance"] = float(f"{float(np.linalg.norm(mark['xyz'])):.3g}")
         marks.append(mark)
     figures = []
+    with open(os.path.join(ROOT, "tools", "data", "star_names.json"), encoding="utf-8") as handle:
+        names = json.load(handle)
     with open(os.path.join(ROOT, "tools", "data", "constellations.json"), encoding="utf-8") as handle:
         for figure in json.load(handle):
+            # 별: 자리(광년), 겉보기 등급, 빛깔(B−V), HIP 번호, 이름, 한마디
             figures.append({"id": figure["id"], "name": figure["name"], "note": figure["note"],
-                            "stars": [rounded(sky[index[h]][:3], 2) + [round(float(sky[index[h]][3]), 2)] for h in figure["hip"]],
+                            "stars": [rounded(sky[index[h]][:3], 2) + [round(float(sky[index[h]][3]), 2), round(float(sky[index[h]][4]), 2), h]
+                                      + names.get(str(h), ["", ""]) for h in figure["hip"]],
                             "lines": figure["lines"]})
     counts.update({"sky_stars": int(len(sky)), "globular_clusters": len(globulars), "open_clusters": len(opens),
                    "galaxies": int(len(galaxies)), "near_galaxies": near})

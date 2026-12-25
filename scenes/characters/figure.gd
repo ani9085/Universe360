@@ -17,6 +17,7 @@ var lively := true           ## 끄면 가만히 있는다(움직임 줄이기, 
 var flying := 0.0            ## 0 = 땅, 1 = 날기. 팔을 뒤로 모으고 다리를 뻗는다. 날개 있는 이웃은 크게 퍼덕인다
 
 var seated := 0.0            ## 1 = 다리를 앞으로 뻗고 바닥에 앉기
+var tugging := 0.0           ## 1 = 두 손을 앞으로 모으고 몸을 뒤로 젖혀 줄 당기기
 var north := Vector3.ZERO    ## 나침이의 코가 가리킬 쪽(월드 방향). 0 이면 살랑거리기만 한다
 var swell := 0.0             ## 부풀이가 숨을 더 들이마신 만큼(0 = 평소)
 
@@ -390,6 +391,9 @@ func _process(delta: float) -> void:
 	_body.rotation.x = -0.07 * minf(walking, 1.0)
 	if rig.get("walk", "") == "float":
 		_body.rotation.x = 0.0
+	if tugging > 0.0:
+		_body.rotation.x += 0.36 * tugging
+		_body.position += Vector3(0, -0.05, 0.10) * tugging
 	for index: int in range(_legs.size()):
 		var sign_ := 1.0 if index == 0 else -1.0
 		var leg := _legs[index]
@@ -407,6 +411,9 @@ func _process(delta: float) -> void:
 				# 앉아서 발을 까딱까딱
 				leg.rotation.x = lerpf(leg.rotation.x, 1.42 + sin(_time * 2.2 + index * 1.9) * 0.08 * calm, seated)
 
+			if tugging > 0.0:
+				leg.rotation.x = lerpf(leg.rotation.x, 0.30 + 0.28 * sign_, minf(tugging, 1.0))
+
 	# 팔: 걸을 때 엇갈려 흔들고, 인사하면 한 팔을 든다
 	_wave = maxf(_wave - delta, 0.0)
 	_cheer = maxf(_cheer - delta, 0.0)
@@ -420,6 +427,8 @@ func _process(delta: float) -> void:
 			goal = Vector3(-0.25, 0, 2.2 + sin(_time * 11.0) * 0.32)
 		elif _held != null and index == 0:
 			goal = Vector3(-0.9, 0, 0.3)
+		elif tugging > 0.0:
+			goal = Vector3(-1.75, 0, sign_ * -0.34)
 		elif flying > 0.0:
 			goal = Vector3(0.35, 0, sign_ * 0.75) * flying
 		if rig.get("wings", false):
