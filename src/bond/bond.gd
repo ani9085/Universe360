@@ -119,7 +119,7 @@ func _greet(state: Dictionary, command: Dictionary) -> Dictionary:
 	_study(next, place_id, _balance.bond_research("greet"))
 	var gained := _add_points(next, place_id, _balance.bond_points("greet") + _balance.perk(str(state["hero"]), "greet_bonus"))
 	var person: Dictionary = _worlds.neighbour(place_id, index, str(state["hero"]))
-	var message := Say.t("%s 인사했어요. %s") % [Korean.josa(str(person.get("name", Say.t("이웃"))), Say.t("과")), _gain_text(gained)]
+	var message := Say.t("%s 인사했어요. %s") % [Korean.josa(str(person.get("name", Say.t("이웃"))), "과"), _gain_text(gained)]
 	message += _set_box(state, next, place_id)
 	Schema.add_log(next, "GREET", message, place_id)
 	return Schema.result(true, "OK", message, next)

@@ -1,6 +1,6 @@
 extends Node
 ## 진짜 창에서 처음부터 끝까지 눌러 보는 자동 검사.
-##   godot --path . -- --smoke=<폴더>          첫 화면 → 배달 → 지도 → 비행 → 기지 → 블랙홀 → 열네 세계. 화면을 남기고 끝난다.
+##   godot --path . -- --smoke=<폴더>          첫 화면 → 배달 → 지도 → 비행 → 기지 → 블랙홀 → 모든 세계. 화면을 남기고 끝난다.
 ##   godot --path . -- --smoke=<폴더> --only=far,tour   배달을 시작한 뒤 고른 단계만 해 본다(고치는 동안 쓴다).
 ##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔). --light 를 붙이면 가볍게 그리기로 잰다.
 ## 글쇠와 마우스 사건을 창에 직접 넣어 플레이어가 누르는 길을 그대로 지난다.
@@ -479,7 +479,7 @@ func _catch_letters(flight: Node) -> void:
 
 func _deliver() -> void:
 	_note("■ 달에 내려 편지 전하기")
-	await _press(Say.t("%s에 내리기") % _session().catalog.short_name("sol.earth.moon"))
+	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name("sol.earth.moon")))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:sol.earth.moon", 4.0), "달에 내린다")
 	var view: Node = _main.view
 	await _until(func() -> bool: return not view._landing, 6.0)
@@ -820,7 +820,7 @@ func _exo() -> void:
 	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == EXO, 24.0), "외계행성에 닿는다")
 	await _wait(1.6)
 	await _shot("exo_arrive")
-	await _press(Say.t("%s에 내리기") % _session().catalog.short_name(EXO))
+	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name(EXO)))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:" + EXO, 5.0), "외계행성에 내린다")
 	var view: Node = _main.view
 	await _until(func() -> bool: return not view._landing, 8.0)
@@ -939,12 +939,13 @@ func _relay() -> void:
 	await _press("시간 우체통")
 	await _wait(0.8)
 	_check(_main.sheet() != null, "시간 우체통이 열린다")
-	await _type("달에서 떡을 찧었어")
+	var wrote := "달에서 떡을 찧었어" if Say.tongue == "ko" else "I pounded rice cake"
+	await _type(wrote)
 	await _wait(0.2)
 	await _shot("capsule_write")
 	await _press("우체통에 넣기")
 	await _wait(0.5)
-	_check(_state()["capsule"] != null and str(_state()["capsule"]["text"]) == "달에서 떡을 찧었어", "나중의 나에게 편지를 쓴다")
+	_check(_state()["capsule"] != null and str(_state()["capsule"]["text"]) == wrote, "나중의 나에게 편지를 쓴다")
 	if _main.sheet() == null:
 		await _press("시간 우체통")
 		await _wait(0.7)
@@ -997,7 +998,7 @@ func _relay() -> void:
 
 
 func _tour() -> void:
-	_note("■ 열네 세계 돌아보기 (옮김)")
+	_note("■ 모든 세계 돌아보기 (옮김)")
 	for place: String in _session().worlds.world_ids():
 		_move(place, true)
 		await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)

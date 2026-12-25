@@ -176,7 +176,7 @@ func _next_step() -> void:
 		_head.text = Say.t("옮길 말을 골라요")
 		write(_note, Say.t("동그라미가 그 말이 갈 자리예요."))
 	else:
-		_head.text = Say.t("%s 고르고 있어요") % Korean.josa(str(person.get("name", Say.t("이웃"))), Say.t("이"))
+		_head.text = Say.t("%s 고르고 있어요") % Korean.josa(str(person.get("name", Say.t("이웃"))), "이")
 
 
 func _go(choice: Array) -> void:

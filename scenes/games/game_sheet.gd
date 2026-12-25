@@ -515,10 +515,11 @@ func choices(list: Array, wide: float = 210.0) -> void:
 			line.add_child(picture)
 		line.add_child(Ui.text(entry["words"], entry.get("size", 26), Ui.INK, true))
 		made.add_child(line)
-		made.custom_minimum_size.x = maxf(wide, line.get_combined_minimum_size().x + 36.0)
 		_choices.add_child(made)
 	_guide.visible = false
 	_papers.add_child(_choices)
+	for made: Button in _choices.get_children():
+		made.custom_minimum_size.x = maxf(wide, (made.get_child(0) as Control).get_combined_minimum_size().x + 40.0)
 
 
 func clear_choices() -> void:

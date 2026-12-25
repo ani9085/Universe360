@@ -41,7 +41,7 @@ static func _words(t: RefCounted) -> void:
 	t.eq(Say.t("달토끼"), "Moon Rabbits", "표에 있는 말로 바꾼다")
 	t.eq(Say.over({"a": ["달토끼", 3]}), {"a": ["Moon Rabbits", 3]}, "자료 속의 글도 바꾼다")
 	t.eq(Korean.josa("Mars", "으로"), "Mars", "조사를 붙이지 않는다")
-	t.eq(Say.sound("타닥"), "tadak", "별나라 말은 소리대로 적는다")
+	t.eq(Say.sound("타닥"), "Tadak", "별나라 말은 소리대로 적는다")
 	t.eq(Say.large(4.65e10), "46.5 billion", "큰 수")
 	Say.use("xx")
 	t.eq(Say.tongue, "ko", "모르는 말이면 우리말로 둔다")

@@ -16,6 +16,7 @@ static func run(t: RefCounted) -> void:
 	_cosmos(t)
 	_skies(t)
 	_options(t)
+	_weights(t)
 	_voice(t)
 	_star_trips(t)
 
@@ -214,6 +215,21 @@ static func _star_trips(t: RefCounted) -> void:
 	var red: Dictionary = orion.filter(func(star: Dictionary) -> bool: return star["hip"] == 27989)[0]
 	t.near(red["far"], 548.0, 5.0, "베텔기우스까지의 거리는 더 나은 측정값을 쓴다")
 	t.ok(red["heat"] < 4200.0, "베텔기우스는 붉은 별이다")
+
+
+## 걸을 때 느끼는 무게: 진짜 중력을 따르고, 고리 위나 별 곁의 정거장처럼 함께 도는 곳에서는 둥실거린다.
+static func _weights(t: RefCounted) -> void:
+	t.suite("content — 걷는 무게")
+	var game: RefCounted = t.session()
+	var felt := func(id: String) -> float: return game.worlds.weight(id, game.catalog.get_body(id).get("surface_gravity_ms2"))
+	t.near(felt.call("sol.earth"), 1.0, 0.02, "지구에서는 1")
+	t.near(felt.call("sol.earth.moon"), 1.62 / 9.80665, 0.01, "달에서는 6분의 1")
+	t.ok(felt.call("sol.pluto") < felt.call("sol.earth.moon"), "명왕성은 달보다 가볍다")
+	for id: String in game.worlds.world_ids():
+		var weight: float = felt.call(id)
+		t.ok(weight > 0.03 and weight < 3.0, "%s 에서 걸을 수 있다(%.2f)" % [id, weight])
+		if not game.worlds.afloat(id).is_empty():
+			t.near(weight, 0.12, 0.0001, "%s 는 둥실거린다" % id)
 
 
 ## 화면에 나오는 글은 모두 해요체이고, 조사는 '을(를)'처럼 비워 두지 않는다.

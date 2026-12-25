@@ -162,7 +162,7 @@ func _on_arrived() -> void:
 
 
 static func _called(star: Dictionary) -> String:
-	return star["name"] if not star["name"].is_empty() else Say.t("이름 없는 별")
+	return star["name"] if not star["name"].is_empty() else Say.named(Say.t("이름 없는 별"))
 
 
 func _go_home() -> void:

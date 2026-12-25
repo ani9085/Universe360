@@ -7,7 +7,7 @@ extends RefCounted
 const FOLDER := "res://data/lang/"
 const TONGUES := {"ko": "한국어", "en": "English"}       ## 저마다 제 말로 적는다
 
-const NAMED := {"en": {"Moon": "the Moon", "Sun": "the Sun"}}
+const NAMED := {"en": {"Moon": "the Moon", "Sun": "the Sun", "Star with no name": "a star with no name"}}
 
 static var tongue := "ko"
 static var missed: Dictionary = {}        ## 옮긴 글이 없어 우리말 그대로 나간 것(검사할 때 본다)

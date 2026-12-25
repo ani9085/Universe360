@@ -125,6 +125,11 @@ static func _rejections(t: RefCounted) -> void:
 	t.code(t.build(game, "solar", Vector2i(15, 16)), "INVALID_PLACEMENT", "착륙장 위")
 	t.code(t.build(game, "solar", Vector2i(ore["grid_x"], ore["grid_y"])), "INVALID_PLACEMENT", "자원 노드 위에 채굴기 아닌 시설")
 	t.code(t.build(game, "miner", free), "INVALID_PLACEMENT", "노드가 없는 칸에 채굴기")
+	var land: Dictionary = t.colony_of(game)
+	var sight: Vector2i = Terrain.landmark_spot(MOON, land["seed"], land["generator_version"],
+			game.balance.native_count(MOON), land["deposits"])
+	t.ok(sight.x >= 0, "마을의 큰 볼거리가 설 자리가 있다")
+	t.code(t.build(game, "solar", sight), "INVALID_PLACEMENT", "마을의 큰 볼거리 위")
 	t.code(t.build(game, "castle", free), "INVALID_TARGET", "없는 시설 종류")
 	t.code(game.dispatch({"type": "BUILD", "colony_id": MOON, "building_type": "solar", "grid_x": 1.5, "grid_y": 2}),
 			"INVALID_PLACEMENT", "정수가 아닌 좌표")
