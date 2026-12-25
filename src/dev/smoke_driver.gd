@@ -716,13 +716,16 @@ func _halfway() -> void:
 func _drift() -> void:
 	_note("■ 가는 길에 연료가 떨어지면 (옮김)")
 	await _run_dry(false)
+	# 친구가 있으면 가장 친한 친구가, 아직 없으면 국장님이 온다
+	var home: String = _session().navigation.drift.helper_of(_state())
+	var helper: String = _session().navigation.drift.helper_name(home)
 	await _press("도움 부르기")
 	await _wait(0.6)
-	_check(_state()["ship"]["way"] == "friend" and _state()["ship"]["destination_id"] == Schema.EARTH, "국장님이 지구로 데려간다")
+	_check(_state()["ship"]["way"] == "friend" and _state()["ship"]["destination_id"] == home, "도와주러 온 %s 집으로 데려간다(%s)" % [helper, home])
 	await _wait(1.8)
 	await _shot("drift_friend")
 	await _key(KEY_F)
-	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 20.0) and int(_state()["ship"]["fuel"]) > 20, "지구에 닿고 연료를 나눠 받는다(%d)" % int(_state()["ship"]["fuel"]))
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 20.0) and int(_state()["ship"]["fuel"]) > 20, "이웃의 집에 닿고 연료를 나눠 받는다(%d)" % int(_state()["ship"]["fuel"]))
 	await _wait(0.8)
 	await _run_dry(true)
 	await _press("돛 펴기")
