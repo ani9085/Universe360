@@ -36,6 +36,7 @@ theme/default_font_multichannel_signed_distance_field=false
 
 [internationalization]
 
+locale/include_text_server_data=true
 locale/fallback="ko"
 
 [rendering]
