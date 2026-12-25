@@ -331,7 +331,7 @@ static func icon_button(icon_name: String, words: String, callback: Callable = C
 
 static func _button(words: String, callback: Callable, size: int) -> Button:
 	var made := Button.new()
-	made.text = words
+	made.text = Say.tight(words)
 	made.add_theme_font_size_override("font_size", size)
 	made.add_theme_stylebox_override("focus", outline(AIRBLUE, 0, 0, 3))
 	made.focus_mode = Control.FOCUS_ALL

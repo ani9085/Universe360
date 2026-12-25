@@ -70,6 +70,7 @@ func setup(count: int) -> Control:
 
 
 func name_row(stop: int, words: String, far: String) -> void:
+	words = Say.tight(words)
 	if _rows[stop].text != words:
 		_rows[stop].text = words
 		_widen(stop, words, far)

@@ -67,6 +67,11 @@ static func _numbers(t: RefCounted) -> void:
 	Say.use("fr")
 	t.eq(Say.placed("aux deux soleils", "Plage de lave"), "Plage de lave aux deux soleils", "꾸미는 말이 뒤에 오는 말")
 	t.eq(Say.fit(Say.fit("2,5 millions d'années")), "2,5 millions d'années", "두 번 맞춰도 그대로")
+	# 관사가 붙은 이름은 앞의 짧은 말과 합친다
+	for case: Array in [["es", "De el Sol a el Sol, cerca de la Luna", "Del Sol al Sol, cerca de la Luna"], ["fr", "De Io à le Soleil, près de le Soleil, de la Terre", "D'Io au Soleil, près du Soleil, de la Terre"],
+			["pt", "De a Lua, em o Sol, por a Terra, de Marte, por o dia", "Da Lua, no Sol, pela Terra, de Marte, por o dia"], ["ja", "着きました。 次へ", "着きました。次へ"], ["en", "to the Moon. Next", "to the Moon. Next"]]:
+		Say.use(case[0])
+		t.eq(Say.tight(case[1]), case[2], "%s: 이어 붙인 자리" % Say.TONGUES[case[0]])
 	Say.use("de")
 	t.eq(Say.placed("Zwei-Sonnen-", "Lavaküste"), "Zwei-Sonnen-Lavaküste", "이어 붙이는 말")
 	Say.use("ja")

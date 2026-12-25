@@ -103,9 +103,13 @@ CLASH = {"es": r"\b(?:de|a) %s", "fr": r"\b(?:de|à) %s|d'%s|l'%s", "pt": r"\b(?
 COUNTED = re.compile(r"%s ?(?:광년|년|배|도|개|일|시간|km|kg|킬로|퍼센트|곳|번|까지 커지|걸려|뒤에 닿|떨어져)|해가 %s인|%s 형제가|한 해가 %s인|행성이 %s이야|%s 형제|우리는 %s마다|조금 더 %s|가장 가까운 %s까지는|%d|%\.\d?f")
 
 
+# 별 이름이 Say.named 를 거쳐 들어가고 화면에 나오기 전에 Say.tight 가 관사를 합쳐 주는 문장은 전치사를 앞에 두어도 된다
+JOINED = re.compile(r"^(?:%s 곁|%s의 달|%s의 밤하늘|%s에서 %s|%s에 내리기|%s (?:도착했어요|안쪽에서 %s 행성|뒤를 스쳐|스쳐 지나가며)|%s에서(?:만 짐| 이륙)|%d초 뒤에 %s 도착|다음 편지는 %s에 사는|지금은 %s 가는)")
+
+
 def faults(source, target, where, tongue, english):
     out = []
-    if tongue in LATIN and re.search(CLASH[tongue], target) and not COUNTED.search(source):
+    if tongue in LATIN and re.search(CLASH[tongue], target) and not COUNTED.search(source) and not JOINED.search(source):
         out.append("이름 앞의 전치사")
     if tongue in LATIN and target == english and len(re.findall("[a-z]{3,}", target)) > 3:
         out.append("영어 그대로")

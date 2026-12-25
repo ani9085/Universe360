@@ -35,6 +35,14 @@ static var missed: Dictionary = {}        ## 옮긴 글이 없어 우리말 그�
 static var _book: Dictionary = {}
 static var _decimal := RegEx.create_from_string("(\\d)\\.(\\d)")
 static var _linked := RegEx.create_from_string("(mill(?:ón|ones|ions?)|milliards?|(?:mi|bi|tri)lh(?:ão|ões)|bill(?:ón|ones)) (?=\\p{L})(?!d'|(?:de|y|et|e|en|em|a|à|por|pour|para) )")
+## 이름 앞의 관사가 바로 앞의 짧은 말과 붙는 자리: "de el Sol" → "del Sol", "em a Lua" → "na Lua", "de Io" → "d'Io"
+static var _joins := {
+	"es": [[RegEx.create_from_string("\\b([Dd])e el (?=Sol\\b)"), "$1el "], [RegEx.create_from_string("\\ba el (?=Sol\\b)"), "al "]],
+	"fr": [[RegEx.create_from_string("\\bde le (?=Soleil\\b)"), "du "], [RegEx.create_from_string("\\bDe le (?=Soleil\\b)"), "Du "], [RegEx.create_from_string("(?<!\\p{L})à le (?=Soleil\\b)"), "au "],
+			[RegEx.create_from_string("\\b([Dd])e (?=[AEIOUÀÉÈÊÎÔÛ]\\p{L})"), "$1'"]],
+	"pt": [[RegEx.create_from_string("\\b([Dd])e ([ao]) (?=(?:Lua|Terra|Sol)\\b)"), "$1$2 "], [RegEx.create_from_string("\\bem ([ao]) (?=(?:Lua|Terra|Sol)\\b)"), "n$1 "],
+			[RegEx.create_from_string("\\bpor ([ao]) (?=(?:Lua|Terra|Sol)\\b)"), "pel$1 "]],
+}
 static var _elided := RegEx.create_from_string("(millions?|milliards?) de (?=[aàâeéèêiîoôuhAEÉIOUH])")
 
 
@@ -92,9 +100,13 @@ static func listed(parts: Variant) -> String:
 	return ("、" if tongue in SQUARE else ", ").join(PackedStringArray(parts))
 
 
-## 이어 붙인 문장 사이의 빈칸을 없앤다. 일본말과 중국말은 문장을 띄어 쓰지 않는다.
+## 이어 붙인 자리를 다듬는다. 일본말과 중국말은 문장을 띄어 쓰지 않고, 라틴 말들은 이름의 관사를 앞말과 합친다.
 static func tight(words: String) -> String:
-	return words.replace("。 ", "。").replace("！ ", "！").replace("？ ", "？") if tongue in SQUARE else words
+	if tongue in SQUARE:
+		return words.replace("。 ", "。").replace("！ ", "！").replace("？ ", "？")
+	for join: Array in _joins.get(tongue, []):
+		words = join[0].sub(words, join[1], true)
+	return words
 
 
 ## 두 가지를 잇는다: "얼음과 돌", "ice and stone". 우리말은 앞 낱말에 조사가 이미 붙어 있다.

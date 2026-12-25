@@ -244,8 +244,8 @@ func _refresh_task(state: Dictionary) -> void:
 		var boxes: int = _session.balance.boxes(state).size()
 		_task_hint.text = Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes
 	else:
-		_task_title.text = task["title"]
-		_task_hint.text = task["hint"]
+		_task_title.text = Say.tight(task["title"])
+		_task_hint.text = Say.tight(task["hint"])
 	if changed and not Settings.value("calm"):
 		var tween := _task_title.create_tween()
 		_task_title.modulate = Color(1, 1, 1, 0)
@@ -261,7 +261,7 @@ func _refresh_fuel(state: Dictionary) -> void:
 	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT:
 		var route: Dictionary = _session.balance.route(state["ship"]["body_id"], post["to"], str(state["hero"]))
 		need = int(route.get("fuel", 0))
-	_fuel_need.text = "" if need <= 0 else Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need]
+	_fuel_need.text = "" if need <= 0 else Say.tight(Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need])
 	_fuel_gauge.show_value(float(fuel) / maxf(capacity, 1.0), clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0)
 
 

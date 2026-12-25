@@ -188,7 +188,7 @@ func _kind_name(body: Dictionary) -> String:
 		"star":
 			return Say.t("우리의 별") if body["id"] == "sol" else Say.t("별")
 		"moon":
-			return Say.t("%s의 달") % _session.catalog.short_name(str(body["parent_id"]))
+			return Say.t("%s의 달") % Say.named(_session.catalog.short_name(str(body["parent_id"])))
 		"dwarf":
 			return Say.t("왜행성")
 		"pulsar":

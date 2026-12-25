@@ -312,7 +312,7 @@ func _slow_down() -> void:
 ## 지금 형편에 맞게 종이의 글과 배에 딸린 것을 바꾼다.
 func _dress(at_once: bool) -> void:
 	var to: String = _session.catalog.short_name(_to)
-	_title.text = Say.t("%s에서 %s") % [Say.named(_session.catalog.short_name(_from)), Korean.josa(to, "으로")]
+	_title.text = Say.tight(Say.t("%s에서 %s") % [Say.named(_session.catalog.short_name(_from)), Korean.josa(to, "으로")])
 	_choose.visible = _adrift
 	_fast.visible = not _adrift
 	if _adrift:
