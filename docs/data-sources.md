@@ -116,7 +116,7 @@
 | 이오의 아주 옅은 공기 | [NASA APOD](https://science.nasa.gov/image-article/apod-2026-january-20-io-in-true-color/) |
 | 공기가 없으면 별이 반짝거리지 않음 | [위스콘신 대학교](https://news.wisc.edu/curiosities-why-do-stars-appear-to-twinkle-in-the-night-sky) |
 | 안드로메다 은하는 맨눈으로 보는 가장 먼 것 가운데 하나 | [NASA APOD](https://science.nasa.gov/image-article/apod-2023-march-22-m31-the-andromeda-galaxy/) |
-| 오리온 대성운과 백조자리 X-1의 자리 | [Orion Nebula](https://en.wikipedia.org/wiki/Orion_Nebula), [Cygnus X-1](https://en.wikipedia.org/wiki/Cygnus_X-1) |
+| 오리온 대성운까지의 거리 1,267광년, 백조자리 X-1의 자리 | [Orion Nebula](https://en.wikipedia.org/wiki/Orion_Nebula), [Cygnus X-1](https://en.wikipedia.org/wiki/Cygnus_X-1) |
 | 은하 원반에서 멀어질수록 별이 드물어짐(얇은 원반의 두께 척도 300 pc) | [Jurić+ 2008](https://arxiv.org/abs/astro-ph/0510520) |
 | 프록시마 b의 자전은 아직 모름(늘 같은 쪽이거나 3:2) | [arXiv 1608.06813](https://arxiv.org/abs/1608.06813) |
 | 태양이 태양계 무게의 99.8% | [ESO/NASA](https://supernova.eso.org/exhibition/images/0301B_nasa_sun), [Space.com](https://space.com/42649-solar-mass.html) |
@@ -191,7 +191,7 @@ K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
 
 | 곳 | 확인한 곳 |
 |---|---|
-| 목성 | [NASA](https://science.nasa.gov/jupiter/jupiter-facts/), [JPL 주노](https://www.jpl.nasa.gov/news/shallow-lightning-and-mushballs-reveal-ammonia-to-nasas-juno-scientists/), [예일대](https://news.yale.edu/2024/07/18/new-explanation-jupiters-great-shrinking-spot), [Space.com](https://www.space.com/jupiter-great-red-spot-eats-smaller-storms) |
+| 목성 | [NASA](https://science.nasa.gov/jupiter/jupiter-facts/), [JPL 주노](https://www.jpl.nasa.gov/news/shallow-lightning-and-mushballs-reveal-ammonia-to-nasas-juno-scientists/), [예일대](https://news.yale.edu/2024/07/18/new-explanation-jupiters-great-shrinking-spot), [Space.com](https://www.space.com/jupiter-great-red-spot-eats-smaller-storms), [Great Red Spot](https://en.wikipedia.org/wiki/Great_Red_Spot) (1831년부터 지켜봄. 1665–1713년의 점과 같은 것인지는 모름) |
 | 토성 | [NASA](https://science.nasa.gov/saturn/facts/), [갈릴레오 박물관](https://catalogue.museogalileo.it/indepth/SaturnsRings.html), [NASA 판](https://science.nasa.gov/saturn/moons/pan/), [Sky at Night](https://www.skyatnightmagazine.com/space-science/saturn-ring-plane-crossing), [PDS 고리 표](https://pds-rings.seti.org/saturn/saturn_rings_table.html), [NASA 카시니](https://science.nasa.gov/missions/cassini/nasa-research-reveals-saturn-is-losing-its-rings-at-worst-case-scenario-rate/) |
 | 천왕성 | [NASA](https://science.nasa.gov/uranus/facts/), [구름의 냄새](https://science.nasa.gov/solar-system/what-uranus-cloud-tops-have-in-common-with-rotten-eggs/), [허셜](https://www.nasa.gov/history/240-years-ago-astronomer-william-herschel-identifies-uranus-as-the-seventh-planet/) |
 | 해왕성 | [NASA](https://science.nasa.gov/neptune/neptune-facts/), [발견](https://www.nasa.gov/history/175-years-ago-astronomers-discover-neptune-the-eighth-planet), [Discovery of Neptune](https://en.wikipedia.org/wiki/Discovery_of_Neptune) |

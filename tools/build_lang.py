@@ -16,7 +16,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(__file__))
 KOREAN = re.compile("[가-힣ㄱ-ㅎㅏ-ㅣ]")
 FORMAT = re.compile(r"%(?:%|[-+ 0]*\d*(?:\.\d+)?[sdfc*])")
-SKIP_KEYS = {"note", "license_note", "notes", "sources", "frame", "concept", "epoch"}
+SKIP_KEYS = {"license_note", "notes", "sources", "frame", "epoch"}
 SKIP_FILES = {"src/core/korean.gd", "src/core/json_util.gd", "scenes/common/clay.gd", "src/core/say.gd"}
 SKIP_LINES = ("const DAYS :=", "const COUNTS :=", "const COUNT_OF :=", "const ORDER :=", "const NOTES", "const HIGH", "const CHANT", "push_error(", "push_warning(", "print(", "printerr(", "errors.append(", "problems.append(")
 # 옮기지 않아도 되는 글: 조사, 우리말 셈말, 계이름
@@ -60,7 +60,7 @@ def collect():
                 walk(item, group, "%s[%d]" % (where, index))
         elif isinstance(value, dict):
             for key, item in value.items():
-                if key not in SKIP_KEYS:
+                if key not in SKIP_KEYS and not (key == "note" and (where.count(".") < 1 or group == "balance")):
                     walk(item, group, "%s.%s" % (where, key))
 
     for path in ["data/heroes.json", "data/worlds/worlds.json", "data/letters/letters.json", "data/post/deliveries.json", "data/worlds/stargazing.json",

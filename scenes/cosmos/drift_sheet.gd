@@ -36,7 +36,7 @@ func _row(way: Dictionary) -> Control:
 			words = Say.t("달리는 행성 뒤를 스쳐 지나가며 빨라져요. 보이저 2호가 이렇게 해왕성까지 갔어요.")
 			when = Say.t("빠르면 %d초쯤 걸려요. 잘 스칠수록 빨리 닿아요.") % int(way["ticks"])
 			if way["ok"]:
-				words = Say.t("%s 뒤를 스쳐 지나가며 빨라져요. 보이저 2호가 이렇게 해왕성까지 갔어요.") % catalog.short_name(way["passing"])
+				words = Say.t("%s 뒤를 스쳐 지나가며 빨라져요. 보이저 2호가 이렇게 해왕성까지 갔어요.") % Say.named(catalog.short_name(way["passing"]))
 		"sail":
 			name_ = Say.t("태양 돛")
 			button = Say.t("돛 펴기")
@@ -48,7 +48,7 @@ func _row(way: Dictionary) -> Control:
 			name_ = Say.t("이웃의 구조")
 			button = Say.t("도움 부르기")
 			words = Say.t("%s 밧줄을 들고 와요. 어려움에 빠진 우주비행사를 돕는 약속은 1968년부터 있었어요.") % Korean.josa(person, "이")
-			when = Say.t("%d초 뒤에 %s 도착해요. 연료도 나눠 줘요.") % [int(way["ticks"]), catalog.short_name(home) + Say.t("에")]
+			when = Say.t("%d초 뒤에 %s 도착해요. 연료도 나눠 줘요.") % [int(way["ticks"]), Say.named(catalog.short_name(home)) + Say.t("에")]
 	var line := Ui.row(24)
 	line.add_child(_picture(way["id"], way["ok"]))
 	var middle := Ui.column(4)

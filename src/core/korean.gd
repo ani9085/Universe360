@@ -16,7 +16,7 @@ const LATIN_FINALS := {"l": 2, "m": 1, "n": 1, "r": 2}
 ## 우리말로 볼 때만 붙인다. 다른 말로 볼 때는 낱말만 돌려준다.
 static func josa(word: String, particle: String) -> String:
 	if Say.tongue != "ko":
-		return word
+		return Say.named(word)
 	var pair: Array = PAIRS.get(particle, [particle, particle])
 	var final := _final(word)
 	if particle == "으로" and final == 2:

@@ -91,7 +91,7 @@ func step(state: Dictionary) -> Dictionary:
 		if first_visit:
 			discovered.append(arrived)
 		var gift: String = drift.arrived(next)
-		Schema.add_log(next, "ARRIVAL", Say.t("%s 도착했어요.") % (_catalog.short_name(arrived) + Say.t("에")), arrived)
+		Schema.add_log(next, "ARRIVAL", Say.t("%s 도착했어요.") % (Say.named(_catalog.short_name(arrived)) + Say.t("에")), arrived)
 		if not gift.is_empty():
 			Schema.add_log(next, "HELP", gift, arrived)
 		if _letters != null:
@@ -167,7 +167,7 @@ func _takeoff(state: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	next["ship"]["mode"] = Schema.ORBIT
 	var body_id: String = next["ship"]["body_id"]
-	var message := Say.t("%s에서 이륙했어요.") % _catalog.short_name(body_id)
+	var message := Say.t("%s에서 이륙했어요.") % Say.named(_catalog.short_name(body_id))
 	Schema.add_log(next, "TAKEOFF", message, body_id)
 	return Schema.result(true, "OK", message, next)
 
@@ -177,7 +177,7 @@ func _resupply(state: Dictionary) -> Dictionary:
 	var ship: Dictionary = state["ship"]
 	var depot: String = _balance.resupply_body()
 	if ship["mode"] == Schema.FLIGHT or ship["body_id"] != depot:
-		return _error(state, "INVALID_MODE", Say.t("%s에서만 짐을 채울 수 있어요.") % _catalog.short_name(depot))
+		return _error(state, "INVALID_MODE", Say.t("%s에서만 짐을 채울 수 있어요.") % Say.named(_catalog.short_name(depot)))
 	var next := state.duplicate(true)
 	var added := _refill(next)
 	if added.is_empty():

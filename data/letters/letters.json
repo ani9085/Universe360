@@ -727,7 +727,7 @@
    "from": "갓 태어난 별",
    "status": "fact",
    "on": "arrive:sol.saturn.titan",
-   "body": "나는 이제 막 켜진 별이야.\n차가운 가스 구름이 제 무게로 뭉치고 뭉쳐서 가운데가 뜨거워지면 별이 돼.\n1,500광년 떨어진 오리온 대성운에서는 지금도 내 동생들이 태어나고 있어.\n겨울밤 오리온 허리띠 아래를 봐. 맨눈으로도 뿌연 점이 보여.",
+   "body": "나는 이제 막 켜진 별이야.\n차가운 가스 구름이 제 무게로 뭉치고 뭉쳐서 가운데가 뜨거워지면 별이 돼.\n1,300광년쯤 떨어진 오리온 대성운에서는 지금도 내 동생들이 태어나고 있어.\n겨울밤 오리온 허리띠 아래를 봐. 맨눈으로도 뿌연 점이 보여.",
    "question": "별은 무엇이 뭉쳐서 태어날까요?",
    "choices": [
     "가스와 먼지 구름",
@@ -1856,7 +1856,7 @@
   {
    "id": "hawking",
    "sheet": "gravity",
-   "title": "블랙홀도 식는다",
+   "title": "블랙홀도 빛을 낸다",
    "from": "호킹 복사",
    "status": "open",
    "on": "stars:cygx1",
@@ -2655,7 +2655,7 @@
     "한 줄로 서서"
    ],
    "right": 1,
-   "after": "지도의 점 하나하나가 별 수천억 개가 든 은하예요.",
+   "after": "지도의 점 하나하나가 수많은 별이 모인 은하예요.",
    "source": {
     "title": "Wikipedia: Laniakea Supercluster",
     "url": "https://en.wikipedia.org/wiki/Laniakea_Supercluster"

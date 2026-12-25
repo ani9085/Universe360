@@ -538,7 +538,7 @@
     "resource": "silicon",
     "amount": 10
    },
-   "power_note": "붉은 햇빛이 낮은 쪽에만 들어요."
+   "power_note": "붉은 햇빛이 낮인 쪽에만 들어요."
   },
   "sirius.isle": {
    "solar_percent": 100,

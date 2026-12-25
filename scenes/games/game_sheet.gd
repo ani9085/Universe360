@@ -515,6 +515,7 @@ func choices(list: Array, wide: float = 210.0) -> void:
 			line.add_child(picture)
 		line.add_child(Ui.text(entry["words"], entry.get("size", 26), Ui.INK, true))
 		made.add_child(line)
+		made.custom_minimum_size.x = maxf(wide, line.get_combined_minimum_size().x + 36.0)
 		_choices.add_child(made)
 	_guide.visible = false
 	_papers.add_child(_choices)
@@ -748,6 +749,7 @@ func key_at(c: CanvasItem, name_: String, at: Vector2, on: bool = false) -> void
 
 ## 가운데를 at 에 맞춘 글 한 줄.
 func words_at(c: CanvasItem, words: String, at: Vector2, high: int = 26, color: Color = Ui.INK, kind: String = "bold", outline: Color = Ui.CLEAR, thick: int = 0) -> void:
+	Say.drawn(words)
 	var font := Ui.font(kind)
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
 	var base := at + Vector2(-wide * 0.5, (font.get_ascent(high) - font.get_descent(high)) * 0.5)

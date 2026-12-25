@@ -292,7 +292,7 @@ func _wrong() -> void:
 		_seen = []
 		for tone: String in _song():
 			_seen.append([tone, false])
-		_head.text = Say.t("답은 '%s'. 다음에 또 들려줄게요.") % _meaning(_ask) if _kind in ["mean", "line"] else Say.t("이렇게 불러요: %s") % " ".join(_song())
+		_head.text = Say.t("답은 '%s'. 다음에 또 들려줄게요.") % _meaning(_ask) if _kind in ["mean", "line"] else Say.t("이렇게 불러요: %s") % " ".join(_song().map(func(tone: String) -> String: return Say.t(tone)))
 	else:
 		pop(Say.t("다시 한번!"), board.position + Vector2(540, 300), Ui.PAPER, 44)
 
@@ -370,7 +370,7 @@ func _contour(c: Control, seen: Array) -> void:
 			c.draw_polyline(smooth, Color(color, 0.7), 5.0, true)
 		for slot: int in range(line.size()):
 			c.draw_circle(line[slot], 21.0, color, true, -1.0, true)
-			words_at(c, tones[slot][0], line[slot] + Vector2(0, -1), 22, Ui.INK)
+			words_at(c, Say.t(tones[slot][0]), line[slot] + Vector2(0, -1), 22, Ui.INK)
 
 
 func _song_size() -> int:

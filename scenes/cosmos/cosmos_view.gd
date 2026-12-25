@@ -320,7 +320,7 @@ func _show_system(root: String) -> void:
 		blink()
 	_is_deep = false
 	var count: int = system.bodies.size()
-	ruler.name_row(0, Say.t("%s 곁") % _short(body_pick()), "")
+	ruler.name_row(0, Say.t("%s 곁") % Say.named(_short(body_pick())), "")
 	ruler.name_row(1, _notes.family_name(root), _notes.family_size(root) if count > 1 else "")
 
 
@@ -402,7 +402,7 @@ func select(key: String, frame: bool = false) -> void:
 	if frame:
 		_frame_pick()
 	elif system != null and not _is_deep:
-		ruler.name_row(0, Say.t("%s 곁") % _short(body_pick()), "")
+		ruler.name_row(0, Say.t("%s 곁") % Say.named(_short(body_pick())), "")
 	_refresh_card()
 
 
@@ -823,7 +823,7 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		data["action"] = {"words": Say.t("편지 새총 쏘기") if wait == 0 else Say.t("편지를 싣는 중 (%d초)") % wait, "call": play_slingshot, "off": wait > 0}
 		data["second"] = {"words": Say.t("시간 우체통"), "call": open_capsule}
 	elif here and _session.catalog.get_body(pick)["landable"]:
-		data["action"] = {"words": Say.t("%s에 내리기") % _short(pick), "call": func() -> void: _session.dispatch({"type": "LAND", "body_id": pick})}
+		data["action"] = {"words": Say.t("%s에 내리기") % Say.named(_short(pick)), "call": func() -> void: _session.dispatch({"type": "LAND", "body_id": pick})}
 	elif not here:
 		var quote: Dictionary = _session.navigation.quote(state, pick)
 		var fare: int = int(quote["fuel"])

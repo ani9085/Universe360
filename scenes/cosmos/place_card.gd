@@ -75,13 +75,14 @@ func show_card(data: Dictionary) -> void:
 		column.add_child(Ui.para(data["words"], WIDE))
 	if not (data.get("rows", []) as Array).is_empty():
 		column.add_child(Ui.gap(14))
+		var broad := Ui.widest((data["rows"] as Array).map(func(entry: Array) -> String: return entry[0]), Ui.SMALL, 62.0)
 		for entry: Array in data["rows"]:
 			var line := Ui.row(14)
 			var name_ := Ui.text(entry[0], Ui.SMALL, Ui.INK_SOFT)
-			name_.custom_minimum_size.x = 62
+			name_.custom_minimum_size.x = broad
 			name_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			line.add_child(name_)
-			line.add_child(Ui.para(entry[1], WIDE - 76.0, Ui.SMALL, Ui.INK))
+			line.add_child(Ui.para(entry[1], WIDE - broad - 14.0, Ui.SMALL, Ui.INK))
 			column.add_child(line)
 			column.add_child(Ui.gap(6))
 	if not str(data.get("note", "")).is_empty():

@@ -157,7 +157,7 @@ func _show_reply(post: Dictionary) -> void:
 	if next.is_empty():
 		_extra.add_child(Ui.para(Say.t("맡은 편지를 모두 전했어요. 이제 가고 싶은 별로 마음껏 다녀요."), LEFT, Ui.BODY, Ui.INK))
 	else:
-		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [_main.session.catalog.short_name(next["to"]), next["to_name"], next["title"]], LEFT, Ui.BODY, Ui.INK))
+		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_main.session.catalog.short_name(next["to"])), next["to_name"], next["title"]], LEFT, Ui.BODY, Ui.INK))
 	Ui.clear(_acts)
 	var done := Ui.action(Say.t("다음 편지 받기") if not next.is_empty() else Say.t("가방 닫기"), func() -> void:
 		Ui.clear(_extra)

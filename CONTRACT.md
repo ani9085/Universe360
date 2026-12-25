@@ -1,4 +1,4 @@
-# 공통 기술 계약 v0.3
+# 공통 기술 계약 v0.4
 
 v0.1(`docs/spec/CONTRACT.md`)을 단일 개발 구조와 "우주 우체국" 방향에 맞게 고친 현재 계약입니다. 코드가 이 문서와 다르면 코드가 맞고, 문서를 고칩니다.
 
@@ -7,12 +7,12 @@ v0.1(`docs/spec/CONTRACT.md`)을 단일 개발 구조와 "우주 우체국" 방�
 ```
 project.godot, export_presets.cfg, run_game.bat
 src/contracts/      상태 스키마 v3 (schema.gd)
-src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미
+src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd)
 src/catalog/        천체 카탈로그, 궤도 모델, 은하 지도 자료
-src/navigation/     이동·연료·착륙
+src/navigation/     이동·연료·착륙, 연료가 떨어졌을 때(drift.gd)
 src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통
 src/letters/        우주 이론 편지
-src/content/        행성마다의 이야기와 주인공
+src/content/        행성마다의 이야기와 주인공, 외계행성의 마을(exo_worlds.gd), 별자리 길(star_trips.gd)
 src/colony/         지형 생성기, 기지 경제
 src/autonomy/       추천, 자율 건설, 할 일
 src/ui/             종이 화면 부품, 아이콘, 소리, 음악, 설정
@@ -20,7 +20,7 @@ src/dev/            자동 검사와 화면 찍기 (게임 규칙에는 쓰이�
 scenes/title, main  시작 화면, 화면 전환
 scenes/surface      걸어 다니는 꼬마 행성, 이웃, 기지
 scenes/characters   캐릭터 움직임
-scenes/games        놀이 15가지 (registry.gd 가 이름을 잇는다)
+scenes/games        놀이 28가지 (registry.gd 가 이름을 잇는다)
 scenes/cosmos       여덟 넓이 우주 지도, 비행
 scenes/space        천체·하늘 셰이더, 로켓
 scenes/common       점토 재질, 별 하늘, 화면 찍기
@@ -28,6 +28,7 @@ scenes/ui           종이 화면(이야기, 편지, 우표첩, 장소, 기지, 
 data/catalog        bodies.json (실제 수치 + 출처)
 data/cosmos         은하 지도 자료, 이름난 천체, 한 줄 설명
 data/worlds, post, letters, heroes.json   이야기와 글
+data/lang           옮긴 글. 우리말 → 다른 말 (tools/build_lang.py 가 빠진 것을 찾는다)
 data/balance        balance.json (규칙 수치, 모두 게임 설정)
 assets/models       점토 모형(.res),  tools/models 의 스크립트가 만든다
 assets/fonts        글꼴 세 가지와 OFL.txt
@@ -40,14 +41,17 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 
 모든 값은 Dictionary/Array/int/bool/String이며 `local_pose`만 float입니다. 검증은 `Schema.validate_state`, 옛 저장은 `Schema.migrate_v2`가 옮깁니다.
 
-- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, mail, capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
-- **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
+- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, trips{별자리: {best(1~3)}}, voyage, mail, capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
+- **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, drift_at, way, helper|null, slow|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
+  - `drift_at` 연료가 떨어져 배가 멈추는 때(0이면 멈추지 않음), `way` 고른 방법(`"" | swingby | sail | friend`), `helper` 도와준 이웃이 사는 곳, `slow {from, base, ticks}` 천천히 가는 구간
+- **voyage**: `{drifts, swingby, sail, friend, helpers[]}` — 연료가 떨어졌던 횟수와 고른 방법
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
 - **Log**: `{seq, tick, kind, text, body_id}` — 최근 40개
 - 재고 키: `ore, metal, ice, silicon, parts, fuel`(기지만). 없는 키는 0. 재고 합계 ≤ capacity.
+- **외계행성의 ID**는 `exo:<공식 이름>`이지만, 이미 카탈로그에 있는 행성은 카탈로그의 ID를 씁니다. 늘 `ExoCatalog.has(id)`로 가립니다. 그곳 이웃 모두와 인사하고 놀이에서 별을 하나라도 따면 우체통이 섭니다.
 - **Body**(카탈로그): `{id, parent_id|null, name, kind(star|planet|dwarf|moon|pulsar|blackhole|galaxy|imagined), radius_km|null, orbit_radius_km|null, distance_ly|null, landable, provenance{필드: 출처 키}}` + 궤도 요소·질량 등
 
 ## 계약 함수
@@ -57,11 +61,12 @@ Session.dispatch(command) -> Result            화면이 상태를 바꾸는 유
 Session.state() -> state                       읽기 전용으로 쓴다
 Session.jd_at(tick) -> float                   게임 시각의 율리우스일
 
-Navigation.quote(state, target_id) -> {ok, code, message, fuel, ticks, emergency}
-Navigation.apply(state, command) -> Result     TRAVEL, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
+Navigation.quote(state, target_id) -> {ok, code, message, fuel, ticks, emergency, short}     short: 모자란 채로 떠날 수 있다
+Navigation.apply(state, command) -> Result     TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
 Navigation.step(state) -> state
+Drift.is_adrift(state) -> bool                 가는 길에 연료가 떨어져 떠 있는지. 고를 때까지 남은 시간이 줄지 않는다
 
-Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DELIVER, SLINGSHOT, WRITE_CAPSULE, OPEN_CAPSULE
+Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DELIVER, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
 Bond.level(state, place_id) -> int             0 낯선 사이 … 4 식구
 Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
@@ -81,6 +86,9 @@ Advisor.recommend(state, colony_id) -> Array   우선순위 순 건설 추천
 Governor.step(state) -> state                  자율 운영 기지의 첫 추천을 실행
 Missions.current(state, track) / progress      track 은 post(편지) 또는 base(기지). 저장하지 않고 상태에서 계산
 
+Say.t(우리말) -> String                        지금 말로 옮긴 글. 없으면 우리말 그대로
+ExoCatalog.ids() / has(id) / traits(id)         외계행성의 실제 값과 거기서 가른 날씨
+
 Catalog.get_body(id) / list_bodies(parent_id) / provenance(id, field)
 Cosmos.hosts() / clusters() / galaxies() / landmarks(level)     은하 지도 자료
 ```
@@ -93,7 +101,8 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 
 ```
 {"type":"CHOOSE_HERO","hero_id":"kkomul"}
-{"type":"TRAVEL","body_id":"sol.earth.moon"}            연료는 떠날 때 한 번 줄어든다
+{"type":"TRAVEL","body_id":"sol.earth.moon"}            연료는 떠날 때 한 번 줄어든다. "short":true 면 모자란 채로 떠난다
+{"type":"CHOOSE_WAY","way":"swingby","stars":3}         연료가 떨어졌을 때 고르는 길: swingby(별 1~3) | sail | friend
 {"type":"LAND","body_id":"sol.earth.moon"}              기지를 지을 수 있는 곳이면 라우터가 기지를 만든다(있던 기지는 그대로)
 {"type":"TAKEOFF"}   {"type":"RESUPPLY"}                보급은 지구에서만
 {"type":"SET_TARGET","body_id":"sol.mars"|null}
@@ -106,6 +115,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}
 {"type":"GAZE","place_id":"sol.earth.moon"}             같이 별 보기. '아는 사이'부터, 친밀도는 곳마다 처음 한 번만
 {"type":"SLINGSHOT","place_id":"m87","stars":2}         중계소 놀이 결과
+{"type":"TRIP","trip_id":"orion","stars":3}             별자리 편지 길을 다녀온 결과. 날아가는 중만 아니면 된다
 {"type":"WRITE_CAPSULE","place_id":"m87","text":"…"}    {"type":"OPEN_CAPSULE"}
 {"type":"READ_LETTER","letter_id":"…","choice":1}       choice 를 빼면 읽기만
 
@@ -131,6 +141,13 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER와 BUILD·TRANSFER는 로켓이 그곳
 `Terrain`은 (천체 ID, 기지 seed, 생성기 버전)에서 512 m × 512 m 높이 격자(16 m 칸 32 × 32), 건설 가능 자리, 자원 더미, 이웃 자리를 만듭니다.
 정수 해시와 사칙연산·sqrt만 쓰고 높이를 cm 정수로 양자화해 다시 만들어도 같습니다. 기지 seed = `hash(world_seed, body_id)`.
 꼬마 행성 화면은 이 평면 격자를 반지름 160 m 구에 입혀 보여 줄 뿐입니다(`scenes/surface/planet_projection.gd`).
+
+## 다른 말
+
+- 화면에 나가는 글은 모두 `Say.t("우리말")`을 지납니다. 값을 끼울 때는 문장을 통째로 옮기고 자리표를 씁니다: `Say.t("%s까지 %d") % [곳, 연료]`. `data/`의 글은 읽는 쪽에서 `Say.t`나 `Say.over`로 옮깁니다.
+- 글을 더하거나 고치면 `python tools/build_lang.py en`이 빠진 글, 자리표가 다른 글, 안 쓰는 글을 알려 줍니다. `todo <폴더>`로 옮길 글을 꺼내고 `add <파일>`로 합칩니다.
+- 문장 속의 이름은 `Say.named(이름)`이나 `Korean.josa(…)`를 지나야 영어에서 "the Moon"이 됩니다.
+- 말은 켤 때 한 번 정하고(`Settings.tongue()`), 바꾸면 저장하고 다시 엽니다. 다른 말을 더하려면 `Say.TONGUES`와 `data/lang/<말>.json`이면 됩니다.
 
 ## 새 놀이·새 행성을 더할 때
 

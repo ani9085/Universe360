@@ -23,13 +23,15 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	line.add_child(left)
 	var beside_star := not _real_star(session, place).is_empty()
 	left.add_child(Ui.text(Say.t("정거장은 상상이지만 별은 진짜예요") if beside_star else (Say.t("이곳은 상상으로 지은 곳이에요") if session.catalog.is_imagined(place) else Say.t("진짜 숫자")), Ui.BODY, Ui.INK, true))
-	for fact: Array in facts(session, place):
+	var told := facts(session, place)
+	var names := Ui.widest(told.map(func(fact: Array) -> String: return fact[0]), Ui.BODY, 84.0)
+	for fact: Array in told:
 		var row_ := Ui.row(20)
 		var name_ := Ui.text(fact[0], Ui.BODY, Ui.INK_SOFT)
-		name_.custom_minimum_size.x = 84
+		name_.custom_minimum_size.x = names
 		name_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row_.add_child(name_)
-		row_.add_child(Ui.para(fact[1], 366))
+		row_.add_child(Ui.para(fact[1], 450.0 - names))
 		left.add_child(row_)
 
 	var right := Ui.column(12)
@@ -62,16 +64,16 @@ static func _real_star(session: RefCounted, place: String) -> Dictionary:
 
 
 ## 별을 태양과 견준 문장들
-static func star_facts(star: Dictionary, prefix: String = "") -> Array:
+static func star_facts(star: Dictionary, beside: bool = false) -> Array:
 	var out: Array = []
 	var wide := float(star["solar_radii"])
-	out.append([prefix + Say.t("크기"), Say.t("태양 지름의 %s배쯤이에요.") % _about(wide)])
+	out.append([Say.t("별 크기") if beside else Say.t("크기"), Say.t("태양 지름의 %s배쯤이에요.") % _about(wide)])
 	if star.get("solar_luminosities") != null:
 		var light := float(star["solar_luminosities"])
-		out.append([prefix + Say.t("밝기"), Say.t("태양보다 %s배쯤 밝아요.") % _about(light) if light >= 1.0 else Say.t("태양의 %d%%쯤 돼요.") % int(round(light * 100.0))])
+		out.append([Say.t("별 밝기") if beside else Say.t("밝기"), Say.t("태양보다 %s배쯤 밝아요.") % _about(light) if light >= 1.0 else Say.t("태양의 %d%%쯤 돼요.") % int(round(light * 100.0))])
 	if star.get("temperature_k") != null:
 		var kelvin := float(star["temperature_k"])
-		out.append([prefix + Say.t("온도"), Say.t("겉이 %s도쯤이에요. %s") % [Ui.thousands(snappedf(kelvin - 273.0, 100.0)),
+		out.append([Say.t("별 온도") if beside else Say.t("온도"), Say.t("겉이 %s도쯤이에요. %s") % [Ui.thousands(snappedf(kelvin - 273.0, 100.0)),
 				Say.t("태양과 비슷해요.") if absf(kelvin - 5772.0) < 300.0 else (Say.t("태양보다 뜨거워요.") if kelvin > 5772.0 else Say.t("태양보다 차가워요."))]])
 	return out
 
@@ -91,7 +93,7 @@ static func facts(session: RefCounted, place: String) -> Array:
 	var gravity: Variant = body_.get("surface_gravity_ms2")
 	var star := _real_star(session, place)
 	if not star.is_empty():
-		out.append_array(star_facts(star, Say.t("별 ")))
+		out.append_array(star_facts(star, true))
 	elif not session.worlds.afloat(place).is_empty():
 		out.append([Say.t("몸무게"), session.worlds.afloat(place)])
 	elif gravity != null and place != Schema.EARTH:

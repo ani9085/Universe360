@@ -157,7 +157,7 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 			var around: int = catalog.system_bodies(id).filter(func(other: String) -> bool: return catalog.get_body(other)["kind"] == "planet").size()
 			data["words"] = Say.t("행성 %d개가 이 별을 돌아요. 저마다 해가 뜨고 지는 곳이에요.") % around if around > 1 else Say.t("행성 하나가 이 별을 돌아요.")
 		elif str(data["words"]).is_empty():
-			data["words"] = Say.t("%s 안쪽에서 %s 행성이에요.") % [catalog.short_name(str(body["parent_id"])), _ordinal(id)]
+			data["words"] = Say.t("%s 안쪽에서 %s 행성이에요.") % [Say.named(catalog.short_name(str(body["parent_id"]))), _ordinal(id)]
 		data["subtitle"] = _kind_name(body)
 		for fact: Array in PlaceSheet.facts(_session, id):
 			if fact[0] != Say.t("거리"):

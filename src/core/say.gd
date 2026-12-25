@@ -7,6 +7,8 @@ extends RefCounted
 const FOLDER := "res://data/lang/"
 const TONGUES := {"ko": "한국어", "en": "English"}       ## 저마다 제 말로 적는다
 
+const NAMED := {"en": {"Moon": "the Moon", "Sun": "the Sun"}}
+
 static var tongue := "ko"
 static var missed: Dictionary = {}        ## 옮긴 글이 없어 우리말 그대로 나간 것(검사할 때 본다)
 static var _book: Dictionary = {}
@@ -37,6 +39,13 @@ static func t(words: String) -> String:
 	return _book[words]
 
 
+## 문장 속에 넣을 이름. 영어로는 달과 해 앞에 the 를 붙이고(Fly to the Moon), 이름 앞의 The 는 작게 쓴다
+static func named(name: String) -> String:
+	if tongue == "en" and name.begins_with("The "):
+		return "the " + name.substr(4)
+	return NAMED.get(tongue, {}).get(name, name)
+
+
 ## 표나 자료에 든 글을 모두 바꾼 사본. 우리말이면 그대로 돌려준다.
 static func over(value: Variant) -> Variant:
 	if tongue == "ko":
@@ -53,6 +62,17 @@ static func over(value: Variant) -> Variant:
 	return value
 
 
+## 종이에 바로 그리는 글도 옮긴 것인지 본다(개발판에서만). 남은 우리말은 missed 에 적힌다.
+static func drawn(words: String) -> void:
+	if tongue == "ko" or not OS.is_debug_build():
+		return
+	for index: int in range(words.length()):
+		var code := words.unicode_at(index)
+		if code >= 0xAC00 and code < 0xD7A4:
+			missed[words] = true
+			return
+
+
 ## 지어낸 별나라 말의 소리. 다른 말로 볼 때는 로마자로 적는다: "타닥타닥" → "tadaktadak"
 static func sound(words: String) -> String:
 	if tongue == "ko":
@@ -67,7 +87,7 @@ static func sound(words: String) -> String:
 			out += words[index]
 		else:
 			out += FIRST[code / 588] + MIDDLE[(code % 588) / 28] + LAST[code % 28]
-	return out
+	return out.left(1).to_upper() + out.substr(1)
 
 
 ## 큰 수를 짧게. 1.23e8 → "123 million"

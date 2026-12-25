@@ -147,6 +147,7 @@ func _build_tools() -> void:
 	_tools.offset_right = -36
 	_tools.offset_bottom = -36
 	add_child(_tools)
+	_tools.minimum_size_changed.connect(_make_room)
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
 	_planets_tool = _tool("planet", Say.t("행성 도감"), "P", func() -> void: _main.open_planets())
@@ -260,7 +261,7 @@ func _refresh_fuel(state: Dictionary) -> void:
 	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT:
 		var route: Dictionary = _session.balance.route(state["ship"]["body_id"], post["to"], str(state["hero"]))
 		need = int(route.get("fuel", 0))
-	_fuel_need.text = "" if need <= 0 else Say.t("%s까지 %d") % [_session.catalog.short_name(post["to"]), need]
+	_fuel_need.text = "" if need <= 0 else Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need]
 	_fuel_gauge.show_value(float(fuel) / maxf(capacity, 1.0), clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0)
 
 
@@ -315,6 +316,14 @@ func _centre(tag: Control, lift: float = 44.0) -> void:
 	tag.offset_right = aside
 	tag.offset_top = -lift
 	tag.offset_bottom = -lift
+
+
+## 아래 단추 줄의 폭이 바뀌면(땅 ↔ 지도) 가운데 이름표의 자리를 다시 잡는다
+func _make_room() -> void:
+	if _help != null and _help.visible:
+		_centre(_help)
+	if _prompt != null and _prompt.visible:
+		_centre(_prompt, -_prompt.offset_bottom)
 
 
 func help_shown() -> bool:

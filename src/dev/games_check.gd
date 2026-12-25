@@ -9,6 +9,8 @@ const Exo := preload("res://src/catalog/exo_catalog.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const RELAYS := ["gaiabh1", "cygx1", "sgra"]
+const Leftovers := preload("res://src/dev/leftovers.gd")
+const Say := preload("res://src/core/say.gd")
 const LUCK := ["yut", "balloon"]
 const LIMIT := 260.0            ## 놀이 속 시간으로 이만큼 지나도 안 끝나면 실패
 
@@ -17,6 +19,7 @@ var _only: PackedStringArray = []
 var _failed := 0
 var _passed := 0
 var _lost := 0
+var _wrong := {}                ## 다른 말로 볼 때 남은 우리말과 잘린 글
 
 
 func setup(main: Node, argument: String) -> void:
@@ -159,10 +162,27 @@ static func _key(code: Key, down: bool) -> void:
 
 func _until_result(game: Control) -> float:
 	var seconds := 0.0
+	var frame := 0
 	while game.phase != "result" and seconds < LIMIT:
 		await get_tree().process_frame
 		seconds += get_process_delta_time()
+		frame += 1
+		if frame % 20 == 0:
+			_read_screen(game)
+	await _frames(30)
+	_read_screen(game)
 	return seconds
+
+
+## 우리말이 아닌 말로 돌릴 때: 화면에 남은 우리말과 잘린 글을 놀이마다 한 번씩 적는다.
+func _read_screen(game: Control) -> void:
+	if Say.tongue == "ko":
+		return
+	for words: String in Leftovers.find(_main) + Leftovers.spilled(game):
+		if not _wrong.has(words):
+			_wrong[words] = true
+			_failed += 1
+			print("실패  글: %s" % words)
 
 
 func _frames(count: int) -> void:

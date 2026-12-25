@@ -25,7 +25,7 @@ func _init() -> void:
 	for id: String in game.worlds.world_ids():
 		var world: Dictionary = game.worlds.world(id)
 		_clean(world.get("title", ""), id + " 이름")
-		for key: String in ["arrive", "species", "found", "wish"]:
+		for key: String in ["concept", "arrive", "species", "found", "wish"]:
 			_clean(world.get(key, ""), "%s %s" % [id, key])
 		for one: Dictionary in game.worlds.neighbours(id, "haru"):
 			for key: String in ["name", "word", "meaning", "hello", "talk"]:
@@ -86,7 +86,7 @@ func _all(value: Variant) -> Array:
 			out.append_array(_all(item))
 	elif value is Dictionary:
 		for key: Variant in value:
-			if str(key) not in ["song", "note", "notes", "sources"]:
+			if str(key) not in ["song", "notes", "sources"]:
 				out.append_array(_all(value[key]))
 	return out
 

@@ -37,7 +37,7 @@ func setup_sky(main: Node, place: String, person: Dictionary, stage: Node3D, sha
 	var worlds: RefCounted = main.session.worlds
 	var sky: Dictionary = worlds.sky(place)
 	_veil = str(sky.get("veil", ""))
-	pages = [{"title": Say.t("%s의 밤하늘") % main.session.catalog.short_name(place), "sub": Say.t("%s 함께 보는 별") % Korean.josa(person["name"], "과"),
+	pages = [{"title": Say.t("%s의 밤하늘") % Say.named(main.session.catalog.short_name(place)), "sub": Say.t("%s 함께 보는 별") % Korean.josa(person["name"], "과"),
 			"words": sky["open"], "shape": {}, "sketch": false,
 			"note": Say.t("지구에서도 맨눈으로 보이는 별만 그렸어요.") if distance > FAR and shapes.size() > 0 else ""}]
 	for shape: Dictionary in shapes:

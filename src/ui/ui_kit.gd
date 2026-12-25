@@ -55,6 +55,8 @@ static func font(kind: String = "text") -> Font:
 			var server := TextServerManager.get_primary_interface()
 			variation.variation_opentype = {server.name_to_tag("wght"): 700 if kind == "bold" else 480}
 			made = variation
+	if made is FontFile:
+		made.fallbacks = [font()]        # é, ö 처럼 이 글꼴에 없는 글자는 화면 글꼴로
 	_fonts[kind] = made
 	return made
 
@@ -185,6 +187,14 @@ static func letter(words: String, width: float, size: int = 30, color: Color = I
 	label.add_theme_font_override("font", font("letter"))
 	label.add_theme_constant_override("line_spacing", int(size * 0.42))
 	return label
+
+
+## 나란히 세울 이름표들의 폭: 가장 긴 이름에 맞추되 least 보다 좁지 않게
+static func widest(names: Array, size: int, least: float) -> float:
+	var out := least
+	for name_: String in names:
+		out = maxf(out, ceilf(font().get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x))
+	return out
 
 
 ## 하늘 위에 붙인 스티커 같은 글씨. 어떤 하늘에서도 읽히게 짙은 테두리를 두른다.

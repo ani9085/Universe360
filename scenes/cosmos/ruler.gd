@@ -7,7 +7,7 @@ signal chosen(stop: int)
 const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const ROW := 42.0
-const WIDE := 320.0
+const WIDE := 320.0               ## 이름과 거리가 겹칠 만큼 길면 더 넓어진다(_widen)
 const LINE_AT := 20.0
 
 var _lane: Control
@@ -72,8 +72,20 @@ func setup(count: int) -> Control:
 func name_row(stop: int, words: String, far: String) -> void:
 	if _rows[stop].text != words:
 		_rows[stop].text = words
+		_widen(stop, words, far)
 	if _sizes[stop].text != far:
 		_sizes[stop].text = far
+
+
+func _widen(stop: int, words: String, far: String) -> void:
+	var need: float = LINE_AT + 14.0 + 8.0 + Ui.font("bold").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x \
+			+ (18.0 + Ui.font().get_string_size(far, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 8.0 if not far.is_empty() else 8.0)
+	if need <= _lane.custom_minimum_size.x:
+		return
+	_lane.custom_minimum_size.x = need
+	_about.custom_minimum_size.x = need
+	for row: Button in _rows:
+		row.size.x = need - LINE_AT - 14.0
 
 
 ## level: 자 위의 자리(0 맨 아래). stop: 굵게 쓸 줄. about: 그 넓이에서 보이는 것.

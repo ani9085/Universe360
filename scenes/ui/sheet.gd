@@ -100,6 +100,7 @@ func _ready() -> void:
 
 ## 제목 줄 오른쪽에 붙이는 것(닫기 단추 앞).
 func add_to_head(node: Control) -> void:
+	node.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_head.add_child(node)
 	if closable:
 		_head.move_child(node, _head.get_child_count() - 2)
