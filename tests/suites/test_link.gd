@@ -18,6 +18,7 @@ static func run(t: RefCounted) -> void:
 	_rooms(t)
 	_together(t)
 	_denied(t)
+	_apart(t)
 	_lost(t)
 	_captain(t)
 	_steam(t)
@@ -320,6 +321,24 @@ static func _denied(t: RefCounted) -> void:
 	t.eq(told.size(), 1, "늦은 사람에게 까닭을 알린다")
 	t.eq(Wire.digest(post.sessions[2].state()), Wire.digest(post.sessions[0].state()), "되돌린 다음에는 같은 여행이다")
 	t.eq(Schema.bond_of(post.sessions[2].state(), "sol.mars")["found"], [1], "하나만 주웠다")
+	post.close()
+
+
+## 같은 별에서 저마다 따로 놀았다: 늦게 끝낸 친구도 연료를 받는다.
+static func _apart(t: RefCounted) -> void:
+	var post := Post.new(t, 2, 11, "sol.mars")
+	post.sessions[0].dispatch({"type": "GREET", "place_id": "sol.mars", "neighbour_id": 0})
+	post.settle()
+	var began := int(post.sessions[1].state()["tick"])
+	for who: int in [1, 2]:
+		for _second: int in range(6):
+			post.sessions[0].advance(1.0)
+			post.settle()
+		t.ok(post.sessions[who].dispatch({"type": "PLAY", "place_id": "sol.mars", "stars": 2, "began": began})["ok"], "손님 %d 이 놀이를 마쳤다" % who)
+		post.settle()
+	t.eq(post.denied, 0, "늦게 끝낸 친구의 놀이도 받아들여진다")
+	t.eq(Schema.bond_of(post.sessions[0].state(), "sol.mars")["plays"], 2, "두 판 모두 적힌다")
+	t.eq(Wire.digest(post.sessions[2].state()), Wire.digest(post.sessions[0].state()), "따로 놀고 나서도 같은 여행이다")
 	post.close()
 
 

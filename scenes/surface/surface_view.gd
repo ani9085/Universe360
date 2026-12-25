@@ -82,6 +82,7 @@ var _wheel: Node3D            ## 착륙장 모서리의 행성 돌림판
 var _wheel_flat := Vector2.INF
 var _road_door: Node3D        ## 별길 달리기를 하는 문
 var _use: Dictionary = {}     ## 지금 할 수 있는 일 {kind, words, index}
+var _began := 0                    ## 지금 놀이를 시작한 시각(tick)
 var _talking := -1
 var _asked := -1              ## 이웃이 알려 준 숨은 물건
 var _press := Vector2.INF
@@ -897,6 +898,7 @@ func play_game(index: int, forced_tier: int = -1, other: String = "") -> void:
 	var person: Dictionary = _session.worlds.neighbour(_place, index, _session.captain_id())
 	var level: int = _session.balance.bond_level(int(Schema.bond_of(state, _place)["points"]))
 	_enter_stage(index, person)
+	_began = int(state["tick"])
 	var game := Games.create(id)
 	game.setup_game(_main, {"place": _place, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": forced_tier if forced_tier >= 0 else clampi(int(level * 0.75), 0, 2)})
 	game.finished.connect(func(stars: int) -> void: _finish_game(stars, index))
@@ -1003,7 +1005,7 @@ func _finish_game(stars: int, index: int) -> void:
 	_main.close_sheet()
 	if stars < 0:
 		return
-	_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars})
+	_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
 	if stars > 0:
 		folk.people[index]["node"].cheer(1.8)
 		walker.hero.cheer(1.4)

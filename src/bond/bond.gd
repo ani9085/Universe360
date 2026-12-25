@@ -192,7 +192,10 @@ func _play(state: Dictionary, command: Dictionary) -> Dictionary:
 	if Schema.bond_of(state, place_id)["greeted"].is_empty():
 		return _error(state, "LOCKED", Say.t("먼저 이웃과 인사해요. 그러면 함께 놀 수 있어요."))
 	var wait := game_wait(state, place_id)
-	if wait > 0:
+	# 함께 여행하는 친구가 먼저 끝냈어도, 이웃이 쉬기 전에 시작한 판(began)은 받아 준다.
+	var began: Variant = command.get("began")
+	var in_time: bool = typeof(began) == TYPE_INT and began >= 0 and began <= int(Schema.bond_of(state, place_id)["last_game"])
+	if wait > 0 and not in_time:
 		return _error(state, "LOCKED", Say.t("이웃이 쉬고 있어요. %d초 뒤에 다시 놀 수 있어요.") % wait)
 	var next := state.duplicate(true)
 	var bond := _open(next, place_id)

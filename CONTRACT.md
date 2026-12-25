@@ -113,7 +113,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 
 {"type":"GREET","place_id":"sol.earth.moon","neighbour_id":0}
 {"type":"DELIVER","place_id":"sol.earth.moon"}          지금 편지의 받는 곳에서만
-{"type":"PLAY","place_id":"sol.earth.moon","stars":3}   놀이 결과(별 0~3)
+{"type":"PLAY","place_id":"sol.earth.moon","stars":3,"began":120}   놀이 결과(별 0~3). began(생략 가능)은 놀이를 시작한 시각. 이웃이 쉬기 전에 시작한 판은 늦게 끝나도 받아 준다
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}
 {"type":"GAZE","place_id":"sol.earth.moon"}             같이 별 보기. '아는 사이'부터, 친밀도는 곳마다 처음 한 번만

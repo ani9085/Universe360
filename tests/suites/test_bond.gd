@@ -3,6 +3,7 @@ extends RefCounted
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Talk := preload("res://scenes/ui/talk_sheet.gd")
 
 const EARTH := "sol.earth"
 const MOON := "sol.earth.moon"
@@ -12,6 +13,7 @@ const MARS := "sol.mars"
 static func run(t: RefCounted) -> void:
 	_greet_and_levels(t)
 	_play(t)
+	_rest(t)
 	_gaze(t)
 	_gift(t)
 	_collect(t)
@@ -98,6 +100,46 @@ static func _play(t: RefCounted) -> void:
 		t.code(game.dispatch({"type": "PLAY", "place_id": MOON, "stars": wrong}), "INVALID_TARGET", "잘못된 별 %s" % str(wrong))
 	game.dispatch({"type": "TAKEOFF"})
 	t.code(game.dispatch(play), "INVALID_MODE", "궤도에서는 놀 수 없다")
+
+
+## 이웃이 쉬기 전에 시작한 판은 늦게 끝나도 받아 준다. 쉬는 시간이 끝나도 이야기 종이의 단추는 그 자리에 그대로 있다.
+static func _rest(t: RefCounted) -> void:
+	t.suite("bond — 이웃이 쉬는 동안")
+	var game: RefCounted = t.session(360, false)
+	t.teleport(game, MOON)
+	game.router.step_ticks(5)
+	game.dispatch({"type": "GREET", "place_id": MOON, "neighbour_id": 0})
+	var began := int(game.state()["tick"])
+	game.router.step_ticks(20)
+	t.ok(game.dispatch({"type": "PLAY", "place_id": MOON, "stars": 2, "began": began})["ok"], "친구가 먼저 끝냈다")
+	game.router.step_ticks(4)
+	for wrong: Variant in [began + 21, -1, "처음", null]:
+		t.code(game.dispatch({"type": "PLAY", "place_id": MOON, "stars": 3, "began": wrong}), "LOCKED", "쉬는 동안 시작한 판은 안 된다(%s)" % str(wrong))
+	var points: int = Schema.bond_of(game.state(), MOON)["points"]
+	t.ok(game.dispatch({"type": "PLAY", "place_id": MOON, "stars": 3, "began": began})["ok"], "쉬기 전에 시작한 판은 받아 준다")
+	t.eq(Schema.bond_of(game.state(), MOON)["points"], points + 18, "늦게 끝내도 친밀도와 연료를 받는다")
+	# 이야기 종이
+	var stub := Stub.new()
+	stub.session = game
+	var talk: Control = Talk.new()
+	talk.setup_talk(stub, MOON, 0)
+	var before: Array = talk._acts.get_children()
+	var play: Button = before.filter(func(one: Node) -> bool: return one.has_meta("wait"))[0]
+	t.ok(play.disabled, "쉬는 동안에는 놀이 단추가 꺼져 있다")
+	var resting := play.text
+	game.router.step_ticks(1)
+	talk.on_state(game.state())
+	t.ok(play.disabled and play.text != resting, "남은 시간이 줄어든다")
+	game.router.step_ticks(30)
+	talk.on_state(game.state())
+	t.ok(not play.disabled and "쉬는" not in play.text, "다 쉬면 놀이 단추가 켜진다(%s)" % play.text)
+	t.eq(talk._acts.get_children(), before, "단추는 하나도 새로 만들지 않는다")
+	talk.free()
+	stub.free()
+
+
+class Stub extends Node:
+	var session: RefCounted
 
 
 static func _gaze(t: RefCounted) -> void:

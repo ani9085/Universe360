@@ -356,14 +356,15 @@ func tell_hint(words: String) -> void:
 	_say(words)
 
 
-## 쉬는 시간이 끝나면 놀이 단추를 다시 켠다.
+## 쉬는 시간이 끝나면 놀이 단추를 다시 켠다. 단추를 새로 만들면 그때 누르던 것이 헛눌리고 고르던 자리도 튀므로 제자리에서 고친다.
 func on_state(_state: Dictionary) -> void:
 	if _page != "talk":
 		return
 	for child: Node in _acts.get_children():
-		if child is Button and child.has_meta("wait") and int(child.get_meta("wait")) > 0:
+		if child is Button and child.has_meta("wait"):
 			var wait: int = _main.session.bond.game_wait(_main.session.state(), _where)
-			if wait <= 0:
-				_show_choices()
+			if wait == int(child.get_meta("wait")):
 				return
-			(child as Button).text = Say.t("쉬는 중이에요 (%d초 뒤)") % wait
+			child.set_meta("wait", wait)
+			(child as Button).disabled = wait > 0
+			(child as Button).text = Say.tight(Games.verb(_main.session.worlds.game(_where), _main.session.worlds.is_exo(_where)) if wait <= 0 else Say.t("쉬는 중이에요 (%d초 뒤)") % wait)
