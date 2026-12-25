@@ -264,6 +264,10 @@ func _run_smoke() -> void:
 	_main.show_title()
 	await _wait(1.6)
 	await _shot("title")
+	# 말을 바꾸면 게임이 꺼졌다 다시 켜져서 이 검사도 끝난다. 그래서 따로 시킬 때만 한다: --only=tongue
+	if "--only=tongue" in OS.get_cmdline_user_args():
+		await _press("English")
+		return
 	await _begin()
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "treasure": _treasure, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "tour": _tour}

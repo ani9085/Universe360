@@ -19,6 +19,7 @@ const SUITES := {
 	"integration": preload("res://tests/suites/test_integration.gd"),
 	"playthrough": preload("res://tests/suites/test_playthrough.gd"),
 	"tongue": preload("res://tests/suites/test_tongue.gd"),
+	"sound": preload("res://tests/suites/test_sound.gd"),
 }
 
 

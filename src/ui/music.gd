@@ -135,6 +135,10 @@ func _sound(voice: String, note: int, loud: float) -> void:
 # ───────────────────────── 악기 소리 ─────────────────────────
 
 func _render_voice(voice: String) -> void:
+	_keep_voice.call_deferred(voice, voice_bytes(voice))
+
+
+static func voice_bytes(voice: String) -> PackedByteArray:
 	var seconds := {"bass": 1.6, "glass": 2.6, "flute": 1.3, "bubble": 0.5, "anvil": 1.4}.get(voice, 1.9) as float
 	var count := int(seconds * RATE)
 	var tone := 440.0 * pow(2.0, (BASE_NOTE - 69) / 12.0)
@@ -193,7 +197,7 @@ func _render_voice(voice: String) -> void:
 	for index: int in range(count):
 		var tail := minf(float(count - index) / (0.05 * RATE), 1.0)
 		bytes.encode_s16(index * 2, int(clampf(wave[index] * 0.55 * tail, -1.0, 1.0) * 32000.0))
-	_keep_voice.call_deferred(voice, bytes)
+	return bytes
 
 
 func _keep_voice(voice: String, bytes: PackedByteArray) -> void:

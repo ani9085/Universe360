@@ -154,16 +154,20 @@ func hush(on: bool) -> void:
 	_hushed = on
 
 
-func _prepare(place: String) -> void:
-	var plan: Array = of(place)
+static func bed_layers(name: String) -> Array:
 	var layers: Array = []
-	for layer: Dictionary in BEDS[plan[0]]:
+	for layer: Dictionary in BEDS[name]:
 		var long := layer.duplicate()
 		long["long"] = BED_LONG + BED_BLEND
 		long["fade"] = 0.0
 		long["attack"] = 0.001
 		layers.append(long)
-	var bed := Sfx.stream_of("bed|%s" % plan[0], layers, BED_LONG, BED_BLEND)
+	return layers
+
+
+func _prepare(place: String) -> void:
+	var plan: Array = of(place)
+	var bed := Sfx.stream_of("bed|%s" % plan[0], bed_layers(plan[0]), BED_LONG, BED_BLEND)
 	for call_: Array in plan[2]:
 		Sfx.stream_of("call|%s" % call_[0], CALLS[call_[0]])
 	_start.call_deferred(place, bed)
