@@ -157,6 +157,12 @@
     "fuel": 370,
     "ticks": 45
    }
+  },
+  "exo": {
+   "fuel": 120,
+   "fuel_per_ten": 32,
+   "ticks": 32,
+   "ticks_per_ten": 3
   }
  },
  "emergency_return": {
@@ -719,6 +725,26 @@
   "new_star": 8,
   "star_again": 2
  },
+ "drift": {
+  "note": "연료가 모자란 채로 떠나면 길에서 떨어진다. 우표값의 least_percent 이상 있어야 떠날 수 있다. 남은 길을 태양 돛은 sail_percent, 스윙바이는 별 1·2·3개마다 swingby_percent 의 시간에 간다. 다른 별로 갈 때는 둥근 문까지 gate_* 틱이 걸린다. 구하러 온 이웃은 처음에 gift_first, 다음부터 gift_again 만큼 연료를 나눠 준다.",
+  "least_percent": 50,
+  "sail_percent": 300,
+  "swingby_percent": [
+   200,
+   150,
+   100
+  ],
+  "gate_sail": 30,
+  "gate_swingby": [
+   12,
+   9,
+   6
+  ],
+  "home_ticks": 14,
+  "friend_level": 2,
+  "gift_first": 60,
+  "gift_again": 20
+ },
  "relay": {
   "note": "블랙홀 중계소의 편지 새총. 새 기록이면 별마다 new_star, 다시 하면 별마다 star_again 만큼 연료를 받는다.",
   "new_star": 20,
@@ -749,5 +775,11 @@
  },
  "found": {
   "count": 5
+ },
+ "exo": {
+  "neighbours": 3,
+  "found": 3,
+  "boxes_per_level": 3,
+  "box_fuel": 12
  }
 }

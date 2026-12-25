@@ -220,8 +220,9 @@ func _move(place: String, on_ground: bool, change: Callable = Callable()) -> voi
 	state["ship"]["mode"] = Schema.ORBIT
 	for key: String in ["destination_id", "origin_id"]:
 		state["ship"][key] = null
-	for key: String in ["travel_ticks_remaining", "travel_ticks_total"]:
+	for key: String in ["travel_ticks_remaining", "travel_ticks_total", "drift_at"]:
 		state["ship"][key] = 0
+	state["ship"].merge({"way": "", "helper": null, "slow": null}, true)
 	if place not in state["discovered"]:
 		state["discovered"].append(place)
 	if change.is_valid():
@@ -251,7 +252,7 @@ func _run_smoke() -> void:
 	await _shot("title")
 	await _begin()
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "treasure": _treasure, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "trip": _trip, "relay": _relay, "far": _far, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--only="):
@@ -695,6 +696,140 @@ func _halfway() -> void:
 	await _wait(0.6)
 	# 가만히 두어도 배는 1초에 0.1씩 천천히 돈다
 	_check(absf(angle_difference(lon, _main.view._lon)) < 0.4, "배가 떠 있던 자리가 그대로이다(%.2f → %.2f)" % [lon, _main.view._lon])
+
+
+## 모자란 연료로 떠나 길에서 멈춘 다음, 돛과 이웃의 구조와 스윙바이로 저마다 끝까지 간다.
+func _drift() -> void:
+	_note("■ 가는 길에 연료가 떨어지면 (옮김)")
+	await _run_dry(false)
+	await _press("도움 부르기")
+	await _wait(0.6)
+	_check(_state()["ship"]["way"] == "friend" and _state()["ship"]["destination_id"] == Schema.EARTH, "국장님이 지구로 데려간다")
+	await _wait(1.8)
+	await _shot("drift_friend")
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 20.0) and int(_state()["ship"]["fuel"]) > 20, "지구에 닿고 연료를 나눠 받는다(%d)" % int(_state()["ship"]["fuel"]))
+	await _wait(0.8)
+	await _run_dry(true)
+	await _press("돛 펴기")
+	await _wait(2.6)
+	_check(_main.view.flight._sail != null and _state()["ship"]["way"] == "sail", "돛을 편다")
+	await _shot("drift_sail")
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == "sol.mercury", 20.0), "돛으로 수성에 닿는다")
+	await _wait(0.8)
+	await _run_dry(false)
+	await _press("행성 스쳐 가기")
+	await _wait(1.0)
+	var game: Control = _main.sheet()
+	if not _check(game != null and game.has_method("start_play"), "스윙바이 놀이가 열린다"):
+		return
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and not _find("갈 방법 고르기").disabled, "그만두면 배는 그대로 떠 있다")
+	await _key(KEY_F)
+	await _wait(0.6)
+	await _press("행성 스쳐 가기")
+	await _wait(1.0)
+	game = _main.sheet()
+	await _press("시작하기")
+	await _until(func() -> bool: return game.phase == "play", 4.0)
+	game.auto = true
+	Engine.time_scale = 3.0
+	await _wait(2.4)
+	await _shot("drift_swingby")
+	_check(await _until(func() -> bool: return game.phase == "result", 90.0), "스윙바이가 끝난다(별 %d)" % game._earned)
+	Engine.time_scale = 1.0
+	await _wait(1.0)
+	await _press(game._home_words())
+	await _wait(0.8)
+	_check(_state()["ship"]["way"] == "swingby", "얻은 빠르기로 다시 간다")
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == "sol.mercury", 20.0), "수성에 닿는다")
+
+
+## 지구에서 연료 20 으로 수성에 떠나, 불꽃이 꺼지고 방법을 고르는 종이가 펴질 때까지.
+func _run_dry(reload: bool) -> void:
+	_move(Schema.EARTH, false, func(state: Dictionary) -> void: state["ship"]["fuel"] = 20)
+	await _wait(1.2)
+	_main.view.select("sol.mercury", true)
+	await _wait(0.8)
+	_check(_find("수성으로 떠나기").disabled, "모자라면 그냥은 못 떠난다")
+	await _press("그래도 떠나기")
+	_check(await _until(func() -> bool: return _main.view.get("flight") != null, 5.0), "모자란 채로 떠난다")
+	await _wait(1.0)
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _main.view.flight != null and _main.view.flight._adrift, 20.0), "길에서 연료가 떨어진다")
+	if reload:
+		await _wait(0.4)
+		await _key(KEY_ESCAPE)
+		await _wait(0.5)
+		await _press("처음 화면으로 가기")
+		await _wait(1.6)
+		await _press("이어서 배달하기")
+		_check(await _until(func() -> bool: return _main._in_game and _main.view.get("flight") != null and _main.view.flight._adrift, 6.0), "이어서 하면 멈춘 배로 돌아온다")
+	_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().has_method("setup_drift"), 6.0), "방법을 고르는 종이가 펴진다")
+	await _wait(0.6)
+	await _shot("drift_choose")
+
+
+## 행성 도감에서 진짜 외계행성을 골라 날아가 내리고, 이웃과 놀아 우체통을 세운다.
+func _exo() -> void:
+	_note("■ 진짜 외계행성 (옮김)")
+	const EXO := "exo:Kepler-186 f"
+	_move("trappist1.e", false, func(state: Dictionary) -> void:
+		for id: String in _session().worlds.world_ids():
+			if not state["bonds"].has(id):
+				state["bonds"][id] = Schema.new_bond()
+			state["bonds"][id]["points"] = 140
+		state["ship"]["fuel"] = _session().balance.fuel_capacity_for(state)
+	)
+	await _wait(1.2)
+	await _key(KEY_P)
+	await _wait(0.8)
+	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_planets"), "P 로 행성 도감을 편다"):
+		return
+	_main.sheet()._search.grab_focus()
+	await _type("케플러 186")
+	await _wait(0.8)
+	await _press("케플러-186 f")
+	await _wait(0.4)
+	await _shot("exo_book")
+	await _press("지도에서 보기")
+	await _wait(2.0)
+	_check(_main.sheet() == null and _main.view.body_pick() == EXO, "지도에서 그 행성을 고른다(%s)" % _main.view.body_pick())
+	await _shot("exo_map")
+	await _press("떠나기")
+	_check(await _until(func() -> bool: return _main.view.get("flight") != null, 5.0), "외계행성으로 떠난다")
+	await _wait(1.0)
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == EXO, 24.0), "외계행성에 닿는다")
+	await _wait(1.6)
+	await _shot("exo_arrive")
+	await _press("내리기")
+	_check(await _until(func() -> bool: return _main._view_kind == "surface:" + EXO, 5.0), "외계행성에 내린다")
+	var view: Node = _main.view
+	await _until(func() -> bool: return not view._landing, 8.0)
+	await _wait(1.0)
+	await _shot("exo_ground")
+	var fuel := int(_state()["ship"]["fuel"])
+	var tank: int = _session().balance.fuel_capacity_for(_state())
+	for index: int in range(view.folk.people.size()):
+		_check(await _walk_to(view.folk.way_of(index), 11.0, 30.0), "%d번째 이웃 앞까지 간다" % (index + 1))
+		await _wait(0.3)
+		await _key(KEY_F)
+		await _wait(1.2)
+		if index + 1 < view.folk.people.size():
+			_check(_main.sheet() != null, "이야기를 나눈다")
+			_main.close_sheet()
+			await _wait(0.5)
+	await _play_here("exo_game")
+	await _wait(1.0)
+	await _shot("exo_after")
+	var bond: Dictionary = Schema.bond_of(_state(), EXO)
+	_check(bond["greeted"].size() == view.folk.people.size() and int(bond["plays"]) == 1, "모두와 인사하고 놀았다")
+	_check(int(_state()["ship"]["fuel"]) > fuel or fuel == tank, "연료를 받는다(%d → %d)" % [fuel, int(_state()["ship"]["fuel"])])
+	_check(_session().balance.has_box(EXO, bond) == view._boxed, "우체통이 선 모습과 기록이 같다(%s, 친밀도 %d)" % [view._boxed, int(bond["points"])])
 
 
 ## 별자리 책을 펴고, 별자리 하나를 끝까지 날아 편지를 부친 다음 있던 곳으로 돌아온다.

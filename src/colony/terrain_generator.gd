@@ -121,6 +121,14 @@ const EXTRA_PROFILES := {
 		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
 	},
 }
+## 날씨 → [높낮이 cm, 물결 m, 겹, 구덩이, 늘임]
+const FAR_PROFILES := {
+	"ash": [520.0, 150.0, 4, 8, 1.0], "pebble": [420.0, 120.0, 4, 18, 1.0], "lava": [480.0, 140.0, 3, 5, 1.0], "scorched": [460.0, 140.0, 4, 14, 1.0],
+	"desert": [560.0, 120.0, 1, 0, 2.2], "dry": [460.0, 170.0, 3, 0, 1.4], "meadow": [440.0, 180.0, 3, 0, 1.0], "eyeball": [400.0, 170.0, 3, 0, 1.0],
+	"frost": [460.0, 190.0, 3, 0, 1.0], "ice": [320.0, 200.0, 3, 4, 1.0], "sea_ice": [340.0, 180.0, 3, 0, 1.0], "sea_steam": [400.0, 150.0, 2, 0, 1.0],
+	"sea_mist": [420.0, 160.0, 3, 0, 1.0], "cloud_fire": [460.0, 120.0, 1, 0, 1.8], "cloud_ember": [460.0, 125.0, 1, 0, 1.8], "cloud_dusk": [440.0, 130.0, 1, 0, 1.8],
+	"cloud_white": [480.0, 105.0, 1, 0, 1.0], "cloud_cream": [460.0, 120.0, 1, 0, 1.6], "cloud_blue": [460.0, 135.0, 1, 0, 1.8],
+}
 const DEFAULT_PROFILE := {
 	"label": "미탐사 지형", "amplitude_cm": 400.0, "wavelength_m": 160.0, "octaves": 4,
 	"craters": 8, "crater_min_m": 14.0, "crater_max_m": 50.0, "crater_depth": 0.12, "stretch": 1.0,
@@ -152,7 +160,17 @@ static func colony_seed(world_seed: int, body_id: String) -> int:
 static func profile(body_id: String) -> Dictionary:
 	if PROFILES.has(body_id):
 		return PROFILES[body_id]
-	return EXTRA_PROFILES.get(body_id, DEFAULT_PROFILE)
+	if EXTRA_PROFILES.has(body_id):
+		return EXTRA_PROFILES[body_id]
+	var exo: GDScript = load("res://src/catalog/exo_catalog.gd")      # 서로 부르는 사이라 여기서 연다
+	return _far_profile(exo.traits(body_id)["climate"]) if exo.has(body_id) else DEFAULT_PROFILE
+
+
+## 진짜 외계행성의 땅결은 아무도 모른다. 날씨에 어울리게 상상한다.
+static func _far_profile(climate: String) -> Dictionary:
+	var plan: Array = FAR_PROFILES[climate]
+	return {"label": "상상한 땅", "amplitude_cm": plan[0], "wavelength_m": plan[1], "octaves": plan[2], "craters": plan[3], "crater_min_m": 14.0,
+			"crater_max_m": 46.0, "crater_depth": 0.14 if plan[3] > 0 else 0.0, "stretch": plan[4]}
 
 
 ## 행성 곳곳에 숨은 물건의 자리(착륙장 기준 평면 좌표, 미터). 착륙장에서 near_m 이상, far_m 이하.

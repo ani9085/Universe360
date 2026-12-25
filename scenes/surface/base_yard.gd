@@ -67,8 +67,8 @@ func _build_grid(colony: Dictionary) -> void:
 	var seed: int = int(colony.get("seed", 0))
 	var version: int = int(colony.get("generator_version", Terrain.GENERATOR_VERSION))
 	var mask: PackedByteArray = Terrain.buildable_mask(_place, seed, version)
-	var closed: Dictionary = Terrain.native_cells(_place, seed, version, _session.balance.native_count(), colony.get("deposits", []))
-	var spot: Vector2i = Terrain.landmark_spot(_place, seed, version, _session.balance.native_count(), colony.get("deposits", []))
+	var closed: Dictionary = Terrain.native_cells(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", []))
+	var spot: Vector2i = Terrain.landmark_spot(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", []))
 	if spot.x >= 0:
 		for x: int in range(2):
 			for y: int in range(2):

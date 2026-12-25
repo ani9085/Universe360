@@ -411,7 +411,7 @@ def far_bodies(au_km, ly_per_pc):
 
 
 def exoplanet(row, au_km):
-    body_id, parent, ko, en, period, a, e, radius, radius_measured, mass, mass_kind, teq, year, landable = row
+    body_id, parent, ko, en, period, a, e, radius, radius_measured, mass, mass_kind, teq, year, _village = row
     body = named(body_id, parent, ko, en, "planet", "gas" if radius > 4.0 else "rocky")
     notes = ["궤도가 놓인 방향과 출발 위치는 알려지지 않아 그림용으로 정했습니다. 크기 비율과 도는 주기는 실제 값입니다."]
     if mass_kind == "Msini":
@@ -421,7 +421,7 @@ def exoplanet(row, au_km):
     phase = sum(ord(ch) for ch in body_id) * 37 % 360
     body.update({
         "radius_km": sig(radius * EARTH_EQ_RADIUS_KM, 5), "orbit_radius_km": sig(a * au_km, 6), "orbit_radius_au": a,
-        "distance_ly": None, "landable": landable, "mass_kg": sig(mass * EARTH_MASS_KG, 4),
+        "distance_ly": None, "landable": True, "mass_kg": sig(mass * EARTH_MASS_KG, 4),   # 마을은 src/content/exo_worlds.gd 가 만든다
         "orbital_period_days": period, "surface_gravity_ms2": sig(9.80 * mass / radius ** 2, 3),
         "equilibrium_temperature_k": teq, "discovery_year": year,
         "elements": fixed(2451545.0, a * au_km, e, 0.0, 0.0, 0.0, float(phase), period), "notes": notes,

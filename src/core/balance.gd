@@ -2,6 +2,7 @@ extends RefCounted
 ## 게임 규칙 수치(data/balance/balance.json) 접근자. 모든 값은 게임 가정이다.
 
 const JsonUtil := preload("res://src/core/json_util.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const DEFAULT_PATH := "res://data/balance/balance.json"
 
 var data: Dictionary = {}
@@ -69,11 +70,35 @@ func next_level_points(points: int) -> int:
 	return -1
 
 
+## 외계행성은 수천 곳이라, 우체통을 세운 곳 셋마다 한 단계로 친다.
 func total_levels(state: Dictionary) -> int:
 	var sum := 0
-	for bond: Dictionary in state.get("bonds", {}).values():
-		sum += bond_level(int(bond.get("points", 0)))
-	return sum
+	var boxes := 0
+	for id: String in state.get("bonds", {}):
+		var bond: Dictionary = state["bonds"][id]
+		if Exo.has(id):
+			boxes += int(has_box(id, bond))
+		else:
+			sum += bond_level(int(bond.get("points", 0)))
+	return sum + boxes / int(data.get("exo", {}).get("boxes_per_level", 3))
+
+
+# ── 외계행성의 우체통 ──
+
+## 이웃 모두와 인사하고 놀이에서 별을 하나라도 따면 그곳에 우체통이 선다.
+func has_box(id: String, bond: Dictionary) -> bool:
+	return Exo.has(id) and int(bond.get("best", 0)) >= 1 and (bond.get("greeted", []) as Array).size() >= native_count(id)
+
+
+## 우체통을 세우면 이웃들이 채워 주는 연료
+func box_fuel() -> int:
+	return int(data.get("exo", {}).get("box_fuel", 12))
+
+
+## 우체통을 세운 외계행성들
+func boxes(state: Dictionary) -> Array:
+	var bonds: Dictionary = state.get("bonds", {})
+	return bonds.keys().filter(func(id: String) -> bool: return has_box(id, bonds[id]))
 
 
 func level_fuel_percent(level: int) -> int:
@@ -115,6 +140,11 @@ func trip() -> Dictionary:
 	return data.get("trip", {})
 
 
+## 가는 길에 연료가 떨어졌을 때의 규칙 수치
+func drift() -> Dictionary:
+	return data.get("drift", {})
+
+
 ## 주인공의 특기 수치. 없으면 fallback.
 func perk(hero_id: String, key: String, fallback: int = 0) -> int:
 	return int(data.get("heroes", {}).get(hero_id, {}).get(key, fallback))
@@ -141,19 +171,26 @@ func epoch_jd() -> float:
 func route(from_id: String, to_id: String, hero_id: String = "") -> Dictionary:
 	var travel: Dictionary = data.get("travel", {})
 	var places: Dictionary = travel.get("places", {})
-	if from_id == to_id or not places.has(to_id):
+	if from_id == to_id or not has_route(to_id):
 		return {}
-	var fare: Dictionary = places[to_id]
+	var fare: Dictionary = places[to_id] if places.has(to_id) else Exo.fare(to_id, travel.get("exo", {}))
 	for family: Array in travel.get("families", []):
 		if from_id in family and to_id in family:
 			fare = travel.get("near", fare)
+	if (Exo.has(to_id) or Exo.has(from_id)) and Exo.host_index(from_id) == Exo.host_index(to_id):
+		fare = travel.get("near", fare)
 	var percent := perk(hero_id, "fuel_percent", 100)
 	return {"fuel": int(ceil(int(fare["fuel"]) * percent / 100.0)), "ticks": int(fare["ticks"])}
 
 
-## 이동할 수 있는 천체 ID 목록.
+## 이름난 길목의 ID 목록. 외계행성은 너무 많아서 들어 있지 않다(has_route 로 묻는다).
 func route_bodies() -> Array:
 	return data.get("travel", {}).get("places", {}).keys()
+
+
+## 우체국 배가 갈 수 있는 곳인지
+func has_route(id: Variant) -> bool:
+	return id is String and (data.get("travel", {}).get("places", {}).has(id) or Exo.has(id))
 
 
 func emergency_body() -> String:
@@ -287,11 +324,15 @@ func helper_mining_bonus() -> int:
 	return int(data.get("neighbours", {}).get("helper_mining_bonus", 1))
 
 
-## 한 곳에 사는 이웃 수.
-func native_count() -> int:
+## 한 곳에 사는 이웃 수. 외계행성에는 셋이 산다.
+func native_count(id: String = "") -> int:
+	if Exo.has(id):
+		return int(data.get("exo", {}).get("neighbours", 3))
 	return int(data.get("neighbours", {}).get("count", 5))
 
 
 ## 한 곳에 숨은 물건 수.
-func found_count() -> int:
+func found_count(id: String = "") -> int:
+	if Exo.has(id):
+		return int(data.get("exo", {}).get("found", 3))
 	return int(data.get("found", {}).get("count", 5))

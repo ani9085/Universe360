@@ -56,7 +56,7 @@ static func _worlds(t: RefCounted) -> void:
 
 
 static func _letters(t: RefCounted) -> void:
-	t.suite("content — 우주가 보낸 편지 90통")
+	t.suite("content — 우주가 보낸 편지 99통")
 	var game: RefCounted = t.session()
 	t.eq(game.letters.errors, [], "편지 파일을 읽었다")
 	var per_sheet := {}
@@ -64,13 +64,14 @@ static func _letters(t: RefCounted) -> void:
 		var letter: Dictionary = game.letters.letter(id)
 		per_sheet[letter["sheet"]] = int(per_sheet.get(letter["sheet"], 0)) + 1
 		var place: String = str(letter["on"]).get_slice(":", 1)
-		var known: bool = game.catalog.has_body(place) or letter["on"] == "gaze" or (str(letter["on"]).get_slice(":", 0) in ["trips", "exo"] and place.is_valid_int())
+		var known: bool = game.catalog.has_body(place) or letter["on"] == "gaze" or letter["on"] in ["way:swingby", "way:sail", "way:friend"] \
+				or (str(letter["on"]).get_slice(":", 0) in ["trips", "exo", "drift", "tank"] and place.is_valid_int())
 		var fine: bool = known and letter["choices"].size() == 3 and int(letter["right"]) in [0, 1, 2] \
 				and str(letter["body"]).length() > 40 and str(letter["source"]["url"]).begins_with("https://") \
 				and letter["status"] in ["fact", "theory", "open", "idea"] and letter["stamp"]["art"].size() > 0
 		if not fine:
 			t.ok(false, "편지 %s 의 내용이 올바르다" % id)
-	t.eq(per_sheet.size(), 10, "우표첩 열 장")
+	t.eq(per_sheet.size(), 11, "우표첩 열한 장")
 	t.ok(per_sheet.values().all(func(count: int) -> bool: return count == 9), "한 장에 아홉 통씩")
 	for id: String in game.worlds.world_ids():
 		for kind: String in ["arrive", "stars", "level3"]:

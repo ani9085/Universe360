@@ -107,7 +107,7 @@ func _choose_hero(state: Dictionary, command: Dictionary) -> Dictionary:
 func _greet(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var index: Variant = command.get("neighbour_id")
-	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.native_count():
+	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.native_count(place_id):
 		return _error(state, "INVALID_TARGET", "그런 이웃은 없어요.")
 	if index in Schema.bond_of(state, place_id)["greeted"]:
 		return _error(state, "INVALID_TARGET", "이미 인사한 이웃이에요.")
@@ -119,6 +119,7 @@ func _greet(state: Dictionary, command: Dictionary) -> Dictionary:
 	var gained := _add_points(next, place_id, _balance.bond_points("greet") + _balance.perk(str(state["hero"]), "greet_bonus"))
 	var person: Dictionary = _worlds.neighbour(place_id, index, str(state["hero"]))
 	var message := "%s 인사했어요. %s" % [Korean.josa(str(person.get("name", "이웃")), "과"), _gain_text(gained)]
+	message += _set_box(state, next, place_id)
 	Schema.add_log(next, "GREET", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
@@ -165,7 +166,7 @@ func _gift(state: Dictionary, command: Dictionary) -> Dictionary:
 func _collect(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var index: Variant = command.get("item_id")
-	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.found_count():
+	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.found_count(place_id):
 		return _error(state, "INVALID_TARGET", "그런 물건은 없어요.")
 	if index in Schema.bond_of(state, place_id)["found"]:
 		return _error(state, "INVALID_TARGET", "이미 찾은 물건이에요.")
@@ -177,7 +178,7 @@ func _collect(state: Dictionary, command: Dictionary) -> Dictionary:
 	var gained := _add_points(next, place_id, _balance.bond_points("found"))
 	var items: Array = _worlds.found(place_id)["items"]
 	var item_name: String = str(items[index][0]) if index < items.size() else "물건"
-	var message := "%s 찾았어요 (%d/%d). %s" % [Korean.josa(item_name, "을"), bond["found"].size(), _balance.found_count(), _gain_text(gained)]
+	var message := "%s 찾았어요 (%d/%d). %s" % [Korean.josa(item_name, "을"), bond["found"].size(), _balance.found_count(place_id), _gain_text(gained)]
 	Schema.add_log(next, "FOUND", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
@@ -202,6 +203,7 @@ func _play(state: Dictionary, command: Dictionary) -> Dictionary:
 	bond["last_game"] = int(next["tick"])
 	var points: int = maxi(stars - before, 0) * _balance.bond_points("new_star") + mini(stars, before) * _balance.bond_points("star_again")
 	var message := "별 %d개! %s" % [stars, _gain_text(_add_points(next, place_id, points))]
+	message += _set_box(state, next, place_id)
 	Schema.add_log(next, "PLAY", message, place_id)
 	if stars >= _balance.max_stars():
 		_letters.grant(next, "stars:%s" % place_id)
@@ -324,6 +326,18 @@ func _open_capsule(state: Dictionary) -> Dictionary:
 	return Schema.result(true, "OK", "", next)
 
 
+## 외계행성에 새 우체통이 서면 연료를 선물로 받고, 세운 수에 맞는 편지가 온다. 화면에 덧붙일 글을 돌려준다.
+func _set_box(before: Dictionary, next: Dictionary, place_id: String) -> String:
+	if not _balance.has_box(place_id, next["bonds"][place_id]) or _balance.has_box(place_id, Schema.bond_of(before, place_id)):
+		return ""
+	var gained := _add_fuel(next, _balance.box_fuel())
+	var count: int = _balance.boxes(next).size()
+	_letters.grant(next, "exo:%d" % count)
+	_letters.grant_tank(next, _balance.fuel_capacity_for(next))
+	Schema.add_log(next, "BOX", "%s에 우체통을 세웠어요. 외계행성 우체통이 %d곳이 되었어요." % [_worlds.title(place_id), count], place_id)
+	return " 이 행성에 우체통을 세웠어요." + (" 이웃들이 연료를 %d 채워 줬어요." % gained if gained > 0 else "")
+
+
 # ── 셈 ──
 
 static func _open(state: Dictionary, place_id: String) -> Dictionary:
@@ -344,6 +358,7 @@ func _add_points(state: Dictionary, place_id: String, points: int) -> Dictionary
 		level_up = _balance.bond_level_name(after)
 		Schema.add_log(state, "LEVEL", "%s 이웃과 이제 %s. 연료 탱크가 %s 커졌어요." % [
 				_worlds.title(place_id), Korean.josa(level_up, "이에요"), Korean.josa(str(_balance.fuel_capacity_for(state)), "으로")], place_id)
+		_letters.grant_tank(state, _balance.fuel_capacity_for(state))
 		if before < _balance.letter_level() and after >= _balance.letter_level():
 			_letters.grant(state, "level3:%s" % place_id)
 	return {"points": points, "fuel": fuel, "level_up": level_up}

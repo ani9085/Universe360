@@ -3,6 +3,7 @@ extends "res://scenes/ui/sheet.gd"
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 
 var _main: Node
 
@@ -10,7 +11,8 @@ var _main: Node
 func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	_main = main
 	var session: RefCounted = main.session
-	setup(session.worlds.title(place), 1120, {"subtitle": "%s. %s" % [session.catalog.short_name(place), session.worlds.world(place).get("concept", "")]})
+	var name__: String = session.catalog.short_name(place)
+	setup(session.worlds.title(place), 1120, {"subtitle": "%s. 천문학 자료에 적힌 이름은 %s" % [name__, Exo.official(place)] if Exo.has(place) else "%s. %s" % [name__, session.worlds.world(place).get("concept", "")]})
 	body.add_child(Ui.para(session.worlds.arrive_text(place), 1020, Ui.HEAD))
 	body.add_child(Ui.gap(6))
 	var line := Ui.row(64)
@@ -35,7 +37,7 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	line.add_child(right)
 	var found: Dictionary = session.worlds.found(place)
 	var got: Array = Schema.bond_of(session.state(), place)["found"]
-	right.add_child(Ui.text("%s %d/%d" % [found["name"], got.size(), session.balance.found_count()], Ui.BODY, Ui.INK, true))
+	right.add_child(Ui.text("%s %d/%d" % [found["name"], got.size(), session.balance.found_count(place)], Ui.BODY, Ui.INK, true))
 	for index: int in range(found["items"].size()):
 		var item: Array = found["items"][index]
 		if index in got:
@@ -82,6 +84,8 @@ static func _about(value: float) -> String:
 
 ## 자료에 있는 값만 문장으로. [[이름, 문장]…]
 static func facts(session: RefCounted, place: String) -> Array:
+	if Exo.has(place):
+		return _exo_facts(session, place)
 	var body_: Dictionary = session.catalog.get_body(place)
 	var out: Array = []
 	var gravity: Variant = body_.get("surface_gravity_ms2")
@@ -111,11 +115,36 @@ static func facts(session: RefCounted, place: String) -> Array:
 		out.append(["한 바퀴", "%s 한 바퀴 도는 데 지구 날로 %.1f일이 걸려요." % [
 				Korean.josa(session.catalog.short_name(body_["parent_id"]), "을"), float(body_["orbital_period_days"])]])
 	if body_.get("equilibrium_temperature_k") != null:
-		out.append(["온도", "공기가 없다고 셈하면 영하 %d도쯤이에요." % int(round(273.15 - float(body_["equilibrium_temperature_k"])))
-				if float(body_["equilibrium_temperature_k"]) < 273.15 else "공기가 없다고 셈하면 영상 %d도쯤이에요." % int(round(float(body_["equilibrium_temperature_k"]) - 273.15))])
+		var warm := int(round(float(body_["equilibrium_temperature_k"]) - 273.15))
+		out.append(["온도", "공기가 없다고 셈하면 영하 %d도쯤이에요." % -warm if warm < 0 else ("공기가 없다고 셈하면 영상 %d도쯤이에요." % warm if warm < 100
+				else "받는 별빛으로 셈하면 %s도쯤이에요." % Ui.thousands(warm))])
 	if body_.get("discovery_year") != null:
 		out.append(["찾은 해", "%d년에 찾았어요." % int(body_["discovery_year"])])
 	return out
+
+
+## 자료에서 온 외계행성. 재지 못한 것은 재지 못했다고 적는다.
+static func _exo_facts(session: RefCounted, place: String) -> Array:
+	var made := Exo.traits(place)
+	var out: Array = [["거리", light_text(session, place)]]
+	out.append(["크기", "지구 지름의 %s배예요." % _times(float(made["radius"])) if made["sized"] else "아직 재지 못했어요."])
+	out.append(["무게", ("적어도 지구의 %s배예요." if made["at_least"] else "지구의 %s배예요.") % _times(float(made["mass"])) if made["weighed"] else "아직 재지 못했어요."])
+	if made["period"] != null:
+		var days := float(made["period"])
+		out.append(["한 해", "지구의 %s년이에요." % _times(days / 365.25) if days >= 1000.0 else ("지구 날로 %s일이에요." % (str(int(round(days))) if days >= 20.0 else "%.1f" % days)
+				if days >= 1.0 else "%d시간이에요." % int(round(days * 24.0)))])
+	if made["warmth"] != null:
+		var warm := int(round(float(made["warmth"]) - 273.15))
+		out.append(["온도", ("별빛으로 셈하면 영하 %s도쯤이에요." if warm < 0 else "별빛으로 셈하면 영상 %s도쯤이에요.") % Ui.thousands(absi(warm))])
+	if made["doubted"]:
+		out.append(["찾은 해", "%d년에 발표됐어요. 정말 있는지는 과학자들이 아직 다투고 있어요." % int(made["year"])])
+	else:
+		out.append(["찾은 해", "%d년에 찾았어요." % int(made["year"])])
+	return out
+
+
+static func _times(value: float) -> String:
+	return "%.2f" % value if value < 1.0 else ("%.1f" % value if value < 10.0 else Ui.korean_number(round(value)))
 
 
 ## 지구에서 빛으로 얼마나 걸리는지.

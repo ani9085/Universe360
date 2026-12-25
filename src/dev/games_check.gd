@@ -1,9 +1,12 @@
 extends Node
 ## 모든 놀이를 어려움 세 단계로 끝까지 스스로 해 본다.  godot --path . -- --games[=<이름,이름…>]
+## 이름 자리에 abroad 를 적으면 외계행성에서 하는 놀이를, 이름난 행성을 돌며 한 번씩 모두 해 본다.
 ## 놀이마다 별을 몇 개 받았는지, 놀이 속 시간으로 몇 초 걸렸는지 적는다. 다시 하기와 도중에 그만두기도 한 번씩 해 본다.
 ## 운이 섞인 놀이(LUCK)는 잘해도 질 수 있다. 진 판은 통과에 넣지 않고 '짐'으로 따로 세며, 난이도는 tests/suites/test_games.gd 가 이길 확률로 잰다.
 
 const Schema := preload("res://src/contracts/schema.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
+const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const RELAYS := ["gaiabh1", "cygx1", "sgra"]
 const LUCK := ["yut", "balloon"]
@@ -30,13 +33,24 @@ func _ready() -> void:
 			continue
 		for tier: int in range(3):
 			await _try(id, tier)
+	if "abroad" in _only:
+		var tried := {}
+		for place: String in ExoWorlds.famous().keys() + Exo.ids().slice(0, 900):
+			var id: String = _main.session.worlds.game(place)
+			var key := "%s%s" % [id, Exo.traits(place)["method"] == 2 if id == "transit" else ""]
+			if tried.has(key):
+				continue
+			tried[key] = true
+			for tier: int in range(3):
+				await _try(id, tier, place)
 	Engine.time_scale = 1.0
 	print("놀이 검사 끝: 통과 %d, 짐 %d, 실패 %d" % [_passed, _lost, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-func _try(id: String, tier: int) -> void:
-	var place := _place_of(id, tier)
+func _try(id: String, tier: int, place: String = "") -> void:
+	if place.is_empty():
+		place = _place_of(id, tier)
 	_put(place, id != "slingshot")
 	await _frames(8)
 	var game := _open(id, place, tier)
@@ -74,6 +88,8 @@ func _try(id: String, tier: int) -> void:
 		_passed += 1
 	else:
 		_failed += 1
+	if Exo.has(place):
+		note += "  (%s)" % Exo.official(place)
 	print("%s  %-14s 어려움 %d  별 %d  %5.1f초%s" % [("짐  " if lost else "통과") if good else "실패", id, tier, stars, seconds, note])
 
 
@@ -81,12 +97,15 @@ func _place_of(id: String, tier: int) -> String:
 	for place: String in _main.session.worlds.world_ids():
 		if _main.session.worlds.game(place) == id:
 			return place
-	return RELAYS[tier]
+	for place: String in ExoWorlds.famous():
+		if _main.session.worlds.game(place) == id:
+			return place
+	return ["sol.earth", "sol.saturn.titan", "trappist1.e"][tier] if id == "swingby" else RELAYS[tier]
 
 
 func _open(id: String, place: String, tier: int) -> Control:
-	if id == "slingshot":
-		if _main.view.has_method("play_slingshot"):
+	if id in ["slingshot", "swingby"]:
+		if id == "slingshot" and _main.view.has_method("play_slingshot"):
 			_main.view.play_slingshot(tier)
 		else:
 			var made := Games.create(id)

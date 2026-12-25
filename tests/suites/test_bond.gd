@@ -217,7 +217,7 @@ static func _deliver(t: RefCounted) -> void:
 static func _letters(t: RefCounted) -> void:
 	t.suite("bond — 우주가 보낸 편지")
 	var game: RefCounted = t.session(360, false)
-	t.eq(game.letters.ids().size(), 90, "편지 90통")
+	t.eq(game.letters.ids().size(), 99, "편지 99통")
 	t.patch(game, func(state: Dictionary) -> void: state["hero"] = "nabi")
 	t.fuel(game, 30)
 	t.arrive(game, MOON)

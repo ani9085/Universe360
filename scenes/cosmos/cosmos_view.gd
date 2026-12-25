@@ -4,6 +4,7 @@ extends Node3D
 ## 넓이는 여덟 단계(STOPS)로 이어진다. 아래 두 단계는 한 식구를 줄여 그린 그림(system_scene.gd)이고,
 ## 그 위는 태양을 가운데 둔 진짜 축척의 지도(deep_map.gd)이다. 화면은 상태를 고치지 않고 명령만 보낸다.
 
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -178,6 +179,13 @@ func on_state(state: Dictionary) -> void:
 		if flight == null:
 			place = now["body_id"]
 			_begin_flight(state)
+		elif not flight.refresh(state):
+			# 구하러 온 이웃이 다른 곳으로 데려간다: 새 길을 짓는다
+			flight.finish()
+			remove_child(flight)
+			flight.queue_free()
+			_begin_flight(state)
+			blink()
 		_mode = mode
 		return
 	var landed_here := flight != null
@@ -608,7 +616,7 @@ static func steering() -> Vector2:
 ## 여기서 고른 곳까지 항공 줄무늬 길을 긋는다.
 func _draw_route() -> void:
 	_route.visible = false
-	if pick == place or pick not in _session.balance.route_bodies():
+	if pick == place or not _session.balance.has_route(pick):
 		return
 	var from: Vector3
 	var to: Vector3
@@ -693,8 +701,8 @@ func _marks_system() -> Array:
 				continue   # 눈앞에 크게 보이는 곳에는 이름표를 달지 않는다
 		elif id == aim:
 			mark.merge({"kind": "aim", "rank": 0.0, "icon": "letter"}, true)
-		elif id in routes:
-			mark.merge({"kind": "stop", "rank": 3.0 + routes.find(id) * 0.01 + (0.5 if moon else 0.0)}, true)
+		elif _session.balance.has_route(id):
+			mark.merge({"kind": "stop", "rank": 3.0 + (routes.find(id) if id in routes else 40) * 0.01 + (0.5 if moon else 0.0)}, true)
 		elif body["kind"] == "star" or body["kind"] == "pulsar":
 			mark["rank"] = 4.5
 		elif body["kind"] == "dwarf":
@@ -762,6 +770,20 @@ func _marks_deep() -> Array:
 				continue
 			var spot := DeepMap.vector(hosts[index][1])
 			out.append({"key": "host:%d" % index, "at": deep.at(spot), "words": _notes.host_name(hosts[index][0]), "kind": "name", "rank": 8.0 + index * 0.01, "radius": 0.0})
+	# 우체통을 세운 외계행성, 지금 있는 곳, 고른 곳
+	var marked := {}
+	for id: String in [place, pick] + _session.balance.boxes(_session.state()):
+		var root: String = _session.catalog.system_of(id) if Exo.is_real(id) else ""
+		if root.is_empty() or seen.has(root) or marked.has(root):
+			continue
+		marked[root] = true
+		var spot := root_at(root)
+		var mark := {"key": id, "at": deep.at(spot), "words": _short(id), "kind": "stop", "rank": 2.0 if id == pick else 3.5, "radius": 0.0}
+		if id == place:
+			mark.merge({"kind": "here", "note": "지금 여기", "rank": 1.0}, true)
+		elif spot.length() > edge and id != pick:
+			continue
+		out.append(mark)
 	if pick.begins_with("host:"):
 		var star: Array = Cosmos.hosts()[int(pick.get_slice(":", 1))]
 		out.append({"key": pick, "at": deep.at(DeepMap.vector(star[1])), "words": _notes.host_name(star[0]), "kind": "name", "rank": 2.0, "radius": 0.0})
@@ -781,8 +803,12 @@ func _refresh_card() -> void:
 		return
 	var state: Dictionary = _session.state()
 	var data: Dictionary = _notes.describe(pick, state)
-	if pick in _session.balance.route_bodies():
-		data["browse"] = true
+	if pick.begins_with("host:"):
+		var star: Array = Cosmos.hosts()[int(pick.get_slice(":", 1))]
+		data["pick"] = func(planet: Array) -> void: select(Exo.id_in(star, planet), true)
+		data["note"] = "행성을 하나 고르면 그곳으로 떠날 수 있어요."
+	if _session.balance.has_route(pick):
+		data["browse"] = pick in _session.balance.route_bodies()
 		_add_actions(data, state)
 	card.show_card(data)
 
@@ -804,6 +830,8 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		if not str(quote["message"]).is_empty():
 			data["note"] = quote["message"]
 		data["action"] = {"words": "%s 떠나기" % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
+		if quote["short"]:
+			data["second"] = {"words": "그래도 떠나기", "call": func() -> void: _main.depart(pick, true)}
 
 
 func use() -> void:

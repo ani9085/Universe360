@@ -65,7 +65,10 @@ func show_card(data: Dictionary) -> void:
 	column.add_child(head)
 	if data.has("planets"):
 		column.add_child(Ui.gap(14))
-		column.add_child(PlanetRow.new().setup(data["planets"][0], data["planets"][1], WIDE))
+		var row: Control = PlanetRow.new().setup(data["planets"][0], data["planets"][1], WIDE)
+		if data.has("pick"):
+			row.pickable().picked.connect(data["pick"])
+		column.add_child(row)
 	if not str(data.get("words", "")).is_empty():
 		column.add_child(Ui.gap(12))
 		column.add_child(Ui.para(data["words"], WIDE))

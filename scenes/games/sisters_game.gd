@@ -2,6 +2,7 @@ extends "res://scenes/games/game_sheet.gd"
 ## 일곱 자매 찾기(플레이아데스). 반짝인 아이한테서 눈을 떼지 않는다. 자리를 바꾸고 나면 어디 있는지 고른다.
 ## 맨눈에는 여섯이나 일곱이 보이지만, 이 성단의 별은 천 개가 넘는다.
 
+const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const NAMES: Array = ["알키오네", "아틀라스", "엘렉트라", "마이아", "메로페", "타이게타", "켈라이노"]
@@ -52,7 +53,7 @@ func prepare() -> void:
 	for number: int in range(7):
 		var doll := Figure.new()
 		stage.props.add_child(doll)
-		doll.setup("seedling", {"size": 2.5, "tint": TINTS[number], "seed": number * 0.7})
+		doll.setup(_kind(), {"size": 2.5, "tint": TINTS[number], "seed": number * 0.7})
 		doll.position = _seat(number)
 		doll.rotation.y = PI
 		var glow := BodyStyle.glow_quad(6.6, Color("#d6ecff"), 0.0, 2.2)
@@ -256,3 +257,8 @@ func auto_play(_delta: float) -> void:
 			if number not in _found:
 				_point(_seats.find(number))
 				return
+
+
+## 놀이에 나오는 아이들. 외계행성에서는 그곳 이웃을 닮았다.
+func _kind() -> String:
+	return ExoLooks.folk(place, 0, 1.0)[0] if _main.session.worlds.is_exo(place) else "seedling"

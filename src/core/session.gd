@@ -22,7 +22,7 @@ const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
 const Bond := preload("res://src/bond/bond.gd")
 
-const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE"]
+const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE"]
 
 var catalog: RefCounted
 var balance: RefCounted
@@ -49,7 +49,7 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	worlds = Worlds.load_default()
 	letters = Letters.load_default()
 	bond = Bond.new(balance, worlds, letters, catalog)
-	navigation = Navigation.new(catalog, balance, letters)
+	navigation = Navigation.new(catalog, balance, letters, worlds)
 	colony = Colony.new(balance, catalog, worlds)
 	advisor = Advisor.new(balance, colony)
 	governor = Governor.new(balance, colony, advisor)

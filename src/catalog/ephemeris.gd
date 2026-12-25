@@ -7,6 +7,7 @@ extends RefCounted
 ## 좌표는 J2000 평균 황도 기준, 그 계의 뿌리 천체(태양계면 태양) 중심 직교좌표(km)이며 64비트 float 배열로 다룬다.
 ## 화면 표시 전용이며 게임 시뮬레이션 상태에는 쓰지 않는다.
 
+const Cosmos := preload("res://src/catalog/cosmos.gd")
 const J2000_JD := 2451545.0
 const DAYS_PER_CENTURY := 36525.0
 const DAYS_PER_YEAR := 365.25
@@ -32,14 +33,27 @@ func au_km() -> float:
 	return _au_km
 
 
+## 궤도 요소가 있는지. 외계행성은 처음 물어볼 때 카탈로그에서 꺼내 온다.
+func _known(body_id: String) -> bool:
+	if _elements.has(body_id):
+		return true
+	if not body_id.begins_with("exo:"):
+		return false
+	var body: Dictionary = _catalog.get_body(body_id)
+	if not body.get("elements") is Dictionary:
+		return false
+	_elements[body_id] = {"parent_id": body.get("parent_id"), "elements": body["elements"]}
+	return true
+
+
 ## 궤도 모델로 위치를 낼 수 있는 태양계 천체인지.
 func has_position(body_id: String) -> bool:
-	return _elements.has(body_id) or (_catalog.has_body(body_id) and _catalog.system_of(body_id) == body_id)
+	return _known(body_id) or (_catalog.has_body(body_id) and _catalog.system_of(body_id) == body_id)
 
 
 ## 그 계의 중심에서 본 황도 좌표(km). 계산할 수 없으면 빈 배열.
 func position_km(body_id: String, jd: float) -> PackedFloat64Array:
-	if not _elements.has(body_id):
+	if not _known(body_id):
 		return PackedFloat64Array([0.0, 0.0, 0.0]) if has_position(body_id) else PackedFloat64Array()
 	var relative := relative_position_km(body_id, jd)
 	var parent_id: Variant = _elements[body_id]["parent_id"]
@@ -53,7 +67,7 @@ func position_km(body_id: String, jd: float) -> PackedFloat64Array:
 
 ## 부모 천체 기준 위치(km).
 func relative_position_km(body_id: String, jd: float) -> PackedFloat64Array:
-	if not _elements.has(body_id):
+	if not _known(body_id):
 		return PackedFloat64Array()
 	var elements: Dictionary = _elements[body_id]["elements"]
 	var kepler := _kepler_at(elements, jd)
@@ -77,7 +91,7 @@ func distance_km(from_id: String, to_id: String, jd: float) -> float:
 ## 주어진 시각의 접촉 궤도를 count 개의 점으로 샘플링한다(부모 기준 km). 궤도선 그리기용.
 func orbit_points_km(body_id: String, jd: float, count: int) -> Array:
 	var points: Array = []
-	if not _elements.has(body_id):
+	if not _known(body_id):
 		return points
 	var kepler := _kepler_at(_elements[body_id]["elements"], jd)
 	for index: int in range(count):
@@ -88,6 +102,8 @@ func orbit_points_km(body_id: String, jd: float, count: int) -> Array:
 ## 다른 별·블랙홀·은하의 황도 좌표 단위 방향 벡터. 위치 정보가 없으면 빈 배열.
 func star_direction(body_id: String) -> PackedFloat64Array:
 	var body: Dictionary = _catalog.get_body(body_id)
+	if body.has("galactic_ly"):
+		return _from_galactic(body["galactic_ly"])
 	if body.is_empty() or body.get("ra_deg") == null or body.get("dec_deg") == null:
 		return PackedFloat64Array()
 	var ra := deg_to_rad(float(body["ra_deg"]))
@@ -98,6 +114,21 @@ func star_direction(body_id: String) -> PackedFloat64Array:
 	var cos_e := cos(_obliquity_rad)
 	var sin_e := sin(_obliquity_rad)
 	return PackedFloat64Array([x, y * cos_e + z * sin_e, -y * sin_e + z * cos_e])
+
+
+## 은하 좌표로 적힌 자리(별 지도 자료) → 황도 좌표 단위 방향 벡터
+static func _from_galactic(place: Array) -> PackedFloat64Array:
+	var rows: Array = Cosmos.facts()["ecliptic_to_galactic"]
+	var out := PackedFloat64Array([0.0, 0.0, 0.0])
+	var far := 0.0
+	for column: int in range(3):
+		for row: int in range(3):
+			out[column] += float(rows[row][column]) * float(place[row])
+		far += out[column] * out[column]
+	far = sqrt(far)
+	for column: int in range(3):
+		out[column] /= far
+	return out
 
 
 ## 다른 계의 태양 기준 위치(광년).

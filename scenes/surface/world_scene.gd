@@ -6,6 +6,7 @@ extends Node3D
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const StarField := preload("res://scenes/common/star_field.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
@@ -46,6 +47,9 @@ var symbol: Node3D             ## 상징물 모형
 var clear_spots: Array = []    ## [{flat, radius}] 걸어 들어갈 수 없는 곳
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
+var _shore := 0.0               ## 바다가 시작되는 거리. 0이면 look 에 적힌 대로
+var _farthest := 0.0
+var _ponds: Array = []          ## 마을 가까운 못 [{flat, radius, phase}]
 var sky_turn := Basis.IDENTITY   ## 은하 좌표 → 이 하늘의 방향(별자리를 세우느라 돌리기 전)
 var here_ly := Vector3.ZERO      ## 이 세계의 별이 있는 자리(광년, 은하 좌표). 태양계는 원점
 var clear_sky := 0.0             ## 1 이면 구름과 안개를 걷어 낸 하늘(별 보기)
@@ -115,16 +119,58 @@ func _read_heights(seed: int, version: int) -> void:
 			_heights[row * stride + column] = raw[row * stride + column] * 0.01 * blend
 
 
+## 집의 수. 외계행성 마을은 작다.
+func _village() -> int:
+	return 3 if Exo.has(id) else NEIGHBOURS
+
+
 func _choose_places(seed: int, version: int, deposits: Array) -> void:
 	_flats = [{"flat": Vector2.ZERO, "radius": 13.0, "high": 0.0}]
-	var spot: Vector2i = Terrain.landmark_spot(id, seed, version, NEIGHBOURS, deposits)
+	var spot: Vector2i = Terrain.landmark_spot(id, seed, version, _village(), deposits)
 	if spot.x >= 0:
 		landmark = PlanetMap.cell_center(spot.x, spot.y) + Vector2(CELL, CELL) * 0.5
 		_flats.append({"flat": landmark, "radius": 14.0, "high": maxf(_ground_height(landmark.x, landmark.y), -1.0)})
-	for home: Vector2i in Terrain.native_spots(id, seed, version, NEIGHBOURS, deposits):
+	for home: Vector2i in Terrain.native_spots(id, seed, version, _village(), deposits):
 		var at := PlanetMap.cell_center(home.x, home.y)
 		homes.append({"flat": at, "door": -at.normalized(), "node": null})
+		_farthest = maxf(_farthest, at.length())
 		_flats.append({"flat": at, "radius": 8.0, "high": maxf(_ground_height(at.x, at.y), -1.6)})
+	if look.has("water") and int(look["water"].get("ponds", 0)) > 0:
+		# 바다가 집으로 가는 길을 끊지 않게, 가장 먼 집 너머에서 시작한다.
+		_shore = maxf(float(look["water"]["start"]), _farthest + 40.0)
+		_dig_ponds(int(look["water"]["ponds"]), seed, version)
+
+
+## 마을 가까이에 파 두는 못. 길과 집, 숨은 물건이 있는 자리는 비켜 간다.
+func _dig_ponds(count: int, seed: int, version: int) -> void:
+	level = float(look["water"]["level"])
+	var random := RandomNumberGenerator.new()
+	random.seed = Terrain.hash_string(id) ^ seed
+	var keep: Array = []
+	for spot: Vector2i in Terrain.treasure_spots(id, seed, version, 5, 60, int(float(look["water"]["start"])) - 30):
+		keep.append(Vector2.from_angle(deg_to_rad(spot.y * 0.1)) * float(spot.x))
+	var ends: Array = homes.map(func(home: Dictionary) -> Vector2: return home["flat"])
+	if landmark != Vector2.INF:
+		ends.append(landmark)
+	var front := landmark.angle() if landmark != Vector2.INF else 0.0
+	var tries := 0
+	while _ponds.size() < count and tries < 900:
+		tries += 1
+		var wide := random.randf_range(13.0, 25.0)
+		# 처음 둘은 내리자마자 보이게 앞쪽 양옆에 둔다.
+		var seen := _ponds.size() < 2 and tries < 400
+		var turn := front + (random.randf_range(0.3, 1.5) * (1.0 if _ponds.is_empty() else -1.0) if seen else random.randf() * TAU)
+		var flat := Vector2.from_angle(turn) * (random.randf_range(36.0, 66.0) if seen else random.randf_range(44.0, 128.0))
+		var free := flat.length() > wide + 17.0
+		for end: Vector2 in ends:
+			free = free and flat.distance_to(end) > wide + 15.0 \
+					and flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, Vector2.ZERO, end)) > wide + 6.0
+		for spot: Vector2 in keep:
+			free = free and flat.distance_to(spot) > wide + 5.0
+		for other: Dictionary in _ponds:
+			free = free and flat.distance_to(other["flat"]) > wide + float(other["radius"]) + 6.0
+		if free:
+			_ponds.append({"flat": flat, "radius": wide, "phase": random.randf() * TAU})
 
 
 ## 화면용 높이(m).
@@ -158,10 +204,16 @@ func _ground_height(x: float, z: float) -> float:
 		# 먼 쪽은 바다나 호수로 내려앉는다. 가장자리는 들쭉날쭉하게, 가운데에는 작은 섬들.
 		var reach := sqrt(x * x + z * z)
 		var turn := atan2(z, x)
-		var start: float = float(look["water"]["start"]) + sin(turn * 3.0 + 1.0) * 16.0 + sin(turn * 7.0) * 7.0
+		var start: float = (_shore if _shore > 0.0 else float(look["water"]["start"])) + sin(turn * 3.0 + 1.0) * 16.0 + sin(turn * 7.0) * 7.0
 		var sink := smoothstep(start, start + 34.0, reach)
 		var island := maxf(sin(x * 0.043 + 2.0) * cos(z * 0.039 - 1.0) - 0.55, 0.0) * 26.0
 		high = lerpf(high, -float(look["water"]["drop"]) + island, sink)
+		for pond: Dictionary in _ponds:
+			var off: Vector2 = Vector2(x, z) - pond["flat"]
+			var edge := off.length() / float(pond["radius"])
+			if edge < 1.6:
+				edge /= 1.0 + 0.13 * sin(off.angle() * 3.0 + float(pond["phase"])) + 0.06 * sin(off.angle() * 5.0)
+				high = lerpf(level - 3.4, maxf(high, level + 1.5), smoothstep(0.6, 1.25, edge)) if edge < 1.25 else high
 	return high
 
 
@@ -403,7 +455,7 @@ func _add_disc(key: String, way: Vector3) -> void:
 	var root_id: String = _catalog.system_of(id)
 	var star_id := root_id if key == "sun" else str(setting.get("body", "kepler16.star-b"))
 	var degrees := 0.0
-	var radius: Variant = _catalog.get_body(star_id).get("radius_km")
+	var radius: Variant = _catalog.get_body(star_id).get("radius_km") if _catalog.has_body(star_id) else null
 	var distance := _star_distance()
 	if radius != null and distance > 0.0:
 		degrees = rad_to_deg(2.0 * asin(clampf(float(radius) / distance, 0.0, 1.0)))
@@ -635,6 +687,8 @@ func _build_village() -> void:
 		var house := Clay.prop(str(look["house"]))
 		place(house, home["flat"], 0.0, home["door"], (index % 3 - 1) * 0.3, HOUSE_SCALE)
 		add_child(house)
+		if look.has("house_tint"):
+			_tint(house, Color(str(look["house_tint"])).lerp(Color.WHITE, [0.0, 0.35, 0.15][index % 3]))
 		home["node"] = house
 		clear_spots.append({"flat": home["flat"], "radius": 5.4})
 		if look.get("lamps", false):
@@ -645,6 +699,23 @@ func _build_village() -> void:
 			lamp.omni_attenuation = 1.3
 			lamp.position = point(home["flat"].x + home["door"].x * 7.5, home["flat"].y + home["door"].y * 7.5, 6.5)
 			add_child(lamp)
+
+
+## 흙빛 모형에만 빛깔을 입힌다. 유리와 불빛은 그대로 둔다.
+static func _tint(node: Node, color: Color) -> void:
+	for child: Node in node.find_children("main", "MeshInstance3D", true, false):
+		(child as MeshInstance3D).set_instance_shader_parameter("tint", color)
+
+
+## 상징물을 다른 모형으로 바꾼다(새 우체통을 세울 때).
+func change_symbol(model: String) -> void:
+	if symbol == null:
+		return
+	var at := symbol.transform
+	symbol.queue_free()
+	symbol = Clay.prop(model)
+	symbol.transform = at
+	add_child(symbol)
 
 
 # ───────────────────────── 풀·돌·나무 ─────────────────────────
@@ -667,8 +738,11 @@ func _scatter(seed: int, deposits: Array) -> void:
 		keep_out.append({"flat": PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"])), "radius": 8.5})
 	var taken: Array = []
 	var groups: Dictionary = {}
+	var tints: Dictionary = {}
 	for kind: Array in look["scatter"]:
 		var model := str(kind[0])
+		if kind.size() > 4:
+			tints[model] = Color(str(kind[4]))
 		var wanted := int(int(kind[1]) * (1.6 if int(kind[1]) > 10 else 1.0))
 		var tries := 0
 		var made := 0
@@ -717,11 +791,13 @@ func _scatter(seed: int, deposits: Array) -> void:
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
 			node.material_override = Clay.material(bundle["materials"][part])
+			if tints.has(model) and bundle["materials"][part] == "clay":
+				node.set_instance_shader_parameter("tint", tints[model])
 			add_child(node)
 			_batches.append({"node": node, "way": FACETS[facet]})
 		for item: Dictionary in items:
 			if float(item["size"]) > 2.6 and model in ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk",
-					"silvertree", "snowfir", "stonecairn", "balloontree", "mulberry", "haystack", "persimmon", "trumpetflower"]:
+					"stonearch", "giantcap", "bigcoral", "icespire", "cloudtower", "lavaspout", "silvertree", "snowfir", "stonecairn", "balloontree", "mulberry", "haystack", "persimmon", "trumpetflower"]:
 				clear_spots.append({"flat": item["flat"], "radius": float(item["size"]) * 0.42})
 
 
@@ -1042,5 +1118,6 @@ func sky_sentence() -> String:
 	var parts: Array = []
 	for note: Dictionary in sky_notes:
 		if float(note["grow"]) > 1.05:
-			parts.append("%s %s배" % [note["name"], ("%.1f" % float(note["grow"])).trim_suffix(".0")])
+			var grow := float(note["grow"])
+			parts.append("%s %s배" % [note["name"], str(int(round(grow))) if grow >= 10.0 else ("%.1f" % grow).trim_suffix(".0")])
 	return "" if parts.is_empty() else "하늘에 뜬 천체는 잘 보이게 키워 그렸어요: %s." % ", ".join(parts)

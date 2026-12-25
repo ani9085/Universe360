@@ -86,10 +86,63 @@ def rounded(values, digits=2):
     return [round(float(v), digits) for v in values]
 
 
+# 별 앞을 지나가는 것이 관측된 행성 가운데 다른 방법으로 먼저 찾은 것들(tran_flag = 1).
+# https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name+from+pscomppars+where+tran_flag=1+and+discoverymethod+not+like+'Transit'  (2026-12-25)
+ALSO_TRANSIT = """HD 219134 c|TOI-1408 c|HD 17156 b|HD 224018 b|HD 136352 c|Kepler-76 b|TOI-238 c|HD 110113 c|HD 158259 b|TOI-1203 b|TOI-4504 d|HD 136352 b|TOI-1472 c|HD 97658 b|HD 95338 b|HD 136352 d|HIP 29442 c|HIP 29442 d|HD 219134 b|TOI-1422 c|55 Cnc e|GJ 436 b|HD 149026 b|HD 189733 b|HD 209458 b|HD 80606 b|GJ 3470 b|GJ 486 b|HD 63935 c|HD 88986 b|HD 118203 b|TOI-201 c""".split("|")
+METHODS = ["Transit", "Radial Velocity", "Microlensing", "Imaging", "Transit Timing Variations", "Astrometry", "Eclipse Timing Variations",
+           "Orbital Brightness Modulation", "Pulsar Timing", "Pulsation Timing Variations", "Disk Kinematics"]
+SIZED, WEIGHED, AT_LEAST, DOUBTED, AROUND_TWO, WARMTH_RECKONED, ROAD_RECKONED = 1, 2, 4, 8, 16, 32, 64
+AU_IN_SUNS = 215.032          # 1 AU 는 태양 반지름의 몇 배인지
+
+
+def short(value, digits=4):
+    return None if value is None else float(f"{value:.{digits}g}")
+
+
+def read_planet(row, doubted):
+    """행성 하나. 자료에 없는 온도와 궤도 크기는 별의 값에서 셈하고, 셈했다는 표시를 남긴다."""
+    name, host = row["pl_name"], row["hostname"]
+    flags = 0
+    if row["discoverymethod"] == "Transit" or name in ALSO_TRANSIT:
+        flags |= SIZED
+    if row["pl_bmassprov"] in ("Mass", "Msin(i)/sin(i)"):
+        flags |= WEIGHED
+    elif row["pl_bmassprov"] == "Msini":
+        flags |= AT_LEAST
+    if name in doubted:
+        flags |= DOUBTED
+    if row["cb_flag"] == "1":
+        flags |= AROUND_TWO
+    period, away, warm = num(row["pl_orbper"]), num(row["pl_orbsmax"]), num(row["pl_eqt"])
+    weight, wide, teff, light = num(row["st_mass"]), num(row["st_rad"]), num(row["st_teff"]), num(row["st_lum"])
+    if away is None and period and weight:
+        away = (weight * (period / 365.25) ** 2) ** (1.0 / 3.0)
+        flags |= ROAD_RECKONED
+    if period is None and away and weight:
+        period = 365.25 * math.sqrt(away ** 3 / weight)
+        flags |= ROAD_RECKONED
+    if warm is None and away:
+        if teff and wide:
+            warm = teff * math.sqrt(wide / AU_IN_SUNS / 2.0 / away)
+        elif light is not None:
+            warm = 278.5 * 10 ** (light / 4.0) / math.sqrt(away)
+        elif weight and weight < 20.0 and row["discoverymethod"] != "Pulsar Timing":
+            # 별의 무게밖에 모를 때: 보통 별의 밝기는 무게의 3.5제곱쯤이다.
+            warm = 278.5 * weight ** 0.875 / math.sqrt(away)
+        if warm is not None:
+            flags |= WARMTH_RECKONED
+    label = name[len(host):].strip() if name.startswith(host + " ") else name
+    return [label, short(period, 5), short(num(row["pl_rade"]), 3), None if warm is None else int(round(warm)), int(row["disc_year"]),
+            short(num(row["pl_bmasse"]), 3), short(away, 4), short(num(row["pl_orbeccen"]), 2), METHODS.index(row["discoverymethod"]),
+            row["disc_facility"], flags]
+
+
 def build_hosts(raw):
-    hosts = {}
+    hosts, facilities = {}, []
     planets = 0
     methods, years = {}, {}
+    with open(os.path.join(raw, "controv.csv"), encoding="utf-8") as handle:
+        doubted = {row["pl_name"] for row in csv.DictReader(handle)}
     with open(os.path.join(raw, "exoplanets.csv"), encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             planets += 1
@@ -99,19 +152,26 @@ def build_hosts(raw):
             name = row["hostname"]
             if name not in hosts:
                 xyz = None if pc is None else direction(float(row["ra"]), float(row["dec"])) * pc * LY_PER_PC
-                hosts[name] = {"xyz": xyz, "teff": num(row["st_teff"]), "stars": int(row["sy_snum"]), "planets": []}
-            hosts[name]["planets"].append([row["pl_name"].replace(name, "").strip() or row["pl_name"], num(row["pl_orbper"]),
-                                           num(row["pl_rade"]), num(row["pl_eqt"]), int(row["disc_year"])])
-    listed = []
+                light = num(row["st_lum"])
+                hosts[name] = {"xyz": xyz, "teff": num(row["st_teff"]), "stars": int(row["sy_snum"]), "planets": [],
+                               "wide": short(num(row["st_rad"]), 3), "weight": short(num(row["st_mass"]), 3),
+                               "light": None if light is None else short(10 ** light, 3), "seen": short(num(row["sy_vmag"]), 3)}
+            made = read_planet(row, doubted)
+            if made[9] not in facilities:
+                facilities.append(made[9])
+            made[9] = facilities.index(made[9])
+            hosts[name]["planets"].append(made)
+    listed, mapped = [], 0
     for name in sorted(hosts, key=lambda n: 1e30 if hosts[n]["xyz"] is None else float(np.linalg.norm(hosts[n]["xyz"]))):
         host = hosts[name]
         if host["xyz"] is None:
             continue
-        kept = [[p[0], None if p[1] is None else float(f"{p[1]:.5g}"), None if p[2] is None else round(p[2], 2),
-                 None if p[3] is None else int(p[3]), p[4]] for p in sorted(host["planets"], key=lambda p: p[1] or 1e30)]
-        listed.append([name, rounded(host["xyz"], 1), None if host["teff"] is None else int(host["teff"]), host["stars"], kept])
-    return listed, {"planets": planets, "hosts": len(hosts), "mapped_hosts": len(listed), "methods": methods,
-                    "years": {k: years[k] for k in sorted(years)}}
+        kept = sorted(host["planets"], key=lambda p: (p[1] or 1e30, p[6] or 1e30))
+        mapped += len(kept)
+        listed.append([name, rounded(host["xyz"], 1), None if host["teff"] is None else int(host["teff"]), host["stars"], kept,
+                       host["wide"], host["weight"], host["light"], host["seen"]])
+    return listed, facilities, {"planets": planets, "hosts": len(hosts), "mapped_hosts": len(listed), "mapped_planets": mapped, "methods": methods,
+                                "years": {k: years[k] for k in sorted(years)}}
 
 
 # 시차가 어긋나는 것으로 알려진 별은 나중에 더 잘 잰 거리를 쓴다. {HIP 번호: 파섹}
@@ -188,14 +248,19 @@ def main(raw):
     centre = direction(266.4168370, -29.0078106)
     assert centre[0] > 0.9999, "은하 좌표 회전이 맞지 않습니다."
 
-    hosts, counts = build_hosts(raw)
+    hosts, facilities, counts = build_hosts(raw)
     sky, index = build_sky(raw)
     globulars, opens = build_clusters(raw)
     galaxies, named, near = build_galaxies(raw)
 
     sky.tofile(os.path.join(OUT, "sky.bin"))
     galaxies.tofile(os.path.join(OUT, "galaxies.bin"))
-    write("hosts.json", {"fields": ["name", "xyz_ly", "teff_k", "star_count", "planets[name, period_d, radius_earth, temp_k, year]"], "stars": hosts})
+    write("hosts.json", {"fields": ["name", "xyz_ly", "teff_k", "star_count",
+                                    "planets[name, period_d, radius_earth, temp_k, year, mass_earth, au, eccentricity, method, facility, flags]",
+                                    "radius_sun", "mass_sun", "light_sun", "magnitude"],
+                         "flags": {"sized": SIZED, "weighed": WEIGHED, "at_least": AT_LEAST, "doubted": DOUBTED, "around_two": AROUND_TWO,
+                                   "warmth_reckoned": WARMTH_RECKONED, "road_reckoned": ROAD_RECKONED},
+                         "methods": METHODS, "facilities": facilities, "stars": hosts})
     write("clusters.json", {"globular": globulars, "open": opens})
 
     def star_at(hip):

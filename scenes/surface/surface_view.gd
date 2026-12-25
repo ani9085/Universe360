@@ -60,6 +60,7 @@ var _press := Vector2.INF
 var _dragging := false
 var _landing := true
 var _dirty := false
+var _boxed := false           ## 외계행성에 우체통이 서 있는지
 var _time := 0.0
 var _walls_key := ""
 var _title: Control
@@ -80,6 +81,9 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	add_child(world)
 	world.build(_place, {"catalog": session.catalog, "ephemeris": session.ephemeris, "jd": session.current_jd()},
 			{"seed": land.get("seed", 1), "version": land.get("generator_version", Terrain.GENERATOR_VERSION), "deposits": land.get("deposits", [])})
+	_boxed = session.balance.has_box(_place, Schema.bond_of(state, _place))
+	if _boxed:
+		world.change_symbol("starbox")
 	_pins = Pins.new()
 	_ui.add_child(_pins)
 
@@ -224,6 +228,11 @@ func _show_title(first: bool) -> void:
 	var name_ := Ui.sticker(Ui.title(_session.worlds.title(_place), 84), 20)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_child(name_)
+	if _session.worlds.is_exo(_place):
+		# 마을 이름은 상상이라, 행성의 진짜 이름을 함께 보여 준다.
+		var real := Ui.sticker(Ui.text(_session.catalog.short_name(_place), 34, Ui.INK, true), 12)
+		real.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_title.add_child(real)
 	if first:
 		# 양쪽 종이에 닿지 않게 한 문장에 한 줄씩 쓴다.
 		var slip := Ui.paper(24, 14)
@@ -257,7 +266,7 @@ func _hide_things(land: Dictionary) -> void:
 	if world.look.has("water"):
 		limit = int(float(world.look["water"]["start"])) - 30
 	var spots: Array = Terrain.treasure_spots(_place, int(land.get("seed", 1)), int(land.get("generator_version", Terrain.GENERATOR_VERSION)),
-			_session.balance.found_count(), 60, limit)
+			_session.balance.found_count(_place), 60, limit)
 	for index: int in range(spots.size()):
 		if index in got:
 			continue
@@ -345,6 +354,8 @@ func _process(delta: float) -> void:
 		if yard != null:
 			yard.sync(_session.state())
 			_refresh_walls()
+		if not _boxed and stage == null and _session.balance.has_box(_place, Schema.bond_of(_session.state(), _place)):
+			_raise_box()
 	walker.frozen = _landing or _main.overlay_open()
 	if stage != null:
 		# 놀이하는 동안에는 무대가 하늘과 카메라를 맡는다.
@@ -374,6 +385,22 @@ func _process(delta: float) -> void:
 	_show_pins()
 	if walker.walked > 60.0:
 		_main.hud.hide_help()
+
+
+## 외계행성에 우체통이 서는 순간: 빈 받침대 자리에 빨간 우체통이 튀어나오고 이웃들이 좋아한다.
+func _raise_box() -> void:
+	_boxed = true
+	world.change_symbol("starbox")
+	_see.add(world.symbol)
+	Sfx.play("build")
+	for person: Dictionary in folk.people:
+		person["node"].cheer(2.4)
+	walker.hero.cheer(2.0)
+	if not Settings.value("calm"):
+		var full: Transform3D = world.symbol.transform
+		world.symbol.transform = full.scaled_local(Vector3(1.25, 0.05, 1.25))
+		var tween := create_tween()
+		tween.tween_property(world.symbol, "transform", full, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _refresh_walls() -> void:

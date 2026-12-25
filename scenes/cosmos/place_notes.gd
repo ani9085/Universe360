@@ -131,7 +131,7 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 	var worlds: RefCounted = _session.worlds
 	var body: Dictionary = catalog.get_body(id)
 	var here: String = state["ship"]["body_id"]
-	var routed: bool = id in _session.balance.route_bodies()
+	var routed: bool = _session.balance.has_route(id)
 	var data := {"title": catalog.short_name(id), "rows": []}
 	if routed:
 		data["words"] = worlds.arrive_text(id)
@@ -152,7 +152,10 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 				data["subtitle"] = "블랙홀 중계소"
 	else:
 		data["words"] = str(_sights.get("bodies", {}).get(id, ""))
-		if str(data["words"]).is_empty():
+		if str(data["words"]).is_empty() and body["kind"] == "star":
+			var around: int = catalog.system_bodies(id).filter(func(other: String) -> bool: return catalog.get_body(other)["kind"] == "planet").size()
+			data["words"] = "행성 %d개가 이 별을 돌아요. 저마다 해가 뜨고 지는 곳이에요." % around if around > 1 else "행성 하나가 이 별을 돌아요."
+		elif str(data["words"]).is_empty():
 			data["words"] = "%s 안쪽에서 %s 행성이에요." % [catalog.short_name(str(body["parent_id"])), _ordinal(id)]
 		data["subtitle"] = _kind_name(body)
 		for fact: Array in PlaceSheet.facts(_session, id):
@@ -163,6 +166,8 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 		data["note"] = NOT_YET
 		if body["kind"] == "star" and _session.worlds.has_world(id + ".isle"):
 			data["note"] = "별에는 내릴 수 없어요. 곁에 있는 정거장에서 올려다봐요."
+		elif body["kind"] in ["star", "pulsar"]:
+			data["note"] = "별에는 내릴 수 없어요. 둘레를 도는 행성에 내려 봐요."
 	if id != here:
 		var span := light_between(here, id)
 		if not span.is_empty():

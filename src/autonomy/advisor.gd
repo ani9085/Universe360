@@ -107,10 +107,10 @@ func free_cell(colony: Dictionary) -> Vector2i:
 	for deposit: Dictionary in colony["deposits"]:
 		occupied[int(deposit["grid_y"]) * Terrain.GRID + int(deposit["grid_x"])] = true
 	for home: int in Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"],
-			_balance.native_count(), colony["deposits"]):
+			_balance.native_count(colony["body_id"]), colony["deposits"]):
 		occupied[home] = true
 	var landmark: Vector2i = Terrain.landmark_spot(colony["body_id"], colony["seed"], colony["generator_version"],
-			_balance.native_count(), colony["deposits"])
+			_balance.native_count(colony["body_id"]), colony["deposits"])
 	if landmark.x >= 0:
 		for step: int in [0, 1, Terrain.GRID, Terrain.GRID + 1]:
 			occupied[landmark.y * Terrain.GRID + landmark.x + step] = true

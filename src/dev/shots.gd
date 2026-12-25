@@ -2,6 +2,7 @@ extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
 ## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
@@ -66,6 +67,7 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 	state["ship"]["origin_id"] = null
 	state["ship"]["travel_ticks_remaining"] = 0
 	state["ship"]["travel_ticks_total"] = 0
+	state["ship"].merge({"drift_at": 0, "way": "", "helper": null, "slow": null}, true)
 	if place not in state["discovered"]:
 		state["discovered"].append(place)
 	if change.is_valid():
@@ -78,6 +80,12 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 
 func _go(name_: String) -> void:
 	var parts := name_.split("/")
+	for index: int in range(parts.size()):
+		# 외계행성은 exo~Kepler-186_f 처럼 적는다(쌍점과 빈칸 대신).
+		if "exo~" in parts[index]:
+			var ends := parts[index].split("exo~")
+			var tail := ends[1].split("@")
+			parts[index] = ends[0] + Exo.id_of(tail[0].replace("_", " ")) + ("@" + tail[1] if tail.size() > 1 else "")
 	var head := parts[0]
 	var value := head.get_slice("=", 1) if "=" in head else ""
 	var seconds := 4.4
@@ -126,6 +134,21 @@ func _go(name_: String) -> void:
 			await _gaze(value, parts)
 		"map":
 			await _map(value, parts)
+		"planets":
+			_stage("sol.earth", true, func(state: Dictionary) -> void:
+				state["bonds"][Exo.id_of("51 Peg b")] = {"points": 30, "greeted": [0, 1, 2], "best": 2, "plays": 1, "last_game": 0, "found": [], "gift": false, "gazed": false}
+				state["discovered"].append(Exo.id_of("51 Peg b"))
+			)
+			await wait(0.6)
+			_main.open_planets()
+			await wait(0.4)
+			if not value.is_empty():
+				if _main.sheet()._tabs.has(value):
+					_main.sheet()._open(value)
+				else:
+					_main.sheet()._search.text = value
+					_main.sheet()._find(value)
+			await wait(0.8)
 		"trips":
 			_stage("sol.earth", true, func(state: Dictionary) -> void:
 				state["trips"] = {"dipper": {"best": 3}, "orion": {"best": 2}, "lyra": {"best": 1}}
@@ -290,6 +313,11 @@ func _game(value: String, parts: PackedStringArray) -> void:
 		_main.close_sheet()
 	if value == "slingshot":
 		await _open_slingshot(place, tier)
+	elif value == "swingby":
+		var made := Games.create(value)
+		made.setup_game(_main, {"place": place, "hero": _main.session.hero_id(), "tier": tier, "first": "sol.jupiter" if place.begins_with("sol.") else ""})
+		made.finished.connect(func(_stars: int) -> void: _main.close_sheet())
+		_main.open_sheet(made)
 	else:
 		_main.view.play_game(1, tier)
 	await wait(0.6)
@@ -336,7 +364,7 @@ func _open_slingshot(place: String, tier: int) -> void:
 
 
 ## map=<지금 있는 곳>[/ground][/mail=<편지 번호>][/pick=<고를 것>][/frame][/stop=<0~7>][/zoom=<광년 자릿수>][/yaw=][/tilt=][/reach=<배>][/bare][/wait=]
-## map=<떠난 곳>/fly=<갈 곳>[/p=<0~1>][/off=<x>+<y>][/catch=<통>]
+## map=<떠난 곳>/fly=<갈 곳>[/p=<0~1>][/off=<x>+<y>][/catch=<통>][/drift[=ask|swingby|sail|friend]][/after=<고른 뒤 지난 틱>][/friend=<친구가 사는 곳>]
 func _map(value: String, parts: PackedStringArray) -> void:
 	var place := "sol.earth" if value.is_empty() else value
 	var options := {}
@@ -354,17 +382,33 @@ func _map(value: String, parts: PackedStringArray) -> void:
 			state["ship"]["destination_id"] = options["fly"]
 			state["ship"]["travel_ticks_total"] = ticks
 			state["ship"]["travel_ticks_remaining"] = ticks
+			if options.has("friend"):
+				state["bonds"][str(options["friend"])] = Schema.new_bond()
+				state["bonds"][str(options["friend"])]["points"] = 60
+			if options.has("drift"):
+				_main.session.navigation.drift.depart(state["ship"], 100, ticks)
+				state["ship"]["travel_ticks_remaining"] = ticks - int(state["ship"]["drift_at"])
 	)
 	if options.has("ground"):
 		await wait(0.4)
 		_main.open_map()
 	await wait(0.5)
 	var view: Node3D = _main.view
+	if options.has("drift"):
+		match str(options["drift"]):
+			"ask": view.flight.ask()
+			"": view.flight._asked = true
+			_:
+				view.flight._asked = true
+				_main.session.dispatch({"type": "CHOOSE_WAY", "way": options["drift"], "stars": 3})
+				await wait(0.3)
+				_main.session.router.step_ticks(int(options.get("after", 0)))
 	if view.flight != null:
 		if options.has("p"):
 			view.flight.hold = float(options["p"])
 		if options.has("off"):
 			view.flight._off = Vector2(float(str(options["off"]).get_slice("+", 0)), float(str(options["off"]).get_slice("+", 1)))
+		print("길의 %d%%" % int(view.flight.progress() * 100.0))
 		for _index: int in range(int(options.get("catch", 0))):
 			view.flight._catch()
 	if options.has("pick"):

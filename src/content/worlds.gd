@@ -2,7 +2,11 @@ extends RefCounted
 ## 세계·이웃·주인공·배달 편지의 글(data/worlds, data/heroes.json, data/post).
 ## 글만 담는다. 점수·우표값 같은 규칙 수치는 balance.json 에 있다.
 
+## 진짜 외계행성의 마을은 자료에서 그때그때 짓는다(exo_worlds.gd). world_ids() 에는 들어 있지 않다.
+
 const JsonUtil := preload("res://src/core/json_util.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
+const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const WORLDS_PATH := "res://data/worlds/worlds.json"
 const STARGAZING_PATH := "res://data/worlds/stargazing.json"
 const HEROES_PATH := "res://data/heroes.json"
@@ -52,11 +56,18 @@ func world_ids() -> Array:
 
 
 func has_world(id: String) -> bool:
-	return _worlds.has(id)
+	return _worlds.has(id) or Exo.has(id)
 
 
 func world(id: String) -> Dictionary:
-	return _worlds.get(id, {})
+	if _worlds.has(id):
+		return _worlds[id]
+	return ExoWorlds.world(id) if Exo.has(id) else {}
+
+
+## 진짜 외계행성에 지은 마을인지
+func is_exo(id: String) -> bool:
+	return Exo.has(id)
 
 
 func waypoint_ids() -> Array:
@@ -74,8 +85,8 @@ func is_relay(id: String) -> bool:
 
 ## 그곳에 붙인 이름(발자국 마을, 가이아 BH1 중계소…).
 func title(id: String) -> String:
-	if _worlds.has(id):
-		return str(_worlds[id]["title"])
+	if has_world(id):
+		return str(world(id)["title"])
 	return str(_waypoints.get(id, {}).get("title", ""))
 
 
@@ -84,11 +95,11 @@ func arrive_text(id: String) -> String:
 
 
 func species(id: String) -> String:
-	return str(_worlds.get(id, {}).get("species", "이웃"))
+	return str(world(id).get("species", "이웃"))
 
 
 func game(id: String) -> String:
-	return str(_worlds.get(id, {}).get("game", ""))
+	return str(world(id).get("game", ""))
 
 
 ## 고리 위처럼 행성을 따라 함께 도는 곳이라 몸무게를 느끼지 못하는 까닭. 그렇지 않은 곳은 빈 문자열.
@@ -111,21 +122,21 @@ func allows_base(id: String) -> bool:
 
 ## 이웃과 나란히 앉아 별을 볼 때의 글 {open, own, known[{id, words, mark, spot}], veil, flip, alias, galaxy}
 func sky(id: String) -> Dictionary:
-	return _skies.get(id, {})
+	return ExoWorlds.sky(id) if Exo.has(id) else _skies.get(id, {})
 
 
 func wish(id: String) -> Dictionary:
-	return _worlds.get(id, {}).get("wish", {})
+	return world(id).get("wish", {})
 
 
 ## 숨은 물건 {name, items[[이름, 이야기]…]}
 func found(id: String) -> Dictionary:
-	return _worlds.get(id, {}).get("found", {"name": "물건", "items": []})
+	return world(id).get("found", {"name": "물건", "items": []})
 
 
 ## 그곳의 이웃 다섯. 지구에는 국장님과, 고르지 않은 주인공 넷이 있다(hero 칸에 id 가 있다).
 func neighbours(id: String, hero_id: String = "") -> Array:
-	var result: Array = _worlds.get(id, {}).get("neighbours", []).duplicate(true)
+	var result: Array = world(id).get("neighbours", []).duplicate(true)
 	if id == EARTH:
 		for other: String in _hero_order:
 			if other != hero_id and result.size() < 5:

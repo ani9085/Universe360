@@ -1,6 +1,7 @@
 extends RefCounted
 ## 천체 카탈로그와 단순 궤도 모델. 궤도 모델은 JPL Horizons 기준값과 비교한다.
 
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Catalog := preload("res://src/catalog/catalog.gd")
 const Ephemeris := preload("res://src/catalog/ephemeris.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
@@ -75,10 +76,10 @@ static func _contents(t: RefCounted, catalog: RefCounted) -> void:
 				"landable", "provenance"]:
 			if not body.has(key):
 				t.ok(false, "%s 에 계약 필드 %s 가 없다" % [id, key])
-		if body["landable"]:
+		if body["landable"] and not Exo.has(id):
 			landable.append(id)
 	landable.sort()
-	t.eq(landable, LANDABLE, "내릴 수 있는 곳 25군데")
+	t.eq(landable, LANDABLE, "손으로 지은 마을 25군데")
 	var copy: Dictionary = catalog.get_body("sol.earth")
 	copy["radius_km"] = 1.0
 	t.ok(float(catalog.get_body("sol.earth")["radius_km"]) > 6000.0, "get_body 는 사본을 돌려준다")

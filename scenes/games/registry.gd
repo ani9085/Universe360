@@ -1,5 +1,5 @@
 extends RefCounted
-## 놀이 스물여섯 가지의 이름과 파일. 세계마다 하나씩, 블랙홀 중계소에는 편지 새총.
+## 놀이의 이름과 파일. 세계마다 하나씩, 블랙홀 중계소에는 편지 새총, 가는 길에 연료가 떨어지면 스윙바이. 외계행성에서는 배워 온 놀이를 돌려 쓰고, 이름은 그곳에 맞게 바꿔 부른다.
 
 const GAMES := {
 	"rps": {"name": "가위바위보", "do": "가위바위보 하기"},
@@ -27,16 +27,30 @@ const GAMES := {
 	"sisters": {"name": "일곱 자매 찾기", "do": "일곱 자매 찾기"},
 	"yut": {"name": "윷놀이", "do": "윷놀이 하기"},
 	"balloon": {"name": "별 부풀리기", "do": "별 부풀리기"},
+	"transit": {"name": "별빛 가리기", "do": "별빛 지켜보기"},
+	"swingby": {"name": "스윙바이", "do": "스윙바이 하기"},
 	"slingshot": {"name": "편지 새총", "do": "편지 새총 쏘기"},
 }
 
 
-static func name_of(id: String) -> String:
-	return str(GAMES.get(id, {}).get("name", "놀이"))
+## 태어난 곳이 이름에 들어간 놀이는 외계행성에서 이렇게 부른다.
+const ABROAD := {
+	"melody": {"name": "노래 말 배우기", "do": "노래 말 배우기"},
+	"orbits": {"name": "형제 행성 연주", "do": "행성 연주하기"},
+	"sisters": {"name": "반짝 친구 찾기", "do": "반짝 친구 찾기"},
+}
 
 
-static func verb(id: String) -> String:
-	return str(GAMES.get(id, {}).get("do", "같이 놀기"))
+static func name_of(id: String, abroad: bool = false) -> String:
+	return str(_entry(id, abroad).get("name", "놀이"))
+
+
+static func verb(id: String, abroad: bool = false) -> String:
+	return str(_entry(id, abroad).get("do", "같이 놀기"))
+
+
+static func _entry(id: String, abroad: bool) -> Dictionary:
+	return ABROAD[id] if abroad and ABROAD.has(id) else GAMES.get(id, {})
 
 
 static func has(id: String) -> bool:

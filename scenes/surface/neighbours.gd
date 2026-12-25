@@ -3,6 +3,8 @@ extends Node3D
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
+const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.5
 const FIGURES := {
@@ -51,6 +53,8 @@ var _random := RandomNumberGenerator.new()
 static func figure_of(place: String, index: int, person: Dictionary) -> Array:
 	if person.has("hero"):
 		return [person["hero"], {"size": SIZE, "seed": index * 1.7}]
+	if Exo.has(place):
+		return ExoLooks.folk(place, index, SIZE)
 	var dress: Array = DRESS.get(place, [["", 1.0]])
 	var own: Array = dress[index % dress.size()]
 	var look := {"size": SIZE * float(own[1]), "seed": index * 1.7 + 0.4}

@@ -106,7 +106,7 @@ func _show_choices() -> void:
 	var game: String = session.worlds.game(_where)
 	if not game.is_empty():
 		var wait: int = session.bond.game_wait(state, _where)
-		var words := Games.verb(game) if wait <= 0 else "쉬는 중이에요 (%d초 뒤)" % wait
+		var words := Games.verb(game, session.worlds.is_exo(_where)) if wait <= 0 else "쉬는 중이에요 (%d초 뒤)" % wait
 		var play := Ui.button(words, func() -> void: wants_game.emit()) if mine else Ui.action(words, func() -> void: wants_game.emit())
 		play.disabled = wait > 0
 		play.set_meta("wait", wait)
@@ -118,7 +118,7 @@ func _show_choices() -> void:
 		_acts.add_child(Ui.button("부탁 듣기", _show_wish))
 	if session.bond.level(state, _where) >= session.balance.gaze_level():
 		_acts.add_child(Ui.button("같이 별 보기", func() -> void: wants_sky.emit()))
-	if bond["found"].size() < session.balance.found_count():
+	if bond["found"].size() < session.balance.found_count(_where):
 		_acts.add_child(Ui.button("숨은 물건 묻기", _ask_hint))
 	if _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button("이야기 듣기", _tell_story))

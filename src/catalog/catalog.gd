@@ -2,7 +2,12 @@ extends RefCounted
 ## 천체 카탈로그(data/catalog/bodies.json). 실제 관측·모델 수치와 그 출처를 제공한다.
 ## 계약: get_body(id) -> Dictionary, list_bodies(parent_id) -> Array
 
+##
+## 다른 별의 진짜 행성 6천여 곳은 따로 있는 자료(exo_catalog.gd)에서, 처음 찾을 때 그 별의 식구만 꺼내 온다.
+## ids() 와 list_bodies() 는 손으로 정리한 천체만 돌려준다.
+
 const JsonUtil := preload("res://src/core/json_util.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const DEFAULT_PATH := "res://data/catalog/bodies.json"
 const STATUSES: Array = ["observed", "modelled", "generated"]
 const KINDS: Array = ["star", "planet", "moon", "dwarf", "pulsar", "blackhole", "galaxy", "imagined"]
@@ -14,6 +19,7 @@ var _bodies: Dictionary = {}
 var _order: Array = []
 var _sources: Dictionary = {}
 var _constants: Dictionary = {}
+var _guests: Dictionary = {}     ## 별의 id → 자료에서 꺼내 온 식구 id 들
 
 
 static func load_default() -> RefCounted:
@@ -34,6 +40,7 @@ static func load_from(path: String) -> RefCounted:
 func load_data(data: Dictionary) -> void:
 	_bodies.clear()
 	_order.clear()
+	_guests.clear()
 	_sources = data.get("sources", {})
 	_constants = data.get("constants", {})
 	for body: Variant in data.get("bodies", []):
@@ -46,12 +53,35 @@ func load_data(data: Dictionary) -> void:
 
 
 func has_body(id: Variant) -> bool:
-	return id is String and _bodies.has(id)
+	return id is String and _find(id)
+
+
+## 아직 꺼내지 않은 외계행성이나 별이면 그 식구를 꺼내 온다. 있으면 참.
+func _find(id: String) -> bool:
+	if _bodies.has(id):
+		return true
+	if not id.begins_with(Exo.PLANET) and not id.begins_with(Exo.STAR):
+		return false
+	var at := Exo.host_index(id)
+	if at < 0:
+		return false
+	_open_family(at)
+	return _bodies.has(id)
+
+
+func _open_family(at: int) -> void:
+	var root: String = Exo.star_id(Exo.Cosmos.hosts()[at][Exo.HOST_NAME])
+	if _guests.has(root):
+		return
+	_guests[root] = []
+	for body: Dictionary in Exo.family_bodies(at):
+		_bodies[body["id"]] = body
+		_guests[root].append(body["id"])
 
 
 ## 천체 정보의 사본. 없는 ID 는 빈 사전.
 func get_body(id: String) -> Dictionary:
-	if not _bodies.has(id):
+	if not _find(id):
 		return {}
 	return _bodies[id].duplicate(true)
 
@@ -74,7 +104,7 @@ func ids() -> Array:
 func system_of(id: String) -> String:
 	var current := id
 	for _depth: int in range(8):
-		if not _bodies.has(current):
+		if not _find(current):
 			return ""
 		var parent: Variant = _bodies[current].get("parent_id")
 		if parent == null:
@@ -85,7 +115,12 @@ func system_of(id: String) -> String:
 
 ## 한 계에 속한 모든 천체 id (뿌리 포함, 카탈로그 순서).
 func system_bodies(root_id: String) -> Array:
-	return _order.filter(func(id: String) -> bool: return system_of(id) == root_id)
+	var own := _order.filter(func(id: String) -> bool: return system_of(id) == root_id)
+	if root_id.begins_with(Exo.STAR):
+		_find(root_id)
+	elif root_id in Exo.ROOTS.values():
+		_open_family(Exo.host_index(root_id))
+	return own + _guests.get(root_id, [])
 
 
 ## 태양에서 이 천체가 속한 계까지의 거리(광년). 태양계 안은 0.
@@ -102,13 +137,13 @@ func is_imagined(id: String) -> bool:
 
 
 func display_name(id: String) -> String:
-	if not _bodies.has(id):
+	if not _find(id):
 		return id
 	return str(_bodies[id].get("name", id))
 
 
 func short_name(id: String) -> String:
-	if not _bodies.has(id):
+	if not _find(id):
 		return id
 	return str(_bodies[id].get("name_ko", _bodies[id].get("name", id)))
 
@@ -123,7 +158,7 @@ func source(key: String) -> Dictionary:
 
 ## 천체의 특정 필드가 어디서 왔는지. 기록이 없으면 빈 사전.
 func provenance(id: String, field: String) -> Dictionary:
-	if not _bodies.has(id):
+	if not _find(id):
 		return {}
 	var key: Variant = _bodies[id].get("provenance", {}).get(field)
 	if not key is String or not _sources.has(key):
@@ -155,9 +190,18 @@ func validate() -> Array:
 		if record.get("data_status") != "generated" and not record.get("source_url") is String:
 			problems.append("출처 %s: 관측·모델 자료에 source_url 이 없습니다." % key)
 	for id: String in _order:
-		var body: Dictionary = _bodies[id]
+		problems.append_array(problems_of(id))
+	return problems
+
+
+## 천체 하나의 문제들
+func problems_of(id: String) -> Array:
+	var problems: Array = []
+	if not _find(id):
+		return ["%s: 천체가 없습니다." % id]
+	for body: Dictionary in [_bodies[id]]:
 		var parent: Variant = body.get("parent_id")
-		if parent != null and not _bodies.has(parent):
+		if parent != null and not _find(parent):
 			problems.append("%s: 부모 %s 가 없습니다." % [id, parent])
 		if not body.get("name") is String or str(body.get("name")).is_empty():
 			problems.append("%s: name 이 없습니다." % id)

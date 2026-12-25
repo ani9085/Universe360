@@ -155,11 +155,11 @@ func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, gri
 		return _placement("INVALID_PLACEMENT", "너무 먼 곳이에요. 조금 더 안쪽에 지어요.")
 	if Terrain.is_pad(grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", "착륙장 자리예요. 다른 칸에 지어요.")
-	if Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(),
+	if Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(colony["body_id"]),
 			colony["deposits"]).has(grid_y * Terrain.GRID + grid_x):
 		return _placement("INVALID_PLACEMENT", "%s네 집이 있는 곳이에요. 다른 자리에 지어요." % (
 				_worlds.species(colony["body_id"]) if _worlds != null else "이웃"))
-	if Terrain.is_landmark(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(),
+	if Terrain.is_landmark(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(colony["body_id"]),
 			colony["deposits"], grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", "마을 한가운데 자리예요. 다른 자리에 지어요.")
 	if not Terrain.is_buildable(colony["body_id"], colony["seed"], colony["generator_version"], grid_x, grid_y):

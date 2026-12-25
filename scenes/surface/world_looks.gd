@@ -13,6 +13,8 @@ extends RefCounted
 ## host:    고리에 선 마을에서 본 주인 행성 {id, azimuth, at_km}. 크기를 키우지 않고 실제 각크기로 그린다.
 ## cover:   발치의 작은 것 [모양, 개수, 작은 배율, 큰 배율, 아래 색, 위 색]
 
+const Exo := preload("res://src/catalog/exo_catalog.gd")
+const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const LOOKS := {
 	"sol.earth": {
 		"inks": ["#c73429", "#285b9a"], "board": "#eef4ee",
@@ -355,6 +357,8 @@ const LOOKS := {
 
 
 static func of(id: String) -> Dictionary:
+	if not LOOKS.has(id) and Exo.has(id):
+		return ExoLooks.of(id)
 	return LOOKS.get(id, LOOKS["sol.earth.moon"])
 
 

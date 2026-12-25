@@ -54,6 +54,9 @@ func prepare() -> void:
 		_head = board_text(Rect2(60, 38, 700, 50), "", 30)
 		_head.add_theme_font_override("font", Ui.font("title"))
 	_words = []
+	if _main.session.worlds.is_exo(place):
+		_learn_abroad()
+		return
 	for other: Dictionary in _main.session.worlds.neighbours(place, hero_id):
 		var song: Array = []
 		for index_: int in range(str(other["word"]).length()):
@@ -62,6 +65,23 @@ func prepare() -> void:
 				song.append(letter)
 		if song.size() >= 2:
 			_words.append({"song": song, "mean": other["meaning"]})
+
+
+## 외계행성의 말은 소리마디마다 음 하나를 준다. 처음 나온 마디부터 도, 미, 솔, 라 차례이고, 노래가 겹치면 끝 음을 바꾼다.
+func _learn_abroad() -> void:
+	var tones := {}
+	var songs: Array = []
+	for other: Dictionary in _main.session.worlds.neighbours(place, hero_id):
+		var word: String = other["word"]
+		var song: Array = []
+		for index_: int in range(word.length()):
+			if not tones.has(word[index_]):
+				tones[word[index_]] = ORDER[tones.size() % 4]
+			song.append(tones[word[index_]])
+		while song in songs:
+			song[-1] = ORDER[(ORDER.find(song[-1]) + 1) % 4]
+		songs.append(song)
+		_words.append({"song": song, "mean": other["meaning"], "word": word})
 
 
 func begin() -> void:
@@ -87,6 +107,8 @@ func _next_ask() -> void:
 				_ask = [number]
 				break
 		_head.text = "이 말은 '%s'예요. 따라 불러 봐요." % _words[_ask[0]]["mean"] if not str(_words[_ask[0]]["mean"]).is_empty() else "따라 불러 봐요."
+		if _words[_ask[0]].has("word"):
+			_head.text = "'%s'%s '%s'예요. 따라 불러 봐요." % [_words[_ask[0]]["word"], Korean.josa(_words[_ask[0]]["word"], "은").trim_prefix(_words[_ask[0]]["word"]), _words[_ask[0]]["mean"]]
 	elif _kind == "line":
 		_ask = [known[0], known[1]]
 		_head.text = "두 낱말을 이어 불러요. 무슨 뜻일까요?"

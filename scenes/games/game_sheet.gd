@@ -15,6 +15,7 @@ extends Control
 
 signal finished(stars: int)
 
+const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -59,6 +60,7 @@ var rng := RandomNumberGenerator.new()
 var held: Dictionary = {}
 
 var _main: Node
+var _name := ""
 var _info: Dictionary = {}
 var _style := "board"
 var _canvas: Control
@@ -140,6 +142,10 @@ func setup_game(main: Node, given: Dictionary) -> void:
 func _ready() -> void:
 	Ui.full(self, false)
 	_info = info()
+	var abroad: bool = _main != null and _main.session.worlds.is_exo(place)
+	if abroad:
+		_info.merge(ExoWorlds.game_words(place, _id()), true)
+	_name = Registry.name_of(_id(), abroad)
 	_style = _info.get("style", "board")
 	_canvas = Control.new()
 	Ui.full(_canvas)
@@ -176,7 +182,7 @@ func _build_tags() -> void:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.visible = false
 	var words := Ui.column(2)
-	words.add_child(Ui.title(Registry.name_of(_id()), 32))
+	words.add_child(Ui.title(_name, 32))
 	_tag_goal = Ui.text(str(_info.get("goal", "")), Ui.SMALL, Ui.INK_SOFT)
 	words.add_child(_tag_goal)
 	tag.add_child(words)
@@ -241,7 +247,7 @@ func _show_intro() -> void:
 	phase = "intro"
 	_intro = _panel(660.0)
 	var body: VBoxContainer = _intro.get_meta("body")
-	body.add_child(Ui.title(Registry.name_of(_id()), 56))
+	body.add_child(Ui.title(_name, 56))
 	body.add_child(Ui.para(str(_info.get("goal", "")), 580.0, 24))
 	body.add_child(Ui.gap(2))
 	var rows := Ui.column(14)

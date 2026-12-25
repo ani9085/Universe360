@@ -73,6 +73,8 @@ const KIND_COLORS := {"star": Color("#ffd98a"), "planet": Color("#e6f2f9"), "moo
 
 
 static func style(body_id: String) -> Dictionary:
+	if body_id.begins_with("exo:"):
+		return load("res://scenes/surface/exo_looks.gd").body(body_id)      # 서로 부르는 사이라 여기서 연다
 	return STYLES.get(body_id, DEFAULT_STYLE)
 
 

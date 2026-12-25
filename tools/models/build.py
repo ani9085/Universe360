@@ -17,7 +17,7 @@ RAW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'buil
 
 
 # 사람은 가까이서 보므로 더 촘촘하게
-DETAIL = {'heroes': 0.62, 'folk': 0.66, 'starfolk': 0.66, 'props': 0.72, 'starprops': 0.72, 'games': 0.80, 'stargames': 0.80, 'base': 0.80}
+DETAIL = {'heroes': 0.62, 'folk': 0.66, 'starfolk': 0.66, 'exofolk': 0.66, 'props': 0.72, 'starprops': 0.72, 'exoprops': 0.72, 'games': 0.80, 'stargames': 0.80, 'base': 0.80}
 
 
 def registry():

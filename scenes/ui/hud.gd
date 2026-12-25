@@ -31,6 +31,7 @@ var _album_tool: Button
 var _base_tool: Button
 var _map_tool: Button
 var _trips_tool: Button
+var _planets_tool: Button
 var _kind := ""
 var _task_key := ""
 var _shown_fuel := -1.0
@@ -147,6 +148,7 @@ func _build_tools() -> void:
 	add_child(_tools)
 	_map_tool = _tool("map", "지도", "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", "별자리 책", "K", func() -> void: _main.open_trips())
+	_planets_tool = _tool("planet", "행성 도감", "P", func() -> void: _main.open_planets())
 	_album_tool = _tool("album", "우표첩", "B", func() -> void: _main.open_album())
 	_base_tool = _tool("base", "기지", "C", func() -> void: _main.view.call("toggle_base"))
 	_tool("menu", "메뉴", "Esc", func() -> void: _main.open_pause())
@@ -187,9 +189,10 @@ func set_place(kind: String) -> void:
 	_help.visible = false
 	var on_ground := kind.begins_with("surface")
 	_place.visible = on_ground
-	_base_tool.visible = on_ground and _session.worlds.allows_base(kind.get_slice(":", 1))
+	_base_tool.visible = on_ground and _session.worlds.allows_base(kind.trim_prefix("surface:"))
 	_map_tool.text = "지도" if on_ground else "지도 접기"
 	_trips_tool.visible = not on_ground
+	_planets_tool.visible = not on_ground
 	if on_ground:
 		Ui.enter(_place, 0.4, Vector2(-16, 0))
 
@@ -199,8 +202,10 @@ func refresh(state: Dictionary) -> void:
 		return
 	var ship: Dictionary = state["ship"]
 	_map_tool.visible = _kind.begins_with("surface") or ship["mode"] == Schema.SURFACE
+	for tool: Button in [_trips_tool, _planets_tool]:
+		tool.visible = not _kind.begins_with("surface") and ship["mode"] != Schema.FLIGHT
 	if _kind.begins_with("surface"):
-		_refresh_bond(state, _kind.get_slice(":", 1))
+		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
@@ -227,14 +232,15 @@ func _refresh_bond(state: Dictionary, place: String) -> void:
 
 func _refresh_task(state: Dictionary) -> void:
 	var task: Dictionary = _session.missions.current(state)
-	var key := "%s|%s" % [task.get("id", ""), task.get("hint", "")]
+	var key := "%s|%s" % [task.get("id", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
 	if key == _task_key:
 		return
 	var changed := not _task_key.is_empty() and _task_key.get_slice("|", 0) != str(task.get("id", ""))
 	_task_key = key
 	if task.is_empty():
 		_task_title.text = "편지를 모두 전했어요"
-		_task_hint.text = "이제 가고 싶은 별로 마음껏 다녀요."
+		var boxes: int = _session.balance.boxes(state).size()
+		_task_hint.text = "행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요." if boxes == 0 else "외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요." % boxes
 	else:
 		_task_title.text = task["title"]
 		_task_hint.text = task["hint"]
@@ -301,8 +307,11 @@ func show_help(entries: Array) -> void:
 
 ## 글이 바뀌어도 늘 화면 가운데에 오도록 폭을 다시 잰다. lift: 화면 아랫변에서 떨어진 높이
 func _centre(tag: Control, lift: float = 44.0) -> void:
-	tag.offset_left = 0.0
-	tag.offset_right = 0.0
+	# 오른쪽 아래 단추 줄과 겹칠 만큼 길면 그만큼 왼쪽으로 비킨다
+	var over: float = (size.x + tag.get_combined_minimum_size().x) * 0.5 + 24.0 - (size.x - 36.0 - _tools.get_combined_minimum_size().x)
+	var aside: float = -maxf(over, 0.0) if lift < 60.0 else 0.0
+	tag.offset_left = aside
+	tag.offset_right = aside
 	tag.offset_top = -lift
 	tag.offset_bottom = -lift
 

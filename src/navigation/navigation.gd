@@ -1,24 +1,28 @@
 extends RefCounted
 ## 항법 모듈. 계약: apply(state, command) -> {ok, code, message, state}, step(state) -> state
-## 명령: TRAVEL, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
+## 명령: TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
 ## 입력 상태는 수정하지 않는다. 실패하면 원래 상태를 그대로 돌려준다.
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Drift := preload("res://src/navigation/drift.gd")
+
+var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
 
 var _catalog: RefCounted
 var _balance: RefCounted
 var _letters: RefCounted
 
 
-func _init(catalog: RefCounted, balance: RefCounted, letters: RefCounted = null) -> void:
+func _init(catalog: RefCounted, balance: RefCounted, letters: RefCounted, worlds: RefCounted) -> void:
 	_catalog = catalog
 	_balance = balance
 	_letters = letters
+	drift = Drift.new(catalog, balance, worlds, letters)
 
 
 ## 현재 위치에서 target_id 로 가는 우표값과 가능 여부. 표면에 있으면 이륙부터 함께 한다.
-## {ok, code, message, fuel, ticks, emergency}
+## {ok, code, message, fuel, ticks, emergency, short}   short: 모자란 채로 떠나 볼 수 있다(TRAVEL 에 short 를 붙인다)
 func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	var ship: Dictionary = state["ship"]
 	if not _catalog.has_body(target_id):
@@ -35,8 +39,12 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 		if target_id == _balance.emergency_body():
 			return _quote(true, "OK", "연료가 모자라 천천히 떠서 돌아가요. 우표값은 받지 않아요.",
 					0, route["ticks"] * _balance.emergency_multiplier(), true)
-		return _quote(false, "INSUFFICIENT_FUEL", "연료가 %d 모자라요. 이웃과 놀거나 부탁을 들어주면 연료가 차요." % (
-				int(route["fuel"]) - int(ship["fuel"])), int(route["fuel"]), int(route["ticks"]))
+		var refusal: String = drift.refusal(state, route["fuel"])
+		var quoted := _quote(false, "INSUFFICIENT_FUEL", refusal, int(route["fuel"]), int(route["ticks"]))
+		if refusal.is_empty():
+			quoted["short"] = true
+			quoted["message"] = "연료가 %d 모자라요. 그래도 떠나면 가는 길에 연료가 떨어져요." % (int(route["fuel"]) - int(ship["fuel"]))
+		return quoted
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
 
 
@@ -44,6 +52,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 	match command.get("type"):
 		"TRAVEL":
 			return _travel(state, command)
+		"CHOOSE_WAY":
+			return drift.choose(state, command)
 		"LAND":
 			return _land(state, command)
 		"TAKEOFF":
@@ -60,9 +70,11 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 func step(state: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	var ship: Dictionary = next["ship"]
-	if ship["mode"] != Schema.FLIGHT:
+	if ship["mode"] != Schema.FLIGHT or Drift.is_adrift(next):
 		return next
 	ship["travel_ticks_remaining"] -= 1
+	if Drift.is_adrift(next):
+		drift.stopped(next)
 	if ship["travel_ticks_remaining"] <= 0:
 		var arrived: String = ship["destination_id"]
 		ship["body_id"] = arrived
@@ -77,7 +89,10 @@ func step(state: Dictionary) -> Dictionary:
 		var first_visit := arrived not in discovered
 		if first_visit:
 			discovered.append(arrived)
+		var gift: String = drift.arrived(next)
 		Schema.add_log(next, "ARRIVAL", "%s 도착했어요." % (_catalog.short_name(arrived) + "에"), arrived)
+		if not gift.is_empty():
+			Schema.add_log(next, "HELP", gift, arrived)
 		if _letters != null:
 			_letters.grant(next, "arrive:%s" % arrived)
 	return next
@@ -86,11 +101,11 @@ func step(state: Dictionary) -> Dictionary:
 func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 	var target: Variant = command.get("body_id")
 	var quoted := quote(state, target)
-	if not quoted["ok"]:
+	var short: bool = quoted["short"] and command.get("short") == true
+	if not quoted["ok"] and not short:
 		return _error(state, quoted["code"], quoted["message"])
 	var next := state.duplicate(true)
 	var ship: Dictionary = next["ship"]
-	ship["fuel"] -= quoted["fuel"]
 	ship["origin_id"] = ship["body_id"]
 	ship["destination_id"] = target
 	ship["travel_ticks_remaining"] = quoted["ticks"]
@@ -98,6 +113,11 @@ func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 	ship["target_id"] = target
 	ship["mode"] = Schema.FLIGHT
 	var message := "%s 떠나요. 연료를 %d 썼어요." % [Korean.josa(_catalog.short_name(target), "으로"), quoted["fuel"]]
+	if short:
+		message = "%s 떠나요. 남은 연료로 갈 수 있는 데까지 가요." % Korean.josa(_catalog.short_name(target), "으로")
+		drift.depart(ship, quoted["fuel"], quoted["ticks"])
+	else:
+		ship["fuel"] -= quoted["fuel"]
 	if quoted["emergency"]:
 		message = "천천히 떠서 %s 돌아가요." % Korean.josa(_catalog.short_name(target), "으로")
 	Schema.add_log(next, "DEPARTURE", message, target)
@@ -215,7 +235,7 @@ func _set_pose(state: Dictionary, command: Dictionary) -> Dictionary:
 
 func _quote(ok: bool, code: String, message: String, fuel: int = 0, ticks: int = 0,
 		emergency: bool = false) -> Dictionary:
-	return {"ok": ok, "code": code, "message": message, "fuel": fuel, "ticks": ticks, "emergency": emergency}
+	return {"ok": ok, "code": code, "message": message, "fuel": fuel, "ticks": ticks, "emergency": emergency, "short": false}
 
 
 func _error(state: Dictionary, code: String, message: String) -> Dictionary:

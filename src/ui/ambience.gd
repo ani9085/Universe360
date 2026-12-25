@@ -7,6 +7,7 @@ extends Node
 const Synth := preload("res://src/ui/synth.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const BED_LONG := 9.0
 const BED_BLEND := 1.5
 
@@ -84,6 +85,16 @@ const PLACES := {
 	"andromeda.library": ["room", 0.4, [["clock", 2.0, 0.16], ["page", 7.0, 0.3]], "paper"],
 	"space": ["cabin", 0.4, [["radio", 26.0, 0.14]], ""],
 }
+## 진짜 외계행성은 날씨마다
+const FAR := {
+	"lava": ["lava", 0.6, [["plop", 3.0, 0.4], ["crackle", 3.4, 0.2]], "stone"], "scorched": ["helmet", 0.45, [["crackle", 5.0, 0.18]], "stone"],
+	"desert": ["gale", 0.4, [["whistle", 14.0, 0.2]], "sand"], "dry": ["breeze", 0.5, [["cricket", 5.0, 0.18]], "grass"], "meadow": ["leaves", 0.5, [["drip", 4.0, 0.24], ["frog", 9.0, 0.24]], "grass"],
+	"eyeball": ["leaves", 0.45, [["owl", 12.0, 0.3], ["cricket", 3.4, 0.18]], "grass"], "frost": ["snowwind", 0.45, [["glint", 7.0, 0.28]], "snow"], "ice": ["helmet", 0.4, [["glint", 5.0, 0.3]], "glass"],
+	"sea_ice": ["waves", 0.5, [["glint", 7.0, 0.26]], "wood"], "sea_steam": ["waves", 0.45, [["bubble", 3.0, 0.32]], "wood"], "sea_mist": ["waves", 0.5, [["drip", 3.0, 0.26], ["whale", 19.0, 0.26]], "wood"],
+	"cloud_fire": ["gale", 0.55, [["crackle", 2.6, 0.2]], "cloud"], "cloud_ember": ["gale", 0.45, [["chime", 11.0, 0.26]], "cloud"], "cloud_dusk": ["breeze", 0.55, [["whistle", 12.0, 0.22]], "cloud"],
+	"cloud_white": ["breeze", 0.5, [["chime", 8.0, 0.26]], "cloud"], "cloud_cream": ["breeze", 0.5, [["chime", 9.0, 0.28]], "cloud"], "cloud_blue": ["gale", 0.6, [["whistle", 9.0, 0.24]], "cloud"],
+	"pebble": ["helmet", 0.45, [["clink", 8.0, 0.2]], "stone"], "ash": ["static", 0.4, [["signal", 9.0, 0.26]], "stone"],
+}
 const QUIET: Array = ["breeze", 0.4, [], "grass"]
 
 var _beds: Array = []          ## 번갈아 쓰는 재생기 둘
@@ -114,6 +125,8 @@ func _ready() -> void:
 
 
 static func of(place: String) -> Array:
+	if Exo.has(place):
+		return FAR.get(Exo.traits(place).get("climate", ""), QUIET)
 	return PLACES.get(place, QUIET)
 
 

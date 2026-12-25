@@ -6,6 +6,7 @@ const FOLDER := "res://data/cosmos/"
 
 static var _facts: Dictionary = {}
 static var _hosts: Array = []
+static var _facilities: Array = []
 static var _clusters: Dictionary = {}
 static var _galaxies: PackedFloat32Array = PackedFloat32Array()
 
@@ -49,11 +50,19 @@ static func called(made: Dictionary) -> String:
 	return made["name"] if str(made["name"]).ends_with("성") else "%s자리" % made["name"]
 
 
-## 행성을 거느린 별 [[이름, [x, y, z], 온도, 별의 수, [[글자, 주기, 반지름, 온도, 연도]…]]…]
+## 행성을 거느린 별. 칸의 뜻은 src/catalog/exo_catalog.gd 의 enum 에 있다. 가까운 별부터.
 static func hosts() -> Array:
 	if _hosts.is_empty():
-		_hosts = _read("hosts.json").get("stars", [])
+		var made := _read("hosts.json")
+		_hosts = made.get("stars", [])
+		_facilities = made.get("facilities", [])
 	return _hosts
+
+
+## 행성을 찾은 망원경과 천문대의 이름들
+static func facilities() -> Array:
+	hosts()
+	return _facilities
 
 
 ## 우체국 길이 이미 닿아 있는 별. 지도에서 고르면 그곳의 종이를 편다. 이름(hosts) → 갈 곳(catalog)

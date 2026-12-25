@@ -22,7 +22,7 @@ const CELL_M := 16.0
 const LOG_LIMIT := 40
 const CAPSULE_LENGTH := 60
 
-const NAVIGATION_COMMANDS: Array = ["TRAVEL", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
+const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
@@ -44,14 +44,21 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 		"ship": {
 			"body_id": body_id, "mode": ORBIT, "destination_id": null, "origin_id": null,
 			"travel_ticks_remaining": 0, "travel_ticks_total": 0, "target_id": null,
+			"drift_at": 0, "way": "", "helper": null, "slow": null,
 			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
 		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null,
+		"voyage": new_voyage(),
 		"letters": {"received": [], "read": [], "right": []},
 		"colonies": {}, "research": 0, "next_entity_id": 1,
 		"discovered": [body_id], "log": [], "log_seq": 0,
 	}
+
+
+## 연료가 떨어졌던 횟수와 그때 고른 방법들. helpers 는 구하러 와 준 이웃이 사는 곳(처음에는 연료를 더 많이 나눠 준다).
+static func new_voyage() -> Dictionary:
+	return {"drifts": 0, "swingby": 0, "sail": 0, "friend": 0, "helpers": []}
 
 
 static func new_colony(body_id: String, seed: int, generator_version: int, capacity: int) -> Dictionary:
@@ -116,6 +123,11 @@ static func normalize(state: Dictionary) -> Dictionary:
 	# 별자리 편지 길이 생기기 전의 v3 저장
 	if state.get("schema_version") == VERSION and not state.has("trips"):
 		state["trips"] = {}
+	# 연료가 떨어져도 떠날 수 있게 되기 전의 v3 저장
+	if not state.has("voyage"):
+		state["voyage"] = new_voyage()
+	if ship is Dictionary:
+		ship.merge({"drift_at": 0, "way": "", "helper": null, "slow": null})
 	return state
 
 
@@ -140,6 +152,9 @@ static func validate_state(value: Variant) -> String:
 		return "tick/research/log_seq/next_entity_id 가 올바르지 않습니다."
 	if not state.get("hero") is String or not _ints(state, ["mail"]):
 		return "hero/mail 이 올바르지 않습니다."
+	var voyage: Variant = state.get("voyage")
+	if not voyage is Dictionary or not _ints(voyage, ["drifts", "swingby", "sail", "friend"]) or not _strings(voyage.get("helpers")):
+		return "voyage 가 올바르지 않습니다."
 	var bond_problem := _validate_bonds(state)
 	if not bond_problem.is_empty():
 		return bond_problem
@@ -290,9 +305,13 @@ static func _validate_ship(value: Variant) -> String:
 		return "ship 의 숫자 필드가 올바르지 않습니다."
 	if not _valid_inventory(ship.get("cargo"), CARGO_RESOURCES):
 		return "ship.cargo 가 올바르지 않습니다."
-	for key: String in ["destination_id", "origin_id", "target_id"]:
+	for key: String in ["destination_id", "origin_id", "target_id", "helper"]:
 		if not ship.has(key) or (ship[key] != null and (not ship[key] is String or ship[key].is_empty())):
 			return "ship.%s 가 올바르지 않습니다." % key
+	if not _ints(ship, ["drift_at"]) or not ship.get("way") is String or not ship.has("slow"):
+		return "ship.drift_at/way/slow 가 올바르지 않습니다."
+	if ship["slow"] != null and (not ship["slow"] is Dictionary or not _ints(ship["slow"], ["from"]) or not _ints(ship["slow"], ["base", "ticks"], 1)):
+		return "ship.slow 가 올바르지 않습니다."
 	var pose: Variant = ship.get("local_pose")
 	if not pose is Dictionary:
 		return "ship.local_pose 가 올바르지 않습니다."
@@ -306,7 +325,7 @@ static func _validate_ship(value: Variant) -> String:
 		if ship["destination_id"] == null or ship["travel_ticks_remaining"] <= 0 \
 				or ship["travel_ticks_total"] < ship["travel_ticks_remaining"]:
 			return "비행 상태가 올바르지 않습니다."
-	elif ship["destination_id"] != null or ship["travel_ticks_remaining"] != 0:
+	elif ship["destination_id"] != null or ship["travel_ticks_remaining"] != 0 or ship["drift_at"] != 0 or ship["slow"] != null:
 		return "정지 상태에 비행 정보가 남아 있습니다."
 	return ""
 

@@ -2,6 +2,7 @@ extends "res://scenes/games/game_sheet.gd"
 ## 일곱 행성 연주(TRAPPIST-1e). 행성이 줄을 지나는 순간 그 행성의 종을 울린다.
 ## 궤도 크기와 도는 시간은 실제 비율 그대로다. 주기가 짧은 행성일수록 높은 소리가 난다.
 
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const STAR_AT := Vector2(372, 350)
 const REACH := 306.0
 const LENGTH := 34.0
@@ -35,24 +36,45 @@ func prepare() -> void:
 
 func begin() -> void:
 	_planets = []
-	var letters: Array = SETS[tier]
-	var catalog: RefCounted = _main.session.catalog
-	var days_e := float(catalog.get_body("trappist1.e")["orbital_period_days"])
-	var far := float(catalog.get_body("trappist1.%s" % letters[-1])["orbit_radius_km"])
-	var days_h := float(catalog.get_body("trappist1.h")["orbital_period_days"])
-	for number: int in range(letters.size()):
-		var body: Dictionary = catalog.get_body("trappist1.%s" % letters[number])
-		var days := float(body["orbital_period_days"])
+	var band := _band()
+	var far := float(band[-1]["away"])
+	var slow := float(band[-1]["days"]) if _abroad() else float(_main.session.catalog.get_body("trappist1.h")["orbital_period_days"])
+	# e 를 기준으로 빠르기를 정한다. 다른 집안에서는 한가운데 행성이 기준이고, 가장 빠른 행성도 칠 수 있을 만큼만 빠르다.
+	var beat: float = PACE[tier] / float(band[band.size() / 2]["days"])
+	if _abroad():
+		beat = maxf(beat, 1.55 / float(band[0]["days"]))
+	else:
+		beat = PACE[tier] / float(_main.session.catalog.get_body("trappist1.e")["orbital_period_days"])
+	for number: int in range(band.size()):
+		var days := float(band[number]["days"])
 		_planets.append({
-			"letter": letters[number], "days": days, "period": days / days_e * PACE[tier] * (1.35 if easy else 1.0),
-			"radius": float(body["orbit_radius_km"]) / far * REACH,
-			"start": 1.4 + [0.0, 7.0, 14.0, 19.0, 23.0][_order(number, letters.size())],
-			"judged": 0, "rung": -9.0, "slip": 0.0, "pitch": BASE * days_h / days, "glow": 0.0,
+			"letter": band[number]["letter"], "days": days, "period": days * beat * (1.35 if easy else 1.0),
+			"radius": float(band[number]["away"]) / far * REACH,
+			"start": 1.4 + [0.0, 7.0, 14.0, 19.0, 23.0][_order(number, band.size())],
+			"judged": 0, "rung": -9.0, "slip": 0.0, "pitch": BASE * slow / days, "glow": 0.0,
 		})
 	_score = 0.0
 	_all = 0
 	_marks_now = []
 	pips(10, _marks_now)
+
+
+func _abroad() -> bool:
+	return Exo.has(place)
+
+
+## 연주할 행성들 [{letter, days, away}] 안쪽부터
+func _band() -> Array:
+	if not _abroad():
+		return (SETS[tier] as Array).map(func(letter: String) -> Dictionary:
+			var body: Dictionary = _main.session.catalog.get_body("trappist1.%s" % letter)
+			return {"letter": letter, "days": body["orbital_period_days"], "away": body["orbit_radius_km"]})
+	var all: Array = ExoWorlds.players(place)
+	var want := mini([3, 4, 5][tier], all.size())
+	var from := clampi(all.find(place) - want / 2, 0, all.size() - want)
+	return all.slice(from, from + want).map(func(id: String) -> Dictionary:
+		var row: Array = Exo.row_of(id)
+		return {"letter": str(row[Exo.NAME]).right(1), "days": row[Exo.PERIOD], "away": row[Exo.AWAY]})
 
 
 ## 가운데 행성부터 하나씩 끼어든다.
@@ -172,8 +194,12 @@ func paint(c: Control) -> void:
 		c.draw_circle(area.position + Vector2(100, area.size.y * 0.5), 19.0, _color(planet["letter"]), true, -1.0, true)
 		words_at(c, str(planet["letter"]), area.position + Vector2(100, area.size.y * 0.5 - 1), 22, Ui.STAMP_PAPER)
 		var font := Ui.font("bold")
-		c.draw_string(font, area.position + Vector2(138, area.size.y * 0.5 - 2), "%.1f일에 한 바퀴" % planet["days"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ui.INK)
+		c.draw_string(font, area.position + Vector2(138, area.size.y * 0.5 - 2), _days(planet["days"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ui.INK)
 		c.draw_string(Ui.font(), area.position + Vector2(138, area.size.y * 0.5 + 24), ("지금 울려요" if on else "곧 끼어들어요") if phase == "play" else "종 %d번" % (number + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK_SOFT)
+
+
+static func _days(days: float) -> String:
+	return "%.1f일에 한 바퀴" % days if days < 100.0 else "%d일에 한 바퀴" % roundi(days)
 
 
 static func _color(letter: String) -> Color:

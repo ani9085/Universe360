@@ -1,5 +1,5 @@
 extends RefCounted
-## 우주가 직접 쓴 이론 편지 90통. 어떤 일이 처음 일어나면(도착·별 3개·단짝·별 보기·별자리 길·외계행성) 한 통씩 온다.
+## 우주가 직접 쓴 이론 편지 99통. 어떤 일이 처음 일어나면(도착·별 3개·단짝·별 보기·별자리 길·외계행성·떨어진 연료·커진 탱크) 한 통씩 온다.
 ## 계약: grant(state, trigger) 는 받은 상태를 직접 고친다(호출자가 복사본을 넘긴다).
 ##       apply(state, command) -> {ok, code, message, state}   READ_LETTER
 
@@ -43,7 +43,7 @@ func letter(id: String) -> Dictionary:
 	return _letters.get(id, {})
 
 
-## 우표첩 열 장 [{id, name}]
+## 우표첩 열한 장 [{id, name}]
 func sheets() -> Array:
 	return _sheets
 
@@ -71,6 +71,13 @@ func grant(state: Dictionary, trigger: String) -> String:
 	return id
 
 
+## 연료 탱크가 커질 때마다 오는 편지
+func grant_tank(state: Dictionary, capacity: int) -> void:
+	for trigger: String in _by_trigger:
+		if trigger.begins_with("tank:") and capacity >= int(trigger.trim_prefix("tank:")):
+			grant(state, trigger)
+
+
 ## 이미 조건을 채운 편지를 한꺼번에 넣는다(예전 저장을 옮겨 올 때).
 func backfill(state: Dictionary, balance: RefCounted) -> void:
 	for body_id: String in state["discovered"]:
@@ -83,6 +90,9 @@ func backfill(state: Dictionary, balance: RefCounted) -> void:
 			grant(state, "level3:%s" % place_id)
 		if bond["gazed"]:
 			grant(state, "gaze")
+	for count: int in range(1, balance.boxes(state).size() + 1):
+		grant(state, "exo:%d" % count)
+	grant_tank(state, balance.fuel_capacity_for(state))
 	for count: int in range(1, state["trips"].size() + 1):
 		grant(state, "trips:%d" % count)
 	for place_id: String in state["relays"]:

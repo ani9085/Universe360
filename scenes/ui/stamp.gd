@@ -60,7 +60,13 @@ func _draw() -> void:
 		var high := size.x * 0.125
 		draw_string(font, Vector2(size.x * 0.09, size.y - size.x * 0.085), "우주 %d" % _number, HORIZONTAL_ALIGNMENT_LEFT, -1, int(high), ink)
 	elif _letter.has("label"):
-		draw_string(Ui.font("title"), Vector2(size.x * 0.09, size.y - size.x * 0.075), str(_letter["label"]), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.84, int(size.x * 0.135),
+		# 긴 이름은 끝까지 읽히게 글자를 줄인다
+		var words: String = _letter["label"]
+		var high := int(size.x * 0.135)
+		var wide := Ui.font("title").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+		if wide > size.x * 0.84:
+			high = maxi(int(high * size.x * 0.84 / wide), int(size.x * 0.09))
+		draw_string(Ui.font("title"), Vector2(size.x * 0.09, size.y - size.x * 0.075), words, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.86, high,
 				Color(str(_letter["stamp"]["inks"][0])))
 
 

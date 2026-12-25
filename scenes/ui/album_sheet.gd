@@ -1,5 +1,5 @@
 extends "res://scenes/ui/sheet.gd"
-## 우표첩. 열 장에 아홉 칸씩, 우주의 이론 아흔 가지. 아직 오지 않은 칸은 어떻게 하면 오는지 알려 준다.
+## 우표첩. 열한 장에 아홉 칸씩, 우주의 이론 아흔아홉 가지. 아직 오지 않은 칸은 어떻게 하면 오는지 알려 준다.
 
 const Stamp := preload("res://scenes/ui/stamp.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -18,7 +18,9 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 	var got: int = state["letters"]["received"].size()
 	var all: int = main.session.letters.ids().size()
 	setup("우표첩", 1160, {"subtitle": "우주의 이론이 보낸 편지 %d통 가운데 %d통을 받았어요. 소인은 %d개 찍혔어요." % [all, got, state["letters"]["right"].size()]})
-	var tabs := Ui.row(10)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 10)
+	tabs.add_theme_constant_override("v_separation", 10)
 	for entry: Dictionary in main.session.letters.sheets():
 		var id: String = entry["id"]
 		var tab := Ui.choice(entry["name"], false, func() -> void: _open_page(id), Ui.SMALL)
@@ -26,9 +28,7 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		tabs.add_child(tab)
 	add_to_head(Ui.button("별자리 책 펼치기", func() -> void: main.open_trips(), Ui.SMALL))
 	if main.capsule_due():
-		tabs.add_child(Ui.spring())
-		var old := Ui.button("그때의 내가 보낸 편지 열기", func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL)
-		tabs.add_child(old)
+		add_to_head(Ui.button("그때의 내가 보낸 편지 열기", func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL))
 	body.add_child(tabs)
 	body.add_child(Ui.gap(4))
 	var line := Ui.row(56)
@@ -134,7 +134,14 @@ func _how(trigger: String) -> String:
 		"trips":
 			return "별자리 편지 길을 처음 다녀오면 와요." if place == "1" else "별자리 편지 길을 %s곳 다녀오면 와요." % place
 		"exo":
-			return "먼 별의 진짜 행성에 처음 내리면 와요." if place == "1" else "먼 별의 진짜 행성을 %s곳 찾아가면 와요." % place
+			return "먼 별의 진짜 행성에 처음 우체통을 세우면 와요." if place == "1" else "먼 별의 진짜 행성 %s곳에 우체통을 세우면 와요." % place
+		"tank":
+			return "연료 탱크가 %s까지 커지면 와요." % place
+		"drift":
+			return "가는 길에 연료가 떨어져 보면 와요." if place == "1" else "가는 길에 연료가 %s번 떨어져 보면 와요." % place
+		"way":
+			return {"swingby": "연료가 떨어졌을 때 행성을 스쳐 지나가 보면 와요.", "sail": "연료가 떨어졌을 때 태양 돛을 펴 보면 와요.",
+					"friend": "연료가 떨어졌을 때 이웃에게 도움을 청해 보면 와요."}[place]
 	var name: String = _main.session.catalog.short_name(place)
 	match trigger.get_slice(":", 0):
 		"arrive":
