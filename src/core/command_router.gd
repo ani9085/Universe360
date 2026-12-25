@@ -15,6 +15,8 @@ var _colony: RefCounted
 var _governor: RefCounted
 var _bond: RefCounted
 var _letters: RefCounted
+var _held := false                ## 여러 일을 한꺼번에 옮기는 동안 화면에 알리지 않는다
+var _late := false
 
 
 func _init(game: RefCounted, navigation: RefCounted, colony: RefCounted, governor: RefCounted = null,
@@ -40,17 +42,43 @@ func tick_fraction() -> float:
 	return 0.0 if _game.peek()["paused"] else _clock.fraction()
 
 
+## 여러 일을 한꺼번에 옮길 때. 풀면 그사이 바뀐 것을 한 번만 알린다.
+func hold(on: bool) -> void:
+	_held = on
+	if not on and _late:
+		_late = false
+		state_changed.emit(snapshot())
+
+
+func _tell() -> void:
+	if _held:
+		_late = true
+	else:
+		state_changed.emit(snapshot())
+
+
+## 시계를 건드리지 않고 상태만 바꾼다.
+func restore_quietly(state: Dictionary) -> bool:
+	_late = _late or _held
+	return _game.replace(state)
+
+
+## 시간은 다른 컴퓨터가 정하고, 여기서는 화면 보간에 쓸 자투리만 흐르게 한다.
+func drift(delta: float) -> void:
+	_clock.drift(delta, int(_game.peek()["speed"]))
+
+
 func new_game(world_seed: int, start: Dictionary = {}) -> void:
 	_game.reset(world_seed, start)
 	_clock.reset()
-	state_changed.emit(snapshot())
+	_tell()
 
 
 func restore(state: Dictionary) -> bool:
 	if not _game.replace(state):
 		return false
 	_clock.reset()
-	state_changed.emit(snapshot())
+	_tell()
 	return true
 
 
@@ -100,9 +128,8 @@ func dispatch(command: Dictionary) -> Dictionary:
 	if not _game.replace(candidate):
 		push_error("router: 모듈이 올바르지 않은 상태를 돌려줬습니다 — %s" % _game.last_error)
 		return _failure("INVALID_STATE", Say.t("처리하다 문제가 생겨서 되돌렸어요. 다시 해 보세요."))
-	var updated := snapshot()
-	state_changed.emit(updated)
-	return Schema.result(true, "OK", message, updated)
+	_tell()
+	return Schema.result(true, "OK", message, snapshot())
 
 
 ## 프레임 delta 를 누적해 필요한 만큼 tick 을 진행한다. 처리한 tick 수를 돌려준다.
@@ -117,7 +144,7 @@ func advance(delta: float) -> int:
 			break
 		processed += 1
 	if processed > 0:
-		state_changed.emit(snapshot())
+		_tell()
 	return processed
 
 
@@ -129,7 +156,8 @@ func step_ticks(count: int) -> int:
 			break
 		processed += 1
 	if processed > 0:
-		state_changed.emit(snapshot())
+		_clock.settle()
+		_tell()
 	return processed
 
 

@@ -25,5 +25,16 @@ func fraction() -> float:
 	return clampf(_pending_seconds / SECONDS_PER_TICK, 0.0, 1.0)
 
 
+## 자투리만 흐르게 한다. 한 tick 을 채우지는 않는다(tick 은 다른 컴퓨터가 알려 준다).
+func drift(delta: float, speed: int) -> void:
+	if is_finite(delta) and delta >= 0.0:
+		_pending_seconds = minf(_pending_seconds + delta * speed, SECONDS_PER_TICK * 0.999)
+
+
+## tick 이 넘어갔으니 자투리를 덜어 낸다.
+func settle() -> void:
+	_pending_seconds = maxf(0.0, _pending_seconds - SECONDS_PER_TICK)
+
+
 func reset() -> void:
 	_pending_seconds = 0.0

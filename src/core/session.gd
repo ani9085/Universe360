@@ -40,7 +40,10 @@ var game: RefCounted
 var router: RefCounted
 var save_store: RefCounted
 var autosave_enabled := true
+var shared: RefCounted            ## 여럿이 함께 여행하는 동안의 약속(src/link/shared_trip.gd). 혼자면 null
+var own_hero := ""                ## 함께 여행할 때 이 컴퓨터의 집배원
 var active := false
+var just_for_fun := false         ## 대결처럼 저장하지 않는 여행. 하던 여행의 저장을 덮어쓰지 않는다
 
 
 func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
@@ -75,11 +78,22 @@ func begin(world_seed: int, hero_id: String) -> void:
 
 ## 주인공의 이름과 글. 아직 고르지 않았으면 빈 사전.
 func hero() -> Dictionary:
-	return worlds.hero(str(router.peek()["hero"]))
+	return worlds.hero(hero_id())
 
 
+## 이 컴퓨터 앞에 앉은 사람의 집배원
 func hero_id() -> String:
+	return own_hero if not own_hero.is_empty() else captain_id()
+
+
+## 이 여행을 시작한 집배원. 지구의 이웃이 누구인지는 이 집배원에 따라 달라진다.
+func captain_id() -> String:
 	return str(router.peek()["hero"])
+
+
+## 남의 여행에 손님으로 와 있는가
+func visiting() -> bool:
+	return shared != null and not shared.leading()
 
 
 ## 읽기 전용 현재 상태(복사하지 않는다).
@@ -88,9 +102,11 @@ func state() -> Dictionary:
 
 
 func dispatch(command: Dictionary) -> Dictionary:
-	var result: Dictionary = router.dispatch(command)
+	var result: Dictionary = shared.ask(command) if visiting() else router.dispatch(command)
 	if result["ok"]:
-		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled:
+		if shared != null and shared.leading():
+			shared.told(command)
+		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled and not visiting() and not just_for_fun:
 			var saved: Dictionary = save_store.save(router.peek())
 			if not saved["ok"]:
 				notice.emit(Say.t("저절로 저장하지 못했어요. %s") % saved["message"], "error")
@@ -102,13 +118,34 @@ func dispatch(command: Dictionary) -> Dictionary:
 	return result
 
 
+## 손님이 한 일도 선장의 컴퓨터에 저절로 저장한다.
+func keep(command: Dictionary) -> void:
+	if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled:
+		save_store.save(router.peek())
+
+
+## 친구의 여행을 받아 손님으로 들어간다.
+func visit() -> void:
+	active = true
+
+
 func advance(delta: float) -> int:
 	if not active:
 		return 0
-	return router.advance(delta)
+	if visiting():
+		router.drift(delta)
+		return 0
+	var passed: int = router.advance(delta)
+	if shared != null:
+		shared.ticked()
+	return passed
 
 
 func save_game() -> Dictionary:
+	if visiting():
+		return {"ok": false, "code": "VISITING", "message": Say.t("함께하는 여행은 방을 연 선장의 컴퓨터에 저장돼요.")}
+	if just_for_fun:
+		return {"ok": false, "code": "JUST_FOR_FUN", "message": Say.t("대결은 저장하지 않아요. 하던 여행은 그대로 있어요.")}
 	var saved: Dictionary = save_store.save(router.peek())
 	notice.emit(saved["message"], "good" if saved["ok"] else "error")
 	return saved
