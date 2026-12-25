@@ -195,7 +195,7 @@ func _wheel(at: Vector2, down: bool, notches: int = 1) -> void:
 
 ## 화면에 보이는 단추 가운데 그 글이 들어 있는 것
 func _find(words: String, under: Node = null) -> Button:
-	words = Say.t(words)
+	words = Say.tight(Say.t(words))              # 화면의 단추처럼 관사를 합친다: "em a Lua" → "na Lua"
 	for node: Node in (under if under != null else _main).find_children("*", "Button", true, false):
 		var button := node as Button
 		if button.is_visible_in_tree() and not button.is_queued_for_deletion() and words in _text_of(button):
