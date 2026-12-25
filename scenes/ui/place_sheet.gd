@@ -14,7 +14,7 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	_main = main
 	var session: RefCounted = main.session
 	var name__: String = session.catalog.short_name(place)
-	setup(session.worlds.title(place), 1120, {"subtitle": Say.t("%s. 천문학 자료에 적힌 이름은 %s") % [name__, Exo.official(place)] if Exo.has(place) else "%s. %s" % [name__, session.worlds.world(place).get("concept", "")]})
+	setup(session.worlds.title(place), 1120, {"subtitle": Say.t("%s. 천문학 자료에 적힌 이름은 %s") % [name__, Exo.official(place)] if Exo.has(place) else Say.after(name__, session.worlds.world(place).get("concept", ""))})
 	body.add_child(Ui.para(session.worlds.arrive_text(place), 1020, Ui.HEAD))
 	body.add_child(Ui.gap(6))
 	var line := Ui.row(64)

@@ -127,7 +127,7 @@ static func _ball_rows(out: Array, session: RefCounted, id: String, body: Dictio
 	elif body.get("equilibrium_temperature_k") != null:
 		out.append([Say.t("온도"), warmth(float(body["equilibrium_temperature_k"])), Say.t("받는 별빛으로 셈한 값")])
 	if card.has("moons"):
-		out.append([Say.t("달"), card["moons"][0], card["moons"][1]])
+		out.append([Say.t("거느린 달"), card["moons"][0], card["moons"][1]])
 	if card.has("air"):
 		out.append([Say.t("공기"), card["air"][0], card["air"][1]])
 

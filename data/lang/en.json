@@ -5371,5 +5371,8 @@
 "%s에서만 짐을 채울 수 있어요.": "You can fill up your cargo only at %s.",
 "더 채울 것이 없어요. 연료는 이웃과 친해지면 더 차요.": "Nothing more to fill up. Get closer to your neighbors and you get more fuel.",
 "연료 +%d": "Fuel +%d",
-"위치 정보가 올바르지 않아요.": "The position data isn't valid."
+"위치 정보가 올바르지 않아요.": "The position data isn't valid.",
+"거느린 달": "Moons",
+"숨 쉬는 공기": "Air",
+"모두 5개": "5 in all"
 }

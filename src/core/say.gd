@@ -122,6 +122,11 @@ static func tight(words: String) -> String:
 	return words
 
 
+## 두 문장을 마침표로 잇는다. 일본말과 중국말은 마침표 모양이 다르고 빈칸을 두지 않는다.
+static func after(first: String, second: String) -> String:
+	return ("%s。%s" if tongue in SQUARE else "%s. %s") % [first, second]
+
+
 ## 두 가지를 잇는다: "얼음과 돌", "ice and stone". 우리말은 앞 낱말에 조사가 이미 붙어 있다.
 static func both(first: String, second: String) -> String:
 	return BOTH[tongue] % [first, second]

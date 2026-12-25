@@ -268,7 +268,7 @@ func _show_home(state: Dictionary, land: Dictionary) -> void:
 	_page.add_child(Ui.text(str(report.get("stage_name", "")), Ui.HEAD, Ui.INK, true))
 	var task: Dictionary = session.missions.current(state, "base")
 	if not task.is_empty():
-		_page.add_child(Ui.para("%s. %s" % [task["title"], task["hint"]], WIDE))
+		_page.add_child(Ui.para(Say.after(task["title"], task["hint"]), WIDE))
 	_page.add_child(_meter(Say.t("전기"), func() -> Array: return [int(_yard.report.get("power_used", 0)), int(_yard.report.get("power_supply", 0))]))
 	var next: Dictionary = session.balance.next_upgrade(int(state["research"]))
 	if next.is_empty():
