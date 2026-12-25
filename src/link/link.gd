@@ -22,7 +22,9 @@ const Wire := preload("res://src/link/wire.gd")
 const Pal := preload("res://src/link/pal.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
-const PATIENCE := 8.0                            ## 들어오겠다는 인사나 대답을 기다리는 시간(초)
+const PATIENCE := 12.0                           ## 들어오겠다는 인사나 대답을 기다리는 시간(초)
+const STALL := 30000                             ## 친구의 컴퓨터가 행성을 불러오느라 이만큼(밀리초) 멈춰도 떠난 것으로 보지 않는다. ENet 은 본디 6초쯤이면 끊는다
+const FAREWELL := 60                             ## 방을 닫을 때 작별 인사가 먼저 닿도록 기다리는 시간(밀리초)
 const TALK_LIMIT := 150                          ## 한 사람이 1초에 보낼 수 있는 말(걷는 모습 빼고)
 
 var seat := -1                                   ## 내 자리. 선장은 0, 이어지지 않았으면 -1
@@ -108,7 +110,10 @@ func host_on(peer: MultiplayerPeer, hero: String) -> void:
 	_peer = peer
 	seat = 0
 	crew = {0: hero}
-	_peer.peer_connected.connect(func(id: int) -> void: _strangers[id] = 0.0)
+	_peer.peer_connected.connect(func(id: int) -> void:
+		_strangers[id] = 0.0
+		_be_patient(id)
+	)
 	_peer.peer_disconnected.connect(_gone)
 	crew_changed.emit()
 
@@ -121,12 +126,20 @@ func join_on(peer: MultiplayerPeer, hero: String) -> void:
 	_hailed = false
 
 
+## 스팀의 길은 따로 도는 일꾼이 지키므로 화면이 멈춰도 끊기지 않는다.
+func _be_patient(id: int) -> void:
+	if _peer is ENetMultiplayerPeer:
+		(_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(32, STALL, STALL * 2)
+
+
 ## 연결을 끊는다. 알릴 것이 없을 때는 아무 말도 하지 않는다.
 func leave() -> void:
 	if _peer != null:
 		if _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 			_post(0 if leading() else 1, "bye")
 			_peer.poll()
+			if not _seats.is_empty():
+				OS.delay_msec(FAREWELL)      # 인사와 끊는 신호가 한꺼번에 닿으면 친구 쪽에서 인사가 버려진다
 		_peer.close()
 	_peer = null
 	seat = -1
@@ -171,6 +184,7 @@ func _process(delta: float) -> void:
 		if not _hailed and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 			_hailed = true
 			_waited = 0.0
+			_be_patient(1)
 			_post(1, "hello", [Wire.NUMBER, version(), _wish])
 		elif _waited > PATIENCE:
 			_end(Say.t("친구의 방에서 대답이 없어요. 초대를 다시 받아 보세요.") if kind == "steam" else Say.t("방에서 대답이 없어요. 주소가 맞는지 다시 살펴보세요."))

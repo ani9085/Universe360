@@ -367,7 +367,13 @@ static func _captain(t: RefCounted) -> void:
 	guest.own_hero = "kkomul"
 	t.eq(guest.hero_id(), "kkomul", "손님은 제 집배원으로 걷는다")
 	t.eq(guest.captain_id(), post.sessions[0].hero_id(), "이웃은 선장의 여행 그대로다")
+	var told: Array = []
+	var watch := func(_state: Dictionary) -> void: told.append(not post.boxes.get([0, 1], []).is_empty())
+	post.settle()
+	post.sessions[0].state_changed.connect(watch)
 	t.ok(post.sessions[0].dispatch({"type": "TAKEOFF"})["ok"], "선장은 로켓을 띄운다")
+	t.eq(told, [true], "선장의 화면이 바뀌기 전에 친구들에게 먼저 알린다")
+	post.sessions[0].state_changed.disconnect(watch)
 	post.settle()
 	t.eq(guest.state()["ship"]["mode"], post.sessions[0].state()["ship"]["mode"], "손님도 함께 떠오른다")
 	post.close()

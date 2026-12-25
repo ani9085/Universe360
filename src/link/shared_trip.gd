@@ -31,19 +31,23 @@ func leading() -> bool:
 
 # ───────────────────────── 선장 ─────────────────────────
 
-## 선장이 스스로 한 일을 알린다.
-func told(command: Dictionary) -> void:
-	send.emit("did", [0, 0, command])
+## 정하고 → 알리고 → 화면을 바꾼다. 새 행성을 불러오는 동안에는 화면이 멈추므로, 그 전에 알려야 친구들도 같은 때에 불러온다.
+func lead(command: Dictionary, from: int = 0, number: int = 0) -> Dictionary:
+	_session.router.hold(true)
+	var result: Dictionary = _session.router.dispatch(command)
+	if result["ok"]:
+		send.emit("did", [from, number, command])
+	_session.router.hold(false)
+	return result
 
 
 ## 손님의 부탁을 듣는다. 되면 모두에게, 안 되면 그 손님에게 알린다. [성공했는가, 까닭]
 func asked(from: int, number: int, command: Dictionary) -> Array:
 	if not Wire.may_ask(command):
 		return [false, "CAPTAIN_ONLY"]
-	var result: Dictionary = _session.router.dispatch(command)
+	var result := lead(command, from, number)
 	if not result["ok"]:
 		return [false, str(result["code"])]
-	send.emit("did", [from, number, command])
 	friend_did.emit(from, command)
 	return [true, ""]
 

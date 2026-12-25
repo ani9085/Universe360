@@ -412,15 +412,17 @@ func _on_link_stopped() -> void:
 	, true)
 
 
-## 선장이 하던 여행(없으면 새 여행)에 방에 모인 친구들을 태운다.
+## 선장이 하던 여행(없으면 새 여행)에 방에 모인 친구들을 태운다. 행성은 친구들에게 알린 다음에 불러온다.
 func travel_together() -> void:
 	var hero: String = link.crew[0]
+	session.router.hold(true)
 	if session.save_store.has_save():
 		continue_game()
 	else:
 		start_new(hero)
 	if _in_game and link.leading():
 		link.begin("trip")
+	session.router.hold(false)
 
 
 ## 선장의 여행이 도착했다. 처음이면 그 별로 들어가고, 다시 받은 것이면 화면은 저절로 맞춰진다.

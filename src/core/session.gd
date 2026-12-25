@@ -102,10 +102,12 @@ func state() -> Dictionary:
 
 
 func dispatch(command: Dictionary) -> Dictionary:
-	var result: Dictionary = shared.ask(command) if visiting() else router.dispatch(command)
+	var result: Dictionary
+	if shared == null:
+		result = router.dispatch(command)
+	else:
+		result = shared.ask(command) if visiting() else shared.lead(command)
 	if result["ok"]:
-		if shared != null and shared.leading():
-			shared.told(command)
 		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled and not visiting() and not just_for_fun:
 			var saved: Dictionary = save_store.save(router.peek())
 			if not saved["ok"]:

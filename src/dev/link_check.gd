@@ -18,6 +18,8 @@ var _role := ""
 var _only := ""
 var _good := 0
 var _bad := 0
+var _farewell := ""                                            ## 방이 닫힐 때 들은 말
+var _slow := maxf(1.0, float(OS.get_environment("SLOW")))      ## 일부러 바쁘게 한 컴퓨터에서 돌릴 때는 SLOW=4 처럼 더 기다린다
 var _races: Array = []
 
 
@@ -30,6 +32,13 @@ func setup(main: Node, argument: String) -> void:
 
 
 func _ready() -> void:
+	if OS.has_environment("SLOW"):
+		_watch()
+	_main.link.closed.connect(func(message: String) -> void:
+		_farewell = message
+		print("끊김  %s  %s" % [_role, message])
+	)
+	_main.link.told.connect(func(words: String, _kind: String) -> void: print("소식  %s  %s" % [_role, words]))
 	_main.session.save_store.delete_all()          # 검사만 쓰는 저장 파일(user://dev_link/)
 	await get_tree().create_timer(0.5).timeout
 	if _role == "host":
@@ -38,6 +47,17 @@ func _ready() -> void:
 		await _guest(1 if _role == "guest1" else 2)
 	print("끝  %s  통과 %d, 실패 %d" % [_role, _good, _bad])
 	get_tree().quit(1 if _bad > 0 else 0)
+
+
+## 화면이 1초 넘게 멈춘 때를 적는다.
+func _watch() -> void:
+	var last := Time.get_ticks_msec()
+	while is_inside_tree():
+		await get_tree().process_frame
+		var now := Time.get_ticks_msec()
+		if now - last > 1000:
+			print("멈춤  %s  %.1f초  (%s까지)" % [_role, (now - last) / 1000.0, Time.get_time_string_from_system()])
+		last = now
 
 
 func _ok(good: bool, words: String) -> void:
@@ -50,7 +70,7 @@ func _ok(good: bool, words: String) -> void:
 
 ## 될 때까지 기다린다. 끝내 안 되면 실패로 적는다.
 func _until(test: Callable, words: String, seconds: float = 25.0) -> bool:
-	var left := seconds
+	var left := seconds * _slow
 	while left > 0.0:
 		if test.call():
 			_ok(true, words)
@@ -153,10 +173,20 @@ func _guest(number: int) -> void:
 	await _guest_match(number)
 
 
+## 선장이 아직 방을 열지 않았으면 열릴 때까지 다시 두드린다.
+func _knock(hero: String) -> void:
+	var link: Node = _main.link
+	await _until(func() -> bool:
+		if not link.on() and not link.knocking():
+			link.join("127.0.0.1", hero)
+		return link.on()
+	, "방을 두드려 들어간다", 60.0)
+
+
 func _guest_trip(number: int) -> void:
 	var link: Node = _main.link
 	await _wait(1.0 + number * 0.4)
-	_ok(link.join("127.0.0.1", "haru") == OK, "방을 두드린다")
+	await _knock("haru")
 	await _until(func() -> bool: return link.on() and _main.sheet() is RoomSheet, "방에 들어왔다")
 	await _until(func() -> bool: return _on_ground(Schema.EARTH), "선장의 여행을 받아 지구에 내렸다", 40.0)
 	_ok(_main.session.visiting() and _main.session.hero_id() == link.crew[link.seat], "나는 %s 로 걷는다" % _main.session.hero_id())
@@ -193,7 +223,7 @@ func _guest_trip(number: int) -> void:
 func _guest_match(number: int) -> void:
 	var link: Node = _main.link
 	await _wait(2.0 + (number - 1) * 0.5)
-	_ok(link.join("127.0.0.1", "bori") == OK, "방을 다시 두드린다")
+	await _knock("bori")
 	await _until(func() -> bool: return link.on(), "방에 다시 들어왔다")
 	if _only != "duel":
 		await _until(func() -> bool: return link.mode == "race", "선장이 시합을 시작했다")
@@ -203,6 +233,8 @@ func _guest_match(number: int) -> void:
 	if _only != "race":
 		await _duel()
 	await _until(func() -> bool: return not link.on(), "방이 닫혔다", 60.0)
+	if not OS.has_environment("SLOW"):
+		_ok(_farewell == "선장이 방을 닫았어요.", "선장이 방을 닫았다고 들었다: %s" % _farewell)
 
 
 # ───────────────────────── 함께 하는 일 ─────────────────────────
