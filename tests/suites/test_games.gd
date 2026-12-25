@@ -4,12 +4,85 @@ extends RefCounted
 const Yut := preload("res://src/content/yut_rules.gd")
 const Registry := preload("res://scenes/games/registry.gd")
 const Worlds := preload("res://src/content/worlds.gd")
+const Balloon := preload("res://scenes/games/balloon_game.gd")
 
 
 static func run(t: RefCounted) -> void:
 	t.suite("games")
 	_yut(t)
 	_registry(t)
+	_odds(t)
+
+
+## 운이 섞인 놀이의 난이도. 한 판으로는 알 수 없으므로 여러 판을 두어 이길 확률을 잰다.
+static func _odds(t: RefCounted) -> void:
+	for tier: int in range(3):
+		print("  이길 확률 어려움 %d  윷놀이 맞춤 %.0f%% 안 맞춤 %.0f%%  별 부풀리기 조심 %.0f%% 버팀 %.0f%%" % [tier, _yut_wins(tier, true) * 100.0,
+				_yut_wins(tier, false) * 100.0, _balloon_wins(tier, 0.12) * 100.0, _balloon_wins(tier, 0.45) * 100.0])
+		var aimed := _yut_wins(tier, true)
+		var loose := _yut_wins(tier, false)
+		t.ok(aimed >= 0.60 and aimed <= 0.92, "윷놀이 어려움 %d: 바늘을 맞추면 이길 확률 %.0f%%" % [tier, aimed * 100.0])
+		t.ok(aimed > loose + 0.08, "윷놀이 어려움 %d: 바늘을 안 맞추면 %.0f%%로 떨어진다" % [tier, loose * 100.0])
+		var timid := _balloon_wins(tier, 0.12)
+		var bold := _balloon_wins(tier, 0.45)
+		t.ok(timid >= 0.50, "별 부풀리기 어려움 %d: 떨리자마자 묶어도 이길 확률 %.0f%%" % [tier, timid * 100.0])
+		# 처음 만난 이웃(어려움 0)은 어린이도 이기게 두고, 친해진 뒤에는 질 수도 있어야 한다.
+		t.ok(bold > timid and (tier == 0 or bold <= 0.97), "별 부풀리기 어려움 %d: 조금 더 버티면 %.0f%%" % [tier, bold * 100.0])
+
+
+static func _yut_wins(tier: int, aimed: bool) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var roll := func() -> float: return rng.randf()
+	var wins := 0
+	for _game: int in range(300):
+		var board := Yut.fresh(2)
+		var side := 0
+		while not Yut.won(board, 0) and not Yut.won(board, 1):
+			var throws := 1
+			var values: Array = []
+			while throws > 0 or not values.is_empty():
+				while throws > 0:
+					throws -= 1
+					var value := Yut.value_of(Yut.toss(roll, aimed and side == 0))
+					values.append(value)
+					throws += 1 if Yut.again(value) else 0
+				var pick := Yut.choose(board, side, values, 1.0 if side == 0 else float(Yut.CARE[tier]), roll)
+				if pick.is_empty():
+					break
+				var made := Yut.play(board, side, pick[1], values[pick[0]])
+				values.remove_at(pick[0])
+				board = made["board"]
+				throws += 1 if made["caught"] > 0 else 0
+				if Yut.won(board, side):
+					break
+			side = 1 - side
+		wins += 1 if Yut.won(board, 0) else 0
+	return wins / 300.0
+
+
+## stop: 떨림이 이만큼 되면 묶는 사람. 세 판을 먼저 이기면 끝.
+static func _balloon_wins(tier: int, stop: float) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var ratio := 0.0
+	while smoothstep(Balloon.shake_from(tier, false), 1.0, ratio) < stop:
+		ratio += 0.002
+	var wins := 0
+	for _game: int in range(600):
+		var own := 0
+		var other := 0
+		while own < 3 and other < 3:
+			var mine := ratio * rng.randf_range(0.97, 1.03)
+			var limit := rng.randf_range(0.97, 1.03)
+			var goal := limit * Balloon.rival_goal(rng, tier, false)
+			var theirs := goal if goal < limit else 0.0
+			if mine > theirs:
+				own += 1
+			else:
+				other += 1
+		wins += 1 if own == 3 else 0
+	return wins / 600.0
 
 
 static func _walk(steps: Array) -> Array:

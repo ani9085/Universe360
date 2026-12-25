@@ -121,12 +121,7 @@ func _throw() -> void:
 	Sfx.play("whoosh", 0.7)
 	var wild := absf(_power - 0.5) * 2.0
 	var out: bool = tier > 0 and not easy and wild > [2.0, 0.86, 0.76][tier]
-	_sticks = _toss()
-	# 힘을 딱 맞추면 가락이 고르게 돌아, 두 번 던져 나은 쪽을 고른 만큼 잘 나온다.
-	if _turn == 0 and wild < 0.4:
-		var other := _toss()
-		if Yut.value_of(other) > Yut.value_of(_sticks):
-			_sticks = other
+	_sticks = Yut.toss(func() -> float: return rng.randf(), _turn == 0 and wild < 0.4)
 	for stick: int in range(4):
 		var spread := 0.35 + wild * 0.5
 		var there := MAT.get_center() + Vector2((stick - 1.5) * 74.0 + rng.randf_range(-12, 12), rng.randf_range(-60, 60) * spread)
@@ -134,10 +129,6 @@ func _throw() -> void:
 			there = MAT.get_center() + Vector2(120.0, MAT.size.y * 0.5 + 34.0)
 		_falls[stick] = {"at": there, "turn": rng.randf_range(-0.5, 0.5), "spin": rng.randf_range(2.0, 4.0) * (1.0 if rng.randf() < 0.5 else -1.0)}
 	set_meta("out", out)
-
-
-func _toss() -> Array:
-	return range(4).map(func(_stick: int) -> bool: return rng.randf() < 0.56)
 
 
 func _landed() -> void:
@@ -241,7 +232,7 @@ func play(delta: float) -> void:
 				_next_step()
 		"pick":
 			if _turn == 1 and _clock > 0.7:
-				var pick: Array = Yut.choose(_board, 1, _values, [0.3, 0.7, 1.0][tier], func() -> float: return rng.randf())
+				var pick: Array = Yut.choose(_board, 1, _values, Yut.CARE[tier], func() -> float: return rng.randf())
 				_go(pick)
 		"walk":
 			var path: Array = _walk["path"]

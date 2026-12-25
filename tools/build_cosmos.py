@@ -226,7 +226,7 @@ def main(raw):
         names = json.load(handle)
     with open(os.path.join(ROOT, "tools", "data", "constellations.json"), encoding="utf-8") as handle:
         for figure in json.load(handle):
-            # 별: 자리(광년), 겉보기 등급, 빛깔(B−V), HIP 번호, 이름, 한마디
+            # 별: 자리(광년), 겉보기 등급, 빛깔(B−V), HIP 번호, 이름, 한마디[, 따로 잰 거리(광년)]
             figures.append({"id": figure["id"], "name": figure["name"], "note": figure["note"],
                             "stars": [rounded(sky[index[h]][:3], 2) + [round(float(sky[index[h]][3]), 2), round(float(sky[index[h]][4]), 2), h]
                                       + names.get(str(h), ["", ""]) for h in figure["hip"]],

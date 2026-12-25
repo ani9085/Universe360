@@ -101,12 +101,22 @@ func _new_round() -> void:
 		ball["node"].visible = true
 		ball["limit"] = limit * rng.randf_range(0.97, 1.03)
 	# 이웃은 자기 별이 떨리기 시작하는 곳을 어림한다. 친해질수록 어림이 좋아진다.
-	var nerve: float = [0.62, 0.74, 0.83][tier] * (0.9 if easy else 1.0)
-	_theirs["goal"] = float(_theirs["limit"]) * clampf(rng.randfn(nerve, [0.17, 0.14, 0.11][tier]), 0.35, 1.08)
+	_theirs["goal"] = float(_theirs["limit"]) * rival_goal(rng, tier, easy)
 	_state = "blow"
 	_clock = 0.0
 	_down = false
 	say(["크게, 크게! 그래도 살살!", "이번 별은 얼마나 버틸까?", "후우, 후우. 숨을 골라."][(_round - 1) % 3], 1.7)
+
+
+## 이웃이 멈추려는 크기(버티는 크기의 몇 배인가). 1 을 넘으면 터뜨린다.
+static func rival_goal(random: RandomNumberGenerator, level: int, gentle: bool) -> float:
+	var nerve: float = [0.62, 0.74, 0.83][level] * (0.9 if gentle else 1.0)
+	return clampf(random.randfn(nerve, [0.17, 0.14, 0.11][level]), 0.35, 1.08)
+
+
+## 떨림이 이만큼 보이는 때의 크기(버티는 크기의 몇 배인가)
+static func shake_from(level: int, gentle: bool) -> float:
+	return [0.66, 0.74, 0.80][level] - (0.10 if gentle else 0.0)
 
 
 func press(name_: String) -> void:
@@ -241,7 +251,7 @@ func _judge() -> void:
 
 ## 얼마나 위태로운가(0 멀쩡 → 1 터지기 직전)
 func _danger(ball: Dictionary) -> float:
-	return smoothstep([0.66, 0.74, 0.80][tier] - (0.10 if easy else 0.0), 1.0, float(ball["size"]) / float(ball["limit"]))
+	return smoothstep(shake_from(tier, easy), 1.0, float(ball["size"]) / float(ball["limit"]))
 
 
 func _show(delta: float) -> void:

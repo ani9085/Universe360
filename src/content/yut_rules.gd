@@ -10,6 +10,8 @@ const CENTER := 22
 const HOME := -1                          ## 아직 나가지 않은 말
 const DONE := 99                          ## 난 말
 const MARKS := {-1: "뒷도", 1: "도", 2: "개", 3: "걸", 4: "윷", 5: "모"}
+const FLAT_CHANCE := 0.56                 ## 가락 하나가 배를 위로 보일 확률
+const CARE: Array = [0.3, 0.7, 1.0]       ## 이웃이 수를 꼼꼼히 셈하는 정도(어려움 단계)
 const ROUTE_A: Array = [5, 20, 21, 22, 23, 24, 15]        ## 모에서 꺾은 길
 const ROUTE_B: Array = [10, 25, 26, 22, 27, 28, 0]        ## 뒷모에서 꺾은 길
 
@@ -36,6 +38,16 @@ static func value_of(sticks: Array) -> int:
 	if flat == 1 and sticks[0]:
 		return -1
 	return 5 if flat == 0 else flat
+
+
+## 네 가락을 던진다. aimed: 바늘을 노란 칸에 맞췄으면 두 번 던져 나은 쪽을 고른 만큼 잘 나온다.
+static func toss(roll: Callable, aimed: bool) -> Array:
+	var best: Array = range(4).map(func(_stick: int) -> bool: return roll.call() < FLAT_CHANCE)
+	if aimed:
+		var other: Array = range(4).map(func(_stick: int) -> bool: return roll.call() < FLAT_CHANCE)
+		if value_of(other) > value_of(best):
+			return other
+	return best
 
 
 static func again(value: int) -> bool:

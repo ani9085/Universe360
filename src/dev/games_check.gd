@@ -1,16 +1,19 @@
 extends Node
-## 열다섯 놀이를 어려움 세 단계로 끝까지 스스로 해 본다.  godot --path . -- --games[=<이름,이름…>]
+## 모든 놀이를 어려움 세 단계로 끝까지 스스로 해 본다.  godot --path . -- --games[=<이름,이름…>]
 ## 놀이마다 별을 몇 개 받았는지, 놀이 속 시간으로 몇 초 걸렸는지 적는다. 다시 하기와 도중에 그만두기도 한 번씩 해 본다.
+## 운이 섞인 놀이(LUCK)는 잘해도 질 수 있다. 진 판은 통과에 넣지 않고 '짐'으로 따로 세며, 난이도는 tests/suites/test_games.gd 가 이길 확률로 잰다.
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const RELAYS := ["gaiabh1", "cygx1", "sgra"]
+const LUCK := ["yut", "balloon"]
 const LIMIT := 260.0            ## 놀이 속 시간으로 이만큼 지나도 안 끝나면 실패
 
 var _main: Node
 var _only: PackedStringArray = []
 var _failed := 0
 var _passed := 0
+var _lost := 0
 
 
 func setup(main: Node, argument: String) -> void:
@@ -28,7 +31,7 @@ func _ready() -> void:
 		for tier: int in range(3):
 			await _try(id, tier)
 	Engine.time_scale = 1.0
-	print("놀이 검사 끝: 통과 %d, 실패 %d" % [_passed, _failed])
+	print("놀이 검사 끝: 통과 %d, 짐 %d, 실패 %d" % [_passed, _lost, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
@@ -46,7 +49,8 @@ func _try(id: String, tier: int) -> void:
 	game.auto = true
 	var seconds := await _until_result(game)
 	var stars: int = game._earned if game.phase == "result" else -1
-	var good := stars >= 2 and input_note.is_empty()
+	var lost := stars == 1 and id in LUCK
+	var good := (stars >= 2 or lost) and input_note.is_empty()
 	var note := input_note
 	if good and tier == 0:
 		# 다시 하기 → 도중에 그만두기
@@ -64,11 +68,13 @@ func _try(id: String, tier: int) -> void:
 	if _main.sheet() != null:
 		good = false
 		note += " 종이가 닫히지 않음"
-	if good:
+	if good and lost:
+		_lost += 1
+	elif good:
 		_passed += 1
 	else:
 		_failed += 1
-	print("%s  %-14s 어려움 %d  별 %d  %5.1f초%s" % ["통과" if good else "실패", id, tier, stars, seconds, note])
+	print("%s  %-14s 어려움 %d  별 %d  %5.1f초%s" % [("짐  " if lost else "통과") if good else "실패", id, tier, stars, seconds, note])
 
 
 func _place_of(id: String, tier: int) -> String:
