@@ -4,7 +4,7 @@ GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}
 cd "$(dirname "$0")/.." || exit 1
 LOG="docs/evidence/_tmp/games_check.log"
 mkdir -p docs/evidence/_tmp
-timeout "${LIMIT:-900}" "$GODOT" --path . --resolution 1280x720 -- "--games${1:+=$1}" > "$LOG" 2>&1
+timeout "${LIMIT:-900}" "$GODOT" --path . --resolution 1280x720 -- "--games${1:+=$1}" "--tongue=${TONGUE:-ko}" > "$LOG" 2>&1
 echo "끝남 $?"
 grep -E "통과|짐  |실패" "$LOG"
 grep -E "ERROR|WARNING|   at:" "$LOG" | grep -v "backtrace" | sort | uniq -c | sort -rn | head -14

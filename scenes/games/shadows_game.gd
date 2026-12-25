@@ -25,12 +25,12 @@ var _dashes: Array = []                   ## 맞출 모양을 따라 붙인 점�
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "블록을 쌓아 두 그림자를 점선 모양에 맞춰요.",
-		"how": [[["←", "↑", "→", "↓"], "쌓을 칸을 골라요."], [["Space"], "블록을 하나 올려요. 세 개까지 쌓여요."], [["Z"], "블록을 하나 내려요."], "마우스 왼쪽으로 올리고 오른쪽으로 내려도 돼요. 블록을 적게 쓸수록 좋아요."],
-		"keys": [[["Space"], "올리기"], [["Z"], "내리기"]],
-		"why_title": "왜 그림자가 둘일까요?",
-		"why": "이 달이 도는 케플러-16b는 해가 둘인 행성이에요. 두 별이 41일마다 서로를 한 바퀴 돌아요. 2011년에, 별 둘을 함께 도는 행성으로는 처음 확인됐어요. 달과 마을은 우리가 상상한 곳이에요.",
-		"lines": {3: "블록을 하나도 낭비하지 않았어요! 극장이 박수로 가득해요.", 2: "두 그림자가 꼭 맞았어요. 멋진 무대였어요.", 1: "그림자를 맞춰 냈어요."},
+		"goal": Say.t("블록을 쌓아 두 그림자를 점선 모양에 맞춰요."),
+		"how": [[["←", "↑", "→", "↓"], Say.t("쌓을 칸을 골라요.")], [["Space"], Say.t("블록을 하나 올려요. 세 개까지 쌓여요.")], [["Z"], Say.t("블록을 하나 내려요.")], Say.t("마우스 왼쪽으로 올리고 오른쪽으로 내려도 돼요. 블록을 적게 쓸수록 좋아요.")],
+		"keys": [[["Space"], Say.t("올리기")], [["Z"], Say.t("내리기")]],
+		"why_title": Say.t("왜 그림자가 둘일까요?"),
+		"why": Say.t("이 달이 도는 케플러-16b는 해가 둘인 행성이에요. 두 별이 41일마다 서로를 한 바퀴 돌아요. 2011년에, 별 둘을 함께 도는 행성으로는 처음 확인됐어요. 달과 마을은 우리가 상상한 곳이에요."),
+		"lines": {3: Say.t("블록을 하나도 낭비하지 않았어요! 극장이 박수로 가득해요."), 2: Say.t("두 그림자가 꼭 맞았어요. 멋진 무대였어요."), 1: Say.t("그림자를 맞춰 냈어요.")},
 	}
 
 
@@ -249,7 +249,7 @@ func _put(change: int) -> void:
 			_state = "ask"
 			_guide.visible = false
 			Sfx.play("good")
-			choices([{"words": "이대로 보여 주기"}, {"words": "블록 줄여 보기"}], 300.0)
+			choices([{"words": Say.t("이대로 보여 주기")}, {"words": Say.t("블록 줄여 보기")}], 300.0)
 
 
 func _accept() -> void:
@@ -258,7 +258,7 @@ func _accept() -> void:
 	clear_choices()
 	_marks_now.append(2 if _used() <= _least else 1)
 	pips(ROUNDS, _marks_now)
-	pop("딱 맞았어요!" if _used() <= _least else "그림자가 맞았어요!", Vector2(size.x * 0.5, 262))
+	pop(Say.t("딱 맞았어요!") if _used() <= _least else Say.t("그림자가 맞았어요!"), Vector2(size.x * 0.5, 262))
 	Sfx.play("friend")
 	stage.hero.cheer(1.0)
 	stage.guest.cheer(1.2)
@@ -312,9 +312,9 @@ func _cell_under(at: Vector2) -> Vector2i:
 
 func paint(c: Control) -> void:
 	if phase == "play":
-		var words := "블록 %d개" % _used()
+		var words := Say.t("블록 %d개") % _used()
 		if _state == "ask":
-			words = "그림자가 맞았어요! 블록 %d개를 썼어요. %d개로도 만들 수 있어요." % [_used(), _least]
+			words = Say.t("그림자가 맞았어요! 블록 %d개를 썼어요. %d개로도 만들 수 있어요.") % [_used(), _least]
 		var font := Ui.font("bold")
 		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 48.0
 		var area := Rect2((size.x - wide) * 0.5, 104, wide, 56)

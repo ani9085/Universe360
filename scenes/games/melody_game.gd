@@ -34,12 +34,12 @@ var _seen: Array = []                     ## 지금까지 울린 음(그림에 �
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "세 음으로 된 말을 배워서 노래로 이야기해요.",
-		"how": [[["1", "2", "3", "4"], "방울을 울려요. 작은 방울일수록 높은 소리예요."], [["Space"], "노래를 다시 들어요."], "처음에는 따라 부르고, 그다음에는 뜻을 맞혀요. 마지막에는 노래로 대답해요."],
-		"keys": [[["1", "~", "4"], "방울 울리기"], [["Space"], "다시 듣기"]],
-		"why_title": "왜 노래로 말할까요?",
-		"why": "유로파의 두꺼운 얼음 밑은 빛이 닿지 않는 깜깜한 바다예요. 물속에서는 소리가 공기에서보다 네 배쯤 빨리 퍼져서, 지구의 고래도 노래로 멀리 있는 친구를 불러요. 유로파에 정말 누가 사는지는 아직 아무도 몰라요.",
-		"lines": {3: "울림이가 합창단 자리를 하나 비워 두겠대요!", 2: "이제 웬만한 인사는 노래로 할 수 있어요.", 1: "조금 서툴지만 마음은 잘 전해졌어요."},
+		"goal": Say.t("세 음으로 된 말을 배워서 노래로 이야기해요."),
+		"how": [[["1", "2", "3", "4"], Say.t("방울을 울려요. 작은 방울일수록 높은 소리예요.")], [["Space"], Say.t("노래를 다시 들어요.")], Say.t("처음에는 따라 부르고, 그다음에는 뜻을 맞혀요. 마지막에는 노래로 대답해요.")],
+		"keys": [[["1", "~", "4"], Say.t("방울 울리기")], [["Space"], Say.t("다시 듣기")]],
+		"why_title": Say.t("왜 노래로 말할까요?"),
+		"why": Say.t("유로파의 두꺼운 얼음 밑은 빛이 닿지 않는 깜깜한 바다예요. 물속에서는 소리가 공기에서보다 네 배쯤 빨리 퍼져서, 지구의 고래도 노래로 멀리 있는 친구를 불러요. 유로파에 정말 누가 사는지는 아직 아무도 몰라요."),
+		"lines": {3: Say.t("울림이가 합창단 자리를 하나 비워 두겠대요!"), 2: Say.t("이제 웬만한 인사는 노래로 할 수 있어요."), 1: Say.t("조금 서툴지만 마음은 잘 전해졌어요.")},
 	}
 
 
@@ -59,8 +59,8 @@ func prepare() -> void:
 		return
 	for other: Dictionary in _main.session.worlds.neighbours(place, hero_id):
 		var song: Array = []
-		for index_: int in range(str(other["word"]).length()):
-			var letter := str(other["word"])[index_]
+		for index_: int in range(str(other["song"]).length()):
+			var letter := str(other["song"])[index_]
 			if NOTES.has(letter):
 				song.append(letter)
 		if song.size() >= 2:
@@ -72,7 +72,7 @@ func _learn_abroad() -> void:
 	var tones := {}
 	var songs: Array = []
 	for other: Dictionary in _main.session.worlds.neighbours(place, hero_id):
-		var word: String = other["word"]
+		var word: String = other["song"]
 		var song: Array = []
 		for index_: int in range(word.length()):
 			if not tones.has(word[index_]):
@@ -81,7 +81,7 @@ func _learn_abroad() -> void:
 		while song in songs:
 			song[-1] = ORDER[(ORDER.find(song[-1]) + 1) % 4]
 		songs.append(song)
-		_words.append({"song": song, "mean": other["meaning"], "word": word})
+		_words.append({"song": song, "mean": other["meaning"], "word": other["word"]})
 
 
 func begin() -> void:
@@ -106,18 +106,18 @@ func _next_ask() -> void:
 			if number not in _known:
 				_ask = [number]
 				break
-		_head.text = "이 말은 '%s'예요. 따라 불러 봐요." % _words[_ask[0]]["mean"] if not str(_words[_ask[0]]["mean"]).is_empty() else "따라 불러 봐요."
+		_head.text = Say.t("이 말은 '%s'예요. 따라 불러 봐요.") % _words[_ask[0]]["mean"] if not str(_words[_ask[0]]["mean"]).is_empty() else Say.t("따라 불러 봐요.")
 		if _words[_ask[0]].has("word"):
-			_head.text = "'%s'%s '%s'예요. 따라 불러 봐요." % [_words[_ask[0]]["word"], Korean.josa(_words[_ask[0]]["word"], "은").trim_prefix(_words[_ask[0]]["word"]), _words[_ask[0]]["mean"]]
+			_head.text = Say.t("'%s'%s '%s'예요. 따라 불러 봐요.") % [_words[_ask[0]]["word"], Korean.josa(_words[_ask[0]]["word"], "은").trim_prefix(_words[_ask[0]]["word"]), _words[_ask[0]]["mean"]]
 	elif _kind == "line":
 		_ask = [known[0], known[1]]
-		_head.text = "두 낱말을 이어 불러요. 무슨 뜻일까요?"
+		_head.text = Say.t("두 낱말을 이어 불러요. 무슨 뜻일까요?")
 	elif _kind == "say":
 		_ask = [known[0]]
-		_head.text = "'%s'라고 노래해 봐요." % _words[_ask[0]]["mean"]
+		_head.text = Say.t("'%s'라고 노래해 봐요.") % _words[_ask[0]]["mean"]
 	else:
 		_ask = [known[0]]
-		_head.text = "무슨 뜻일까요?"
+		_head.text = Say.t("무슨 뜻일까요?")
 	_head.text = _fix(_head.text)
 	if _kind == "say":
 		_state = "answer"
@@ -130,6 +130,8 @@ func _next_ask() -> void:
 ## '친구'예요 / '얼음'이에요, '바다'라고 / '얼음'이라고
 func _fix(words: String) -> String:
 	var mean: String = _words[_ask[0]]["mean"]
+	if Say.tongue != "ko":
+		return words
 	return words.replace("'%s'예요" % mean, "'%s'%s" % [mean, Korean.josa(mean, "이에요").trim_prefix(mean)]).replace("'%s'라고" % mean, "'%s'%s" % [mean, "이라고" if Korean.josa(mean, "이").ends_with("이") and not Korean.josa(mean, "이").ends_with("가") else "라고"])
 
 
@@ -271,7 +273,7 @@ func _right() -> void:
 			_known.append(number)
 	_marks_now.append(2 if _slips == 0 else 1)
 	pips(8, _marks_now)
-	pop("통했어요!" if _slips == 0 else "그거예요!", board.position + Vector2(540, 300))
+	pop(Say.t("통했어요!") if _slips == 0 else Say.t("그거예요!"), board.position + Vector2(540, 300))
 	Sfx.play("friend")
 	stage.guest.cheer(1.0)
 
@@ -290,9 +292,9 @@ func _wrong() -> void:
 		_seen = []
 		for tone: String in _song():
 			_seen.append([tone, false])
-		_head.text = "답은 '%s'. 다음에 또 들려줄게요." % _meaning(_ask) if _kind in ["mean", "line"] else "이렇게 불러요: %s" % " ".join(_song())
+		_head.text = Say.t("답은 '%s'. 다음에 또 들려줄게요.") % _meaning(_ask) if _kind in ["mean", "line"] else Say.t("이렇게 불러요: %s") % " ".join(_song())
 	else:
-		pop("다시 한번!", board.position + Vector2(540, 300), Ui.PAPER, 44)
+		pop(Say.t("다시 한번!"), board.position + Vector2(540, 300), Ui.PAPER, 44)
 
 
 # ── 그림 ──
@@ -342,7 +344,7 @@ func paint(c: Control) -> void:
 	if _kind in ["mean", "line"] and tier >= 1 and int(Settings.value("sound")) > 0 and _state != "show":
 		show = []       # 귀로만 듣는다(소리를 껐다면 그림을 보여 준다)
 		if _state == "answer":
-			words_at(c, "귀 기울여 들어요", Vector2(540, 360), 34, Ui.PAPER, "title")
+			words_at(c, Say.t("귀 기울여 들어요"), Vector2(540, 360), 34, Ui.PAPER, "title")
 	_contour(c, show)
 	_draw_pads(c)
 
@@ -383,7 +385,7 @@ func _draw_pads(c: Control) -> void:
 		c.draw_circle(at, big, Color(Ui.PAPER, 0.34 + 0.5 * _pads[number]) if active else Color(Ui.PAPER, 0.13), true, -1.0, true)
 		c.draw_arc(at, big, 0, TAU, 64, Color(Ui.PAPER, 0.95 if active else 0.35), 3.0, true)
 		c.draw_arc(at, big * 0.74, PI * 1.08, PI * 1.42, 20, Color(Ui.PAPER, 0.9 if active else 0.3), 5.0, true)
-		words_at(c, ORDER[number], at + Vector2(0, 2), 26, Ui.PAPER if active else Color(Ui.PAPER, 0.45), "title")
+		words_at(c, Say.t(ORDER[number]), at + Vector2(0, 2), 26, Ui.PAPER if active else Color(Ui.PAPER, 0.45), "title")
 		if active:
 			key_at(c, str(number + 1), at + Vector2(big + 24.0, big * 0.5))
 

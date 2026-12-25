@@ -11,6 +11,7 @@ const LEVELS: Array = [["sound", "소리 크기"], ["music", "음악 크기"]]
 const KEYS: Array = [
 	[["W", "A", "S", "D"], "걷기"], [["Space"], "뛰기"], [["F"], "말 걸기, 줍기"], [["Q", "E"], "둘러보기"],
 	[["M"], "지도"], [["B"], "우표첩"], [["C"], "기지"], [["Esc"], "메뉴"],
+	[["K"], "별자리 책"], [["P"], "행성 도감"],
 ]
 const CREDITS: Array = [
 	["글꼴", "배달의민족 을지로체와 연성체(우아한형제들), 노토 산스 KR(Google). 모두 SIL 오픈 폰트 라이선스 1.1로 쓰고 있어요."],
@@ -27,7 +28,7 @@ var _in_game := false
 func setup_menu(main: Node, in_game: bool) -> void:
 	_main = main
 	_in_game = in_game
-	setup("잠깐 쉬어요" if in_game else "설정", 880, {"subtitle": _where() if in_game else "바꾸면 바로 저장돼요."})
+	setup(Say.t("잠깐 쉬어요") if in_game else Say.t("설정"), 880, {"subtitle": _where() if in_game else Say.t("바꾸면 바로 저장돼요.")})
 	_show_main()
 
 
@@ -43,14 +44,14 @@ func _show_main() -> void:
 	if _in_game:
 		var acts := Ui.column(14)
 		acts.custom_minimum_size.x = 270
-		var go := Ui.action("이어서 하기", close, Ui.HEAD)
+		var go := Ui.action(Say.t("이어서 하기"), close, Ui.HEAD)
 		acts.add_child(go)
-		acts.add_child(Ui.button("저장하기", _save))
-		acts.add_child(Ui.button("처음 화면으로 가기", func() -> void:
+		acts.add_child(Ui.button(Say.t("저장하기"), _save))
+		acts.add_child(Ui.button(Say.t("처음 화면으로 가기"), func() -> void:
 			_main.save_now()
 			_main.show_title()
 		))
-		acts.add_child(Ui.button("저장하고 끝내기", func() -> void:
+		acts.add_child(Ui.button(Say.t("저장하고 끝내기"), func() -> void:
 			_main.save_now()
 			get_tree().quit()
 		))
@@ -59,9 +60,10 @@ func _show_main() -> void:
 	var options := Ui.column(2)
 	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for level: Array in LEVELS:
-		options.add_child(_loudness(level[0], level[1]))
+		options.add_child(_loudness(level[0], Say.t(level[1])))
 	for option: Array in OPTIONS:
-		options.add_child(Ui.toggle(option[1], Settings.value(option[0]), func(on: bool) -> void: Settings.set_value(option[0], on)))
+		options.add_child(Ui.toggle(Say.t(option[1]), Settings.value(option[0]), func(on: bool) -> void: Settings.set_value(option[0], on)))
+	options.add_child(_tongues())
 	line.add_child(options)
 	body.add_child(Ui.gap(6))
 	var keys := GridContainer.new()
@@ -71,15 +73,31 @@ func _show_main() -> void:
 	for entry: Array in KEYS:
 		var group := Ui.row(5)
 		for key: String in entry[0]:
-			group.add_child(Ui.key(key, 16))
+			group.add_child(Ui.key(Say.t(key), 16))
 		group.add_child(Ui.gap(0))
-		group.add_child(Ui.text(entry[1], Ui.SMALL))
+		group.add_child(Ui.text(Say.t(entry[1]), Ui.SMALL))
 		keys.add_child(group)
 	body.add_child(keys)
-	body.add_child(Ui.text("마우스를 끌면 둘러보고, 휠을 굴리면 가까이 또는 멀리 봐요.", Ui.SMALL, Ui.INK_SOFT))
-	var source := Ui.link("글꼴과 자료를 만든 곳 보기", _show_credits, Ui.SMALL)
+	body.add_child(Ui.text(Say.t("마우스를 끌면 둘러보고, 휠을 굴리면 가까이 또는 멀리 봐요."), Ui.SMALL, Ui.INK_SOFT))
+	var source := Ui.link(Say.t("글꼴과 자료를 만든 곳 보기"), _show_credits, Ui.SMALL)
 	source.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	body.add_child(source)
+
+
+## 화면에 쓰는 말 고르기
+func _tongues() -> Control:
+	var line := Ui.row(10)
+	line.custom_minimum_size.y = 52
+	var name_ := Ui.text(Say.t("언어"))
+	name_.custom_minimum_size.x = 118
+	line.add_child(name_)
+	for tongue: String in Say.TONGUES:
+		var pick := Ui.choice(Say.TONGUES[tongue], tongue == Say.tongue, func() -> void: _main.change_tongue(tongue), Ui.SMALL)
+		pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(pick)
+	line.add_child(Ui.gap(2))
+	line.add_child(Ui.text(Say.t("바꾸면 저장하고 다시 열어요."), Ui.SMALL, Ui.INK_SOFT))
+	return line
 
 
 ## 크기를 다섯 칸으로 고르는 막대. 맨 왼쪽은 끄기.
@@ -100,7 +118,7 @@ func _loudness(key: String, words: String) -> Control:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(bar)
 	var told := Ui.text("", Ui.SMALL, Ui.INK_SOFT)
-	var tell := func() -> void: told.text = ["꺼짐", "아주 작게", "작게", "보통", "크게"][int(bar.value)]
+	var tell := func() -> void: told.text = [Say.t("꺼짐"), Say.t("아주 작게"), Say.t("작게"), Say.t("보통"), Say.t("크게")][int(bar.value)]
 	tell.call()
 	line.add_child(told)
 	bar.value_changed.connect(func(value: float) -> void:
@@ -116,19 +134,19 @@ func _show_credits() -> void:
 	Ui.clear(body)
 	const Cosmos := preload("res://src/catalog/cosmos.gd")
 	for credit: Array in CREDITS:
-		var words: String = credit[1]
+		var words := Say.t(credit[1])
 		if credit[0] == "외계행성":
 			words = words % Ui.thousands(Cosmos.count("planets"))
 		elif credit[0] == "별과 은하":
 			words = words % Ui.thousands(Cosmos.count("galaxies"))
 		var line := Ui.row(24)
-		var name_ := Ui.text(credit[0], Ui.BODY, Ui.INK, true)
+		var name_ := Ui.text(Say.t(credit[0]), Ui.BODY, Ui.INK, true)
 		name_.custom_minimum_size.x = 120
 		name_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		line.add_child(name_)
 		line.add_child(Ui.para(words, 640))
 		body.add_child(line)
-	var back := Ui.button("설정으로 돌아가기", _show_main)
+	var back := Ui.button(Say.t("설정으로 돌아가기"), _show_main)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	body.add_child(Ui.gap(4))
 	body.add_child(back)
@@ -137,4 +155,4 @@ func _show_credits() -> void:
 
 func _save() -> void:
 	var result: Dictionary = _main.save_now()
-	_main.toast("저장했어요." if result["ok"] else str(result["message"]), "good" if result["ok"] else "error")
+	_main.toast(Say.t("저장했어요.") if result["ok"] else str(result["message"]), "good" if result["ok"] else "error")

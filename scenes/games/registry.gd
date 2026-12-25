@@ -1,6 +1,9 @@
 extends RefCounted
 ## 놀이의 이름과 파일. 세계마다 하나씩, 블랙홀 중계소에는 편지 새총, 가는 길에 연료가 떨어지면 스윙바이. 외계행성에서는 배워 온 놀이를 돌려 쓰고, 이름은 그곳에 맞게 바꿔 부른다.
 
+const Say := preload("res://src/core/say.gd")
+
+
 const GAMES := {
 	"rps": {"name": "가위바위보", "do": "가위바위보 하기"},
 	"mill": {"name": "달방아 찧기", "do": "달방아 찧기"},
@@ -42,11 +45,11 @@ const ABROAD := {
 
 
 static func name_of(id: String, abroad: bool = false) -> String:
-	return str(_entry(id, abroad).get("name", "놀이"))
+	return Say.t(str(_entry(id, abroad).get("name", "놀이")))
 
 
 static func verb(id: String, abroad: bool = false) -> String:
-	return str(_entry(id, abroad).get("do", "같이 놀기"))
+	return Say.t(str(_entry(id, abroad).get("do", "같이 놀기")))
 
 
 static func _entry(id: String, abroad: bool) -> Dictionary:

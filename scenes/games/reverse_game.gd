@@ -23,11 +23,11 @@ var _last := -1
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "이웃이 낸 손을 보고, 시키는 대로 내요.",
-		"how": [[["1", "2", "3"], "가위, 바위, 보"], "'져라!'라고 하면 일부러 져야 해요. 이기면 틀린 거예요.", "시간이 다 되기 전에 골라요. 모두 열 번이에요."],
-		"why_title": "금성은 왜 거꾸로일까요?",
-		"why": "태양계 행성은 대부분 같은 쪽으로 돌지만, 금성은 반대로 돌아요. 그래서 금성에서는 해가 서쪽에서 떠서 동쪽으로 져요. 까닭은 아직 연구하고 있어요.",
-		"lines": {3: "거꿀이보다 더 거꾸로 생각했어요!", 2: "머리가 빙글빙글하지만 잘 해냈어요.", 1: "거꾸로 생각하기는 어려워요. 그래도 재미있었죠?"},
+		"goal": Say.t("이웃이 낸 손을 보고, 시키는 대로 내요."),
+		"how": [[["1", "2", "3"], Say.t("가위, 바위, 보")], Say.t("'져라!'라고 하면 일부러 져야 해요. 이기면 틀린 거예요."), Say.t("시간이 다 되기 전에 골라요. 모두 열 번이에요.")],
+		"why_title": Say.t("금성은 왜 거꾸로일까요?"),
+		"why": Say.t("태양계 행성은 대부분 같은 쪽으로 돌지만, 금성은 반대로 돌아요. 그래서 금성에서는 해가 서쪽에서 떠서 동쪽으로 져요. 까닭은 아직 연구하고 있어요."),
+		"lines": {3: Say.t("거꿀이보다 더 거꾸로 생각했어요!"), 2: Say.t("머리가 빙글빙글하지만 잘 해냈어요."), 1: Say.t("거꾸로 생각하기는 어려워요. 그래도 재미있었죠?")},
 	}
 
 
@@ -54,7 +54,7 @@ func begin() -> void:
 	_number = 0
 	_last = -1
 	pips(PROMPTS, _marks_now)
-	choices([{"words": "가위", "icon": _pictures[0]}, {"words": "바위", "icon": _pictures[1]}, {"words": "보", "icon": _pictures[2]}])
+	choices([{"words": Say.t("가위"), "icon": _pictures[0]}, {"words": Say.t("바위"), "icon": _pictures[1]}, {"words": Say.t("보"), "icon": _pictures[2]}])
 	_ask()
 
 
@@ -99,13 +99,13 @@ func _answer(picked: int) -> void:
 	var at: Vector2 = stage.on_screen(Vector3(0, 8.4, 3))
 	if right:
 		_marks_now.append(2 if fast else 1)
-		pop("번개같이!" if fast else "맞았어요!", at, Ui.STAR if fast else Ui.PAPER)
+		pop(Say.t("번개같이!") if fast else Say.t("맞았어요!"), at, Ui.STAR if fast else Ui.PAPER)
 		Sfx.play("star" if fast else "good")
 		stage.hero.hop(0.4)
 		stage.cheer_crowd()
 	else:
 		_marks_now.append(-1)
-		pop("시간이 다 됐어요" if picked < 0 else "앗, 거꾸로!", at, Ui.PAPER, 44)
+		pop(Say.t("시간이 다 됐어요") if picked < 0 else Say.t("앗, 거꾸로!"), at, Ui.PAPER, 44)
 		Sfx.play("miss")
 		stage.guest.cheer(0.8)
 	pips(PROMPTS, _marks_now)
@@ -135,10 +135,10 @@ func paint(c: Control) -> void:
 	c.draw_style_box(_pip_paper(), area)
 	if _upside:
 		c.draw_set_transform(at, PI, Vector2.ONE)
-		words_at(c, ORDERS[_order][0], Vector2.ZERO, 82, Ui.INK, "title")
+		words_at(c, Say.t(ORDERS[_order][0]), Vector2.ZERO, 82, Ui.INK, "title")
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		words_at(c, ORDERS[_order][0], at, 82, Ui.INK, "title")
+		words_at(c, Say.t(ORDERS[_order][0]), at, 82, Ui.INK, "title")
 	if _state == "ask":
 		var left := 1.0 - _clock / _limit
 		c.draw_rect(Rect2(area.position + Vector2(16, area.size.y - 14), Vector2((area.size.x - 32) * left, 6)), Ui.AIRBLUE if left > 0.3 else Ui.POSTBOX)

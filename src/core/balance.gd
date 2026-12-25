@@ -1,6 +1,7 @@
 extends RefCounted
 ## 게임 규칙 수치(data/balance/balance.json) 접근자. 모든 값은 게임 가정이다.
 
+const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const DEFAULT_PATH := "res://data/balance/balance.json"
@@ -19,7 +20,7 @@ static func load_from(path: String) -> RefCounted:
 	if loaded["ok"] and loaded["data"] is Dictionary:
 		balance.data = loaded["data"]
 	else:
-		balance.error = loaded["error"] if not loaded["ok"] else "밸런스 파일 형식이 올바르지 않습니다."
+		balance.error = loaded["error"] if not loaded["ok"] else Say.t("밸런스 파일 형식이 올바르지 않습니다.")
 		push_error("balance: %s" % balance.error)
 	return balance
 
@@ -44,7 +45,7 @@ func _bond() -> Dictionary:
 
 
 func bond_levels() -> Array:
-	return _bond().get("levels", [{"name": "낯선 사이", "points": 0, "fuel_percent": 100}])
+	return _bond().get("levels", [{"name": Say.t("낯선 사이"), "points": 0, "fuel_percent": 100}])
 
 
 ## 점수에 맞는 친밀도 단계(0부터).

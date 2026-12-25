@@ -3,7 +3,18 @@ extends RefCounted
 ## Godot의 JSON 파서는 모든 숫자를 float로 돌려주므로, 정수로 표현되는 값은 int로 되돌린다.
 
 
+const Say := preload("res://src/core/say.gd")
+
+
+## 게임 자료(res://)의 글은 고른 말로 바꿔 돌려준다. 저장 파일은 적힌 그대로 읽는다.
 static func read(path: String) -> Dictionary:
+	var loaded := read_raw(path)
+	if loaded["ok"] and path.begins_with("res://"):
+		loaded["data"] = Say.over(loaded["data"])
+	return loaded
+
+
+static func read_raw(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"ok": false, "error": "파일이 없습니다: %s" % path, "data": null}
 	var file := FileAccess.open(path, FileAccess.READ)

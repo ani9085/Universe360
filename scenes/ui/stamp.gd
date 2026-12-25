@@ -2,6 +2,7 @@ extends Control
 ## 우표 한 장. letters.json 의 두 잉크와 도형 목록으로 그린다. 톱니 테두리, 겹쳐 찍힌 색, 소인까지 코드로 그린다.
 ## 아직 받지 않은 우표는 점선 자리만 보인다.
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 
 var _letter: Dictionary = {}
@@ -58,7 +59,7 @@ func _draw() -> void:
 		var ink := Color(str(_letter["stamp"]["inks"][0]))
 		var font: Font = Ui.font("title")
 		var high := size.x * 0.125
-		draw_string(font, Vector2(size.x * 0.09, size.y - size.x * 0.085), "우주 %d" % _number, HORIZONTAL_ALIGNMENT_LEFT, -1, int(high), ink)
+		draw_string(font, Vector2(size.x * 0.09, size.y - size.x * 0.085), Say.t("우주 %d") % _number, HORIZONTAL_ALIGNMENT_LEFT, -1, int(high), ink)
 	elif _letter.has("label"):
 		# 긴 이름은 끝까지 읽히게 글자를 줄인다
 		var words: String = _letter["label"]

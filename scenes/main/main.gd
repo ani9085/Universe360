@@ -2,6 +2,7 @@ extends Node
 ## 게임의 최상위 노드. 세션을 만들고 상태에 맞는 화면(첫 화면 / 행성 표면 / 우주 지도)을 띄운다.
 ## 종이(sheet)는 한 번에 한 장만 펼치고, 종이를 읽는 동안에는 게임 시간이 흐르지 않는다.
 
+const Say := preload("res://src/core/say.gd")
 const Session := preload("res://src/core/session.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
@@ -79,11 +80,17 @@ var _in_game := false
 func _ready() -> void:
 	Settings.apply()
 	_register_actions()
-	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다.
+	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다. 말도 따로 고르지 않으면 우리말로 본다.
 	var save_path := SAVE_PATH
+	var tongue := Settings.tongue()
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots") or argument.begins_with("--games"):
 			save_path = DEV_SAVE_PATH
+			tongue = "ko"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--tongue="):
+			tongue = argument.trim_prefix("--tongue=")
+	Say.use(tongue)
 	session = Session.new(save_path)
 	session.state_changed.connect(_on_state_changed)
 	session.notice.connect(_on_notice)
@@ -230,7 +237,7 @@ func _watch_pace(delta: float) -> void:
 	_slow_for = _slow_for + delta if Engine.get_frames_per_second() < SLOW_FPS else 0.0
 	if _slow_for > SLOW_SECONDS:
 		_slow_told = true
-		toast("화면이 뚝뚝 끊기면 메뉴에서 '느린 컴퓨터에 맞춰 가볍게 그리기'를 켜 보세요.")
+		toast(Say.t("화면이 뚝뚝 끊기면 메뉴에서 '느린 컴퓨터에 맞춰 가볍게 그리기'를 켜 보세요."))
 
 
 ## 놀이하는 동안이나 도착한 곳의 이름이 떠 있는 동안에는 쪽지를 미룬다.
@@ -375,7 +382,7 @@ func continue_game(from_backup: bool = false) -> void:
 		show_title()
 		view.call("offer_backup", str(loaded["message"]), loaded.get("backup_available", false) and not from_backup)
 	elif from_backup:
-		toast("하나 전 저장에서 이어서 시작해요.", "good")
+		toast(Say.t("하나 전 저장에서 이어서 시작해요."), "good")
 
 
 func _enter_game() -> void:
@@ -454,7 +461,7 @@ func _on_state_changed(state: Dictionary) -> void:
 	_last_log_seq = int(state["log_seq"])
 	if capsule_due() and _capsule_told != int(state["capsule"]["written"]):
 		_capsule_told = int(state["capsule"]["written"])
-		hud.letter_arrived("시간 우체통에서 그때의 내가 보낸 편지가 왔어요. 우표첩을 열어 보세요.")
+		hud.letter_arrived(Say.t("시간 우체통에서 그때의 내가 보낸 편지가 왔어요. 우표첩을 열어 보세요."))
 		Sfx.play("letter")
 
 
@@ -578,6 +585,17 @@ func _register_actions() -> void:
 
 
 ## 개발·검증용 명령줄 인자.  godot --path . -- --smoke=<폴더> | --perf=<초>:<폴더> | --shots=<폴더>:<이름,…>
+## 화면에 쓰는 말을 바꾼다. 글을 처음부터 다시 읽도록, 하던 곳을 저장하고 게임을 다시 연다.
+func change_tongue(wanted: String) -> void:
+	if wanted == Say.tongue:
+		return
+	Settings.set_value("tongue", wanted)
+	if _in_game:
+		save_now()
+	OS.set_restart_on_exit(true, OS.get_cmdline_args() if OS.has_feature("editor") else PackedStringArray())
+	get_tree().quit()
+
+
 func _handle_arguments() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		var script := ""

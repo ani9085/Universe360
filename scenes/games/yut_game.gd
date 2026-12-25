@@ -30,12 +30,12 @@ var _turns := 0
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "말 두 마리를 이웃보다 먼저 내보내요.",
-		"how": [[["Space"], "바늘이 노란 칸에 올 때 던져요. 윷이나 모가 나오면 한 번 더 던져요."], [["←", "→"], "옮길 말을 고르고"], [["Space"], "옮겨요. 말을 바로 눌러도 돼요."], "모퉁이에 딱 멈추면 지름길로 가요. 이웃 말이 있는 자리에 서면 잡고 한 번 더 던져요."],
-		"keys": [[["Space"], "던지기, 옮기기"], [["←", "→"], "말 고르기"]],
-		"why_title": "윷판에 하늘이 들어 있을까요?",
-		"why": "옛날 사람들은 윷판을 하늘로 보았어요. 한가운데가 북극성이고, 둘레의 스물여덟 점은 하늘을 나눈 스물여덟 별자리예요. 북극성은 늘 북쪽 한자리에 있어서, 밤길을 걷는 사람이 보고 방향을 잡았어요.",
-		"lines": {3: "말들이 별자리 사이를 바람처럼 달렸어요. 나침이가 박수를 쳐요!", 2: "마지막 한 칸까지 두근두근했어요. 이겼어요!", 1: "윷가락이 오늘은 저쪽 편이었네요. 모퉁이 지름길을 노려 봐요."},
+		"goal": Say.t("말 두 마리를 이웃보다 먼저 내보내요."),
+		"how": [[["Space"], Say.t("바늘이 노란 칸에 올 때 던져요. 윷이나 모가 나오면 한 번 더 던져요.")], [["←", "→"], Say.t("옮길 말을 고르고")], [["Space"], Say.t("옮겨요. 말을 바로 눌러도 돼요.")], Say.t("모퉁이에 딱 멈추면 지름길로 가요. 이웃 말이 있는 자리에 서면 잡고 한 번 더 던져요.")],
+		"keys": [[["Space"], Say.t("던지기, 옮기기")], [["←", "→"], Say.t("말 고르기")]],
+		"why_title": Say.t("윷판에 하늘이 들어 있을까요?"),
+		"why": Say.t("옛날 사람들은 윷판을 하늘로 보았어요. 한가운데가 북극성이고, 둘레의 스물여덟 점은 하늘을 나눈 스물여덟 별자리예요. 북극성은 늘 북쪽 한자리에 있어서, 밤길을 걷는 사람이 보고 방향을 잡았어요."),
+		"lines": {3: Say.t("말들이 별자리 사이를 바람처럼 달렸어요. 나침이가 박수를 쳐요!"), 2: Say.t("마지막 한 칸까지 두근두근했어요. 이겼어요!"), 1: Say.t("윷가락이 오늘은 저쪽 편이었네요. 모퉁이 지름길을 노려 봐요.")},
 	}
 
 
@@ -56,7 +56,7 @@ func prepare() -> void:
 	_falls = []
 	for stick: int in range(4):
 		_falls.append({"at": Vector2(MAT.position.x + 66.0 + stick * 72.0, MAT.get_center().y), "turn": 0.0, "spin": 0.0})
-	_head.text = "내 말은 빨강이에요"
+	_head.text = Say.t("내 말은 빨강이에요")
 	write(_note, "")
 
 
@@ -75,8 +75,8 @@ func _start_turn(side: int) -> void:
 func _to_aim() -> void:
 	_state = "aim"
 	_clock = 0.0
-	_head.text = "윷을 던져요" if _turn == 0 else "%s 차례예요" % str(person.get("name", "이웃"))
-	write(_note, "바늘이 노란 칸에 있을 때 던지면 윷이나 모가 더 잘 나와요." if _turn == 0 else "")
+	_head.text = Say.t("윷을 던져요") if _turn == 0 else Say.t("%s 차례예요") % str(person.get("name", Say.t("이웃")))
+	write(_note, Say.t("바늘이 노란 칸에 있을 때 던지면 윷이나 모가 더 잘 나와요.") if _turn == 0 else "")
 
 
 func press(name_: String) -> void:
@@ -135,12 +135,12 @@ func _landed() -> void:
 	_bonus -= 1
 	Sfx.play("sticks")
 	if get_meta("out", false):
-		_last = "낙"
-		pop("낙!", _mat_top(), Ui.PAPER, 60)
-		write(_note, "가락 하나가 멍석 밖으로 나갔어요. 이번 던지기는 없는 셈이에요.")
+		_last = Say.t("낙")
+		pop(Say.t("낙!"), _mat_top(), Ui.PAPER, 60)
+		write(_note, Say.t("가락 하나가 멍석 밖으로 나갔어요. 이번 던지기는 없는 셈이에요."))
 	else:
 		var value := Yut.value_of(_sticks)
-		_last = Yut.MARKS[value]
+		_last = Say.t(Yut.MARKS[value])
 		_values.append(value)
 		if Yut.again(value):
 			_bonus += 1
@@ -173,10 +173,10 @@ func _next_step() -> void:
 	_clock = 0.0
 	_cursor = 0
 	if _turn == 0:
-		_head.text = "옮길 말을 골라요"
-		write(_note, "동그라미가 그 말이 갈 자리예요.")
+		_head.text = Say.t("옮길 말을 골라요")
+		write(_note, Say.t("동그라미가 그 말이 갈 자리예요."))
 	else:
-		_head.text = "%s 고르고 있어요" % Korean.josa(str(person.get("name", "이웃")), "이")
+		_head.text = Say.t("%s 고르고 있어요") % Korean.josa(str(person.get("name", Say.t("이웃"))), Say.t("이"))
 
 
 func _go(choice: Array) -> void:
@@ -197,14 +197,14 @@ func _arrived() -> void:
 	if _walk["caught"] > 0:
 		_bonus += 1
 		Sfx.play("slam")
-		pop("잡았다!" if mine else "잡혔어요", at, Ui.STAR if mine else Ui.PAPER, 52)
-		say("앗, 내 말!" if mine else "미안! 한 번 더 던질게.", 1.6)
+		pop(Say.t("잡았다!") if mine else Say.t("잡혔어요"), at, Ui.STAR if mine else Ui.PAPER, 52)
+		say(Say.t("앗, 내 말!") if mine else Say.t("미안! 한 번 더 던질게."), 1.6)
 	elif _walk["done"] > 0:
 		Sfx.play("mission" if mine else "arrive")
-		pop("났다!", board.global_position + _spot(0), Ui.STAR if mine else Ui.PAPER, 52)
+		pop(Say.t("났다!"), board.global_position + _spot(0), Ui.STAR if mine else Ui.PAPER, 52)
 	elif _walk["stacked"]:
 		Sfx.play("good")
-		pop("업었다!", at, Ui.STAR if mine else Ui.PAPER, 44)
+		pop(Say.t("업었다!"), at, Ui.STAR if mine else Ui.PAPER, 44)
 	else:
 		Sfx.play("tock")
 	_walk = {}
@@ -320,8 +320,8 @@ func _draw_field(c: Control) -> void:
 		c.draw_circle(at, 17.0 if big else 9.5, Ui.PAPER, true, -1.0, true)
 		if big:
 			c.draw_arc(at, 23.0, 0, TAU, 48, Ui.PAPER, 2.5, true)
-	words_at(c, "나는 곳", _spot(0) + Vector2(-62, 34), Ui.SMALL, Ui.PAPER)
-	words_at(c, "북극성", _spot(Yut.CENTER) + Vector2(0, 50), Ui.SMALL, Ui.PAPER)
+	words_at(c, Say.t("나는 곳"), _spot(0) + Vector2(-62, 34), Ui.SMALL, Ui.PAPER)
+	words_at(c, Say.t("북극성"), _spot(Yut.CENTER) + Vector2(0, 50), Ui.SMALL, Ui.PAPER)
 
 
 func _draw_mat(c: Control) -> void:
@@ -347,7 +347,7 @@ func _draw_mat(c: Control) -> void:
 		var spot := Vector2(MAT.position.x + 40.0 + slot * 66.0, MAT.position.y + 34.0)
 		var on: bool = _state == "pick" and _turn == 0 and not _choices_now.is_empty() and _choices_now[_cursor][0] == slot
 		c.draw_style_box(Ui.outline(Ui.AIRBLUE if on else Ui.INK, 0, 0, 4 if on else 2, Ui.STAMP_PAPER), Rect2(spot - Vector2(30, 22), Vector2(60, 44)))
-		words_at(c, Yut.MARKS[_values[slot]], spot, 24)
+		words_at(c, Say.t(Yut.MARKS[_values[slot]]), spot, 24)
 
 
 func _draw_stick(c: Control, at: Vector2, turn: float, flat: bool, squeeze: float, marked: bool, grow: float) -> void:
@@ -375,7 +375,7 @@ func _draw_pieces(c: Control) -> void:
 		var line := Rect2(LOG.position.x, y - 30.0, LOG.size.x, 60.0)
 		if side == _turn:
 			c.draw_rect(line, Color(Ui.STAR, 0.22))
-		words_at(c, "나" if side == 0 else str(person.get("name", "이웃")), Vector2(line.get_center().x, y), Ui.SMALL)
+		words_at(c, Say.t("나") if side == 0 else str(person.get("name", Say.t("이웃"))), Vector2(line.get_center().x, y), Ui.SMALL)
 		for index: int in range(_board[side].size()):
 			var at := _piece_spot(side, index)
 			if _state == "walk" and side == _turn and index in _walk["moved"]:

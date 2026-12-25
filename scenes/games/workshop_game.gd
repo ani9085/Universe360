@@ -34,12 +34,12 @@ var _title: Label
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "재료를 둘씩 두드려 부탁받은 도구를 만들어요.",
-		"how": ["선반의 재료 두 가지를 모루에 올리면 뚝딱이가 두드려요.", "새로 생긴 것도 다시 재료가 돼요. 같은 것 두 개를 올려도 돼요.", [["←", "↑", "→"], "고르기"], [["Space"], "모루에 올리기"]],
-		"keys": [[["Space"], "올리기"], [["Z"], "내려놓기"]],
-		"why_title": "화성에서는 왜 만들어 써야 할까요?",
-		"why": "화성까지 짐을 나르는 데는 반년이 넘게 걸려요. 그래서 화성의 얼음과 공기, 흙으로 산소와 연료를 만드는 방법을 연구하고 있어요. 탐사차 퍼서비어런스는 화성 공기에서 산소를 만드는 데 열여섯 번 성공했어요.",
-		"lines": {3: "헛손질이 거의 없었어요! 뚝딱이들이 조수로 삼고 싶대요.", 2: "두드리고 또 두드려서 해냈어요.", 1: "재료를 듬뿍 썼지만 끝까지 만들어 냈어요."},
+		"goal": Say.t("재료를 둘씩 두드려 부탁받은 도구를 만들어요."),
+		"how": [Say.t("선반의 재료 두 가지를 모루에 올리면 뚝딱이가 두드려요."), Say.t("새로 생긴 것도 다시 재료가 돼요. 같은 것 두 개를 올려도 돼요."), [["←", "↑", "→"], Say.t("고르기")], [["Space"], Say.t("모루에 올리기")]],
+		"keys": [[["Space"], Say.t("올리기")], [["Z"], Say.t("내려놓기")]],
+		"why_title": Say.t("화성에서는 왜 만들어 써야 할까요?"),
+		"why": Say.t("화성까지 짐을 나르는 데는 반년이 넘게 걸려요. 그래서 화성의 얼음과 공기, 흙으로 산소와 연료를 만드는 방법을 연구하고 있어요. 탐사차 퍼서비어런스는 화성 공기에서 산소를 만드는 데 열여섯 번 성공했어요."),
+		"lines": {3: Say.t("헛손질이 거의 없었어요! 뚝딱이들이 조수로 삼고 싶대요."), 2: Say.t("두드리고 또 두드려서 해냈어요."), 1: Say.t("재료를 듬뿍 썼지만 끝까지 만들어 냈어요.")},
 	}
 
 
@@ -62,8 +62,8 @@ func begin() -> void:
 	_streak = 0
 	_state = "pick"
 	_drag = ""
-	_title.text = "%s 만들어 줘!" % Korean.josa(Items.NAMES[_target], "을")
-	write(_words, "재료를 모루에 올려 보세요.")
+	_title.text = Say.t("%s 만들어 줘!") % Korean.josa(Say.t(Items.NAMES[_target]), "을")
+	write(_words, Say.t("재료를 모루에 올려 보세요."))
 
 
 func _cell(slot: int) -> Rect2:
@@ -155,8 +155,8 @@ func _forge() -> void:
 	if recipe.is_empty():
 		_wasted += 1
 		_streak += 1
-		var both: String = "%s %s" % [Korean.josa(Items.NAMES[_slots[0]], "와"), Items.NAMES[_slots[1]]] if _slots[0] != _slots[1] else "%s 두 개" % Items.NAMES[_slots[0]]
-		write(_words, "%s만으로는 아무 일도 일어나지 않아요." % both)
+		var both: String = ("%s %s" if Say.tongue == "ko" else "%s and %s") % [Korean.josa(Say.t(Items.NAMES[_slots[0]]), "와"), Say.t(Items.NAMES[_slots[1]])] if _slots[0] != _slots[1] else Say.t("%s 두 개") % Say.t(Items.NAMES[_slots[0]])
+		write(_words, Say.t("%s만으로는 아무 일도 일어나지 않아요.") % both)
 		Sfx.play("miss")
 		if _streak >= 2:
 			_hint()
@@ -169,7 +169,7 @@ func _forge() -> void:
 				_shelf.append(item)
 				fresh = true
 			_new[item] = 2.4
-		write(_words, recipe[3])
+		write(_words, Say.t(recipe[3]))
 		if _target in _made:
 			Sfx.play("mission")
 			stage.guest.cheer(1.6)
@@ -183,8 +183,8 @@ func _forge() -> void:
 func _hint() -> void:
 	var step := _next_step(_target, {})
 	if not step.is_empty():
-		var both: String = "%s 두 개" % Items.NAMES[step[0]] if step[0] == step[1] else "%s %s" % [Korean.josa(Items.NAMES[step[0]], "와"), Items.NAMES[step[1]]]
-		say("%s, 같이 두드려 볼까?" % both, 4.0)
+		var both: String = Say.t("%s 두 개") % Say.t(Items.NAMES[step[0]]) if step[0] == step[1] else ("%s %s" if Say.tongue == "ko" else "%s and %s") % [Korean.josa(Say.t(Items.NAMES[step[0]]), "와"), Say.t(Items.NAMES[step[1]])]
+		say(Say.t("%s, 같이 두드려 볼까?") % both, 4.0)
 
 
 func _next_step(want: String, seen: Dictionary) -> Array:
@@ -210,7 +210,7 @@ func paint(c: Control) -> void:
 	# 부탁받은 것
 	c.draw_rect(Rect2(0, 0, board_size.x, 108), Color(ink_b, 0.16))
 	_item(c, _target, Rect2(48, 8, 92, 92), 1.0)
-	words_at(c, "헛손질 %d번" % _wasted, Vector2(board_size.x - 90, 54), Ui.BODY, Ui.INK, "bold")
+	words_at(c, Say.t("헛손질 %d번") % _wasted, Vector2(board_size.x - 90, 54), Ui.BODY, Ui.INK, "bold")
 	# 선반
 	for slot: int in range(_shelf.size()):
 		_card(c, _shelf[slot], _cell(slot), slot == _cursor, _new.has(_shelf[slot]))
@@ -246,7 +246,7 @@ func _card(c: Control, item: String, area: Rect2, chosen: bool, shining: bool) -
 	paper_box(c, area, Ui.STAMP_PAPER, Ui.AIRBLUE if chosen else ink_a, 5 if chosen else 2)
 	var side := minf(area.size.x - 22.0, area.size.y - 44.0)
 	_item(c, item, Rect2(area.position + Vector2((area.size.x - side) * 0.5, 9), Vector2(side, side)), 1.0)
-	words_at(c, Items.NAMES[item], Vector2(area.get_center().x, area.end.y - 18), 20 if Items.NAMES[item].length() < 5 else 18)
+	words_at(c, Say.t(Items.NAMES[item]), Vector2(area.get_center().x, area.end.y - 18), 20 if Say.t(Items.NAMES[item]).length() < 5 else 18)
 	if shining:
 		c.draw_colored_polygon(Stamp.star_points(area.position + Vector2(area.size.x - 4, 4), 15.0), Ui.STAR)
 

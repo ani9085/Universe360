@@ -38,12 +38,12 @@ var _nudged := false
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "잡음 사이에서 종이에 적힌 소리를 찾아요.",
-		"how": [[["←", "→"], "다이얼을 돌려요. 마우스로 끌어도 돼요."], "가까워지면 지직거림이 잦아들고 물결이 또렷해져요. 천천히 돌리는 게 비결이에요.", [["Space"], "이 소리다 싶을 때 눌러요."]],
-		"keys": [[["←", "→"], "다이얼 돌리기"], [["Space"], "이 소리예요"]],
-		"why_title": "정말로 별에 귀를 기울인 사람이 있을까요?",
-		"why": "1960년에 천문학자 프랭크 드레이크가 전파망원경을 고래자리 타우와 다른 별 하나로 돌리고, 150시간쯤 귀를 기울였어요. 이웃의 인사는 들리지 않았지만, 그때부터 사람들은 계속 듣고 있어요. 아직은 아무도 답을 몰라요.",
-		"lines": {3: "귀쫑이보다 귀가 밝아요! 쫑긋이 귀를 쫑긋 세웠어요.", 2: "잡음 속에서도 잘 찾아냈어요. 귀가 얼얼하죠?", 1: "지직, 지직. 다이얼을 아주 조금씩 돌리면 다음엔 더 잘 들릴 거예요."},
+		"goal": Say.t("잡음 사이에서 종이에 적힌 소리를 찾아요."),
+		"how": [[["←", "→"], Say.t("다이얼을 돌려요. 마우스로 끌어도 돼요.")], Say.t("가까워지면 지직거림이 잦아들고 물결이 또렷해져요. 천천히 돌리는 게 비결이에요."), [["Space"], Say.t("이 소리다 싶을 때 눌러요.")]],
+		"keys": [[["←", "→"], Say.t("다이얼 돌리기")], [["Space"], Say.t("이 소리예요")]],
+		"why_title": Say.t("정말로 별에 귀를 기울인 사람이 있을까요?"),
+		"why": Say.t("1960년에 천문학자 프랭크 드레이크가 전파망원경을 고래자리 타우와 다른 별 하나로 돌리고, 150시간쯤 귀를 기울였어요. 이웃의 인사는 들리지 않았지만, 그때부터 사람들은 계속 듣고 있어요. 아직은 아무도 답을 몰라요."),
+		"lines": {3: Say.t("귀쫑이보다 귀가 밝아요! 쫑긋이 귀를 쫑긋 세웠어요."), 2: Say.t("잡음 속에서도 잘 찾아냈어요. 귀가 얼얼하죠?"), 1: Say.t("지직, 지직. 다이얼을 아주 조금씩 돌리면 다음엔 더 잘 들릴 거예요.")},
 	}
 
 
@@ -64,7 +64,7 @@ func prepare() -> void:
 	_round = 0
 	_marks_now = []
 	_state = "wait"
-	_head.text = "귀를 기울여요"
+	_head.text = Say.t("귀를 기울여요")
 	write(_hint, "")
 	write(_foot, "")
 
@@ -134,9 +134,9 @@ func _next_sound() -> void:
 	_tries = 0
 	_nudged = false
 	_speed = 0.0
-	_head.text = "이 소리를 찾아요"
-	write(_hint, VOICES[_target][0])
-	write(_foot, VOICES[_target][1])
+	_head.text = Say.t("이 소리를 찾아요")
+	write(_hint, Say.t(VOICES[_target][0]))
+	write(_foot, Say.t(VOICES[_target][1]))
 
 
 func _width() -> float:
@@ -162,21 +162,21 @@ func press(name_: String) -> void:
 	var near := _nearest()
 	if near.is_empty() or _clear(near) < 0.55:
 		Sfx.play("rim", 0.5)
-		pop("아직 지직거려요", _scope_top(), Ui.PAPER, 32)
+		pop(Say.t("아직 지직거려요"), _scope_top(), Ui.PAPER, 32)
 		return
 	if near["voice"] == _target:
 		_settle(2 if _tries == 0 and _clock < _patience() * 0.6 else 1)
 	else:
 		_tries += 1
 		Sfx.play("miss")
-		pop("다른 소리예요", _scope_top(), Ui.PAPER, 36)
-		say("그건 %s 소리야." % _short(near["voice"]), 1.8)
+		pop(Say.t("다른 소리예요"), _scope_top(), Ui.PAPER, 36)
+		say(Say.t("그건 %s 소리야.") % _short(near["voice"]), 1.8)
 		if _tries >= 3:
 			_settle(-1)
 
 
 static func _short(voice: String) -> String:
-	return {"pulsar": "펄서", "count": "내가 연습하는", "hydrogen": "수소", "plane": "비행기", "oven": "전자레인지"}[voice]
+	return {"pulsar": Say.t("펄서"), "count": Say.t("내가 연습하는"), "hydrogen": Say.t("수소"), "plane": Say.t("비행기"), "oven": Say.t("전자레인지")}[voice]
 
 
 func _scope_top() -> Vector2:
@@ -195,8 +195,8 @@ func _settle(mark: int) -> void:
 	for station: Dictionary in _stations:
 		if station["voice"] == _target:
 			_tuned = station["at"]
-	_head.text = "찾았어요!" if mark > 0 else "여기 있었어요"
-	write(_foot, VOICES[_target][2])
+	_head.text = Say.t("찾았어요!") if mark > 0 else Say.t("여기 있었어요")
+	write(_foot, Say.t(VOICES[_target][2]))
 	Sfx.play("star" if mark > 0 else "tock")
 	if mark == 2:
 		stage.hero.cheer(1.0)
@@ -229,7 +229,7 @@ func play(delta: float) -> void:
 				_nudged = true
 				for station: Dictionary in _stations:
 					if station["voice"] == _target:
-						say("조금 더 %s이야." % ("오른쪽" if float(station["at"]) > _tuned else "왼쪽"), 2.4)
+						say(Say.t("조금 더 %s이야.") % (Say.t("오른쪽") if float(station["at"]) > _tuned else Say.t("왼쪽")), 2.4)
 			if _clock > _patience():
 				_settle(-1)
 		"told":
@@ -309,7 +309,7 @@ func paint(c: Control) -> void:
 		if tier < 2 or easy or _state == "told":
 			_wave(c, area, func(x: float) -> float: return _shape(_target, x), Ui.POSTBOX, 3.0)
 		else:
-			words_at(c, "귀로만 찾아요", area.get_center(), 24, Ui.INK_SOFT)
+			words_at(c, Say.t("귀로만 찾아요"), area.get_center(), 24, Ui.INK_SOFT)
 	# 수신기의 물결
 	paper_box(c, SCOPE.grow(6), Ui.INK)
 	for line: int in range(1, 9):

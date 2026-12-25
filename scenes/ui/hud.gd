@@ -2,6 +2,7 @@ extends Control
 ## 땅과 지도 위에 늘 떠 있는 이름표들. 왼쪽 위 여기가 어디이고 얼마나 친한지, 오른쪽 위 지금 전할 편지와 연료,
 ## 아래 가운데 지금 할 수 있는 일(F), 오른쪽 아래 지도·우표첩·기지·메뉴.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -96,7 +97,7 @@ func _build_task() -> void:
 	column.add_child(Ui.gap(8))
 	var line := Ui.row(8)
 	line.add_child(Ui.icon("fuel", 22))
-	line.add_child(Ui.text("연료", Ui.BODY, Ui.INK, true))
+	line.add_child(Ui.text(Say.t("연료"), Ui.BODY, Ui.INK, true))
 	_fuel_need = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
 	line.add_child(Ui.spring())
 	line.add_child(_fuel_need)
@@ -146,12 +147,12 @@ func _build_tools() -> void:
 	_tools.offset_right = -36
 	_tools.offset_bottom = -36
 	add_child(_tools)
-	_map_tool = _tool("map", "지도", "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
-	_trips_tool = _tool("constellation", "별자리 책", "K", func() -> void: _main.open_trips())
-	_planets_tool = _tool("planet", "행성 도감", "P", func() -> void: _main.open_planets())
-	_album_tool = _tool("album", "우표첩", "B", func() -> void: _main.open_album())
-	_base_tool = _tool("base", "기지", "C", func() -> void: _main.view.call("toggle_base"))
-	_tool("menu", "메뉴", "Esc", func() -> void: _main.open_pause())
+	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
+	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
+	_planets_tool = _tool("planet", Say.t("행성 도감"), "P", func() -> void: _main.open_planets())
+	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
+	_base_tool = _tool("base", Say.t("기지"), "C", func() -> void: _main.view.call("toggle_base"))
+	_tool("menu", Say.t("메뉴"), "Esc", func() -> void: _main.open_pause())
 	_album_badge = Label.new()
 	_album_badge.add_theme_font_override("font", Ui.font("bold"))
 	_album_badge.add_theme_font_size_override("font_size", Ui.SMALL)
@@ -190,7 +191,7 @@ func set_place(kind: String) -> void:
 	var on_ground := kind.begins_with("surface")
 	_place.visible = on_ground
 	_base_tool.visible = on_ground and _session.worlds.allows_base(kind.trim_prefix("surface:"))
-	_map_tool.text = "지도" if on_ground else "지도 접기"
+	_map_tool.text = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_trips_tool.visible = not on_ground
 	_planets_tool.visible = not on_ground
 	if on_ground:
@@ -210,7 +211,7 @@ func refresh(state: Dictionary) -> void:
 	_refresh_fuel(state)
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	_album_badge.visible = unread > 0
-	_album_badge.text = "새 편지 %d" % unread
+	_album_badge.text = Say.t("새 편지 %d") % unread
 
 
 func _refresh_bond(state: Dictionary, place: String) -> void:
@@ -222,11 +223,11 @@ func _refresh_bond(state: Dictionary, place: String) -> void:
 	var next: int = balance.next_level_points(points)
 	_bond_name.text = balance.bond_level_name(level)
 	if next < 0:
-		_bond_count.text = "가장 가까운 사이"
+		_bond_count.text = Say.t("가장 가까운 사이")
 		_bond_gauge.show_value(1.0)
 		return
 	var floor_: int = balance.bond_levels()[level]["points"]
-	_bond_count.text = "다음 단계까지 %d" % (next - points)
+	_bond_count.text = Say.t("다음 단계까지 %d") % (next - points)
 	_bond_gauge.show_value(float(points - floor_) / maxf(next - floor_, 1.0))
 
 
@@ -238,9 +239,9 @@ func _refresh_task(state: Dictionary) -> void:
 	var changed := not _task_key.is_empty() and _task_key.get_slice("|", 0) != str(task.get("id", ""))
 	_task_key = key
 	if task.is_empty():
-		_task_title.text = "편지를 모두 전했어요"
+		_task_title.text = Say.t("편지를 모두 전했어요")
 		var boxes: int = _session.balance.boxes(state).size()
-		_task_hint.text = "행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요." if boxes == 0 else "외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요." % boxes
+		_task_hint.text = Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes
 	else:
 		_task_title.text = task["title"]
 		_task_hint.text = task["hint"]
@@ -259,7 +260,7 @@ func _refresh_fuel(state: Dictionary) -> void:
 	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT:
 		var route: Dictionary = _session.balance.route(state["ship"]["body_id"], post["to"], str(state["hero"]))
 		need = int(route.get("fuel", 0))
-	_fuel_need.text = "" if need <= 0 else "%s까지 %d" % [_session.catalog.short_name(post["to"]), need]
+	_fuel_need.text = "" if need <= 0 else Say.t("%s까지 %d") % [_session.catalog.short_name(post["to"]), need]
 	_fuel_gauge.show_value(float(fuel) / maxf(capacity, 1.0), clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0)
 
 

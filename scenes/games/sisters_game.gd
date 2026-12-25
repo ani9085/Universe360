@@ -29,12 +29,12 @@ var _score := 0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "반짝인 자매를 다섯 번 찾아요.",
-		"how": ["한 아이가 반짝! 빛나요. 그 아이만 계속 봐요.", "자매들이 자리를 바꿔요.", [["←", "→"], "골라서"], [["Space"], "가리켜요. 아이를 바로 눌러도 돼요."]],
-		"keys": [[["←", "→"], "옮기기"], [["Space"], "가리키기"]],
-		"why_title": "일곱 자매는 정말 일곱일까요?",
-		"why": "좀생이별은 플레이아데스 성단이에요. 맨눈에는 여섯이나 일곱쯤 보이지만, 함께 태어난 별이 천 개도 넘게 모여 있어요. 젊고 뜨거운 별들이라 푸르게 빛나요.",
-		"lines": {3: "눈이 별보다 밝아요! 자매들이 손을 꼭 잡고 인사해요.", 2: "잘 찾았어요. 두엇은 정말 헷갈렸죠?", 1: "자매들이 많이 닮았죠? 한 아이만 보고, 눈은 천천히 깜빡여 봐요."},
+		"goal": Say.t("반짝인 자매를 다섯 번 찾아요."),
+		"how": [Say.t("한 아이가 반짝! 빛나요. 그 아이만 계속 봐요."), Say.t("자매들이 자리를 바꿔요."), [["←", "→"], Say.t("골라서")], [["Space"], Say.t("가리켜요. 아이를 바로 눌러도 돼요.")]],
+		"keys": [[["←", "→"], Say.t("옮기기")], [["Space"], Say.t("가리키기")]],
+		"why_title": Say.t("일곱 자매는 정말 일곱일까요?"),
+		"why": Say.t("좀생이별은 플레이아데스 성단이에요. 맨눈에는 여섯이나 일곱쯤 보이지만, 함께 태어난 별이 천 개도 넘게 모여 있어요. 젊고 뜨거운 별들이라 푸르게 빛나요."),
+		"lines": {3: Say.t("눈이 별보다 밝아요! 자매들이 손을 꼭 잡고 인사해요."), 2: Say.t("잘 찾았어요. 두엇은 정말 헷갈렸죠?"), 1: Say.t("자매들이 많이 닮았죠? 한 아이만 보고, 눈은 천천히 깜빡여 봐요.")},
 	}
 
 
@@ -104,7 +104,7 @@ func _next_round() -> void:
 	_clock = -0.5
 	for number: int in _targets:
 		_dolls[number].set_mood("smile")
-	say("%s 봐!" % ("이 아이를" if twins == 1 else "이번엔 두 아이를"), 1.5)
+	say(Say.t("%s 봐!") % (Say.t("이 아이를") if twins == 1 else Say.t("이번엔 두 아이를")), 1.5)
 
 
 func _swap_seconds() -> float:
@@ -145,7 +145,7 @@ func _point(slot: int) -> void:
 		_found.append(number)
 		Sfx.play("star")
 		_dolls[number].cheer(1.0)
-		pop("찾았다!", stage.on_screen(_seat(slot) + Vector3(0, 5.6, 0)), Ui.STAR, 48)
+		pop(Say.t("찾았다!"), stage.on_screen(_seat(slot) + Vector3(0, 5.6, 0)), Ui.STAR, 48)
 	else:
 		_wrong.append(number)
 		Sfx.play("miss")
@@ -158,7 +158,7 @@ func _point(slot: int) -> void:
 		_marks_now.append(2 if good else -1)
 		pips(ROUNDS, _marks_now)
 		if not good:
-			say("아이코, 여기 있었지!", 1.5)
+			say(Say.t("아이코, 여기 있었지!"), 1.5)
 
 
 func play(delta: float) -> void:
@@ -186,7 +186,7 @@ func play(delta: float) -> void:
 				if _move >= _moves.size():
 					_state = "ask"
 					_clock = 0.0
-					say("누구였지?" if _targets.size() == 1 else "두 아이를 다 찾아 봐.", 1.6)
+					say(Say.t("누구였지?") if _targets.size() == 1 else Say.t("두 아이를 다 찾아 봐."), 1.6)
 				else:
 					Sfx.play("swap", 0.8, randf_range(0.9, 1.15))
 		"show":
@@ -246,9 +246,9 @@ func paint(c: Control) -> void:
 		for number: int in _targets:
 			var slot := _seats.find(number)
 			var spot: Vector2 = stage.on_screen(_seat(slot) + Vector3(0, -0.6, 2.0)) + Vector2(0, 30)
-			var wide := Ui.font("bold").get_string_size(NAMES[number], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 36.0
+			var wide := Ui.font("bold").get_string_size(Say.t(NAMES[number]), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 36.0
 			c.draw_style_box(_pip_paper(), Rect2(spot - Vector2(wide * 0.5, 22), Vector2(wide, 44)))
-			words_at(c, NAMES[number], spot, 24)
+			words_at(c, Say.t(NAMES[number]), spot, 24)
 
 
 func auto_play(_delta: float) -> void:

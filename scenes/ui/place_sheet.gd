@@ -12,7 +12,7 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	_main = main
 	var session: RefCounted = main.session
 	var name__: String = session.catalog.short_name(place)
-	setup(session.worlds.title(place), 1120, {"subtitle": "%s. 천문학 자료에 적힌 이름은 %s" % [name__, Exo.official(place)] if Exo.has(place) else "%s. %s" % [name__, session.worlds.world(place).get("concept", "")]})
+	setup(session.worlds.title(place), 1120, {"subtitle": Say.t("%s. 천문학 자료에 적힌 이름은 %s") % [name__, Exo.official(place)] if Exo.has(place) else "%s. %s" % [name__, session.worlds.world(place).get("concept", "")]})
 	body.add_child(Ui.para(session.worlds.arrive_text(place), 1020, Ui.HEAD))
 	body.add_child(Ui.gap(6))
 	var line := Ui.row(64)
@@ -22,7 +22,7 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	left.custom_minimum_size.x = 470
 	line.add_child(left)
 	var beside_star := not _real_star(session, place).is_empty()
-	left.add_child(Ui.text("정거장은 상상이지만 별은 진짜예요" if beside_star else ("이곳은 상상으로 지은 곳이에요" if session.catalog.is_imagined(place) else "진짜 숫자"), Ui.BODY, Ui.INK, true))
+	left.add_child(Ui.text(Say.t("정거장은 상상이지만 별은 진짜예요") if beside_star else (Say.t("이곳은 상상으로 지은 곳이에요") if session.catalog.is_imagined(place) else Say.t("진짜 숫자")), Ui.BODY, Ui.INK, true))
 	for fact: Array in facts(session, place):
 		var row_ := Ui.row(20)
 		var name_ := Ui.text(fact[0], Ui.BODY, Ui.INK_SOFT)
@@ -46,10 +46,10 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 			entry.add_child(Ui.para(item[1], 470, Ui.SMALL, Ui.INK_SOFT))
 			right.add_child(entry)
 	if got.size() < found["items"].size():
-		right.add_child(Ui.para("아직 %d개가 숨어 있어요. 이웃에게 물어보면 어느 쪽인지 알려 줘요." % (found["items"].size() - got.size()), 470, Ui.SMALL, Ui.INK_SOFT))
+		right.add_child(Ui.para(Say.t("아직 %d개가 숨어 있어요. 이웃에게 물어보면 어느 쪽인지 알려 줘요.") % (found["items"].size() - got.size()), 470, Ui.SMALL, Ui.INK_SOFT))
 
 	body.add_child(Ui.gap(6))
-	var made_up := "%s 이웃, 땅 모양과 자원, %s 이야기로 꾸몄어요." % (["정거장과", "이곳의 중력은"] if beside_star else ["마을과", "행성의 크기는"])
+	var made_up := Say.t("%s 이웃, 땅 모양과 자원, %s 이야기로 꾸몄어요.") % ([Say.t("정거장과"), Say.t("이곳의 중력은")] if beside_star else [Say.t("마을과"), Say.t("행성의 크기는")])
 	if not sky_sentence.is_empty():
 		made_up += " " + sky_sentence
 	body.add_child(Ui.para(made_up, 1020, Ui.SMALL, Ui.INK_SOFT))
@@ -65,14 +65,14 @@ static func _real_star(session: RefCounted, place: String) -> Dictionary:
 static func star_facts(star: Dictionary, prefix: String = "") -> Array:
 	var out: Array = []
 	var wide := float(star["solar_radii"])
-	out.append([prefix + "크기", "태양 지름의 %s배쯤이에요." % _about(wide)])
+	out.append([prefix + Say.t("크기"), Say.t("태양 지름의 %s배쯤이에요.") % _about(wide)])
 	if star.get("solar_luminosities") != null:
 		var light := float(star["solar_luminosities"])
-		out.append([prefix + "밝기", "태양보다 %s배쯤 밝아요." % _about(light) if light >= 1.0 else "태양의 %d%%쯤 돼요." % int(round(light * 100.0))])
+		out.append([prefix + Say.t("밝기"), Say.t("태양보다 %s배쯤 밝아요.") % _about(light) if light >= 1.0 else Say.t("태양의 %d%%쯤 돼요.") % int(round(light * 100.0))])
 	if star.get("temperature_k") != null:
 		var kelvin := float(star["temperature_k"])
-		out.append([prefix + "온도", "겉이 %s도쯤이에요. %s" % [Ui.thousands(snappedf(kelvin - 273.0, 100.0)),
-				"태양과 비슷해요." if absf(kelvin - 5772.0) < 300.0 else ("태양보다 뜨거워요." if kelvin > 5772.0 else "태양보다 차가워요.")]])
+		out.append([prefix + Say.t("온도"), Say.t("겉이 %s도쯤이에요. %s") % [Ui.thousands(snappedf(kelvin - 273.0, 100.0)),
+				Say.t("태양과 비슷해요.") if absf(kelvin - 5772.0) < 300.0 else (Say.t("태양보다 뜨거워요.") if kelvin > 5772.0 else Say.t("태양보다 차가워요."))]])
 	return out
 
 
@@ -91,55 +91,55 @@ static func facts(session: RefCounted, place: String) -> Array:
 	var gravity: Variant = body_.get("surface_gravity_ms2")
 	var star := _real_star(session, place)
 	if not star.is_empty():
-		out.append_array(star_facts(star, "별 "))
+		out.append_array(star_facts(star, Say.t("별 ")))
 	elif not session.worlds.afloat(place).is_empty():
-		out.append(["몸무게", session.worlds.afloat(place)])
+		out.append([Say.t("몸무게"), session.worlds.afloat(place)])
 	elif gravity != null and place != Schema.EARTH:
 		var weight: float = 30.0 * float(gravity) / 9.80665
-		out.append(["몸무게", "지구에서 30 kg인 아이가 %s kg쯤으로 느껴요." % ("%.1f" % weight if weight < 10.0 else str(int(round(weight))))])
+		out.append([Say.t("몸무게"), Say.t("지구에서 30 kg인 아이가 %s kg쯤으로 느껴요.") % ("%.1f" % weight if weight < 10.0 else str(int(round(weight))))])
 	if place == Schema.EARTH:
-		out.append(["햇빛", "해를 떠난 빛은 8분 20초쯤 뒤에 이 마당에 닿아요."])
+		out.append([Say.t("햇빛"), Say.t("해를 떠난 빛은 8분 20초쯤 뒤에 이 마당에 닿아요.")])
 	var distance := light_text(session, place)
 	if not distance.is_empty():
-		out.append(["거리", distance])
+		out.append([Say.t("거리"), distance])
 	if body_.get("solar_radii") != null and float(body_["solar_radii"]) >= 0.1:
 		out.append_array(star_facts(body_))
 	elif body_.get("radius_km") != null and place != Schema.EARTH:
 		var times: float = float(body_["radius_km"]) / 6371.0084
-		out.append(["크기", "지구 지름의 %s배예요." % ("%.2f" % times if times < 1.0 else "%.1f" % times)])
+		out.append([Say.t("크기"), Say.t("지구 지름의 %s배예요.") % ("%.2f" % times if times < 1.0 else "%.1f" % times)])
 	if body_.get("orbital_period_days") != null and body_["kind"] != "moon":
 		var days: float = float(body_["orbital_period_days"])
-		out.append(["한 해", "해를 한 바퀴 도는 데 %s걸려요. 그사이 9억 4천만 km를 달려요." % "365일이 조금 넘게 " if place == Schema.EARTH
-				else "별을 한 바퀴 도는 데 지구 날로 %s일이 걸려요." % (Ui.korean_number(days) if days >= 20.0 else "%.1f" % days)])
+		out.append([Say.t("한 해"), Say.t("해를 한 바퀴 도는 데 %s걸려요. 그사이 9억 4천만 km를 달려요.") % Say.t("365일이 조금 넘게 ") if place == Schema.EARTH
+				else Say.t("별을 한 바퀴 도는 데 지구 날로 %s일이 걸려요.") % (Ui.korean_number(days) if days >= 20.0 else "%.1f" % days)])
 	elif body_.get("orbital_period_days") != null:
-		out.append(["한 바퀴", "%s 한 바퀴 도는 데 지구 날로 %.1f일이 걸려요." % [
+		out.append([Say.t("한 바퀴"), Say.t("%s 한 바퀴 도는 데 지구 날로 %.1f일이 걸려요.") % [
 				Korean.josa(session.catalog.short_name(body_["parent_id"]), "을"), float(body_["orbital_period_days"])]])
 	if body_.get("equilibrium_temperature_k") != null:
 		var warm := int(round(float(body_["equilibrium_temperature_k"]) - 273.15))
-		out.append(["온도", "공기가 없다고 셈하면 영하 %d도쯤이에요." % -warm if warm < 0 else ("공기가 없다고 셈하면 영상 %d도쯤이에요." % warm if warm < 100
-				else "받는 별빛으로 셈하면 %s도쯤이에요." % Ui.thousands(warm))])
+		out.append([Say.t("온도"), Say.t("공기가 없다고 셈하면 영하 %d도쯤이에요.") % -warm if warm < 0 else (Say.t("공기가 없다고 셈하면 영상 %d도쯤이에요.") % warm if warm < 100
+				else Say.t("받는 별빛으로 셈하면 %s도쯤이에요.") % Ui.thousands(warm))])
 	if body_.get("discovery_year") != null:
-		out.append(["찾은 해", "%d년에 찾았어요." % int(body_["discovery_year"])])
+		out.append([Say.t("찾은 해"), Say.t("%d년에 찾았어요.") % int(body_["discovery_year"])])
 	return out
 
 
 ## 자료에서 온 외계행성. 재지 못한 것은 재지 못했다고 적는다.
 static func _exo_facts(session: RefCounted, place: String) -> Array:
 	var made := Exo.traits(place)
-	var out: Array = [["거리", light_text(session, place)]]
-	out.append(["크기", "지구 지름의 %s배예요." % _times(float(made["radius"])) if made["sized"] else "아직 재지 못했어요."])
-	out.append(["무게", ("적어도 지구의 %s배예요." if made["at_least"] else "지구의 %s배예요.") % _times(float(made["mass"])) if made["weighed"] else "아직 재지 못했어요."])
+	var out: Array = [[Say.t("거리"), light_text(session, place)]]
+	out.append([Say.t("크기"), Say.t("지구 지름의 %s배예요.") % _times(float(made["radius"])) if made["sized"] else Say.t("아직 재지 못했어요.")])
+	out.append([Say.t("무게"), (Say.t("적어도 지구의 %s배예요.") if made["at_least"] else Say.t("지구의 %s배예요.")) % _times(float(made["mass"])) if made["weighed"] else Say.t("아직 재지 못했어요.")])
 	if made["period"] != null:
 		var days := float(made["period"])
-		out.append(["한 해", "지구의 %s년이에요." % _times(days / 365.25) if days >= 1000.0 else ("지구 날로 %s일이에요." % (str(int(round(days))) if days >= 20.0 else "%.1f" % days)
-				if days >= 1.0 else "%d시간이에요." % int(round(days * 24.0)))])
+		out.append([Say.t("한 해"), Say.t("지구의 %s년이에요.") % _times(days / 365.25) if days >= 1000.0 else (Say.t("지구 날로 %s일이에요.") % (str(int(round(days))) if days >= 20.0 else "%.1f" % days)
+				if days >= 1.0 else Say.t("%d시간이에요.") % int(round(days * 24.0)))])
 	if made["warmth"] != null:
 		var warm := int(round(float(made["warmth"]) - 273.15))
-		out.append(["온도", ("별빛으로 셈하면 영하 %s도쯤이에요." if warm < 0 else "별빛으로 셈하면 영상 %s도쯤이에요.") % Ui.thousands(absi(warm))])
+		out.append([Say.t("온도"), (Say.t("별빛으로 셈하면 영하 %s도쯤이에요.") if warm < 0 else Say.t("별빛으로 셈하면 영상 %s도쯤이에요.")) % Ui.thousands(absi(warm))])
 	if made["doubted"]:
-		out.append(["찾은 해", "%d년에 발표됐어요. 정말 있는지는 과학자들이 아직 다투고 있어요." % int(made["year"])])
+		out.append([Say.t("찾은 해"), Say.t("%d년에 발표됐어요. 정말 있는지는 과학자들이 아직 다투고 있어요.") % int(made["year"])])
 	else:
-		out.append(["찾은 해", "%d년에 찾았어요." % int(made["year"])])
+		out.append([Say.t("찾은 해"), Say.t("%d년에 찾았어요.") % int(made["year"])])
 	return out
 
 
@@ -157,17 +157,17 @@ static func light_text(session: RefCounted, place: String) -> String:
 		if far == null:
 			return ""
 		years = float(far)
-	return "지금 지구에서 출발한 빛이 %s 뒤에 닿아요." % span_text(years * 365.25 * 86400.0)
+	return Say.t("지금 지구에서 출발한 빛이 %s 뒤에 닿아요.") % span_text(years * 365.25 * 86400.0)
 
 
 static func span_text(seconds: float) -> String:
 	if seconds < 90.0:
-		return "%.1f초" % seconds
+		return Say.t("%.1f초") % seconds
 	if seconds < 5400.0:
-		return "%d분" % int(round(seconds / 60.0))
+		return Say.t("%d분") % int(round(seconds / 60.0))
 	if seconds < 172800.0:
-		return "%.1f시간" % (seconds / 3600.0)
+		return Say.t("%.1f시간") % (seconds / 3600.0)
 	var years := seconds / 86400.0 / 365.25
 	if years < 1.0:
-		return "%d일" % int(round(seconds / 86400.0))
-	return "%s년" % (("%.1f" % years) if years < 20.0 else Ui.korean_number(years))
+		return Say.t("%d일") % int(round(seconds / 86400.0))
+	return Say.t("%s년") % (("%.1f" % years) if years < 20.0 else Ui.korean_number(years))

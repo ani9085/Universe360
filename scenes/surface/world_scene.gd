@@ -3,6 +3,7 @@ extends Node3D
 ## 첫 화면(title_view)과 행성 표면(surface_view)이 함께 쓴다.
 ## 해는 우주에 고정되어 있어서, 걸어서 행성을 돌면 저녁이 오고 밤이 된다.
 
+const Say := preload("res://src/core/say.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
@@ -649,7 +650,7 @@ func _add_host(host: Dictionary) -> void:
 func _add_galaxy(way: Vector3, grow: float) -> void:
 	# 우리 은하의 폭 87,400광년, 안드로메다까지 250만 광년 → 약 2도
 	var degrees := rad_to_deg(2.0 * atan(43700.0 / 2.5e6))
-	sky_notes.append({"name": "우리 은하", "degrees": degrees, "grow": grow})
+	sky_notes.append({"name": Say.t("우리 은하"), "degrees": degrees, "grow": grow})
 	var sheet := QuadMesh.new()
 	sheet.size = Vector2.ONE * 2.0 * SKY_REACH * 0.92 * tan(deg_to_rad(degrees * grow * 0.5)) * 1.25
 	var node := MeshInstance3D.new()
@@ -1119,5 +1120,5 @@ func sky_sentence() -> String:
 	for note: Dictionary in sky_notes:
 		if float(note["grow"]) > 1.05:
 			var grow := float(note["grow"])
-			parts.append("%s %s배" % [note["name"], str(int(round(grow))) if grow >= 10.0 else ("%.1f" % grow).trim_suffix(".0")])
-	return "" if parts.is_empty() else "하늘에 뜬 천체는 잘 보이게 키워 그렸어요: %s." % ", ".join(parts)
+			parts.append(Say.t("%s %s배") % [note["name"], str(int(round(grow))) if grow >= 10.0 else ("%.1f" % grow).trim_suffix(".0")])
+	return "" if parts.is_empty() else Say.t("하늘에 뜬 천체는 잘 보이게 키워 그렸어요: %s.") % ", ".join(parts)

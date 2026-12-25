@@ -18,7 +18,7 @@ func setup_trips(main: Node, id: String = "") -> void:
 	_main = main
 	var trips: Dictionary = main.session.state()["trips"]
 	var all: Array = Trips.all()
-	setup("별자리 책", 1180, {"subtitle": "별자리의 별들은 저마다 거리가 달라요. 배를 타고 하나씩 찾아가 봐요. 지금까지 %d곳 가운데 %d곳을 다녀왔어요." % [all.size(), trips.size()]})
+	setup(Say.t("별자리 책"), 1180, {"subtitle": Say.t("별자리의 별들은 저마다 거리가 달라요. 배를 타고 하나씩 찾아가 봐요. 지금까지 %d곳 가운데 %d곳을 다녀왔어요.") % [all.size(), trips.size()]})
 	var line := Ui.row(44)
 	body.add_child(line)
 	var grid := GridContainer.new()
@@ -73,7 +73,7 @@ func _show(id: String) -> void:
 	_detail.add_child(Ui.title(Trips.called(made), 34))
 	_detail.add_child(Ui.para(str(made["note"]), SIDE))
 	_detail.add_child(Ui.gap(4))
-	for fact: Array in [["들르는 별", "%d개" % stars.size()], ["가장 가까운 별", _far(stars[0])], ["가장 먼 별", _far(stars[-1])]]:
+	for fact: Array in [[Say.t("들르는 별"), Say.t("%d개") % stars.size()], [Say.t("가장 가까운 별"), _far(stars[0])], [Say.t("가장 먼 별"), _far(stars[-1])]]:
 		var row := Ui.row(12)
 		row.add_child(Ui.text(fact[0], Ui.BODY, Ui.INK_SOFT))
 		row.add_child(Ui.spring())
@@ -81,7 +81,7 @@ func _show(id: String) -> void:
 		_detail.add_child(row)
 	var marks := Control.new()
 	marks.custom_minimum_size = Vector2(SIDE, 44)
-	marks.tooltip_text = "별 세 개 가운데 %d개" % best
+	marks.tooltip_text = Say.t("별 세 개 가운데 %d개") % best
 	marks.draw.connect(func() -> void:
 		for slot: int in range(3):
 			var points := Stamp.star_points(Vector2(18 + slot * 44, 24), 17.0)
@@ -92,9 +92,9 @@ func _show(id: String) -> void:
 	)
 	_detail.add_child(marks)
 	if state["ship"]["mode"] == Schema.FLIGHT:
-		_detail.add_child(Ui.para("다른 곳으로 가는 중이에요. 도착하면 떠날 수 있어요.", SIDE, Ui.BODY, Ui.INK_SOFT))
+		_detail.add_child(Ui.para(Say.t("다른 곳으로 가는 중이에요. 도착하면 떠날 수 있어요."), SIDE, Ui.BODY, Ui.INK_SOFT))
 		return
-	var go := Ui.action("편지 싣고 떠나기", func() -> void: _main.fly_trip(id), 24)
+	var go := Ui.action(Say.t("편지 싣고 떠나기"), func() -> void: _main.fly_trip(id), 24)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_detail.add_child(go)
 

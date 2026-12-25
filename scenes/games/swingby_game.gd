@@ -12,7 +12,7 @@ const PACE := 172.0                       ## 배의 처음 빠르기
 const STEP := 1.0 / 240.0
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const GRAND: Array = ["sol.jupiter", "sol.saturn", "sol.uranus"]      ## 보이저 2호가 차례로 스쳐 간 행성
-const ORDER: Array = ["첫째", "둘째", "셋째"]
+const ORDER: Array = ["첫 번째", "두 번째", "세 번째"]
 
 var _planets: Array = []                  ## [{name, colors, ring}]
 var _first := ""                          ## 지금 곁에 있는 행성(맨 먼저 스쳐 간다)
@@ -43,12 +43,12 @@ var _foot: Label
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "행성 뒤쪽을 스쳐 지나가며 연료 없이 빨라져요.",
-		"how": [[["←", "→"], "떠날 자리를 옮겨요. 마우스로 옮겨도 돼요."], [["Space"], "떠나요."], "행성이 움직이는 방향의 뒤쪽으로 지나가면 행성이 끌고 가 줘서 빨라져요. 앞쪽으로 지나가면 느려져요."],
-		"keys": [[["←", "→"], "자리 옮기기"], [["Space"], "떠나기"]],
-		"why_title": "행성에게 힘을 빌린다고요?",
-		"why": "행성은 해를 도느라 아주 빨리 달려요. 그 뒤를 바짝 스쳐 가면 행성이 우주선을 끌고 가 줘서 빨라져요. 행성은 우주선보다 훨씬 무거워서 거의 느려지지 않아요. 보이저 2호는 이 방법으로 목성, 토성, 천왕성을 차례로 스쳐 해왕성까지 갔어요.",
-		"lines": {3: "행성들이 힘껏 밀어 줬어요! 연료 없이도 쌩쌩 날아가요.", 2: "빠르기를 얻었어요. 이대로 쭉 날아가요.", 1: "조금 빨라졌어요. 천천히라도 닿을 거예요."},
+		"goal": Say.t("행성 뒤쪽을 스쳐 지나가며 연료 없이 빨라져요."),
+		"how": [[["←", "→"], Say.t("떠날 자리를 옮겨요. 마우스로 옮겨도 돼요.")], [["Space"], Say.t("떠나요.")], Say.t("행성이 움직이는 방향의 뒤쪽으로 지나가면 행성이 끌고 가 줘서 빨라져요. 앞쪽으로 지나가면 느려져요.")],
+		"keys": [[["←", "→"], Say.t("자리 옮기기")], [["Space"], Say.t("떠나기")]],
+		"why_title": Say.t("행성에게 힘을 빌린다고요?"),
+		"why": Say.t("행성은 해를 도느라 아주 빨리 달려요. 그 뒤를 바짝 스쳐 가면 행성이 우주선을 끌고 가 줘서 빨라져요. 행성은 우주선보다 훨씬 무거워서 거의 느려지지 않아요. 보이저 2호는 이 방법으로 목성, 토성, 천왕성을 차례로 스쳐 해왕성까지 갔어요."),
+		"lines": {3: Say.t("행성들이 힘껏 밀어 줬어요! 연료 없이도 쌩쌩 날아가요."), 2: Say.t("빠르기를 얻었어요. 이대로 쭉 날아가요."), 1: Say.t("조금 빨라졌어요. 천천히라도 닿을 거예요.")},
 	}
 
 
@@ -140,8 +140,8 @@ func _next_planet() -> void:
 	_shown = 1.0
 	_planet = _start
 	_trail = PackedVector2Array()
-	_head.text = "%s 행성, %s" % [ORDER[_round], _planets[_round]["name"]]
-	write(_foot, "화살표는 행성이 달리는 방향이에요. 어느 쪽으로 스쳐야 빨라질까요?")
+	_head.text = Say.t("%s 행성, %s") % [Say.t(ORDER[_round]), _planets[_round]["name"]]
+	write(_foot, Say.t("화살표는 행성이 달리는 방향이에요. 어느 쪽으로 스쳐야 빨라질까요?"))
 	_preview()
 
 
@@ -216,8 +216,8 @@ func _settle(gain: float, hit: bool) -> void:
 		_shown = 1.0
 		_planet = _start
 		Sfx.play("miss")
-		write(_foot, "너무 가까워서 행성의 공기에 닿을 뻔했어요. 조금만 비켜서 지나가요." if hit
-				else ("행성 앞쪽으로 지나가서 느려졌어요. 이번에는 뒤쪽으로 지나가 봐요." if gain < 1.0 else "행성에서 너무 멀었어요. 뒤쪽으로 조금 더 바짝 붙어 봐요."))
+		write(_foot, Say.t("너무 가까워서 행성의 공기에 닿을 뻔했어요. 조금만 비켜서 지나가요.") if hit
+				else (Say.t("행성 앞쪽으로 지나가서 느려졌어요. 이번에는 뒤쪽으로 지나가 봐요.") if gain < 1.0 else Say.t("행성에서 너무 멀었어요. 뒤쪽으로 조금 더 바짝 붙어 봐요.")))
 		_preview()
 		return
 	if _tries > 0:
@@ -228,14 +228,14 @@ func _settle(gain: float, hit: bool) -> void:
 	pips(3, _marks_now)
 	_shown = maxf(gain, 0.0)
 	if mark > 0:
-		pop("쌩!", board.position + Vector2(540, 250))
+		pop(Say.t("쌩!"), board.position + Vector2(540, 250))
 		Sfx.play("good" if mark == 2 else "friend")
-		write(_foot, "빠르기가 %.1f배가 됐어요. 연료는 한 방울도 쓰지 않았어요." % gain)
+		write(_foot, Say.t("빠르기가 %.1f배가 됐어요. 연료는 한 방울도 쓰지 않았어요.") % gain)
 	else:
 		_x = _best_x
 		_path = _trace(_x, 9.0)
 		Sfx.play("miss")
-		write(_foot, "노란 길처럼 뒤쪽을 바짝 스치면 빨라져요. 다음 행성에서 해 봐요.")
+		write(_foot, Say.t("노란 길처럼 뒤쪽을 바짝 스치면 빨라져요. 다음 행성에서 해 봐요."))
 
 
 func press(name_: String) -> void:
@@ -346,5 +346,5 @@ func _draw_speed(c: Control) -> void:
 	c.draw_rect(Rect2(area.position, Vector2(area.size.x * clampf(_shown / top, 0.0, 1.0), area.size.y)), Ui.STAR if _shown >= 1.0 else Ui.PAPER_EDGE)
 	var first := area.position.x + area.size.x / top
 	c.draw_line(Vector2(first, area.position.y - 5), Vector2(first, area.end.y + 5), Ui.PAPER, 2.5, true)
-	words_at(c, "처음", Vector2(first, area.end.y + 20), 18, Ui.PAPER)
-	words_at(c, "빠르기 %.1f배" % _shown, Vector2(area.position.x - 62, area.position.y + 8), 20, Ui.PAPER)
+	words_at(c, Say.t("떠날 때"), Vector2(first, area.end.y + 20), 18, Ui.PAPER)
+	words_at(c, Say.t("빠르기 %.1f배") % _shown, Vector2(area.position.x - 62, area.position.y + 8), 20, Ui.PAPER)

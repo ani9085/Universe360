@@ -8,6 +8,7 @@ extends RefCounted
 ##   home(지금 서 있는 별이 sketch 에서 몇 번인지. 없으면 -1), tags[{way, words, soft}], sun(해가 이어 붙었는지)}
 ## 지금 서 있는 별은 하늘에 없다. 그래서 시리우스에서 본 큰개자리에는 시리우스가 빠져 있다.
 
+const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
 
@@ -121,10 +122,10 @@ static func _shape(id: String, name: String, words: String, stars: Array, lines:
 
 static func _sun_alone(words: String, here: Vector3) -> Dictionary:
 	var way := -here.normalized()
-	return {"id": "sun", "name": SUN_NAME, "own": false, "words": words, "ways": PackedVector3Array([way]), "lights": PackedFloat32Array([sun_light(here)]),
+	return {"id": "sun", "name": Say.t(SUN_NAME), "own": false, "words": words, "ways": PackedVector3Array([way]), "lights": PackedFloat32Array([sun_light(here)]),
 			"lines": [], "centre": way, "up": _north(), "wide": 4.0, "bend": 0.0, "faint": 0, "sketch": PackedVector2Array(),
 			"sketch_lines": [], "kept": PackedInt32Array(), "home": -1,
-			"tags": [{"way": way, "words": SUN_NAME}], "sun": true}
+			"tags": [{"way": way, "words": Say.t(SUN_NAME)}], "sun": true}
 
 
 static func _name_star(shape: Dictionary, mark: Array) -> void:
@@ -209,6 +210,6 @@ static func _join_sun(shape: Dictionary, here: Vector3) -> void:
 	shape["ways"].append(way)
 	shape["lights"].append(sun_light(here))
 	shape["lines"].append([best, shape["ways"].size() - 1])
-	shape["tags"].append({"way": way, "words": SUN_NAME})
+	shape["tags"].append({"way": way, "words": Say.t(SUN_NAME)})
 	shape["sun"] = true
 	shape["wide"] = maxf(float(shape["wide"]), rad_to_deg(way.angle_to(shape["centre"])))

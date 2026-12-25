@@ -1,6 +1,8 @@
 extends "res://scenes/games/game_sheet.gd"
 ## 딱지치기(명왕성). 겨냥을 멈추고 힘을 멈추면 던진다. 딱지는 정말로 명왕성의 중력으로 떠올라 천천히 뒤집힌다.
 
+
+
 const NEED := 3
 const SIZE := 2.7
 const SPOT := Vector3(0, 0.02, 1.6)        ## 바닥에 놓인 딱지 자리
@@ -27,12 +29,12 @@ var _to := Vector3.ZERO
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "이웃의 딱지를 먼저 세 번 넘겨요.",
-		"how": [[["Space"], "겨냥이 딱지 한가운데 왔을 때 눌러요."], [["Space"], "힘 바늘이 노란 칸에 왔을 때 한 번 더 눌러요."], "이웃도 내 딱지를 노려요. 번갈아 던져요."],
-		"keys": [[["Space"], "멈추기"]],
-		"why_title": "딱지가 왜 이렇게 천천히 넘어갈까요?",
-		"why": "명왕성의 중력은 지구의 16분의 1쯤이에요. 지구에서 몸무게가 30킬로그램인 친구는 명왕성에서 2킬로그램쯤으로 느껴져요. 뛰어오르면 한참 동안 내려오지 않아요.",
-		"lines": {3: "철썩! 명왕성에서 소문난 딱지왕이에요.", 2: "마지막 한 장까지 손에 땀을 쥐었어요!", 1: "이번에는 이웃이 이겼어요. 딱지는 돌려줬답니다."},
+		"goal": Say.t("이웃의 딱지를 먼저 세 번 넘겨요."),
+		"how": [[["Space"], Say.t("겨냥이 딱지 한가운데 왔을 때 눌러요.")], [["Space"], Say.t("힘 바늘이 노란 칸에 왔을 때 한 번 더 눌러요.")], Say.t("이웃도 내 딱지를 노려요. 번갈아 던져요.")],
+		"keys": [[["Space"], Say.t("멈추기")]],
+		"why_title": Say.t("딱지가 왜 이렇게 천천히 넘어갈까요?"),
+		"why": Say.t("명왕성의 중력은 지구의 16분의 1쯤이에요. 지구에서 몸무게가 30킬로그램인 친구는 명왕성에서 2킬로그램쯤으로 느껴져요. 뛰어오르면 한참 동안 내려오지 않아요."),
+		"lines": {3: Say.t("철썩! 명왕성에서 소문난 딱지왕이에요."), 2: Say.t("마지막 한 장까지 손에 땀을 쥐었어요!"), 1: Say.t("이번에는 이웃이 이겼어요. 딱지는 돌려줬답니다.")},
 	}
 
 
@@ -97,7 +99,7 @@ func _start_turn() -> void:
 	else:
 		_state = "turn"
 		_ring.visible = false
-		say(["내 차례야. 간다!", "잘 봐, 이렇게 던지는 거야.", "이번엔 꼭 넘긴다!"][rng.randi() % 3], 1.6)
+		say([Say.t("내 차례야. 간다!"), Say.t("잘 봐, 이렇게 던지는 거야."), Say.t("이번엔 꼭 넘긴다!")][rng.randi() % 3], 1.6)
 
 
 func _sweep_speed() -> float:
@@ -194,17 +196,17 @@ func _settle() -> void:
 		Sfx.play("thud")
 		if _my_turn:
 			_own += 1
-			pop("넘어갔다!", at)
+			pop(Say.t("넘어갔다!"), at)
 			Sfx.play("friend")
 			stage.hero.cheer(1.2)
 			stage.cheer_crowd()
 		else:
 			_other += 1
-			pop("내 딱지가!", at, Ui.PAPER)
+			pop(Say.t("내 딱지가!"), at, Ui.PAPER)
 			stage.guest.cheer(1.2)
 	else:
 		Sfx.play("miss")
-		pop("아깝다!" if _my_turn else "휴, 버텼다!", at, Ui.PAPER)
+		pop(Say.t("아깝다!") if _my_turn else Say.t("휴, 버텼다!"), at, Ui.PAPER)
 
 
 func paint(c: Control) -> void:

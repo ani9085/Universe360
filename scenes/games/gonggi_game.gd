@@ -39,12 +39,12 @@ var _off := INF
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "한 알을 던지고, 떨어지기 전에 바닥의 돌을 집어요.",
-		"how": [[["Space"], "누르고 있으면 힘이 모여요. 떼면 돌이 올라가요."], [["Space"], "돌이 떠 있는 동안 눌러서 바닥의 돌을 집어요."], [["Space"], "돌이 손에 닿을 때 한 번 더 눌러 받아요."], "높이 던질수록 집을 시간이 넉넉해요."],
+		"goal": Say.t("한 알을 던지고, 떨어지기 전에 바닥의 돌을 집어요."),
+		"how": [[["Space"], Say.t("누르고 있으면 힘이 모여요. 떼면 돌이 올라가요.")], [["Space"], Say.t("돌이 떠 있는 동안 눌러서 바닥의 돌을 집어요.")], [["Space"], Say.t("돌이 손에 닿을 때 한 번 더 눌러 받아요.")], Say.t("높이 던질수록 집을 시간이 넉넉해요.")],
 		"keys": [],
-		"why_title": "공깃돌 다섯 알의 이름은 어디서 왔을까요?",
-		"why": "천왕성의 큰 달 다섯이에요. 다른 행성의 달은 신화에서 이름을 많이 빌렸는데, 천왕성의 달은 셰익스피어와 포프의 작품에서 빌렸어요. 돌이 지구보다 조금 천천히 떨어진 것도 느꼈나요? 천왕성의 중력은 지구의 열 가운데 아홉쯤이에요.",
-		"lines": {3: "손이 보이지 않을 만큼 빨랐어요! 이불 마을의 공기 왕이에요.", 2: "다섯 알이 손에 착착 붙었어요. 뒹굴이들도 잠이 깼어요.", 1: "돌이 자꾸 데구루루 굴러갔죠? 높이 던지면 훨씬 쉬워져요."},
+		"why_title": Say.t("공깃돌 다섯 알의 이름은 어디서 왔을까요?"),
+		"why": Say.t("천왕성의 큰 달 다섯이에요. 다른 행성의 달은 신화에서 이름을 많이 빌렸는데, 천왕성의 달은 셰익스피어와 포프의 작품에서 빌렸어요. 돌이 지구보다 조금 천천히 떨어진 것도 느꼈나요? 천왕성의 중력은 지구의 열 가운데 아홉쯤이에요."),
+		"lines": {3: Say.t("손이 보이지 않을 만큼 빨랐어요! 이불 마을의 공기 왕이에요."), 2: Say.t("다섯 알이 손에 착착 붙었어요. 뒹굴이들도 잠이 깼어요."), 1: Say.t("돌이 자꾸 데구루루 굴러갔죠? 높이 던지면 훨씬 쉬워져요.")},
 	}
 
 
@@ -63,7 +63,7 @@ func prepare() -> void:
 		var node := Clay.part("gonggi", entry[0])
 		node.scale = Vector3.ONE * SIZE
 		stage.props.add_child(node)
-		_stones.append({"node": node, "name": entry[1], "spot": Vector3.ZERO, "state": "hand"})
+		_stones.append({"node": node, "name": Say.t(entry[1]), "spot": Vector3.ZERO, "state": "hand"})
 	_hand = Node3D.new()
 	_palm = Node3D.new()
 	var glove := Clay.part("hands", "paper")
@@ -120,18 +120,18 @@ func _scatter() -> void:
 
 func _announce() -> void:
 	if _level < COURSE.size():
-		var words := "%d단" % (_level + 1)
+		var words := Say.t("%d단") % (_level + 1)
 		if _level == 2:
-			words += ". 세 알, 그다음 한 알"
+			words += Say.t(". 세 알, 그다음 한 알")
 		elif _level == 0:
-			words += ". 한 알씩 네 번"
+			words += Say.t(". 한 알씩 네 번")
 		else:
-			words += ". %s 알을 한꺼번에" % COUNT[_need()] if _level == 3 else ". 두 알씩 두 번"
+			words += Say.t(". %s 알을 한꺼번에") % Say.t(COUNT[_need()]) if _level == 3 else Say.t(". 두 알씩 두 번")
 		goal(words)
-		pop("%d단!" % (_level + 1), size * Vector2(0.5, 0.36), Ui.STAR, 72)
+		pop(Say.t("%d단!") % (_level + 1), size * Vector2(0.5, 0.36), Ui.STAR, 72)
 	else:
-		goal("꺾기. 다섯 알을 손등으로 받아요")
-		pop("꺾기!", size * Vector2(0.5, 0.36), Ui.STAR, 72)
+		goal(Say.t("꺾기. 다섯 알을 손등으로 받아요"))
+		pop(Say.t("꺾기!"), size * Vector2(0.5, 0.36), Ui.STAR, 72)
 
 
 func _need() -> int:
@@ -230,7 +230,7 @@ func _catch() -> void:
 	Sfx.play("tock")
 	Sfx.note(523.25 * pow(1.0595, [0, 4, 7, 12][mini(_step + _level, 3)]), 0.5, 0.42)
 	_stones[_tossed]["state"] = "hand"
-	pop("착!", stage.on_screen(HOME + Vector3(0, 2.2, 0)), Ui.STAR, 50)
+	pop(Say.t("착!"), stage.on_screen(HOME + Vector3(0, 2.2, 0)), Ui.STAR, 50)
 
 
 func _miss() -> void:
@@ -239,9 +239,9 @@ func _miss() -> void:
 	_misses += 1
 	_slips += 1
 	Sfx.play("miss")
-	pop("데구루루…", stage.on_screen(HOME + Vector3(0, 2.2, 0)), Ui.PAPER, 44)
+	pop(Say.t("데구루루…"), stage.on_screen(HOME + Vector3(0, 2.2, 0)), Ui.PAPER, 44)
 	if _misses == 2:
-		say("더 높이 던져 봐. 시간이 늘어나!", 2.4)
+		say(Say.t("더 높이 던져 봐. 시간이 늘어나!"), 2.4)
 
 
 # ───────────────────────── 매 프레임 ─────────────────────────
@@ -267,7 +267,7 @@ func play(delta: float) -> void:
 		"missed":
 			if _clock > 1.0:
 				if _misses >= TIRED:
-					say("오늘은 여기까지 하자. 재밌었어!", 1.6)
+					say(Say.t("오늘은 여기까지 하자. 재밌었어!"), 1.6)
 					finish_play(1)
 					return
 				for index: int in _picked:
@@ -334,7 +334,7 @@ func _next_step() -> void:
 		_clock = 0.0
 		Sfx.play("pop")
 	else:
-		say("다섯 알을 모두 던져서 손등으로 받는 거야.", 2.6)
+		say(Say.t("다섯 알을 모두 던져서 손등으로 받는 거야."), 2.6)
 		_ready_to_throw()
 
 
@@ -375,14 +375,14 @@ func _land_all() -> void:
 		_misses += 1
 		_slips += 1
 		Sfx.play("miss")
-		pop("와르르…", at, Ui.PAPER)
+		pop(Say.t("와르르…"), at, Ui.PAPER)
 	elif first:
 		Sfx.play("tock")
-		pop("%s 알!" % ["", "한", "두", "세", "네", "다섯"][_caught], at)
+		pop(Say.t("%s 알!") % ["", Say.t("한"), Say.t("두"), Say.t("세"), Say.t("네"), Say.t("다섯")][_caught], at)
 	else:
 		_years = _caught
 		Sfx.play("friend")
-		pop("%d년!" % _years, at, Ui.STAR, 84)
+		pop(Say.t("%d년!") % _years, at, Ui.STAR, 84)
 		stage.cheer_crowd()
 
 
@@ -396,7 +396,7 @@ func _after_landing() -> void:
 	elif get_meta("first"):
 		_state = "back"
 		_clock = 0.0
-		say("손등의 돌을 다시 던져서 움켜쥐어!", 2.2)
+		say(Say.t("손등의 돌을 다시 던져서 움켜쥐어!"), 2.2)
 	else:
 		_marks_now.append(2 if _years >= 4 else 1)
 		pips(COURSE.size() + 1, _marks_now)
@@ -486,13 +486,13 @@ func paint(c: Control) -> void:
 func _prompt(c: Control) -> void:
 	var words := ""
 	match _state:
-		"hold": words = "꾹 눌렀다 떼면 던져요"
-		"charge": words = "떼면 던져요"
-		"air": words = "바닥의 돌 집기 %d / %d" % [_picked.size(), _need()] if _picked.size() < _need() else "떨어지는 돌 받기"
-		"flip": words = "다섯 알 모두 던지기"
-		"flip_air": words = "손등으로 받기"
-		"back": words = "손등의 돌 던지기"
-		"back_air": words = "움켜쥐기"
+		"hold": words = Say.t("꾹 눌렀다 떼면 던져요")
+		"charge": words = Say.t("떼면 던져요")
+		"air": words = Say.t("바닥의 돌 집기 %d / %d") % [_picked.size(), _need()] if _picked.size() < _need() else Say.t("떨어지는 돌 받기")
+		"flip": words = Say.t("다섯 알 모두 던지기")
+		"flip_air": words = Say.t("손등으로 받기")
+		"back": words = Say.t("손등의 돌 던지기")
+		"back_air": words = Say.t("움켜쥐기")
 	if words.is_empty():
 		return
 	var font := Ui.font("bold")

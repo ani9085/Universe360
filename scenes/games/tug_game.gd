@@ -38,12 +38,12 @@ var _drummed := 0.0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "북소리에 맞춰 당겨서 두 판을 먼저 이겨요.",
-		"how": [[["Space"], "북 표시가 동그라미에 들어올 때 당겨요."], "힘껏 많이 누르는 것보다 박자를 맞추는 쪽이 세요.", "두 판을 먼저 이기면 끝나요."],
-		"keys": [[["Space"], "당기기"]],
-		"why_title": "별도 줄다리기를 할까요?",
-		"why": "시리우스는 두 별이 서로 당기며 50년에 한 바퀴를 도는 짝이에요. 1844년에 베셀이라는 천문학자가 밝은 별이 비틀비틀 움직이는 것을 보고, 안 보이는 짝이 당기고 있다고 알아냈어요. 그 별은 18년 뒤에 정말로 보였어요.",
-		"lines": {3: "박자가 딱 맞았어요. 큰불이 꼬리를 흔들며 감탄해요!", 2: "마지막 판까지 팽팽했어요. 손바닥이 얼얼하죠?", 1: "이번에는 줄이 저쪽으로 갔어요. 북소리를 귀로 세면 다음엔 이길 수 있어요."},
+		"goal": Say.t("북소리에 맞춰 당겨서 두 판을 먼저 이겨요."),
+		"how": [[["Space"], Say.t("북 표시가 동그라미에 들어올 때 당겨요.")], Say.t("힘껏 많이 누르는 것보다 박자를 맞추는 쪽이 세요."), Say.t("두 판을 먼저 이기면 끝나요.")],
+		"keys": [[["Space"], Say.t("당기기")]],
+		"why_title": Say.t("별도 줄다리기를 할까요?"),
+		"why": Say.t("시리우스는 두 별이 서로 당기며 50년에 한 바퀴를 도는 짝이에요. 1844년에 베셀이라는 천문학자가 밝은 별이 비틀비틀 움직이는 것을 보고, 안 보이는 짝이 당기고 있다고 알아냈어요. 그 별은 18년 뒤에 정말로 보였어요."),
+		"lines": {3: Say.t("박자가 딱 맞았어요. 큰불이 꼬리를 흔들며 감탄해요!"), 2: Say.t("마지막 판까지 팽팽했어요. 손바닥이 얼얼하죠?"), 1: Say.t("이번에는 줄이 저쪽으로 갔어요. 북소리를 귀로 세면 다음엔 이길 수 있어요.")},
 	}
 
 
@@ -99,7 +99,7 @@ func _new_round() -> void:
 	_pull = 0.0
 	_row = 0
 	_state = "pull"
-	say(["하나, 둘, 당겨!", "이번엔 안 봐줘!", "마지막 판이다!"][mini(_own + _other, 2)], 1.6)
+	say([Say.t("하나, 둘, 당겨!"), Say.t("이번엔 안 봐줘!"), Say.t("마지막 판이다!")][mini(_own + _other, 2)], 1.6)
 
 
 ## 앞으로 흘러올 장단을 미리 적어 둔다.
@@ -129,14 +129,14 @@ func press(name_: String) -> void:
 		_row += 1
 		_heave = 1.0
 		_pull += 0.10
-		pop("영차!" if _row < 4 else "영차 %d번!" % _row, at + Vector2(0, -52), Ui.STAR, 40)
+		pop(Say.t("영차!") if _row < 4 else Say.t("영차 %d번!") % _row, at + Vector2(0, -52), Ui.STAR, 40)
 		Sfx.play("good", 0.5, 1.0 + minf(_row, 10) * 0.03)
 	elif near <= 0.16 * loose:
 		note["state"] = "near"
 		_row = 0
 		_heave = 0.6
 		_pull += 0.05
-		pop("조금 %s" % ("늦었어요" if float(note["at"]) < _clock else "빨랐어요"), at + Vector2(0, -52), Ui.PAPER, 30)
+		pop(Say.t("조금 %s") % (Say.t("늦었어요") if float(note["at"]) < _clock else Say.t("빨랐어요")), at + Vector2(0, -52), Ui.PAPER, 30)
 	else:
 		_row = 0
 		_pull -= 0.03
@@ -194,7 +194,7 @@ func _end_round() -> void:
 	else:
 		_other += 1
 	Sfx.play("build" if won else "miss")
-	pop("우리 편 승!" if won else "저쪽 편 승", size * Vector2(0.5, 0.30), Ui.STAR if won else Ui.PAPER, 64)
+	pop(Say.t("우리 편 승!") if won else Say.t("저쪽 편 승"), size * Vector2(0.5, 0.30), Ui.STAR if won else Ui.PAPER, 64)
 	for node: Node3D in (_mine if won else _theirs):
 		node.tugging = 0.0
 		node.cheer(1.5)

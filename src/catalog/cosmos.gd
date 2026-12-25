@@ -2,6 +2,9 @@ extends RefCounted
 ## 태양계 바깥의 실측 지도 자료(data/cosmos/). 읽기 전용이고 한 번만 읽어 함께 쓴다.
 ## 좌표는 태양을 원점으로 한 은하 직교 좌표: x 은하 중심 쪽, y 은하가 도는 쪽, z 은하 북극 쪽. 단위는 광년(은하 지도는 백만 광년).
 
+const Say := preload("res://src/core/say.gd")
+
+
 const FOLDER := "res://data/cosmos/"
 
 static var _facts: Dictionary = {}
@@ -47,7 +50,7 @@ static func constellations() -> Array:
 
 ## 별자리를 부르는 이름. 북두칠성은 큰곰자리의 일부라서 '자리'를 붙이지 않는다.
 static func called(made: Dictionary) -> String:
-	return made["name"] if str(made["name"]).ends_with("성") else "%s자리" % made["name"]
+	return made["name"] if Say.tongue != "ko" or str(made["name"]).ends_with("성") else "%s자리" % made["name"]
 
 
 ## 행성을 거느린 별. 칸의 뜻은 src/catalog/exo_catalog.gd 의 enum 에 있다. 가까운 별부터.
@@ -87,10 +90,15 @@ static func galaxies() -> PackedFloat32Array:
 	return _galaxies
 
 
+const TOLD: Array = ["cosmos.json"]          ## 화면에 나오는 우리말 글이 든 자료
+
+
 static func _read(name: String) -> Dictionary:
 	var file := FileAccess.open(FOLDER + name, FileAccess.READ)
 	if file == null:
 		push_error("우주 지도 자료를 읽지 못했습니다: %s" % name)
 		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	return parsed if parsed is Dictionary else {}
+	if parsed is Dictionary:
+		return Say.over(parsed) if name in TOLD else parsed
+	return {}

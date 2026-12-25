@@ -3,6 +3,7 @@ extends "res://scenes/games/game_sheet.gd"
 ## 수성의 하루(해가 떴다 다시 뜨기까지)는 176일이라, 적도에서 그 금은 시속 3.6킬로미터쯤으로 움직인다.
 
 const CHANT := ["무", "궁", "화", " ", "꽃", "이", " ", "피", "었", "습", "니", "다"]
+const CHANT_ABROAD := ["Mu", "gung", "hwa", " ", "kko", "chi", " ", "pi", "eot", "seum", "ni", "da"]      ## 다른 말로 볼 때도 우리 놀이의 노래를 소리대로 적는다
 const START := 17.0                       ## 출발선의 z
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
@@ -26,12 +27,12 @@ var _won := false
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "술래에게 닿을 때까지 걸어가요.",
-		"how": [[["Space"], "누르고 있으면 걸어요. 떼면 멈춰요."], "'무궁화 꽃이 피었습니다'가 끝나면 술래가 돌아봐요. 그때 움직이면 뒤로 돌아가요.", "뒤에서 해가 드는 금이 따라와요. 너무 오래 서 있지 말아요."],
-		"keys": [[["Space"], "누르는 동안 걷기"]],
-		"why_title": "정말 해를 걸어서 따돌릴 수 있을까요?",
+		"goal": Say.t("술래에게 닿을 때까지 걸어가요."),
+		"how": [[["Space"], Say.t("누르고 있으면 걸어요. 떼면 멈춰요.")], Say.t("'무궁화 꽃이 피었습니다'가 끝나면 술래가 돌아봐요. 그때 움직이면 뒤로 돌아가요."), Say.t("뒤에서 해가 드는 금이 따라와요. 너무 오래 서 있지 말아요.")],
+		"keys": [[["Space"], Say.t("누르는 동안 걷기")]],
+		"why_title": Say.t("정말 해를 걸어서 따돌릴 수 있을까요?"),
 		"why": _fact(),
-		"lines": {3: "한 번도 안 걸렸어요! 술래가 깜짝 놀랐어요.", 2: "조마조마했지만 끝까지 갔어요.", 1: "해가 먼저 도착했어요. 그늘에서 잠깐 쉬었다 가요."},
+		"lines": {3: Say.t("한 번도 안 걸렸어요! 술래가 깜짝 놀랐어요."), 2: Say.t("조마조마했지만 끝까지 갔어요."), 1: Say.t("해가 먼저 도착했어요. 그늘에서 잠깐 쉬었다 가요.")},
 	}
 
 
@@ -41,7 +42,7 @@ func _fact() -> String:
 	if _main != null:
 		var radius := float(_main.session.catalog.get_body("sol.mercury")["radius_km"])
 		speed = TAU * radius / (175.94 * 24.0)
-	return "수성은 아주 천천히 돌아서, 해가 떴다가 다시 뜨는 데 지구의 176일이 걸려요. 그래서 낮과 밤의 경계는 적도에서도 한 시간에 %.1f킬로미터쯤만 움직여요. 걸어서도 따돌릴 수 있어요." % speed
+	return Say.t("수성은 아주 천천히 돌아서, 해가 떴다가 다시 뜨는 데 지구의 176일이 걸려요. 그래서 낮과 밤의 경계는 적도에서도 한 시간에 %.1f킬로미터쯤만 움직여요. 걸어서도 따돌릴 수 있어요.") % speed
 
 
 func prepare() -> void:
@@ -151,11 +152,11 @@ func play(delta: float) -> void:
 	_look_on(delta)
 	if _went >= _long:
 		_won = true
-		pop("잡았다!", stage.on_screen(Vector3(0, 10, START - _long)))
+		pop(Say.t("잡았다!"), stage.on_screen(Vector3(0, 10, START - _long)))
 		Sfx.play("friend")
 		finish_play(3 if _caught == 0 else 2)
 	elif _sun > _went - 0.4:
-		pop("해가 따라잡았어요", Vector2(size.x * 0.5, size.y * 0.42), Ui.PAPER, 48)
+		pop(Say.t("해가 따라잡았어요"), Vector2(size.x * 0.5, size.y * 0.42), Ui.PAPER, 48)
 		Sfx.play("miss")
 		finish_play(1 if _went < _long * 0.75 else 2)
 
@@ -167,7 +168,7 @@ func _get_caught() -> void:
 	_went = maxf(_went - 7.0, maxf(_sun + 5.0, 0.0))
 	stage.hero.hop(0.5)
 	stage.hero.set_mood("oh")
-	pop("걸렸다! 7미터 뒤로", Vector2(size.x * 0.5, size.y * 0.36), Ui.PAPER, 48)
+	pop(Say.t("걸렸다! 7미터 뒤로"), Vector2(size.x * 0.5, size.y * 0.36), Ui.PAPER, 48)
 	Sfx.play("error")
 	stage.guest.cheer(0.8)
 
@@ -210,13 +211,16 @@ func paint(c: Control) -> void:
 	c.draw_style_box(_pip_paper(), area)
 	if watching:
 		c.draw_rect(area.grow(-8), Ui.POSTBOX)
-		words_at(c, "멈춰요!", area.get_center(), 50, Ui.PAPER, "title")
+		words_at(c, Say.t("멈춰요!"), area.get_center(), 50, Ui.PAPER, "title")
 	else:
 		var font := Ui.font("title")
 		var x := area.position.x + 48.0
 		for slot: int in range(CHANT.size()):
-			var wide := 48.0 if CHANT[slot] != " " else 20.0
-			c.draw_string(font, Vector2(x, area.get_center().y + 17.0), CHANT[slot], HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Ui.INK if slot < _said else Color(Ui.INK_SOFT, 0.35))
+			var piece: String = CHANT[slot] if Say.tongue == "ko" else CHANT_ABROAD[slot]
+			var wide := 48.0 if Say.tongue == "ko" else font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 4.0
+			if piece == " ":
+				wide = 20.0
+			c.draw_string(font, Vector2(x, area.get_center().y + 17.0), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, 46 if Say.tongue == "ko" else 40, Ui.INK if slot < _said else Color(Ui.INK_SOFT, 0.35))
 			x += wide
 	# 술래까지 남은 길과 해의 자리
 	var bar := Rect2((size.x - 620.0) * 0.5, 140, 620, 34)

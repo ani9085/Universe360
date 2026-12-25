@@ -24,10 +24,10 @@ func setup_base(main: Node, place: String, yard: Node3D) -> void:
 	_main = main
 	_where = place
 	_yard = yard
-	setup("%s 기지" % main.session.catalog.short_name(place), WIDE + 80.0, {"side": "right", "shade": false, "top": 32.0})
+	setup(Say.t("%s 기지") % main.session.catalog.short_name(place), WIDE + 80.0, {"side": "right", "shade": false, "top": 32.0})
 	var tabs := Ui.row(8)
 	for id: String in TABS:
-		var tab := Ui.choice(TABS[id], id == _tab, func() -> void: _open(id), Ui.SMALL)
+		var tab := Ui.choice(Say.t(TABS[id]), id == _tab, func() -> void: _open(id), Ui.SMALL)
 		tab.focus_mode = Control.FOCUS_NONE
 		_tabs[id] = tab
 		tabs.add_child(tab)
@@ -98,19 +98,19 @@ func _show_build(state: Dictionary, land: Dictionary) -> void:
 	var advice: Array = session.advisor.recommend(state, _where)
 	if not advice.is_empty():
 		var top: Dictionary = advice[0]
-		_page.add_child(Ui.para("%s 어때요? %s" % [Korean.josa(top["name"], "은"), top["reason"]], WIDE))
+		_page.add_child(Ui.para(Say.t("%s 어때요? %s") % [Korean.josa(top["name"], "은"), top["reason"]], WIDE))
 		if top["affordable"]:
-			var go := Ui.action("추천한 자리에 짓기", func() -> void: session.dispatch(top["command"]))
+			var go := Ui.action(Say.t("추천한 자리에 짓기"), func() -> void: session.dispatch(top["command"]))
 			go.focus_mode = Control.FOCUS_NONE
 			_page.add_child(go)
 		else:
-			_page.add_child(Ui.text("%s 더 있어야 해요." % Korean.josa(Colony.format_cost(top["shortage"]), "이"), Ui.SMALL, Ui.INK_SOFT))
+			_page.add_child(Ui.text(Say.t("%s 더 있어야 해요.") % Korean.josa(Colony.format_cost(top["shortage"]), "이"), Ui.SMALL, Ui.INK_SOFT))
 	var unlocked: Array = session.unlocked()
 	for type: String in session.balance.build_menu():
 		var needs: String = session.balance.required_upgrade(type)
 		var locked: bool = not needs.is_empty() and needs not in unlocked
 		_page.add_child(_entry(type, locked, needs, land))
-	_page.add_child(Ui.text("시설을 고르고 땅을 눌러요. 오른쪽 단추를 누르면 그만둬요.", Ui.SMALL, Ui.INK_SOFT))
+	_page.add_child(Ui.text(Say.t("시설을 고르고 땅을 눌러요. 오른쪽 단추를 누르면 그만둬요."), Ui.SMALL, Ui.INK_SOFT))
 
 
 func _entry(type: String, locked: bool, needs: String, land: Dictionary) -> Button:
@@ -133,7 +133,7 @@ func _entry(type: String, locked: bool, needs: String, land: Dictionary) -> Butt
 	names.add_child(Ui.text(session.balance.building_name(type), Ui.BODY, ink, true))
 	var note := str(session.balance.building(type).get("summary", ""))
 	if locked:
-		note = "연구를 %d만큼 쌓으면 열려요." % session.balance.upgrade_research(needs)
+		note = Say.t("연구를 %d만큼 쌓으면 열려요.") % session.balance.upgrade_research(needs)
 	names.add_child(Ui.text(note, 16, ink if chosen else Ui.INK_SOFT))
 	line.add_child(names)
 	if not locked:
@@ -151,16 +151,16 @@ func _entry(type: String, locked: bool, needs: String, land: Dictionary) -> Butt
 func _show_store(state: Dictionary, land: Dictionary) -> void:
 	var session: RefCounted = _main.session
 	var ship: Dictionary = state["ship"]
-	_page.add_child(_meter("기지 창고", func() -> Array: return [Schema.total(_land()["inventory"]), int(_land()["capacity"])]))
-	_page.add_child(_meter("우주선 가방", func() -> Array: return [Schema.total(session.state()["ship"]["cargo"]), session.balance.cargo_capacity()]))
+	_page.add_child(_meter(Say.t("기지 창고"), func() -> Array: return [Schema.total(_land()["inventory"]), int(_land()["capacity"])]))
+	_page.add_child(_meter(Say.t("우주선 가방"), func() -> Array: return [Schema.total(session.state()["ship"]["cargo"]), session.balance.cargo_capacity()]))
 	var bulk: int = Schema.amount(ship["cargo"], "metal") + Schema.amount(ship["cargo"], "parts")
-	var unload := Ui.action("금속과 부품 모두 내리기", _unload)
+	var unload := Ui.action(Say.t("금속과 부품 모두 내리기"), _unload)
 	unload.disabled = bulk == 0
 	unload.focus_mode = Control.FOCUS_NONE
 	_page.add_child(unload)
 	_page.add_child(Ui.gap(2))
 	var head := Ui.row(0)
-	for column: Array in [["", 96], ["우주선", 74], ["", 114], ["기지", 74]]:
+	for column: Array in [["", 96], [Say.t("우주선"), 74], ["", 114], [Say.t("기지"), 74]]:
 		var cell := Ui.text(column[0], Ui.SMALL, Ui.INK_SOFT)
 		cell.custom_minimum_size.x = column[1]
 		cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if column[1] != 96 else HORIZONTAL_ALIGNMENT_LEFT
@@ -176,14 +176,14 @@ func _show_store(state: Dictionary, land: Dictionary) -> void:
 		shown += 1
 		_page.add_child(_goods(resource))
 	if shown == 0:
-		_page.add_child(Ui.para("옮길 짐이 없어요. 채굴기를 지으면 자원이 이곳에 쌓여요.", WIDE, Ui.SMALL, Ui.INK_SOFT))
+		_page.add_child(Ui.para(Say.t("옮길 짐이 없어요. 채굴기를 지으면 자원이 이곳에 쌓여요."), WIDE, Ui.SMALL, Ui.INK_SOFT))
 	if Schema.amount(land["inventory"], "fuel") > 0:
 		var fill := Ui.button("", func() -> void:
 			var room: int = session.balance.fuel_capacity_for(session.state()) - int(session.state()["ship"]["fuel"])
 			_move("fuel", mini(Schema.amount(_land()["inventory"], "fuel"), maxi(room, 1)), "colony_to_ship")
 		)
 		fill.focus_mode = Control.FOCUS_NONE
-		_keep(func() -> void: fill.text = "만든 연료 %d 우주선에 넣기" % Schema.amount(_land()["inventory"], "fuel"))
+		_keep(func() -> void: fill.text = Say.t("만든 연료 %d 우주선에 넣기") % Schema.amount(_land()["inventory"], "fuel"))
 		_page.add_child(fill)
 
 
@@ -224,9 +224,9 @@ func _goods(resource: String) -> Control:
 	left.custom_minimum_size.x = 74
 	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	line.add_child(left)
-	var back := Ui.icon_button("back", "%s 우주선에 싣기" % Korean.josa(Schema.resource_name(resource), "을"), func() -> void: _move(resource, 10, "colony_to_ship"), 22)
+	var back := Ui.icon_button("back", Say.t("%s 우주선에 싣기") % Korean.josa(Schema.resource_name(resource), "을"), func() -> void: _move(resource, 10, "colony_to_ship"), 22)
 	back.disabled = here == 0
-	var down := Ui.icon_button("forward", "%s 기지에 내리기" % Korean.josa(Schema.resource_name(resource), "을"), func() -> void: _move(resource, 10, "ship_to_colony"), 22)
+	var down := Ui.icon_button("forward", Say.t("%s 기지에 내리기") % Korean.josa(Schema.resource_name(resource), "을"), func() -> void: _move(resource, 10, "ship_to_colony"), 22)
 	down.disabled = on_ship == 0
 	for button: Button in [back, down]:
 		button.focus_mode = Control.FOCUS_NONE
@@ -269,28 +269,28 @@ func _show_home(state: Dictionary, land: Dictionary) -> void:
 	var task: Dictionary = session.missions.current(state, "base")
 	if not task.is_empty():
 		_page.add_child(Ui.para("%s. %s" % [task["title"], task["hint"]], WIDE))
-	_page.add_child(_meter("전기", func() -> Array: return [int(_yard.report.get("power_used", 0)), int(_yard.report.get("power_supply", 0))]))
+	_page.add_child(_meter(Say.t("전기"), func() -> Array: return [int(_yard.report.get("power_used", 0)), int(_yard.report.get("power_supply", 0))]))
 	var next: Dictionary = session.balance.next_upgrade(int(state["research"]))
 	if next.is_empty():
-		_page.add_child(Ui.text("연구를 모두 마쳤어요.", Ui.BODY))
+		_page.add_child(Ui.text(Say.t("연구를 모두 마쳤어요."), Ui.BODY))
 	else:
-		_page.add_child(_meter("다음 기술 '%s'" % next["name"], func() -> Array: return [int(session.state()["research"]), int(next["research"])]))
+		_page.add_child(_meter(Say.t("다음 기술 '%s'") % next["name"], func() -> Array: return [int(session.state()["research"]), int(next["research"])]))
 	var stopped: Dictionary = report.get("stopped", {})
 	if not stopped.is_empty():
 		for reason: String in stopped:
-			_page.add_child(Ui.text("시설 %d곳: %s" % [int(stopped[reason]), Colony.reason_text(reason)], Ui.SMALL, Ui.INK_SOFT))
+			_page.add_child(Ui.text(Say.t("시설 %d곳: %s") % [int(stopped[reason]), Colony.reason_text(reason)], Ui.SMALL, Ui.INK_SOFT))
 	elif not land["buildings"].is_empty():
-		_page.add_child(Ui.text("시설이 모두 일하고 있어요.", Ui.SMALL, Ui.INK_SOFT))
+		_page.add_child(Ui.text(Say.t("시설이 모두 일하고 있어요."), Ui.SMALL, Ui.INK_SOFT))
 	if session.governor.is_unlocked(state):
-		_page.add_child(Ui.toggle("기지가 스스로 자라게 두기", land.get("autopilot", false), func(on: bool) -> void:
+		_page.add_child(Ui.toggle(Say.t("기지가 스스로 자라게 두기"), land.get("autopilot", false), func(on: bool) -> void:
 			session.dispatch({"type": "SET_AUTOPILOT", "colony_id": _where, "enabled": on})
 		))
 	_page.add_child(Ui.gap(4))
-	_page.add_child(Ui.text("시간 빠르기", Ui.BODY, Ui.INK, true))
+	_page.add_child(Ui.text(Say.t("시간 빠르기"), Ui.BODY, Ui.INK, true))
 	var speeds := Ui.row(8)
 	for speed: int in Schema.SPEEDS:
-		var pick := Ui.choice("%d배" % speed, int(state["speed"]) == speed, func() -> void: session.dispatch({"type": "SET_SPEED", "speed": speed}), Ui.SMALL)
+		var pick := Ui.choice(Say.t("%d배") % speed, int(state["speed"]) == speed, func() -> void: session.dispatch({"type": "SET_SPEED", "speed": speed}), Ui.SMALL)
 		pick.focus_mode = Control.FOCUS_NONE
 		speeds.add_child(pick)
 	_page.add_child(speeds)
-	_page.add_child(Ui.text("다른 별에 가 있어도 기지는 계속 일해요.", Ui.SMALL, Ui.INK_SOFT))
+	_page.add_child(Ui.text(Say.t("다른 별에 가 있어도 기지는 계속 일해요."), Ui.SMALL, Ui.INK_SOFT))

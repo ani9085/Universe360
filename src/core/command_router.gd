@@ -4,6 +4,7 @@ extends RefCounted
 
 signal state_changed(state: Dictionary)
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Clock := preload("res://src/core/clock.gd")
 
@@ -60,23 +61,23 @@ func dispatch(command: Dictionary) -> Dictionary:
 	if type == "SET_SPEED":
 		var speed: Variant = command.get("speed")
 		if typeof(speed) != TYPE_INT or speed not in Schema.SPEEDS:
-			return _failure("INVALID_SPEED", "빠르기는 1배, 10배, 60배 가운데서 골라요.")
+			return _failure("INVALID_SPEED", Say.t("빠르기는 1배, 10배, 60배 가운데서 골라요."))
 		current["speed"] = speed
 		response = Schema.result(true, "OK", "", current)
 	elif type == "SET_PAUSED":
 		if typeof(command.get("paused")) != TYPE_BOOL:
-			return _failure("INVALID_PAUSE", "일시정지 값이 올바르지 않아요.")
+			return _failure("INVALID_PAUSE", Say.t("일시정지 값이 올바르지 않아요."))
 		current["paused"] = command["paused"]
 		response = Schema.result(true, "OK", "", current)
 	elif type in Schema.NAVIGATION_COMMANDS:
 		response = _navigation.apply(current, command.duplicate(true))
 	elif type in Schema.SURFACE_COLONY_COMMANDS:
 		if not _at_colony(current, command.get("colony_id")):
-			return _failure("INVALID_MODE", "그 기지가 있는 곳에 내려 있을 때만 할 수 있어요.")
+			return _failure("INVALID_MODE", Say.t("그 기지가 있는 곳에 내려 있을 때만 할 수 있어요."))
 		response = _colony.apply(current, command.duplicate(true))
 	elif type in Schema.SURFACE_BOND_COMMANDS:
 		if not _at_colony(current, command.get("place_id")):
-			return _failure("INVALID_MODE", "그곳에 내려 있을 때만 할 수 있어요.")
+			return _failure("INVALID_MODE", Say.t("그곳에 내려 있을 때만 할 수 있어요."))
 		response = _bond.apply(current, command.duplicate(true))
 	elif type in Schema.BOND_COMMANDS:
 		response = _bond.apply(current, command.duplicate(true))
@@ -85,7 +86,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 	elif type in Schema.REMOTE_COLONY_COMMANDS:
 		response = _colony.apply(current, command.duplicate(true))
 	else:
-		return _failure("UNKNOWN_COMMAND", "알 수 없는 명령이에요.")
+		return _failure("UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 	if not response.get("ok", false):
 		return _failure(response["code"], response["message"])
 	var candidate: Dictionary = response["state"]
@@ -93,12 +94,12 @@ func dispatch(command: Dictionary) -> Dictionary:
 	if type == "LAND":
 		var founded := _create_colony_if_missing(candidate)
 		if founded < 0:
-			return _failure("INVALID_STATE", "착륙 지점을 준비하지 못했어요. 다시 내려 보세요.")
+			return _failure("INVALID_STATE", Say.t("착륙 지점을 준비하지 못했어요. 다시 내려 보세요."))
 		if founded > 0 and _letters != null:
 			_letters.grant(candidate, "arrive:%s" % candidate["ship"]["body_id"])
 	if not _game.replace(candidate):
 		push_error("router: 모듈이 올바르지 않은 상태를 돌려줬습니다 — %s" % _game.last_error)
-		return _failure("INVALID_STATE", "처리하다 문제가 생겨서 되돌렸어요. 다시 해 보세요.")
+		return _failure("INVALID_STATE", Say.t("처리하다 문제가 생겨서 되돌렸어요. 다시 해 보세요."))
 	var updated := snapshot()
 	state_changed.emit(updated)
 	return Schema.result(true, "OK", message, updated)

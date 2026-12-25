@@ -38,12 +38,12 @@ var _streaks: Array = []
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "줄을 밀고 당겨 연을 높이 올려요.",
-		"how": [[["Space"], "누르고 있으면 줄을 감아요. 손을 떼면 풀려요."], "바늘이 노란 칸에 있으면 연이 쑥쑥 올라가요.", "돌풍이 불면 줄이 팽팽해져요. 얼른 풀어 줘요."],
-		"keys": [[["Space"], "누르면 감기, 떼면 풀기"]],
-		"why_title": "해왕성은 누가 먼저 찾았을까요?",
-		"why": "망원경보다 연필이 먼저 찾았어요. 천왕성을 끌어당기는 행성이 있다고 보고 자리를 셈했더니, 정말 그 자리에 있었거든요. 바람도 태양계에서 가장 세요. 한 시간에 2,000킬로미터가 넘게 불어요.",
-		"lines": {3: "연이 하늘 끝까지 올랐어요! 계산 종이도 다섯 장 모두 찾았어요.", 2: "밀고 당기는 손맛을 알게 됐어요. 연이 아주 높이 날았어요.", 1: "바람이 셌죠? 종이를 한 장이라도 찾으면 이야기가 이어져요."},
+		"goal": Say.t("줄을 밀고 당겨 연을 높이 올려요."),
+		"how": [[["Space"], Say.t("누르고 있으면 줄을 감아요. 손을 떼면 풀려요.")], Say.t("바늘이 노란 칸에 있으면 연이 쑥쑥 올라가요."), Say.t("돌풍이 불면 줄이 팽팽해져요. 얼른 풀어 줘요.")],
+		"keys": [[["Space"], Say.t("누르면 감기, 떼면 풀기")]],
+		"why_title": Say.t("해왕성은 누가 먼저 찾았을까요?"),
+		"why": Say.t("망원경보다 연필이 먼저 찾았어요. 천왕성을 끌어당기는 행성이 있다고 보고 자리를 셈했더니, 정말 그 자리에 있었거든요. 바람도 태양계에서 가장 세요. 한 시간에 2,000킬로미터가 넘게 불어요."),
+		"lines": {3: Say.t("연이 하늘 끝까지 올랐어요! 계산 종이도 다섯 장 모두 찾았어요."), 2: Say.t("밀고 당기는 손맛을 알게 됐어요. 연이 아주 높이 날았어요."), 1: Say.t("바람이 셌죠? 종이를 한 장이라도 찾으면 이야기가 이어져요.")},
 	}
 
 
@@ -98,16 +98,16 @@ func _build_sheet() -> void:
 
 func _write_sheet() -> void:
 	Ui.clear(_rows)
-	_rows.add_child(Ui.text("계산 종이 %d / %d" % [_found, PAGES.size()], Ui.SMALL, Ui.AIRBLUE, true))
+	_rows.add_child(Ui.text(Say.t("계산 종이 %d / %d") % [_found, PAGES.size()], Ui.SMALL, Ui.AIRBLUE, true))
 	for number: int in range(_found):
-		_rows.add_child(Ui.para(PAGES[number], 360.0))
+		_rows.add_child(Ui.para(Say.t(PAGES[number]), 360.0))
 	_sheet.reset_size()
 	_sheet.visible = _found > 0
 
 
 func begin() -> void:
 	_write_sheet()
-	say("내가 연이 되어 줄게. 줄을 꼭 잡아!", 2.4)
+	say(Say.t("내가 연이 되어 줄게. 줄을 꼭 잡아!"), 2.4)
 
 
 # ───────────────────────── 바람과 줄 ─────────────────────────
@@ -149,7 +149,7 @@ func play(delta: float) -> void:
 		_state = "home"
 		_clock = 0.0
 		if _high >= 1.0:
-			pop("하늘 끝까지!", stage.head_of(stage.guest) + Vector2(0, -20))
+			pop(Say.t("하늘 끝까지!"), stage.head_of(stage.guest) + Vector2(0, -20))
 			Sfx.play("friend")
 			stage.guest.cheer(1.6)
 			stage.hero.cheer(1.4)
@@ -163,10 +163,10 @@ func _blow(delta: float) -> void:
 		_gust_goal = 0.0 if absf(_gust_goal) > 0.3 and rng.randf() < 0.55 else strong * (1.0 if rng.randf() < 0.6 else -1.0)
 		_gust_next = rng.randf_range(1.5, 2.8)
 		if _gust_goal > 0.5:
-			say(["돌풍이야! 풀어 줘!", "으아, 바람이다! 살살!"][rng.randi() % 2], 1.4)
+			say([Say.t("돌풍이야! 풀어 줘!"), Say.t("으아, 바람이다! 살살!")][rng.randi() % 2], 1.4)
 			Sfx.play("miss")
 		elif _gust_goal < -0.5:
-			say(["바람이 잦아들었어. 감아 줘!", "축 처진다… 당겨 줘!"][rng.randi() % 2], 1.4)
+			say([Say.t("바람이 잦아들었어. 감아 줘!"), Say.t("축 처진다… 당겨 줘!")][rng.randi() % 2], 1.4)
 	_gust = lerpf(_gust, _gust_goal, 1.0 - exp(-delta * 2.2))
 
 
@@ -180,7 +180,7 @@ func _check_strain(delta: float) -> void:
 	_strain = 0.0
 	_slips += 1
 	_high = maxf(_high - 0.07, 0.0)
-	pop("줄이 주르륵!" if _pull > 0.5 else "연이 기우뚱!", stage.head_of(stage.guest), Ui.PAPER, 48)
+	pop(Say.t("줄이 주르륵!") if _pull > 0.5 else Say.t("연이 기우뚱!"), stage.head_of(stage.guest), Ui.PAPER, 48)
 	Sfx.play("miss")
 	_pull = 0.5
 	_rate = 0.0
@@ -190,7 +190,7 @@ func _take_page() -> void:
 	var page: Node3D = _papers_up[_found]
 	_found += 1
 	Sfx.play("letter")
-	pop("찾았다!", stage.on_screen(page.position), Ui.STAR, 46)
+	pop(Say.t("찾았다!"), stage.on_screen(page.position), Ui.STAR, 46)
 	var tween := page.create_tween()
 	tween.tween_property(page, "scale", Vector3.ONE * 0.05, 0.25).set_ease(Tween.EASE_IN)
 	tween.tween_callback(page.hide)
@@ -254,12 +254,12 @@ func paint(c: Control) -> void:
 		return
 	var area := Rect2((size.x - 560.0) * 0.5, size.y - 158.0, 560, 40)
 	ruler(c, area, _pull, Vector2(maxf(_middle - _half(), 0.0), minf(_middle + _half(), 1.0)), Vector2(_middle - 0.065, _middle + 0.065))
-	words_at(c, "느슨", Vector2(area.position.x - 44.0, area.get_center().y), 24, Ui.PAPER, "bold", Ui.INK, 10)
-	words_at(c, "팽팽", Vector2(area.end.x + 44.0, area.get_center().y), 24, Ui.PAPER, "bold", Ui.INK, 10)
+	words_at(c, Say.t("느슨"), Vector2(area.position.x - 44.0, area.get_center().y), 24, Ui.PAPER, "bold", Ui.INK, 10)
+	words_at(c, Say.t("팽팽함"), Vector2(area.end.x + 44.0, area.get_center().y), 24, Ui.PAPER, "bold", Ui.INK, 10)
 	# 바람과 높이
 	var wind := 1500.0 + 520.0 * _gust + 40.0 * sin(time * 5.0)
-	var words := "바람 시속 %s km" % Ui.thousands(roundf(wind / 10.0) * 10.0)
-	var wide := Ui.font("bold").get_string_size("바람 시속 2,000 km", HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var words := Say.t("바람 시속 %s km") % Ui.thousands(roundf(wind / 10.0) * 10.0)
+	var wide := Ui.font("bold").get_string_size(Say.t("바람 시속 2,000 km"), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	var paper := Rect2((size.x - wide - 300.0) * 0.5, 32, wide + 300.0, 58)
 	c.draw_style_box(_pip_paper(), paper)
 	words_at(c, words, Vector2(paper.position.x + 24.0 + wide * 0.5, paper.get_center().y), 24)

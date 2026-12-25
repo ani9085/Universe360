@@ -116,6 +116,7 @@ const WOBBLE_TALK := [
 const ITEM_BOX := "관측 수첩 낱장"
 const DAYS := ["하루", "이틀", "사흘", "나흘", "닷새", "엿새", "이레", "여드레", "아흐레", "열흘"]
 const COUNTS := ["", "하나", "둘", "셋", "넷", "다섯", "여섯", "일곱", "여덟", "아홉", "열"]
+const ORDER := ["", "첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"]
 const COUNT_OF := ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열"]
 const FACILITIES := {
 	"Kepler": "케플러 우주망원경", "K2": "케플러 우주망원경", "Transiting Exoplanet Survey Satellite (TESS)": "테스 우주망원경", "CoRoT": "코로 우주망원경",
@@ -175,12 +176,23 @@ static func world(id: String) -> Dictionary:
 		"id": id, "title": told.get("title", title_of(made)), "species": Say.t(SPECIES[kind]), "base": false, "game": game,
 		"arrive": told.get("arrive", _arrive(made)), "found": {"name": Say.t(ITEM_BOX), "items": items}, "kind": kind,
 		"neighbours": [
-			{"name": Say.t(names[0]), "word": words[0], "meaning": Say.t("안녕"), "hello": Say.t(_pick(HELLO[kind], made["seed"], 3)), "talk": Say.t(HINTS[hint])},
-			{"name": Say.t(names[1]), "word": words[1], "meaning": Say.t("고마워"), "hello": second[0], "talk": second[1]},
-			{"name": Say.t(names[2]), "word": words[2], "meaning": Say.t("또 만나"), "hello": third[0], "talk": third[1]},
+			{"name": Say.t(names[0]), "word": Say.sound(words[0]), "song": words[0], "meaning": Say.t("안녕"), "hello": Say.t(_pick(HELLO[kind], made["seed"], 3)), "talk": Say.t(HINTS[hint])},
+			{"name": Say.t(names[1]), "word": Say.sound(words[1]), "song": words[1], "meaning": Say.t("고마워"), "hello": second[0], "talk": second[1]},
+			{"name": Say.t(names[2]), "word": Say.sound(words[2]), "song": words[2], "meaning": Say.t("또 만나"), "hello": third[0], "talk": third[1]},
 		],
 	}
 	return _made[id]
+
+
+## 우리말로는 "셋", "세" 처럼 읽는 말로, 다른 말로는 숫자로 적는다.
+static func _how_many(number: int, words: Array) -> String:
+	return words[number] if Say.tongue == "ko" else str(number)
+
+
+static func _days(number: int) -> String:
+	if Say.tongue == "ko":
+		return DAYS[number - 1]
+	return Say.t("하루 동안") if number == 1 else Say.t("%d일 동안") % number
 
 
 static func _pick(from: Array, seed: int, salt: int) -> Variant:
@@ -252,7 +264,7 @@ static func marks_of(made: Dictionary) -> Array:
 	if made["method"] == 3:
 		out.append(Say.t("사진에 찍힌"))
 	if made["stars"] >= 3:
-		out.append(Say.t("해가 %s인 동네의") % Say.t(COUNTS[made["stars"]]))
+		out.append(Say.t("해가 %s인 동네의") % _how_many(made["stars"], COUNTS))
 	if made["ly"] < 16.0:
 		out.append(Say.t("가까운 이웃 별의"))
 	if period != null and float(period) > 73000.0:
@@ -260,7 +272,7 @@ static func marks_of(made: Dictionary) -> Array:
 	if made["round"] != null and float(made["round"]) > 0.6:
 		out.append(Say.t("해가 다가왔다 멀어지는"))
 	if made["family"] >= 5:
-		out.append(Say.t("%s 형제가 사는") % Say.t(COUNT_OF[mini(made["family"], 10)]))
+		out.append(Say.t("%s 형제가 사는") % _how_many(mini(made["family"], 10), COUNT_OF))
 	if made["sized"] and absf(float(made["radius"]) - 1.0) < 0.08:
 		out.append(Say.t("지구만 한"))
 	if made["sized"] and made["radius"] > 18.0:
@@ -268,7 +280,7 @@ static func marks_of(made: Dictionary) -> Array:
 	if made["ly"] > 15000.0:
 		out.append(Say.t("은하 저편의"))
 	if period != null and float(period) >= 1.0 and float(period) < 10.5:
-		out.append(Say.t("한 해가 %s인") % Say.t(DAYS[clampi(roundi(float(period)), 1, 10) - 1]))
+		out.append(Say.t("한 해가 %s인") % _days(clampi(roundi(float(period)), 1, 10)))
 	if made["stars"] == 2 and not made["around_two"]:
 		out.append(Say.t("해가 하나 더 있는"))
 	if period != null and float(period) >= 10.5 and float(period) < 1000.0:
@@ -284,7 +296,7 @@ static func light_name(made: Dictionary) -> String:
 	if made["pulsar"]:
 		return Say.t("깜빡이는")
 	var kelvin := float(made["kelvin"]) if made["kelvin"] != null else 5000.0
-	for step: Array in [[3900.0, "붉은"], [5200.0, "주황빛"], [6000.0, "노란"], [7500.0, "하얀"]]:
+	for step: Array in [[3900.0, Say.t("붉은")], [5200.0, Say.t("주황빛")], [6000.0, Say.t("노란")], [7500.0, Say.t("하얀")]]:
 		if kelvin < step[0]:
 			return Say.t(step[1])
 	return Say.t("푸르스름한")
@@ -320,26 +332,26 @@ static func _add_year(out: Array, made: Dictionary) -> void:
 	var period := float(made["period"])
 	if period < 1.0:
 		var hours := maxi(roundi(period * 24.0), 1)
-		_add(out, 3.0, "year", "짧은 달력", Say.t("이곳의 한 해는 %d시간이에요. 지구의 하루가 다 가기도 전에 별을 한 바퀴 돌아요.") % hours,
+		_add(out, 3.0, "year", Say.t("짧은 달력"), Say.t("이곳의 한 해는 %d시간이에요. 지구의 하루가 다 가기도 전에 별을 한 바퀴 돌아요.") % hours,
 				Say.t("우리는 %d시간마다 새해야. 떡국을 다 먹기도 전에 또 새해라니까.") % hours)
 	elif period < 10.5:
-		var days := Say.t(DAYS[roundi(period) - 1])
+		var days := _days(roundi(period))
 		var birthdays := roundi(365.25 / period)
-		_add(out, 1.6, "year", "짧은 달력", Say.t("이곳의 한 해는 %s쯤이에요. 지구에서 한 해가 가는 동안 별을 %d바퀴 돌아요.") % [days, birthdays],
+		_add(out, 1.6, "year", Say.t("짧은 달력"), Say.t("이곳의 한 해는 %s쯤이에요. 지구에서 한 해가 가는 동안 별을 %d바퀴 돌아요.") % [days, birthdays],
 				Say.t("우리는 %s마다 생일이야. 케이크 굽는 이웃이 제일 바빠.") % days)
 	elif period < 300.0:
-		_add(out, 1.2, "year", "벽에 걸린 달력", Say.t("이곳의 한 해는 %d일이에요. 지구의 한 해보다 짧아요.") % roundi(period),
+		_add(out, 1.2, "year", Say.t("벽에 걸린 달력"), Say.t("이곳의 한 해는 %d일이에요. 지구의 한 해보다 짧아요.") % roundi(period),
 				Say.t("한 해가 %d일이야. 생일이 자주 와서 초를 넉넉히 사 둬.") % roundi(period))
 	elif period < 450.0:
-		_add(out, 2.6, "year", "벽에 걸린 달력", Say.t("이곳의 한 해는 %d일이에요. 지구의 한 해와 비슷해요.") % roundi(period),
+		_add(out, 2.6, "year", Say.t("벽에 걸린 달력"), Say.t("이곳의 한 해는 %d일이에요. 지구의 한 해와 비슷해요.") % roundi(period),
 				Say.t("한 해가 %d일이야. 너희랑 비슷하다며? 같이 새해를 맞아도 되겠다.") % roundi(period))
 	elif period < 7300.0:
-		_add(out, 1.4, "year", "두꺼운 달력", Say.t("이곳의 한 해는 지구의 %s년이에요.") % Say.amount(period / 365.25),
+		_add(out, 1.4, "year", Say.t("두꺼운 달력"), Say.t("이곳의 한 해는 지구의 %s년이에요.") % Say.amount(period / 365.25),
 				Say.t("한 해가 지구의 %s년이나 돼. 방학도 그만큼 길어.") % Say.amount(period / 365.25))
 	else:
 		var years := period / 365.25
 		var counted := Say.number(years) if years < 1000.0 else Say.number(snappedf(years, 100.0))
-		_add(out, 2.8, "year", "끝없는 달력", Say.t("이곳의 한 해는 지구의 %s년쯤이에요. 아직 한 바퀴를 다 도는 것을 본 사람이 없어요.") % counted if made["method"] == 3
+		_add(out, 2.8, "year", Say.t("끝없는 달력"), Say.t("이곳의 한 해는 지구의 %s년쯤이에요. 아직 한 바퀴를 다 도는 것을 본 사람이 없어요.") % counted if made["method"] == 3
 				else Say.t("이곳의 한 해는 지구의 %s년쯤이에요.") % counted,
 				Say.t("한 해가 지구의 %s년쯤이야. 우리 동네에는 아직 두 살이 없어.") % counted)
 
@@ -347,21 +359,21 @@ static func _add_year(out: Array, made: Dictionary) -> void:
 static func _add_size(out: Array, made: Dictionary) -> void:
 	var radius: float = made["radius"]
 	if not made["sized"]:
-		_add(out, 0.2, "size", "빈 자", Say.t("크기는 아직 재지 못했어요. 무게로 짐작하면 지름이 지구의 %s배쯤이에요.") % Say.amount(radius),
+		_add(out, 0.2, "size", Say.t("빈 자"), Say.t("크기는 아직 재지 못했어요. 무게로 짐작하면 지름이 지구의 %s배쯤이에요.") % Say.amount(radius),
 				Say.t("지구 사람들은 우리 행성이 얼마나 큰지 아직 못 쟀대. 줄자를 빌려줄까?"))
 	elif absf(radius - 1.0) < 0.08:
-		_add(out, 3.2, "size", "똑같은 신발", Say.t("지구와 크기가 거의 같은 행성이에요."), Say.t("우리 행성은 지구랑 크기가 거의 같대. 신발도 바꿔 신을 수 있을걸?"))
+		_add(out, 3.2, "size", Say.t("똑같은 신발"), Say.t("지구와 크기가 거의 같은 행성이에요."), Say.t("우리 행성은 지구랑 크기가 거의 같대. 신발도 바꿔 신을 수 있을걸?"))
 	elif radius < 0.75:
-		_add(out, 2.4, "size", "작은 자", Say.t("지름이 지구의 %s배밖에 안 되는 작은 행성이에요.") % Say.amount(radius), Say.t("우리 행성은 작아서 산책 한 번이면 온 동네를 다 만나."))
+		_add(out, 2.4, "size", Say.t("작은 자"), Say.t("지름이 지구의 %s배밖에 안 되는 작은 행성이에요.") % Say.amount(radius), Say.t("우리 행성은 작아서 산책 한 번이면 온 동네를 다 만나."))
 	elif radius < 3.5:
-		_add(out, 0.8, "size", "나무 자", Say.t("지름이 지구의 %s배인 행성이에요.") % Say.amount(radius), Say.t("우리 행성은 지구보다 %s배 넓적해. 줄넘기 줄도 길어야 해.") % Say.amount(radius))
+		_add(out, 0.8, "size", Say.t("나무 자"), Say.t("지름이 지구의 %s배인 행성이에요.") % Say.amount(radius), Say.t("우리 행성은 지구보다 %s배 넓적해. 줄넘기 줄도 길어야 해.") % Say.amount(radius))
 	else:
-		_add(out, 1.0 + clampf((radius - 14.0) / 4.0, 0.0, 2.0), "size", "접는 자", Say.t("지구를 %d개 나란히 놓아야 이 행성의 지름만큼 돼요.") % roundi(radius),
+		_add(out, 1.0 + clampf((radius - 14.0) / 4.0, 0.0, 2.0), "size", Say.t("접는 자"), Say.t("지구를 %d개 나란히 놓아야 이 행성의 지름만큼 돼요.") % roundi(radius),
 				Say.t("지구 %d개를 나란히 놓으면 우리 행성 너비래. 숨바꼭질하기 딱 좋지.") % roundi(radius))
 	if made["sized"] and made["star_radius"] != null and made["method"] == 0:
 		var dip := pow(radius * Exo.EARTH_KM / (float(made["star_radius"]) * Exo.SUN_KM), 2.0) * 100.0
 		if dip < 60.0:
-			_add(out, 0.6, "dip", "빛 그래프", Say.t("이 행성이 앞을 지날 때 별빛은 %s퍼센트 어두워져요. 그 빛의 양으로 크기를 쟀어요.") % _percent(dip),
+			_add(out, 0.6, "dip", Say.t("빛 그래프"), Say.t("이 행성이 앞을 지날 때 별빛은 %s퍼센트 어두워져요. 그 빛의 양으로 크기를 쟀어요.") % _percent(dip),
 					Say.t("우리가 해 앞을 지나갈 때 그림자가 생긴대. 지구 사람들은 그 그림자로 우리 키를 쟀어."))
 
 
@@ -379,10 +391,10 @@ static func _add_pull(out: Array, made: Dictionary) -> void:
 	if made["density"] != null and float(made["density"]) < 0.95 and made["radius"] > 2.0:
 		var lighter := 1.0 / float(made["density"])
 		if lighter > 1.5:
-			_add(out, 1.8 + clampf(lighter / 5.0, 0.0, 1.6), "density", "물에 뜬 공", Say.t("같은 크기의 물보다 %s배나 가벼운 행성이에요. 아주 큰 욕조가 있다면 둥둥 떠요.") % Say.amount(lighter),
+			_add(out, 1.8 + clampf(lighter / 5.0, 0.0, 1.6), "density", Say.t("물에 뜬 공"), Say.t("같은 크기의 물보다 %s배나 가벼운 행성이에요. 아주 큰 욕조가 있다면 둥둥 떠요.") % Say.amount(lighter),
 					Say.t("우리 행성은 솜뭉치 같아. 커다란 목욕탕이 있으면 둥둥 뜰걸?"))
 	elif made["density"] != null and float(made["density"]) > 8.0 and made["radius"] < 4.0:
-		_add(out, 2.2, "density", "묵직한 돌", Say.t("같은 크기의 물보다 %s배 무거운 행성이에요. 쇠가 많이 들어 있을 거라고 봐요.") % Say.amount(float(made["density"])),
+		_add(out, 2.2, "density", Say.t("묵직한 돌"), Say.t("같은 크기의 물보다 %s배 무거운 행성이에요. 쇠가 많이 들어 있을 거라고 봐요.") % Say.amount(float(made["density"])),
 				Say.t("우리 행성은 작아도 묵직해. 돌멩이 하나도 둘이 들어야 해."))
 	if not made["weighed"] or not made["sized"] or pull > 12.0 or pull < 0.03:
 		return
@@ -390,7 +402,7 @@ static func _add_pull(out: Array, made: Dictionary) -> void:
 	var line := Say.t("지구에서 30킬로그램인 친구는 이곳에서 %s킬로그램으로 느껴져요.") % Say.amount(felt)
 	var talk := Say.t("여기서는 네 몸무게가 지구보다 %s배로 느껴져. 천천히 걸어.") % Say.amount(pull) if pull >= 1.3 \
 			else (Say.t("여기서는 몸이 가볍지? 폴짝 뛰어 봐. 천천히 내려올 거야.") if pull < 0.75 else Say.t("몸무게가 지구랑 비슷하지? 걷기 편할 거야."))
-	_add(out, 0.7 + clampf(absf(log(maxf(pull, 0.05))), 0.0, 1.6), "pull", "저울 쪽지", line, talk)
+	_add(out, 0.7 + clampf(absf(log(maxf(pull, 0.05))), 0.0, 1.6), "pull", Say.t("저울 쪽지"), line, talk)
 
 
 static func _add_warmth(out: Array, made: Dictionary) -> void:
@@ -400,50 +412,50 @@ static func _add_warmth(out: Array, made: Dictionary) -> void:
 	var shown := Say.number(snappedf(absf(here), 10.0 if absf(here) >= 100.0 else 1.0))
 	var gas: bool = made["radius"] >= 3.5
 	if made["method"] == 3 and not made["warmth_reckoned"] and not made["young"]:
-		_add(out, 1.8, "warmth", "초록 온도계", (Say.t("이 행성의 온도는 영상 %s도쯤이에요. 별에서 멀어서, 제 속의 열로 따뜻해요.") if here >= 0.0 else Say.t("이 행성의 온도는 영하 %s도쯤이에요. 별에서 멀어서, 제 속의 열로 버텨요.")) % shown,
+		_add(out, 1.8, "warmth", Say.t("초록 온도계"), (Say.t("이 행성의 온도는 영상 %s도쯤이에요. 별에서 멀어서, 제 속의 열로 따뜻해요.") if here >= 0.0 else Say.t("이 행성의 온도는 영하 %s도쯤이에요. 별에서 멀어서, 제 속의 열로 버텨요.")) % shown,
 				Say.t("해가 멀어도 괜찮아. 우리 행성은 속이 따뜻하거든."))
 		return
 	var lead := (Say.t("별빛으로만 셈한 온도는 영상 %s도쯤이에요.") if here >= 0.0 else Say.t("별빛으로만 셈한 온도는 영하 %s도쯤이에요.")) % shown
 	if made["young"]:
-		_add(out, 2.4, "warmth", "빨간 온도계", Say.t("태어난 지 얼마 안 된 행성이라 아직 %s도쯤으로 달아올라 있어요.") % shown, Say.t("우리 행성은 아직 아기야. 막 태어나서 온몸이 따끈따끈해."))
+		_add(out, 2.4, "warmth", Say.t("빨간 온도계"), Say.t("태어난 지 얼마 안 된 행성이라 아직 %s도쯤으로 달아올라 있어요.") % shown, Say.t("우리 행성은 아직 아기야. 막 태어나서 온몸이 따끈따끈해."))
 	elif here >= 1538.0:
-		_add(out, 2.9, "warmth", "빨간 온도계", lead + " " + Say.t("쇠도 녹는 뜨거움이에요."), Say.t("여기는 쇠도 녹아. 그래서 숟가락은 돌로 만들어."))
+		_add(out, 2.9, "warmth", Say.t("빨간 온도계"), lead + " " + Say.t("쇠도 녹는 뜨거움이에요."), Say.t("여기는 쇠도 녹아. 그래서 숟가락은 돌로 만들어."))
 	elif here >= 328.0:
-		_add(out, 1.1, "warmth", "빨간 온도계", lead + " " + Say.t("납이 녹을 만큼 뜨거워요."), Say.t("여기는 납도 녹을 만큼 뜨거워. 빵은 땅에 올려 두면 구워져."))
+		_add(out, 1.1, "warmth", Say.t("빨간 온도계"), lead + " " + Say.t("납이 녹을 만큼 뜨거워요."), Say.t("여기는 납도 녹을 만큼 뜨거워. 빵은 땅에 올려 두면 구워져."))
 	elif here >= 100.0:
-		_add(out, 0.9, "warmth", "빨간 온도계", lead + " " + Say.t("물을 떠 놓으면 끓어 버려요."), Say.t("물을 떠 놓으면 바로 끓어. 차 마시기에는 최고지."))
+		_add(out, 0.9, "warmth", Say.t("빨간 온도계"), lead + " " + Say.t("물을 떠 놓으면 끓어 버려요."), Say.t("물을 떠 놓으면 바로 끓어. 차 마시기에는 최고지."))
 	elif here >= 0.0 and gas:
-		_add(out, 2.0, "warmth", "초록 온도계", lead + " " + Say.t("구름 속에 물방울이 맺힐지도 몰라요."), Say.t("구름을 짜면 물이 나와. 세수는 아무 데서나 해도 돼."))
+		_add(out, 2.0, "warmth", Say.t("초록 온도계"), lead + " " + Say.t("구름 속에 물방울이 맺힐지도 몰라요."), Say.t("구름을 짜면 물이 나와. 세수는 아무 데서나 해도 돼."))
 	elif here >= 0.0:
-		_add(out, 3.0, "warmth", "초록 온도계", lead + " " + Say.t("공기가 알맞다면 물이 흐를 수도 있어요."), Say.t("여기는 물이 얼지도 끓지도 않을 만한 자리래. 운이 좋았지."))
+		_add(out, 3.0, "warmth", Say.t("초록 온도계"), lead + " " + Say.t("공기가 알맞다면 물이 흐를 수도 있어요."), Say.t("여기는 물이 얼지도 끓지도 않을 만한 자리래. 운이 좋았지."))
 	elif here >= -80.0 and not gas:
-		_add(out, 2.6, "warmth", "초록 온도계", lead + " " + Say.t("지구도 공기가 없다면 영하 18도예요. 공기가 담요가 되어 주면 더 따뜻해져요."), Say.t("햇볕만으로는 조금 추워. 그래서 우리는 공기를 이불처럼 덮고 살아."))
+		_add(out, 2.6, "warmth", Say.t("초록 온도계"), lead + " " + Say.t("지구도 공기가 없다면 영하 18도예요. 공기가 담요가 되어 주면 더 따뜻해져요."), Say.t("햇볕만으로는 조금 추워. 그래서 우리는 공기를 이불처럼 덮고 살아."))
 	else:
-		_add(out, 1.4, "warmth", "파란 온도계", lead, Say.t("여기서는 입김이 바로 눈송이가 돼. 말할 때마다 눈이 와."))
+		_add(out, 1.4, "warmth", Say.t("파란 온도계"), lead, Say.t("여기서는 입김이 바로 눈송이가 돼. 말할 때마다 눈이 와."))
 
 
 static func _add_sky(out: Array, made: Dictionary) -> void:
 	if made["around_two"]:
-		_add(out, 3.6, "two", "겹친 그림자", Say.t("두 별을 한꺼번에 도는 행성이에요. 하늘에 해가 둘이라 그림자도 둘이에요."), Say.t("해가 둘이라 그림자 친구도 둘이야. 심심할 틈이 없어."))
+		_add(out, 3.6, "two", Say.t("겹친 그림자"), Say.t("두 별을 한꺼번에 도는 행성이에요. 하늘에 해가 둘이라 그림자도 둘이에요."), Say.t("해가 둘이라 그림자 친구도 둘이야. 심심할 틈이 없어."))
 	elif made["stars"] >= 2:
-		_add(out, 1.7, "two", "겹친 그림자", Say.t("이 행성의 동네에는 별이 %s 있어요. 다른 별은 멀리서 아주 밝은 점으로 보일 거예요.") % Say.t(COUNTS[made["stars"]]),
+		_add(out, 1.7, "two", Say.t("겹친 그림자"), Say.t("이 행성의 동네에는 별이 %s 있어요. 다른 별은 멀리서 아주 밝은 점으로 보일 거예요.") % _how_many(made["stars"], COUNTS),
 				Say.t("저기 유난히 밝은 별 보여? 우리 해의 짝이야."))
 	if made["pulsar"]:
-		_add(out, 3.4, "star", "별의 맥박", Say.t("이 행성이 도는 별은 펄서예요. 커다란 별이 터지고 남은, 아주 작고 빨리 도는 별이에요."), Say.t("우리 해는 한 번 터졌다가 남은 별이야. 그래도 꺼지지 않고 깜빡여."))
+		_add(out, 3.4, "star", Say.t("별의 맥박"), Say.t("이 행성이 도는 별은 펄서예요. 커다란 별이 터지고 남은, 아주 작고 빨리 도는 별이에요."), Say.t("우리 해는 한 번 터졌다가 남은 별이야. 그래도 꺼지지 않고 깜빡여."))
 	elif made["kelvin"] != null:
 		var shown := Say.number(snappedf(float(made["kelvin"]) - 273.15, 100.0))
-		_add(out, 0.5, "star", "별빛 조각", Say.t("이 행성의 해는 겉이 %s도쯤인 %s 별이에요. 우리 해의 겉은 5,500도쯤이에요.") % [shown, light_name(made)],
+		_add(out, 0.5, "star", Say.t("별빛 조각"), Say.t("이 행성의 해는 겉이 %s도쯤인 %s 별이에요. 우리 해의 겉은 5,500도쯤이에요.") % [shown, light_name(made)],
 				Say.t("우리 해는 %s 별이야. 네 그림자 빛깔도 지구에서랑 조금 다를걸?") % light_name(made))
 	if made["star_radius"] != null and made["away"] != null and float(made["away"]) > 0.0:
 		var wide := float(made["star_radius"]) / float(made["away"])
 		if wide >= 1.3:
-			_add(out, 0.9 + clampf(wide / 25.0, 0.0, 1.7), "disc", "커다란 해", Say.t("이곳의 해는 지구에서 보는 해보다 %s배 크게 보여요.") % Say.amount(wide),
+			_add(out, 0.9 + clampf(wide / 25.0, 0.0, 1.7), "disc", Say.t("커다란 해"), Say.t("이곳의 해는 지구에서 보는 해보다 %s배 크게 보여요.") % Say.amount(wide),
 					Say.t("하늘에 뜬 해 봤어? 지구에서 보는 것보다 %s배는 커.") % Say.amount(wide))
 		elif wide < 0.6:
-			_add(out, 1.0, "disc", "작은 해", Say.t("이곳의 해는 지구에서 보는 해의 %d분의 1 크기로 보여요.") % maxi(roundi(1.0 / wide), 2), Say.t("우리 해는 콩알만 하게 보여. 그래도 우리한테는 제일 큰 별이야."))
+			_add(out, 1.0, "disc", Say.t("작은 해"), Say.t("이곳의 해는 지구에서 보는 해의 %d분의 1 크기로 보여요.") % maxi(roundi(1.0 / wide), 2), Say.t("우리 해는 콩알만 하게 보여. 그래도 우리한테는 제일 큰 별이야."))
 	if made["round"] != null and float(made["round"]) >= 0.3:
 		var e := clampf(float(made["round"]), 0.0, 0.97)
-		_add(out, 1.4 + e * 2.0, "round", "길쭉한 고리", Say.t("별에 다가갔다 멀어졌다 하며 길쭉하게 돌아요. 가장 멀 때는 가장 가까울 때보다 %s배 멀어요.") % Say.amount((1.0 + e) / (1.0 - e)),
+		_add(out, 1.4 + e * 2.0, "round", Say.t("길쭉한 고리"), Say.t("별에 다가갔다 멀어졌다 하며 길쭉하게 돌아요. 가장 멀 때는 가장 가까울 때보다 %s배 멀어요.") % Say.amount((1.0 + e) / (1.0 - e)),
 				Say.t("해가 커졌다 작아졌다 해. 가까운 철에는 창문을 꼭 닫아야 해."))
 
 
@@ -451,8 +463,8 @@ static func _add_family(out: Array, made: Dictionary) -> void:
 	if made["family"] < 2:
 		return
 	var many: int = made["family"]
-	_add(out, 0.6 + 0.4 * many, "family", "가족사진", Say.t("이 별에서는 지금까지 행성을 %s 찾았어요. 이곳은 별에서 %s 번째예요.") % [Say.t("%s 곳") % Say.t(COUNT_OF[mini(many, 10)]), Say.t(["", "첫", "두", "세", "네", "다섯", "여섯", "일곱", "여덟"][mini(made["order"], 8)])],
-			Say.t("우리 집은 형제 행성이 %s이야. 밤에는 서로 등불을 흔들어.") % Say.t(COUNTS[mini(many, 10)]) if many != 2 else Say.t("형제 행성이 하나 더 있어. 밤에는 서로 등불을 흔들어."))
+	_add(out, 0.6 + 0.4 * many, "family", Say.t("가족사진"), Say.t("이 별에서는 지금까지 행성을 %s 찾았어요. 이곳은 별에서 %s 번째예요.") % [Say.t("%s 곳") % _how_many(mini(many, 10), COUNT_OF), _how_many(mini(made["order"], 8), ORDER)],
+			Say.t("우리 집은 형제 행성이 %s이야. 밤에는 서로 등불을 흔들어.") % _how_many(mini(many, 10), COUNTS) if many != 2 else Say.t("형제 행성이 하나 더 있어. 밤에는 서로 등불을 흔들어."))
 
 
 static func _add_far(out: Array, made: Dictionary) -> void:
@@ -465,29 +477,29 @@ static func _add_far(out: Array, made: Dictionary) -> void:
 		talk = Say.t("아주 좋은 망원경으로 지구를 보면 조선 시대가 보일 거야. 임금님은 잘 계셔?")
 	elif far >= 15000.0:
 		talk = Say.t("여기서 지구를 보면 빙하 시대가 보일 거야. 매머드한테 안부 전해 줘.")
-	_add(out, 0.8 + (1.6 if far < 16.0 else 0.0) + (1.4 if far > 15000.0 else 0.0), "far", "거리 표", Say.t("지구에서 %s 떨어져 있어요. %s") % [Trips.far_words(far), Trips.light_words(far, YEAR)], talk)
+	_add(out, 0.8 + (1.6 if far < 16.0 else 0.0) + (1.4 if far > 15000.0 else 0.0), "far", Say.t("거리 표"), Say.t("지구에서 %s 떨어져 있어요. %s") % [Trips.far_words(far), Trips.light_words(far, YEAR)], talk)
 
 
 static func _add_found(out: Array, made: Dictionary) -> void:
 	var year: int = made["year"]
-	var who: String = FACILITIES.get(made["facility"], "")
+	var who := Say.t(FACILITIES.get(made["facility"], ""))
 	var how: Array = [
-		["행성이 별 앞을 지날 때 별빛이 살짝 어두워지는 것을 보고 알아냈어요.", _pick(SHADE_TALK, made["seed"], 19)],
-		["행성이 당겨서 별이 비틀거리는 것을 보고 알아냈어요.", _pick(WOBBLE_TALK, made["seed"], 19)],
-		["앞에 있는 별과 행성이 뒤에 있는 별빛을 돋보기처럼 모으는 순간을 보고 알아냈어요.", "%d년에 우리 해가 뒤쪽 별빛을 돋보기처럼 모았대. 딱 한 번이었는데 지구에서 놓치지 않았어."],
-		["망원경으로 직접 사진을 찍어 찾은 드문 행성이에요.", "%d년에 지구에서 우리 사진을 찍었다며? 말해 줬으면 웃었을 텐데."],
-		["형제 행성이 별 앞을 지나는 때가 조금씩 어긋나는 것을 보고 알아냈어요.", "내가 형제들을 살짝 잡아당겼거든. %d년에 지구 사람들이 그 장난을 눈치챘어."],
-		["별의 자리가 하늘에서 아주 조금 흔들리는 것을 재서 알아냈어요.", "%d년에 지구에서 우리 해가 흔들리는 걸 자로 쟀대. 눈금이 엄청 작았을걸?"],
-		["두 별이 서로 가리는 때가 조금씩 어긋나는 것을 보고 알아냈어요.", "해 둘이 숨바꼭질하는 때가 조금 어긋났거든. %d년에 지구에서 그걸 보고 우리를 찾았어."],
-		["행성이 별을 도는 동안 빛이 조금씩 달라지는 것을 보고 알아냈어요.", "우리가 돌면 해의 빛깔이 조금 바뀐대. %d년에 지구에서 그걸 봤어."],
-		["펄서의 깜빡임이 조금 이르거나 늦어지는 것을 재서 알아냈어요.", "우리 해는 박자가 정확해. %d년에 박자가 살짝 어긋나는 걸 듣고 우리를 찾아냈대."],
-		["맥박처럼 뛰는 별의 박자가 어긋나는 것을 보고 알아냈어요.", "해의 박자가 살짝 어긋났거든. %d년에 지구에서 알아챘어."],
-		["별을 둘러싼 먼지 원반의 흐름이 흐트러진 것을 보고 알아냈어요.", "먼지 속에 숨어 있었는데 %d년에 들켰어. 발자국이 남았나 봐."],
+		[Say.t("행성이 별 앞을 지날 때 별빛이 살짝 어두워지는 것을 보고 알아냈어요."), Say.t(_pick(SHADE_TALK, made["seed"], 19))],
+		[Say.t("행성이 당겨서 별이 비틀거리는 것을 보고 알아냈어요."), Say.t(_pick(WOBBLE_TALK, made["seed"], 19))],
+		[Say.t("앞에 있는 별과 행성이 뒤에 있는 별빛을 돋보기처럼 모으는 순간을 보고 알아냈어요."), Say.t("%d년에 우리 해가 뒤쪽 별빛을 돋보기처럼 모았대. 딱 한 번이었는데 지구에서 놓치지 않았어.")],
+		[Say.t("망원경으로 직접 사진을 찍어 찾은 드문 행성이에요."), Say.t("%d년에 지구에서 우리 사진을 찍었다며? 말해 줬으면 웃었을 텐데.")],
+		[Say.t("형제 행성이 별 앞을 지나는 때가 조금씩 어긋나는 것을 보고 알아냈어요."), Say.t("내가 형제들을 살짝 잡아당겼거든. %d년에 지구 사람들이 그 장난을 눈치챘어.")],
+		[Say.t("별의 자리가 하늘에서 아주 조금 흔들리는 것을 재서 알아냈어요."), Say.t("%d년에 지구에서 우리 해가 흔들리는 걸 자로 쟀대. 눈금이 엄청 작았을걸?")],
+		[Say.t("두 별이 서로 가리는 때가 조금씩 어긋나는 것을 보고 알아냈어요."), Say.t("해 둘이 숨바꼭질하는 때가 조금 어긋났거든. %d년에 지구에서 그걸 보고 우리를 찾았어.")],
+		[Say.t("행성이 별을 도는 동안 빛이 조금씩 달라지는 것을 보고 알아냈어요."), Say.t("우리가 돌면 해의 빛깔이 조금 바뀐대. %d년에 지구에서 그걸 봤어.")],
+		[Say.t("펄서의 깜빡임이 조금 이르거나 늦어지는 것을 재서 알아냈어요."), Say.t("우리 해는 박자가 정확해. %d년에 박자가 살짝 어긋나는 걸 듣고 우리를 찾아냈대.")],
+		[Say.t("맥박처럼 뛰는 별의 박자가 어긋나는 것을 보고 알아냈어요."), Say.t("해의 박자가 살짝 어긋났거든. %d년에 지구에서 알아챘어.")],
+		[Say.t("별을 둘러싼 먼지 원반의 흐름이 흐트러진 것을 보고 알아냈어요."), Say.t("먼지 속에 숨어 있었는데 %d년에 들켰어. 발자국이 남았나 봐.")],
 	][made["method"]]
 	var line := Say.t("%d년에 %s 찾았어요.") % [year, Korean.josa(Say.t(who), "으로")] if not who.is_empty() else Say.t("%d년에 찾았어요.") % year
 	if made["doubted"]:
 		line = Say.t("%d년에 찾았다고 발표됐지만, 정말 있는지는 아직 다투고 있어요.") % year
-	_add(out, 0.0, "found", "찾은 날의 쪽지", line + " " + Say.t(how[0]), Say.t(how[1]) % year)
+	_add(out, 0.0, "found", Say.t("찾은 날의 쪽지"), line + " " + Say.t(how[0]), Say.t(how[1]) % year)
 
 
 # ───────────────────────── 놀이 ─────────────────────────
@@ -557,7 +569,7 @@ static func game_words(id: String, game: String) -> Dictionary:
 		return {}
 	var told: Dictionary = famous().get(id, {})
 	var name_: String = made["name"]
-	var words: Dictionary = GAME_TALK.get(game, {}).duplicate()
+	var words: Dictionary = Say.over(GAME_TALK.get(game, {}))
 	words["lines"] = {3: Say.t("이웃들이 모자를 던지며 좋아해요!"), 2: Say.t("멋졌어요. 이웃들이 손뼉을 쳐요."), 1: Say.t("재미있었어요. 한 판 더 하면 더 잘할 수 있어요.")}
 	if told.has("why"):
 		words["why_title"] = told["why"][0]

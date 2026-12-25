@@ -2,6 +2,7 @@ extends RefCounted
 ## 별자리 편지 길의 자료: 별자리마다 들르는 차례, 별 하나를 소개하는 말, 우표 그림.
 ## 별의 자리와 빛깔은 관측값(data/cosmos/cosmos.json)이고, 들르는 차례는 여기서 정한다. 화면은 모른다.
 
+const Say := preload("res://src/core/say.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
 const Shapes := preload("res://src/content/sky_shapes.gd")
 const SUN_ABSOLUTE := 4.83
@@ -90,7 +91,7 @@ static func _walk(here: int, links: Array, spots: Array, order: Array) -> void:
 # ── 말 ──
 
 static func title(star: Dictionary) -> String:
-	return star["name"] if not star["name"].is_empty() else "이름 없는 별"
+	return star["name"] if not star["name"].is_empty() else Say.t("이름 없는 별")
 
 
 ## 큰 수일수록 성글게 어림한다.
@@ -105,49 +106,49 @@ static func rounded(far: float) -> float:
 static func far_words(far: float) -> String:
 	var value := rounded(far)
 	if far < 20.0:
-		return "약 %s광년" % (str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value)
+		return Say.t("약 %s광년") % (str(int(value)) if is_equal_approx(value, roundf(value)) else "%.1f" % value)
 	if value < 1000.0:
-		return "약 %d광년" % int(value)
-	return "약 %d,%03d광년" % [int(value) / 1000, int(value) % 1000]
+		return Say.t("약 %d광년") % int(value)
+	return Say.t("약 %d,%03d광년") % [int(value) / 1000, int(value) % 1000]
 
 
 static func color_words(tint: float) -> String:
 	if tint < 0.0:
-		return "푸른빛이 도는 아주 뜨거운 별"
+		return Say.t("푸른빛이 도는 아주 뜨거운 별")
 	if tint < 0.35:
-		return "하얗게 빛나는 뜨거운 별"
+		return Say.t("하얗게 빛나는 뜨거운 별")
 	if tint < 0.65:
-		return "연노란 별"
+		return Say.t("연노란 별")
 	if tint < 0.95:
-		return "태양처럼 노란 별"
+		return Say.t("태양처럼 노란 별")
 	if tint < 1.4:
-		return "주황빛 별"
-	return "붉은빛 별"
+		return Say.t("주황빛 별")
+	return Say.t("붉은빛 별")
 
 
 ## 별빛이 떠난 때. year: 올해
 static func light_words(far: float, year: int) -> String:
 	if far < 20.0:
-		return "지금 보이는 빛은 %d년쯤 전에 그 별을 떠났어요." % roundi(far)
+		return Say.t("지금 보이는 빛은 %d년쯤 전에 그 별을 떠났어요.") % roundi(far)
 	var left := year - int(rounded(far))
 	if left >= 1910:
-		return "지금 보이는 빛은 %d년쯤 그 별을 떠났어요." % left
+		return Say.t("지금 보이는 빛은 %d년쯤 그 별을 떠났어요.") % left
 	var old := int(snappedf(left, 10.0)) if far >= 100.0 else left
 	if old >= 1392:
-		return "지금 보이는 빛은 조선 시대인 %d년쯤 그 별을 떠났어요." % old
+		return Say.t("지금 보이는 빛은 조선 시대인 %d년쯤 그 별을 떠났어요.") % old
 	if old >= 918:
-		return "지금 보이는 빛은 고려 시대인 %d년쯤 그 별을 떠났어요." % old
+		return Say.t("지금 보이는 빛은 고려 시대인 %d년쯤 그 별을 떠났어요.") % old
 	if old >= 676:
-		return "지금 보이는 빛은 통일신라 시대인 %d년쯤 그 별을 떠났어요." % old
+		return Say.t("지금 보이는 빛은 통일신라 시대인 %d년쯤 그 별을 떠났어요.") % old
 	if old >= 100:
-		return "지금 보이는 빛은 삼국 시대인 %d년쯤 그 별을 떠났어요." % old
-	return "지금 보이는 빛은 %d,%03d년쯤 전에 그 별을 떠났어요." % [int(rounded(far)) / 1000, int(rounded(far)) % 1000]
+		return Say.t("지금 보이는 빛은 삼국 시대인 %d년쯤 그 별을 떠났어요.") % old
+	return Say.t("지금 보이는 빛은 %d,%03d년쯤 전에 그 별을 떠났어요.") % [int(rounded(far)) / 1000, int(rounded(far)) % 1000]
 
 
 static func lines_of(star: Dictionary, year: int) -> String:
-	var words := "지구에서 %s 떨어진 %s이에요. %s" % [far_words(star["far"]), color_words(star["tint"]), light_words(star["far"], year)]
+	var words := Say.t("지구에서 %s 떨어진 %s이에요. %s") % [far_words(star["far"]), color_words(star["tint"]), light_words(star["far"], year)]
 	if star["name"].is_empty():
-		return words + " 따로 이름은 없고, 별 목록의 번호로 HIP %d번이라고 불러요." % star["hip"]
+		return words + Say.t(" 따로 이름은 없고, 별 목록의 번호로 HIP %d번이라고 불러요.") % star["hip"]
 	return words if star["note"].is_empty() else star["note"] + " " + words
 
 

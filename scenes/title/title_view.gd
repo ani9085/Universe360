@@ -2,6 +2,7 @@ extends Node3D
 ## 첫 화면. 실제 놀이터인 꼬마 지구의 우체국 앞에 집배원 다섯이 서 있다.
 ## 새로 시작하면 카메라가 내려와 한 명을 고른다.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -149,7 +150,7 @@ func _build_menu() -> void:
 	name_.add_theme_constant_override("line_spacing", -34)
 	_menu.add_child(name_)
 	_menu.add_child(Ui.gap(10))
-	_menu.add_child(Ui.text("별과 별 사이에 편지를 나르는 우주 우체국", Ui.HEAD, Ui.INK, true))
+	_menu.add_child(Ui.text(Say.t("별과 별 사이에 편지를 나르는 우주 우체국"), Ui.HEAD, Ui.INK, true))
 	_menu.add_child(Ui.gap(54))
 	var list := Ui.column(14)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -157,14 +158,17 @@ func _build_menu() -> void:
 	_menu.add_child(list)
 	var first: Button
 	if _session.save_store.has_save():
-		first = Ui.action("이어서 배달하기", func() -> void: _main.continue_game(), Ui.HEAD)
+		first = Ui.action(Say.t("이어서 배달하기"), func() -> void: _main.continue_game(), Ui.HEAD)
 		list.add_child(first)
-		list.add_child(_paper_button("새로 시작하기", _start_pick))
+		list.add_child(_paper_button(Say.t("새로 시작하기"), _start_pick))
 	else:
-		first = Ui.action("집배원 고르기", _start_pick, Ui.HEAD)
+		first = Ui.action(Say.t("집배원 고르기"), _start_pick, Ui.HEAD)
 		list.add_child(first)
-	list.add_child(_paper_button("설정", func() -> void: _main.open_pause()))
-	list.add_child(_paper_button("끝내기", func() -> void: get_tree().quit()))
+	list.add_child(_paper_button(Say.t("설정"), func() -> void: _main.open_pause()))
+	for tongue: String in Say.TONGUES:
+		if tongue != Say.tongue:
+			list.add_child(_paper_button(Say.TONGUES[tongue], func() -> void: _main.change_tongue(tongue)))
+	list.add_child(_paper_button(Say.t("끝내기"), func() -> void: get_tree().quit()))
 	Ui.focus(first)
 	Ui.enter(_menu, 0.15)
 
@@ -185,7 +189,7 @@ func offer_backup(message: String, has_backup: bool) -> void:
 	var column := Ui.column(12)
 	column.add_child(Ui.para(message, 420))
 	if has_backup:
-		column.add_child(Ui.link("하나 전 저장에서 이어 하기", func() -> void: _main.continue_game(true)))
+		column.add_child(Ui.link(Say.t("하나 전 저장에서 이어 하기"), func() -> void: _main.continue_game(true)))
 	slip.add_child(column)
 	slip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_menu.add_child(Ui.gap(24))
@@ -204,7 +208,7 @@ func _start_pick() -> void:
 
 	var heading := Ui.paper(28, 12)
 	heading.position = Vector2(48, 40)
-	heading.add_child(Ui.title("누구와 떠날까요?", 48))
+	heading.add_child(Ui.title(Say.t("누구와 떠날까요?"), 48))
 	_card.add_child(heading)
 
 	var sheet := Ui.paper(0, 0)
@@ -224,7 +228,7 @@ func _start_pick() -> void:
 	stack.add_child(margin)
 	var line := Ui.row(24)
 	margin.add_child(line)
-	line.add_child(Ui.icon_button("back", "앞 집배원", func() -> void: _choose(_index - 1), 34))
+	line.add_child(Ui.icon_button("back", Say.t("앞 집배원"), func() -> void: _choose(_index - 1), 34))
 	var who := Ui.column(2)
 	who.custom_minimum_size.x = 170
 	who.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -250,11 +254,11 @@ func _start_pick() -> void:
 	_go = Ui.action("", _depart, Ui.HEAD)
 	_go.custom_minimum_size.x = 300
 	acts.add_child(_go)
-	var back := Ui.link("처음으로", _stop_pick)
+	var back := Ui.link(Say.t("처음으로"), _stop_pick)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	acts.add_child(back)
 	line.add_child(acts)
-	line.add_child(Ui.icon_button("forward", "다음 집배원", func() -> void: _choose(_index + 1), 34))
+	line.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), func() -> void: _choose(_index + 1), 34))
 	Ui.enter(_card, 0.2)
 	_choose(0)
 	Ui.focus(_go)
@@ -274,7 +278,7 @@ func _choose(index: int) -> void:
 	_card_intro.text = Ui.keep(hero["intro"])
 	_card_perk.text = hero["perk"]
 	_card_before.text = Ui.keep(hero["before"])
-	_go.text = "%s 떠나기" % Korean.josa(hero["name"], "와")
+	_go.text = Say.t("%s 함께 떠나기") % Korean.josa(hero["name"], "와")
 	var figure: Node3D = _heroes[_index]["node"]
 	figure.hop(0.6)
 	figure.wave(1.8)

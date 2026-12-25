@@ -4,6 +4,7 @@ extends RefCounted
 
 ## 진짜 외계행성의 마을은 자료에서 그때그때 짓는다(exo_worlds.gd). world_ids() 에는 들어 있지 않다.
 
+const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
@@ -26,6 +27,11 @@ var _deliveries: Array = []
 static func load_default() -> RefCounted:
 	var content: RefCounted = new()
 	var data: Dictionary = content._read(WORLDS_PATH)
+	var raw: Variant = JsonUtil.read_raw(WORLDS_PATH)["data"]
+	for at: int in range((data.get("worlds", []) as Array).size()):
+		# 노래로 된 말은 다른 말로 볼 때도 우리말 계이름으로 음을 찾는다
+		for index: int in range((data["worlds"][at]["neighbours"] as Array).size()):
+			data["worlds"][at]["neighbours"][index]["song"] = raw["worlds"][at]["neighbours"][index]["word"]
 	for world: Dictionary in data.get("worlds", []):
 		content._worlds[world["id"]] = world
 		content._order.append(world["id"])
@@ -33,6 +39,8 @@ static func load_default() -> RefCounted:
 		content._waypoints[place["id"]] = place
 	content._skies = content._read(STARGAZING_PATH).get("skies", {})
 	for hero: Dictionary in content._read(HEROES_PATH).get("heroes", []):
+		if Say.tongue != "ko":
+			hero["name"] = str(hero["id"]).capitalize()      # 집배원의 이름은 소리대로 적는다
 		content._heroes[hero["id"]] = hero
 		content._hero_order.append(hero["id"])
 	content._deliveries = content._read(POST_PATH).get("deliveries", [])
@@ -95,7 +103,7 @@ func arrive_text(id: String) -> String:
 
 
 func species(id: String) -> String:
-	return str(world(id).get("species", "이웃"))
+	return str(world(id).get("species", Say.t("이웃")))
 
 
 func game(id: String) -> String:
@@ -131,7 +139,7 @@ func wish(id: String) -> Dictionary:
 
 ## 숨은 물건 {name, items[[이름, 이야기]…]}
 func found(id: String) -> Dictionary:
-	return world(id).get("found", {"name": "물건", "items": []})
+	return world(id).get("found", {"name": Say.t("물건"), "items": []})
 
 
 ## 그곳의 이웃 다섯. 지구에는 국장님과, 고르지 않은 주인공 넷이 있다(hero 칸에 id 가 있다).

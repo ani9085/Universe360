@@ -32,12 +32,12 @@ var _foot: Label
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "고른 박자 속에서 어긋난 한 번을 찾아요.",
-		"how": [[["←", "→"], "옮겨 가며 골라요."], [["Space"], "이거다 싶을 때 눌러요."], "먼저 어긋난 깜빡임을 찾고, 그다음에는 어긋남이 그리는 물결의 길이를 맞춰요."],
-		"keys": [[["←", "→"], "옮기기"], [["Space"], "고르기"]],
-		"why_title": "박자로 어떻게 행성을 찾았을까요?",
-		"why": "이 별은 1초에 160번 넘게 깜빡이는 펄서예요. 행성이 별을 살짝 끌어당기면 빛이 조금 일찍 오거나 늦게 와요. 1992년에 천문학자 볼시찬과 프레일이 그 어긋남에서, 태양계 밖 행성을 처음으로 확인했어요.",
-		"lines": {3: "등대지기보다 귀가 밝네요! 숨은 행성을 다 찾았어요.", 2: "숨은 행성을 찾아냈어요. 등대 불빛이 한 번 더 반짝였어요.", 1: "박자는 까다롭지만, 행성이 숨어 있다는 건 알게 됐어요."},
+		"goal": Say.t("고른 박자 속에서 어긋난 한 번을 찾아요."),
+		"how": [[["←", "→"], Say.t("옮겨 가며 골라요.")], [["Space"], Say.t("이거다 싶을 때 눌러요.")], Say.t("먼저 어긋난 깜빡임을 찾고, 그다음에는 어긋남이 그리는 물결의 길이를 맞춰요.")],
+		"keys": [[["←", "→"], Say.t("옮기기")], [["Space"], Say.t("고르기")]],
+		"why_title": Say.t("박자로 어떻게 행성을 찾았을까요?"),
+		"why": Say.t("이 별은 1초에 160번 넘게 깜빡이는 펄서예요. 행성이 별을 살짝 끌어당기면 빛이 조금 일찍 오거나 늦게 와요. 1992년에 천문학자 볼시찬과 프레일이 그 어긋남에서, 태양계 밖 행성을 처음으로 확인했어요."),
+		"lines": {3: Say.t("등대지기보다 귀가 밝네요! 숨은 행성을 다 찾았어요."), 2: Say.t("숨은 행성을 찾아냈어요. 등대 불빛이 한 번 더 반짝였어요."), 1: Say.t("박자는 까다롭지만, 행성이 숨어 있다는 건 알게 됐어요.")},
 	}
 
 
@@ -77,8 +77,8 @@ func _next_ask() -> void:
 		for beat: int in range(BEATS):
 			_moments.append((beat + 0.5 + (_shift if beat == _odd else 0.0)) / BEATS)
 		_cursor = 0
-		_head.text = "박자 하나가 어긋났어요. 몇 번째일까요?"
-		write(_foot, "등대가 깜빡일 때마다 종이에 금이 하나씩 그어져요. 사이가 고르지 않은 곳을 찾아요.")
+		_head.text = Say.t("박자 하나가 어긋났어요. 몇 번째일까요?")
+		write(_foot, Say.t("등대가 깜빡일 때마다 종이에 금이 하나씩 그어져요. 사이가 고르지 않은 곳을 찾아요."))
 	else:
 		var body_id: String = ["psr1257.d", "psr1257.c"][0 if _marks_now.size() < 3 or tier == 0 else 1]
 		_letter = body_id.right(1)
@@ -90,8 +90,8 @@ func _next_ask() -> void:
 			_dots.append([day, sin(TAU * day / _true + turn) + rng.randfn(0.0, [0.08, 0.13, 0.2][tier])])
 		_period = [48.0, 140.0][rng.randi() % 2]
 		_solve()
-		_head.text = "어긋남을 모으니 물결이 됐어요. 물결의 길이를 맞춰 봐요."
-		write(_foot, "점 하나는 빛이 일찍(위) 또는 늦게(아래) 온 만큼이에요. 물결 하나가 행성이 별을 한 바퀴 도는 시간이에요.")
+		_head.text = Say.t("어긋남을 모으니 물결이 됐어요. 물결의 길이를 맞춰 봐요.")
+		write(_foot, Say.t("점 하나는 빛이 일찍(위) 또는 늦게(아래) 온 만큼이에요. 물결 하나가 행성이 별을 한 바퀴 도는 시간이에요."))
 
 
 ## 지금 주기의 물결을 점들에 가장 가깝게 놓아 본다(최소제곱).
@@ -177,8 +177,8 @@ func _choose(beat: int) -> void:
 		_state = "show"
 		_clock = 0.0
 		_finish_ask(2 if _slips == 0 else 1)
-		pop("찾았다!", board.position + _beat_at(beat) + Vector2(0, -90))
-		write(_foot, "맞아요. %d번째가 조금 %s 왔어요." % [beat + 1, "늦게" if _shift > 0.0 else "일찍"])
+		pop(Say.t("찾았다!"), board.position + _beat_at(beat) + Vector2(0, -90))
+		write(_foot, Say.t("맞아요. %d번째가 조금 %s 왔어요.") % [beat + 1, Say.t("늦게") if _shift > 0.0 else Say.t("일찍")])
 		Sfx.play("friend")
 		stage.guest.cheer(0.9)
 	elif beat not in _wrong_at:
@@ -190,7 +190,7 @@ func _choose(beat: int) -> void:
 			_clock = 0.0
 			_cursor = _odd
 			_finish_ask(-1)
-			write(_foot, "어긋난 건 %d번째였어요. 다음 박자를 들어 봐요." % (_odd + 1))
+			write(_foot, Say.t("어긋난 건 %d번째였어요. 다음 박자를 들어 봐요.") % (_odd + 1))
 		else:
 			_again()
 
@@ -204,9 +204,9 @@ func _choose_wave() -> void:
 		_finish_ask(2 if off <= 0.03 * roomy and _slips == 0 else 1)
 		_period = _true
 		_solve()
-		pop("행성이에요!", board.position + Vector2(540, 180))
+		pop(Say.t("행성이에요!"), board.position + Vector2(540, 180))
 		var name_: String = _main.session.catalog.short_name("psr1257." + _letter)
-		write(_foot, "실제로는 %.1f일에 한 바퀴예요. 보이지 않던 행성 %s 찾았어요.%s" % [_true, Korean.josa(name_, "을"), " 바로 지금 서 있는 이곳이에요!" if _letter == "c" else ""])
+		write(_foot, Say.t("실제로는 %.1f일에 한 바퀴예요. 보이지 않던 행성 %s 찾았어요.%s") % [_true, Korean.josa(name_, "을"), Say.t(" 바로 지금 서 있는 이곳이에요!") if _letter == "c" else ""])
 		Sfx.play("mission")
 		stage.guest.cheer(1.2)
 	else:
@@ -218,9 +218,9 @@ func _choose_wave() -> void:
 			_finish_ask(-1)
 			_period = _true
 			_solve()
-			write(_foot, "물결의 길이는 %.1f일이었어요. 점과 물결이 겹치는 걸 보세요." % _true)
+			write(_foot, Say.t("물결의 길이는 %.1f일이었어요. 점과 물결이 겹치는 걸 보세요.") % _true)
 		else:
-			write(_foot, "물결이 점들과 아직 어긋나요. 오른쪽 위의 '어긋남'이 가장 작아질 때를 찾아요.")
+			write(_foot, Say.t("물결이 점들과 아직 어긋나요. 오른쪽 위의 '어긋남'이 가장 작아질 때를 찾아요."))
 
 
 func _finish_ask(mark: int) -> void:
@@ -320,7 +320,7 @@ func _paint_wave(c: Control) -> void:
 	for month: int in range(1, 10):
 		var x := PLOT.position.x + PLOT.size.x * month / 10.0
 		c.draw_line(Vector2(x, PLOT.position.y), Vector2(x, PLOT.end.y), Color(ink_b, 0.13), 1.0)
-		words_at(c, "%d일" % (month * 30), Vector2(x, PLOT.end.y - 16), 16, Ui.INK_SOFT, "text")
+		words_at(c, Say.t("%d일") % (month * 30), Vector2(x, PLOT.end.y - 16), 16, Ui.INK_SOFT, "text")
 	var line := PackedVector2Array()
 	for step: int in range(241):
 		var day := 300.0 * step / 240.0
@@ -335,10 +335,10 @@ func _paint_wave(c: Control) -> void:
 	c.draw_line(Vector2(PLOT.position.x + 12, y), Vector2(PLOT.position.x + 12 + wide, y), Ui.POSTBOX, 4.0, true)
 	for x: float in [PLOT.position.x + 12, PLOT.position.x + 12 + wide]:
 		c.draw_line(Vector2(x, y - 10), Vector2(x, y + 10), Ui.POSTBOX, 4.0, true)
-	words_at(c, "%.1f일" % _period, Vector2(PLOT.position.x + 12 + wide * 0.5, y + 26), 26, Ui.POSTBOX_PRESS)
+	words_at(c, Say.t("%.1f일") % _period, Vector2(PLOT.position.x + 12 + wide * 0.5, y + 26), 26, Ui.POSTBOX_PRESS)
 	# 어긋남
 	var bar := Rect2(PLOT.end.x - 224, PLOT.position.y + 20, 204, 18)
-	words_at(c, "어긋남", Vector2(bar.position.x - 40, bar.get_center().y), 18)
+	words_at(c, Say.t("어긋남"), Vector2(bar.position.x - 40, bar.get_center().y), 18)
 	c.draw_rect(bar, Ui.PAPER_SHADE)
 	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * _miss, bar.size.y)), Ui.AIRBLUE)
 

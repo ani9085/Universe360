@@ -57,7 +57,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	_acts = Ui.column(10)
 	_acts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(_acts)
-	var shut := Ui.icon_button("close", "그만 이야기하기 (Esc)", close)
+	var shut := Ui.icon_button("close", Say.t("그만 이야기하기 (Esc)"), close)
 	shut.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	line.add_child(shut)
 	var greeted: bool = index in Schema.bond_of(session.state(), place)["greeted"]
@@ -83,7 +83,7 @@ func _show_word() -> void:
 	Ui.clear(_extra)
 	var line := Ui.row(18)
 	line.add_child(Ui.title(_person["word"], 46))
-	var mean := Ui.text("이곳 말로 '%s'" % _person["meaning"], Ui.BODY, Ui.INK_SOFT)
+	var mean := Ui.text(Say.t("이곳 말로 '%s'") % _person["meaning"], Ui.BODY, Ui.INK_SOFT)
 	mean.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(mean)
 	_extra.add_child(line)
@@ -101,12 +101,12 @@ func _show_choices() -> void:
 	var mine: bool = not post.is_empty() and post["to"] == _where and post["to_name"] == _person["name"]
 	var first: Button
 	if mine:
-		first = Ui.action("편지 건네기", _show_letter)
+		first = Ui.action(Say.t("편지 건네기"), _show_letter)
 		_acts.add_child(first)
 	var game: String = session.worlds.game(_where)
 	if not game.is_empty():
 		var wait: int = session.bond.game_wait(state, _where)
-		var words := Games.verb(game, session.worlds.is_exo(_where)) if wait <= 0 else "쉬는 중이에요 (%d초 뒤)" % wait
+		var words := Games.verb(game, session.worlds.is_exo(_where)) if wait <= 0 else Say.t("쉬는 중이에요 (%d초 뒤)") % wait
 		var play := Ui.button(words, func() -> void: wants_game.emit()) if mine else Ui.action(words, func() -> void: wants_game.emit())
 		play.disabled = wait > 0
 		play.set_meta("wait", wait)
@@ -115,13 +115,13 @@ func _show_choices() -> void:
 			first = play
 	var wish: Dictionary = session.worlds.wish(_where)
 	if not wish.is_empty() and not bond["gift"] and int(wish.get("from", 0)) == _index:
-		_acts.add_child(Ui.button("부탁 듣기", _show_wish))
+		_acts.add_child(Ui.button(Say.t("부탁 듣기"), _show_wish))
 	if session.bond.level(state, _where) >= session.balance.gaze_level():
-		_acts.add_child(Ui.button("같이 별 보기", func() -> void: wants_sky.emit()))
+		_acts.add_child(Ui.button(Say.t("같이 별 보기"), func() -> void: wants_sky.emit()))
 	if bond["found"].size() < session.balance.found_count(_where):
-		_acts.add_child(Ui.button("숨은 물건 묻기", _ask_hint))
+		_acts.add_child(Ui.button(Say.t("숨은 물건 묻기"), _ask_hint))
 	if _acts.get_child_count() < MOST:
-		_acts.add_child(Ui.button("이야기 듣기", _tell_story))
+		_acts.add_child(Ui.button(Say.t("이야기 듣기"), _tell_story))
 	if first == null:
 		first = _acts.get_child(_acts.get_child_count() - 1)
 	Ui.focus(first)
@@ -134,9 +134,9 @@ func _show_letter() -> void:
 	_speech.hush()
 	_extra.add_child(Ui.text(post["title"], Ui.HEAD, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["body"], LEFT, 30))
-	_extra.add_child(Ui.text("%s 보냄" % post["from"], Ui.SMALL, Ui.INK_SOFT))
+	_extra.add_child(Ui.text(Say.t("%s 보냄") % post["from"], Ui.SMALL, Ui.INK_SOFT))
 	Ui.clear(_acts)
-	var next := Ui.action("답장 받기", _show_reply.bind(post))
+	var next := Ui.action(Say.t("답장 받기"), _show_reply.bind(post))
 	_acts.add_child(next)
 	Ui.focus(next)
 	Sfx.play("letter")
@@ -151,15 +151,15 @@ func _show_reply(post: Dictionary) -> void:
 	cheered.emit()
 	Ui.clear(_extra)
 	_speech.hush()
-	_extra.add_child(Ui.text("%s에게 보내는 답장" % post["from"], Ui.BODY, Ui.INK, true))
+	_extra.add_child(Ui.text(Say.t("%s에게 보내는 답장") % post["from"], Ui.BODY, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["reply"], LEFT, 30))
 	var next: Dictionary = _main.session.bond.delivery(_main.session.state())
 	if next.is_empty():
-		_extra.add_child(Ui.para("맡은 편지를 모두 전했어요. 이제 가고 싶은 별로 마음껏 다녀요.", LEFT, Ui.BODY, Ui.INK))
+		_extra.add_child(Ui.para(Say.t("맡은 편지를 모두 전했어요. 이제 가고 싶은 별로 마음껏 다녀요."), LEFT, Ui.BODY, Ui.INK))
 	else:
-		_extra.add_child(Ui.para("다음 편지는 %s에 사는 %s에게 가요. '%s'" % [_main.session.catalog.short_name(next["to"]), next["to_name"], next["title"]], LEFT, Ui.BODY, Ui.INK))
+		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [_main.session.catalog.short_name(next["to"]), next["to_name"], next["title"]], LEFT, Ui.BODY, Ui.INK))
 	Ui.clear(_acts)
-	var done := Ui.action("다음 편지 받기" if not next.is_empty() else "가방 닫기", func() -> void:
+	var done := Ui.action(Say.t("다음 편지 받기") if not next.is_empty() else Say.t("가방 닫기"), func() -> void:
 		Ui.clear(_extra)
 		_say(_person["talk"])
 		_show_choices()
@@ -178,10 +178,10 @@ func _show_wish() -> void:
 	var need: int = int(wish["amount"])
 	var name_: String = Schema.resource_name(wish["resource"])
 	var enough := have >= need
-	_extra.add_child(Ui.para("%s %d개가 있어요." % [name_, have] if enough else \
-			"지금은 %s %d개가 있어요. 나머지는 다른 이웃의 답례나 기지에서 구해요." % [name_, have], LEFT, Ui.BODY, Ui.INK_SOFT))
+	_extra.add_child(Ui.para(Say.t("%s %d개가 있어요.") % [name_, have] if enough else \
+			Say.t("지금은 %s %d개가 있어요. 나머지는 다른 이웃의 답례나 기지에서 구해요.") % [name_, have], LEFT, Ui.BODY, Ui.INK_SOFT))
 	Ui.clear(_acts)
-	var give := Ui.action("%s %d개 주기" % [name_, need], func() -> void:
+	var give := Ui.action(Say.t("%s %d개 주기") % [name_, need], func() -> void:
 		var result: Dictionary = session.dispatch({"type": "GIFT", "place_id": _where})
 		if result["ok"]:
 			cheered.emit()
@@ -191,7 +191,7 @@ func _show_wish() -> void:
 	)
 	give.disabled = not enough
 	_acts.add_child(give)
-	var back := Ui.button("다른 이야기 하기", func() -> void:
+	var back := Ui.button(Say.t("다른 이야기 하기"), func() -> void:
 		Ui.clear(_extra)
 		_show_choices()
 	)
@@ -229,4 +229,4 @@ func on_state(_state: Dictionary) -> void:
 			if wait <= 0:
 				_show_choices()
 				return
-			(child as Button).text = "쉬는 중이에요 (%d초 뒤)" % wait
+			(child as Button).text = Say.t("쉬는 중이에요 (%d초 뒤)") % wait

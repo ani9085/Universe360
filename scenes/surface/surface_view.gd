@@ -2,6 +2,7 @@ extends Node3D
 ## 꼬마 행성 위. 무대(world_scene)에 주인공, 이웃, 숨은 물건, 로켓, 기지를 올리고 입력을 받는다.
 ## 상태는 읽기만 하고, 바꾸는 일은 모두 세션 명령으로 한다.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
@@ -203,7 +204,7 @@ func depart(done: Callable) -> void:
 func _show_count(index: int) -> void:
 	if is_instance_valid(_title):
 		_title.queue_free()
-	var word := Ui.sticker(Ui.title(COUNTS[index], 132), 26)
+	var word := Ui.sticker(Ui.title(Say.t(COUNTS[index]), 132), 26)
 	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	word.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -255,7 +256,7 @@ func _show_title(first: bool) -> void:
 func _show_help() -> void:
 	if not Settings.value("show_help") or _session.state()["ship"]["body_id"] != Schema.EARTH or int(_session.state()["mail"]) > 0:
 		return
-	_main.hud.show_help([[["W", "A", "S", "D"], "걷기"], [["Space"], "뛰기"], [["F"], "말 걸기"], [["M"], "지도"]])
+	_main.hud.show_help([[["W", "A", "S", "D"], Say.t("걷기")], [["Space"], Say.t("뛰기")], [["F"], Say.t("말 걸기")], [["M"], Say.t("지도")]])
 
 
 # ───────────────────────── 숨은 물건과 길동무 ─────────────────────────
@@ -420,15 +421,15 @@ func _find_use() -> void:
 		var near: int = folk.nearest(walker.normal, TALK_REACH)
 		if near >= 0:
 			var name_: String = folk.people[near]["name"]
-			var words := "%s에게 말 걸기" % name_
+			var words := Say.t("%s에게 말 걸기") % name_
 			var post: Dictionary = _session.bond.delivery(_session.state())
 			if not post.is_empty() and post["to"] == _place and post["to_name"] == name_:
-				words = "%s에게 편지 건네기" % name_
+				words = Say.t("%s에게 편지 건네기") % name_
 			_use = {"kind": "talk", "index": near, "words": words}
 		elif walker.flat().length() < 17.0 and not _just_arrived():
-			_use = {"kind": "ship", "words": "지도 펴고 떠날 곳 고르기"}
+			_use = {"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기")}
 		elif world.landmark != Vector2.INF and walker.flat().distance_to(world.landmark) < 21.0:
-			_use = {"kind": "place", "words": "이곳 이야기 읽기"}
+			_use = {"kind": "place", "words": Say.t("이곳 이야기 읽기")}
 	_main.hud.prompt(_use.get("words", ""))
 
 
@@ -480,7 +481,7 @@ func _show_pins() -> void:
 				pins.append({"key": "d%s" % pile["id"], "at": pile["way"] * (RADIUS + 13.0), "ink": Ui.STAR_DEEP, "edge": pile["first"], "up": pile["way"],
 						"words": pile["name"] if near < 40.0 else "%s %d m" % [pile["name"], int(near)]})
 		if walker.flat().length() > 70.0:
-			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": "로켓"})
+			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	_pins.show_pins(pins, walker.camera)
 
 
@@ -514,7 +515,7 @@ func open_place() -> void:
 
 func toggle_base() -> void:
 	if yard == null:
-		_main.toast("%s 모두가 함께 쓰는 곳이라 기지를 짓지 않아요." % Korean.josa(_session.worlds.title(_place), "은"))
+		_main.toast(Say.t("%s 모두가 함께 쓰는 곳이라 기지를 짓지 않아요.") % Korean.josa(_session.worlds.title(_place), "은"))
 		return
 	if _main.sheet() is BaseSheet:
 		_main.close_sheet()
@@ -535,9 +536,9 @@ func _give_hint() -> String:
 			closest = far
 			best = thing["id"]
 	if best < 0:
-		return "숨은 물건은 이제 없어. 네가 다 찾았는걸!"
+		return Say.t("숨은 물건은 이제 없어. 네가 다 찾았는걸!")
 	_asked = best
-	return "저쪽 %d미터쯤에서 뭔가 반짝이는 걸 봤어. 화면에 표시해 둘게." % int(round(closest / 10.0) * 10.0)
+	return Say.t("저쪽 %d미터쯤에서 뭔가 반짝이는 걸 봤어. 화면에 표시해 둘게.") % int(round(closest / 10.0) * 10.0)
 
 
 ## forced_tier 는 검증 도구가 어려움을 정해 열어 볼 때만 쓴다.

@@ -6,6 +6,7 @@ extends RefCounted
 ## 배의 상태: drift_at 배가 멈추는 때(떠난 뒤 몇 틱), way 고른 방법, helper 도와준 이웃이 사는 곳,
 ##           slow {from, base, ticks} 원래 base 틱이면 갈 길을 ticks 틱에 걸쳐 가는 구간.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 
@@ -30,9 +31,9 @@ func _init(catalog: RefCounted, balance: RefCounted, worlds: RefCounted, letters
 func refusal(state: Dictionary, fare: int) -> String:
 	var tank: int = _balance.fuel_capacity_for(state)
 	if fare > tank:
-		return "연료 탱크에 %d까지만 담을 수 있어요. 이웃과 친해지면 탱크가 커져요." % tank
+		return Say.t("연료 탱크에 %d까지만 담을 수 있어요. 이웃과 친해지면 탱크가 커져요.") % tank
 	if int(state["ship"]["fuel"]) * 100 < fare * int(_rules().get("least_percent", 50)):
-		return "연료가 %d 모자라요. 이웃과 놀거나 부탁을 들어주면 연료가 차요." % (fare - int(state["ship"]["fuel"]))
+		return Say.t("연료가 %d 모자라요. 이웃과 놀거나 부탁을 들어주면 연료가 차요.") % (fare - int(state["ship"]["fuel"]))
 	return ""
 
 
@@ -53,7 +54,7 @@ static func is_adrift(state: Dictionary) -> bool:
 func stopped(state: Dictionary) -> void:
 	var voyage: Dictionary = state["voyage"]
 	voyage["drifts"] = int(voyage["drifts"]) + 1
-	Schema.add_log(state, "DRIFT", "가는 길에 연료가 떨어졌어요.", str(state["ship"]["body_id"]))
+	Schema.add_log(state, "DRIFT", Say.t("가는 길에 연료가 떨어졌어요."), str(state["ship"]["body_id"]))
 	if _letters != null:
 		_letters.grant(state, "drift:%d" % voyage["drifts"])
 
@@ -67,9 +68,9 @@ func ways(state: Dictionary) -> Array:
 	var helper := helper_of(state)
 	return [
 		{"id": "swingby", "ok": not passing.is_empty(), "passing": passing, "ticks": left - _base(ship) + _slow_ticks(ship, "swingby", _balance.max_stars()),
-				"why": "" if not passing.is_empty() else "가까이에 스쳐 지나갈 행성이 없어요."},
+				"why": "" if not passing.is_empty() else Say.t("가까이에 스쳐 지나갈 행성이 없어요.")},
 		{"id": "sail", "ok": starlit, "ticks": left - _base(ship) + _slow_ticks(ship, "sail"),
-				"why": "" if starlit else "여기에는 돛을 밀어 줄 별빛이 모자라요."},
+				"why": "" if starlit else Say.t("여기에는 돛을 밀어 줄 별빛이 모자라요.")},
 		{"id": "friend", "ok": true, "why": "", "helper": helper, "ticks": _rescue_ticks(ship, helper)},
 	]
 
@@ -77,16 +78,16 @@ func ways(state: Dictionary) -> Array:
 ## CHOOSE_WAY {way, stars(스윙바이만 1~3)}
 func choose(state: Dictionary, command: Dictionary) -> Dictionary:
 	if not is_adrift(state):
-		return _error(state, "INVALID_MODE", "연료가 떨어졌을 때만 고를 수 있어요.")
+		return _error(state, "INVALID_MODE", Say.t("연료가 떨어졌을 때만 고를 수 있어요."))
 	var id: Variant = command.get("way")
 	if id not in WAYS:
-		return _error(state, "INVALID_TARGET", "그런 방법은 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("그런 방법은 없어요."))
 	var way: Dictionary = ways(state)[WAYS.find(id)]
 	if not way["ok"]:
 		return _error(state, "INVALID_TARGET", way["why"])
 	var stars: Variant = command.get("stars", 0)
 	if id == "swingby" and (typeof(stars) != TYPE_INT or stars < 1 or stars > _balance.max_stars()):
-		return _error(state, "INVALID_TARGET", "놀이 결과가 올바르지 않아요.")
+		return _error(state, "INVALID_TARGET", Say.t("놀이 결과가 올바르지 않아요."))
 	var next := state.duplicate(true)
 	var ship: Dictionary = next["ship"]
 	var words := ""
@@ -95,7 +96,7 @@ func choose(state: Dictionary, command: Dictionary) -> Dictionary:
 	else:
 		var base := _base(ship)
 		_stretch(ship, base, _slow_ticks(ship, id, stars))
-		words = "%s 스쳐 지나가며 빨라졌어요." % Korean.josa(_catalog.short_name(way["passing"]), "을") if id == "swingby" else "돛을 폈어요. 별빛이 배를 조금씩 밀어요."
+		words = Say.t("%s 스쳐 지나가며 빨라졌어요.") % Korean.josa(_catalog.short_name(way["passing"]), "을") if id == "swingby" else Say.t("돛을 폈어요. 별빛이 배를 조금씩 밀어요.")
 	ship["drift_at"] = 0
 	ship["way"] = id
 	next["voyage"][id] = int(next["voyage"][id]) + 1
@@ -118,7 +119,7 @@ func arrived(state: Dictionary) -> String:
 		ship["fuel"] = mini(before + gift, _balance.fuel_capacity_for(state))
 		if place not in helpers:
 			helpers.append(place)
-		words = "%s 연료를 나눠 줬어요. 연료 +%d." % [Korean.josa(helper_name(place), "이"), int(ship["fuel"]) - before]
+		words = Say.t("%s 연료를 나눠 줬어요. 연료 +%d.") % [Korean.josa(helper_name(place), "이"), int(ship["fuel"]) - before]
 	ship["drift_at"] = 0
 	ship["way"] = ""
 	ship["helper"] = null
@@ -235,7 +236,7 @@ func _call_friend(state: Dictionary, helper: String) -> String:
 		ship["travel_ticks_remaining"] = ticks
 		ship["travel_ticks_total"] = ticks + gone
 	ship["helper"] = helper
-	return "%s 밧줄을 들고 왔어요. %s 함께 가요." % [Korean.josa(helper_name(helper), "이"), Korean.josa(_catalog.short_name(helper), "으로")]
+	return Say.t("%s 밧줄을 들고 왔어요. %s 함께 가요.") % [Korean.josa(helper_name(helper), "이"), Korean.josa(_catalog.short_name(helper), "으로")]
 
 
 func _error(state: Dictionary, code: String, message: String) -> Dictionary:

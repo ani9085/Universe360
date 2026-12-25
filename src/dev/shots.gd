@@ -2,6 +2,7 @@ extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
 ## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
+const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
@@ -34,6 +35,10 @@ func _ready() -> void:
 		print("찍음 %s  (%d ms, 그리기 %d, 삼각형 %d, FPS %d)" % [file.get_file(), Time.get_ticks_msec() - began,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second()])
+		for words: String in Leftovers.find(_main):
+			print("  우리말 남음: ", words.replace("\n", " / "))
+		for words: String in Leftovers.spilled(_main):
+			print("  ", words.replace("\n", " / "))
 	get_tree().quit()
 
 

@@ -20,18 +20,18 @@ var _note: Label
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "행성이 줄을 지날 때 그 행성의 종을 울려요.",
-		"how": [[["1", "2", "3"], "행성마다 종이 하나씩 있어요."], "안쪽부터 1번이에요. 행성이 가로줄에 닿는 순간에 눌러요.", "행성은 하나씩 늘어나요. 소리를 들으며 박자를 타 봐요."],
-		"why_title": "행성이 정말 박자를 맞출까요?",
-		"why": "트라피스트-1의 일곱 행성은 서로 박자를 맞춰 돌아요. e가 세 바퀴 도는 동안 f는 두 바퀴, f가 네 바퀴 도는 동안 g는 세 바퀴를 돌아요. 이 놀이의 빠르기는 실제 주기의 비율 그대로예요.",
-		"lines": {3: "행성들과 한 몸처럼 연주했어요!", 2: "멋진 합주였어요. 방울이들이 손뼉을 쳐요.", 1: "박자가 조금씩 엇갈렸지만 재미있는 노래가 됐어요."},
+		"goal": Say.t("행성이 줄을 지날 때 그 행성의 종을 울려요."),
+		"how": [[["1", "2", "3"], Say.t("행성마다 종이 하나씩 있어요.")], Say.t("안쪽부터 1번이에요. 행성이 가로줄에 닿는 순간에 눌러요."), Say.t("행성은 하나씩 늘어나요. 소리를 들으며 박자를 타 봐요.")],
+		"why_title": Say.t("행성이 정말 박자를 맞출까요?"),
+		"why": Say.t("트라피스트-1의 일곱 행성은 서로 박자를 맞춰 돌아요. e가 세 바퀴 도는 동안 f는 두 바퀴, f가 네 바퀴 도는 동안 g는 세 바퀴를 돌아요. 이 놀이의 빠르기는 실제 주기의 비율 그대로예요."),
+		"lines": {3: Say.t("행성들과 한 몸처럼 연주했어요!"), 2: Say.t("멋진 합주였어요. 방울이들이 손뼉을 쳐요."), 1: Say.t("박자가 조금씩 엇갈렸지만 재미있는 노래가 됐어요.")},
 	}
 
 
 func prepare() -> void:
 	sit_beside_board()
 	if _note == null:
-		_note = board_text(Rect2(744, 604, 312, 70), "궤도의 크기와 도는 빠르기는 실제 비율이에요. 별과 행성은 크게 그렸어요.", Ui.SMALL, Ui.INK_SOFT)
+		_note = board_text(Rect2(744, 604, 312, 70), Say.t("궤도의 크기와 도는 빠르기는 실제 비율이에요. 별과 행성은 크게 그렸어요."), Ui.SMALL, Ui.INK_SOFT)
 
 
 func begin() -> void:
@@ -125,9 +125,9 @@ func _mark(planet: Dictionary, points: float) -> void:
 	_score += points
 	var at := board.position + STAR_AT + Vector2(planet["radius"], -46)
 	if points >= 1.0:
-		pop("딱!", at, Ui.STAR, 40)
+		pop(Say.t("딱!"), at, Ui.STAR, 40)
 	elif points > 0.0:
-		pop("좋아", at, Ui.PAPER, 34)
+		pop(Say.t("좋아"), at, Ui.PAPER, 34)
 	planet["last"] = points
 	# 진행 칸은 노래의 열 도막. 그 도막까지의 솜씨로 찍는다
 	var part := int(time / LENGTH * 10.0)
@@ -195,11 +195,11 @@ func paint(c: Control) -> void:
 		words_at(c, str(planet["letter"]), area.position + Vector2(100, area.size.y * 0.5 - 1), 22, Ui.STAMP_PAPER)
 		var font := Ui.font("bold")
 		c.draw_string(font, area.position + Vector2(138, area.size.y * 0.5 - 2), _days(planet["days"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ui.INK)
-		c.draw_string(Ui.font(), area.position + Vector2(138, area.size.y * 0.5 + 24), ("지금 울려요" if on else "곧 끼어들어요") if phase == "play" else "종 %d번" % (number + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK_SOFT)
+		c.draw_string(Ui.font(), area.position + Vector2(138, area.size.y * 0.5 + 24), (Say.t("지금 울려요") if on else Say.t("곧 끼어들어요")) if phase == "play" else Say.t("종 %d번") % (number + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK_SOFT)
 
 
 static func _days(days: float) -> String:
-	return "%.1f일에 한 바퀴" % days if days < 100.0 else "%d일에 한 바퀴" % roundi(days)
+	return Say.t("%.1f일에 한 바퀴") % days if days < 100.0 else Say.t("%d일에 한 바퀴") % roundi(days)
 
 
 static func _color(letter: String) -> Color:

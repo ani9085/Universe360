@@ -3,6 +3,7 @@ extends RefCounted
 ## 기지 현황을 보고 "다음에 무엇을 어디에 지으면 좋은지"를 우선순위대로 추천한다.
 ## 플레이어에게는 추천으로, 자율 운영(Governor)에게는 건설 계획으로 쓰인다.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -36,47 +37,47 @@ func recommend(state: Dictionary, colony_id: String) -> Array:
 	var plan: Array = []
 
 	if int(stopped.get("NO_POWER", 0)) > 0:
-		plan.append(["solar", "전기가 모자라 시설 %d곳이 쉬고 있어요." % int(stopped["NO_POWER"]), {}])
+		plan.append(["solar", Say.t("전기가 모자라 시설 %d곳이 쉬고 있어요.") % int(stopped["NO_POWER"]), {}])
 	if int(mined.get("ore", 0)) == 0 and not free["ore"].is_empty():
-		plan.append(["miner", "광석 더미에서 캐기 시작해요.", free["ore"][0]])
+		plan.append(["miner", Say.t("광석 더미에서 캐기 시작해요."), free["ore"][0]])
 	var threshold: int = int(config.get("storage_threshold_percent", 85))
 	if int(counts.get("storage", 0)) < int(config.get("max_storages", 6)):
 		if int(stopped.get("STORAGE_FULL", 0)) > 0:
-			plan.append(["storage", "창고가 가득 차서 일이 멈췄어요.", {}])
+			plan.append(["storage", Say.t("창고가 가득 차서 일이 멈췄어요."), {}])
 		elif int(report["used"]) * 100 >= int(report["capacity"]) * threshold and not colony["buildings"].is_empty():
-			plan.append(["storage", "창고가 거의 찼어요(%d / %d)." % [report["used"], report["capacity"]], {}])
+			plan.append(["storage", Say.t("창고가 거의 찼어요(%d / %d).") % [report["used"], report["capacity"]], {}])
 	var refiners: int = int(counts.get("refiner", 0))
 	var labs: int = int(counts.get("lab", 0))
 	var ore_miners: int = int(mined.get("ore", 0))
 	if refiners == 0 and ore_miners > 0:
-		plan.append(["refiner", "광석을 금속으로 바꿔야 더 지을 수 있어요.", {}])
+		plan.append(["refiner", Say.t("광석을 금속으로 바꿔야 더 지을 수 있어요."), {}])
 	if labs == 0 and refiners > 0:
-		plan.append(["lab", "금속으로 연구를 쌓으면 새 기술이 열려요.", {}])
+		plan.append(["lab", Say.t("금속으로 연구를 쌓으면 새 기술이 열려요."), {}])
 
 	if _allowed("assembler", unlocked):
 		if int(mined.get("silicon", 0)) == 0 and not free["silicon"].is_empty():
-			plan.append(["miner", "부품 공장에 쓸 실리콘이 필요해요.", free["silicon"][0]])
+			plan.append(["miner", Say.t("부품 공장에 쓸 실리콘이 필요해요."), free["silicon"][0]])
 		if int(counts.get("assembler", 0)) == 0 and int(mined.get("silicon", 0)) > 0:
-			plan.append(["assembler", "부품을 직접 만들면 기지가 혼자서도 잘 자라요.", {}])
+			plan.append(["assembler", Say.t("부품을 직접 만들면 기지가 혼자서도 잘 자라요."), {}])
 	if _allowed("fuel_plant", unlocked):
 		if int(mined.get("ice", 0)) == 0 and not free["ice"].is_empty():
-			plan.append(["miner", "연료를 만들 얼음이 필요해요.", free["ice"][0]])
+			plan.append(["miner", Say.t("연료를 만들 얼음이 필요해요."), free["ice"][0]])
 		if int(counts.get("fuel_plant", 0)) < int(config.get("max_fuel_plants", 1)) and int(mined.get("ice", 0)) > 0:
-			plan.append(["fuel_plant", "얼음으로 연료를 만들면 여기서도 탱크를 채울 수 있어요.", {}])
+			plan.append(["fuel_plant", Say.t("얼음으로 연료를 만들면 여기서도 탱크를 채울 수 있어요."), {}])
 
 	# 확장: 채굴기 ↔ 정제기 ↔ 연구소 ↔ 부품 공장을 균형 있게 늘린다.
 	if refiners > 0 and labs > 0:
 		if ore_miners < refiners + 1 and not free["ore"].is_empty():
-			plan.append(["miner", "광석을 더 빨리 캘 수 있어요.", free["ore"][0]])
+			plan.append(["miner", Say.t("광석을 더 빨리 캘 수 있어요."), free["ore"][0]])
 		var ore_rate: int = ore_miners * (int(_balance.building("miner").get("mine", 2)) + _balance.mining_bonus(unlocked))
 		var ore_per_refiner: int = maxi(1, int(_balance.building("refiner").get("inputs", {}).get("ore", 2)))
 		if refiners * ore_per_refiner < ore_rate:
-			plan.append(["refiner", "캐낸 광석을 남기지 않고 바꿀 수 있어요.", {}])
+			plan.append(["refiner", Say.t("캐낸 광석을 남기지 않고 바꿀 수 있어요."), {}])
 		if labs < mini(int(config.get("max_labs", 3)), refiners):
-			plan.append(["lab", "연구가 더 빨라져요.", {}])
+			plan.append(["lab", Say.t("연구가 더 빨라져요."), {}])
 		if _allowed("assembler", unlocked) and int(mined.get("silicon", 0)) > 0 \
 				and int(counts.get("assembler", 0)) < mini(int(config.get("max_assemblers", 2)), int((refiners + 1) / 2)):
-			plan.append(["assembler", "부품이 많으면 더 빨리 지을 수 있어요.", {}])
+			plan.append(["assembler", Say.t("부품이 많으면 더 빨리 지을 수 있어요."), {}])
 
 	var spare: int = int(report["power_supply"]) - int(report["power_demand"])
 	var seen := {}
@@ -86,7 +87,7 @@ func recommend(state: Dictionary, colony_id: String) -> Array:
 		var deposit: Dictionary = entry[2]
 		var need: int = -int(_balance.building(type).get("power", 0))
 		if need > 0 and spare < need:
-			reason = "%s 돌릴 전기가 %d 모자라요." % [Korean.josa(_balance.building_name(type), "을"), need - spare]
+			reason = Say.t("%s 돌릴 전기가 %d 모자라요.") % [Korean.josa(_balance.building_name(type), "을"), need - spare]
 			type = "solar"
 			deposit = {}
 		var key := "%s:%s" % [type, deposit.get("id", "")]

@@ -10,6 +10,7 @@ extends RefCounted
 ##  * '아는 사이'부터 함께 별을 볼 수 있다. 곳마다 처음 한 번 점수를 준다.
 ##  * 별 3개를 처음 따거나 '단짝'이 되면 우주가 이론 편지를 보낸다.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
@@ -51,7 +52,7 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _write_capsule(state, command)
 		"OPEN_CAPSULE":
 			return _open_capsule(state)
-	return _error(state, "UNKNOWN_COMMAND", "알 수 없는 명령이에요.")
+	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 
 
 # ── 읽기 전용 도우미 ──
@@ -96,9 +97,9 @@ func wish_have(state: Dictionary, place_id: String) -> int:
 func _choose_hero(state: Dictionary, command: Dictionary) -> Dictionary:
 	var hero_id: Variant = command.get("hero_id")
 	if not _worlds.has_hero(hero_id):
-		return _error(state, "INVALID_TARGET", "그런 집배원은 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("그런 집배원은 없어요."))
 	if not str(state["hero"]).is_empty() and state["ship"]["body_id"] != Schema.EARTH:
-		return _error(state, "INVALID_MODE", "집배원은 지구 우체국에서만 바꿀 수 있어요.")
+		return _error(state, "INVALID_MODE", Say.t("집배원은 지구 우체국에서만 바꿀 수 있어요."))
 	var next := state.duplicate(true)
 	next["hero"] = hero_id
 	return Schema.result(true, "OK", "", next)
@@ -108,9 +109,9 @@ func _greet(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var index: Variant = command.get("neighbour_id")
 	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.native_count(place_id):
-		return _error(state, "INVALID_TARGET", "그런 이웃은 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("그런 이웃은 없어요."))
 	if index in Schema.bond_of(state, place_id)["greeted"]:
-		return _error(state, "INVALID_TARGET", "이미 인사한 이웃이에요.")
+		return _error(state, "INVALID_TARGET", Say.t("이미 인사한 이웃이에요."))
 	var next := state.duplicate(true)
 	var bond := _open(next, place_id)
 	bond["greeted"].append(index)
@@ -118,7 +119,7 @@ func _greet(state: Dictionary, command: Dictionary) -> Dictionary:
 	_study(next, place_id, _balance.bond_research("greet"))
 	var gained := _add_points(next, place_id, _balance.bond_points("greet") + _balance.perk(str(state["hero"]), "greet_bonus"))
 	var person: Dictionary = _worlds.neighbour(place_id, index, str(state["hero"]))
-	var message := "%s 인사했어요. %s" % [Korean.josa(str(person.get("name", "이웃")), "과"), _gain_text(gained)]
+	var message := Say.t("%s 인사했어요. %s") % [Korean.josa(str(person.get("name", Say.t("이웃"))), Say.t("과")), _gain_text(gained)]
 	message += _set_box(state, next, place_id)
 	Schema.add_log(next, "GREET", message, place_id)
 	return Schema.result(true, "OK", message, next)
@@ -129,18 +130,18 @@ func _gift(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var wish: Dictionary = _worlds.wish(place_id)
 	if wish.is_empty():
-		return _error(state, "INVALID_TARGET", "지금은 부탁이 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("지금은 부탁이 없어요."))
 	var bond := Schema.bond_of(state, place_id)
 	if bond["gift"]:
-		return _error(state, "INVALID_TARGET", "이곳의 부탁은 이미 들어줬어요.")
+		return _error(state, "INVALID_TARGET", Say.t("이곳의 부탁은 이미 들어줬어요."))
 	if bond["greeted"].is_empty():
-		return _error(state, "LOCKED", "먼저 인사를 나누면 부탁을 들을 수 있어요.")
+		return _error(state, "LOCKED", Say.t("먼저 인사를 나누면 부탁을 들을 수 있어요."))
 	var resource: String = wish["resource"]
 	var amount: int = int(wish["amount"])
 	var name: String = Schema.resource_name(resource)
 	var have := wish_have(state, place_id)
 	if have < amount:
-		return _error(state, "INSUFFICIENT_RESOURCE", "%s %d개 가운데 %d개가 있어요. 나머지는 다른 이웃의 답례나 기지에서 구해요." % [name, amount, have])
+		return _error(state, "INSUFFICIENT_RESOURCE", Say.t("%s %d개 가운데 %d개가 있어요. 나머지는 다른 이웃의 답례나 기지에서 구해요.") % [name, amount, have])
 	var next := state.duplicate(true)
 	var cargo: Dictionary = next["ship"]["cargo"]
 	var from_cargo: int = mini(Schema.amount(cargo, resource), amount)
@@ -150,14 +151,14 @@ func _gift(state: Dictionary, command: Dictionary) -> Dictionary:
 		inventory[resource] = Schema.amount(inventory, resource) - (amount - from_cargo)
 	_open(next, place_id)["gift"] = true
 	_study(next, place_id, _balance.bond_research("wish"))
-	var message := str(wish.get("thanks", "고마워요!"))
+	var message := str(wish.get("thanks", Say.t("고마워요!")))
 	var answer: Dictionary = _balance.planet(place_id).get("answer", {})
 	if not answer.is_empty():
 		var room: int = _balance.cargo_capacity() - Schema.total(cargo)
 		var given: int = mini(int(answer["amount"]), room)
 		if given > 0:
 			cargo[answer["resource"]] = Schema.amount(cargo, answer["resource"]) + given
-			message += " %s %d개를 받았어요." % [Schema.resource_name(answer["resource"]), given]
+			message += Say.t(" %s %d개를 받았어요.") % [Schema.resource_name(answer["resource"]), given]
 	message += " " + _gain_text(_add_points(next, place_id, _balance.bond_points("wish")))
 	Schema.add_log(next, "WISH", message, place_id)
 	return Schema.result(true, "OK", message, next)
@@ -167,9 +168,9 @@ func _collect(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var index: Variant = command.get("item_id")
 	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.found_count(place_id):
-		return _error(state, "INVALID_TARGET", "그런 물건은 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("그런 물건은 없어요."))
 	if index in Schema.bond_of(state, place_id)["found"]:
-		return _error(state, "INVALID_TARGET", "이미 찾은 물건이에요.")
+		return _error(state, "INVALID_TARGET", Say.t("이미 찾은 물건이에요."))
 	var next := state.duplicate(true)
 	var bond := _open(next, place_id)
 	bond["found"].append(index)
@@ -177,8 +178,8 @@ func _collect(state: Dictionary, command: Dictionary) -> Dictionary:
 	_study(next, place_id, _balance.bond_research("found"))
 	var gained := _add_points(next, place_id, _balance.bond_points("found"))
 	var items: Array = _worlds.found(place_id)["items"]
-	var item_name: String = str(items[index][0]) if index < items.size() else "물건"
-	var message := "%s 찾았어요 (%d/%d). %s" % [Korean.josa(item_name, "을"), bond["found"].size(), _balance.found_count(place_id), _gain_text(gained)]
+	var item_name: String = str(items[index][0]) if index < items.size() else Say.t("물건")
+	var message := Say.t("%s 찾았어요 (%d/%d). %s") % [Korean.josa(item_name, "을"), bond["found"].size(), _balance.found_count(place_id), _gain_text(gained)]
 	Schema.add_log(next, "FOUND", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
@@ -187,12 +188,12 @@ func _play(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var stars: Variant = command.get("stars")
 	if typeof(stars) != TYPE_INT or stars < 0 or stars > _balance.max_stars():
-		return _error(state, "INVALID_TARGET", "놀이 결과가 올바르지 않아요.")
+		return _error(state, "INVALID_TARGET", Say.t("놀이 결과가 올바르지 않아요."))
 	if Schema.bond_of(state, place_id)["greeted"].is_empty():
-		return _error(state, "LOCKED", "먼저 이웃과 인사해요. 그러면 함께 놀 수 있어요.")
+		return _error(state, "LOCKED", Say.t("먼저 이웃과 인사해요. 그러면 함께 놀 수 있어요."))
 	var wait := game_wait(state, place_id)
 	if wait > 0:
-		return _error(state, "LOCKED", "이웃이 쉬고 있어요. %d초 뒤에 다시 놀 수 있어요." % wait)
+		return _error(state, "LOCKED", Say.t("이웃이 쉬고 있어요. %d초 뒤에 다시 놀 수 있어요.") % wait)
 	var next := state.duplicate(true)
 	var bond := _open(next, place_id)
 	bond["plays"] += 1
@@ -202,7 +203,7 @@ func _play(state: Dictionary, command: Dictionary) -> Dictionary:
 	bond["best"] = maxi(before, stars)
 	bond["last_game"] = int(next["tick"])
 	var points: int = maxi(stars - before, 0) * _balance.bond_points("new_star") + mini(stars, before) * _balance.bond_points("star_again")
-	var message := "별 %d개! %s" % [stars, _gain_text(_add_points(next, place_id, points))]
+	var message := Say.t("별 %d개! %s") % [stars, _gain_text(_add_points(next, place_id, points))]
 	message += _set_box(state, next, place_id)
 	Schema.add_log(next, "PLAY", message, place_id)
 	if stars >= _balance.max_stars():
@@ -214,15 +215,15 @@ func _play(state: Dictionary, command: Dictionary) -> Dictionary:
 func _gaze(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	if _worlds.sky(place_id).is_empty():
-		return _error(state, "INVALID_TARGET", "여기서는 별을 볼 수 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("여기서는 별을 볼 수 없어요."))
 	if level(state, place_id) < _balance.gaze_level():
-		return _error(state, "LOCKED", "'%s'가 되면 함께 별을 볼 수 있어요." % _balance.bond_level_name(_balance.gaze_level()))
+		return _error(state, "LOCKED", Say.t("'%s'가 되면 함께 별을 볼 수 있어요.") % _balance.bond_level_name(_balance.gaze_level()))
 	var next := state.duplicate(true)
 	if Schema.bond_of(state, place_id)["gazed"]:
 		return Schema.result(true, "OK", "", next)
 	_open(next, place_id)["gazed"] = true
 	_letters.grant(next, "gaze")
-	var message := "%s에서 함께 별을 봤어요. %s" % [_worlds.title(place_id), _gain_text(_add_points(next, place_id, _balance.bond_points("gaze")))]
+	var message := Say.t("%s에서 함께 별을 봤어요. %s") % [_worlds.title(place_id), _gain_text(_add_points(next, place_id, _balance.bond_points("gaze")))]
 	Schema.add_log(next, "GAZE", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
@@ -232,13 +233,13 @@ func _deliver(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var post := delivery(state)
 	if post.is_empty():
-		return _error(state, "INVALID_TARGET", "전할 편지를 모두 전했어요.")
+		return _error(state, "INVALID_TARGET", Say.t("전할 편지를 모두 전했어요."))
 	if post["to"] != place_id:
-		return _error(state, "INVALID_TARGET", "이 편지는 %s에 있는 %s에게 가는 편지예요." % [_worlds.title(post["to"]), post["to_name"]])
+		return _error(state, "INVALID_TARGET", Say.t("이 편지는 %s에 있는 %s에게 가는 편지예요.") % [_worlds.title(post["to"]), post["to_name"]])
 	var next := state.duplicate(true)
 	next["mail"] = int(next["mail"]) + 1
 	_open(next, place_id)
-	var message := "%s에게 편지를 전했어요. %s" % [post["to_name"], _gain_text(_add_points(next, place_id, _balance.bond_points("deliver")))]
+	var message := Say.t("%s에게 편지를 전했어요. %s") % [post["to_name"], _gain_text(_add_points(next, place_id, _balance.bond_points("deliver")))]
 	Schema.add_log(next, "DELIVER", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
@@ -248,13 +249,13 @@ func _slingshot(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: Variant = command.get("place_id")
 	var ship: Dictionary = state["ship"]
 	if not place_id is String or not _worlds.is_relay(place_id) or ship["mode"] != Schema.ORBIT or ship["body_id"] != place_id:
-		return _error(state, "INVALID_MODE", "블랙홀 중계소에 도착해야 할 수 있어요.")
+		return _error(state, "INVALID_MODE", Say.t("블랙홀 중계소에 도착해야 할 수 있어요."))
 	var stars: Variant = command.get("stars")
 	if typeof(stars) != TYPE_INT or stars < 0 or stars > _balance.max_stars():
-		return _error(state, "INVALID_TARGET", "놀이 결과가 올바르지 않아요.")
+		return _error(state, "INVALID_TARGET", Say.t("놀이 결과가 올바르지 않아요."))
 	var wait := relay_wait(state, place_id)
 	if wait > 0:
-		return _error(state, "LOCKED", "다음 편지를 싣고 있어요. %d초 뒤에 다시 쏠 수 있어요." % wait)
+		return _error(state, "LOCKED", Say.t("다음 편지를 싣고 있어요. %d초 뒤에 다시 쏠 수 있어요.") % wait)
 	var next := state.duplicate(true)
 	if stars == 0:
 		return Schema.result(true, "OK", "", next)
@@ -266,7 +267,7 @@ func _slingshot(state: Dictionary, command: Dictionary) -> Dictionary:
 	var rules: Dictionary = _balance.relay()
 	var fuel: int = maxi(stars - before, 0) * int(rules.get("new_star", 20)) + mini(stars, before) * int(rules.get("star_again", 8))
 	var gained := _add_fuel(next, fuel)
-	var message := "편지가 블랙홀을 돌아 날아갔어요. 별 %d개, 연료 +%d." % [stars, gained]
+	var message := Say.t("편지가 블랙홀을 돌아 날아갔어요. 별 %d개, 연료 +%d.") % [stars, gained]
 	Schema.add_log(next, "SLINGSHOT", message, place_id)
 	if stars >= _balance.max_stars():
 		_letters.grant(next, "stars:%s" % place_id)
@@ -281,18 +282,18 @@ func _trip(state: Dictionary, command: Dictionary) -> Dictionary:
 		if made["id"] == trip_id:
 			name = Cosmos.called(made)
 	if name.is_empty():
-		return _error(state, "INVALID_TARGET", "그런 별자리 길은 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("그런 별자리 길은 없어요."))
 	if state["ship"]["mode"] == Schema.FLIGHT:
-		return _error(state, "INVALID_MODE", "다른 곳으로 가는 중이에요. 도착한 다음에 떠나요.")
+		return _error(state, "INVALID_MODE", Say.t("다른 곳으로 가는 중이에요. 도착한 다음에 떠나요."))
 	var stars: Variant = command.get("stars")
 	if typeof(stars) != TYPE_INT or stars < 1 or stars > _balance.max_stars():
-		return _error(state, "INVALID_TARGET", "여행 결과가 올바르지 않아요.")
+		return _error(state, "INVALID_TARGET", Say.t("여행 결과가 올바르지 않아요."))
 	var next := state.duplicate(true)
 	var before: int = int(next["trips"].get(trip_id, {}).get("best", 0))
 	next["trips"][trip_id] = {"best": maxi(before, stars)}
 	var rules: Dictionary = _balance.trip()
 	var gained := _add_fuel(next, maxi(stars - before, 0) * int(rules.get("new_star", 8)) + mini(stars, before) * int(rules.get("star_again", 2)))
-	var message := "%s 편지 길을 다녀왔어요. 별 %d개, 연료 +%d." % [name, stars, gained]
+	var message := Say.t("%s 편지 길을 다녀왔어요. 별 %d개, 연료 +%d.") % [name, stars, gained]
 	Schema.add_log(next, "TRIP", message, str(next["ship"]["body_id"]))
 	_letters.grant(next, "trips:%d" % next["trips"].size())
 	return Schema.result(true, "OK", "", next)            # 결과는 다녀온 화면의 종이가 알려 준다
@@ -303,24 +304,24 @@ func _write_capsule(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: Variant = command.get("place_id")
 	if not place_id is String or not _worlds.is_relay(place_id) or state["ship"]["body_id"] != place_id \
 			or state["ship"]["mode"] != Schema.ORBIT:
-		return _error(state, "INVALID_MODE", "시간 우체통은 블랙홀 중계소에 있어요.")
+		return _error(state, "INVALID_MODE", Say.t("시간 우체통은 블랙홀 중계소에 있어요."))
 	if state["capsule"] != null:
-		return _error(state, "LOCKED", "아직 도착하지 않은 편지가 있어요. 그 편지를 먼저 받아요.")
+		return _error(state, "LOCKED", Say.t("아직 도착하지 않은 편지가 있어요. 그 편지를 먼저 받아요."))
 	var text: Variant = command.get("text")
 	if not text is String or text.strip_edges().is_empty():
-		return _error(state, "INVALID_TARGET", "나중의 나에게 할 말을 적어 주세요.")
+		return _error(state, "INVALID_TARGET", Say.t("나중의 나에게 할 말을 적어 주세요."))
 	var next := state.duplicate(true)
 	next["capsule"] = {"text": text.strip_edges().left(Schema.CAPSULE_LENGTH), "written": int(next["tick"]),
 			"due": int(next["tick"]) + int(_balance.relay().get("capsule_ticks", 120)), "place_id": place_id}
-	Schema.add_log(next, "CAPSULE", "시간 우체통에 편지를 넣었어요. 나중의 나에게 도착해요.", place_id)
-	return Schema.result(true, "OK", "시간 우체통에 편지를 넣었어요.", next)
+	Schema.add_log(next, "CAPSULE", Say.t("시간 우체통에 편지를 넣었어요. 나중의 나에게 도착해요."), place_id)
+	return Schema.result(true, "OK", Say.t("시간 우체통에 편지를 넣었어요."), next)
 
 
 func _open_capsule(state: Dictionary) -> Dictionary:
 	if state["capsule"] == null:
-		return _error(state, "INVALID_TARGET", "시간 우체통이 비어 있어요.")
+		return _error(state, "INVALID_TARGET", Say.t("시간 우체통이 비어 있어요."))
 	if int(state["tick"]) < int(state["capsule"]["due"]):
-		return _error(state, "LOCKED", "편지가 아직 오는 중이에요.")
+		return _error(state, "LOCKED", Say.t("편지가 아직 오는 중이에요."))
 	var next := state.duplicate(true)
 	next["capsule"] = null
 	return Schema.result(true, "OK", "", next)
@@ -334,8 +335,8 @@ func _set_box(before: Dictionary, next: Dictionary, place_id: String) -> String:
 	var count: int = _balance.boxes(next).size()
 	_letters.grant(next, "exo:%d" % count)
 	_letters.grant_tank(next, _balance.fuel_capacity_for(next))
-	Schema.add_log(next, "BOX", "%s에 우체통을 세웠어요. 외계행성 우체통이 %d곳이 되었어요." % [_worlds.title(place_id), count], place_id)
-	return " 이 행성에 우체통을 세웠어요." + (" 이웃들이 연료를 %d 채워 줬어요." % gained if gained > 0 else "")
+	Schema.add_log(next, "BOX", Say.t("%s에 우체통을 세웠어요. 외계행성 우체통이 %d곳이 되었어요.") % [_worlds.title(place_id), count], place_id)
+	return Say.t(" 이 행성에 우체통을 세웠어요.") + (Say.t(" 이웃들이 연료를 %d 채워 줬어요.") % gained if gained > 0 else "")
 
 
 # ── 셈 ──
@@ -356,7 +357,7 @@ func _add_points(state: Dictionary, place_id: String, points: int) -> Dictionary
 	var level_up := ""
 	if after > before:
 		level_up = _balance.bond_level_name(after)
-		Schema.add_log(state, "LEVEL", "%s 이웃과 이제 %s. 연료 탱크가 %s 커졌어요." % [
+		Schema.add_log(state, "LEVEL", Say.t("%s 이웃과 이제 %s. 연료 탱크가 %s 커졌어요.") % [
 				_worlds.title(place_id), Korean.josa(level_up, "이에요"), Korean.josa(str(_balance.fuel_capacity_for(state)), "으로")], place_id)
 		_letters.grant_tank(state, _balance.fuel_capacity_for(state))
 		if before < _balance.letter_level() and after >= _balance.letter_level():
@@ -379,8 +380,8 @@ static func _study(state: Dictionary, place_id: String, amount: int) -> void:
 
 static func _gain_text(gain: Dictionary) -> String:
 	if int(gain["fuel"]) > 0:
-		return "친밀도 +%d, 연료 +%d." % [gain["points"], gain["fuel"]]
-	return "친밀도 +%d. 연료 탱크는 가득 찼어요." % gain["points"]
+		return Say.t("친밀도 +%d, 연료 +%d.") % [gain["points"], gain["fuel"]]
+	return Say.t("친밀도 +%d. 연료 탱크는 가득 찼어요.") % gain["points"]
 
 
 func _error(state: Dictionary, code: String, message: String) -> Dictionary:

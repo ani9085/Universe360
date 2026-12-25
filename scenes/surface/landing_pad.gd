@@ -1,6 +1,7 @@
 extends Node3D
 ## 착륙장: 커다란 소인(우체국 도장)이 찍힌 둥근 점토판. 도장에는 그 세계의 이름이 둘러 쓰인다.
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const PadShader := preload("res://scenes/surface/shaders/pad.gdshader")
 const RADIUS := 10.8
@@ -79,7 +80,7 @@ static func _draw_mark(sheet: Control, place_name: String) -> void:
 	sheet.draw_arc(middle, 468.0, 0, TAU, 160, ink, 15.0, true)
 	sheet.draw_arc(middle, 440.0, 0, TAU, 160, ink, 5.0, true)
 	sheet.draw_arc(middle, 300.0, 0, TAU, 128, ink, 6.0, true)
-	_circle_text(sheet, "우주 우체국", 344.0, -PI * 0.5, 84, false)
+	_circle_text(sheet, Say.t("우주 우체국"), 344.0, -PI * 0.5, 84, false)
 	_circle_text(sheet, place_name, 398.0, PI * 0.5, 76, true)
 	for side: float in [-1.0, 1.0]:
 		var star := PackedVector2Array()

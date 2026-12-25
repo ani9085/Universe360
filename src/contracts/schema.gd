@@ -2,6 +2,9 @@ extends RefCounted
 ## 게임 상태 스키마 v3 — 기본값, 정규화, 검증, 이전 저장 옮기기, 명령 결과 형식.
 ## 상태는 순수 Dictionary/Array/int/bool/String 으로만 구성한다(local_pose 만 float).
 
+const Say := preload("res://src/core/say.gd")
+
+
 const VERSION := 3
 const SPEEDS: Array = [1, 10, 60]
 const CARGO_RESOURCES: Array = ["ore", "metal", "ice", "silicon", "parts"]
@@ -95,7 +98,7 @@ static func total(inventory: Dictionary) -> int:
 
 
 static func resource_name(resource: String) -> String:
-	return RESOURCE_KO.get(resource, resource)
+	return Say.t(RESOURCE_KO.get(resource, resource))
 
 
 ## 상태 기록에 한 줄을 추가한다. 화면은 seq 로 새 항목을 구분한다.
@@ -138,23 +141,23 @@ static func is_valid(state: Variant) -> bool:
 ## 올바르면 빈 문자열, 아니면 첫 번째 문제를 설명하는 문자열을 돌려준다.
 static func validate_state(value: Variant) -> String:
 	if not value is Dictionary:
-		return "상태가 사전 형식이 아닙니다."
+		return Say.t("상태가 사전 형식이 아닙니다.")
 	var state: Dictionary = value
 	if typeof(state.get("schema_version")) != TYPE_INT or state["schema_version"] != VERSION:
-		return "schema_version 이 %d 가 아닙니다." % VERSION
+		return Say.t("schema_version 이 %d 가 아닙니다.") % VERSION
 	if typeof(state.get("world_seed")) != TYPE_INT:
-		return "world_seed 가 정수가 아닙니다."
+		return Say.t("world_seed 가 정수가 아닙니다.")
 	if typeof(state.get("paused")) != TYPE_BOOL:
-		return "paused 가 불리언이 아닙니다."
+		return Say.t("paused 가 불리언이 아닙니다.")
 	if typeof(state.get("speed")) != TYPE_INT or state["speed"] not in SPEEDS:
-		return "speed 가 허용된 배속이 아닙니다."
+		return Say.t("speed 가 허용된 배속이 아닙니다.")
 	if not _ints(state, ["tick", "research", "log_seq"]) or not _ints(state, ["next_entity_id"], 1):
-		return "tick/research/log_seq/next_entity_id 가 올바르지 않습니다."
+		return Say.t("tick/research/log_seq/next_entity_id 가 올바르지 않습니다.")
 	if not state.get("hero") is String or not _ints(state, ["mail"]):
-		return "hero/mail 이 올바르지 않습니다."
+		return Say.t("hero/mail 이 올바르지 않습니다.")
 	var voyage: Variant = state.get("voyage")
 	if not voyage is Dictionary or not _ints(voyage, ["drifts", "swingby", "sail", "friend"]) or not _strings(voyage.get("helpers")):
-		return "voyage 가 올바르지 않습니다."
+		return Say.t("voyage 가 올바르지 않습니다.")
 	var bond_problem := _validate_bonds(state)
 	if not bond_problem.is_empty():
 		return bond_problem
@@ -162,64 +165,64 @@ static func validate_state(value: Variant) -> String:
 	if not ship_problem.is_empty():
 		return ship_problem
 	if not state.get("colonies") is Dictionary:
-		return "colonies 가 사전 형식이 아닙니다."
+		return Say.t("colonies 가 사전 형식이 아닙니다.")
 	var bodies := {}
 	for colony_id: Variant in state["colonies"]:
 		var colony: Variant = state["colonies"][colony_id]
 		var problem := validate_colony(colony)
 		if not problem.is_empty():
-			return "기지 %s: %s" % [colony_id, problem]
+			return Say.t("기지 %s: %s") % [colony_id, problem]
 		if colony_id != colony["id"] or bodies.has(colony["body_id"]):
-			return "기지 %s 의 ID 또는 천체가 중복됩니다." % colony_id
+			return Say.t("기지 %s 의 ID 또는 천체가 중복됩니다.") % colony_id
 		bodies[colony["body_id"]] = true
 	if not _strings(state.get("discovered")):
-		return "discovered 가 문자열 배열이 아닙니다."
+		return Say.t("discovered 가 문자열 배열이 아닙니다.")
 	if not state.get("log") is Array:
-		return "log 가 배열이 아닙니다."
+		return Say.t("log 가 배열이 아닙니다.")
 	for entry: Variant in state["log"]:
 		if not entry is Dictionary or not _ints(entry, ["seq", "tick"]) \
 				or not entry.get("kind") is String or not entry.get("text") is String:
-			return "log 항목이 올바르지 않습니다."
+			return Say.t("log 항목이 올바르지 않습니다.")
 	return ""
 
 
 static func validate_colony(value: Variant) -> String:
 	if not value is Dictionary:
-		return "기지가 사전 형식이 아닙니다."
+		return Say.t("기지가 사전 형식이 아닙니다.")
 	var colony: Dictionary = value
 	if not _ids(colony, ["id", "body_id"]) or typeof(colony.get("seed")) != TYPE_INT:
-		return "id/body_id/seed 가 올바르지 않습니다."
+		return Say.t("id/body_id/seed 가 올바르지 않습니다.")
 	if not _ints(colony, ["capacity", "research"]) or not _ints(colony, ["generator_version"], 1):
-		return "capacity/research/generator_version 이 올바르지 않습니다."
+		return Say.t("capacity/research/generator_version 이 올바르지 않습니다.")
 	if typeof(colony.get("autopilot")) != TYPE_BOOL or not _strings(colony.get("upgrades")):
-		return "autopilot/upgrades 가 올바르지 않습니다."
+		return Say.t("autopilot/upgrades 가 올바르지 않습니다.")
 	if not _valid_inventory(colony.get("inventory"), RESOURCES):
-		return "재고가 올바르지 않습니다."
+		return Say.t("재고가 올바르지 않습니다.")
 	if total(colony["inventory"]) > colony["capacity"]:
-		return "재고가 저장 용량을 넘습니다."
+		return Say.t("재고가 저장 용량을 넘습니다.")
 	if not colony.get("deposits") is Array or not colony.get("buildings") is Array:
-		return "deposits/buildings 가 배열이 아닙니다."
+		return Say.t("deposits/buildings 가 배열이 아닙니다.")
 	var deposit_ids := {}
 	for deposit: Variant in colony["deposits"]:
 		if not deposit is Dictionary or not _ids(deposit, ["id"]) or deposit_ids.has(deposit["id"]):
-			return "자원 노드 ID 가 올바르지 않습니다."
+			return Say.t("자원 노드 ID 가 올바르지 않습니다.")
 		if deposit.get("resource") not in DEPOSIT_RESOURCES or not _ints(deposit, ["remaining"]) \
 				or not _in_grid(deposit):
-			return "자원 노드 %s 가 올바르지 않습니다." % deposit["id"]
+			return Say.t("자원 노드 %s 가 올바르지 않습니다.") % deposit["id"]
 		deposit_ids[deposit["id"]] = true
 	var building_ids := {}
 	var cells := {}
 	for building: Variant in colony["buildings"]:
 		if not building is Dictionary or not _ids(building, ["id", "type"]) or building_ids.has(building["id"]):
-			return "시설 ID 가 올바르지 않습니다."
+			return Say.t("시설 ID 가 올바르지 않습니다.")
 		if not _in_grid(building) or not building.has("deposit_id"):
-			return "시설 %s 의 위치가 올바르지 않습니다." % building["id"]
+			return Say.t("시설 %s 의 위치가 올바르지 않습니다.") % building["id"]
 		var deposit_id: Variant = building["deposit_id"]
 		if deposit_id != null and (not deposit_id is String or not deposit_ids.has(deposit_id)):
-			return "시설 %s 의 자원 노드가 올바르지 않습니다." % building["id"]
+			return Say.t("시설 %s 의 자원 노드가 올바르지 않습니다.") % building["id"]
 		var cell: int = building["grid_y"] * GRID_SIZE + building["grid_x"]
 		if cells.has(cell):
-			return "시설 %s 이(가) 다른 시설과 겹칩니다." % building["id"]
+			return Say.t("시설 %s 이(가) 다른 시설과 겹칩니다.") % building["id"]
 		cells[cell] = true
 		building_ids[building["id"]] = true
 	return ""
@@ -227,38 +230,38 @@ static func validate_colony(value: Variant) -> String:
 
 static func _validate_bonds(state: Dictionary) -> String:
 	if not state.get("bonds") is Dictionary or not state.get("relays") is Dictionary:
-		return "bonds/relays 가 사전 형식이 아닙니다."
+		return Say.t("bonds/relays 가 사전 형식이 아닙니다.")
 	for place_id: Variant in state["bonds"]:
 		var bond: Variant = state["bonds"][place_id]
 		if not place_id is String or not bond is Dictionary:
-			return "사이 기록이 올바르지 않습니다."
+			return Say.t("사이 기록이 올바르지 않습니다.")
 		if not _ints(bond, ["points", "best", "plays"]) or not _ints(bond, ["last_game"], -1) or bond["best"] > 3 \
 				or typeof(bond.get("gift")) != TYPE_BOOL or typeof(bond.get("gazed")) != TYPE_BOOL:
-			return "%s 의 친밀도가 올바르지 않습니다." % place_id
+			return Say.t("%s 의 친밀도가 올바르지 않습니다.") % place_id
 		for list_key: String in ["greeted", "found"]:
 			if not _unique_indices(bond.get(list_key)):
-				return "%s 의 %s 가 올바르지 않습니다." % [place_id, list_key]
+				return Say.t("%s 의 %s 가 올바르지 않습니다.") % [place_id, list_key]
 	for place_id: Variant in state["relays"]:
 		var relay: Variant = state["relays"][place_id]
 		if not place_id is String or not relay is Dictionary or not _ints(relay, ["best"]) \
 				or not _ints(relay, ["last_game"], -1) or relay["best"] > 3:
-			return "중계소 기록이 올바르지 않습니다."
+			return Say.t("중계소 기록이 올바르지 않습니다.")
 	if not state.get("trips") is Dictionary:
-		return "trips 가 사전 형식이 아닙니다."
+		return Say.t("trips 가 사전 형식이 아닙니다.")
 	for trip_id: Variant in state["trips"]:
 		var trip: Variant = state["trips"][trip_id]
 		if not trip_id is String or not trip is Dictionary or not _ints(trip, ["best"], 1) or trip["best"] > 3:
-			return "별자리 편지 길 기록이 올바르지 않습니다."
+			return Say.t("별자리 편지 길 기록이 올바르지 않습니다.")
 	var letters: Variant = state.get("letters")
 	if not letters is Dictionary:
-		return "letters 가 사전 형식이 아닙니다."
+		return Say.t("letters 가 사전 형식이 아닙니다.")
 	for list_key: String in ["received", "read", "right"]:
 		if not _strings(letters.get(list_key)):
-			return "letters.%s 가 올바르지 않습니다." % list_key
+			return Say.t("letters.%s 가 올바르지 않습니다.") % list_key
 	var capsule: Variant = state.get("capsule")
 	if capsule != null and (not capsule is Dictionary or not capsule.get("text") is String \
 			or not _ints(capsule, ["written", "due"]) or not _ids(capsule, ["place_id"])):
-		return "시간 우체통이 올바르지 않습니다."
+		return Say.t("시간 우체통이 올바르지 않습니다.")
 	return ""
 
 
@@ -297,36 +300,36 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 
 static func _validate_ship(value: Variant) -> String:
 	if not value is Dictionary:
-		return "ship 이 사전 형식이 아닙니다."
+		return Say.t("ship 이 사전 형식이 아닙니다.")
 	var ship: Dictionary = value
 	if not _ids(ship, ["body_id"]) or ship.get("mode") not in MODES:
-		return "ship.body_id/mode 가 올바르지 않습니다."
+		return Say.t("ship.body_id/mode 가 올바르지 않습니다.")
 	if not _ints(ship, ["travel_ticks_remaining", "travel_ticks_total", "fuel"]):
-		return "ship 의 숫자 필드가 올바르지 않습니다."
+		return Say.t("ship 의 숫자 필드가 올바르지 않습니다.")
 	if not _valid_inventory(ship.get("cargo"), CARGO_RESOURCES):
-		return "ship.cargo 가 올바르지 않습니다."
+		return Say.t("ship.cargo 가 올바르지 않습니다.")
 	for key: String in ["destination_id", "origin_id", "target_id", "helper"]:
 		if not ship.has(key) or (ship[key] != null and (not ship[key] is String or ship[key].is_empty())):
-			return "ship.%s 가 올바르지 않습니다." % key
+			return Say.t("ship.%s 가 올바르지 않습니다.") % key
 	if not _ints(ship, ["drift_at"]) or not ship.get("way") is String or not ship.has("slow"):
-		return "ship.drift_at/way/slow 가 올바르지 않습니다."
+		return Say.t("ship.drift_at/way/slow 가 올바르지 않습니다.")
 	if ship["slow"] != null and (not ship["slow"] is Dictionary or not _ints(ship["slow"], ["from"]) or not _ints(ship["slow"], ["base", "ticks"], 1)):
-		return "ship.slow 가 올바르지 않습니다."
+		return Say.t("ship.slow 가 올바르지 않습니다.")
 	var pose: Variant = ship.get("local_pose")
 	if not pose is Dictionary:
-		return "ship.local_pose 가 올바르지 않습니다."
+		return Say.t("ship.local_pose 가 올바르지 않습니다.")
 	for key: Variant in pose:
 		if not key is String or not pose[key] is Array:
-			return "ship.local_pose 가 올바르지 않습니다."
+			return Say.t("ship.local_pose 가 올바르지 않습니다.")
 		for number: Variant in pose[key]:
 			if typeof(number) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(number)):
-				return "ship.local_pose 에 숫자가 아닌 값이 있습니다."
+				return Say.t("ship.local_pose 에 숫자가 아닌 값이 있습니다.")
 	if ship["mode"] == FLIGHT:
 		if ship["destination_id"] == null or ship["travel_ticks_remaining"] <= 0 \
 				or ship["travel_ticks_total"] < ship["travel_ticks_remaining"]:
-			return "비행 상태가 올바르지 않습니다."
+			return Say.t("비행 상태가 올바르지 않습니다.")
 	elif ship["destination_id"] != null or ship["travel_ticks_remaining"] != 0 or ship["drift_at"] != 0 or ship["slow"] != null:
-		return "정지 상태에 비행 정보가 남아 있습니다."
+		return Say.t("정지 상태에 비행 정보가 남아 있습니다.")
 	return ""
 
 

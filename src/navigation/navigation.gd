@@ -3,6 +3,7 @@ extends RefCounted
 ## 명령: TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
 ## 입력 상태는 수정하지 않는다. 실패하면 원래 상태를 그대로 돌려준다.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Drift := preload("res://src/navigation/drift.gd")
@@ -26,24 +27,24 @@ func _init(catalog: RefCounted, balance: RefCounted, letters: RefCounted, worlds
 func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	var ship: Dictionary = state["ship"]
 	if not _catalog.has_body(target_id):
-		return _quote(false, "INVALID_TARGET", "목적지를 찾을 수 없어요.")
+		return _quote(false, "INVALID_TARGET", Say.t("목적지를 찾을 수 없어요."))
 	var target_name: String = _catalog.short_name(target_id)
 	if ship["mode"] == Schema.FLIGHT:
-		return _quote(false, "INVALID_MODE", "날아가는 동안에는 목적지를 바꿀 수 없어요.")
+		return _quote(false, "INVALID_MODE", Say.t("날아가는 동안에는 목적지를 바꿀 수 없어요."))
 	if target_id == ship["body_id"]:
-		return _quote(false, "INVALID_TARGET", "지금 %s에 있어요." % target_name)
+		return _quote(false, "INVALID_TARGET", Say.t("지금 %s에 있어요.") % target_name)
 	var route: Dictionary = _balance.route(ship["body_id"], target_id, str(state.get("hero", "")))
 	if route.is_empty():
-		return _quote(false, "INVALID_TARGET", "%s에는 우체국 길이 없어요. 우표값이 적힌 곳으로 떠나요." % target_name)
+		return _quote(false, "INVALID_TARGET", Say.t("%s에는 우체국 길이 없어요. 우표값이 적힌 곳으로 떠나요.") % target_name)
 	if ship["fuel"] < route["fuel"]:
 		if target_id == _balance.emergency_body():
-			return _quote(true, "OK", "연료가 모자라 천천히 떠서 돌아가요. 우표값은 받지 않아요.",
+			return _quote(true, "OK", Say.t("연료가 모자라 천천히 떠서 돌아가요. 우표값은 받지 않아요."),
 					0, route["ticks"] * _balance.emergency_multiplier(), true)
 		var refusal: String = drift.refusal(state, route["fuel"])
 		var quoted := _quote(false, "INSUFFICIENT_FUEL", refusal, int(route["fuel"]), int(route["ticks"]))
 		if refusal.is_empty():
 			quoted["short"] = true
-			quoted["message"] = "연료가 %d 모자라요. 그래도 떠나면 가는 길에 연료가 떨어져요." % (int(route["fuel"]) - int(ship["fuel"]))
+			quoted["message"] = Say.t("연료가 %d 모자라요. 그래도 떠나면 가는 길에 연료가 떨어져요.") % (int(route["fuel"]) - int(ship["fuel"]))
 		return quoted
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
 
@@ -64,7 +65,7 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _set_target(state, command)
 		"SET_POSE":
 			return _set_pose(state, command)
-	return _error(state, "UNKNOWN_COMMAND", "알 수 없는 명령이에요.")
+	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 
 
 func step(state: Dictionary) -> Dictionary:
@@ -90,7 +91,7 @@ func step(state: Dictionary) -> Dictionary:
 		if first_visit:
 			discovered.append(arrived)
 		var gift: String = drift.arrived(next)
-		Schema.add_log(next, "ARRIVAL", "%s 도착했어요." % (_catalog.short_name(arrived) + "에"), arrived)
+		Schema.add_log(next, "ARRIVAL", Say.t("%s 도착했어요.") % (_catalog.short_name(arrived) + Say.t("에")), arrived)
 		if not gift.is_empty():
 			Schema.add_log(next, "HELP", gift, arrived)
 		if _letters != null:
@@ -112,14 +113,14 @@ func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 	ship["travel_ticks_total"] = quoted["ticks"]
 	ship["target_id"] = target
 	ship["mode"] = Schema.FLIGHT
-	var message := "%s 떠나요. 연료를 %d 썼어요." % [Korean.josa(_catalog.short_name(target), "으로"), quoted["fuel"]]
+	var message := Say.t("%s 떠나요. 연료를 %d 썼어요.") % [Korean.josa(_catalog.short_name(target), "으로"), quoted["fuel"]]
 	if short:
-		message = "%s 떠나요. 남은 연료로 갈 수 있는 데까지 가요." % Korean.josa(_catalog.short_name(target), "으로")
+		message = Say.t("%s 떠나요. 남은 연료로 갈 수 있는 데까지 가요.") % Korean.josa(_catalog.short_name(target), "으로")
 		drift.depart(ship, quoted["fuel"], quoted["ticks"])
 	else:
 		ship["fuel"] -= quoted["fuel"]
 	if quoted["emergency"]:
-		message = "천천히 떠서 %s 돌아가요." % Korean.josa(_catalog.short_name(target), "으로")
+		message = Say.t("천천히 떠서 %s 돌아가요.") % Korean.josa(_catalog.short_name(target), "으로")
 	Schema.add_log(next, "DEPARTURE", message, target)
 	return Schema.result(true, "OK", message, next)
 
@@ -128,26 +129,26 @@ func _land(state: Dictionary, command: Dictionary) -> Dictionary:
 	var target: Variant = command.get("body_id")
 	var ship: Dictionary = state["ship"]
 	if not _catalog.has_body(target):
-		return _error(state, "INVALID_TARGET", "내릴 곳을 찾을 수 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("내릴 곳을 찾을 수 없어요."))
 	var body: Dictionary = _catalog.get_body(target)
 	var name: String = _catalog.short_name(target)
 	if not body["landable"]:
-		var why := "아직 우체국 길이 없는 곳이에요."
+		var why := Say.t("아직 우체국 길이 없는 곳이에요.")
 		match str(body["kind"]):
 			"star", "pulsar":
-				why = "별에는 내릴 수 없어요."
+				why = Say.t("별에는 내릴 수 없어요.")
 			"blackhole":
-				why = "블랙홀에는 내릴 수 없어요. 중계소에서 편지 새총을 쏠 수 있어요."
+				why = Say.t("블랙홀에는 내릴 수 없어요. 중계소에서 편지 새총을 쏠 수 있어요.")
 			"galaxy":
-				why = "은하 전체에는 내릴 수 없어요."
+				why = Say.t("은하 전체에는 내릴 수 없어요.")
 			_:
 				if body.get("subtype") == "gas":
-					why = "기체로 된 행성이라 발 디딜 땅이 없어요."
+					why = Say.t("기체로 된 행성이라 발 디딜 땅이 없어요.")
 		return _error(state, "NOT_LANDABLE", why)
 	if ship["mode"] == Schema.FLIGHT or target != ship["body_id"]:
-		return _error(state, "NOT_ARRIVED", "%s에 도착한 뒤에 내릴 수 있어요." % name)
+		return _error(state, "NOT_ARRIVED", Say.t("%s에 도착한 뒤에 내릴 수 있어요.") % name)
 	if ship["mode"] != Schema.ORBIT:
-		return _error(state, "INVALID_MODE", "이미 %s에 내려 있어요." % name)
+		return _error(state, "INVALID_MODE", Say.t("이미 %s에 내려 있어요.") % name)
 	var next := state.duplicate(true)
 	next["ship"]["mode"] = Schema.SURFACE
 	# 어디에 내렸는지는 화면이 큰 글씨로 알려 주므로, 쪽지에는 새로 생긴 일만 적는다.
@@ -155,18 +156,18 @@ func _land(state: Dictionary, command: Dictionary) -> Dictionary:
 	if target == _balance.resupply_body():
 		var added := _refill(next)
 		if not added.is_empty():
-			message = "우체국에서 짐을 채웠어요: %s." % ", ".join(added)
-	Schema.add_log(next, "LANDING", ("%s에 내렸어요. %s" % [name, message]).strip_edges(), target)
+			message = Say.t("우체국에서 짐을 채웠어요: %s.") % ", ".join(added)
+	Schema.add_log(next, "LANDING", (Say.t("%s에 내렸어요. %s") % [name, message]).strip_edges(), target)
 	return Schema.result(true, "OK", message, next)
 
 
 func _takeoff(state: Dictionary) -> Dictionary:
 	if state["ship"]["mode"] != Schema.SURFACE:
-		return _error(state, "INVALID_MODE", "내려 있을 때만 이륙할 수 있어요.")
+		return _error(state, "INVALID_MODE", Say.t("내려 있을 때만 이륙할 수 있어요."))
 	var next := state.duplicate(true)
 	next["ship"]["mode"] = Schema.ORBIT
 	var body_id: String = next["ship"]["body_id"]
-	var message := "%s에서 이륙했어요." % _catalog.short_name(body_id)
+	var message := Say.t("%s에서 이륙했어요.") % _catalog.short_name(body_id)
 	Schema.add_log(next, "TAKEOFF", message, body_id)
 	return Schema.result(true, "OK", message, next)
 
@@ -176,12 +177,12 @@ func _resupply(state: Dictionary) -> Dictionary:
 	var ship: Dictionary = state["ship"]
 	var depot: String = _balance.resupply_body()
 	if ship["mode"] == Schema.FLIGHT or ship["body_id"] != depot:
-		return _error(state, "INVALID_MODE", "%s에서만 짐을 채울 수 있어요." % _catalog.short_name(depot))
+		return _error(state, "INVALID_MODE", Say.t("%s에서만 짐을 채울 수 있어요.") % _catalog.short_name(depot))
 	var next := state.duplicate(true)
 	var added := _refill(next)
 	if added.is_empty():
-		return Schema.result(true, "OK", "더 채울 것이 없어요. 연료는 이웃과 친해지면 더 차요.", next)
-	var message := "우체국에서 짐을 채웠어요: %s." % ", ".join(added)
+		return Schema.result(true, "OK", Say.t("더 채울 것이 없어요. 연료는 이웃과 친해지면 더 차요."), next)
+	var message := Say.t("우체국에서 짐을 채웠어요: %s.") % ", ".join(added)
 	Schema.add_log(next, "RESUPPLY", message, depot)
 	return Schema.result(true, "OK", message, next)
 
@@ -191,7 +192,7 @@ func _refill(state: Dictionary) -> Array:
 	var ship: Dictionary = state["ship"]
 	var floor_fuel: int = mini(_balance.resupply_fuel(), _balance.fuel_capacity_for(state))
 	if ship["fuel"] < floor_fuel:
-		added.append("연료 +%d" % (floor_fuel - ship["fuel"]))
+		added.append(Say.t("연료 +%d") % (floor_fuel - ship["fuel"]))
 		ship["fuel"] = floor_fuel
 	var cargo: Dictionary = ship["cargo"]
 	var floors: Dictionary = _balance.resupply_floor()
@@ -207,9 +208,9 @@ func _refill(state: Dictionary) -> Array:
 func _set_target(state: Dictionary, command: Dictionary) -> Dictionary:
 	var target: Variant = command.get("body_id")
 	if target != null and not _catalog.has_body(target):
-		return _error(state, "INVALID_TARGET", "목적지를 찾을 수 없어요.")
+		return _error(state, "INVALID_TARGET", Say.t("목적지를 찾을 수 없어요."))
 	if state["ship"]["mode"] == Schema.FLIGHT:
-		return _error(state, "INVALID_MODE", "날아가는 동안에는 목적지를 바꿀 수 없어요.")
+		return _error(state, "INVALID_MODE", Say.t("날아가는 동안에는 목적지를 바꿀 수 없어요."))
 	var next := state.duplicate(true)
 	next["ship"]["target_id"] = target
 	return Schema.result(true, "OK", "", next)
@@ -221,11 +222,11 @@ func _set_pose(state: Dictionary, command: Dictionary) -> Dictionary:
 	for key: String in ["position", "rotation"]:
 		var values: Variant = command.get(key)
 		if not values is Array or values.size() != 3:
-			return _error(state, "INVALID_TARGET", "위치 정보가 올바르지 않아요.")
+			return _error(state, "INVALID_TARGET", Say.t("위치 정보가 올바르지 않아요."))
 		var numbers: Array = []
 		for value: Variant in values:
 			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
-				return _error(state, "INVALID_TARGET", "위치 정보가 올바르지 않아요.")
+				return _error(state, "INVALID_TARGET", Say.t("위치 정보가 올바르지 않아요."))
 			numbers.append(float(value))
 		pose[key] = numbers
 	var next := state.duplicate(true)

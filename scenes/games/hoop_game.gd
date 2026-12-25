@@ -47,12 +47,12 @@ var _ground: Node3D
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "얼음 알갱이를 모으며 한 바퀴를 굴러요.",
-		"how": [[["Space"], "채로 밀면 빨라져요. 너무 느려지면 굴렁쇠가 비틀거려요."], [["←", "→"], "왼쪽 오른쪽으로 몰아요. 마우스로 이끌어도 돼요."], "커다란 얼음덩이는 피하고, 앞서 달리는 이웃을 따라가요."],
-		"keys": [[["Space"], "밀기"], [["←", "→"], "몰기"]],
-		"why_title": "고리는 왜 토성으로 떨어지지 않을까요?",
-		"why": "굴렁쇠가 달려야 안 넘어지듯, 고리도 달려야 안 떨어져요. 이 얼음덩이 마을은 1초에 19킬로미터씩 토성 둘레를 달리고 있어요. 안쪽 조각은 더 빠르고 바깥 조각은 더 느려요.",
-		"lines": {3: "쓰러질 틈도 없이 한 바퀴! 고리에서 가장 매끄러운 굴렁쇠였어요.", 2: "알갱이가 주머니에서 달그락거려요. 신나게 달렸어요!", 1: "넘어져도 끝까지 굴렸어요. 달려야 안 넘어진다는 걸 몸으로 알았죠?"},
+		"goal": Say.t("얼음 알갱이를 모으며 한 바퀴를 굴러요."),
+		"how": [[["Space"], Say.t("채로 밀면 빨라져요. 너무 느려지면 굴렁쇠가 비틀거려요.")], [["←", "→"], Say.t("왼쪽 오른쪽으로 몰아요. 마우스로 이끌어도 돼요.")], Say.t("커다란 얼음덩이는 피하고, 앞서 달리는 이웃을 따라가요.")],
+		"keys": [[["Space"], Say.t("밀기")], [["←", "→"], Say.t("몰기")]],
+		"why_title": Say.t("고리는 왜 토성으로 떨어지지 않을까요?"),
+		"why": Say.t("굴렁쇠가 달려야 안 넘어지듯, 고리도 달려야 안 떨어져요. 이 얼음덩이 마을은 1초에 19킬로미터씩 토성 둘레를 달리고 있어요. 안쪽 조각은 더 빠르고 바깥 조각은 더 느려요."),
+		"lines": {3: Say.t("쓰러질 틈도 없이 한 바퀴! 고리에서 가장 매끄러운 굴렁쇠였어요."), 2: Say.t("알갱이가 주머니에서 달그락거려요. 신나게 달렸어요!"), 1: Say.t("넘어져도 끝까지 굴렸어요. 달려야 안 넘어진다는 걸 몸으로 알았죠?")},
 	}
 
 
@@ -184,7 +184,7 @@ static func _gem() -> ArrayMesh:
 
 func begin() -> void:
 	_speed = 15.0
-	say("길잡이는 나한테 맡겨. 따라와!", 2.0)
+	say(Say.t("길잡이는 나한테 맡겨. 따라와!"), 2.0)
 
 
 func press(name_: String) -> void:
@@ -195,7 +195,7 @@ func press(name_: String) -> void:
 	Sfx.play("tock")
 	if _speed > RUSH and not easy:
 		_wobble = minf(_wobble + 0.24, 0.9)
-		pop("살살!", _wheel_on_screen(), Ui.PAPER, 40)
+		pop(Say.t("살살!"), _wheel_on_screen(), Ui.PAPER, 40)
 	_speed = minf(_speed + 4.8, TOP_SPEED)
 
 
@@ -263,7 +263,7 @@ func _fall() -> void:
 	_falls += 1
 	_slide = 0.0
 	Sfx.play("miss")
-	pop("쨍그랑…", _wheel_on_screen(), Ui.PAPER)
+	pop(Say.t("쨍그랑…"), _wheel_on_screen(), Ui.PAPER)
 
 
 func _wheel_on_screen() -> Vector2:
@@ -282,7 +282,7 @@ func _gather() -> void:
 		set_meta("row", int(crystal["row"]))
 		Sfx.note(523.25 * pow(1.0595, [0, 2, 4, 7, 9][mini(_row - 1, 4)]), 0.4, 0.42)
 		if _row == 5:
-			pop("한 줄 싹쓸이!", _wheel_on_screen(), Ui.STAR, 44)
+			pop(Say.t("한 줄 싹쓸이!"), _wheel_on_screen(), Ui.STAR, 44)
 		var node: MeshInstance3D = crystal["node"]
 		if Settings.value("calm"):
 			node.visible = false
@@ -305,17 +305,17 @@ func _dodge() -> void:
 		_wobble = minf(_wobble + 0.35, 0.95)
 		_slide = (12.0 if gap >= 0.0 else -12.0)
 		Sfx.play("thud")
-		pop("쿵!", _wheel_on_screen(), Ui.PAPER, 48)
+		pop(Say.t("쿵!"), _wheel_on_screen(), Ui.PAPER, 48)
 
 
 ## 고리 판을 지날 때 길잡이가 알려 준다.
 func _tell() -> void:
 	if _said == 0 and _along > PI * 0.5 - 0.10:
 		_said = 1
-		say("지금 고리 속이야. 두께가 10미터쯤밖에 안 돼!", 3.0)
+		say(Say.t("지금 고리 속이야. 두께가 10미터쯤밖에 안 돼!"), 3.0)
 	elif _said == 1 and _along > PI:
 		_said = 2
-		say("반 바퀴 왔어. 고리 아래쪽 하늘이야.", 2.6)
+		say(Say.t("반 바퀴 왔어. 고리 아래쪽 하늘이야."), 2.6)
 
 
 # ───────────────────────── 자세와 카메라 ─────────────────────────
@@ -410,7 +410,7 @@ func _come_home(delta: float) -> void:
 func paint(c: Control) -> void:
 	if phase != "play":
 		return
-	var words := "얼음 알갱이 %d / %d" % [_got, _crystals.size()]
+	var words := Say.t("얼음 알갱이 %d / %d") % [_got, _crystals.size()]
 	var wide := Ui.font("bold").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 48.0
 	var area := Rect2((size.x - wide) * 0.5, 34, wide, 56)
 	c.draw_style_box(_pip_paper(), area)

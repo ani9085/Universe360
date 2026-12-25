@@ -4,6 +4,7 @@ extends Node3D
 ## 넓이는 여덟 단계(STOPS)로 이어진다. 아래 두 단계는 한 식구를 줄여 그린 그림(system_scene.gd)이고,
 ## 그 위는 태양을 가운데 둔 진짜 축척의 지도(deep_map.gd)이다. 화면은 상태를 고치지 않고 명령만 보낸다.
 
+const Say := preload("res://src/core/say.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
@@ -167,7 +168,7 @@ func _build_paper() -> void:
 	card.browsed.connect(browse)
 	_ui.add_child(card)
 	for index: int in range(2, STOPS.size()):
-		ruler.name_row(index, STOPS[index]["name"], STOPS[index]["size"])
+		ruler.name_row(index, Say.t(STOPS[index]["name"]), Say.t(STOPS[index]["size"]))
 
 
 # ───────────────────────── 상태 ─────────────────────────
@@ -319,7 +320,7 @@ func _show_system(root: String) -> void:
 		blink()
 	_is_deep = false
 	var count: int = system.bodies.size()
-	ruler.name_row(0, "%s 곁" % _short(body_pick()), "")
+	ruler.name_row(0, Say.t("%s 곁") % _short(body_pick()), "")
 	ruler.name_row(1, _notes.family_name(root), _notes.family_size(root) if count > 1 else "")
 
 
@@ -401,7 +402,7 @@ func select(key: String, frame: bool = false) -> void:
 	if frame:
 		_frame_pick()
 	elif system != null and not _is_deep:
-		ruler.name_row(0, "%s 곁" % _short(body_pick()), "")
+		ruler.name_row(0, Say.t("%s 곁") % _short(body_pick()), "")
 	_refresh_card()
 
 
@@ -696,7 +697,7 @@ func _marks_system() -> Array:
 			var unit := camera.position.distance_to(spot) * 2.0 * tan(deg_to_rad(camera.fov) * 0.5) / size_y()
 			near_enough = spot.distance_to(system.spot(body["parent"])) / unit > 62.0
 		if id == place:
-			mark.merge({"kind": "here", "rank": 1.0, "note": "지금 여기"}, true)
+			mark.merge({"kind": "here", "rank": 1.0, "note": Say.t("지금 여기")}, true)
 			if _focus_id == place and _reach < near_reach(place) * 1.6:
 				continue   # 눈앞에 크게 보이는 곳에는 이름표를 달지 않는다
 		elif id == aim:
@@ -715,7 +716,7 @@ func _marks_system() -> Array:
 			continue
 		out.append(mark)
 	for id: String in system.marks:
-		out.append({"key": id, "at": system.marks[id], "words": "보이저 1호", "kind": "name", "rank": 7.5, "radius": 0.0})
+		out.append({"key": id, "at": system.marks[id], "words": Say.t("보이저 1호"), "kind": "name", "rank": 7.5, "radius": 0.0})
 	if not aim.is_empty() and _session.catalog.system_of(aim) != system.root_id and system.root_id != "andromeda":
 		var way: PackedFloat64Array = _session.ephemeris.star_direction(_session.catalog.system_of(aim))
 		if not way.is_empty() and system.root_id == "sol":
@@ -737,13 +738,13 @@ func _marks_deep() -> Array:
 		seen[root] = true
 		var mark := {"key": id, "at": deep.at(at), "words": _short(id), "kind": "stop", "rank": 3.0 + at.length() * 1.0e-9, "radius": 0.0}
 		if root == "sol":
-			mark["words"] = "태양계"
+			mark["words"] = Say.t("태양계")
 			mark["key"] = "sol" if here_root == "sol" else (aim if aim.begins_with("sol") else "sol.earth")
 		if root == "andromeda":
-			mark["words"] = "안드로메다 은하의 %s" % _short(id)
+			mark["words"] = Say.t("안드로메다 은하의 %s") % _short(id)
 			mark["radius"] = deep.disc_radius("andromeda") * 0.6
 		if root == here_root:
-			mark.merge({"kind": "here", "note": "지금 여기", "rank": 1.0}, true)
+			mark.merge({"kind": "here", "note": Say.t("지금 여기"), "rank": 1.0}, true)
 			if root != "sol":
 				mark["key"] = place
 		elif not aim.is_empty() and root == _session.catalog.system_of(aim):
@@ -780,7 +781,7 @@ func _marks_deep() -> Array:
 		var spot := root_at(root)
 		var mark := {"key": id, "at": deep.at(spot), "words": _short(id), "kind": "stop", "rank": 2.0 if id == pick else 3.5, "radius": 0.0}
 		if id == place:
-			mark.merge({"kind": "here", "note": "지금 여기", "rank": 1.0}, true)
+			mark.merge({"kind": "here", "note": Say.t("지금 여기"), "rank": 1.0}, true)
 		elif spot.length() > edge and id != pick:
 			continue
 		out.append(mark)
@@ -792,7 +793,7 @@ func _marks_deep() -> Array:
 	var turned := _yaw + 0.55
 	for ly: float in deep.rings():
 		if deep.ring_shown(ly) > 0.45:
-			out.append({"key": "ring:%d" % int(log(ly) / log(10.0)), "at": Vector3(sin(turned), 0, cos(turned)) * ly * deep.per_ly(), "words": "%s 광년" % Ui.korean_number(ly) if ly >= 1.0e4 else "%s광년" % Ui.korean_number(ly), "kind": "scale", "rank": 9.0, "radius": 0.0})
+			out.append({"key": "ring:%d" % int(log(ly) / log(10.0)), "at": Vector3(sin(turned), 0, cos(turned)) * ly * deep.per_ly(), "words": Say.t("%s 광년") % Ui.korean_number(ly) if ly >= 1.0e4 else Say.t("%s광년") % Ui.korean_number(ly), "kind": "scale", "rank": 9.0, "radius": 0.0})
 	return out
 
 
@@ -806,7 +807,7 @@ func _refresh_card() -> void:
 	if pick.begins_with("host:"):
 		var star: Array = Cosmos.hosts()[int(pick.get_slice(":", 1))]
 		data["pick"] = func(planet: Array) -> void: select(Exo.id_in(star, planet), true)
-		data["note"] = "행성을 하나 고르면 그곳으로 떠날 수 있어요."
+		data["note"] = Say.t("행성을 하나 고르면 그곳으로 떠날 수 있어요.")
 	if _session.balance.has_route(pick):
 		data["browse"] = pick in _session.balance.route_bodies()
 		_add_actions(data, state)
@@ -816,22 +817,22 @@ func _refresh_card() -> void:
 func _add_actions(data: Dictionary, state: Dictionary) -> void:
 	var here: bool = pick == place
 	if here and _mode == Schema.SURFACE:
-		data["action"] = {"words": "지도 접기", "call": _main.close_map}
+		data["action"] = {"words": Say.t("지도 접기"), "call": _main.close_map}
 	elif here and _session.worlds.is_relay(pick):
 		var wait: int = _session.bond.relay_wait(state, pick)
-		data["action"] = {"words": "편지 새총 쏘기" if wait == 0 else "편지를 싣는 중 (%d초)" % wait, "call": play_slingshot, "off": wait > 0}
-		data["second"] = {"words": "시간 우체통", "call": open_capsule}
+		data["action"] = {"words": Say.t("편지 새총 쏘기") if wait == 0 else Say.t("편지를 싣는 중 (%d초)") % wait, "call": play_slingshot, "off": wait > 0}
+		data["second"] = {"words": Say.t("시간 우체통"), "call": open_capsule}
 	elif here and _session.catalog.get_body(pick)["landable"]:
-		data["action"] = {"words": "%s에 내리기" % _short(pick), "call": func() -> void: _session.dispatch({"type": "LAND", "body_id": pick})}
+		data["action"] = {"words": Say.t("%s에 내리기") % _short(pick), "call": func() -> void: _session.dispatch({"type": "LAND", "body_id": pick})}
 	elif not here:
 		var quote: Dictionary = _session.navigation.quote(state, pick)
 		var fare: int = int(quote["fuel"])
-		data["rows"].append(["우표값", "연료 %d. 지금 %d 있어요." % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else "받지 않아요."])
+		data["rows"].append([Say.t("우표값"), Say.t("연료 %d. 지금 %d 있어요.") % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else Say.t("받지 않아요.")])
 		if not str(quote["message"]).is_empty():
 			data["note"] = quote["message"]
-		data["action"] = {"words": "%s 떠나기" % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
+		data["action"] = {"words": Say.t("%s 떠나기") % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
 		if quote["short"]:
-			data["second"] = {"words": "그래도 떠나기", "call": func() -> void: _main.depart(pick, true)}
+			data["second"] = {"words": Say.t("그래도 떠나기"), "call": func() -> void: _main.depart(pick, true)}
 
 
 func use() -> void:
@@ -848,9 +849,9 @@ func _refresh_help() -> void:
 	if key == _help_key:
 		return
 	_help_key = key
-	var lines: Array = [[["←", "→"], "목적지"], [["↑", "↓"], "넓이"], [["F"], "빨간 단추"]]
+	var lines: Array = [[["←", "→"], Say.t("목적지")], [["↑", "↓"], Say.t("넓이")], [["F"], Say.t("빨간 단추")]]
 	if near:
-		lines.push_front([["W", "A", "S", "D"], "둘레 날기"])
+		lines.push_front([["W", "A", "S", "D"], Say.t("둘레 날기")])
 	_main.hud.show_help(lines)
 
 

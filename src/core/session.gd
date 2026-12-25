@@ -6,6 +6,7 @@ signal state_changed(state: Dictionary)
 signal notice(message: String, kind: String)
 signal command_done(type: String, ok: bool)
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Balance := preload("res://src/core/balance.gd")
 const GameState := preload("res://src/core/game_state.gd")
@@ -92,7 +93,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled:
 			var saved: Dictionary = save_store.save(router.peek())
 			if not saved["ok"]:
-				notice.emit("저절로 저장하지 못했어요. %s" % saved["message"], "error")
+				notice.emit(Say.t("저절로 저장하지 못했어요. %s") % saved["message"], "error")
 		if not str(result["message"]).is_empty():
 			notice.emit(result["message"], "good")
 	else:
@@ -145,11 +146,11 @@ func _restore(loaded: Dictionary) -> Dictionary:
 			letters.backfill(loaded["state"], balance)
 		if router.restore(loaded["state"]):
 			active = true
-			notice.emit("이어서 시작해요.", "good")
+			notice.emit(Say.t("이어서 시작해요."), "good")
 		else:
 			loaded["ok"] = false
 			loaded["code"] = "CORRUPT"
-			loaded["message"] = "저장 파일의 내용이 올바르지 않아요."
+			loaded["message"] = Say.t("저장 파일의 내용이 올바르지 않아요.")
 	return loaded
 
 

@@ -24,11 +24,11 @@ var _rounds := 0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "먼저 세 번 이겨요.",
-		"how": [[["1"], "가위"], [["2"], "바위"], [["3"], "보"], "이웃에게는 버릇이 있어요. 이긴 다음과 진 다음에 무엇을 내는지 잘 봐요."],
-		"why_title": "사람에게도 버릇이 있을까요?",
-		"why": "2014년에 발표된 실험에서 대학생 360명이 가위바위보를 300판씩 했어요. 이긴 사람은 같은 것을 또 내고, 진 사람은 바꾸는 일이 많았대요. 버릇을 알아채면 다음 수가 보여요.",
-		"lines": {3: "버릇을 꿰뚫어 봤네요! 우체국에서 소문난 눈썰미예요.", 2: "아슬아슬하게 이겼어요. 손에 땀이 나요!", 1: "이번에는 졌지만 이웃의 버릇은 조금 알게 됐어요."},
+		"goal": Say.t("먼저 세 번 이겨요."),
+		"how": [[["1"], Say.t("가위")], [["2"], Say.t("바위")], [["3"], Say.t("보")], Say.t("이웃에게는 버릇이 있어요. 이긴 다음과 진 다음에 무엇을 내는지 잘 봐요.")],
+		"why_title": Say.t("사람에게도 버릇이 있을까요?"),
+		"why": Say.t("2014년에 발표된 실험에서 대학생 360명이 가위바위보를 300판씩 했어요. 이긴 사람은 같은 것을 또 내고, 진 사람은 바꾸는 일이 많았대요. 버릇을 알아채면 다음 수가 보여요."),
+		"lines": {3: Say.t("버릇을 꿰뚫어 봤네요! 우체국에서 소문난 눈썰미예요."), 2: Say.t("아슬아슬하게 이겼어요. 손에 땀이 나요!"), 1: Say.t("이번에는 졌지만 이웃의 버릇은 조금 알게 됐어요.")},
 	}
 
 
@@ -65,7 +65,7 @@ func _wait() -> void:
 	for hand: Node3D in [_mine, _theirs]:
 		hand.rest()
 		hand.show_shape(1)
-	choices([{"words": "가위", "icon": _pictures[0]}, {"words": "바위", "icon": _pictures[1]}, {"words": "보", "icon": _pictures[2]}])
+	choices([{"words": Say.t("가위"), "icon": _pictures[0]}, {"words": Say.t("바위"), "icon": _pictures[1]}, {"words": Say.t("보"), "icon": _pictures[2]}])
 
 
 func press(name_: String) -> void:
@@ -118,11 +118,11 @@ func _reveal() -> void:
 			stage.hero.cheer(1.0)
 			stage.guest.set_mood("sad")
 			stage.cheer_crowd()
-			pop("이겼다!", at)
+			pop(Say.t("이겼다!"), at)
 			Sfx.play("friend")
 			_next = Hands.beats(_picked)
 			if tier < 2:
-				say(["이번에는 바꿔야겠다…", "아까운걸. 다른 걸 내야지."][_rounds % 2])
+				say([Say.t("이번에는 바꿔야겠다…"), Say.t("아까운걸. 다른 걸 내야지.")][_rounds % 2])
 		-1:
 			_other += 1
 			_losses += 1
@@ -131,16 +131,16 @@ func _reveal() -> void:
 			stage.guest.cheer(1.0)
 			stage.guest.mood_home()
 			stage.hero.set_mood("sad")
-			pop("졌다!", at, Ui.PAPER)
+			pop(Say.t("졌다!"), at, Ui.PAPER)
 			Sfx.play("miss")
 			_next = theirs
 			if tier < 2:
-				say("좋아, 이대로 또 갈 거야!" if _losses != 2 else "비밀인데, 나는 이기면 같은 걸 또 내.")
+				say(Say.t("좋아, 이대로 또 갈 거야!") if _losses != 2 else Say.t("비밀인데, 나는 이기면 같은 걸 또 내."))
 		_:
 			_next = rng.randi() % 3
-			pop("비겼다!", at, Ui.PAPER)
+			pop(Say.t("비겼다!"), at, Ui.PAPER)
 			Sfx.play("good")
-			say("어, 통했네!")
+			say(Say.t("어, 통했네!"))
 	if result != -1:
 		stage.hero.mood_home()
 
@@ -149,7 +149,7 @@ func paint(c: Control) -> void:
 	if phase in ["play", "ready", "result"] and _result == null:
 		versus(c, _own, _other, NEED)
 	if phase == "play" and _state == "chant" and _beat > 0:
-		words_at(c, ["가위", "바위", "보!"][_beat - 1], Vector2(size.x * 0.5, 190), 96, Ui.PAPER, "title", Ui.INK, 22)
+		words_at(c, [Say.t("가위"), Say.t("바위"), Say.t("보!")][_beat - 1], Vector2(size.x * 0.5, 190), 96, Ui.PAPER, "title", Ui.INK, 22)
 
 
 func auto_play(_delta: float) -> void:

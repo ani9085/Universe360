@@ -4,6 +4,7 @@ extends PanelContainer
 
 signal browsed(step: int)
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const PlanetRow := preload("res://scenes/cosmos/planet_row.gd")
 const WIDE := 380.0
@@ -58,7 +59,7 @@ func show_card(data: Dictionary) -> void:
 	head.add_child(names)
 	if data.get("browse", false):
 		for step: int in [-1, 1]:
-			var turn := Ui.icon_button("back" if step < 0 else "forward", "앞 목적지 (←)" if step < 0 else "다음 목적지 (→)", func() -> void: browsed.emit(step))
+			var turn := Ui.icon_button("back" if step < 0 else "forward", Say.t("앞 목적지 (←)") if step < 0 else Say.t("다음 목적지 (→)"), func() -> void: browsed.emit(step))
 			turn.focus_mode = Control.FOCUS_NONE
 			turn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			head.add_child(turn)

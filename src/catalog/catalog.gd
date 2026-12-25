@@ -6,6 +6,7 @@ extends RefCounted
 ## 다른 별의 진짜 행성 6천여 곳은 따로 있는 자료(exo_catalog.gd)에서, 처음 찾을 때 그 별의 식구만 꺼내 온다.
 ## ids() 와 list_bodies() 는 손으로 정리한 천체만 돌려준다.
 
+const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const DEFAULT_PATH := "res://data/catalog/bodies.json"
@@ -30,7 +31,7 @@ static func load_from(path: String) -> RefCounted:
 	var catalog: RefCounted = new()
 	var loaded: Dictionary = JsonUtil.read(path)
 	if not loaded["ok"] or not loaded["data"] is Dictionary:
-		catalog.errors.append(loaded["error"] if not loaded["ok"] else "카탈로그 형식이 올바르지 않습니다.")
+		catalog.errors.append(loaded["error"] if not loaded["ok"] else Say.t("카탈로그 형식이 올바르지 않습니다."))
 		push_error("catalog: %s" % catalog.errors[0])
 		return catalog
 	catalog.load_data(loaded["data"])
@@ -48,7 +49,7 @@ func load_data(data: Dictionary) -> void:
 			_bodies[body["id"]] = body
 			_order.append(body["id"])
 		else:
-			errors.append("ID 가 없거나 중복된 천체가 있습니다.")
+			errors.append(Say.t("ID 가 없거나 중복된 천체가 있습니다."))
 	errors.append_array(validate())
 
 
@@ -169,7 +170,7 @@ func provenance(id: String, field: String) -> Dictionary:
 
 
 static func status_label(status: String) -> String:
-	return STATUS_KO.get(status, status)
+	return Say.t(STATUS_KO.get(status, status))
 
 
 ## 데이터 무결성 검사. 문제 설명 목록을 돌려준다(비어 있으면 정상).
@@ -178,17 +179,17 @@ func validate() -> Array:
 	for key: Variant in _sources:
 		var record: Variant = _sources[key]
 		if not record is Dictionary:
-			problems.append("출처 %s 형식 오류" % key)
+			problems.append(Say.t("출처 %s 형식 오류") % key)
 			continue
 		if record.get("data_status") not in STATUSES:
-			problems.append("출처 %s: data_status 가 올바르지 않습니다." % key)
+			problems.append(Say.t("출처 %s: data_status 가 올바르지 않습니다.") % key)
 		for field: String in ["source_url", "retrieved_at", "epoch", "license_note"]:
 			if not record.has(field):
-				problems.append("출처 %s: %s 필드가 없습니다." % [key, field])
+				problems.append(Say.t("출처 %s: %s 필드가 없습니다.") % [key, field])
 		if not record.get("license_note") is String or str(record.get("license_note")).is_empty():
-			problems.append("출처 %s: license_note 가 비어 있습니다." % key)
+			problems.append(Say.t("출처 %s: license_note 가 비어 있습니다.") % key)
 		if record.get("data_status") != "generated" and not record.get("source_url") is String:
-			problems.append("출처 %s: 관측·모델 자료에 source_url 이 없습니다." % key)
+			problems.append(Say.t("출처 %s: 관측·모델 자료에 source_url 이 없습니다.") % key)
 	for id: String in _order:
 		problems.append_array(problems_of(id))
 	return problems
@@ -198,35 +199,35 @@ func validate() -> Array:
 func problems_of(id: String) -> Array:
 	var problems: Array = []
 	if not _find(id):
-		return ["%s: 천체가 없습니다." % id]
+		return [Say.t("%s: 천체가 없습니다.") % id]
 	for body: Dictionary in [_bodies[id]]:
 		var parent: Variant = body.get("parent_id")
 		if parent != null and not _find(parent):
-			problems.append("%s: 부모 %s 가 없습니다." % [id, parent])
+			problems.append(Say.t("%s: 부모 %s 가 없습니다.") % [id, parent])
 		if not body.get("name") is String or str(body.get("name")).is_empty():
-			problems.append("%s: name 이 없습니다." % id)
+			problems.append(Say.t("%s: name 이 없습니다.") % id)
 		if body.get("kind") not in KINDS:
-			problems.append("%s: kind 가 올바르지 않습니다." % id)
+			problems.append(Say.t("%s: kind 가 올바르지 않습니다.") % id)
 		if typeof(body.get("landable")) != TYPE_BOOL:
-			problems.append("%s: landable 이 불리언이 아닙니다." % id)
+			problems.append(Say.t("%s: landable 이 불리언이 아닙니다.") % id)
 		var provenance_map: Variant = body.get("provenance")
 		if not provenance_map is Dictionary:
-			problems.append("%s: provenance 가 없습니다." % id)
+			problems.append(Say.t("%s: provenance 가 없습니다.") % id)
 			continue
 		for field: Variant in provenance_map:
 			if not _sources.has(provenance_map[field]):
-				problems.append("%s: %s 의 출처 %s 가 없습니다." % [id, field, provenance_map[field]])
+				problems.append(Say.t("%s: %s 의 출처 %s 가 없습니다.") % [id, field, provenance_map[field]])
 		if not provenance_map.has("landable"):
-			problems.append("%s: landable 의 출처가 없습니다." % id)
+			problems.append(Say.t("%s: landable 의 출처가 없습니다.") % id)
 		for field: String in NUMERIC_FIELDS:
 			if not body.has(field) and field != "mass_kg":
-				problems.append("%s: %s 필드가 없습니다." % [id, field])
+				problems.append(Say.t("%s: %s 필드가 없습니다.") % [id, field])
 				continue
 			var number: Variant = body.get(field)
 			if number == null:
 				continue
 			if typeof(number) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(number)) or float(number) <= 0.0:
-				problems.append("%s: %s 가 양수가 아닙니다." % [id, field])
+				problems.append(Say.t("%s: %s 가 양수가 아닙니다.") % [id, field])
 			elif not provenance_map.has(field):
-				problems.append("%s: %s 의 출처가 없습니다." % [id, field])
+				problems.append(Say.t("%s: %s 의 출처가 없습니다.") % [id, field])
 	return problems

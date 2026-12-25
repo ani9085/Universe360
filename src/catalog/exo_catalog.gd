@@ -5,6 +5,7 @@ extends RefCounted
 ## id: 행성은 "exo:<공식 이름>"(exo:Kepler-186 f), 별은 "star:<공식 이름>".
 ## 이미 손으로 만든 식구(프록시마, 트라피스트-1…)의 행성은 카탈로그에 있던 id 를 그대로 쓴다.
 
+const Say := preload("res://src/core/say.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 
@@ -45,6 +46,12 @@ const SKY := {"And": "안드로메다", "Aqr": "물병", "Aql": "독수리", "Ar
 		"Cen": "센타우루스", "Cep": "세페우스", "Cet": "고래", "Com": "머리털", "CrB": "북쪽왕관", "Cyg": "백조", "Del": "돌고래", "Dra": "용", "Eri": "에리다누스",
 		"Gem": "쌍둥이", "Her": "헤라클레스", "Ind": "인디언", "Leo": "사자", "Lib": "천칭", "Lyn": "살쾡이", "Oct": "팔분의", "Oph": "뱀주인", "Peg": "페가수스",
 		"Pic": "화가", "Psc": "물고기", "Sco": "전갈", "Ser": "뱀", "Sex": "육분의", "Tau": "황소", "UMa": "큰곰", "UMi": "작은곰", "Vir": "처녀"}
+## 다른 말에서는 별자리의 라틴어 소유격으로 부른다
+const GENITIVE := {"And": "Andromedae", "Aqr": "Aquarii", "Aql": "Aquilae", "Ari": "Arietis", "Aur": "Aurigae", "Boo": "Boötis", "Cnc": "Cancri", "CMa": "Canis Majoris",
+		"Cas": "Cassiopeiae", "Cen": "Centauri", "Cep": "Cephei", "Cet": "Ceti", "Com": "Comae Berenices", "CrB": "Coronae Borealis", "Cyg": "Cygni", "Del": "Delphini",
+		"Dra": "Draconis", "Eri": "Eridani", "Gem": "Geminorum", "Her": "Herculis", "Ind": "Indi", "Leo": "Leonis", "Lib": "Librae", "Lyn": "Lyncis", "Oct": "Octantis",
+		"Oph": "Ophiuchi", "Peg": "Pegasi", "Pic": "Pictoris", "Psc": "Piscium", "Sco": "Scorpii", "Ser": "Serpentis", "Sex": "Sextantis", "Tau": "Tauri",
+		"UMa": "Ursae Majoris", "UMi": "Ursae Minoris", "Vir": "Virginis"}
 ## 우리말로 부르는 이름이 있는 별과, 자료에 다른 이름으로 실린 별
 const CALLED := {"Proxima Cen": "프록시마", "Barnard's star": "바너드별", "Teegarden's Star": "티가든별", "Kapteyn": "캅테인별", "KOI-351": "케플러-90",
 		"alf Tau": "알데바란", "HD 62509": "폴룩스", "alf Ari": "하말", "bet UMi": "코카브", "gam1 Leo": "알기에바", "eps Tau": "아인", "8 UMi": "백두",
@@ -207,13 +214,15 @@ static func planets_of(at: int) -> Array:
 
 static func star_name(raw: String) -> String:
 	if CALLED.has(raw):
-		return CALLED[raw]
+		return Say.t(CALLED[raw])
 	var words := raw.split(" ")
 	if words.size() >= 2 and SKY.has(words[1]):
 		# 별자리 이름이 들어 있는 별은 별자리부터 부른다: bet Pic → 화가자리 베타
-		var first: String = GREEK.get(words[0], words[0])
-		return " ".join(["%s자리 %s" % [SKY[words[1]], first]] + Array(words.slice(2)))
-	for pair: Array in [["Kepler-", "케플러-"], ["TRAPPIST-", "트라피스트-"], ["GJ ", "글리제 "], ["Gl ", "글리제 "], ["Wolf ", "볼프 "], ["Ross ", "로스 "], ["Qatar-", "카타르-"]]:
+		var first := Say.t(GREEK.get(words[0], words[0]))
+		if Say.tongue != "ko":
+			return " ".join([first, GENITIVE[words[1]]] + Array(words.slice(2)))      # 51 Pegasi, Beta Pictoris
+		return " ".join([Say.t("%s자리 %s") % [SKY[words[1]], first]] + Array(words.slice(2)))
+	for pair: Array in [["Kepler-", Say.t("케플러-")], ["TRAPPIST-", Say.t("트라피스트-")], ["GJ ", Say.t("글리제 ")], ["Gl ", Say.t("글리제 ")], ["Wolf ", Say.t("볼프 ")], ["Ross ", Say.t("로스 ")], ["Qatar-", Say.t("카타르-")]]:
 		if raw.begins_with(pair[0]):
 			return pair[1] + raw.trim_prefix(pair[0])
 	return raw
@@ -222,7 +231,7 @@ static func star_name(raw: String) -> String:
 static func planet_name(id: String) -> String:
 	var name := official(id)
 	if NICKS.has(name):
-		return NICKS[name]
+		return Say.t(NICKS[name])
 	var host := host_of(id)
 	var label: String = row_of(id)[NAME]
 	if host[HOST_NAME] in ["TRAPPIST-1", "Kepler-16"]:
@@ -371,11 +380,11 @@ static func _planet_body(id: String, host: Array) -> Dictionary:
 	var known := {"landable": "game_rule", "surface_gravity_ms2": "exoplanet_derived"}
 	known["radius_km"] = "exoplanet_archive" if made["sized"] else "exoplanet_derived"
 	known["mass_kg"] = "exoplanet_archive" if made["weighed"] else "exoplanet_derived"
-	var notes: Array = ["궤도가 놓인 방향과 출발 위치는 알려지지 않아 그림용으로 정했습니다. 크기 비율과 도는 주기는 실제 값입니다."]
+	var notes: Array = [Say.t("궤도가 놓인 방향과 출발 위치는 알려지지 않아 그림용으로 정했습니다. 크기 비율과 도는 주기는 실제 값입니다.")]
 	if not made["sized"]:
-		notes.append("반지름은 질량에서 어림한 값입니다.")
+		notes.append(Say.t("반지름은 질량에서 어림한 값입니다."))
 	if made["at_least"]:
-		notes.append("질량은 '적어도 이만큼'이라는 값입니다.")
+		notes.append(Say.t("질량은 '적어도 이만큼'이라는 값입니다."))
 	var body := {
 		"id": id, "parent_id": star_id(host[HOST_NAME]), "name": "%s (%s)" % [made["name"], made["official"]] if made["name"] != made["official"] else made["name"],
 		"name_ko": made["name"], "name_en": made["official"], "kind": "planet", "subtype": "gas" if made["radius"] >= 3.5 else "rocky",

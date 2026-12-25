@@ -2,6 +2,7 @@ extends Control
 ## 별자리 편지 길의 종이: 아래쪽 별 이름표, 별가루 셈, 다 돌고 난 다음의 옆모습과 소인.
 ## 무대(trip_stage.gd)를 매 프레임 움직이고, 끝나면 TRIP 명령을 한 번 보낸다.
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
@@ -64,7 +65,7 @@ func _build_paper() -> void:
 	_paper.add_child(column)
 	var top := Ui.row(18)
 	column.add_child(top)
-	_name = Ui.title("%s 편지 길" % Trips.called(stage.made), 30)
+	_name = Ui.title(Say.t("%s 편지 길") % Trips.called(stage.made), 30)
 	top.add_child(_name)
 	_count = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -76,12 +77,12 @@ func _build_paper() -> void:
 	_dust = Ui.text("0", Ui.BODY, Ui.INK, true)
 	pinch.add_child(_dust)
 	top.add_child(pinch)
-	_fast = Ui.button("빨리 날기", _toggle_fast, Ui.SMALL)
+	_fast = Ui.button(Say.t("빨리 날기"), _toggle_fast, Ui.SMALL)
 	_fast.focus_mode = Control.FOCUS_NONE
 	top.add_child(_fast)
 	_gauge = Gauge.new().setup(Ui.AIRBLUE, 8)
 	column.add_child(_gauge)
-	_words = Ui.para("별을 차례로 지나며 고리마다 소인을 찍어요. 화살표 글쇠나 W A S D로 움직여 금빛 별가루를 모아 보세요. Space를 누르고 있으면 빨리 날아요.", WIDE)
+	_words = Ui.para(Say.t("별을 차례로 지나며 고리마다 소인을 찍어요. 화살표 글쇠나 W A S D로 움직여 금빛 별가루를 모아 보세요. Space를 누르고 있으면 빨리 날아요."), WIDE)
 	_words.custom_minimum_size.y = 68
 	column.add_child(_words)
 	_show_count()
@@ -90,7 +91,7 @@ func _build_paper() -> void:
 func _show_count() -> void:
 	if stage.mode != "fly":
 		return
-	_count.text = "별 %d / %d" % [mini(stage.leg + 1, stage.order.size()), stage.order.size()]
+	_count.text = Say.t("별 %d / %d") % [mini(stage.leg + 1, stage.order.size()), stage.order.size()]
 	_dust.text = "%d / %d" % [stage.dust_caught, stage.dust_total()]
 
 
@@ -125,7 +126,7 @@ func _process(delta: float) -> void:
 
 func _toggle_fast() -> void:
 	_fast_on = not _fast_on
-	_fast.text = "천천히 날기" if _fast_on else "빨리 날기"
+	_fast.text = Say.t("천천히 날기") if _fast_on else Say.t("빨리 날기")
 
 
 func _on_caught(_total: int) -> void:
@@ -156,19 +157,19 @@ func _on_arrived() -> void:
 	stage.show_side()
 	_fast_on = false
 	var ends: Array = stage.ends()
-	_turn_page("옆에서 본 %s" % Trips.called(stage.made), "하늘에서는 나란해 보여도 앞뒤로 이만큼 떨어져 있어요. 가장 가까운 %s까지는 %s, 가장 먼 %s까지는 %s이에요." % [
-			_called(ends[0]), Trips.far_words(ends[0]["far"]), _called(ends[1]), Trips.far_words(ends[1]["far"])], "태양에서 바라보기", _go_home)
+	_turn_page(Say.t("옆에서 본 %s") % Trips.called(stage.made), Say.t("하늘에서는 나란해 보여도 앞뒤로 이만큼 떨어져 있어요. 가장 가까운 %s까지는 %s, 가장 먼 %s까지는 %s이에요.") % [
+			_called(ends[0]), Trips.far_words(ends[0]["far"]), _called(ends[1]), Trips.far_words(ends[1]["far"])], Say.t("태양에서 바라보기"), _go_home)
 
 
 static func _called(star: Dictionary) -> String:
-	return star["name"] if not star["name"].is_empty() else "이름 없는 별"
+	return star["name"] if not star["name"].is_empty() else Say.t("이름 없는 별")
 
 
 func _go_home() -> void:
 	stage.show_home()
 	Sfx.play("whoosh", 0.6)
-	_turn_page("태양에서 본 %s" % Trips.called(stage.made), "우리가 있는 곳에서 보면 멀고 가까운 별이 한 장에 겹쳐서 낯익은 모양이 돼요. 별자리는 우리 자리에서만 보이는 그림이에요.",
-			"편지 부치기", _post)
+	_turn_page(Say.t("태양에서 본 %s") % Trips.called(stage.made), Say.t("우리가 있는 곳에서 보면 멀고 가까운 별이 한 장에 겹쳐서 낯익은 모양이 돼요. 별자리는 우리 자리에서만 보이는 그림이에요."),
+			Say.t("편지 부치기"), _post)
 
 
 ## 아래 종이를 읽을거리와 단추 하나로 바꾼다.
@@ -208,7 +209,7 @@ func _post() -> void:
 	var column := Ui.column(12)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(column)
-	column.add_child(Ui.title("%s 편지 길을 다녀왔어요" % Trips.called(stage.made), 30))
+	column.add_child(Ui.title(Say.t("%s 편지 길을 다녀왔어요") % Trips.called(stage.made), 30))
 	var marks := Control.new()
 	marks.custom_minimum_size = Vector2(150, 40)
 	marks.draw.connect(func() -> void:
@@ -220,18 +221,18 @@ func _post() -> void:
 			marks.draw_polyline(points, Ui.STAR_DEEP if slot < earned else Ui.PAPER_EDGE, 2.0, true)
 	)
 	column.add_child(marks)
-	var told := "별가루를 %d개 모았어요." % stage.dust_caught
+	var told := Say.t("별가루를 %d개 모았어요.") % stage.dust_caught
 	if not result["ok"]:
 		told = str(result["message"])
 	elif gained > 0:
-		told += " 연료를 %d만큼 채웠어요." % gained
+		told += Say.t(" 연료를 %d만큼 채웠어요.") % gained
 	else:
-		told += " 연료 탱크는 이미 가득 차 있어요."
+		told += Say.t(" 연료 탱크는 이미 가득 차 있어요.")
 	column.add_child(Ui.para(told + " " + str(stage.made["note"]), WIDE - 240.0))
 	var acts := Ui.row(16)
-	var next := Ui.action("다른 별자리 고르기", func() -> void: left.emit(false))
+	var next := Ui.action(Say.t("다른 별자리 고르기"), func() -> void: left.emit(false))
 	acts.add_child(next)
-	acts.add_child(Ui.button("다시 날기", func() -> void: left.emit(true)))
+	acts.add_child(Ui.button(Say.t("다시 날기"), func() -> void: left.emit(true)))
 	column.add_child(acts)
 	Ui.focus(next)
 	Ui.enter(line)
@@ -260,12 +261,12 @@ func close() -> void:
 	_menu.add_child(paper)
 	var column := Ui.column(16)
 	paper.add_child(column)
-	column.add_child(Ui.title("잠깐 쉬는 중이에요"))
-	column.add_child(Ui.para("지금 그만두면 이 길은 처음부터 다시 날아야 해요.", 440))
+	column.add_child(Ui.title(Say.t("잠깐 쉬는 중이에요")))
+	column.add_child(Ui.para(Say.t("지금 그만두면 이 길은 처음부터 다시 날아야 해요."), 440))
 	var acts := Ui.row(16)
-	var go := Ui.action("이어서 날기", _resume)
+	var go := Ui.action(Say.t("이어서 날기"), _resume)
 	acts.add_child(go)
-	acts.add_child(Ui.button("여행 그만하기", func() -> void: left.emit(false)))
+	acts.add_child(Ui.button(Say.t("여행 그만하기"), func() -> void: left.emit(false)))
 	column.add_child(acts)
 	add_child(_menu)
 	Ui.focus(go)

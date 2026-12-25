@@ -23,7 +23,7 @@ func setup_letter(main: Node, letter_id: String, back_to_album: bool) -> void:
 	_main = main
 	_to_album = back_to_album
 	_letter = main.session.letters.letter(letter_id)
-	setup(_letter["title"], 1080, {"subtitle": "%s 보낸 편지" % _from(_letter["from"])})
+	setup(_letter["title"], 1080, {"subtitle": Say.t("%s 보낸 편지") % _from(_letter["from"])})
 	main.session.dispatch({"type": "READ_LETTER", "letter_id": letter_id, "choice": -1})
 	var solved: bool = letter_id in main.session.state()["letters"]["right"]
 	var line := Ui.row(60)
@@ -58,7 +58,7 @@ func setup_letter(main: Node, letter_id: String, back_to_album: bool) -> void:
 	_set_stamp(solved)
 	right.add_child(Ui.gap(14))
 	right.add_child(Ui.text(main.session.letters.status_name(_letter["status"]), Ui.BODY, Ui.INK, true))
-	right.add_child(Ui.para(STATUS_NOTES.get(_letter["status"], ""), 250, Ui.SMALL, Ui.INK_SOFT))
+	right.add_child(Ui.para(Say.t(STATUS_NOTES.get(_letter["status"], "")), 250, Ui.SMALL, Ui.INK_SOFT))
 
 	_acts = Ui.row(24)
 	_acts.alignment = BoxContainer.ALIGNMENT_END
@@ -85,7 +85,7 @@ func _pick(index: int) -> void:
 		(_choices[index] as Button).disabled = true
 		Sfx.play("miss")
 		Ui.clear(_reply)
-		_reply.add_child(Ui.text("조금 더 생각해 볼까요? 다른 답을 골라 봐요."))
+		_reply.add_child(Ui.text(Say.t("조금 더 생각해 볼까요? 다른 답을 골라 봐요.")))
 		for button: Button in _choices:
 			if not button.disabled:
 				button.grab_focus()
@@ -115,21 +115,21 @@ func _show_answer() -> void:
 	_reply.add_child(Ui.para(_letter["after"], 640))
 	# 어린이도 하는 놀이라 게임이 인터넷 창을 직접 열지는 않는다. 주소만 복사해 준다.
 	var source := Ui.row(14)
-	source.add_child(Ui.text("더 읽을거리: %s" % _letter["source"]["title"], Ui.SMALL, Ui.INK_SOFT))
-	source.add_child(Ui.link("주소 복사하기", func() -> void:
+	source.add_child(Ui.text(Say.t("더 읽을거리: %s") % _letter["source"]["title"], Ui.SMALL, Ui.INK_SOFT))
+	source.add_child(Ui.link(Say.t("주소 복사하기"), func() -> void:
 		DisplayServer.clipboard_set(_letter["source"]["url"])
-		_main.toast("주소를 복사했어요. 인터넷 창에 붙여 넣으면 볼 수 있어요.", "good")
+		_main.toast(Say.t("주소를 복사했어요. 인터넷 창에 붙여 넣으면 볼 수 있어요."), "good")
 	, Ui.SMALL))
 	_reply.add_child(source)
 	Ui.clear(_acts)
 	var unread: Array = _main.session.letters.unread(_main.session.state())
 	var next: Button
 	if not unread.is_empty():
-		_acts.add_child(Ui.link("우표첩에 붙이기", func() -> void: _main.open_album(_letter["sheet"])))
-		next = Ui.action("다음 편지 읽기", func() -> void: _main.open_letter(unread[0], _to_album))
+		_acts.add_child(Ui.link(Say.t("우표첩에 붙이기"), func() -> void: _main.open_album(_letter["sheet"])))
+		next = Ui.action(Say.t("다음 편지 읽기"), func() -> void: _main.open_letter(unread[0], _to_album))
 	elif _to_album:
-		next = Ui.action("우표첩에 붙이기", func() -> void: _main.open_album(_letter["sheet"]))
+		next = Ui.action(Say.t("우표첩에 붙이기"), func() -> void: _main.open_album(_letter["sheet"]))
 	else:
-		next = Ui.action("편지 접기", close)
+		next = Ui.action(Say.t("편지 접기"), close)
 	_acts.add_child(next)
 	Ui.focus(next)

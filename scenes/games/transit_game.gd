@@ -40,21 +40,21 @@ func info() -> Dictionary:
 	if _lensing():
 		return {
 			"style": "board",
-			"goal": "별빛이 뾰족하게 솟는 순간을 붙잡아요.",
-			"how": ["별빛 그래프가 왼쪽으로 흘러가요. 앞의 별이 뒤의 별빛을 모으면 둥근 언덕이 생겨요.", [["Space"], "언덕 위로 뾰족한 가시가 솟으면 얼른 눌러요. 행성이 있다는 표시예요."], "점 하나만 톡 튀는 것은 속임수예요. 기다렸다가 진짜만 찍어요."],
-			"keys": [[["Space"], "소인 찍기"]],
-			"why_title": "반짝임으로 행성을 찾는다고요?",
-			"why": "무거운 것은 빛의 길을 휘게 해요. 그래서 앞에 있는 별과 행성이 뒤에 있는 별빛을 돋보기처럼 모아 줘요.",
-			"lines": {3: "하나도 놓치지 않았어요!", 2: "잘 붙잡았어요.", 1: "순식간이었죠? 언덕이 생기면 마음의 준비를 해요."},
+			"goal": Say.t("별빛이 뾰족하게 솟는 순간을 붙잡아요."),
+			"how": [Say.t("별빛 그래프가 왼쪽으로 흘러가요. 앞의 별이 뒤의 별빛을 모으면 둥근 언덕이 생겨요."), [["Space"], Say.t("언덕 위로 뾰족한 가시가 솟으면 얼른 눌러요. 행성이 있다는 표시예요.")], Say.t("점 하나만 톡 튀는 것은 속임수예요. 기다렸다가 진짜만 찍어요.")],
+			"keys": [[["Space"], Say.t("소인 찍기")]],
+			"why_title": Say.t("반짝임으로 행성을 찾는다고요?"),
+			"why": Say.t("무거운 것은 빛의 길을 휘게 해요. 그래서 앞에 있는 별과 행성이 뒤에 있는 별빛을 돋보기처럼 모아 줘요."),
+			"lines": {3: Say.t("하나도 놓치지 않았어요!"), 2: Say.t("잘 붙잡았어요."), 1: Say.t("순식간이었죠? 언덕이 생기면 마음의 준비를 해요.")},
 		}
 	return {
 		"style": "board",
-		"goal": "별빛이 어두워질 때마다 소인을 찍어요.",
-		"how": ["행성이 별 앞을 지나면 별빛 그래프가 움푹 들어가요.", [["Space"], "움푹 들어간 자리의 한가운데에서 눌러요."], "두 번은 그림으로 보여 줘요. 그다음부터는 그래프를 보며 다음 때를 짐작해요."],
-		"keys": [[["Space"], "소인 찍기"]],
-		"why_title": "정말 이렇게 행성을 찾을까요?",
-		"why": "같은 어두워짐이 똑같은 간격으로 되풀이되면 행성이라고 짐작할 수 있어요.",
-		"lines": {3: "박자가 딱 맞았어요!", 2: "잘 찾았어요.", 1: "간격을 마음속으로 세어 보면 다음에는 더 잘 맞아요."},
+		"goal": Say.t("별빛이 어두워질 때마다 소인을 찍어요."),
+		"how": [Say.t("행성이 별 앞을 지나면 별빛 그래프가 움푹 들어가요."), [["Space"], Say.t("움푹 들어간 자리의 한가운데에서 눌러요.")], Say.t("두 번은 그림으로 보여 줘요. 그다음부터는 그래프를 보며 다음 때를 짐작해요.")],
+		"keys": [[["Space"], Say.t("소인 찍기")]],
+		"why_title": Say.t("정말 이렇게 행성을 찾을까요?"),
+		"why": Say.t("같은 어두워짐이 똑같은 간격으로 되풀이되면 행성이라고 짐작할 수 있어요."),
+		"lines": {3: Say.t("박자가 딱 맞았어요!"), 2: Say.t("잘 찾았어요."), 1: Say.t("간격을 마음속으로 세어 보면 다음에는 더 잘 맞아요.")},
 	}
 
 
@@ -80,13 +80,13 @@ func prepare() -> void:
 ## 진짜 숫자 한 줄. 그래프는 보기 좋게 부풀려 그렸다는 말을 함께 적는다.
 func _real_words() -> String:
 	if _lens:
-		return "진짜로는 며칠에서 몇 달에 걸쳐 일어나는 일이에요. 그래프에서는 빨리 돌렸어요."
-	var words := "그래프의 깊이와 빠르기는 보기 좋게 고쳐 그렸어요."
+		return Say.t("진짜로는 며칠에서 몇 달에 걸쳐 일어나는 일이에요. 그래프에서는 빨리 돌렸어요.")
+	var words := Say.t("그래프의 깊이와 빠르기는 보기 좋게 고쳐 그렸어요.")
 	if _made["period"] == null or _made["star_radius"] == null or not _made["sized"]:
 		return words
 	var share := pow(float(_made["radius"]) * Exo.EARTH_KM / (float(_made["star_radius"]) * Exo.SUN_KM), 2.0) * 100.0
-	var part := "%.1f퍼센트쯤" % share if share >= 0.1 else ("%.2f퍼센트쯤" % share if share >= 0.01 else "0.01퍼센트보다 적게")
-	return "진짜로는 %s일마다 한 번, 별빛이 %s 어두워져요. %s" % [_days(float(_made["period"])), part, words]
+	var part := Say.t("%.1f퍼센트쯤") % share if share >= 0.1 else (Say.t("%.2f퍼센트쯤") % share if share >= 0.01 else Say.t("0.01퍼센트보다 적게"))
+	return Say.t("진짜로는 %s일마다 한 번, 별빛이 %s 어두워져요. %s") % [_days(float(_made["period"])), part, words]
 
 
 static func _days(value: float) -> String:
@@ -108,7 +108,7 @@ func begin() -> void:
 	else:
 		_plan_transit()
 	pips(_scored(), _marks_now)
-	write(_head, "별빛이 언덕처럼 부풀 거예요." if _lens else "행성이 별 앞을 지나는 때를 잘 봐요.")
+	write(_head, Say.t("별빛이 언덕처럼 부풀 거예요.") if _lens else Say.t("행성이 별 앞을 지나는 때를 잘 봐요."))
 
 
 func _plan_transit() -> void:
@@ -159,7 +159,7 @@ func play(_delta: float) -> void:
 		_hidden = smoothstep(over, over + 1.2, time)
 		if time > over and not _head.get_meta("shown", false):
 			_head.set_meta("shown", true)
-			write(_head, "망원경에는 별이 점으로만 보여요. 이제 그래프로 맞혀요.")
+			write(_head, Say.t("망원경에는 별이 점으로만 보여요. 이제 그래프로 맞혀요."))
 	if time > _last:
 		_head.set_meta("shown", false)
 		var ratio := _score / maxf(_count, 1.0)
@@ -179,13 +179,13 @@ func press(name_: String) -> void:
 			_stamps.append({"at": time, "good": false})
 			_score = maxf(_score - 0.4, 0.0)
 			Sfx.play("tick")
-			pop("아직이에요", board.position + Vector2(_x(time), CHART.position.y - 14.0), Ui.PAPER, 28)
+			pop(Say.t("아직이에요"), board.position + Vector2(_x(time), CHART.position.y - 14.0), Ui.PAPER, 28)
 		return
 	_stamps.append({"at": time, "good": true})
 	Sfx.play("stamp")
 	if good["demo"]:
 		good["done"] = true
-		pop("이때예요", board.position + Vector2(_x(time), CHART.position.y - 14.0), Ui.STAR, 32)
+		pop(Say.t("이때예요"), board.position + Vector2(_x(time), CHART.position.y - 14.0), Ui.STAR, 32)
 		return
 	var off := absf(time - float(good["at"])) / (0.5 if _lens else 0.2)
 	_judge(good, 1.0 if off <= 1.0 else 0.7)
@@ -200,11 +200,11 @@ func _judge(event: Dictionary, points: float) -> void:
 	var at := board.position + Vector2(_x(minf(time, float(event["at"]) + 0.2)), CHART.position.y - 14.0)
 	if points >= 1.0:
 		Sfx.note(659.0, 0.5, 0.4)
-		pop("딱!", at, Ui.STAR, 40)
+		pop(Say.t("딱!"), at, Ui.STAR, 40)
 	elif points > 0.0:
-		pop("좋아", at, Ui.PAPER, 34)
+		pop(Say.t("좋아"), at, Ui.PAPER, 34)
 	else:
-		pop("지나갔어요", at, Ui.PAPER, 28)
+		pop(Say.t("지나갔어요"), at, Ui.PAPER, 28)
 
 
 func touch(_at: Vector2, kind: String) -> void:
@@ -291,7 +291,7 @@ func paint(c: Control) -> void:
 		if to > from:
 			c.draw_rect(Rect2(from, CHART.position.y, to - from, CHART.size.y), Ui.PAPER_SHADE)
 			if to - from > 96.0:
-				words_at(c, "구름", Vector2((from + to) * 0.5, CHART.get_center().y), Ui.SMALL, Ui.INK_SOFT)
+				words_at(c, Say.t("구름"), Vector2((from + to) * 0.5, CHART.get_center().y), Ui.SMALL, Ui.INK_SOFT)
 	for mark: Dictionary in _stamps:
 		var x := _x(mark["at"])
 		if x < CHART.position.x + 4.0:
@@ -304,8 +304,8 @@ func paint(c: Control) -> void:
 	var now := _x(time)
 	c.draw_line(Vector2(now, CHART.position.y - 8.0), Vector2(now, CHART.end.y + 8.0), Ui.INK, 3.0)
 	c.draw_rect(CHART, Ui.INK, false, 2.0)
-	words_at(c, "지금", Vector2(now, CHART.position.y - 22.0), Ui.SMALL)
-	words_at(c, "별빛의 밝기", Vector2(CHART.position.x + 50.0, CHART.position.y - 22.0), Ui.SMALL, Ui.INK_SOFT)
+	words_at(c, Say.t("지금"), Vector2(now, CHART.position.y - 22.0), Ui.SMALL)
+	words_at(c, Say.t("별빛의 밝기"), Vector2(CHART.position.x + 50.0, CHART.position.y - 22.0), Ui.SMALL, Ui.INK_SOFT)
 
 
 func _paint_sky(c: Control) -> void:

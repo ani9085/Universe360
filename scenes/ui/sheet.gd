@@ -4,6 +4,7 @@ extends Control
 
 signal closed
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Stripes := preload("res://scenes/ui/stripes.gd")
 
@@ -61,7 +62,7 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 			names.add_child(Ui.para(options["subtitle"], 0.0, Ui.SMALL, Ui.INK_SOFT))
 		_head.add_child(names)
 		if closable:
-			var shut := Ui.icon_button("close", "닫기 (Esc)", close)
+			var shut := Ui.icon_button("close", Say.t("닫기 (Esc)"), close)
 			shut.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			_head.add_child(shut)
 	body = Ui.column(16)

@@ -28,12 +28,12 @@ var _round := 0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "터뜨리지 않고 이웃보다 크게 부풀려요. 세 판을 먼저 이겨요.",
-		"how": [[["Space"], "누르고 있으면 별이 부풀어요."], [["↓"], "이만하면 됐다 싶을 때 끈을 묶어요."], "별이 부들부들 떨리면 곧 터져요. 버틸 수 있는 크기는 판마다 다르지만, 두 별은 서로 비슷해요."],
-		"keys": [[["Space"], "불기"], [["↓"], "끈 묶기"]],
-		"why_title": "별도 부풀까요?",
-		"why": "나이 든 무거운 별은 속이 뜨거워지며 크게 부풀어요. 베텔기우스를 태양 자리에 놓으면 화성이 도는 길까지 삼켜요. 언젠가는 초신성으로 터지는데, 앞으로 십만 년 안쪽일 거라고 해요.",
-		"lines": {3: "떨리기 바로 전에 딱 멈췄어요. 숨 고르기의 달인이에요!", 2: "아슬아슬하게 이겼어요. 부풀이가 볼을 빵빵하게 부풀렸어요.", 1: "펑! 별 가루를 뒤집어썼네요. 떨리기 시작하면 욕심을 내려놓아 봐요."},
+		"goal": Say.t("터뜨리지 않고 이웃보다 크게 부풀려요. 세 판을 먼저 이겨요."),
+		"how": [[["Space"], Say.t("누르고 있으면 별이 부풀어요.")], [["↓"], Say.t("이만하면 됐다 싶을 때 끈을 묶어요.")], Say.t("별이 부들부들 떨리면 곧 터져요. 버틸 수 있는 크기는 판마다 다르지만, 두 별은 서로 비슷해요.")],
+		"keys": [[["Space"], Say.t("불기")], [["↓"], Say.t("끈 묶기")]],
+		"why_title": Say.t("별도 부풀까요?"),
+		"why": Say.t("나이 든 무거운 별은 속이 뜨거워지며 크게 부풀어요. 베텔기우스를 태양 자리에 놓으면 화성이 도는 길까지 삼켜요. 언젠가는 초신성으로 터지는데, 앞으로 십만 년 안쪽일 거라고 해요."),
+		"lines": {3: Say.t("떨리기 바로 전에 딱 멈췄어요. 숨 고르기의 달인이에요!"), 2: Say.t("아슬아슬하게 이겼어요. 부풀이가 볼을 빵빵하게 부풀렸어요."), 1: Say.t("펑! 별 가루를 뒤집어썼네요. 떨리기 시작하면 욕심을 내려놓아 봐요.")},
 	}
 
 
@@ -105,7 +105,7 @@ func _new_round() -> void:
 	_state = "blow"
 	_clock = 0.0
 	_down = false
-	say(["크게, 크게! 그래도 살살!", "이번 별은 얼마나 버틸까?", "후우, 후우. 숨을 골라."][(_round - 1) % 3], 1.7)
+	say([Say.t("크게, 크게! 그래도 살살!"), Say.t("이번 별은 얼마나 버틸까?"), Say.t("후우, 후우. 숨을 골라.")][(_round - 1) % 3], 1.7)
 
 
 ## 이웃이 멈추려는 크기(버티는 크기의 몇 배인가). 1 을 넘으면 터뜨린다.
@@ -152,7 +152,7 @@ func _tie(ball: Dictionary) -> void:
 	ball["state"] = "tied"
 	_down = false if ball == _mine else _down
 	Sfx.play("rim", 0.8)
-	pop("꽉!", stage.on_screen(_center(ball)), Ui.PAPER, 44)
+	pop(Say.t("꽉!"), stage.on_screen(_center(ball)), Ui.PAPER, 44)
 
 
 func _burst(ball: Dictionary) -> void:
@@ -167,7 +167,7 @@ func _burst(ball: Dictionary) -> void:
 	for index: int in range(16):
 		var way := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 0.6)).normalized()
 		_smoke.puff(at, way * randf_range(4.0, 8.0), randf_range(0.8, 1.7), randf_range(0.7, 1.2), Color("#f6d8c4"), 2.0, 0.6)
-	pop("펑!", stage.on_screen(at), Ui.STAR, 84)
+	pop(Say.t("펑!"), stage.on_screen(at), Ui.STAR, 84)
 	var doll: Node3D = stage.hero if ball == _mine else stage.guest
 	doll.set_mood("oh")
 	doll.skip()
@@ -238,15 +238,15 @@ func _judge() -> void:
 		_own += 1
 		Sfx.play("build")
 		stage.hero.cheer(1.4)
-		pop("내 별이 더 커요!", at, Ui.STAR, 56)
+		pop(Say.t("내 별이 더 커요!"), at, Ui.STAR, 56)
 	elif b > a:
 		_other += 1
 		Sfx.play("miss")
 		stage.guest.cheer(1.4)
-		pop("%s의 별이 더 커요" % str(person.get("name", "이웃")), at, Ui.PAPER, 48)
+		pop(Say.t("%s의 별이 더 커요") % str(person.get("name", Say.t("이웃"))), at, Ui.PAPER, 48)
 	else:
 		Sfx.play("miss")
-		pop("둘 다 펑! 다시 해요", at, Ui.PAPER, 52)
+		pop(Say.t("둘 다 펑! 다시 해요"), at, Ui.PAPER, 52)
 
 
 ## 얼마나 위태로운가(0 멀쩡 → 1 터지기 직전)
@@ -282,10 +282,10 @@ func paint(c: Control) -> void:
 	for ball: Dictionary in [_mine, _theirs]:
 		if ball["state"] == "burst":
 			continue
-		var reached := "아직 콩알만 해요"
-		for orbit: Array in ORBITS:
+		var reached := Say.t("아직 콩알만 해요")
+		for orbit: Array in Say.over(ORBITS):
 			if float(ball["size"]) >= orbit[0]:
-				reached = "%s까지" % orbit[1]
+				reached = Say.t("%s까지") % orbit[1]
 		var top: Vector2 = stage.on_screen(_center(ball) + Vector3(0, _radius(ball["shown"]), 0)) - Vector2(0, 44)
 		top.y = maxf(top.y, 134.0)
 		var wide := Ui.font("bold").get_string_size(reached, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 36.0

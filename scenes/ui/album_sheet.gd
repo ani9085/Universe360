@@ -17,7 +17,7 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 	var state: Dictionary = main.session.state()
 	var got: int = state["letters"]["received"].size()
 	var all: int = main.session.letters.ids().size()
-	setup("우표첩", 1160, {"subtitle": "우주의 이론이 보낸 편지 %d통 가운데 %d통을 받았어요. 소인은 %d개 찍혔어요." % [all, got, state["letters"]["right"].size()]})
+	setup(Say.t("우표첩"), 1160, {"subtitle": Say.t("우주의 이론이 보낸 편지 %d통 가운데 %d통을 받았어요. 소인은 %d개 찍혔어요.") % [all, got, state["letters"]["right"].size()]})
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation", 10)
 	tabs.add_theme_constant_override("v_separation", 10)
@@ -26,9 +26,9 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		var tab := Ui.choice(entry["name"], false, func() -> void: _open_page(id), Ui.SMALL)
 		_tabs[id] = tab
 		tabs.add_child(tab)
-	add_to_head(Ui.button("별자리 책 펼치기", func() -> void: main.open_trips(), Ui.SMALL))
+	add_to_head(Ui.button(Say.t("별자리 책 펼치기"), func() -> void: main.open_trips(), Ui.SMALL))
 	if main.capsule_due():
-		add_to_head(Ui.button("그때의 내가 보낸 편지 열기", func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL))
+		add_to_head(Ui.button(Say.t("그때의 내가 보낸 편지 열기"), func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL))
 	body.add_child(tabs)
 	body.add_child(Ui.gap(4))
 	var line := Ui.row(56)
@@ -87,7 +87,7 @@ func _slot(id: String, owned: bool, read: bool, marked: bool) -> Button:
 	stamp.position = Vector2(13, 9)
 	slot.add_child(stamp)
 	if owned and not read:
-		var tag := Ui.text("새 편지", Ui.SMALL, Ui.PAPER, true)
+		var tag := Ui.text(Say.t("새 편지"), Ui.SMALL, Ui.PAPER, true)
 		tag.add_theme_stylebox_override("normal", Ui.box(Ui.AIRBLUE, 9, 2))
 		tag.position = Vector2(86, 2)
 		slot.add_child(tag)
@@ -107,11 +107,11 @@ func _show_detail(id: String) -> void:
 	var state: Dictionary = _main.session.state()
 	var letter: Dictionary = _main.session.letters.letter(id)
 	if id not in state["letters"]["received"]:
-		_detail.add_child(Ui.title("아직 오지 않은 편지", 34))
+		_detail.add_child(Ui.title(Say.t("아직 오지 않은 편지"), 34))
 		_detail.add_child(Ui.para(_how(letter["on"]), 440))
 		return
 	_detail.add_child(Ui.title(letter["title"], 34))
-	_detail.add_child(Ui.text("%s 보낸 편지" % Korean.josa(letter["from"], "이"), Ui.SMALL, Ui.INK_SOFT))
+	_detail.add_child(Ui.text(Say.t("%s 보낸 편지") % Korean.josa(letter["from"], "이"), Ui.SMALL, Ui.INK_SOFT))
 	_detail.add_child(Ui.gap(8))
 	var lines: PackedStringArray = str(letter["body"]).split("\n")
 	_detail.add_child(Ui.letter("\n".join(lines.slice(0, 2)) + " …", 440, 28))
@@ -120,7 +120,7 @@ func _show_detail(id: String) -> void:
 	_detail.add_child(Ui.gap(10))
 	var fresh: bool = id not in state["letters"]["read"]
 	var open := func() -> void: _main.open_letter(id, true)
-	var act: Button = Ui.action("새 편지 읽기", open) if fresh else Ui.button("다시 읽기", open)
+	var act: Button = Ui.action(Say.t("새 편지 읽기"), open) if fresh else Ui.button(Say.t("다시 읽기"), open)
 	act.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_detail.add_child(act)
 
@@ -128,26 +128,26 @@ func _show_detail(id: String) -> void:
 ## 편지가 오는 조건을 문장으로.
 func _how(trigger: String) -> String:
 	if trigger == "gaze":
-		return "이웃과 나란히 앉아 처음으로 별을 보면 와요."
+		return Say.t("이웃과 나란히 앉아 처음으로 별을 보면 와요.")
 	var place := trigger.get_slice(":", 1)
 	match trigger.get_slice(":", 0):
 		"trips":
-			return "별자리 편지 길을 처음 다녀오면 와요." if place == "1" else "별자리 편지 길을 %s곳 다녀오면 와요." % place
+			return Say.t("별자리 편지 길을 처음 다녀오면 와요.") if place == "1" else Say.t("별자리 편지 길을 %s곳 다녀오면 와요.") % place
 		"exo":
-			return "먼 별의 진짜 행성에 처음 우체통을 세우면 와요." if place == "1" else "먼 별의 진짜 행성 %s곳에 우체통을 세우면 와요." % place
+			return Say.t("먼 별의 진짜 행성에 처음 우체통을 세우면 와요.") if place == "1" else Say.t("먼 별의 진짜 행성 %s곳에 우체통을 세우면 와요.") % place
 		"tank":
-			return "연료 탱크가 %s까지 커지면 와요." % place
+			return Say.t("연료 탱크가 %s까지 커지면 와요.") % place
 		"drift":
-			return "가는 길에 연료가 떨어져 보면 와요." if place == "1" else "가는 길에 연료가 %s번 떨어져 보면 와요." % place
+			return Say.t("가는 길에 연료가 떨어져 보면 와요.") if place == "1" else Say.t("가는 길에 연료가 %s번 떨어져 보면 와요.") % place
 		"way":
-			return {"swingby": "연료가 떨어졌을 때 행성을 스쳐 지나가 보면 와요.", "sail": "연료가 떨어졌을 때 태양 돛을 펴 보면 와요.",
-					"friend": "연료가 떨어졌을 때 이웃에게 도움을 청해 보면 와요."}[place]
+			return {"swingby": Say.t("연료가 떨어졌을 때 행성을 스쳐 지나가 보면 와요."), "sail": Say.t("연료가 떨어졌을 때 태양 돛을 펴 보면 와요."),
+					"friend": Say.t("연료가 떨어졌을 때 이웃에게 도움을 청해 보면 와요.")}[place]
 	var name: String = _main.session.catalog.short_name(place)
 	match trigger.get_slice(":", 0):
 		"arrive":
-			return "%s 처음 도착하면 와요." % (name + "에")
+			return Say.t("%s 처음 도착하면 와요.") % (name + Say.t("에"))
 		"stars":
 			if _main.session.worlds.is_relay(place):
-				return "%s 중계소에서 편지 새총을 별 세 개로 쏘면 와요." % name
-			return "%s 놀이에서 별 세 개를 받으면 와요." % name
-	return "%s 이웃과 단짝이 되면 와요." % name
+				return Say.t("%s 중계소에서 편지 새총을 별 세 개로 쏘면 와요.") % name
+			return Say.t("%s 놀이에서 별 세 개를 받으면 와요.") % name
+	return Say.t("%s 이웃과 단짝이 되면 와요.") % name

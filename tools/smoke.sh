@@ -8,9 +8,9 @@ OUT="$(pwd -W)/docs/evidence/_tmp/${NAME:-smoke}"
 mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/result.txt
 MORE=(); [ -n "$ONLY" ] && MORE=("--only=$ONLY")
 if [ -n "$EXE" ]; then
-	timeout "${LIMIT:-560}" "$EXE" --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "${MORE[@]}" > "$OUT.log" 2>&1
+	timeout "${LIMIT:-560}" "$EXE" --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "${MORE[@]}" > "$OUT.log" 2>&1
 else
-	timeout "${LIMIT:-560}" "$GODOT" --path . --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "${MORE[@]}" > "$OUT.log" 2>&1
+	timeout "${LIMIT:-560}" "$GODOT" --path . --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "${MORE[@]}" > "$OUT.log" 2>&1
 fi
 CODE=$?
 grep -E "실패|통과|■" "$OUT/result.txt"

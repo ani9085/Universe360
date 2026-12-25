@@ -2,6 +2,8 @@ extends RefCounted
 ## 한국어 조사 고르기. 낱말의 마지막 소리에 받침이 있는지 보고 알맞은 조사를 붙인다.
 ##   Korean.josa("달", "을") → "달을",  Korean.josa("지구", "으로") → "지구로"
 
+const Say := preload("res://src/core/say.gd")
+
 const PAIRS := {
 	"을": ["을", "를"], "이": ["이", "가"], "은": ["은", "는"], "과": ["과", "와"], "와": ["과", "와"], "으로": ["으로", "로"], "아": ["아", "야"],
 	"이에요": ["이에요", "예요"], "이랑": ["이랑", "랑"],
@@ -11,7 +13,10 @@ const DIGIT_FINALS: Array = [1, 2, 0, 1, 0, 0, 1, 2, 2, 0]
 const LATIN_FINALS := {"l": 2, "m": 1, "n": 1, "r": 2}
 
 
+## 우리말로 볼 때만 붙인다. 다른 말로 볼 때는 낱말만 돌려준다.
 static func josa(word: String, particle: String) -> String:
+	if Say.tongue != "ko":
+		return word
 	var pair: Array = PAIRS.get(particle, [particle, particle])
 	var final := _final(word)
 	if particle == "으로" and final == 2:

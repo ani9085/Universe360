@@ -15,7 +15,7 @@ func setup_drift(main: Node) -> Control:
 	_main = main
 	var session: RefCounted = main.session
 	var to: String = session.catalog.short_name(session.state()["ship"]["destination_id"])
-	setup("연료가 떨어졌어요", WIDE, {"subtitle": "%s 가는 길에 배가 힘을 잃었어요. 어떻게 갈까요? 모두 진짜 우주에서 쓰인 방법이에요." % Korean.josa(to, "으로")})
+	setup(Say.t("연료가 떨어졌어요"), WIDE, {"subtitle": Say.t("%s 가는 길에 배가 힘을 잃었어요. 어떻게 갈까요? 모두 진짜 우주에서 쓰인 방법이에요.") % Korean.josa(to, "으로")})
 	for way: Dictionary in session.navigation.drift.ways(session.state()):
 		body.add_child(_row(way))
 	body.add_child(Ui.gap(2))
@@ -28,27 +28,27 @@ func _row(way: Dictionary) -> Control:
 	var name_ := ""
 	var words := ""
 	var button := ""
-	var when := "%d초쯤 걸려요." % int(way["ticks"])
+	var when := Say.t("%d초쯤 걸려요.") % int(way["ticks"])
 	match str(way["id"]):
 		"swingby":
-			name_ = "스윙바이"
-			button = "행성 스쳐 가기"
-			words = "달리는 행성 뒤를 스쳐 지나가며 빨라져요. 보이저 2호가 이렇게 해왕성까지 갔어요."
-			when = "빠르면 %d초쯤 걸려요. 잘 스칠수록 빨리 닿아요." % int(way["ticks"])
+			name_ = Say.t("스윙바이")
+			button = Say.t("행성 스쳐 가기")
+			words = Say.t("달리는 행성 뒤를 스쳐 지나가며 빨라져요. 보이저 2호가 이렇게 해왕성까지 갔어요.")
+			when = Say.t("빠르면 %d초쯤 걸려요. 잘 스칠수록 빨리 닿아요.") % int(way["ticks"])
 			if way["ok"]:
-				words = "%s 뒤를 스쳐 지나가며 빨라져요. 보이저 2호가 이렇게 해왕성까지 갔어요." % catalog.short_name(way["passing"])
+				words = Say.t("%s 뒤를 스쳐 지나가며 빨라져요. 보이저 2호가 이렇게 해왕성까지 갔어요.") % catalog.short_name(way["passing"])
 		"sail":
-			name_ = "태양 돛"
-			button = "돛 펴기"
-			words = "얇고 반짝이는 돛으로 별빛을 받아요. 2010년에 이카로스가 이 돛으로 금성 곁을 지나갔어요."
-			when = "%d초쯤 걸려요. 느리지만 꾸준히 가요." % int(way["ticks"])
+			name_ = Say.t("태양 돛")
+			button = Say.t("돛 펴기")
+			words = Say.t("얇고 반짝이는 돛으로 별빛을 받아요. 2010년에 이카로스가 이 돛으로 금성 곁을 지나갔어요.")
+			when = Say.t("%d초쯤 걸려요. 느리지만 꾸준히 가요.") % int(way["ticks"])
 		"friend":
 			var home: String = way["helper"]
 			var person: String = drift.helper_name(home)
-			name_ = "이웃의 구조"
-			button = "도움 부르기"
-			words = "%s 밧줄을 들고 와요. 어려움에 빠진 우주비행사를 돕는 약속은 1968년부터 있었어요." % Korean.josa(person, "이")
-			when = "%d초 뒤에 %s 도착해요. 연료도 나눠 줘요." % [int(way["ticks"]), catalog.short_name(home) + "에"]
+			name_ = Say.t("이웃의 구조")
+			button = Say.t("도움 부르기")
+			words = Say.t("%s 밧줄을 들고 와요. 어려움에 빠진 우주비행사를 돕는 약속은 1968년부터 있었어요.") % Korean.josa(person, "이")
+			when = Say.t("%d초 뒤에 %s 도착해요. 연료도 나눠 줘요.") % [int(way["ticks"]), catalog.short_name(home) + Say.t("에")]
 	var line := Ui.row(24)
 	line.add_child(_picture(way["id"], way["ok"]))
 	var middle := Ui.column(4)

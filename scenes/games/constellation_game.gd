@@ -33,12 +33,12 @@ var _foot: Label
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "별자리의 선을 외웠다가 다시 이어요.",
-		"how": ["선을 잠깐 보여 줘요. 그동안 모양을 외워요.", [["마우스"], "별에서 별로 끌어 이어요."], [["←", "→"], "별을 옮겨 고르고"], [["Space"], "눌러서 이어요."], "다 이으면 별자리를 옆에서 돌아봐요. 깜짝 놀랄 거예요!"],
-		"keys": [[["마우스"], "별에서 별로 끌기"], [["←", "→"], "고르기"], [["Space"], "잇기"]],
-		"why_title": "별자리는 정말 하늘에 있는 그림일까요?",
-		"why": "별자리의 별들은 대부분 서로 멀리 떨어져 있어요. 지구에서 볼 때만 나란해 보이는 거예요. 다른 별에 사는 친구는 같은 별들로 전혀 다른 그림을 그릴 거예요.",
-		"lines": {3: "책지기가 이 그림을 책에 끼워 두겠대요!", 2: "하늘 지도를 거의 다 외웠네요.", 1: "조금 헷갈렸지만 별자리를 끝까지 이었어요."},
+		"goal": Say.t("별자리의 선을 외웠다가 다시 이어요."),
+		"how": [Say.t("선을 잠깐 보여 줘요. 그동안 모양을 외워요."), [[Say.t("마우스")], Say.t("별에서 별로 끌어 이어요.")], [["←", "→"], Say.t("별을 옮겨 고르고")], [["Space"], Say.t("눌러서 이어요.")], Say.t("다 이으면 별자리를 옆에서 돌아봐요. 깜짝 놀랄 거예요!")],
+		"keys": [[[Say.t("마우스")], Say.t("별에서 별로 끌기")], [["←", "→"], Say.t("고르기")], [["Space"], Say.t("잇기")]],
+		"why_title": Say.t("별자리는 정말 하늘에 있는 그림일까요?"),
+		"why": Say.t("별자리의 별들은 대부분 서로 멀리 떨어져 있어요. 지구에서 볼 때만 나란해 보이는 거예요. 다른 별에 사는 친구는 같은 별들로 전혀 다른 그림을 그릴 거예요."),
+		"lines": {3: Say.t("책지기가 이 그림을 책에 끼워 두겠대요!"), 2: Say.t("하늘 지도를 거의 다 외웠네요."), 1: Say.t("조금 헷갈렸지만 별자리를 끝까지 이었어요.")},
 	}
 
 
@@ -101,7 +101,7 @@ func _open() -> void:
 	_flick = []
 	_place_stars(0.0)
 	_head.text = _info_now["name"]
-	write(_foot, "선을 눈에 담아 두세요.")
+	write(_foot, Say.t("선을 눈에 담아 두세요."))
 
 
 ## 같은 하늘에 함께 보이는 다른 진짜 별들
@@ -169,7 +169,7 @@ func play(delta: float) -> void:
 			if _clock > [4.6, 3.6, 3.0][tier] * (1.6 if easy else 1.0):
 				_state = "draw"
 				_clock = 0.0
-				write(_foot, "이제 이어 보세요. 남은 선 %d개" % _lines.size())
+				write(_foot, Say.t("이제 이어 보세요. 남은 선 %d개") % _lines.size())
 		"turn":
 			var t := clampf((_clock - 0.7) / 3.2, 0.0, 1.0)
 			_place_stars(smoothstep(0.0, 1.0, t) * 1.25)
@@ -265,7 +265,7 @@ func _join(a: int, b: int) -> void:
 		_streak = 0
 		Sfx.note(392.0 * pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26][mini(_drawn.size() - 1, 11)]), 0.5, 0.4)
 		var left := _lines.size() - _drawn.size()
-		write(_foot, "남은 선 %d개" % left)
+		write(_foot, Say.t("남은 선 %d개") % left)
 		if left == 0:
 			_complete()
 	else:
@@ -278,7 +278,7 @@ func _join(a: int, b: int) -> void:
 		if _streak >= 2:
 			_hint = 1.1
 			_streak = 0
-			write(_foot, "잠깐 다시 보여 줄게요.")
+			write(_foot, Say.t("잠깐 다시 보여 줄게요."))
 
 
 func _complete() -> void:
@@ -295,7 +295,7 @@ func _complete() -> void:
 		if star["own"]:
 			near = minf(near, star["way"].length())
 			far = maxf(far, star["way"].length())
-	write(_foot, "옆에서 보면 이렇게 흩어져 있어요. 가장 가까운 별은 %s광년, 가장 먼 별은 %s광년 떨어져 있어요. %s" % [Ui.thousands(int(round(near))), Ui.thousands(int(round(far))), _info_now["note"]])
+	write(_foot, Say.t("옆에서 보면 이렇게 흩어져 있어요. 가장 가까운 별은 %s광년, 가장 먼 별은 %s광년 떨어져 있어요. %s") % [Ui.thousands(int(round(near))), Ui.thousands(int(round(far))), _info_now["note"]])
 
 
 # ── 그림 ──
@@ -350,7 +350,7 @@ func _draw_distances(c: Control) -> void:
 	for star: Dictionary in [own[0], own[-1]]:
 		var at: Vector2 = star["at"]
 		at = at.clamp(Vector2(80, 120), Vector2(1000, 590))
-		var words := "%s광년" % Ui.thousands(int(round(star["way"].length())))
+		var words := Say.t("%s광년") % Ui.thousands(int(round(star["way"].length())))
 		words_at(c, words, at + Vector2(0, -34), 24, Color(Ui.STAR, shown), "bold", Color(Ui.NIGHT, shown), 8)
 
 

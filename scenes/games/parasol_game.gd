@@ -16,12 +16,12 @@ var _next := 2.0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "불꽃이 떨어질 화분에 양산을 씌워 꽃을 피워요.",
-		"how": [[["←", "→"], "옆 화분으로 옮겨 가요."], "하늘에서 빛기둥이 내려오면 곧 불꽃이 떨어져요. 그 화분 앞에 서요.", "양산 아래에서는 자라지 않아요. 불꽃이 없을 때는 빛을 쬐게 해 줘요."],
-		"keys": [[["←", "→"], "옮겨 가기"], [["1", "~", "5"], "바로 가기"]],
-		"why_title": "프록시마는 정말 불꽃을 뿜을까요?",
-		"why": "프록시마 센타우리는 작고 붉은 별인데, 갑자기 불꽃을 뿜는 일이 잦아요. 2019년 5월에는 7초 만에 먼 자외선이 평소의 1만 4천 배까지 밝아졌어요. 이런 별 곁에서도 생명이 살 수 있을지 과학자들이 살펴보고 있어요.",
-		"lines": {3: "다섯 송이가 모두 피었어요! 온실이 환해졌어요.", 2: "꽃이 피기 시작했어요. 까망잎이가 잎을 흔들어요.", 1: "잎이 조금 그을렸지만 금방 다시 자랄 거예요."},
+		"goal": Say.t("불꽃이 떨어질 화분에 양산을 씌워 꽃을 피워요."),
+		"how": [[["←", "→"], Say.t("옆 화분으로 옮겨 가요.")], Say.t("하늘에서 빛기둥이 내려오면 곧 불꽃이 떨어져요. 그 화분 앞에 서요."), Say.t("양산 아래에서는 자라지 않아요. 불꽃이 없을 때는 빛을 쬐게 해 줘요.")],
+		"keys": [[["←", "→"], Say.t("옮겨 가기")], [["1", "~", "5"], Say.t("바로 가기")]],
+		"why_title": Say.t("프록시마는 정말 불꽃을 뿜을까요?"),
+		"why": Say.t("프록시마 센타우리는 작고 붉은 별인데, 갑자기 불꽃을 뿜는 일이 잦아요. 2019년 5월에는 7초 만에 먼 자외선이 평소의 1만 4천 배까지 밝아졌어요. 이런 별 곁에서도 생명이 살 수 있을지 과학자들이 살펴보고 있어요."),
+		"lines": {3: Say.t("다섯 송이가 모두 피었어요! 온실이 환해졌어요."), 2: Say.t("꽃이 피기 시작했어요. 까망잎이가 잎을 흔들어요."), 1: Say.t("잎이 조금 그을렸지만 금방 다시 자랄 거예요.")},
 	}
 
 
@@ -127,7 +127,7 @@ func play(delta: float) -> void:
 			plant["grow"] += delta / (23.0 if not easy else 19.0)
 			if plant["grow"] >= 1.0:
 				plant["bloomed"] = true
-				pop("활짝!", stage.on_screen(plant["root"].position + Vector3(0, 6.5, 0)), Ui.STAR, 46)
+				pop(Say.t("활짝!"), stage.on_screen(plant["root"].position + Vector3(0, 6.5, 0)), Ui.STAR, 46)
 				Sfx.play("star")
 		if plant["bloomed"]:
 			blooms += 1
@@ -135,7 +135,7 @@ func play(delta: float) -> void:
 	var marks: Array = []
 	for _count: int in range(blooms):
 		marks.append(2)
-	pips(5, marks, "%d초" % int(ceil(maxf(LONG - time, 0.0))))
+	pips(5, marks, Say.t("%d초") % int(ceil(maxf(LONG - time, 0.0))))
 	if blooms == 5 or time >= LONG:
 		finish_play(3 if blooms == 5 else (2 if blooms >= 3 else 1))
 
@@ -180,12 +180,12 @@ func _strike(flare: Dictionary) -> void:
 	stage.shake(0.12)
 	var at: Vector2 = stage.on_screen(plant["root"].position + Vector3(0, 8.6, 0))
 	if absf(_x - SPOTS[slot]) < 2.2:
-		pop("막았다!", at, Ui.STAR, 44)
+		pop(Say.t("막았다!"), at, Ui.STAR, 44)
 		Sfx.play("good")
 	elif not plant["bloomed"]:
 		plant["grow"] = maxf(plant["grow"] - 0.3, 0.0)
 		plant["burn"] = 1.2
-		pop("앗, 뜨거워!", at, Ui.PAPER, 40)
+		pop(Say.t("앗, 뜨거워!"), at, Ui.PAPER, 40)
 		Sfx.play("miss")
 	else:
 		plant["burn"] = 0.6

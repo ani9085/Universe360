@@ -34,12 +34,12 @@ var _glow: MeshInstance3D
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "깨어 있는 까치만 밟고 다리 셋을 건너요.",
-		"how": ["까치들이 차례로 고개를 들어요. 어느 줄이 깨어 있는지 외워요.", [["↑", "↓"], "뒷줄이나 앞줄로 뛰어요. 까치를 눌러도 돼요."], "졸고 있는 까치를 밟으면 미끄러져요. 다시 처음부터 건너면 돼요."],
-		"keys": [[["↑"], "뒷줄로"], [["↓"], "앞줄로"]],
-		"why_title": "견우와 직녀는 얼마나 떨어져 있을까요?",
-		"why": "견우성과 직녀성 사이는 빛으로도 열다섯 해 가까이 걸려요. 여름밤에 하늘을 보면 은하수를 사이에 두고 두 별이 마주 보고 있어요. 칠석은 음력 칠월 초이렛날이에요.",
-		"lines": {3: "까치 등에서 등으로 나비처럼 건넜어요. 직녀 마을까지 소문이 났어요!", 2: "조금 미끄러졌지만 끝까지 건넜어요. 까치들이 뿌듯해해요.", 1: "까치가 많이 졸았네요. 다음에는 입으로 '뒤, 앞, 앞' 하고 외워 보세요."},
+		"goal": Say.t("깨어 있는 까치만 밟고 다리 셋을 건너요."),
+		"how": [Say.t("까치들이 차례로 고개를 들어요. 어느 줄이 깨어 있는지 외워요."), [["↑", "↓"], Say.t("뒷줄이나 앞줄로 뛰어요. 까치를 눌러도 돼요.")], Say.t("졸고 있는 까치를 밟으면 미끄러져요. 다시 처음부터 건너면 돼요.")],
+		"keys": [[["↑"], Say.t("뒷줄로")], [["↓"], Say.t("앞줄로")]],
+		"why_title": Say.t("견우와 직녀는 얼마나 떨어져 있을까요?"),
+		"why": Say.t("견우성과 직녀성 사이는 빛으로도 열다섯 해 가까이 걸려요. 여름밤에 하늘을 보면 은하수를 사이에 두고 두 별이 마주 보고 있어요. 칠석은 음력 칠월 초이렛날이에요."),
+		"lines": {3: Say.t("까치 등에서 등으로 나비처럼 건넜어요. 직녀 마을까지 소문이 났어요!"), 2: Say.t("조금 미끄러졌지만 끝까지 건넜어요. 까치들이 뿌듯해해요."), 1: Say.t("까치가 많이 졸았네요. 다음에는 입으로 '뒤, 앞, 앞' 하고 외워 보세요.")},
 	}
 
 
@@ -64,7 +64,7 @@ func prepare() -> void:
 
 func begin() -> void:
 	pips(_bridges, _marks_now, "")
-	say("눈 크게 뜨고 봐. 고개 드는 줄이 길이야!", 2.4)
+	say(Say.t("눈 크게 뜨고 봐. 고개 드는 줄이 길이야!"), 2.4)
 
 
 ## 은하수: 다리 밑으로 흐르는 별 강물.
@@ -199,7 +199,7 @@ func play(delta: float) -> void:
 			if _clock > pace * _steps + 0.35:
 				_state = "ask"
 				_clock = 0.0
-				say("자, 뒤로? 앞으로?", 1.6)
+				say(Say.t("자, 뒤로? 앞으로?"), 1.6)
 		"hop":
 			var t := minf(_clock / HOP, 1.0)
 			stage.hero.position = _from.lerp(_to, t) + Vector3(0, 2.5 * 4.0 * t * (1.0 - t), 0)
@@ -265,7 +265,7 @@ func _land_on() -> void:
 		_lives -= 1
 		Sfx.play("snooze")
 		stage.hero.set_mood("oh")
-		pop("쿨쿨…", stage.on_screen(bird["home"]) - Vector2(0, 40), Ui.PAPER, 44)
+		pop(Say.t("쿨쿨…"), stage.on_screen(bird["home"]) - Vector2(0, 40), Ui.PAPER, 44)
 
 
 func _after_fall() -> void:
@@ -281,7 +281,7 @@ func _after_fall() -> void:
 		_state = "show"
 		_clock = -0.8
 		_said = -1
-		say("까치들이 한 번 더 보여 준대.", 2.0)
+		say(Say.t("까치들이 한 번 더 보여 준대."), 2.0)
 	else:
 		_state = "ask"
 		_clock = 0.0
@@ -300,7 +300,7 @@ func _crossed() -> void:
 		for bird: Dictionary in pair:
 			_mood(bird, "up")
 	Sfx.play("arrive")
-	pop("다 건넜다!", size * Vector2(0.5, 0.28), Ui.STAR, 60)
+	pop(Say.t("다 건넜다!"), size * Vector2(0.5, 0.28), Ui.STAR, 60)
 
 
 func _float(delta: float) -> void:
@@ -324,7 +324,7 @@ func paint(c: Control) -> void:
 	if phase != "play":
 		return
 	if _state == "show":
-		var words := "외우는 시간"
+		var words := Say.t("외우는 시간")
 		var at := Vector2(size.x * 0.5, 128)
 		c.draw_style_box(_pip_paper(), Rect2(at - Vector2(92, 24), Vector2(184, 48)))
 		words_at(c, words, at, 24)

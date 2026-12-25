@@ -3,6 +3,7 @@ extends Node3D
 ## 길이만 화면에 맞게 줄였고, 별은 보이도록 크게 그렸다. 큰 별일수록 크게 그리지만 비율은 실제보다 훨씬 작다.
 ## 화면 좌표: 지구에서 볼 때 앞이 -Z, 북쪽이 +Y. 그래서 태양 자리에서 보면 낯익은 모양이 된다.
 
+const Say := preload("res://src/core/say.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Trips := preload("res://src/content/star_trips.gd")
@@ -625,7 +626,7 @@ func tags() -> Array:
 		for star: Dictionary in stars:
 			near = star if star["far"] < near["far"] else near
 			far = star if star["far"] > far["far"] else far
-		_tag(out, "태양", _sun, 0.0)
+		_tag(out, Say.t("태양"), _sun, 0.0)
 		_tag(out, "%s, %s" % [Trips.title(near), Trips.far_words(near["far"])], near["spot"], near["size"])
 		_tag(out, "%s, %s" % [Trips.title(far), Trips.far_words(far["far"])], far["spot"], far["size"])
 	return out

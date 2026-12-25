@@ -4,6 +4,9 @@ extends RefCounted
 ## 정수 해시와 사칙연산·sqrt 만 사용하고 결과를 정수(cm)로 양자화해 플랫폼과 무관하게 재현된다.
 ## 실측 지형이 아니라 생성 지형이다.
 
+const Say := preload("res://src/core/say.gd")
+
+
 const GENERATOR_VERSION := 2
 const GRID := 32
 const CELL_M := 16.0
@@ -169,7 +172,7 @@ static func profile(body_id: String) -> Dictionary:
 ## 진짜 외계행성의 땅결은 아무도 모른다. 날씨에 어울리게 상상한다.
 static func _far_profile(climate: String) -> Dictionary:
 	var plan: Array = FAR_PROFILES[climate]
-	return {"label": "상상한 땅", "amplitude_cm": plan[0], "wavelength_m": plan[1], "octaves": plan[2], "craters": plan[3], "crater_min_m": 14.0,
+	return {"label": Say.t("상상한 땅"), "amplitude_cm": plan[0], "wavelength_m": plan[1], "octaves": plan[2], "craters": plan[3], "crater_min_m": 14.0,
 			"crater_max_m": 46.0, "crater_depth": 0.14 if plan[3] > 0 else 0.0, "stretch": plan[4]}
 
 

@@ -25,12 +25,12 @@ var _score := 0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "공이가 떡에 닿는 순간에 맞춰 눌러요.",
-		"how": [[["Space"], "공이가 떡에 닿는 바로 그때 눌러요."], "달에서는 물건이 지구보다 두 배 반쯤 천천히 떨어져요. 서두르지 말아요.", "열두 번 찧으면 떡이 완성돼요."],
-		"keys": [[["Space"], "찧기"]],
-		"why_title": "왜 이렇게 천천히 떨어질까요?",
-		"why": "달이 끌어당기는 힘은 지구의 6분의 1이에요. 1971년 아폴로 15호의 데이비드 스콧은 달에서 망치와 깃털을 함께 떨어뜨렸고, 둘은 동시에 땅에 닿았어요.",
-		"lines": {3: "떡이 비단처럼 차지게 됐어요. 토끼들이 줄을 섰어요!", 2: "쫄깃한 떡이 됐어요. 다 같이 나눠 먹어요.", 1: "조금 울퉁불퉁하지만 맛은 좋은 떡이에요."},
+		"goal": Say.t("공이가 떡에 닿는 순간에 맞춰 눌러요."),
+		"how": [[["Space"], Say.t("공이가 떡에 닿는 바로 그때 눌러요.")], Say.t("달에서는 물건이 지구보다 두 배 반쯤 천천히 떨어져요. 서두르지 말아요."), Say.t("열두 번 찧으면 떡이 완성돼요.")],
+		"keys": [[["Space"], Say.t("찧기")]],
+		"why_title": Say.t("왜 이렇게 천천히 떨어질까요?"),
+		"why": Say.t("달이 끌어당기는 힘은 지구의 6분의 1이에요. 1971년 아폴로 15호의 데이비드 스콧은 달에서 망치와 깃털을 함께 떨어뜨렸고, 둘은 동시에 땅에 닿았어요."),
+		"lines": {3: Say.t("떡이 비단처럼 차지게 됐어요. 토끼들이 줄을 섰어요!"), 2: Say.t("쫄깃한 떡이 됐어요. 다 같이 나눠 먹어요."), 1: Say.t("조금 울퉁불퉁하지만 맛은 좋은 떡이에요.")},
 	}
 
 
@@ -100,7 +100,7 @@ func play(delta: float) -> void:
 				_clock = 0.0
 				_fall = sqrt(2.0 * HEIGHT / _gravity())
 				if _order[_number] != "moon" or (_number > 0 and _order[_number - 1] != "moon"):
-					say("이번에는 %s 중력!" % WORLDS[_order[_number]][0], 1.2)
+					say(Say.t("이번에는 %s 중력!") % Say.t(WORLDS[_order[_number]][0]), 1.2)
 				for ghost: Node3D in _ghosts:
 					ghost.visible = false
 		"fall":
@@ -166,16 +166,16 @@ func _judge(mark: int) -> void:
 	match mark:
 		2:
 			_score += 2
-			pop("찰떡!", at)
+			pop(Say.t("찰떡!"), at)
 			Sfx.play("star")
 			stage.cheer_crowd()
 			stage.hero.hop(0.4)
 		1:
 			_score += 1
-			pop("쿵덕!", at, Ui.PAPER)
+			pop(Say.t("쿵덕!"), at, Ui.PAPER)
 			Sfx.play("good")
 		_:
-			pop("앗, 박자가!", at, Ui.PAPER, 40)
+			pop(Say.t("앗, 박자가!"), at, Ui.PAPER, 40)
 			Sfx.play("miss")
 
 

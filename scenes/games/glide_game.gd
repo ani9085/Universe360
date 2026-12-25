@@ -32,12 +32,12 @@ var _down := 0.0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "날개를 달고 고리를 지나며 행성을 한 바퀴 돌아요.",
-		"how": [[["Space"], "누르고 있으면 날개를 퍼덕여 떠올라요."], "손을 떼면 바람을 타고 천천히 내려와요.", [["←", "→"], "왼쪽 오른쪽으로 움직여요."], "앞에서 나는 친구를 따라가면 고리가 나와요."],
-		"keys": [[["Space"], "떠오르기"], [["←", "→"], "움직이기"]],
-		"why_title": "정말 날개만 달고 날 수 있을까요?",
-		"why": "타이탄은 토성의 가장 큰 달이에요. 지구보다 짙은 공기가 받쳐 주는데 몸무게는 7분의 1밖에 안 돼요. 그래서 팔에 날개를 달면 사람도 날 수 있다고 과학자들이 계산했어요. 아직 해 본 사람은 없어요.",
-		"lines": {3: "한 바퀴를 완벽하게 돌았어요! 날개 학교 졸업장을 받았어요.", 2: "바람이 친구가 됐어요. 타이탄이 한눈에 보였죠?", 1: "무사히 돌아왔어요. 바람 타는 법은 천천히 익숙해져요."},
+		"goal": Say.t("날개를 달고 고리를 지나며 행성을 한 바퀴 돌아요."),
+		"how": [[["Space"], Say.t("누르고 있으면 날개를 퍼덕여 떠올라요.")], Say.t("손을 떼면 바람을 타고 천천히 내려와요."), [["←", "→"], Say.t("왼쪽 오른쪽으로 움직여요.")], Say.t("앞에서 나는 친구를 따라가면 고리가 나와요.")],
+		"keys": [[["Space"], Say.t("떠오르기")], [["←", "→"], Say.t("움직이기")]],
+		"why_title": Say.t("정말 날개만 달고 날 수 있을까요?"),
+		"why": Say.t("타이탄은 토성의 가장 큰 달이에요. 지구보다 짙은 공기가 받쳐 주는데 몸무게는 7분의 1밖에 안 돼요. 그래서 팔에 날개를 달면 사람도 날 수 있다고 과학자들이 계산했어요. 아직 해 본 사람은 없어요."),
+		"lines": {3: Say.t("한 바퀴를 완벽하게 돌았어요! 날개 학교 졸업장을 받았어요."), 2: Say.t("바람이 친구가 됐어요. 타이탄이 한눈에 보였죠?"), 1: Say.t("무사히 돌아왔어요. 바람 타는 법은 천천히 익숙해져요.")},
 	}
 
 
@@ -201,7 +201,7 @@ func _check_hoops(before: float) -> void:
 			hoop["state"] = 1
 			_passed += 1
 			Sfx.note(392.0 * pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31][mini(_passed - 1, 13)]), 0.6, 0.5)
-			pop("좋아요!" if _passed % 3 != 0 else "바람을 탔어요!", stage.camera.unproject_position(_spot(_along, _side, _high)) + Vector2(0, -150), Ui.STAR, 48)
+			pop(Say.t("좋아요!") if _passed % 3 != 0 else Say.t("바람을 탔어요!"), stage.camera.unproject_position(_spot(_along, _side, _high)) + Vector2(0, -150), Ui.STAR, 48)
 			if not Settings.value("calm"):
 				var tween := node.create_tween()
 				tween.tween_property(node, "scale", node.scale * 1.35, 0.35).set_ease(Tween.EASE_OUT)
@@ -277,7 +277,7 @@ func paint(c: Control) -> void:
 	if phase != "play":
 		return
 	# 지난 고리 수
-	var words := "고리 %d / %d" % [_passed, _hoops.size()]
+	var words := Say.t("고리 %d / %d") % [_passed, _hoops.size()]
 	var font := Ui.font("bold")
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 48.0
 	var area := Rect2((size.x - wide) * 0.5, 34, wide, 56)

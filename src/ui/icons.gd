@@ -37,6 +37,8 @@ const SHAPES := {
 	"pause": [LINE, '<path d="M8.500 5.500v13M15.500 5.500v13"/>'],
 	"play": [FILL, '<path d="M7.500 4.500v15l12-7.500z"/>'],
 	"hole": [LINE, '<circle cx="12" cy="12" r="4" fill="#INK#"/><path d="M2.500 13.500c3.500 3 15.500 3 19-1.500"/><path d="M6 7.500a8 8 0 0 1 12 0"/>'],
+	"knob": [FILL, '<circle cx="12" cy="12" r="10"/>'],
+	"notch": [FILL, '<rect x="10.500" y="6" width="3" height="12"/>'],
 	"switch_on": ["", '<rect x="1" y="1" width="54" height="28" rx="14" fill="#285b9a"/><circle cx="41" cy="15" r="10" fill="#f7fbfd"/><path d="M36.500 15.200l3 3 5.500-6" fill="none" stroke="#285b9a" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>'],
 	"switch_off": ["", '<rect x="2" y="2" width="52" height="26" rx="13" fill="none" stroke="#495c77" stroke-width="2.500"/><circle cx="15" cy="15" r="8.500" fill="#495c77"/>'],
 }

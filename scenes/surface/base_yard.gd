@@ -1,6 +1,7 @@
 extends Node3D
 ## 기지 마당: 자원 더미, 시설, 지을 때 보이는 격자와 미리보기. 규칙은 모두 세션 명령과 colony 모듈이 정한다.
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
@@ -264,7 +265,7 @@ func problem(cell: Vector2i) -> String:
 	if placing["code"] != "OK":
 		return str(placing["message"])
 	var short: Dictionary = _session.colony.cost_shortage(land(), build_type)
-	return "" if short.is_empty() else "재료가 모자라요."
+	return "" if short.is_empty() else Say.t("재료가 모자라요.")
 
 
 func build_at(cell: Vector2i) -> bool:

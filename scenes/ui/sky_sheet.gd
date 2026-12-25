@@ -37,14 +37,14 @@ func setup_sky(main: Node, place: String, person: Dictionary, stage: Node3D, sha
 	var worlds: RefCounted = main.session.worlds
 	var sky: Dictionary = worlds.sky(place)
 	_veil = str(sky.get("veil", ""))
-	pages = [{"title": "%s의 밤하늘" % main.session.catalog.short_name(place), "sub": "%s 함께 보는 별" % Korean.josa(person["name"], "과"),
+	pages = [{"title": Say.t("%s의 밤하늘") % main.session.catalog.short_name(place), "sub": Say.t("%s 함께 보는 별") % Korean.josa(person["name"], "과"),
 			"words": sky["open"], "shape": {}, "sketch": false,
-			"note": "지구에서도 맨눈으로 보이는 별만 그렸어요." if distance > FAR and shapes.size() > 0 else ""}]
+			"note": Say.t("지구에서도 맨눈으로 보이는 별만 그렸어요.") if distance > FAR and shapes.size() > 0 else ""}]
 	for shape: Dictionary in shapes:
-		var sub := "%s의 별자리" % worlds.species(place) if shape["own"] else ("지구가 도는 별" if shape["id"] == "sun" else "지구의 별자리")
+		var sub := Say.t("%s의 별자리") % worlds.species(place) if shape["own"] else (Say.t("지구가 도는 별") if shape["id"] == "sun" else Say.t("지구의 별자리"))
 		pages.append({"title": shape["name"], "sub": sub, "words": shape["words"], "shape": shape,
 				"sketch": distance > 0.05 and not shape["own"] and not shape["lines"].is_empty(),
-				"note": "별은 진짜이고, 그림은 상상이에요." if shape["own"] else ""})
+				"note": Say.t("별은 진짜이고, 그림은 상상이에요.") if shape["own"] else ""})
 	setup("", WIDE, {"side": "right", "shade": false, "head": false, "floor": 64.0})
 	var open := Control.new()
 	open.name = "Sky"
@@ -65,7 +65,7 @@ func setup_sky(main: Node, place: String, person: Dictionary, stage: Node3D, sha
 	_sub = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
 	names.add_child(_sub)
 	top.add_child(names)
-	var shut := Ui.icon_button("close", "별 보기 그만하기 (Esc)", close)
+	var shut := Ui.icon_button("close", Say.t("별 보기 그만하기 (Esc)"), close)
 	shut.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top.add_child(shut)
 	_speech = Speech.new()
@@ -91,17 +91,17 @@ func turn_to(next: int) -> void:
 		_extra.add_child(Ui.para(here["note"], INSIDE, Ui.SMALL, Ui.INK_SOFT))
 	if not here["shape"].is_empty() and not here["shape"]["own"] and here["shape"]["id"] in Trips.ids():
 		var id: String = here["shape"]["id"]
-		var fly := Ui.link("이 별자리의 별들을 찾아가 보기", func() -> void: _main.open_trips(id))
+		var fly := Ui.link(Say.t("이 별자리의 별들을 찾아가 보기"), func() -> void: _main.open_trips(id))
 		fly.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_extra.add_child(fly)
 	_extra.visible = _extra.get_child_count() > 0
 	Ui.clear(_acts)
 	var last := page == pages.size() - 1
-	var words := "별 보기 마치기" if last else (_veil if page == 0 and not _veil.is_empty() else ("첫 별자리 보기" if page == 0 else "다음 별자리 보기"))
+	var words := Say.t("별 보기 마치기") if last else (_veil if page == 0 and not _veil.is_empty() else (Say.t("첫 별자리 보기") if page == 0 else Say.t("다음 별자리 보기")))
 	var next_button := Ui.action(words, close if last else _go_on)
 	_acts.add_child(next_button)
 	if page > 1:
-		var back := Ui.link("앞 별자리 보기", func() -> void: turn_to(page - 1))
+		var back := Ui.link(Say.t("앞 별자리 보기"), func() -> void: turn_to(page - 1))
 		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_acts.add_child(back)
 	Ui.focus(next_button)
@@ -124,7 +124,7 @@ func _go_on() -> void:
 ## 지구에서 본 모양을 작게 그려 견주어 보게 한다.
 func _sketch(shape: Dictionary) -> Control:
 	var made := Ui.column(6)
-	made.add_child(Ui.text("지구에서 본 모양", Ui.SMALL, Ui.INK_SOFT))
+	made.add_child(Ui.text(Say.t("지구에서 본 모양"), Ui.SMALL, Ui.INK_SOFT))
 	var board := Control.new()
 	board.custom_minimum_size = Vector2(INSIDE, 150)
 	var spots: PackedVector2Array = shape["sketch"]
@@ -149,9 +149,9 @@ func _sketch(shape: Dictionary) -> Control:
 			# 지금 서 있는 별. 지구에서는 보이지만 여기서는 발밑에 있다.
 			var spot: Vector2 = put.call(spots[home])
 			board.draw_colored_polygon(Stamp.star_points(spot, 13.0), Ui.STAR)
-			var wide := font.get_string_size("여기", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
+			var wide := font.get_string_size(Say.t("여기"), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
 			var left := spot.x > INSIDE * 0.5
-			board.draw_string(font, spot + Vector2(-wide - 18.0 if left else 18.0, 6.0), "여기", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)
+			board.draw_string(font, spot + Vector2(-wide - 18.0 if left else 18.0, 6.0), Say.t("여기"), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)
 	)
 	made.add_child(board)
 	return made

@@ -39,12 +39,12 @@ var _warned := false
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": "작은 소용돌이를 이웃보다 많이 삼켜요.",
-		"how": [[["←", "→", "↑", "↓"], "팽이를 몰아요. 마우스로 이끌어도 돼요."], [["Space"], "팽이가 느려지면 채로 톡 쳐요. 너무 자주 치면 비틀거려요."], "줄무늬마다 바람이 반대로 불어요. 바람을 타면 더 빨라요."],
-		"keys": [[["←", "→", "↑", "↓"], "몰기"], [["Space"], "채로 치기"]],
-		"why_title": "목성의 붉은 점도 팽이일까요?",
-		"why": "대적점은 지구보다 큰 소용돌이예요. 사람들이 지켜본 지 삼백 년이 넘었는데 아직도 돌고 있어요. 지나가는 작은 폭풍을 삼키며 힘을 얻는다고 해요. 그런데도 요즘은 조금씩 작아지고 있어요.",
-		"lines": {3: "대적점도 부러워할 팽이예요. 놀이동산이 들썩였어요!", 2: "끝까지 막상막하였어요. 구경하던 빙글이들이 손뼉을 쳐요.", 1: "이번에는 이웃의 팽이가 더 컸어요. 바람 타는 법은 이제 알겠죠?"},
+		"goal": Say.t("작은 소용돌이를 이웃보다 많이 삼켜요."),
+		"how": [[["←", "→", "↑", "↓"], Say.t("팽이를 몰아요. 마우스로 이끌어도 돼요.")], [["Space"], Say.t("팽이가 느려지면 채로 톡 쳐요. 너무 자주 치면 비틀거려요.")], Say.t("줄무늬마다 바람이 반대로 불어요. 바람을 타면 더 빨라요.")],
+		"keys": [[["←", "→", "↑", "↓"], Say.t("몰기")], [["Space"], Say.t("채로 치기")]],
+		"why_title": Say.t("목성의 붉은 점도 팽이일까요?"),
+		"why": Say.t("대적점은 지구보다 큰 소용돌이예요. 사람들이 지켜본 지 삼백 년이 넘었는데 아직도 돌고 있어요. 지나가는 작은 폭풍을 삼키며 힘을 얻는다고 해요. 그런데도 요즘은 조금씩 작아지고 있어요."),
+		"lines": {3: Say.t("대적점도 부러워할 팽이예요. 놀이동산이 들썩였어요!"), 2: Say.t("끝까지 막상막하였어요. 구경하던 빙글이들이 손뼉을 쳐요."), 1: Say.t("이번에는 이웃의 팽이가 더 컸어요. 바람 타는 법은 이제 알겠죠?")},
 	}
 
 
@@ -107,7 +107,7 @@ func begin() -> void:
 	_pointer = Vector2.INF
 	for band: int in [0, 1, 3]:
 		_blow(band, 0.45)
-	say("작은 소용돌이가 간식이야. 먼저 삼키는 팽이가 커져!", 2.8)
+	say(Say.t("작은 소용돌이가 간식이야. 먼저 삼키는 팽이가 커져!"), 2.8)
 
 
 # ───────────────────────── 바람과 소용돌이 ─────────────────────────
@@ -191,7 +191,7 @@ func play(delta: float) -> void:
 	_swing_whip(delta)
 	if _mine.spin < 0.34 and not _warned:
 		_warned = true
-		say("쓰러지겠어. 톡 쳐 줘!", 1.8)
+		say(Say.t("쓰러지겠어. 톡 쳐 줘!"), 1.8)
 	if time >= SECONDS:
 		_finish()
 
@@ -252,7 +252,7 @@ func _roll(top: Top, delta: float) -> void:
 			top.down = 1.5
 			if top == _mine:
 				Sfx.play("miss")
-				pop("데굴…", stage.on_screen(Vector3(top.at.x, 3.4, top.at.y)), Ui.PAPER)
+				pop(Say.t("데굴…"), stage.on_screen(Vector3(top.at.x, 3.4, top.at.y)), Ui.PAPER)
 				_warned = false
 	top.at += top.speed * delta
 	var room := ARENA - 0.62 * top.size
@@ -315,7 +315,7 @@ func press(name_: String) -> void:
 	if _mine.spin < HUNGRY:
 		_mine.spin = minf(_mine.spin + 0.5, 1.0)
 		Sfx.play("tock")
-		pop("착!", at, Ui.STAR, 44)
+		pop(Say.t("착!"), at, Ui.STAR, 44)
 	elif _mine.spin < 0.84 or easy:
 		_mine.spin = minf(_mine.spin + 0.14, 1.0)
 		Sfx.play("tock")
@@ -323,7 +323,7 @@ func press(name_: String) -> void:
 		_mine.wobble = 0.9
 		_mine.spin -= 0.06
 		Sfx.play("miss")
-		pop("비틀!", at, Ui.PAPER, 44)
+		pop(Say.t("비틀!"), at, Ui.PAPER, 44)
 
 
 func _swing_whip(delta: float) -> void:
@@ -370,14 +370,14 @@ func paint(c: Control) -> void:
 
 func _score_line(c: Control) -> void:
 	var font := Ui.font("bold")
-	var name_b := str(person.get("name", "이웃"))
-	var wide_a := font.get_string_size("나", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
+	var name_b := str(person.get("name", Say.t("이웃")))
+	var wide_a := font.get_string_size(Say.t("나"), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
 	var wide_b := font.get_string_size(name_b, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
 	var wide := wide_a + wide_b + 270.0
 	var area := Rect2((c.size.x - wide) * 0.5, 30, wide, 64)
 	c.draw_style_box(_pip_paper(), area)
 	var y := area.get_center().y
-	c.draw_string(font, Vector2(area.position.x + 24.0, y + 8.0), "나", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY, Ui.INK)
+	c.draw_string(font, Vector2(area.position.x + 24.0, y + 8.0), Say.t("나"), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY, Ui.INK)
 	words_at(c, str(_mine.eaten), Vector2(area.position.x + wide_a + 66.0, y), 36)
 	words_at(c, str(_theirs.eaten), Vector2(area.end.x - wide_b - 66.0, y), 36)
 	c.draw_string(font, Vector2(area.end.x - wide_b - 24.0, y + 8.0), name_b, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY, Ui.INK)

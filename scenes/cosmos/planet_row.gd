@@ -3,6 +3,7 @@ extends Control
 
 signal picked(planet: Array)
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const HEAT := [[60.0, "#7fa3c7"], [200.0, "#a9c6d6"], [290.0, "#93b48a"], [420.0, "#dcb878"], [900.0, "#cf7a4a"], [2200.0, "#9c3b2c"]]
@@ -36,7 +37,7 @@ static func warmth(kelvin: float) -> Color:
 func pickable() -> Control:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tooltip_text = "행성을 누르면 그곳을 보여 줘요"
+	tooltip_text = Say.t("행성을 누르면 그곳을 보여 줘요")
 	return self
 
 

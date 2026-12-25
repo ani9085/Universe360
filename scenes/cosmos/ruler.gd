@@ -4,6 +4,7 @@ extends PanelContainer
 
 signal chosen(stop: int)
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const ROW := 42.0
 const WIDE := 320.0
@@ -28,9 +29,9 @@ func setup(count: int) -> Control:
 	var column := Ui.column(6)
 	add_child(column)
 	var head := Ui.row(8)
-	head.add_child(Ui.text("넓게 보기", Ui.SMALL, Ui.INK, true))
+	head.add_child(Ui.text(Say.t("넓게 보기"), Ui.SMALL, Ui.INK, true))
 	head.add_child(Ui.spring())
-	head.add_child(Ui.text("가운데에서 끝까지", Ui.SMALL, Ui.INK_SOFT))
+	head.add_child(Ui.text(Say.t("가운데에서 끝까지"), Ui.SMALL, Ui.INK_SOFT))
 	column.add_child(head)
 	_lane = Control.new()
 	_lane.custom_minimum_size = Vector2(WIDE, ROW * count)

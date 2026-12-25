@@ -4,6 +4,7 @@ extends Node3D
 ## 모자란 연료로 떠났으면 길에서 불꽃이 꺼지고 배가 떠 있다. 방법을 고르면 돛을 펴거나, 이웃이 밧줄로 끌어 주거나, 스윙바이로 얻은 빠르기로 다시 간다.
 ## 어디까지 왔는지는 세션의 남은 틱에서 셈하므로, 저장했다 이어도 그 자리에서 다시 난다.
 
+const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
@@ -225,19 +226,19 @@ func _build_paper(ui: Control) -> void:
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(_count)
 	top.add_child(Ui.gap(0))
-	_fast = Ui.button("빨리 가기", toggle_fast, Ui.SMALL)
+	_fast = Ui.button(Say.t("빨리 가기"), toggle_fast, Ui.SMALL)
 	_fast.focus_mode = Control.FOCUS_NONE
 	top.add_child(_fast)
-	_choose = Ui.action("갈 방법 고르기", ask, Ui.SMALL)
+	_choose = Ui.action(Say.t("갈 방법 고르기"), ask, Ui.SMALL)
 	_choose.focus_mode = Control.FOCUS_NONE
 	_choose.visible = false
 	top.add_child(_choose)
 	_gauge = Gauge.new().setup(Ui.AIRBLUE, 8)
 	column.add_child(_gauge)
 	column.add_child(Ui.gap(2))
-	_fact_name = Ui.text("떠다니는 편지", Ui.SMALL, Ui.INK_SOFT)
+	_fact_name = Ui.text(Say.t("떠다니는 편지"), Ui.SMALL, Ui.INK_SOFT)
 	column.add_child(_fact_name)
-	_fact = Ui.para("화살표 글쇠나 W A S D로 움직여서 편지를 잡아 보세요. 마우스를 누르고 있으면 그쪽으로 따라가요.", 760)
+	_fact = Ui.para(Say.t("화살표 글쇠나 W A S D로 움직여서 편지를 잡아 보세요. 마우스를 누르고 있으면 그쪽으로 따라가요."), 760)
 	_fact.custom_minimum_size.y = 66
 	column.add_child(_fact)
 	_show_count()
@@ -249,7 +250,7 @@ func _show_count() -> void:
 	Ui.clear(_count)
 	for letter_: Dictionary in _letters:
 		_count.add_child(Ui.icon("letter", 24, Ui.AIRBLUE if letter_["state"] == 1 else Ui.PAPER_EDGE))
-	_count.tooltip_text = "잡은 편지 %d통" % _caught
+	_count.tooltip_text = Say.t("잡은 편지 %d통") % _caught
 
 
 # ───────────────────────── 매 프레임 ─────────────────────────
@@ -305,19 +306,19 @@ func refresh(state: Dictionary) -> bool:
 func _slow_down() -> void:
 	if int(_session.state()["speed"]) != 1:
 		_session.dispatch({"type": "SET_SPEED", "speed": 1})
-	_fast.text = "빨리 가기"
+	_fast.text = Say.t("빨리 가기")
 
 
 ## 지금 형편에 맞게 종이의 글과 배에 딸린 것을 바꾼다.
 func _dress(at_once: bool) -> void:
 	var to: String = _session.catalog.short_name(_to)
-	_title.text = "%s에서 %s" % [_session.catalog.short_name(_from), Korean.josa(to, "으로")]
+	_title.text = Say.t("%s에서 %s") % [_session.catalog.short_name(_from), Korean.josa(to, "으로")]
 	_choose.visible = _adrift
 	_fast.visible = not _adrift
 	if _adrift:
 		_idle_for = 0.0
 		_asked = false
-		_say("연료가 떨어졌어요", "불꽃이 꺼지고 배가 조용히 떠다녀요. 이대로는 가려던 곳에 닿을 수 없어요. 갈 방법을 골라요.")
+		_say(Say.t("연료가 떨어졌어요"), Say.t("불꽃이 꺼지고 배가 조용히 떠다녀요. 이대로는 가려던 곳에 닿을 수 없어요. 갈 방법을 골라요."))
 	elif _way == "sail":
 		if _sail == null:
 			_sail = Sail.new()
@@ -325,15 +326,15 @@ func _dress(at_once: bool) -> void:
 			_sail.unfold(at_once or Settings.value("calm"))
 			if not at_once:
 				Sfx.play("unfurl")
-		_say("태양 돛", "별빛이 돛에 부딪치며 배를 밀어요. 힘은 아주 작지만 쉬지 않고 밀어서 조금씩 빨라져요.")
+		_say(Say.t("태양 돛"), Say.t("별빛이 돛에 부딪치며 배를 밀어요. 힘은 아주 작지만 쉬지 않고 밀어서 조금씩 빨라져요."))
 	elif _way == "swingby":
-		_say("스윙바이", "행성에게 얻은 빠르기로 날아가요. 우주에는 공기가 없어서, 한번 빨라지면 엔진을 꺼도 느려지지 않아요.")
+		_say(Say.t("스윙바이"), Say.t("행성에게 얻은 빠르기로 날아가요. 우주에는 공기가 없어서, 한번 빨라지면 엔진을 꺼도 느려지지 않아요."))
 	elif _way == "friend":
 		var home: String = _session.state()["ship"]["helper"]
 		var who: String = _session.navigation.drift.helper_name(home)
-		_title.text = "%s 함께 %s" % [Korean.josa(who, "과"), Korean.josa(to, "으로")]
+		_title.text = Say.t("%s 함께 %s") % [Korean.josa(who, "과"), Korean.josa(to, "으로")]
 		_call_friend(home)
-		_say("이웃의 구조", "%s 밧줄로 배를 끌어 줘요. 꼭 붙잡고 가요." % Korean.josa(who, "이"))
+		_say(Say.t("이웃의 구조"), Say.t("%s 밧줄로 배를 끌어 줘요. 꼭 붙잡고 가요.") % Korean.josa(who, "이"))
 
 
 func _say(head: String, words: String) -> void:
@@ -634,7 +635,7 @@ func toggle_fast() -> void:
 		return
 	var fast := int(_session.state()["speed"]) == 1
 	_session.dispatch({"type": "SET_SPEED", "speed": 10 if fast else 1})
-	_fast.text = "천천히 가기" if fast else "빨리 가기"
+	_fast.text = Say.t("천천히 가기") if fast else Say.t("빨리 가기")
 
 
 ## 닿았을 때. 종이는 접고, 빛은 다음 화면 위에서 걷힌다.

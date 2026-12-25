@@ -2,6 +2,7 @@ extends RefCounted
 ## 항공서간 UI 꾸러미. 색·글꼴·크기를 역할 이름으로 정하고, 자주 쓰는 종이 부품을 만든다.
 ## 원칙(docs/design.md 8절): 빨강은 그 화면에서 지금 할 일 하나, 겨자색은 별과 친밀도, 파랑은 고른 것과 연결.
 
+const Say := preload("res://src/core/say.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -77,6 +78,17 @@ static func theme() -> Theme:
 		built.set_stylebox("grabber", kind, box(PAPER_EDGE, 5, 5))
 		built.set_stylebox("grabber_highlight", kind, box(AIRBLUE, 5, 5))
 		built.set_stylebox("grabber_pressed", kind, box(AIRBLUE, 5, 5))
+	# 크기를 고르는 막대: 먹선 길, 고른 만큼 파랑, 먹색 손잡이
+	var track := outline(INK_SOFT, 0, 5, 2, STAMP_PAPER)
+	built.set_stylebox("slider", "HSlider", track)
+	var filled := box(AIRBLUE, 0, 5)
+	built.set_stylebox("grabber_area", "HSlider", filled)
+	built.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	built.set_stylebox("focus", "HSlider", outline(AIRBLUE, 0, 0, 3))
+	built.set_icon("grabber", "HSlider", _small_icon("knob", 26, INK))
+	built.set_icon("grabber_highlight", "HSlider", _small_icon("knob", 26, AIRBLUE))
+	built.set_icon("grabber_disabled", "HSlider", _small_icon("knob", 26, INK_SOFT))
+	built.set_icon("tick", "HSlider", _small_icon("notch", 14, INK_SOFT))
 	var line_edit := box(STAMP_PAPER, 14, 10)
 	line_edit.border_color = INK
 	line_edit.set_border_width_all(2)
@@ -90,6 +102,14 @@ static func theme() -> Theme:
 	built.set_color("caret_color", "LineEdit", INK)
 	_theme = built
 	return _theme
+
+
+## 테마의 그림은 화면 크기에 맞춰 줄지 않아서, 쓸 크기 그대로 찍어 둔다.
+static func _small_icon(name: String, size: int, color: Color) -> Texture2D:
+	var image := (Icons.texture(name, size, color) as ImageTexture).get_image()
+	image.clear_mipmaps()
+	image.resize(size, size, Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(image)
 
 
 static func box(color: Color, side: int = 0, top: int = 0, corner: int = 3) -> StyleBoxFlat:
@@ -437,6 +457,8 @@ static func thousands(value: float) -> String:
 static func korean_number(value: float) -> String:
 	var amount := absf(value)
 	var sign_ := "-" if value < 0.0 else ""
+	if Say.tongue != "ko" and amount >= 1.0e4:
+		return Say.large(value)
 	for unit: Array in [[1.0e12, "조"], [1.0e8, "억"], [1.0e4, "만"]]:
 		var size: float = unit[0]
 		if amount >= size:

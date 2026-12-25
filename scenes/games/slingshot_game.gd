@@ -46,12 +46,12 @@ var _drag := false
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "블랙홀 곁에서 휘게 쏘아 우체통에 편지를 넣어요.",
-		"how": [[["↑", "↓"], "쏘는 방향을 바꿔요."], [["←", "→"], "당기는 힘을 바꿔요."], [["Space"], "편지를 쏴요."], "마우스로 당겨서 쏴도 돼요. 블랙홀에 너무 가까이 가면 편지가 돌아오지 못해요."],
-		"keys": [[["↑", "↓"], "방향"], [["←", "→"], "힘"], [["Space"], "쏘기"]],
-		"why_title": "블랙홀은 진공청소기일까요?",
-		"why": "아니에요. 멀리서는 무게가 같은 별과 똑같이 끌어당겨요. 해가 갑자기 같은 무게의 블랙홀로 바뀌어도 지구는 지금처럼 돌 거예요. 아주 가까이 갔을 때만 빛도 빠져나오지 못해요. 그 경계를 사건의 지평선이라고 불러요.",
-		"lines": {3: "세 통 모두 멋지게 휘었어요! 중계소가 별 도장을 찍어 줬어요.", 2: "편지가 블랙홀을 돌아 잘 도착했어요.", 1: "블랙홀 곁의 길은 까다롭죠. 그래도 편지를 보냈어요."},
+		"goal": Say.t("블랙홀 곁에서 휘게 쏘아 우체통에 편지를 넣어요."),
+		"how": [[["↑", "↓"], Say.t("쏘는 방향을 바꿔요.")], [["←", "→"], Say.t("당기는 힘을 바꿔요.")], [["Space"], Say.t("편지를 쏴요.")], Say.t("마우스로 당겨서 쏴도 돼요. 블랙홀에 너무 가까이 가면 편지가 돌아오지 못해요.")],
+		"keys": [[["↑", "↓"], Say.t("방향")], [["←", "→"], Say.t("힘")], [["Space"], Say.t("쏘기")]],
+		"why_title": Say.t("블랙홀은 진공청소기일까요?"),
+		"why": Say.t("아니에요. 멀리서는 무게가 같은 별과 똑같이 끌어당겨요. 해가 갑자기 같은 무게의 블랙홀로 바뀌어도 지구는 지금처럼 돌 거예요. 아주 가까이 갔을 때만 빛도 빠져나오지 못해요. 그 경계를 사건의 지평선이라고 불러요."),
+		"lines": {3: Say.t("세 통 모두 멋지게 휘었어요! 중계소가 별 도장을 찍어 줬어요."), 2: Say.t("편지가 블랙홀을 돌아 잘 도착했어요."), 1: Say.t("블랙홀 곁의 길은 까다롭죠. 그래도 편지를 보냈어요.")},
 	}
 
 
@@ -141,7 +141,7 @@ func _next_box() -> void:
 	_angle = -signf(_answer[0]) * 0.25
 	_power = 600.0
 	_state = "aim"
-	_head.text = ["살짝 휘어 넣기", "블랙홀 뒤로 돌려 넣기", "되돌아오게 넣기"][_number]
+	_head.text = [Say.t("살짝 휘어 넣기"), Say.t("블랙홀 뒤로 돌려 넣기"), Say.t("되돌아오게 넣기")][_number]
 	write(_foot, _real_words())
 	_preview()
 
@@ -151,13 +151,13 @@ func _real_words() -> String:
 	var km := 2.953 * _solar
 	var size_ := ""
 	if km < 1000.0:
-		size_ = "지름 %d km 정도" % int(round(km * 2.0))
+		size_ = Say.t("지름 %d km 정도") % int(round(km * 2.0))
 	elif km < 1.0e8:
-		size_ = "지구 지름의 %s배 정도" % Ui.korean_number(km * 2.0 / 12742.0)
+		size_ = Say.t("지구 지름의 %s배 정도") % Ui.korean_number(km * 2.0 / 12742.0)
 	else:
-		size_ = "반지름만 해와 지구 사이의 %d배 정도" % int(round(km / 1.495978707e8))
+		size_ = Say.t("반지름만 해와 지구 사이의 %d배 정도") % int(round(km / 1.495978707e8))
 	var name_: String = _main.session.catalog.short_name(place)
-	return "%s 태양 %s만큼 무거워요. 검은 부분은 %s예요." % [Korean.josa(name_, "은"), (Ui.korean_number(_solar) + " 개") if _solar > 1000.0 else ("%.0f개" % _solar), size_]
+	return Say.t("%s 태양 %s만큼 무거워요. 검은 부분은 %s예요.") % [Korean.josa(name_, "은"), (Ui.korean_number(_solar) + Say.t(" 개")) if _solar > 1000.0 else (Say.t("%.0f개") % _solar), size_]
 
 
 func _preview() -> void:
@@ -207,7 +207,7 @@ func _fly(delta: float) -> void:
 	if _frozen:
 		_red = maxf(_red - delta * 0.9, 0.0)
 		if _clock > 2.2:
-			_miss("사건의 지평선에 닿았어요. 밖에서 보면 편지는 거기서 점점 붉고 어두워지며 멈춘 것처럼 보여요.")
+			_miss(Say.t("사건의 지평선에 닿았어요. 밖에서 보면 편지는 거기서 점점 붉고 어두워지며 멈춘 것처럼 보여요."))
 		return
 	var steps := maxi(int(round(delta / STEP)), 1)
 	for _step: int in range(steps):
@@ -234,7 +234,7 @@ func _fly(delta: float) -> void:
 			_arrive()
 			return
 		if not AREA.has_point(_at) or _far_clock > 7.0:
-			_miss("너무 세거나 약했나 봐요. 회색 길이 방금 쏜 길이에요." if _tries == 0 else "블랙홀에 가까이 지날수록 더 크게 휘어요.")
+			_miss(Say.t("너무 세거나 약했나 봐요. 회색 길이 방금 쏜 길이에요.") if _tries == 0 else Say.t("블랙홀에 가까이 지날수록 더 크게 휘어요."))
 			return
 	_trail.append(_at)
 
@@ -245,10 +245,10 @@ func _arrive() -> void:
 	_clock = 0.0
 	_marks_now.append(2 if _tries == 0 else 1)
 	pips(3, _marks_now)
-	pop("쏙!", board.position + _box + Vector2(0, -50))
+	pop(Say.t("쏙!"), board.position + _box + Vector2(0, -50))
 	Sfx.play("stamp")
 	Sfx.play("friend")
-	write(_foot, "도착했어요! 우리 시계로 %.2f초 걸렸는데, 편지에 붙인 시계는 %.2f초만 흘렀어요. 블랙홀 곁에서는 시간이 느리게 가요." % [_far_clock, _own_clock])
+	write(_foot, Say.t("도착했어요! 우리 시계로 %.2f초 걸렸는데, 편지에 붙인 시계는 %.2f초만 흘렀어요. 블랙홀 곁에서는 시간이 느리게 가요.") % [_far_clock, _own_clock])
 
 
 func _miss(words: String) -> void:
@@ -263,7 +263,7 @@ func _miss(words: String) -> void:
 		_angle = _answer[0]
 		_power = _answer[1]
 		_path = _trace(_angle, _power, 4.0)["points"]
-		write(_foot, "이 길로 쏘면 들어가요. 다음 우체통에 도전해 봐요.")
+		write(_foot, Say.t("이 길로 쏘면 들어가요. 다음 우체통에 도전해 봐요."))
 	else:
 		_state = "aim"
 		_preview()
@@ -429,7 +429,7 @@ func _draw_letter(c: Control, at: Vector2, angle: float, red: float) -> void:
 
 ## 우리 시계와 편지 시계. 바늘이 어긋나는 것이 보인다.
 func _draw_clocks(c: Control) -> void:
-	var list := [["우리 시계", _far_clock], ["편지 시계", _own_clock]]
+	var list := [[Say.t("우리 시계"), _far_clock], [Say.t("편지 시계"), _own_clock]]
 	for slot: int in range(2):
 		var at := Vector2(884 + slot * 118, 84)
 		c.draw_circle(at, 38.0, Ui.STAMP_PAPER, true, -1.0, true)

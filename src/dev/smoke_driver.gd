@@ -7,6 +7,9 @@ extends Node
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
 
 const Schema := preload("res://src/contracts/schema.gd")
+const Say := preload("res://src/core/say.gd")
+const Korean := preload("res://src/core/korean.gd")
+const Leftovers := preload("res://src/dev/leftovers.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
@@ -17,6 +20,7 @@ var _seconds := 40.0
 var _failures: Array = []
 var _passed := 0
 var _shots := 0
+var _left: Dictionary = {}
 var _frames: PackedFloat32Array = []
 var _measuring := false
 var _lines: PackedStringArray = []
@@ -90,6 +94,10 @@ func _until(done: Callable, seconds: float) -> bool:
 func _shot(name_: String) -> void:
 	await RenderingServer.frame_post_draw
 	_shots += 1
+	for words: String in Leftovers.find(_main):
+		if not _left.has(words):
+			_left[words] = true
+			_check(false, "우리말 남음(%s): %s" % [name_, words.replace("\n", " / ")])
 	get_viewport().get_texture().get_image().save_png(_output.path_join("%02d_%s.png" % [_shots, name_]))
 
 
@@ -174,6 +182,7 @@ func _wheel(at: Vector2, down: bool, notches: int = 1) -> void:
 
 ## 화면에 보이는 단추 가운데 그 글이 들어 있는 것
 func _find(words: String, under: Node = null) -> Button:
+	words = Say.t(words)
 	for node: Node in (under if under != null else _main).find_children("*", "Button", true, false):
 		var button := node as Button
 		if button.is_visible_in_tree() and not button.is_queued_for_deletion() and words in _text_of(button):
@@ -186,6 +195,11 @@ func _text_of(button: Button) -> String:
 	for child: Node in button.find_children("*", "Label", true, false):
 		all += " " + (child as Label).text
 	return all
+
+
+## "화성으로 떠나기" 처럼 가는 곳의 이름이 든 단추의 글
+func _go_to(place: String) -> String:
+	return Say.t("%s 떠나기") % Korean.josa(_session().catalog.short_name(place), "으로")
 
 
 ## 단추의 한가운데를 마우스로 누른다. 화면 밖이거나 다른 것에 가려 있으면 실패로 친다.
@@ -278,7 +292,7 @@ func _begin() -> void:
 	_check(_main.view._index == 1, "집배원을 눌러 고르기")
 	await _key(KEY_LEFT)
 	var hero: String = _main.view._heroes[_main.view._index]["id"]
-	await _press("떠나기")
+	await _press(Say.t("%s 함께 떠나기") % Korean.josa(_session().worlds.hero(hero)["name"], "와"))
 	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "지구에 내려선다")
 	_check(_session().hero_id() == hero, "고른 집배원으로 시작한다")
 
@@ -465,7 +479,7 @@ func _catch_letters(flight: Node) -> void:
 
 func _deliver() -> void:
 	_note("■ 달에 내려 편지 전하기")
-	await _press("달에 내리기")
+	await _press(Say.t("%s에 내리기") % _session().catalog.short_name("sol.earth.moon"))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:sol.earth.moon", 4.0), "달에 내린다")
 	var view: Node = _main.view
 	await _until(func() -> bool: return not view._landing, 6.0)
@@ -593,9 +607,9 @@ func _base() -> void:
 	await _press("살림", _main.sheet())
 	await _wait(0.4)
 	await _shot("base_home")
-	await _press("10배", _main.sheet())
+	await _press(Say.t("%d배") % 10, _main.sheet())
 	_check(int(_state()["speed"]) == 10, "시간 빠르기를 바꾼다")
-	await _press("1배", _main.sheet())
+	await _press(Say.t("%d배") % 1, _main.sheet())
 	await _key(KEY_C)
 	await _wait(0.4)
 	_check(_main.sheet() == null, "C 로 기지 종이를 접는다")
@@ -666,7 +680,7 @@ func _halfway() -> void:
 	await _wait(1.4)
 	_main.view.select("sol.mars", true)
 	await _wait(0.8)
-	await _press("화성으로 떠나기")
+	await _press(_go_to("sol.mars"))
 	_check(await _until(func() -> bool: return _main.view.get("flight") != null, 4.0), "화성으로 떠난다")
 	await _wait(3.2)
 	var left: int = int(_state()["ship"]["travel_ticks_remaining"])
@@ -754,7 +768,7 @@ func _run_dry(reload: bool) -> void:
 	await _wait(1.2)
 	_main.view.select("sol.mercury", true)
 	await _wait(0.8)
-	_check(_find("수성으로 떠나기").disabled, "모자라면 그냥은 못 떠난다")
+	_check(_find(_go_to("sol.mercury")).disabled, "모자라면 그냥은 못 떠난다")
 	await _press("그래도 떠나기")
 	_check(await _until(func() -> bool: return _main.view.get("flight") != null, 5.0), "모자란 채로 떠난다")
 	await _wait(1.0)
@@ -790,23 +804,23 @@ func _exo() -> void:
 	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_planets"), "P 로 행성 도감을 편다"):
 		return
 	_main.sheet()._search.grab_focus()
-	await _type("케플러 186")
+	await _type("케플러 186" if Say.tongue == "ko" else "kepler 186")
 	await _wait(0.8)
-	await _press("케플러-186 f")
+	await _press(_session().catalog.short_name(EXO))
 	await _wait(0.4)
 	await _shot("exo_book")
 	await _press("지도에서 보기")
 	await _wait(2.0)
 	_check(_main.sheet() == null and _main.view.body_pick() == EXO, "지도에서 그 행성을 고른다(%s)" % _main.view.body_pick())
 	await _shot("exo_map")
-	await _press("떠나기")
+	await _press(_go_to(EXO))
 	_check(await _until(func() -> bool: return _main.view.get("flight") != null, 5.0), "외계행성으로 떠난다")
 	await _wait(1.0)
 	await _key(KEY_F)
 	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == EXO, 24.0), "외계행성에 닿는다")
 	await _wait(1.6)
 	await _shot("exo_arrive")
-	await _press("내리기")
+	await _press(Say.t("%s에 내리기") % _session().catalog.short_name(EXO))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:" + EXO, 5.0), "외계행성에 내린다")
 	var view: Node = _main.view
 	await _until(func() -> bool: return not view._landing, 8.0)
@@ -842,7 +856,7 @@ func _trip() -> void:
 	await _wait(0.8)
 	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_trips"), "K 로 별자리 책을 편다"):
 		return
-	await _press("거문고자리")
+	await _press("거문고자리" if Say.tongue == "ko" else Say.t("거문고"))
 	await _wait(0.3)
 	_check(_main.sheet().picked == "lyra", "별자리를 고른다")
 	await _shot("trip_book")
@@ -906,7 +920,7 @@ func _far() -> void:
 	await _wait(1.4)
 	_main.view.select("cygx1", true)
 	await _wait(1.0)
-	await _press("백조자리 X-1로 떠나기")
+	await _press(_go_to("cygx1"))
 	_check(await _until(func() -> bool: return _main.view.get("flight") != null, 5.0), "블랙홀로 떠난다")
 	await _wait(5.0)
 	await _shot("wormhole_out")
@@ -969,8 +983,8 @@ func _relay() -> void:
 	# 웜홀 우편로로 지구에 돌아온다
 	_main.view.select("sol.earth", true)
 	await _wait(1.0)
-	_check(_find("떠나기") != null and not _find("떠나기").disabled, "지구로는 언제나 돌아갈 수 있다")
-	await _press("떠나기")
+	_check(_find(_go_to(Schema.EARTH)) != null and not _find(_go_to(Schema.EARTH)).disabled, "지구로는 언제나 돌아갈 수 있다")
+	await _press(_go_to(Schema.EARTH))
 	_check(await _until(func() -> bool: return _main.view.get("flight") != null, 3.0), "블랙홀에서 떠난다")
 	await _wait(1.6)
 	await _shot("portal")

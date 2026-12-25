@@ -34,12 +34,12 @@ var _total := 0
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "본보기와 같은 자리에 검은 실을 넣어요.",
-		"how": ["북이 왼쪽에서 오른쪽으로 지나가며 무지개 천을 짜요.", [["Space"], "북이 검은 줄 자리에 왔을 때 눌러서 검은 실을 넣어요."], "본보기에 없는 자리에 넣으면 천이 어긋나요."],
-		"keys": [[["Space"], "검은 실 넣기"]],
-		"why_title": "별빛의 검은 줄은 무엇일까요?",
-		"why": "원소마다 좋아하는 빛깔이 정해져 있어요. 별빛이 별의 겉을 지날 때 원소가 자기 빛깔을 가져가면, 무지개의 그 자리가 검게 비어요. 그래서 별에 가 보지 않아도 별이 무엇으로 되어 있는지 알 수 있어요. 직녀성은 이렇게 빛을 펼쳐 찍은 첫 별이에요.",
-		"lines": {3: "줄 하나 어긋나지 않았어요. 직녀도 깜짝 놀랄 솜씨예요!", 2: "고운 천이 나왔어요. 목도리를 만들어도 되겠어요.", 1: "조금 삐뚤빼뚤하지만 따뜻한 천이에요. 자를 보며 자리를 외워 봐요."},
+		"goal": Say.t("본보기와 같은 자리에 검은 실을 넣어요."),
+		"how": [Say.t("북이 왼쪽에서 오른쪽으로 지나가며 무지개 천을 짜요."), [["Space"], Say.t("북이 검은 줄 자리에 왔을 때 눌러서 검은 실을 넣어요.")], Say.t("본보기에 없는 자리에 넣으면 천이 어긋나요.")],
+		"keys": [[["Space"], Say.t("검은 실 넣기")]],
+		"why_title": Say.t("별빛의 검은 줄은 무엇일까요?"),
+		"why": Say.t("원소마다 좋아하는 빛깔이 정해져 있어요. 별빛이 별의 겉을 지날 때 원소가 자기 빛깔을 가져가면, 무지개의 그 자리가 검게 비어요. 그래서 별에 가 보지 않아도 별이 무엇으로 되어 있는지 알 수 있어요. 직녀성은 이렇게 빛을 펼쳐 찍은 첫 별이에요."),
+		"lines": {3: Say.t("줄 하나 어긋나지 않았어요. 직녀도 깜짝 놀랄 솜씨예요!"), 2: Say.t("고운 천이 나왔어요. 목도리를 만들어도 되겠어요."), 1: Say.t("조금 삐뚤빼뚤하지만 따뜻한 천이에요. 자를 보며 자리를 외워 봐요.")},
 	}
 
 
@@ -58,7 +58,7 @@ func prepare() -> void:
 	_laid = []
 	_shuttle = 0.0
 	_state = "look"
-	_head.text = "%s의 천" % BOLTS[_plan[0]][0]
+	_head.text = Say.t("%s의 천") % Say.t(BOLTS[_plan[0]][0])
 	write(_foot, "")
 
 
@@ -101,8 +101,8 @@ func _next_bolt() -> void:
 	_clack = 0
 	_state = "look"
 	_clock = 0.0
-	_head.text = "%s의 천" % bolt[0] if bolt[0] != "먼 은하" else "먼 은하의 천"
-	write(_foot, "검은 줄이 어디 있는지 보아 두세요. 아래 자의 숫자는 빛의 물결 길이예요.")
+	_head.text = Say.t("%s의 천") % Say.t(bolt[0]) if bolt[0] != "먼 은하" else Say.t("먼 은하의 천")
+	write(_foot, Say.t("검은 줄이 어디 있는지 보아 두세요. 아래 자의 숫자는 빛의 물결 길이예요."))
 
 
 func _look_seconds() -> float:
@@ -141,11 +141,11 @@ func press(name_: String) -> void:
 	if near <= 3.0 * loose:
 		_good.append(which)
 		_total += 2
-		pop("딱!", at, Ui.STAR, 44)
+		pop(Say.t("딱!"), at, Ui.STAR, 44)
 	elif near <= 7.5 * loose:
 		_good.append(which)
 		_total += 1
-		pop("좋아요", at, Ui.PAPER, 34)
+		pop(Say.t("좋아요"), at, Ui.PAPER, 34)
 	else:
 		_stray += 1
 		Sfx.play("miss", 0.6)
@@ -163,7 +163,7 @@ func play(delta: float) -> void:
 			if _clock > _look_seconds():
 				_state = "weave"
 				_clock = 0.0
-				write(_foot, "북이 검은 줄 자리에 오면 검은 실을 넣어요." if tier == 0 or easy else "이제 외운 대로 짜요. 북이 그 자리에 오면 검은 실을 넣어요.")
+				write(_foot, Say.t("북이 검은 줄 자리에 오면 검은 실을 넣어요.") if tier == 0 or easy else Say.t("이제 외운 대로 짜요. 북이 그 자리에 오면 검은 실을 넣어요."))
 		"weave":
 			_shuttle = minf(_clock / _weave_seconds(), 1.0)
 			if floori(_shuttle * 14.0) != _clack:
@@ -187,7 +187,7 @@ func _judge() -> void:
 	_marks_now.append(2 if whole and _stray == 0 else (1 if _good.size() * 2 >= _lines.size() else -1))
 	pips(_plan.size(), _marks_now)
 	Sfx.play("mission" if whole and _stray == 0 else "good")
-	write(_foot, BOLTS[_plan[_round]][2])
+	write(_foot, Say.t(BOLTS[_plan[_round]][2]))
 	if whole and _stray == 0:
 		stage.hero.cheer(1.2)
 		stage.guest.cheer(1.2)
@@ -203,7 +203,7 @@ func _finish() -> void:
 func paint(c: Control) -> void:
 	# 본보기
 	var shown := _sample_shown()
-	c.draw_string(Ui.font("bold"), SAMPLE.position + Vector2(0, -14), "본보기", HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)
+	c.draw_string(Ui.font("bold"), SAMPLE.position + Vector2(0, -14), Say.t("본보기"), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)
 	paper_box(c, SAMPLE.grow(6), Ui.STAMP_PAPER)
 	c.draw_texture_rect(_cloth, SAMPLE, false, Color(1, 1, 1, 0.25 + 0.75 * shown))
 	if shown > 0.02:
@@ -211,7 +211,7 @@ func paint(c: Control) -> void:
 			var x := SAMPLE.position.x + SAMPLE.size.x * _along(nm)
 			c.draw_rect(Rect2(x - 4.0, SAMPLE.position.y, 8.0, SAMPLE.size.y), Color(Ui.INK, shown))
 	else:
-		words_at(c, "외운 대로 짜 봐요", SAMPLE.get_center(), 26)
+		words_at(c, Say.t("외운 대로 짜 봐요"), SAMPLE.get_center(), 26)
 	# 자
 	var y := 268.0
 	c.draw_line(Vector2(CLOTH.position.x, y), Vector2(CLOTH.end.x, y), Ui.INK, 3.0)

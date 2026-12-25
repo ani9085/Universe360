@@ -2,6 +2,8 @@ extends "res://scenes/games/game_sheet.gd"
 ## 달고나 뽑기(이오). 바늘로 모양의 선을 따라 긋는다. 목성이 이오를 주무를 때는 땅이 흔들리므로 바늘을 떼야 한다.
 ## 마우스는 선을 직접 따라 긋고, 글쇠는 누르는 동안 바늘이 선을 따라간다(모서리에서는 떼었다 다시 누른다).
 
+
+
 const CENTER := Vector2(540, 350)
 const RADIUS := 304.0
 const STEP := 6.0
@@ -37,12 +39,12 @@ var _bits: Array = []
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": "선을 따라 살살 그어서 모양을 떼어 내요.",
-		"how": ["마우스를 누른 채 선을 따라 그어요. 선을 벗어나거나 너무 빠르면 금이 가요.", [["Space"], "누르고 있으면 바늘이 선을 따라가요. 모서리에서는 뗐다가 다시 눌러요."], "땅이 흔들릴 때는 바늘을 떼요."],
-		"keys": [[["마우스"], "선 따라 긋기"], [["Space"], "누르는 동안 긋기"]],
-		"why_title": "이오의 땅은 왜 흔들릴까요?",
-		"why": "이오는 목성에 아주 가까이서 돌아요. 목성과 이웃 달들이 번갈아 당기는 바람에 땅이 100미터까지 부풀었다 꺼지고, 그 힘으로 속이 뜨거워져 화산이 뿜어 나와요.",
-		"lines": {3: "금 하나 없이 떼어 냈어요! 달고니들이 숨도 못 쉬고 봤어요.", 2: "금은 갔지만 모양은 온전해요.", 1: "부서졌네요. 그래도 달고나는 맛있어요."},
+		"goal": Say.t("선을 따라 살살 그어서 모양을 떼어 내요."),
+		"how": [Say.t("마우스를 누른 채 선을 따라 그어요. 선을 벗어나거나 너무 빠르면 금이 가요."), [["Space"], Say.t("누르고 있으면 바늘이 선을 따라가요. 모서리에서는 뗐다가 다시 눌러요.")], Say.t("땅이 흔들릴 때는 바늘을 떼요.")],
+		"keys": [[[Say.t("마우스")], Say.t("선 따라 긋기")], [["Space"], Say.t("누르는 동안 긋기")]],
+		"why_title": Say.t("이오의 땅은 왜 흔들릴까요?"),
+		"why": Say.t("이오는 목성에 아주 가까이서 돌아요. 목성과 이웃 달들이 번갈아 당기는 바람에 땅이 100미터까지 부풀었다 꺼지고, 그 힘으로 속이 뜨거워져 화산이 뿜어 나와요."),
+		"lines": {3: Say.t("금 하나 없이 떼어 냈어요! 달고니들이 숨도 못 쉬고 봤어요."), 2: Say.t("금은 갔지만 모양은 온전해요."), 1: Say.t("부서졌네요. 그래도 달고나는 맛있어요.")},
 	}
 
 
@@ -56,7 +58,7 @@ func prepare() -> void:
 
 func begin() -> void:
 	_shape = [["circle", "triangle"][rng.randi() % 2], "star", "umbrella"][tier]
-	goal("%s 모양을 떼어 내요." % SHAPES[_shape])
+	goal(Say.t("%s 모양을 떼어 내요.") % Say.t(SHAPES[_shape]))
 	_make_path(_outline(_shape))
 	_left = _path.size()
 	_limit = [4, 4, 3][tier] + (2 if easy else 0)
@@ -180,7 +182,7 @@ func _shake_ground(delta: float) -> void:
 				_quake = "warn"
 				_next = 1.0 * (1.4 if easy else 1.0)
 				Sfx.play("tock")
-				say("온다! 바늘 떼!", 1.6)
+				say(Say.t("온다! 바늘 떼!"), 1.6)
 		"warn":
 			if _next <= 0.0:
 				_quake = "shake"
@@ -189,7 +191,7 @@ func _shake_ground(delta: float) -> void:
 				Sfx.play("thud")
 		"shake":
 			if held.has("act") or _pressing:
-				_crack("흔들려서 금이 갔어요")
+				_crack(Say.t("흔들려서 금이 갔어요"))
 			if _next <= 0.0:
 				_quake = "calm"
 				_next = rng.randf_range(3.6, 6.4) * [1.15, 1.0, 0.8][tier]
@@ -200,7 +202,7 @@ func _walk_needle(delta: float) -> void:
 	if _parked >= 0:
 		_hold += delta
 		if _hold > 0.55 * (1.6 if easy else 1.0):
-			_crack("모서리에서는 뗐다가 다시 눌러요")
+			_crack(Say.t("모서리에서는 뗐다가 다시 눌러요"))
 			_hold = 0.0
 		return
 	_walk += delta * [138.0, 150.0, 165.0][tier] / STEP
@@ -257,9 +259,9 @@ func _carve(from: Vector2, to: Vector2) -> void:
 		if gap < 13.0:
 			_mark(spot)
 	if to.distance_to(CENTER) < RADIUS and near > (34.0 if easy else 25.0):
-		_crack("선을 벗어났어요")
+		_crack(Say.t("선을 벗어났어요"))
 	elif _speed > ([1050.0, 900.0, 800.0][tier] * (1.5 if easy else 1.0)):
-		_crack("너무 빨라요. 살살 그어요")
+		_crack(Say.t("너무 빨라요. 살살 그어요"))
 
 
 func _mark(spot: int) -> void:
@@ -377,7 +379,7 @@ func paint(c: Control) -> void:
 	if _quake != "calm" and phase == "play":
 		var sign_ := Rect2(CENTER.x - 170, 40, 340, 64)
 		c.draw_rect(sign_, Ui.POSTBOX)
-		words_at(c, "바늘을 떼요!", sign_.get_center(), 36, Ui.PAPER, "title")
+		words_at(c, Say.t("바늘을 떼요!"), sign_.get_center(), 36, Ui.PAPER, "title")
 
 
 func _draw_needle(c: Control, at: Vector2) -> void:

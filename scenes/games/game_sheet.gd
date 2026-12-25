@@ -15,6 +15,7 @@ extends Control
 
 signal finished(stars: int)
 
+const Say := preload("res://src/core/say.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -194,7 +195,7 @@ func _build_tags() -> void:
 	corner.offset_left = -28
 	corner.offset_right = -28
 	corner.offset_top = 28
-	corner.add_child(Ui.icon_button("close", "놀이 그만하기 (Esc)", close))
+	corner.add_child(Ui.icon_button("close", Say.t("놀이 그만하기 (Esc)"), close))
 	_papers.add_child(corner)
 	# 위 가운데: 진행 칸
 	_pips = Control.new()
@@ -261,14 +262,14 @@ func _show_intro() -> void:
 			line.add_child(Ui.para(str(entry), 580.0))
 		rows.add_child(line)
 	body.add_child(rows)
-	body.add_child(Ui.toggle("느긋하게 하기", easy, func(on: bool) -> void:
+	body.add_child(Ui.toggle(Say.t("느긋하게 하기"), easy, func(on: bool) -> void:
 		easy = on
 		Settings.set_value("easy", on)
 	))
 	var line := Ui.row(16)
-	var go := Ui.action("시작하기", start_play, 24)
+	var go := Ui.action(Say.t("시작하기"), start_play, 24)
 	line.add_child(go)
-	line.add_child(Ui.button("돌아가기", close, 24))
+	line.add_child(Ui.button(Say.t("돌아가기"), close, 24))
 	body.add_child(line)
 	Ui.focus(go)
 
@@ -355,7 +356,7 @@ func _draw_canvas() -> void:
 		paint(_canvas)
 	if phase == "ready":
 		var at := size * Vector2(0.5, 0.42)
-		words_at(_canvas, "준비!", at, 120, Ui.PAPER, "title", Ui.INK, 26)
+		words_at(_canvas, Say.t("준비!"), at, 120, Ui.PAPER, "title", Ui.INK, 26)
 
 
 static func _moved(points: PackedVector2Array, by: Vector2) -> PackedVector2Array:
@@ -536,8 +537,8 @@ func mark_choice(slot: int, on: bool = true) -> void:
 ## 두 사람이 겨루는 놀이의 점수판: 이름과 채워지는 별 칸.
 func versus(c: Control, own: int, other: int, need: int) -> void:
 	var font := Ui.font("bold")
-	var name_a := "나"
-	var name_b := str(person.get("name", "이웃"))
+	var name_a := Say.t("나")
+	var name_b := str(person.get("name", Say.t("이웃")))
 	var wide_a := font.get_string_size(name_a, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
 	var wide_b := font.get_string_size(name_b, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
 	var step := 34.0
@@ -601,11 +602,11 @@ func _show_result() -> void:
 	var lines: Dictionary = _info.get("lines", {})
 	body.add_child(Ui.para(str(lines.get(_earned, "")), 600.0, 26))
 	var why := Ui.column(6)
-	why.add_child(Ui.text(str(_info.get("why_title", "이 놀이에 담긴 우주")), Ui.SMALL, Ui.AIRBLUE, true))
+	why.add_child(Ui.text(str(_info.get("why_title", Say.t("이 놀이에 담긴 우주"))), Ui.SMALL, Ui.AIRBLUE, true))
 	why.add_child(Ui.para(str(_info.get("why", "")), 600.0))
 	body.add_child(why)
 	var line := Ui.row(16)
-	var again := Ui.action("다시 하기", restart, 24) if _earned < 2 else Ui.button("다시 하기", restart, 24)
+	var again := Ui.action(Say.t("다시 하기"), restart, 24) if _earned < 2 else Ui.button(Say.t("다시 하기"), restart, 24)
 	var home := Ui.button(_home_words(), leave, 24) if _earned < 2 else Ui.action(_home_words(), leave, 24)
 	line.add_child(again if _earned < 2 else home)
 	line.add_child(home if _earned < 2 else again)
@@ -622,7 +623,7 @@ func _show_result() -> void:
 
 
 func _home_words() -> String:
-	return "마을로 돌아가기" if stage != null else "지도로 돌아가기"
+	return Say.t("마을로 돌아가기") if stage != null else Say.t("지도로 돌아가기")
 
 
 func _draw_stars(c: Control, count: int) -> void:

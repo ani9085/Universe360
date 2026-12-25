@@ -3,6 +3,7 @@ extends RefCounted
 ## 계약: grant(state, trigger) 는 받은 상태를 직접 고친다(호출자가 복사본을 넘긴다).
 ##       apply(state, command) -> {ok, code, message, state}   READ_LETTER
 
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const PATH := "res://data/letters/letters.json"
@@ -67,7 +68,7 @@ func grant(state: Dictionary, trigger: String) -> String:
 	if id.is_empty() or id in received:
 		return ""
 	received.append(id)
-	Schema.add_log(state, "LETTER", "'%s' 편지가 도착했어요." % _letters[id]["title"])
+	Schema.add_log(state, "LETTER", Say.t("'%s' 편지가 도착했어요.") % _letters[id]["title"])
 	return id
 
 
@@ -107,7 +108,7 @@ func unread(state: Dictionary) -> Array:
 func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 	var id: Variant = command.get("letter_id")
 	if not has_letter(id) or id not in state["letters"]["received"]:
-		return Schema.result(false, "INVALID_TARGET", "아직 받지 않은 편지예요.", state.duplicate(true))
+		return Schema.result(false, "INVALID_TARGET", Say.t("아직 받지 않은 편지예요."), state.duplicate(true))
 	var next := state.duplicate(true)
 	var box: Dictionary = next["letters"]
 	if id not in box["read"]:
