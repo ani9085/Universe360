@@ -10,10 +10,11 @@ src/contracts/      상태 스키마 v3 (schema.gd)
 src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd)
 src/catalog/        천체 카탈로그, 궤도 모델, 은하 지도 자료
 src/navigation/     이동·연료·착륙, 연료가 떨어졌을 때(drift.gd)
-src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통
+src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통, 탐험(outing.gd: 카드·보물·돌림판·도장)
 src/letters/        우주 이론 편지
-src/content/        행성마다의 이야기와 주인공, 외계행성의 마을(exo_worlds.gd), 별자리 길(star_trips.gd)
-src/colony/         지형 생성기, 기지 경제
+src/content/        행성마다의 이야기와 주인공, 외계행성의 마을(exo_worlds.gd), 별자리 길(star_trips.gd),
+                    행성 카드(planet_card.gd), 보물(treasures.gd), 이웃의 말(alien.gd), 산과 강 이야기(land.gd)
+src/colony/         지형 생성기, 산·강·다리·외딴집의 자리(scenery.gd), 기지 경제
 src/autonomy/       추천, 자율 건설, 할 일
 src/ui/             종이 화면 부품, 아이콘, 소리, 음악, 설정
 src/dev/            자동 검사와 화면 찍기 (게임 규칙에는 쓰이지 않음)
@@ -41,11 +42,11 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 
 모든 값은 Dictionary/Array/int/bool/String이며 `local_pose`만 float입니다. 검증은 `Schema.validate_state`, 옛 저장은 `Schema.migrate_v2`가 옮깁니다.
 
-- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, trips{별자리: {best(1~3)}}, voyage, mail, capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
+- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, trips{별자리: {best(1~3)}}, cards[카드를 읽은 곳], stamps{곳: [도장]}, voyage, mail, capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
 - **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, drift_at, way, helper|null, slow|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
   - `drift_at` 연료가 떨어져 배가 멈추는 때(0이면 멈추지 않음), `way` 고른 방법(`"" | swingby | sail | friend`), `helper` 도와준 이웃이 사는 곳, `slow {from, base, ticks}` 천천히 가는 구간
 - **voyage**: `{drifts, swingby, sail, friend, helpers[]}` — 연료가 떨어졌던 횟수와 고른 방법
-- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed}`
+- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, dug, spins, last_spin}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -114,6 +115,10 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}
 {"type":"GAZE","place_id":"sol.earth.moon"}             같이 별 보기. '아는 사이'부터, 친밀도는 곳마다 처음 한 번만
+{"type":"READ_CARD","place_id":"sol.mars"}              행성 카드를 읽었다. 어디서든 된다
+{"type":"DIG","place_id":"sol.earth.moon"}              보물 파기. 지도를 받은 다음 한 번
+{"type":"SPIN","place_id":"sol.earth.moon"}             행성 돌림판. 나올 칸은 씨앗과 돌린 횟수로 정해진다
+{"type":"STAMP","place_id":"sol.earth.moon","kind":"arrive"}   탐험 수첩에 도장 찍기. 어디서든 된다
 {"type":"SLINGSHOT","place_id":"m87","stars":2}         중계소 놀이 결과
 {"type":"TRIP","trip_id":"orion","stars":3}             별자리 편지 길을 다녀온 결과. 날아가는 중만 아니면 된다
 {"type":"WRITE_CAPSULE","place_id":"m87","text":"…"}    {"type":"OPEN_CAPSULE"}
@@ -125,7 +130,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"SET_SPEED","speed":10}   {"type":"SET_PAUSED","paused":true}
 ```
 
-GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER와 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
+GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER·DIG·SPIN과 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
 
 ## tick과 저장
 

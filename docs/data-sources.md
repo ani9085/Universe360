@@ -210,6 +210,85 @@ K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
 | 이웃의 구조 | [Rescue Agreement](https://en.wikipedia.org/wiki/Rescue_Agreement), [Soyuz MS-23](https://en.wikipedia.org/wiki/Soyuz_MS-23), [Mission Extension Vehicle](https://en.wikipedia.org/wiki/Mission_Extension_Vehicle), [Apollo 13](https://en.wikipedia.org/wiki/Apollo_13), [Free-return trajectory](https://en.wikipedia.org/wiki/Free-return_trajectory) |
 | 그 밖의 생각들 | [Bussard ramjet](https://en.wikipedia.org/wiki/Bussard_ramjet), [Mars Oxygen ISRU Experiment](https://en.wikipedia.org/wiki/Mars_Oxygen_ISRU_Experiment), [Ion thruster](https://en.wikipedia.org/wiki/Ion_thruster) |
 
+### 행성 카드
+
+| 행성 카드에 적은 것 | 확인한 곳 |
+|---|---|
+| 행성의 하루, 온도, 공기, 크기 | [NASA NSSDCA Planetary Fact Sheet (2026-11-13판)](https://nssdc.gsfc.nasa.gov/planetary/factsheet/), [NASA Mercury](https://science.nasa.gov/mercury/facts/), [NASA Venus](https://science.nasa.gov/venus/facts/), [NASA Mars](https://science.nasa.gov/mars/facts/), [NASA Jupiter](https://science.nasa.gov/jupiter/facts/), [NASA Saturn](https://science.nasa.gov/saturn/facts/), [NASA Uranus](https://science.nasa.gov/uranus/facts/), [NASA Neptune](https://science.nasa.gov/neptune/facts/) |
+| 찾은 달의 수(2026년 10월까지. 화성 2, 목성 115, 토성 293, 천왕성 29, 해왕성 16, 명왕성 5) | [JPL SSD, 위성 발견 기록](https://ssd.jpl.nasa.gov/sats/discovery.html) |
+| 수성의 메신저호와 베피콜롬보 | [NASA MESSENGER](https://science.nasa.gov/mission/messenger/), [Universe Today](https://www.universetoday.com/articles/bepicolombo-captures-mercury-orbit-after-8-year-trip), [Space.com](https://www.space.com/space-exploration/missions/esa-jaxa-bepicolomobo-mission-mercury-orbit-arrival) |
+| 금성의 베네라 7호, 지구가 떠오르는 사진 | [Venera 7](https://en.wikipedia.org/wiki/Venera_7), [Earthrise](https://en.wikipedia.org/wiki/Earthrise) |
+| 달을 돌아온 아르테미스 2호(2026년 4월) | [OPB](https://www.opb.org/article/2026/04/10/artemis-ii-astronauts-return-from-moon-with-a-splashdown-to-close-out-a-record-breaking-lunar-voyage) |
+| 화성의 퍼서비어런스, 목성의 주노, 유로파 클리퍼 | [Mars 2020](https://science.nasa.gov/mission/mars-2020-perseverance/), [Juno](https://science.nasa.gov/mission/juno/), [Europa Clipper](https://science.nasa.gov/mission/europa-clipper/) |
+| 이오, 유로파, 타이탄, 천왕성, 해왕성, 명왕성 | [Io](https://en.wikipedia.org/wiki/Io_(moon)), [Europa](https://en.wikipedia.org/wiki/Europa_(moon)), [Titan](https://en.wikipedia.org/wiki/Titan_(moon)), [Uranus](https://en.wikipedia.org/wiki/Uranus), [Neptune](https://en.wikipedia.org/wiki/Neptune), [Pluto](https://en.wikipedia.org/wiki/Pluto) |
+| 시리우스, 타우 세티, 알타이르, 직녀성, 플레이아데스, 북극성, 베텔게우스, 안드로메다은하 | [Sirius](https://en.wikipedia.org/wiki/Sirius), [Tau Ceti](https://en.wikipedia.org/wiki/Tau_Ceti), [Altair](https://en.wikipedia.org/wiki/Altair), [Vega](https://en.wikipedia.org/wiki/Vega), [Pleiades](https://en.wikipedia.org/wiki/Pleiades), [Polaris](https://en.wikipedia.org/wiki/Polaris), [Betelgeuse](https://en.wikipedia.org/wiki/Betelgeuse), [Andromeda Galaxy](https://en.wikipedia.org/wiki/Andromeda_Galaxy) |
+| 백조자리 X-1, 궁수자리 A*, M87* | [Cygnus X-1](https://en.wikipedia.org/wiki/Cygnus_X-1), [Sagittarius A*](https://en.wikipedia.org/wiki/Sagittarius_A*), [Messier 87](https://en.wikipedia.org/wiki/Messier_87) |
+| 지금 알려진 가장 가까운 블랙홀 가이아 BH21(2026년 12월 2일) | [ESA Gaia DR4](https://www.cosmos.esa.int/web/gaia/dr4-black-holes) |
+| 외계행성의 크기, 무게, 한 해 | [NASA Exoplanet Archive, 2026-12-17](https://exoplanetarchive.ipac.caltech.edu/) |
+| 돌림판이 도는 빠르기: 알타이르 0.32일, 직녀성 0.69일 | [Altair](https://en.wikipedia.org/wiki/Altair), [arXiv astro-ph/0509236](https://arxiv.org/abs/astro-ph/0509236), [Vega](https://en.wikipedia.org/wiki/Vega) |
+
+### 카드의 사진
+
+카드의 사진 스무 장은 `tools/photos.py`가 주소와 출처, 쓸 수 있는 조건을 알고 있습니다. `python tools/photos.py list`로 볼 수 있고, `get`을 하면 내려받아 `assets/photos/README.md`에 출처를 함께 적습니다.
+NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 그대로)입니다. 사진이 없으면 게임에서 그린 모습을 보여 주고 그렇게 적습니다.
+
+### 산과 강
+
+| 산과 강 이야기 | 확인한 곳 |
+|---|---|
+| 지구의 바닷속 산맥 6만 5천 km | [NOAA](https://oceanservice.noaa.gov/facts/midoceanridge.html) |
+| 달의 해들리 골짜기 | [Rima Hadley](https://en.wikipedia.org/wiki/Rima_Hadley), [DLR](https://www.dlr.de/en/images/moon-special/hadley-rille-on-the-moon) |
+| 수성의 절벽과 얼음 | [NASA](https://www.nasa.gov/solar-system/the-incredible-shrinking-mercury-is-active-after-all/), [JPL](https://www.jpl.nasa.gov/news/nasa-spacecraft-finds-new-mercury-water-ice-evidence/) |
+| 금성의 발티스 계곡 6,800 km(논문에 따라 7,000~7,400 km) | [JPL](https://www.jpl.nasa.gov/news/longest-channel-in-the-solar-system-discovered), [Baltis Vallis](https://en.wikipedia.org/wiki/Baltis_Vallis) |
+| 올림푸스몬스 26 km(기준면에서는 21.9 km), 예제로의 옛 강 | [NASA Photojournal](https://science.nasa.gov/photojournal/pj-olympus-mons-26/), [Perseverance](https://science.nasa.gov/mission/mars-2020-perseverance/science-highlights/) |
+| 이오의 화산과 로키 파테라 | [Volcanism on Io](https://en.wikipedia.org/wiki/Volcanism_on_Io), [Loki Patera](https://en.wikipedia.org/wiki/Loki_Patera) |
+| 유로파의 얼음 등성이 | [JPL PIA01664](https://www.jpl.nasa.gov/images/pia01664-three-dimensional-view-of-double-ridges-on-europa) |
+| 토성 B 고리의 솟은 곳 2.5 km(3.5 km로 적은 자료도 있음) | [NASA](https://www.nasa.gov/image-article/tallest-peaks/), [JPL PIA12796](https://www.jpl.nasa.gov/images/pia12796-long-spiky-shadows/) |
+| 타이탄의 비드 강과 가장 높은 산 | [JPL](https://www.jpl.nasa.gov/news/cassini-finds-flooded-canyons-on-titan/), [Nature](https://www.nature.com/articles/536253a), [Mithrim Montes](https://en.wikipedia.org/wiki/Mithrim_Montes) |
+| 목성, 천왕성, 해왕성에는 땅이 없음 | [Jupiter](https://science.nasa.gov/jupiter/jupiter-facts/), [Uranus](https://science.nasa.gov/uranus/facts/), [Neptune](https://science.nasa.gov/neptune/facts) |
+| 명왕성의 텐징산과 질소 빙하 | [Tenzing Montes](https://en.wikipedia.org/wiki/Tenzing_Montes), [Geology of Pluto](https://en.wikipedia.org/wiki/Geology_of_Pluto) |
+
+### 보물찾기
+
+| 보물 이야기 | 확인한 곳 |
+|---|---|
+| 지구의 타임캡슐 | [Westinghouse Time Capsules](https://en.wikipedia.org/wiki/Westinghouse_Time_Capsules) |
+| 달의 골프공 | [USGA](https://www.usga.org/content/usga/home-page/articles/2021/02/shepard-moon-club-50th-anniversary-usga-museum.html), [Astronomy](https://www.astronomy.com/observing/alan-shepard-smacked-golf-balls-on-the-moon-and-now-we-know-where-they-landed/) |
+| 수성에 닿은 메신저호 | [NASA Photojournal](https://science.nasa.gov/photojournal/best-determination-of-messengers-impact-location/) |
+| 베네라 14호의 카메라 뚜껑 | [Venera 14](https://en.wikipedia.org/wiki/Venera_14), [NASA APOD](https://science.nasa.gov/image-article/apod-2021-march-17-the-surface-of-venus-from-venera-14/) |
+| 라이트 형제 비행기의 천 | [JPL PIA24291](https://www.jpl.nasa.gov/images/pia24291-swatch-of-wright-brothers-flyer-1-attached-to-mars-helicopter), [Space.com](https://www.space.com/ingenuity-mars-helicopter-wright-flyer-fabric) |
+| 주노의 작은 인형 셋 | [JPL](https://www.jpl.nasa.gov/news/juno-spacecraft-to-carry-three-figurines-to-jupiter-orbit/), [Space.com](https://www.space.com/12546-lego-figures-jupiter-juno-spacecraft.html) |
+| 갈릴레이의 관찰 공책 | [NASA](https://www.nasa.gov/history/410-years-ago-galileo-discovers-jupiters-moons), [Museo Galileo](https://brunelleschi.imss.fi.it/galileopalazzostrozzi/object/GalileoGalileiAutographDiaryOfObservationsOfJupiter.html), [미국 의회도서관](https://www.loc.gov/item/2021667673/) |
+| 유로파 클리퍼의 금속판 | [NASA, 시](https://science.nasa.gov/mission/europa-clipper/message-in-a-bottle-poem/), [NASA, 금속판](https://science.nasa.gov/mission/europa-clipper/europa-clipper-vault-plate/) |
+| 카시니의 서명 61만 6,400개 | [NASA](https://science.nasa.gov/resource/616400-signatures/), [JPL](https://www.jpl.nasa.gov/news/signatures-from-earth-board-spacecraft-to-saturn/) |
+| 타이탄에 간 노래 | [ESA](https://www.esa.int/Science_Exploration/Space_Science/Cassini-Huygens/Music2Titan_sounds_of_a_spaceprobe), [Music2Titan](https://en.wikipedia.org/wiki/Music2titan) |
+| 천왕성의 옛 이름 '조지의 별' | [Smithsonian](https://www.smithsonianmag.com/science-nature/the-georgian-planet-a-case-of-clever-marketing-37402558/), [Word Histories](https://wordhistories.net/2017/02/08/georgium-sidus/) |
+| 보이저의 금빛 레코드 | [NASA](https://science.nasa.gov/mission/voyager/golden-record-contents/greetings/), [Voyager 2](https://science.nasa.gov/mission/voyager/voyager-2) |
+| 명왕성까지 간 우표 | [USPS](https://about.usps.com/news/national-releases/2016/pr16_057.htm), [Guinness World Records](https://www.guinnessworldrecords.com/news/2016/7/us-postal-service-sends-stamp-to-pluto-on-nasas-new-horizons-spacecraft-436352) |
+
+| 먼 곳에 닿는 지구의 빛 | 확인한 곳 |
+|---|---|
+| 한글(1446), 반구대, 성덕대왕신종(771) | [훈민정음 해례](https://en.wikipedia.org/wiki/Hunminjeongeum_Haerye), [UNESCO 반구천](https://whc.unesco.org/en/list/1740), [Bell of King Seongdeok](https://en.wikipedia.org/wiki/Bell_of_King_Seongdeok) |
+| 아리아바타(499), 1054년의 초신성, 핼리 혜성 | [Aryabhata](https://en.wikipedia.org/wiki/Aryabhata), [NASA APOD](https://apod.nasa.gov/apod/ap250808.html), [NASA, Halley](https://www.nasa.gov/history/955-years-ago-halleys-comet-and-the-battle-of-hastings) |
+| 2만 년 전의 그릇, 네브라 원반 | [Science 2012](https://ui.adsabs.harvard.edu/abs/2012Sci...336.1696W/abstract), [ESA](https://www.esa.int/ESA_Multimedia/Images/2022/03/The_Nebra_Sky_Disc) |
+| 보이저 2호(2018), 1919년의 일식 | [JPL](https://www.jpl.nasa.gov/news/nasas-voyager-2-probe-enters-interstellar-space/), [ESA](https://www.esa.int/Science_Exploration/Space_Science/Relativity_and_the_1919_eclipse) |
+
+### 이웃의 말
+
+| 이웃의 말 옆에 적은 지구의 말 | 확인한 곳 |
+|---|---|
+| 휘파람말(라고메라섬) | [UNESCO](https://ich.unesco.org/en/RL/whistled-language-of-the-island-of-la-gomera-canary-islands-00172) |
+| 동서남북으로 말하는 구구이미티르말 | [Haviland](https://pages.ucsd.edu/~jhaviland/Publications/ETHOSw.Diags.pdf) |
+| 홀소리 어울림(터키말) | [Vowel harmony](https://en.wikipedia.org/wiki/Vowel_harmony) |
+| 첫소리를 되풀이하는 타갈로그말, 되풀이하는 인도네시아말 | [Tagalog grammar](https://en.wikipedia.org/wiki/Tagalog_grammar), [Indonesian Online](https://indonesian-online.com/some-notes-on-anak-ibu-dan-bapak/) |
+| 하는 일부터 말하는 아일랜드말 | [Verb-subject-object](https://en.wikipedia.org/wiki/Verb%E2%80%93subject%E2%80%93object_word_order) |
+| 긴 낱말 하나에 한 문장을 담는 말 | [Polysynthetic language](https://en.wikipedia.org/wiki/Polysynthetic_language) |
+| 어떻게 알게 됐는지 붙이는 케추아말 | [Faller](https://personalpages.manchester.ac.uk/staff/Martina.T.Faller/documents/Thesis-A4.pdf) |
+| 혀를 차는 코사말, 떠는 소리가 있는 스페인말 | [Xhosa](https://en.wikipedia.org/wiki/Xhosa_language), [Cambridge](https://www.cambridge.org/core/product/B1B8A27E37559029E3EC3436CCA9614F) |
+| 높낮이로 뜻이 바뀌는 베트남말, 말하는 요루바 북 | [MSU](https://openbooks.lib.msu.edu/vietnamese/chapter/section-2-tone-and-tone-marks/), [Frontiers](https://www.frontiersin.org/articles/10.3389/fcomm.2021.652542) |
+| 솔레솔, 하와이말, 고대 중국말, 끝말잇기 | [Solresol](https://en.wikipedia.org/wiki/Solresol), [Hawaiian phonology](https://en.wikipedia.org/wiki/Hawaiian_phonology), [Old Chinese](https://en.wikipedia.org/wiki/Old_Chinese), [Shiritori](https://en.wikipedia.org/wiki/Shiritori) |
+| 늑대의 울음, 속삭임 | [미국 국립공원청](https://www.nps.gov/articles/why-wolves-howl.htm), [UCL](https://www.phon.ucl.ac.uk/courses/spsci/iss/week4.php) |
+
 ### 따로 찾아보지 않고 적은 것
 
 널리 알려진 값이라 셈하거나 외워서 적었고, 위의 자료로 하나하나 맞춰 보지는 않았습니다.
@@ -218,6 +297,8 @@ K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
 - 블랙홀 반지름이 태양 하나 무게마다 2.95 km라는 것, 빛이 1초에 지구를 일곱 바퀴 반 돈다는 것
 - 철과 납이 녹는 온도, 공기가 없을 때 지구의 온도, 멀리서 사진에 찍힌 행성이 제 열로 빛난다는 설명
 - 천체와 별빛의 그림 색
+- 보물 이야기에서 해를 적은 널리 알려진 일들(스푸트니크, 가가린, 아폴로 11호, 허블과 웹 망원경, 해왕성·천왕성·명왕성·세레스의 발견, 그레고리력, 튀코의 새 별, 라이트 형제, 핼리 혜성의 1986년 탐사선, 쌍둥이 화성 탐사차, 화성의 두 달)
+- 모스 부호의 SOS, 크레셴도, 우리 시조의 네 박자, 앞뒤로 읽어도 같은 낱말, 코를 막으면 콧소리가 나지 않는 것, 터지는 소리와 입술 모양, 무전기로 말하는 차례
 
 ## 이용 조건 메모
 
@@ -230,7 +311,7 @@ K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
 
 ## 상상으로 만든 것
 
-별빛 우체국과 집배원, 이웃과 그들의 말, 부탁과 놀이, 꼬마 행성의 모양·크기·지형, 자원과 시설, 우표값과 이동 시간은 모두 게임 설정입니다.
+별빛 우체국과 집배원, 이웃과 그들의 말과 글자, 보물 지도와 돌림판, 부탁과 놀이, 꼬마 행성의 모양·크기·지형, 자원과 시설, 우표값과 이동 시간은 모두 게임 설정입니다.
 이름난 별 일곱 곁의 정거장과 외계행성 6,460곳의 마을도 상상입니다.
 **두그림자**(케플러-16 둘레를 도는 달)와 **맨뒷장**(안드로메다의 도서관)은 있는지 확인되지 않은 상상의 장소이고, 화면에도 그렇게 적습니다.
 실제로 이 천체들에서 생명체가 발견된 적은 없습니다.

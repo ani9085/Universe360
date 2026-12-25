@@ -93,7 +93,7 @@ func _all(value: Variant) -> Array:
 			out.append_array(_all(item))
 	elif value is Dictionary:
 		for key: Variant in value:
-			if str(key) not in ["song", "notes", "sources"]:
+			if str(key) not in ["song", "means", "notes", "sources"]:      # 이웃의 말을 짓는 우리말 원문은 화면에 나오지 않는다
 				out.append_array(_all(value[key]))
 	return out
 

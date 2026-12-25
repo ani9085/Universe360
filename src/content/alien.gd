@@ -43,9 +43,13 @@ static var _all: Dictionary = {}
 
 static func all() -> Dictionary:
 	if _all.is_empty():
-		var loaded: Dictionary = JsonUtil.read(PATH)
+		# 소리는 어느 말에서도 그대로여야 하므로, 사람이 읽는 글만 지금 쓰는 말로 바꾼다
+		var loaded: Dictionary = JsonUtil.read_raw(PATH)
 		if loaded["ok"]:
 			_all = loaded["data"]["tongues"]
+			for key: String in _all:
+				for told: String in ["name", "about", "earth"]:
+					_all[key][told] = Say.t(_all[key][told])
 		else:
 			push_error("이웃들의 말을 읽지 못했습니다: %s" % loaded["error"])
 	return _all

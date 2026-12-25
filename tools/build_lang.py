@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 KOREAN = re.compile("[가-힣ㄱ-ㅎㅏ-ㅣ]")
 FORMAT = re.compile(r"%(?:%|[-+ 0]*\d*(?:\.\d+)?[sdfc*])")
 SKIP_KEYS = {"license_note", "notes", "sources", "frame", "epoch"}
-SKIP_FILES = {"src/core/korean.gd", "src/core/json_util.gd", "scenes/common/clay.gd", "src/core/say.gd"}
+SKIP_FILES = {"src/content/alien.gd", "src/core/korean.gd", "src/core/json_util.gd", "scenes/common/clay.gd", "src/core/say.gd"}
 SKIP_LINES = ("const DAYS :=", "const COUNTS :=", "const COUNT_OF :=", "const ORDER :=", "const NOTES", "const HIGH", "const CHANT", "push_error(", "push_warning(", "print(", "printerr(", "errors.append(", "problems.append(")
 # 옮기지 않아도 되는 글: 조사, 우리말 셈말, 계이름
 NOT_SHOWN = {"조", "억", "만", "이", "가", "성", "%s자리", "이라고", "라고", "'%s'예요", "'%s'라고"}
@@ -68,6 +68,15 @@ def collect():
     for path in ["data/heroes.json", "data/worlds/worlds.json", "data/letters/letters.json", "data/post/deliveries.json", "data/worlds/stargazing.json",
                  "data/worlds/skies.json", "data/worlds/exoplanets.json", "data/cosmos/sights.json", "data/cosmos/cosmos.json", "data/balance/balance.json"]:
         walk(json.load(io.open(path, encoding="utf-8")), os.path.basename(path)[:-5], "")
+    for name in ["cards", "treasures", "land"]:
+        told = json.load(io.open("data/worlds/%s.json" % name, encoding="utf-8"))
+        walk({key: item for key, item in told.items() if key != "note"}, name, "")
+    for key, tongue in json.load(io.open("data/worlds/tongues.json", encoding="utf-8"))["tongues"].items():
+        for part in ("name", "about", "earth"):      # 나머지는 소리라서 옮기지 않는다
+            keep(tongue[part], "tongues", "%s.%s" % (key, part))
+    easy = io.open("src/content/alien.gd", encoding="utf-8").read().split("const EASY: Array = [", 1)[1].split("\n]", 1)[0]
+    for means in re.findall(r'\["([^"]+)"', easy):
+        keep(means, "tongues", "alien.gd EASY 쉬운 낱말의 뜻")
     for body in json.load(io.open("data/catalog/bodies.json", encoding="utf-8"))["bodies"]:
         keep(body["name_ko"], "bodies", body["name_en"])
         keep(body["name"], "bodies", body["name_en"])
