@@ -36,10 +36,12 @@ var _hunt_step := -1
 var _stamp_badge: Label
 var _album_badge: Label
 var _album_tool: Button
+var _stamps_tool: Button
 var _base_tool: Button
 var _map_tool: Button
 var _trips_tool: Button
 var _planets_tool: Button
+var _dueling := false              ## 깃발 대결 중. 편지·연료 이름표와 여행 단추를 치운다
 var _kind := ""
 var _task_key := ""
 var _shown_fuel := -1.0
@@ -216,11 +218,11 @@ func _build_tools() -> void:
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
 	_planets_tool = _tool("planet", Say.t("행성 도감"), "P", func() -> void: _main.open_planets())
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
-	var stamps := _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
+	_stamps_tool = _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
 	_base_tool = _tool("base", Say.t("기지"), "C", func() -> void: _main.view.call("toggle_base"))
 	_tool("menu", Say.t("메뉴"), "Esc", func() -> void: _main.open_pause())
 	_album_badge = _badge(_album_tool)
-	_stamp_badge = _badge(stamps)
+	_stamp_badge = _badge(_stamps_tool)
 
 
 ## 단추 위에 붙이는 작은 쪽지
@@ -264,7 +266,7 @@ func set_place(kind: String) -> void:
 	show_hunt(-1)
 	var on_ground := kind.begins_with("surface")
 	_place.visible = on_ground
-	_base_tool.visible = on_ground and _session.worlds.allows_base(kind.trim_prefix("surface:"))
+	_base_tool.visible = on_ground and not _dueling and _session.worlds.allows_base(kind.trim_prefix("surface:"))
 	_map_tool.text = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_trips_tool.visible = not on_ground
 	_planets_tool.visible = not on_ground
@@ -276,7 +278,7 @@ func refresh(state: Dictionary) -> void:
 	if not visible:
 		return
 	var ship: Dictionary = state["ship"]
-	_map_tool.visible = _kind.begins_with("surface") or ship["mode"] == Schema.SURFACE
+	_map_tool.visible = not _dueling and (_kind.begins_with("surface") or ship["mode"] == Schema.SURFACE)
 	for tool: Button in [_trips_tool, _planets_tool]:
 		tool.visible = not _kind.begins_with("surface") and ship["mode"] != Schema.FLIGHT
 	if _kind.begins_with("surface"):
@@ -339,6 +341,13 @@ func _refresh_fuel(state: Dictionary) -> void:
 		need = int(route.get("fuel", 0))
 	_fuel_need.text = "" if need <= 0 else Say.tight(Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need])
 	_fuel_gauge.show_value(float(fuel) / maxf(capacity, 1.0), clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0)
+
+
+func set_duel(on: bool) -> void:
+	_dueling = on
+	_task.visible = not on
+	for tool: Button in [_album_tool, _stamps_tool, _base_tool, _map_tool]:
+		tool.visible = not on
 
 
 ## 오른쪽 위 이름표의 아랫변. 지도의 목적지 종이가 그 밑에 붙는다.

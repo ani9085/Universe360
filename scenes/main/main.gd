@@ -29,6 +29,19 @@ const TripsSheet := preload("res://scenes/ui/trips_sheet.gd")
 const TripStage := preload("res://scenes/cosmos/trip_stage.gd")
 const TripSheet := preload("res://scenes/cosmos/trip_sheet.gd")
 
+const TogetherSheet := preload("res://scenes/together/together_sheet.gd")
+const RoomView := preload("res://scenes/together/room_view.gd")
+const RoomSheet := preload("res://scenes/together/room_sheet.gd")
+const DuelRun := preload("res://scenes/together/duel_run.gd")
+const Duel := preload("res://src/content/duel.gd")
+const CallSlip := preload("res://scenes/together/call_slip.gd")
+const Link := preload("res://src/link/link.gd")
+const Nearby := preload("res://src/link/nearby.gd")
+const SteamFriends := preload("res://src/link/steam_friends.gd")
+const Shared := preload("res://src/link/shared_trip.gd")
+const Calls := preload("res://src/content/calls.gd")
+const Korean := preload("res://src/core/korean.gd")
+
 const SAVE_PATH := "user://save_v3.json"
 const DEV_SAVE_PATH := "user://dev_check/save_v3.json"
 const TOAST_LOG_KINDS := {"UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm", "HELP": "warm"}
@@ -59,6 +72,9 @@ var view: Node3D
 var hud: Control
 var music: Node
 var ambience: Node
+var link: Node                     ## 다른 컴퓨터와 이어진 길(src/link/link.gd)
+var nearby: Node                   ## 같은 와이파이에 내 방을 알리거나 남의 방을 찾는다
+var steam: Node                    ## 스팀 친구를 부르는 길. 플러그인과 게임 번호가 있을 때만 깨어난다
 var trip: Node3D                   ## 별자리 편지 길을 나는 동안의 무대. 그동안 view 는 잠깐 떼어 둔다.
 var _world: Node3D
 var _ui: Control
@@ -79,6 +95,13 @@ var _loading := false
 var _slow_for := 0.0              ## 느린 화면이 이어진 시간(초)
 var _slow_told := false
 var _blinking := false
+var _next_blink := Callable()     ## 눈을 감고 있는 사이에 온, 놓치면 안 되는 장면 바꾸기
+var duel: Node                    ## 깃발 대결을 이끄는 이(scenes/together/duel_run.gd). 대결 중이 아니면 null
+var _duel_options: Dictionary = {}
+var _slip: Control                ## 친구가 보낸 놀이 쪽지
+var _slip_layer: Control
+var _force_lift := -1.0e9         ## 친구가 놀이하는 중인데도 떠나려고 누른 때
+var _card_at := 0
 var _in_game := false
 
 
@@ -95,6 +118,9 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--tongue="):
 			tongue = argument.trim_prefix("--tongue=")
+		elif argument.begins_with("--link="):
+			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
+			tongue = "ko"
 	Say.use(tongue)
 	TranslationServer.set_locale("zh_CN" if Say.tongue == "zh" else Say.tongue)      # 줄을 바꾸는 자리와 한자의 모양이 말마다 다르다
 	session = Session.new(save_path)
@@ -126,6 +152,8 @@ func _ready() -> void:
 	hud.visible = false
 	_sheet_layer = Ui.full(Control.new())
 	_ui.add_child(_sheet_layer)
+	_slip_layer = Ui.full(Control.new())
+	_ui.add_child(_slip_layer)
 	_toasts = Toasts.new()
 	_ui.add_child(_toasts)
 	_fade = ColorRect.new()
@@ -133,13 +161,39 @@ func _ready() -> void:
 	Ui.full(_fade)
 	_ui.add_child(_fade)
 
+	link = Link.new()
+	add_child(link)
+	link.setup(session)
+	link.closed.connect(_on_link_closed)
+	link.opened.connect(open_room)
+	link.started.connect(_on_link_started)
+	link.stopped.connect(_on_link_stopped)
+	link.shared_ready.connect(_on_shared_ready)
+	link.lifting.connect(_on_lift)
+	link.called.connect(_on_called)
+	link.crew_changed.connect(func() -> void:
+		if _slip != null and not link.crew.has(_slip.seat):
+			_drop_slip()          # 부른 친구가 떠났다
+	)
+	link.played.connect(_on_friend_word)
+	link.carded.connect(_on_carded)
+	link.told.connect(toast)
+	nearby = Nearby.new()
+	add_child(nearby)
+	steam = SteamFriends.new()
+	add_child(steam)
+	wake_steam()
+
 	show_title()
 	_handle_arguments()
+	var called := SteamFriends.lobby_in(OS.get_cmdline_args())
+	if called > 0:
+		_follow(called)           # 친구의 초대를 받아 게임이 켜졌다
 
 
 func _process(delta: float) -> void:
 	_watch_pace(delta)
-	if _in_game and not time_held():
+	if _in_game and (session.shared != null or duel != null or not time_held()):        # 여럿이 함께면 누가 종이를 읽어도 시간은 흐른다
 		session.advance(delta)
 	if not _late_toasts.is_empty() and not _hush() and _toasts.get_child_count() < Toasts.LIMIT:
 		var late: Array = _late_toasts.pop_front()
@@ -159,7 +213,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not _in_game or overlay_open():
 		return
-	if event.is_action_pressed("u360_map"):
+	if link.walking() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_8:
+		say_card(event.physical_keycode - KEY_1)
+	elif event.is_action_pressed("u360_map"):
 		if _map_open:
 			close_map()
 		else:
@@ -276,6 +332,261 @@ func open_stamps(place: String = "") -> void:
 	open_sheet(made)
 
 
+## 같이 놀기. 첫 화면에서만 연다. tab: here(한 컴퓨터에서) | wifi | steam
+func open_together(tab: String = "") -> void:
+	var made := TogetherSheet.new()
+	made.setup_together(self, tab)
+	open_sheet(made)
+
+
+## 친구들이 모인 방. 첫 화면 위에 펼친다.
+func open_room() -> void:
+	var made := RoomSheet.new()
+	made.setup_room(self)
+	open_sheet(made)
+
+
+## 둘이 노는 무대로 옮겨 간다. 혼자 하던 여행의 저장은 건드리지 않는다.
+func enter_room(options: Dictionary) -> void:
+	blink(func() -> void:
+		_in_game = false
+		_drop_sheet()
+		_free_view()
+		hud.visible = false
+		view = RoomView.new()
+		_world.add_child(view)
+		view.setup(session, _view_ui, self, options)
+	, true)
+
+
+# ───────────────────────── 다른 컴퓨터의 친구들 ─────────────────────────
+
+func _on_link_closed(message: String) -> void:
+	var tab: String = link.kind
+	_drop_slip()
+	show_title()
+	open_together(tab)
+	toast(message)
+
+
+## api 와 make 는 검사와 사진 찍기에서 진짜 스팀 대신 끼워 넣는 것
+func wake_steam(api: Object = null, make: Callable = Callable()) -> void:
+	if steam.setup(link, api, make):
+		steam.opened.connect(open_room)
+		steam.failed.connect(func(message: String) -> void: toast(message, "error"))
+		steam.asked.connect(_follow)
+
+
+## 스팀 친구의 방으로 간다. 혼자 하던 여행은 저장하고 떠난다.
+func _follow(number: int) -> void:
+	if _in_game and not session.visiting() and not session.just_for_fun:
+		save_now()
+	show_title()
+	open_together("steam")
+	steam.join(number, TogetherSheet.my_hero())
+	toast(Say.t("방에 들어가고 있어요…"))
+
+
+func _on_link_started(kind: String, options: Dictionary) -> void:
+	var seats: Array = options.get("seats", [])
+	if kind == "duel":
+		if link.seat in seats and seats.all(func(seat: Variant) -> bool: return link.crew.has(seat)) and int(options.get("planets", 0)) in range(1, 10):
+			start_duel(options)
+		return
+	if seats.size() != 2 or link.seat not in seats or not link.crew.has(seats[0]) or not link.crew.has(seats[1]):
+		return            # 구경하는 사람은 방에서 기다린다
+	var left: bool = seats[0] == link.seat
+	var given := options.duplicate()
+	given["heroes"] = [link.crew[seats[0]], link.crew[seats[1]]]
+	given["here"] = [left, not left]
+	given["partner"] = seats[1] if left else seats[0]
+	enter_room(given)
+
+
+func _on_link_stopped() -> void:
+	if view is TitleView:
+		return
+	blink(func() -> void:
+		show_title(true)
+		open_room()
+	, true)
+
+
+## 선장이 하던 여행(없으면 새 여행)에 방에 모인 친구들을 태운다.
+func travel_together() -> void:
+	var hero: String = link.crew[0]
+	if session.save_store.has_save():
+		continue_game()
+	else:
+		start_new(hero)
+	if _in_game and link.leading():
+		link.begin("trip")
+
+
+## 선장의 여행이 도착했다. 처음이면 그 별로 들어가고, 다시 받은 것이면 화면은 저절로 맞춰진다.
+func _on_shared_ready() -> void:
+	if _in_game:
+		return
+	_loading = true
+	_enter_game()
+	session.visit()
+	_last_log_seq = int(session.state()["log_seq"])
+	_away_told = -AWAY_NEWS_TICKS
+	_on_state_changed(session.state())
+	_loading = false
+
+
+func _on_lift() -> void:
+	_drop_slip()
+	if not _in_game or trip != null or session.state()["ship"]["mode"] != Schema.SURFACE:
+		return
+	_drop_sheet()
+	hush(false)
+	hud.set_quiet(0)
+	_map_open = false
+	_apply_screen(session.state(), true)
+	view.call("depart", func() -> void: pass)
+
+
+# ───────────────────────── 행성 깃발 대결 ─────────────────────────
+
+func start_duel(options: Dictionary) -> void:
+	blink(func() -> void:
+		_drop_sheet()
+		_close_duel()
+		_duel_options = options
+		duel = DuelRun.new()
+		add_child(duel)
+		duel.setup(self, options)
+		duel.start()
+	, true)
+
+
+## 그 행성에 새로 내린다.
+## landed: 새 여행으로 바뀐 바로 그때 부른다. 그 앞까지는 아직 앞사람의 여행이다.
+func land_duel(place: String, world_seed: int, hero: String, landed: Callable) -> void:
+	blink(func() -> void:
+		if duel == null:
+			return
+		_loading = true
+		_enter_game()
+		hud.set_duel(true)
+		session.just_for_fun = true
+		session.own_hero = hero
+		Duel.land(session, place, world_seed)
+		_last_log_seq = int(session.state()["log_seq"])
+		_loading = false
+		landed.call()
+	, true)
+
+
+## 로켓에서 내려 걸을 수 있는가. 대결의 시계는 그때부터 간다.
+func on_foot() -> bool:
+	return _in_game and view is SurfaceView and not view._landing
+
+
+## 하던 놀이와 이야기를 접고 결과를 볼 준비를 한다.
+func clear_for_duel() -> void:
+	_drop_sheet()
+	hush(false)
+	hud.set_quiet(0)
+	if view is SurfaceView:
+		view.call("wrap_up")
+
+
+func again_duel() -> void:
+	var options := _duel_options.duplicate()
+	options["seed"] = randi() & 0x7FFFFFFF
+	if link.on():
+		options["seats"] = link.crew.keys()
+		link.begin("duel", options)
+	else:
+		start_duel(options)
+
+
+func leave_duel() -> void:
+	if link.on() and link.leading():
+		link.back_to_room()
+		return
+	var linked: bool = link.on()
+	blink(func() -> void:
+		show_title(linked)
+		if linked:
+			open_room()
+		else:
+			open_together("here")
+	, true)
+
+
+func _close_duel() -> void:
+	if duel != null:
+		duel.stop()
+		duel = null
+	hud.set_duel(false)
+	session.just_for_fun = false
+	if session.shared == null:
+		session.own_hero = ""
+
+
+## 외계어 카드를 건넨다.
+func say_card(number: int) -> void:
+	var now := Time.get_ticks_msec()
+	if link.walking() and Calls.has(number) and now - _card_at > 700:
+		_card_at = now
+		link.card(number)
+
+
+func _on_carded(seat: int, number: int) -> void:
+	if not _in_game or not Calls.has(number) or not link.crew.has(seat):
+		return
+	if view != null and view.has_method("show_call") and view.call("show_call", seat, number):
+		return
+	if seat != link.seat:
+		toast("%s: %s" % [link.seat_name(seat), Calls.words(number)])
+
+
+func _on_called(seat: int, game: Dictionary) -> void:
+	if not _in_game or trip != null or _slip != null or not (view is SurfaceView) or view.stage != null or not SurfaceView.Games.has(str(game.get("game", ""))):
+		link.reply(seat, false)
+		return
+	_slip = CallSlip.new()
+	_slip_layer.add_child(_slip)
+	_slip.setup(seat, link.seat_name(seat), str(game["game"]))
+	_slip.answered.connect(func(yes: bool) -> void:
+		_drop_slip()
+		if yes and view is SurfaceView:
+			yes = view.join_game(seat, game)
+		link.reply(seat, yes)
+	)
+	Sfx.play("letter")
+
+
+func _on_friend_word(seat: int, _round: int, what: Dictionary) -> void:
+	if what.has("gone") and _slip != null and _slip.seat == seat:
+		_drop_slip()
+
+
+func _drop_slip() -> void:
+	if _slip != null:
+		_slip.queue_free()
+		_slip = null
+
+
+## 놀이하는 친구가 있으면 한 번 말리고, 곧바로 다시 누르면 그대로 떠난다.
+func _friends_ready() -> bool:
+	var busy: Array = link.playing()
+	if busy.is_empty() or Time.get_ticks_msec() - _force_lift < 12000.0:
+		return true
+	_force_lift = Time.get_ticks_msec()
+	toast(Say.t("%s 아직 놀이를 하고 있어요. 한 번 더 누르면 그대로 떠나요.") % Korean.josa(link.seat_name(busy[0]), "이"))
+	return false
+
+
+## 펼친 종이를 소리 없이 치운다.
+func drop_sheet() -> void:
+	_drop_sheet()
+
+
 ## 이곳 이웃들의 말
 func open_tongue(place: String) -> void:
 	var made := TongueSheet.new()
@@ -390,7 +701,13 @@ func open_letter(letter_id: String, back_to_album: bool = false) -> void:
 
 # ───────────────────────── 시작과 끝 ─────────────────────────
 
-func show_title() -> void:
+## keep_link: 친구들과 이어진 채로 방으로 돌아올 때
+func show_title(keep_link: bool = false) -> void:
+	if not keep_link:
+		link.leave()
+		nearby.stop()
+	_close_duel()
+	_drop_slip()
 	_in_game = false
 	_map_open = false
 	session.active = false
@@ -447,6 +764,9 @@ func save_now() -> Dictionary:
 func open_map() -> void:
 	if not _in_game or _map_open:
 		return
+	if duel != null:
+		toast(Say.t("깃발을 꽂으면 다음 행성으로 떠나요."))
+		return
 	_map_open = true
 	_drop_sheet()
 	_apply_screen(session.state())
@@ -455,6 +775,10 @@ func open_map() -> void:
 ## 지도에서 고른 곳으로 떠난다. 처음 가는 곳이면 행성 카드를 먼저 읽는다(read: 이미 읽고 떠나기를 눌렀는지).
 ## 땅에 있으면 이륙하는 모습을 먼저 보여 준다.
 func depart(target: String, short: bool = false, read: bool = false) -> void:
+	if session.visiting():
+		toast(Shared.refusal("CAPTAIN_ONLY"))
+		Sfx.play("error")
+		return
 	var quote: Dictionary = session.navigation.quote(session.state(), target)
 	if not quote["ok"] and not (short and quote["short"]):
 		toast(quote["message"], "error")
@@ -462,6 +786,8 @@ func depart(target: String, short: bool = false, read: bool = false) -> void:
 		return
 	if not read and target not in session.state()["discovered"] and PlanetCardSheet.Card.has(target):
 		open_card(target, true, short)
+		return
+	if session.shared != null and not _friends_ready():
 		return
 	_drop_sheet()
 	hud.set_quiet(0)
@@ -471,6 +797,8 @@ func depart(target: String, short: bool = false, read: bool = false) -> void:
 		return
 	_map_open = false
 	_apply_screen(session.state(), true)
+	if session.shared != null:
+		link.lift()
 	view.call("depart", go)
 
 
@@ -524,8 +852,10 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 		view.call("on_state", state)
 		return
 	# 화면이 통째로 바뀌면 앞 화면에 딸린 종이(기지 종이 등)도 함께 접는다.
-	if _sheet != null and not _sheet_holds:
+	# 여럿이 함께면 읽던 편지나 하던 놀이도 접는다: 로켓은 모두를 태우고 떠난다.
+	if _sheet != null and (not _sheet_holds or session.shared != null):
 		_drop_sheet()
+		hush(false)
 		hud.set_quiet(0)
 	_free_view()
 	_view_kind = kind
@@ -559,8 +889,11 @@ func _curtain() -> void:
 
 
 ## 눈을 한 번 감았다 뜨는 사이에 장면을 바꾼다.
-func blink(change: Callable) -> void:
+## must: 눈을 감고 있던 중이면 버리지 않고 이어서 한 번 더 감는다(다른 컴퓨터에서 온 일).
+func blink(change: Callable, must: bool = false) -> void:
 	if _blinking:
+		if must:
+			_next_blink = change
 		return
 	_blinking = true
 	var tween := _fade.create_tween()
@@ -569,6 +902,10 @@ func blink(change: Callable) -> void:
 		_blinking = false
 		if change.is_valid():
 			change.call()
+		if _next_blink.is_valid():
+			var next := _next_blink
+			_next_blink = Callable()
+			blink(next)
 	)
 	tween.tween_property(_fade, "color:a", 0.0, 0.5).set_ease(Tween.EASE_OUT)
 
@@ -649,6 +986,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/shots.gd"
 		elif argument.begins_with("--games"):
 			script = "res://src/dev/games_check.gd"
+		elif argument.begins_with("--link="):
+			script = "res://src/dev/link_check.gd"
 		if script.is_empty() or not ResourceLoader.exists(script):
 			continue
 		var driver: Node = load(script).new()

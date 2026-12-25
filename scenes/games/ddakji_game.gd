@@ -34,6 +34,12 @@ func info() -> Dictionary:
 		"keys": [[["Space"], Say.t("멈추기")]],
 		"why_title": Say.t("딱지가 왜 이렇게 천천히 넘어갈까요?"),
 		"why": Say.t("명왕성의 중력은 지구의 16분의 1쯤이에요. 지구에서 몸무게가 30킬로그램인 친구는 명왕성에서 2킬로그램쯤으로 느껴져요. 뛰어오르면 한참 동안 내려오지 않아요."),
+		"duo": {
+			"goal": Say.t("상대 딱지를 먼저 세 번 넘겨요."),
+			"how": [Say.t("번갈아 던져요. 겨냥이 딱지 한가운데 왔을 때 한 번, 힘 바늘이 노란 칸에 왔을 때 또 한 번 눌러요.")],
+			"moves": [[["act"], Say.t("멈추기")]],
+			"judge": Vector2(0, -5.6),
+		},
 		"lines": {3: Say.t("철썩! 명왕성에서 소문난 딱지왕이에요."), 2: Say.t("마지막 한 장까지 손에 땀을 쥐었어요!"), 1: Say.t("이번에는 이웃이 이겼어요. 딱지는 돌려줬답니다.")},
 	}
 
@@ -77,7 +83,7 @@ func _card(color: String) -> Node3D:
 func begin() -> void:
 	_own = 0
 	_other = 0
-	_my_turn = true
+	_my_turn = not duo or first == 0
 	_start_turn()
 
 
@@ -92,7 +98,7 @@ func _lay_out() -> void:
 func _start_turn() -> void:
 	_lay_out()
 	_clock = 0.0
-	if _my_turn:
+	if _my_turn or duo:
 		_state = "aim"
 		_ring.visible = true
 		_center = rng.randf_range(0.45, 0.8)
@@ -107,8 +113,30 @@ func _sweep_speed() -> float:
 
 
 func press(name_: String) -> void:
-	if name_ != "act" or not _my_turn:
-		return
+	if name_ == "act" and (_my_turn or duo):
+		_halt()
+
+
+func press_by(who: int, name_: String) -> void:
+	if name_ == "act" and who == _thrower():
+		_halt()
+
+
+## 지금 던지는 자리
+func _thrower() -> int:
+	return 0 if _my_turn else 1
+
+
+func can_take(who: int, _what: Dictionary) -> bool:
+	return who == _thrower() and _state in ["aim", "power"]
+
+
+func do_deed(_who: int, what: Dictionary) -> void:
+	_aim = what["aim"]
+	_throw(_aim, what["flips"], what["height"])
+
+
+func _halt() -> void:
 	if _state == "aim":
 		_state = "power"
 		_clock = 0.0
@@ -118,12 +146,12 @@ func press(name_: String) -> void:
 		var miss := absf(_aim)
 		var gap := absf(_power - _center)
 		var good := 0.13 * (1.4 if easy else 1.0)
-		_flips = (miss < 1.5 and gap < good) or (miss < 2.4 and gap < 0.055)
-		_throw(_aim, _flips, 0.95 if _flips else clampf(0.75 - gap - miss * 0.12, 0.12, 0.6))
+		var flips := (miss < 1.5 and gap < good) or (miss < 2.4 and gap < 0.055)
+		deed(_thrower(), {"aim": _aim, "flips": flips, "height": 0.95 if flips else clampf(0.75 - gap - miss * 0.12, 0.12, 0.6)})
 
 
 func touch(_at: Vector2, kind: String) -> void:
-	if kind == "down":
+	if kind == "down" and (not duo or is_mine(_thrower())):
 		press("act")
 
 
@@ -179,7 +207,9 @@ func play(delta: float) -> void:
 				_settle()
 		"wait":
 			if _clock > 1.1:
-				if _own >= NEED:
+				if duo and maxi(_own, _other) >= NEED:
+					finish_duo(0 if _own >= NEED else 1, absi(_own - _other) <= 1)
+				elif _own >= NEED:
 					finish_play(3 if _other <= 1 else 2)
 				elif _other >= NEED:
 					finish_play(1)
@@ -194,7 +224,14 @@ func _settle() -> void:
 	var at: Vector2 = stage.on_screen(Vector3(0, 6.4, 1.6))
 	if _flips:
 		Sfx.play("thud")
-		if _my_turn:
+		if duo:
+			_own += 1 if _my_turn else 0
+			_other += 0 if _my_turn else 1
+			pop(Say.t("넘어갔다!"), at)
+			Sfx.play("friend")
+			seat_figure(_thrower()).cheer(1.2)
+			stage.cheer_crowd()
+		elif _my_turn:
 			_own += 1
 			pop(Say.t("넘어갔다!"), at)
 			Sfx.play("friend")
@@ -206,18 +243,24 @@ func _settle() -> void:
 			stage.guest.cheer(1.2)
 	else:
 		Sfx.play("miss")
-		pop(Say.t("아깝다!") if _my_turn else Say.t("휴, 버텼다!"), at, Ui.PAPER)
+		pop(Say.t("아깝다!") if _my_turn or duo else Say.t("휴, 버텼다!"), at, Ui.PAPER)
 
 
 func paint(c: Control) -> void:
 	if phase in ["play", "ready", "result"] and _result == null:
 		versus(c, _own, _other, NEED)
-	if phase == "play" and _state == "power":
+	if duo and phase == "play" and _state in ["aim", "power"]:
+		turn_tag(c, _thrower())
+		if is_mine(_thrower()):
+			key_at(c, cap(_thrower(), "act"), Vector2(size.x * 0.5, size.y - 86.0))
+	if phase == "play" and _state == "power" and (not duo or is_mine(_thrower())):
 		var good := 0.13 * (1.4 if easy else 1.0)
 		ruler(c, Rect2((size.x - 560.0) * 0.5, size.y - 170.0, 560, 42), _power, Vector2(_center - good, minf(_center + good, 1.0)), Vector2(_center - 0.055, _center + 0.055))
 
 
 func auto_play(_delta: float) -> void:
+	if duo and not is_mine(_thrower()):
+		return
 	if _state == "aim" and _clock > 0.4 and absf(_aim) < 0.35:
 		press("act")
 	elif _state == "power" and _clock > 0.2 and absf(_power - _center) < 0.03:

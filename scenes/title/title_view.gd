@@ -166,6 +166,7 @@ func _build_menu() -> void:
 	else:
 		first = Ui.action(Say.t("집배원 고르기"), _start_pick, Ui.HEAD)
 		list.add_child(first)
+	list.add_child(_paper_button(Say.t("같이 놀기"), func() -> void: _main.open_together()))
 	list.add_child(_paper_button(Say.t("설정"), func() -> void: _main.open_pause()))
 	list.add_child(_paper_button(Say.t("끝내기"), func() -> void: get_tree().quit()))
 	_tongues = _tongue_row()

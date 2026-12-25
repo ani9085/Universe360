@@ -180,7 +180,7 @@ func _show(kind: String) -> void:
 	if not session.bond.done(session.state(), id, kind):
 		_detail.add_child(Ui.para(Say.t(KINDS[kind][2]), SIDE))
 		if kind == "treasure":
-			_detail.add_child(Ui.para(Say.t("보물 지도는 %s에게 있어요.") % session.worlds.neighbour(id, session.bond.map_keeper(id), session.hero_id())["name"], SIDE))
+			_detail.add_child(Ui.para(Say.t("보물 지도는 %s에게 있어요.") % session.worlds.neighbour(id, session.bond.map_keeper(id), session.captain_id())["name"], SIDE))
 		if kind == "card":
 			_detail.add_child(_link(Say.t("행성 카드 보기"), func() -> void: _main.open_card(id)))
 		return

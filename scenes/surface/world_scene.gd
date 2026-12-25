@@ -49,6 +49,7 @@ var landmark := Vector2.INF    ## 상징물의 평면 좌표
 var landmark_radius := 0.0
 var symbol: Node3D             ## 상징물 모형
 var wheel := Vector2.INF       ## 행성 돌림판을 세울 자리
+var road_door := Vector2.INF   ## 별길 문을 세울 자리
 var scenery: Node3D               ## 산과 강(scenery_view)
 var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}]
 var clear_spots: Array = []    ## [{flat, radius}] 걸어 들어갈 수 없는 곳
@@ -806,7 +807,7 @@ const FACETS: Array = [Vector3(0, 1, 0), Vector3(0.894, 0.447, 0), Vector3(0.276
 		Vector3(-0.894, -0.447, 0), Vector3(-0.276, -0.447, -0.851), Vector3(0.724, -0.447, -0.526), Vector3(0, -1, 0)]
 
 
-## 행성 돌림판의 자리: 로켓에서 내려서면 왼쪽 앞에 보이는 곳. 길, 집, 광물 더미, 물을 피해 옆으로 옮긴다.
+## 행성 돌림판과 별길 문의 자리: 로켓에서 내려서면 왼쪽 앞과 오른쪽 앞. 길, 집, 광물 더미, 물을 피해 옆으로 옮긴다.
 func _find_wheel(deposits: Array) -> void:
 	var toward := landmark.normalized() if landmark != Vector2.INF else Vector2(0, -1)
 	var busy: Array = homes.map(func(home: Dictionary) -> Dictionary: return {"flat": home["flat"], "radius": 13.0})
@@ -819,12 +820,18 @@ func _find_wheel(deposits: Array) -> void:
 		if not is_wet(wheel) and open_at(wheel, 5.0) and not _near(wheel, busy, 0.0) and not _on_trail(wheel, 2.4):
 			break
 	clear_spots.append({"flat": wheel, "radius": 2.6})
+	busy.append({"flat": wheel, "radius": 12.0})
+	for degrees: float in [64.0, 72.0, 56.0, 80.0, 48.0, 100.0, 120.0, 140.0, -100.0, -120.0, -140.0, 180.0, 160.0, -160.0]:
+		road_door = toward.rotated(deg_to_rad(degrees)) * 31.0
+		if not is_wet(road_door) and open_at(road_door, 6.0) and not _near(road_door, busy, 0.0) and not _on_trail(road_door, 5.0):
+			break
+	clear_spots.append({"flat": road_door, "radius": 4.6})
 
 
 func _scatter(seed: int, deposits: Array) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = seed + 99
-	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}, {"flat": wheel, "radius": 7.0}]
+	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}]
 	if landmark != Vector2.INF:
 		keep_out.append({"flat": landmark, "radius": 17.0})
 	for home: Dictionary in homes:

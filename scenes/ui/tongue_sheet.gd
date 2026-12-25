@@ -44,4 +44,4 @@ func setup_tongue(main: Node, place: String) -> void:
 
 static func lexicon(session: RefCounted, place: String) -> Array:
 	var state: Dictionary = session.state()
-	return Alien.lexicon(place, session.worlds.neighbours(place, session.hero_id()), Schema.bond_of(state, place)["greeted"], session.bond.level(state, place))
+	return Alien.lexicon(place, session.worlds.neighbours(place, session.captain_id()), Schema.bond_of(state, place)["greeted"], session.bond.level(state, place))

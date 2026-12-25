@@ -35,6 +35,12 @@ func info() -> Dictionary:
 		"keys": [[["Space"], Say.t("던지기, 옮기기")], [["←", "→"], Say.t("말 고르기")]],
 		"why_title": Say.t("윷판에 하늘이 들어 있을까요?"),
 		"why": Say.t("옛날 사람들은 윷판을 하늘로 보았어요. 한가운데가 북극성이고, 둘레의 스물여덟 점은 하늘을 나눈 스물여덟 별자리예요. 북극성은 늘 북쪽 한자리에 있어서, 밤길을 걷는 사람이 보고 방향을 잡았어요."),
+		"duo": {
+			"goal": Say.t("말 두 마리를 먼저 내보내요."),
+			"how": [Say.t("바늘이 노란 칸에 올 때 던져요. 윷이나 모가 나오면 한 번 더 던져요."), Say.t("모퉁이에 딱 멈추면 지름길로 가요. 상대 말이 있는 자리에 서면 잡고 한 번 더 던져요.")],
+			"moves": [[["act"], Say.t("던지기, 옮기기")], [["left", "right"], Say.t("말 고르기")]],
+			"judge": Vector2.INF,
+		},
 		"lines": {3: Say.t("말들이 별자리 사이를 바람처럼 달렸어요. 나침이가 박수를 쳐요!"), 2: Say.t("마지막 한 칸까지 두근두근했어요. 이겼어요!"), 1: Say.t("윷가락이 오늘은 저쪽 편이었네요. 모퉁이 지름길을 노려 봐요.")},
 	}
 
@@ -61,7 +67,17 @@ func prepare() -> void:
 
 
 func begin() -> void:
-	_start_turn(0)
+	_start_turn(first if duo else 0)
+
+
+## 지금 차례인 사람이 이 컴퓨터에 앉아 있는가
+func _ours() -> bool:
+	return is_mine(_turn)
+
+
+## 사람이 던지는 차례인가. 혼자 할 때 오른쪽은 이웃이 던진다
+func _human() -> bool:
+	return duo or _turn == 0
 
 
 func _start_turn(side: int) -> void:
@@ -75,13 +91,21 @@ func _start_turn(side: int) -> void:
 func _to_aim() -> void:
 	_state = "aim"
 	_clock = 0.0
-	_head.text = Say.t("윷을 던져요") if _turn == 0 else Say.t("%s 차례예요") % str(person.get("name", Say.t("이웃")))
-	write(_note, Say.t("바늘이 노란 칸에 있을 때 던지면 윷이나 모가 더 잘 나와요.") if _turn == 0 else "")
+	_head.text = Say.t("윷을 던져요") if _turn == 0 and not duo else Say.t("%s 차례예요") % seat_name(_turn)
+	write(_note, Say.t("바늘이 노란 칸에 있을 때 던지면 윷이나 모가 더 잘 나와요.") if _ours() else "")
 
 
 func press(name_: String) -> void:
-	if _turn != 0:
-		return
+	if _turn == 0 and not duo:
+		_act(name_)
+
+
+func press_by(who: int, name_: String) -> void:
+	if who == _turn:
+		_act(name_)
+
+
+func _act(name_: String) -> void:
 	match _state:
 		"aim":
 			if name_ == "act" and _clock > 0.12:
@@ -100,14 +124,14 @@ func press(name_: String) -> void:
 
 
 func touch(at: Vector2, kind: String) -> void:
-	if _turn != 0 or kind == "up":
+	if not _ours() or kind == "up":
 		return
 	if _state == "aim" and kind == "down":
-		press("act")
+		_act("act")
 	elif _state == "pick":
 		for number: int in range(_choices_now.size()):
 			var choice: Array = _choices_now[number]
-			if _target_spot(choice).distance_to(at) < 34.0 or _piece_spot(0, choice[1]).distance_to(at) < 30.0:
+			if _target_spot(choice).distance_to(at) < 34.0 or _piece_spot(_turn, choice[1]).distance_to(at) < 30.0:
 				_cursor = number
 				if kind == "down":
 					_go(choice)
@@ -116,19 +140,34 @@ func touch(at: Vector2, kind: String) -> void:
 
 ## 바늘은 오르내린다. 가장자리에서 던지면 멍석 밖으로 나가(낙) 차례가 넘어간다.
 func _throw() -> void:
-	_state = "fly"
-	_clock = 0.0
-	Sfx.play("whoosh", 0.7)
 	var wild := absf(_power - 0.5) * 2.0
 	var out: bool = tier > 0 and not easy and wild > [2.0, 0.86, 0.76][tier]
-	_sticks = Yut.toss(func() -> float: return rng.randf(), _turn == 0 and wild < 0.4)
+	var falls: Array = []                   # 가락마다 떨어질 곳 x·y, 누운 기울기, 도는 빠르기
 	for stick: int in range(4):
 		var spread := 0.35 + wild * 0.5
 		var there := MAT.get_center() + Vector2((stick - 1.5) * 74.0 + rng.randf_range(-12, 12), rng.randf_range(-60, 60) * spread)
 		if out and stick == 3:
 			there = MAT.get_center() + Vector2(120.0, MAT.size.y * 0.5 + 34.0)
-		_falls[stick] = {"at": there, "turn": rng.randf_range(-0.5, 0.5), "spin": rng.randf_range(2.0, 4.0) * (1.0 if rng.randf() < 0.5 else -1.0)}
-	set_meta("out", out)
+		falls.append_array([there.x, there.y, rng.randf_range(-0.5, 0.5), rng.randf_range(2.0, 4.0) * (1.0 if rng.randf() < 0.5 else -1.0)])
+	deed(_turn, {"sticks": Yut.toss(func() -> float: return rng.randf(), _human() and wild < 0.4), "falls": falls, "out": out})
+
+
+func can_take(who: int, what: Dictionary) -> bool:
+	return who == _turn and _state == ("pick" if what.has("go") else "aim")
+
+
+func do_deed(_who: int, what: Dictionary) -> void:
+	if what.has("go"):
+		_carry(what["go"])
+		return
+	_state = "fly"
+	_clock = 0.0
+	Sfx.play("whoosh", 0.7)
+	_sticks = what["sticks"]
+	var falls: Array = what["falls"]
+	_falls = range(4).map(func(stick: int) -> Dictionary:
+		return {"at": Vector2(falls[stick * 4], falls[stick * 4 + 1]), "turn": falls[stick * 4 + 2], "spin": falls[stick * 4 + 3]})
+	set_meta("out", what["out"])
 
 
 func _landed() -> void:
@@ -172,14 +211,18 @@ func _next_step() -> void:
 	_state = "pick"
 	_clock = 0.0
 	_cursor = 0
-	if _turn == 0:
-		_head.text = Say.t("옮길 말을 골라요")
+	if _ours():
+		_head.text = Say.t("옮길 말을 골라요") if not duo else Say.t("%s 차례예요") % seat_name(_turn)
 		write(_note, Say.t("동그라미가 그 말이 갈 자리예요."))
 	else:
-		_head.text = Say.t("%s 고르고 있어요") % Korean.josa(str(person.get("name", Say.t("이웃"))), "이")
+		_head.text = Say.t("%s 고르고 있어요") % Korean.josa(seat_name(_turn), "이")
 
 
 func _go(choice: Array) -> void:
+	deed(_turn, {"go": choice})
+
+
+func _carry(choice: Array) -> void:
 	var value: int = _values[choice[0]]
 	_walk_from = Yut.spot(_board[_turn][choice[1]])
 	_walk = Yut.play(_board, _turn, choice[1], value)
@@ -192,13 +235,14 @@ func _go(choice: Array) -> void:
 
 func _arrived() -> void:
 	_board = _walk["board"]
-	var mine := _turn == 0
+	var mine := _human()
 	var at := board.global_position + _spot(Yut.spot(_board[_turn][_walk["index"]]))
 	if _walk["caught"] > 0:
 		_bonus += 1
 		Sfx.play("slam")
 		pop(Say.t("잡았다!") if mine else Say.t("잡혔어요"), at, Ui.STAR if mine else Ui.PAPER, 52)
-		say(Say.t("앗, 내 말!") if mine else Say.t("미안! 한 번 더 던질게."), 1.6)
+		if not duo:
+			say(Say.t("앗, 내 말!") if mine else Say.t("미안! 한 번 더 던질게."), 1.6)
 	elif _walk["done"] > 0:
 		Sfx.play("mission" if mine else "arrive")
 		pop(Say.t("났다!"), board.global_position + _spot(0), Ui.STAR if mine else Ui.PAPER, 52)
@@ -220,7 +264,7 @@ func play(delta: float) -> void:
 	match _state:
 		"aim":
 			_power = 0.5 + 0.5 * sin(_clock * [2.6, 3.2, 3.9][tier] * (0.8 if easy else 1.0) - PI * 0.5)
-			if _turn == 1 and _clock > 0.9:
+			if not _human() and _clock > 0.9:
 				_power = clampf(rng.randfn(0.5, 0.16), 0.0, 1.0)
 				_throw()
 		"fly":
@@ -231,7 +275,7 @@ func play(delta: float) -> void:
 				_last = ""
 				_next_step()
 		"pick":
-			if _turn == 1 and _clock > 0.7:
+			if not _human() and _clock > 0.7:
 				var pick: Array = Yut.choose(_board, 1, _values, Yut.CARE[tier], func() -> float: return rng.randf())
 				_go(pick)
 		"walk":
@@ -244,7 +288,10 @@ func play(delta: float) -> void:
 				_arrived()
 		"end":
 			if _clock > 1.2:
-				if Yut.won(_board, 0):
+				if duo:
+					var winner := 0 if Yut.won(_board, 0) else 1
+					finish_duo(winner, _board[1 - winner].any(func(path: Array) -> bool: return Yut.is_done(path)))
+				elif Yut.won(_board, 0):
 					var behind := 0
 					for path: Array in _board[1]:
 						behind += 1 if Yut.is_done(path) else 0
@@ -338,14 +385,16 @@ func _draw_mat(c: Control) -> void:
 		var showing: bool = _sticks[stick] if t >= 1.0 else int(flips) % 2 == 0
 		var squeeze := 1.0 if t >= 1.0 else maxf(absf(cos(flips * PI)), 0.16)
 		_draw_stick(c, at, float(fall["turn"]) + (1.0 - t) * float(fall["spin"]) * TAU * 0.5, showing, squeeze, stick == 0, 1.0 + 0.5 * 4.0 * t * (1.0 - t) * 0.5)
-	if _state == "aim" and _turn == 0:
+	if _state == "aim" and _ours():
 		var area := Rect2(MAT.position + Vector2(24, MAT.size.y - 46.0), Vector2(MAT.size.x - 48.0, 24))
 		var edge: float = [0.0, 0.07, 0.12][tier] if not easy else 0.0
 		ruler(c, area, _power, Vector2(edge, 1.0 - edge), Vector2(0.3, 0.7))
+		if duo:
+			key_at(c, cap(_turn, "act"), Vector2(MAT.get_center().x, MAT.end.y - 74.0))
 	# 모아 둔 값
 	for slot: int in range(_values.size()):
 		var spot := Vector2(MAT.position.x + 40.0 + slot * 66.0, MAT.position.y + 34.0)
-		var on: bool = _state == "pick" and _turn == 0 and not _choices_now.is_empty() and _choices_now[_cursor][0] == slot
+		var on: bool = _state == "pick" and _ours() and not _choices_now.is_empty() and _choices_now[_cursor][0] == slot
 		c.draw_style_box(Ui.outline(Ui.AIRBLUE if on else Ui.INK, 0, 0, 4 if on else 2, Ui.STAMP_PAPER), Rect2(spot - Vector2(30, 22), Vector2(60, 44)))
 		words_at(c, Say.t(Yut.MARKS[_values[slot]]), spot, 24)
 
@@ -375,7 +424,7 @@ func _draw_pieces(c: Control) -> void:
 		var line := Rect2(LOG.position.x, y - 30.0, LOG.size.x, 60.0)
 		if side == _turn:
 			c.draw_rect(line, Color(Ui.STAR, 0.22))
-		words_at(c, Say.t("나") if side == 0 else str(person.get("name", Say.t("이웃"))), Vector2(line.get_center().x, y), Ui.SMALL)
+		words_at(c, seat_name(side), Vector2(line.get_center().x, y), Ui.SMALL)
 		for index: int in range(_board[side].size()):
 			var at := _piece_spot(side, index)
 			if _state == "walk" and side == _turn and index in _walk["moved"]:
@@ -405,7 +454,7 @@ func _draw_piece(c: Control, at: Vector2, side: int) -> void:
 
 
 func _draw_picks(c: Control) -> void:
-	if _state != "pick" or _turn != 0:
+	if _state != "pick" or not _ours():
 		return
 	for number: int in range(_choices_now.size()):
 		var choice: Array = _choices_now[number]
@@ -414,19 +463,19 @@ func _draw_picks(c: Control) -> void:
 		if on:
 			var beat := 27.0 + 3.0 * sin(time * 6.0)
 			c.draw_arc(there, beat, 0, TAU, 40, Ui.STAR, 5.0, true)
-			c.draw_arc(_piece_spot(0, choice[1]), 27.0, 0, TAU, 40, Ui.STAR, 5.0, true)
-			key_at(c, "Space", there + Vector2(0, -48))
+			c.draw_arc(_piece_spot(_turn, choice[1]), 27.0, 0, TAU, 40, Ui.STAR, 5.0, true)
+			key_at(c, cap(_turn, "act") if duo else "Space", there + Vector2(0, -48))
 		else:
 			c.draw_arc(there, 25.0, 0, TAU, 40, Color(Ui.STAR, 0.6), 2.5, true)
 
 
 func auto_play(_delta: float) -> void:
-	if _turn != 0:
+	if not _ours():
 		return
 	if _state == "aim" and _clock > 0.15 and absf(_power - 0.5) < 0.2:
-		press("act")
+		_act("act")
 	elif _state == "pick" and _clock > 0.15:
-		var pick: Array = Yut.choose(_board, 0, _values, 1.0, func() -> float: return 0.0)
+		var pick: Array = Yut.choose(_board, _turn, _values, 1.0, func() -> float: return 0.0)
 		for number: int in range(_choices_now.size()):
 			if _values[_choices_now[number][0]] == _values[pick[0]] and _choices_now[number][1] == pick[1]:
 				_go(_choices_now[number])

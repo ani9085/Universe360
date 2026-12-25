@@ -18,7 +18,7 @@ var _drum: Node3D
 var _stick: Node3D
 var _mine: Array = []
 var _theirs: Array = []
-var _notes: Array = []                    ## [{at, state}]  state: "" 아직, hit, near, miss
+var _notes: Array = []                    ## [{at, state: [왼쪽, 오른쪽]}]  "" 아직, hit, near, miss
 var _written := 0.0                       ## 여기까지 장단을 적어 두었다(초)
 var _bars := 0
 var _clock := 0.0
@@ -31,7 +31,7 @@ var _wait := 0.0
 var _beat := 0.0
 var _heave := 0.0                         ## 방금 당긴 힘(몸짓)
 var _heave_other := 0.0
-var _row := 0
+var _rows: Array = [0, 0]                 ## 자리마다 잇달아 맞춘 수
 var _drummed := 0.0
 
 
@@ -43,6 +43,12 @@ func info() -> Dictionary:
 		"keys": [[["Space"], Say.t("당기기")]],
 		"why_title": Say.t("별도 줄다리기를 할까요?"),
 		"why": Say.t("시리우스는 두 별이 서로 당기며 50년에 한 바퀴를 도는 짝이에요. 1844년에 베셀이라는 천문학자가 밝은 별이 비틀비틀 움직이는 것을 보고, 안 보이는 짝이 당기고 있다고 알아냈어요. 그 별은 18년 뒤에 정말로 보였어요."),
+		"duo": {
+			"goal": Say.t("북소리에 맞춰 당겨서 두 판을 먼저 이겨요."),
+			"how": [Say.t("북 표시가 동그라미에 들어올 때 당겨요."), Say.t("힘껏 많이 누르는 것보다 박자를 맞추는 쪽이 세요.")],
+			"moves": [[["act"], Say.t("당기기")]],
+			"judge": Vector2(5.4, -7.2),
+		},
 		"lines": {3: Say.t("박자가 딱 맞았어요. 큰불이 꼬리를 흔들며 감탄해요!"), 2: Say.t("마지막 판까지 팽팽했어요. 손바닥이 얼얼하죠?"), 1: Say.t("이번에는 줄이 저쪽으로 갔어요. 북소리를 귀로 세면 다음엔 이길 수 있어요.")},
 	}
 
@@ -97,7 +103,7 @@ func _new_round() -> void:
 	_clock = -LANE / SPEED - 0.2
 	_written = 0.0
 	_pull = 0.0
-	_row = 0
+	_rows = [0, 0]
 	_state = "pull"
 	say([Say.t("하나, 둘, 당겨!"), Say.t("이번엔 안 봐줘!"), Say.t("마지막 판이다!")][mini(_own + _other, 2)], 1.6)
 
@@ -106,46 +112,79 @@ func _new_round() -> void:
 func _write_notes() -> void:
 	while _written < _clock + LANE / SPEED + 0.6 and _bars < 18:
 		var list: Array = PATTERNS[tier]
-		var pattern: Array = list[0] if _bars == 0 else (list[mini(1, list.size() - 1)] if _bars == 1 else list[rng.randi() % list.size()])
+		var pattern: Array = list[0] if _bars == 0 else (list[mini(1, list.size() - 1)] if _bars == 1 else list[deal.randi() % list.size()])
 		for step: float in pattern:
-			_notes.append({"at": _written + step * _beat, "state": ""})
+			_notes.append({"at": _written + step * _beat, "state": ["", ""]})
 		_written += 4.0 * _beat
 		_bars += 1
 
 
 func press(name_: String) -> void:
-	if name_ != "act" or _state != "pull":
+	if name_ == "act" and (not duo or not both_here()):
+		_heft(my_seat() if duo else 0)
+
+
+func press_by(who: int, name_: String) -> void:
+	if name_ == "act":
+		_heft(who)
+
+
+## 한 번 당긴다. 북 표시와 얼마나 맞았는지에 따라 힘이 달라진다.
+func _heft(who: int) -> void:
+	if _state != "pull":
 		return
 	var near := INF
 	var note: Dictionary = {}
 	for entry: Dictionary in _notes:
-		if entry["state"] == "" and absf(float(entry["at"]) - _clock) < near:
+		if entry["state"][who] == "" and absf(float(entry["at"]) - _clock) < near:
 			near = absf(float(entry["at"]) - _clock)
 			note = entry
 	var loose := 1.35 if easy else 1.0
 	var at := _lane_at(_clock)
+	if duo:
+		at = stage.head_of(seat_figure(who))
 	if near <= 0.075 * loose:
-		note["state"] = "hit"
-		_row += 1
-		_heave = 1.0
-		_pull += 0.10
-		pop(Say.t("영차!") if _row < 4 else Say.t("영차 %d번!") % _row, at + Vector2(0, -52), Ui.STAR, 40)
-		Sfx.play("good", 0.5, 1.0 + minf(_row, 10) * 0.03)
+		note["state"][who] = "hit"
+		_rows[who] += 1
+		var row: int = _rows[who]
+		deed(who, {"pull": 0.10, "heave": 1.0})
+		pop(Say.t("영차!") if row < 4 else Say.t("영차 %d번!") % row, at + Vector2(0, -52), Ui.STAR, 40)
+		Sfx.play("good", 0.5, (1.0 + minf(row, 10) * 0.03) * (1.0 if who == 0 else 0.84))
 	elif near <= 0.16 * loose:
-		note["state"] = "near"
-		_row = 0
-		_heave = 0.6
-		_pull += 0.05
+		note["state"][who] = "near"
+		_rows[who] = 0
+		deed(who, {"pull": 0.05, "heave": 0.6})
 		pop(Say.t("조금 %s") % (Say.t("늦었어요") if float(note["at"]) < _clock else Say.t("빨랐어요")), at + Vector2(0, -52), Ui.PAPER, 30)
 	else:
-		_row = 0
-		_pull -= 0.03
-		_heave = 0.25
+		_rows[who] = 0
+		deed(who, {"pull": -0.03, "heave": 0.25})
 		Sfx.play("rim", 0.6)
 
 
+func do_deed(who: int, what: Dictionary) -> void:
+	if what.has("over"):
+		if _state == "pull":
+			_pull = what["over"]
+			_end_round()
+		return
+	_pull += float(what["pull"]) * (1.0 if who == 0 else -1.0)
+	if who == 0:
+		_heave = what["heave"]
+	else:
+		_heave_other = what["heave"]
+
+
+## 판의 끝을 정하는 컴퓨터인가
+func _leads() -> bool:
+	return not duo or here[0]
+
+
+func can_take(_who: int, what: Dictionary) -> bool:
+	return _state == "pull" or not what.has("over")
+
+
 func touch(_at: Vector2, kind: String) -> void:
-	if kind == "down":
+	if kind == "down" and (not duo or not both_here()):
 		press("act")
 
 
@@ -165,17 +204,26 @@ func play(delta: float) -> void:
 					note["sounded"] = true
 					_drummed = 1.0
 					Sfx.play("drum", 0.9)
-					_pull -= drag
-					_heave_other = 0.8
-				if note["state"] == "" and gap > 0.16 * (1.35 if easy else 1.0):
-					note["state"] = "miss"
-					_row = 0
+					if not duo:
+						_pull -= drag
+						_heave_other = 0.8
+				if gap > 0.16 * (1.35 if easy else 1.0):
+					for who: int in range(2):
+						if note["state"][who] == "":
+							note["state"][who] = "miss"
+							_rows[who] = 0
 			_notes = _notes.filter(func(note: Dictionary) -> bool: return _clock - float(note["at"]) < 0.9)
-			if _pull >= 1.0 or _pull <= -1.0 or (_bars >= 18 and _notes.is_empty()):
-				_end_round()
+			if _leads() and (_pull >= 1.0 or _pull <= -1.0 or (_bars >= 18 and _notes.is_empty())):
+				if duo:
+					deed(0, {"over": _pull})
+				else:
+					_end_round()
 		"over":
 			_wait -= delta
 			if _wait <= 0.0:
+				if duo and maxi(_own, _other) >= 2:
+					finish_duo(-1 if _own == _other else (0 if _own > _other else 1), absi(_own - _other) <= 1)
+					return
 				if _own >= 2 or _other >= 2:
 					finish_play(1 if _own < 2 else (3 if _other == 0 else 2))
 					return
@@ -184,6 +232,16 @@ func play(delta: float) -> void:
 
 
 func _end_round() -> void:
+	if duo and absf(_pull) < 0.04:
+		# 끝까지 팽팽했다. 두 편 모두 한 판씩 얻는다
+		_state = "over"
+		_wait = 1.9
+		_notes = []
+		_own += 1
+		_other += 1
+		Sfx.play("good")
+		pop(Say.t("비겼다!"), size * Vector2(0.5, 0.30), Ui.PAPER, 64)
+		return
 	var won := _pull > 0.0
 	_pull = 1.0 if won else -1.0
 	_state = "over"
@@ -193,8 +251,12 @@ func _end_round() -> void:
 		_own += 1
 	else:
 		_other += 1
-	Sfx.play("build" if won else "miss")
-	pop(Say.t("우리 편 승!") if won else Say.t("저쪽 편 승"), size * Vector2(0.5, 0.30), Ui.STAR if won else Ui.PAPER, 64)
+	Sfx.play("build" if won or duo else "miss")
+	if duo:
+		pop(Say.t("%s 이겼어요!") % Korean.josa(seat_name(0 if won else 1), "이"), size * Vector2(0.5, 0.30), Ui.STAR, 64)
+		stage.cheer_crowd()
+	else:
+		pop(Say.t("우리 편 승!") if won else Say.t("저쪽 편 승"), size * Vector2(0.5, 0.30), Ui.STAR if won else Ui.PAPER, 64)
 	for node: Node3D in (_mine if won else _theirs):
 		node.tugging = 0.0
 		node.cheer(1.5)
@@ -244,23 +306,49 @@ func paint(c: Control) -> void:
 		var at := _lane_at(note["at"])
 		if at.x > area.end.x - 26.0 or at.x < area.position.x + 8.0:
 			continue
-		match str(note["state"]):
+		if duo:
+			_draw_shared_note(c, at, note["state"])
+			continue
+		match str(note["state"][0]):
 			"":
 				c.draw_circle(at, 22.0, Ui.POSTBOX, true, -1.0, true)
 				c.draw_circle(at, 13.0, Ui.PAPER, true, -1.0, true)
 			"miss":
 				c.draw_arc(at, 18.0, 0, TAU, 32, Ui.INK_SOFT, 3.0, true)
+	if duo:
+		for who: int in range(2):
+			if is_mine(who):
+				key_at(c, cap(who, "act"), stage.on_screen(seat_figure(who).position) + Vector2(0, 26.0), _drummed > 0.4)
 	# 줄이 어디까지 왔는지: 가운데 띠가 왼쪽 별까지 오면 우리 편이 이긴다
 	var line := Rect2((size.x - 420.0) * 0.5, 108, 420, 20)
 	c.draw_style_box(_pip_paper(), line.grow(12))
 	c.draw_line(Vector2(line.position.x, line.get_center().y), Vector2(line.end.x, line.get_center().y), Ui.PAPER_EDGE, 8.0, true)
 	for side: int in [-1, 1]:
-		c.draw_colored_polygon(Stamp.star_points(line.get_center() + Vector2(side * 210.0, 0), 13.0), Ui.STAR if side < 0 else Ui.PAPER_EDGE)
-	c.draw_circle(line.get_center() - Vector2(_shown * 196.0, 0), 13.0, Ui.POSTBOX, true, -1.0, true)
+		c.draw_colored_polygon(Stamp.star_points(line.get_center() + Vector2(side * 210.0, 0), 13.0), Seats.INKS[(side + 1) / 2] if duo else (Ui.STAR if side < 0 else Ui.PAPER_EDGE))
+	c.draw_circle(line.get_center() - Vector2(_shown * 196.0, 0), 13.0, Ui.STAR if duo else Ui.POSTBOX, true, -1.0, true)
+
+
+## 둘이 함께 보는 북 표시: 왼쪽 반은 왼쪽 자리, 오른쪽 반은 오른쪽 자리의 것. 맞추면 제 반쪽이 사라진다.
+func _draw_shared_note(c: Control, at: Vector2, states: Array) -> void:
+	for who: int in range(2):
+		var from := PI * 0.5 if who == 0 else -PI * 0.5
+		if states[who] == "":
+			var half := PackedVector2Array()
+			for step: int in range(17):
+				half.append(at + Vector2.from_angle(from + PI * step / 16.0) * 22.0)
+			c.draw_colored_polygon(half, Seats.INKS[who])
+		elif states[who] == "miss":
+			c.draw_arc(at, 18.0, from, from + PI, 20, Ui.INK_SOFT, 3.0, true)
+	if "" in states:
+		c.draw_circle(at, 12.0, Ui.PAPER, true, -1.0, true)
 
 
 func auto_play(_delta: float) -> void:
 	for note: Dictionary in _notes:
-		if note["state"] == "" and _clock >= float(note["at"]) - 0.004:
-			press("act")
-			return
+		for who: int in range(2 if duo else 1):
+			if note["state"][who] == "" and is_mine(who) and _clock >= float(note["at"]) - 0.004 and not note.has("slip%d" % who):
+				if duo and rng.randf() < 0.12:
+					note["slip%d" % who] = true        # 자동 놀이끼리는 가끔 놓쳐야 승부가 난다
+				else:
+					_heft(who)
+				return

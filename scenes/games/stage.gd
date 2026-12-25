@@ -13,11 +13,13 @@ var world: Node3D
 var camera := Camera3D.new()
 var hero: Node3D
 var guest: Node3D
+var host: Node3D                ## 둘이 할 때 뒤로 물러나 구경하는 이웃. 혼자 할 때는 없다
 var crowd: Array = []
 var props := Node3D.new()      ## 놀이마다 갈아 끼우는 물건. reset() 이 비운다.
 var ahead := Vector2(0, -1)    ## 카메라가 바라보는 쪽(평면 좌표)
 
 var _info: Dictionary = {}
+var _friend := ""
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 var _goal_from := Vector3.ZERO
@@ -143,10 +145,55 @@ func gather(back: float = -13.0, wide: float = 22.0) -> void:
 		var node := _figure(Neighbours.figure_of(_info["place"], others[slot], people[others[slot]]))
 		var x := lerpf(-wide * 0.5, wide * 0.5, (slot + 0.5) / others.size())
 		put(node, x, back + absf(x) * 0.22, x * 0.25, 6.0)
+		node.set_meta("hero", str(people[others[slot]].get("hero", "")))
 		crowd.append(node)
 
 
+## 둘이 할 때: 이웃이 서던 오른쪽 자리에 다른 집배원을 세우고, 이웃은 at 으로 물러나 구경한다. at 이 INF 면 잠깐 자리를 비운다.
+func invite(id: String, at: Vector2) -> void:
+	var place_ := guest.transform
+	if host == null:
+		host = guest
+	else:
+		guest.queue_free()
+	guest = _figure([id, {"size": Neighbours.SIZE, "seed": 0.7, "helmet": world.look.get("helmet", true) and id not in ["dalgrak", "kkomul"]}])
+	guest.transform = place_
+	_friend = id
+	seat_host(at)
+
+
+func seat_host(at: Vector2) -> void:
+	if host == null:
+		return
+	# 지구에서는 다른 집배원들이 이웃이다. 함께 노는 친구가 구경꾼 틈에 또 서 있지 않게 한다.
+	host.visible = at != Vector2.INF and str(_info.get("person", {}).get("hero", "")) != _friend
+	if host.visible:
+		put(host, at.x, at.y, 0.0, 8.0)
+	for node: Node3D in crowd:
+		node.visible = str(node.get_meta("hero", "")) != _friend or _friend.is_empty()
+
+
+## 다시 이웃과 둘이서만 한다.
+func send_home() -> void:
+	if host == null:
+		return
+	host.transform = guest.transform
+	host.visible = true
+	guest.queue_free()
+	guest = host
+	host = null
+	for node: Node3D in crowd:
+		node.visible = true
+
+
+## 말하는 이웃
+func speaker() -> Node3D:
+	return host if host != null else guest
+
+
 func cheer_crowd() -> void:
+	if host != null and host.visible:
+		host.cheer(randf_range(0.9, 1.5))
 	for node: Node3D in crowd:
 		node.cheer(randf_range(0.9, 1.5))
 

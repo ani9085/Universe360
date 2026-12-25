@@ -55,7 +55,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	_where = place
 	_index = index
 	var session: RefCounted = main.session
-	_person = session.worlds.neighbour(place, index, session.hero_id())
+	_person = session.worlds.neighbour(place, index, session.captain_id())
 	setup(_person["name"], 1280, {"side": "bottom", "shade": false, "head": false})
 	var line := Ui.row(40)
 	body.add_child(line)

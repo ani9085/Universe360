@@ -46,17 +46,40 @@ func _show_main() -> void:
 		acts.custom_minimum_size.x = 270
 		var go := Ui.action(Say.t("이어서 하기"), close, Ui.HEAD)
 		acts.add_child(go)
-		acts.add_child(Ui.button(Say.t("저장하기"), _save))
-		acts.add_child(Ui.button(Say.t("처음 화면으로 가기"), func() -> void:
-			_main.save_now()
+		if _main.duel != null:
+			acts.add_child(Ui.button(Say.t("대결 그만두기"), func() -> void: _main.leave_duel()))
+			acts.add_child(Ui.para(Say.t("대결은 저장하지 않아요. 하던 여행은 그대로 있어요."), 270.0, Ui.SMALL, Ui.INK_SOFT))
+			line.add_child(acts)
+			Ui.focus(go)
+			line.add_child(_options())
+			_show_keys()
+			return
+		var guest: bool = _main.session.visiting()
+		if not guest:
+			acts.add_child(Ui.button(Say.t("저장하기"), _save))
+		acts.add_child(Ui.button(Say.t("방에서 나가기") if guest else Say.t("처음 화면으로 가기"), func() -> void:
+			if not guest:
+				_main.save_now()
 			_main.show_title()
 		))
+		if guest:
+			acts.add_child(Ui.para(Say.t("함께하는 여행은 방을 연 선장의 컴퓨터에 저장돼요."), 270.0, Ui.SMALL, Ui.INK_SOFT))
+			line.add_child(acts)
+			Ui.focus(go)
+			line.add_child(_options())
+			_show_keys()
+			return
 		acts.add_child(Ui.button(Say.t("저장하고 끝내기"), func() -> void:
 			_main.save_now()
 			get_tree().quit()
 		))
 		line.add_child(acts)
 		Ui.focus(go)
+	line.add_child(_options())
+	_show_keys()
+
+
+func _options() -> Control:
 	var options := Ui.column(2)
 	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for level: Array in LEVELS:
@@ -64,7 +87,10 @@ func _show_main() -> void:
 	for option: Array in OPTIONS:
 		options.add_child(Ui.toggle(Say.t(option[1]), Settings.value(option[0]), func(on: bool) -> void: Settings.set_value(option[0], on)))
 	options.add_child(_tongues())
-	line.add_child(options)
+	return options
+
+
+func _show_keys() -> void:
 	body.add_child(Ui.gap(6))
 	var keys := GridContainer.new()
 	keys.columns = 4
