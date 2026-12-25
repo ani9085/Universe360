@@ -12,9 +12,11 @@
 | | |
 |---|---|
 | ![시작 화면](docs/evidence/screens/title.jpg) | ![주인공 다섯](docs/evidence/screens/heroes.jpg) |
-| ![지구 우체국](docs/evidence/screens/earth.jpg) | ![이오의 설탕 화산](docs/evidence/screens/io.jpg) |
-| ![이웃과 이야기](docs/evidence/screens/talk.jpg) | ![달고나 뽑기](docs/evidence/screens/game_dalgona.jpg) |
-| ![우리 은하 지도](docs/evidence/screens/map_galaxy.jpg) | ![M87의 블랙홀](docs/evidence/screens/blackhole.jpg) |
+| ![다리를 건너는 하루](docs/evidence/screens/earth.jpg) | ![이오의 설탕 화산과 용암 강](docs/evidence/screens/io.jpg) |
+| ![달토끼와 처음 만난 날](docs/evidence/screens/talk.jpg) | ![떠나기 전에 읽는 행성 카드](docs/evidence/screens/card.jpg) |
+| ![보물 지도](docs/evidence/screens/treasure.jpg) | ![탐험 수첩](docs/evidence/screens/stamps.jpg) |
+| ![달고나 뽑기](docs/evidence/screens/game_dalgona.jpg) | ![우리 은하 지도](docs/evidence/screens/map_galaxy.jpg) |
+| ![M87의 블랙홀](docs/evidence/screens/blackhole.jpg) | |
 
 ## 어떻게 노는 게임인가
 

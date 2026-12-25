@@ -214,6 +214,11 @@ func _press(words: String, under: Node = null) -> bool:
 	var heard := [false]
 	button.pressed.connect(func() -> void: heard[0] = true, CONNECT_ONE_SHOT)
 	await _click(area.get_center())
+	# 다른 프로그램이 앞으로 나오면 창이 누름을 놓칠 때가 있다. 단추가 그대로 있으면 한 번만 더 눌러 본다.
+	if not heard[0] and is_instance_valid(button) and button.is_visible_in_tree():
+		_note("  (단추 '%s' 한 번 더 누름)" % words)
+		await _wait(0.6)
+		await _click(button.get_global_rect().get_center())
 	return _check(heard[0], "단추 '%s' 누르기" % words)
 
 
