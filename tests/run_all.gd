@@ -11,6 +11,7 @@ const SUITES := {
 	"drift": preload("res://tests/suites/test_drift.gd"),
 	"colony": preload("res://tests/suites/test_colony.gd"),
 	"bond": preload("res://tests/suites/test_bond.gd"),
+	"outing": preload("res://tests/suites/test_outing.gd"),
 	"content": preload("res://tests/suites/test_content.gd"),
 	"games": preload("res://tests/suites/test_games.gd"),
 	"exo": preload("res://tests/suites/test_exo.gd"),

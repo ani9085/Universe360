@@ -1,6 +1,6 @@
 extends PanelContainer
 ## 고른 곳을 알려 주는 종이. 내용은 지도(cosmos_view)가 정해서 준다.
-## data: {title, subtitle, words, planets: [온도, 행성들], rows: [[이름, 문장]…], note, action: {words, call, off}, second: {words, call}, browse: bool}
+## data: {title, subtitle, words, planets: [온도, 행성들], rows: [[이름, 문장]…], note, action: {words, call, off}, second: {words, call}, card: 행성 카드를 펴는 일, browse: bool}
 
 signal browsed(step: int)
 
@@ -85,6 +85,12 @@ func show_card(data: Dictionary) -> void:
 			line.add_child(Ui.para(entry[1], WIDE - broad - 14.0, Ui.SMALL, Ui.INK))
 			column.add_child(line)
 			column.add_child(Ui.gap(6))
+	if data.has("card"):
+		column.add_child(Ui.gap(4))
+		var more := Ui.link(Say.t("진짜 숫자가 적힌 카드 보기"), data["card"], Ui.SMALL)
+		more.focus_mode = Control.FOCUS_NONE
+		more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		column.add_child(more)
 	if not str(data.get("note", "")).is_empty():
 		column.add_child(Ui.gap(8))
 		column.add_child(Ui.para(data["note"], WIDE, Ui.SMALL, Ui.INK))

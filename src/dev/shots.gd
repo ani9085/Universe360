@@ -154,6 +154,9 @@ func _go(name_: String) -> void:
 					_main.sheet()._search.text = value
 					_main.sheet()._find(value)
 			await wait(0.8)
+		"card":
+			_main.open_card(Exo.id_of(value.trim_prefix("exo ")) if value.begins_with("exo ") else value, parts.size() < 2 or parts[1] != "read")
+			await wait(1.0)
 		"trips":
 			_stage("sol.earth", true, func(state: Dictionary) -> void:
 				state["trips"] = {"dipper": {"best": 3}, "orion": {"best": 2}, "lyra": {"best": 1}}
@@ -261,6 +264,41 @@ func _act(word: String) -> void:
 		"company":
 			await _befriend(int(value))
 			await wait(3.0)
+		"met":
+			# 이곳 이웃 모두와 인사한 다음
+			var here: String = _main.session.state()["ship"]["body_id"]
+			for index: int in range(_main.session.balance.native_count(here)):
+				_main.session.dispatch({"type": "GREET", "place_id": here, "neighbour_id": index})
+			await wait(0.4)
+		"treasure":
+			view.open_map_sheet()
+			await wait(1.0)
+		"hunt":
+			# 보물에서 몇 m 떨어진 곳에 선다
+			if _main.sheet() != null:
+				_main.close_sheet()
+			var spot: Vector2 = view._buried
+			view.walker.put(spot - spot.normalized() * float(value), spot.normalized())
+			await wait(1.6)
+		"dig":
+			view.dig()
+			await wait(float(value))
+		"wheel":
+			var toward: Vector2 = view._wheel_flat
+			view.walker.put(toward + toward.normalized() * 9.0, -toward)
+			await wait(1.4)
+			if not value.is_empty():
+				view.open_wheel()
+				await wait(0.6)
+				if float(value) > 0.0:
+					_main.sheet().spin()
+					await wait(float(value))
+		"stamps":
+			_main.open_stamps(value)
+			await wait(0.8)
+			if value == "sol.earth.moon":
+				_main.sheet().press_all()
+				await wait(2.4)
 		"wait":
 			await wait(float(value))
 

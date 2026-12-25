@@ -481,9 +481,26 @@ static func _add_far(out: Array, made: Dictionary) -> void:
 
 
 static func _add_found(out: Array, made: Dictionary) -> void:
-	var year: int = made["year"]
+	var how := _how(made)
+	_add(out, 0.0, "found", Say.t("찾은 날의 쪽지"), _found_line(made) + " " + Say.t(how[0]), Say.t(how[1]) % int(made["year"]))
+
+
+## 행성 카드에 적는 두 문장: 언제 누가 찾았는지, 어떻게 찾았는지
+static func told_found(id: String) -> Array:
+	var made := Exo.traits(id)
+	return [_found_line(made), Say.t(_how(made)[0])]
+
+
+static func _found_line(made: Dictionary) -> String:
+	if made["doubted"]:
+		return Say.t("%d년에 찾았다고 발표됐지만, 정말 있는지는 아직 다투고 있어요.") % int(made["year"])
 	var who := Say.t(FACILITIES.get(made["facility"], ""))
-	var how: Array = [
+	return Say.t("%d년에 %s 찾았어요.") % [int(made["year"]), Korean.josa(Say.t(who), "으로")] if not who.is_empty() else Say.t("%d년에 찾았어요.") % int(made["year"])
+
+
+## 찾은 방법: [알려 주는 문장, 이웃이 하는 말]
+static func _how(made: Dictionary) -> Array:
+	return [
 		[Say.t("행성이 별 앞을 지날 때 별빛이 살짝 어두워지는 것을 보고 알아냈어요."), Say.t(_pick(SHADE_TALK, made["seed"], 19))],
 		[Say.t("행성이 당겨서 별이 비틀거리는 것을 보고 알아냈어요."), Say.t(_pick(WOBBLE_TALK, made["seed"], 19))],
 		[Say.t("앞에 있는 별과 행성이 뒤에 있는 별빛을 돋보기처럼 모으는 순간을 보고 알아냈어요."), Say.t("%d년에 우리 해가 뒤쪽 별빛을 돋보기처럼 모았대. 딱 한 번이었는데 지구에서 놓치지 않았어.")],
@@ -496,10 +513,6 @@ static func _add_found(out: Array, made: Dictionary) -> void:
 		[Say.t("맥박처럼 뛰는 별의 박자가 어긋나는 것을 보고 알아냈어요."), Say.t("해의 박자가 살짝 어긋났거든. %d년에 지구에서 알아챘어.")],
 		[Say.t("별을 둘러싼 먼지 원반의 흐름이 흐트러진 것을 보고 알아냈어요."), Say.t("먼지 속에 숨어 있었는데 %d년에 들켰어. 발자국이 남았나 봐.")],
 	][made["method"]]
-	var line := Say.t("%d년에 %s 찾았어요.") % [year, Korean.josa(Say.t(who), "으로")] if not who.is_empty() else Say.t("%d년에 찾았어요.") % year
-	if made["doubted"]:
-		line = Say.t("%d년에 찾았다고 발표됐지만, 정말 있는지는 아직 다투고 있어요.") % year
-	_add(out, 0.0, "found", Say.t("찾은 날의 쪽지"), line + " " + Say.t(how[0]), Say.t(how[1]) % year)
 
 
 # ───────────────────────── 놀이 ─────────────────────────

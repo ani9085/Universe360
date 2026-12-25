@@ -141,6 +141,16 @@ func trip() -> Dictionary:
 	return data.get("trip", {})
 
 
+## 행성 돌림판 {rest_ticks, slots[{kind, amount}]}
+func wheel() -> Dictionary:
+	return data.get("wheel", {})
+
+
+## 탐험 수첩 {fuel, page_fuel, ranks[{from, name}]}
+func stamps() -> Dictionary:
+	return data.get("stamps", {})
+
+
 ## 가는 길에 연료가 떨어졌을 때의 규칙 수치
 func drift() -> Dictionary:
 	return data.get("drift", {})

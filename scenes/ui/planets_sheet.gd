@@ -200,6 +200,9 @@ func _show(id: String) -> void:
 		row.add_child(Ui.spring())
 		row.add_child(Ui.text(fact[1], Ui.BODY, Ui.INK, true))
 		_detail.add_child(row)
+	var card := Ui.link(Say.t("진짜 숫자가 적힌 카드 보기"), func() -> void: _main.open_card(id), Ui.BODY)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_detail.add_child(card)
 	_detail.add_child(Ui.gap(4))
 	var known: bool = state["bonds"].has(id)
 	if known:

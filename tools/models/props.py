@@ -1629,7 +1629,76 @@ def giftbox():
     return small(f, ext=0.75, cell=0.024, h=1.0)
 
 
+def treasurebox():
+    """땅에서 나오는 보물 상자. 뚜껑(lid)은 뒤쪽 경첩을 축으로 열린다."""
+    wood, plank, iron = '#b9804c', '#9a6438', '#d9a441'
+    f = Field(0.006)
+    f.add(box((0, 0.36, 0), (0.72, 0.36, 0.48), 0.09), wood, 0)
+    for y in (0.24, 0.48):
+        f.paint(lambda p, y=y: np.abs(p[:, 1] - y - 0.012 * np.sin(p[:, 0] * 5)) - 0.012, plank, 0.012)
+    f.cut(box((0, 0.62, 0), (0.60, 0.46, 0.36), 0.05), 0.03)
+    for x in (-0.46, 0.46):
+        f.add(box((x, 0.36, 0), (0.075, 0.385, 0.505), 0.05), iron, 0.012, 0.008)
+        f.cut(box((x, 0.62, 0), (0.2, 0.46, 0.36), 0.05), 0.02)
+    f.add(sphere((-0.46, 0.20, -0.50), 0.035), '#f7e2a8', 0.0, 0.004)
+    f.add(sphere((0.46, 0.20, -0.50), 0.035), '#f7e2a8', 0.0, 0.004)
+    l = Field(0.006)
+    shell = inter(cyl((0, 0.70, 0), 0.52, 0.74, 0.08, axis='x'), above(0.70), k=0.04)
+    l.add(shell, wood, 0)
+    l.cut(inter(cyl((0, 0.68, 0), 0.40, 0.62, 0.05, axis='x'), below(1.06)), 0.03)
+    for a in (-0.42, 0.0, 0.42):
+        l.paint(lambda p, a=a: np.abs(np.arctan2(p[:, 2], p[:, 1] - 0.70) - a * 1.5) * 0.5 - 0.012, plank, 0.012)
+    for x in (-0.46, 0.46):
+        l.add(minus(inter(cyl((x, 0.70, 0), 0.55, 0.075, 0.04, axis='x'), above(0.70), k=0.02), cyl((x, 0.70, 0), 0.42, 0.2, 0.02, axis='x')), iron, 0.012, 0.008)
+    l.add(box((0, 0.70, -0.52), (0.13, 0.15, 0.05), 0.05), iron, 0.012, 0.006)
+    l.add(sphere((0, 0.68, -0.575), 0.045), INK, 0.0, 0.006)
+    g = glass(ell((0, 0.52, 0), (0.54, 0.16, 0.31)))
+    made = small(f, ext=1.0, cell=0.028, h=0.9)
+    made['parts']['lid'] = part(l, pivot=(0, 0.70, 0.46), cell=0.026, ext=1.0, ao=0.14, center=(0, 0.95, 0))
+    made['parts']['light'] = part(g, cell=0.036, ext=0.8, ao=0.02, center=(0, 0.52, 0), mat='glow')
+    return made
+
+
+WHEEL_INKS = ('#e7b83f', '#d9614f', '#f4ead4', '#e7b83f', '#4f93a8', '#d9614f', '#e7b83f', '#7fae6b')      # 연료·친밀도·재료·이야기·한 번 더 (balance.json wheel.slots 와 같은 차례)
+
+
+def planetwheel():
+    """착륙장 옆의 행성 돌림판. 판(disc)은 앞(-Z)을 보고 제자리에서 돈다. 0번 칸이 맨 위에 오게 놓인다."""
+    wood, deep, cream, brass = '#c08a55', '#8a5a36', '#f7eedb', '#dfae4a'
+    f = Field(0.010)
+    f.add(box((0, 0.10, 0.12), (1.25, 0.10, 0.62), 0.08), deep, 0)
+    for x in (-1, 1):
+        f.add(cap((x * 0.98, 0.18, 0.30), (x * 0.20, 2.30, 0.34), 0.115), wood, 0.05, 0.03)
+    f.add(cap((-0.60, 1.05, 0.33), (0.60, 1.05, 0.33), 0.07), wood, 0.04, 0.02)
+    f.add(cyl((0, 2.35, 0.22), 0.20, 0.20, 0.05, axis='z'), deep, 0.05, 0.02)
+    f.add(cap((0, 2.45, 0.36), (0, 4.02, 0.34), 0.085), wood, 0.05, 0.02)
+    f.add(cap((0, 4.02, 0.34), (0, 4.02, -0.10), 0.075), wood, 0.04, 0.02)
+    f.add(rot(cone((0, 4.05, -0.13), (0, 3.66, -0.13), 0.13, 0.03), (0, 0, 0)), '#cf4632', 0.02, 0.01)
+    f.add(ell((0, 4.18, -0.10), (0.17, 0.17, 0.12)), '#cf4632', 0.03, 0.01)
+    d = Field(0.006)
+    d.add(cyl((0, 2.35, -0.08), 1.42, 0.085, 0.05, axis='z'), cream, 0)
+    d.paint(lambda p: np.abs(np.sqrt(p[:, 0] ** 2 + (p[:, 1] - 2.35) ** 2) - 1.36) - 0.075, deep, 0.012)
+    for i, color in enumerate(WHEEL_INKS):
+        a = i / 8 * 2 * np.pi                                                   # 앞에서 보아 시계 방향으로 차례대로
+        def sector(p, a=a):
+            x, y = -p[:, 0], p[:, 1] - 2.35                                     # 앞(-Z)에서 보면 x 가 뒤집힌다
+            t = np.arctan2(x, y) - a
+            t = (t + np.pi) % (2 * np.pi) - np.pi
+            r = np.sqrt(x ** 2 + y ** 2)
+            return np.maximum(np.maximum((np.abs(t) - np.pi / 8) * r, r - 1.27), 0.26 - r)
+        d.paint(sector, color, 0.022)
+    for i in range(16):
+        a = (i + 0.5) / 16 * 2 * np.pi
+        d.add(sphere((np.sin(a) * 1.36, 2.35 + np.cos(a) * 1.36, -0.18), 0.058), brass, 0.012, 0.006)
+    d.add(ell((0, 2.35, -0.17), (0.27, 0.27, 0.15)), brass, 0.03, 0.012)
+    d.add(torus((0, 2.35, -0.20), 0.36, 0.035, axis='z'), '#f3d58b', 0.01, 0.006)
+    made = one(f, 0.045, 2.4, 0.3, (0, 2.1, 0))
+    made['parts']['disc'] = part(d, pivot=(0, 2.35, -0.08), cell=0.021, ext=1.7, ao=0.12, center=(0, 2.35, -0.1))
+    return made
+
+
 MODELS = dict(
+    treasurebox=treasurebox, planetwheel=planetwheel,
     postoffice=postoffice, mailhouse=mailhouse, tree=tree, flowers=flowers, postbox=postbox, lamp=lamp,
     mortar=mortar, moonhouse=moonhouse, moonrock=moonrock, laurel=laurel, ricecakes=ricecakes,
     workshop=workshop, forgehut=forgehut, rover=rover, redrock=redrock, boltplant=boltplant,

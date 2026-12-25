@@ -708,7 +708,8 @@
    "found": 3,
    "new_star": 10,
    "star_again": 4,
-   "gaze": 10
+   "gaze": 10,
+   "treasure": 12
   },
   "research": {
    "greet": 3,
@@ -724,6 +725,79 @@
   "note": "별자리 편지 길. 새로 딴 별마다 new_star, 이미 딴 별마다 star_again 만큼 연료를 받는다. 쉬는 시간은 없다.",
   "new_star": 8,
   "star_again": 2
+ },
+ "wheel": {
+  "note": "행성 돌림판. 거는 것도 꽝도 없다. 여덟 칸이 나올 가능성은 모두 같고(1/8), 한 번 돌리면 rest_ticks 동안 쉰다. fuel 은 연료, bond 는 친밀도, gift 는 그 행성에서 흔한 재료, story 는 행성 카드 이야기와 친밀도, again 은 쉬지 않고 한 번 더.",
+  "rest_ticks": 180,
+  "slots": [
+   {
+    "kind": "fuel",
+    "amount": 5
+   },
+   {
+    "kind": "bond",
+    "amount": 3
+   },
+   {
+    "kind": "gift",
+    "amount": 5
+   },
+   {
+    "kind": "fuel",
+    "amount": 10
+   },
+   {
+    "kind": "story",
+    "amount": 3
+   },
+   {
+    "kind": "bond",
+    "amount": 6
+   },
+   {
+    "kind": "fuel",
+    "amount": 15
+   },
+   {
+    "kind": "again",
+    "amount": 0
+   }
+  ]
+ },
+ "stamps": {
+  "note": "탐험 수첩. 도장 하나마다 fuel, 한 곳의 도장을 모두 모으면 page_fuel 만큼 연료를 더 받는다. ranks 는 모은 도장 수로 얻는 이름이다.",
+  "fuel": 2,
+  "page_fuel": 20,
+  "ranks": [
+   {
+    "from": 0,
+    "name": "첫걸음 탐험가"
+   },
+   {
+    "from": 5,
+    "name": "별빛 산책가"
+   },
+   {
+    "from": 15,
+    "name": "행성 탐험가"
+   },
+   {
+    "from": 35,
+    "name": "우주 여행가"
+   },
+   {
+    "from": 70,
+    "name": "별바다 항해사"
+   },
+   {
+    "from": 120,
+    "name": "은하 길잡이"
+   },
+   {
+    "from": 180,
+    "name": "우주 탐험 박사"
+   }
+  ]
  },
  "drift": {
   "note": "연료가 모자란 채로 떠나면 길에서 떨어진다. 우표값의 least_percent 이상 있어야 떠날 수 있다. 남은 길을 태양 돛은 sail_percent, 스윙바이는 별 1·2·3개마다 swingby_percent 의 시간에 간다. 다른 별로 갈 때는 둥근 문까지 gate_* 틱이 걸린다. 구하러 온 이웃은 처음에 gift_first, 다음부터 gift_again 만큼 연료를 나눠 준다.",

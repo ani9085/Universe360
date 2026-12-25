@@ -21,6 +21,9 @@ const TitleView := preload("res://scenes/title/title_view.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const CosmosView := preload("res://scenes/cosmos/cosmos_view.gd")
 const PlanetsSheet := preload("res://scenes/ui/planets_sheet.gd")
+const PlanetCardSheet := preload("res://scenes/ui/planet_card_sheet.gd")
+const StampsSheet := preload("res://scenes/ui/stamps_sheet.gd")
+const TreasureSheet := preload("res://scenes/ui/treasure_sheet.gd")
 const TripsSheet := preload("res://scenes/ui/trips_sheet.gd")
 const TripStage := preload("res://scenes/cosmos/trip_stage.gd")
 const TripSheet := preload("res://scenes/cosmos/trip_sheet.gd")
@@ -32,13 +35,14 @@ const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이�
 const SLOW_FPS := 26.0                ## 이보다 느린 화면이
 const SLOW_SECONDS := 8.0             ## 이만큼 이어지면 가볍게 그리는 길을 알려 준다.
 const COMMAND_SOUNDS := {"TRAVEL": "launch", "LAND": "arrive", "BUILD": "build", "GREET": "friend", "GIFT": "friend",
-		"COLLECT": "found", "DELIVER": "stamp", "SLINGSHOT": "good", "SET_AUTOPILOT": "good", "WRITE_CAPSULE": "stamp", "GAZE": "friend", "CHOOSE_WAY": "good"}
+		"COLLECT": "found", "DELIVER": "stamp", "SLINGSHOT": "good", "SET_AUTOPILOT": "good", "WRITE_CAPSULE": "stamp", "GAZE": "friend", "CHOOSE_WAY": "good", "DIG": "star", "STAMP": "stamp"}
 const ACTIONS := {
 	"u360_forward": [KEY_W, KEY_UP], "u360_back": [KEY_S, KEY_DOWN],
 	"u360_left": [KEY_A, KEY_LEFT], "u360_right": [KEY_D, KEY_RIGHT],
 	"u360_turn_left": [KEY_Q], "u360_turn_right": [KEY_E],
 	"u360_jump": [KEY_SPACE], "u360_use": [KEY_F],
 	"u360_map": [KEY_M], "u360_album": [KEY_B], "u360_base": [KEY_C], "u360_trips": [KEY_K], "u360_planets": [KEY_P],
+	"u360_stamps": [KEY_T], "u360_hunt": [KEY_R],
 }
 const PAD_ACTIONS := {
 	"u360_jump": JOY_BUTTON_A, "u360_use": JOY_BUTTON_X, "u360_map": JOY_BUTTON_Y, "u360_album": JOY_BUTTON_BACK,
@@ -165,6 +169,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_trips()
 	elif event.is_action_pressed("u360_planets"):
 		open_planets()
+	elif event.is_action_pressed("u360_stamps"):
+		open_stamps()
+	elif event.is_action_pressed("u360_hunt") and view.has_method("open_map_sheet"):
+		view.call("open_map_sheet")
 	elif event.is_action_pressed("u360_base") and view.has_method("toggle_base"):
 		view.call("toggle_base")
 	else:
@@ -260,6 +268,20 @@ func open_album(sheet_id: String = "") -> void:
 	open_sheet(made)
 
 
+## 탐험 수첩. place 를 주면 그곳의 쪽을 펼친다.
+func open_stamps(place: String = "") -> void:
+	var made := StampsSheet.new()
+	made.setup_stamps(self, place)
+	open_sheet(made)
+
+
+## 찾은 보물의 이야기. fresh: 방금 파냈는지
+func open_treasure(place: String, fresh: bool = false) -> void:
+	var made := TreasureSheet.new()
+	made.setup_treasure(self, place, fresh)
+	open_sheet(made)
+
+
 ## 별자리 책. id 를 주면 그 별자리를 펼친다.
 func open_trips(id: String = "") -> void:
 	if _sheet != null and view.has_method("on_sheet_closed"):
@@ -273,6 +295,13 @@ func open_trips(id: String = "") -> void:
 func open_planets(id: String = "") -> void:
 	var made := PlanetsSheet.new()
 	made.setup_planets(self, id)
+	open_sheet(made)
+
+
+## 행성 카드. leaving: 떠나려던 참이면 카드 안에 떠나기 단추를 둔다.
+func open_card(id: String, leaving: bool = false, short: bool = false) -> void:
+	var made := PlanetCardSheet.new()
+	made.setup_card(self, id, leaving, short)
 	open_sheet(made)
 
 
@@ -415,12 +444,16 @@ func open_map() -> void:
 	_apply_screen(session.state())
 
 
-## 지도에서 고른 곳으로 떠난다. 땅에 있으면 이륙하는 모습을 먼저 보여 준다.
-func depart(target: String, short: bool = false) -> void:
+## 지도에서 고른 곳으로 떠난다. 처음 가는 곳이면 행성 카드를 먼저 읽는다(read: 이미 읽고 떠나기를 눌렀는지).
+## 땅에 있으면 이륙하는 모습을 먼저 보여 준다.
+func depart(target: String, short: bool = false, read: bool = false) -> void:
 	var quote: Dictionary = session.navigation.quote(session.state(), target)
 	if not quote["ok"] and not (short and quote["short"]):
 		toast(quote["message"], "error")
 		Sfx.play("error")
+		return
+	if not read and target not in session.state()["discovered"] and PlanetCardSheet.Card.has(target):
+		open_card(target, true, short)
 		return
 	_drop_sheet()
 	hud.set_quiet(0)

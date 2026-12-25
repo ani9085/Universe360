@@ -45,6 +45,7 @@ var homes: Array = []          ## [{flat, door(단위 벡터), node}] 이웃 순
 var landmark := Vector2.INF    ## 상징물의 평면 좌표
 var landmark_radius := 0.0
 var symbol: Node3D             ## 상징물 모형
+var wheel := Vector2.INF       ## 행성 돌림판을 세울 자리
 var clear_spots: Array = []    ## [{flat, radius}] 걸어 들어갈 수 없는 곳
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
@@ -102,6 +103,7 @@ func build(world_id: String, setup: Dictionary, land: Dictionary) -> void:
 	_build_ground()
 	_build_sky(float(setup.get("jd", 2461406.5)))
 	_build_village()
+	_find_wheel(deposits)
 	_scatter(seed, deposits)
 	_build_ambience()
 
@@ -220,6 +222,16 @@ func _ground_height(x: float, z: float) -> float:
 
 func point(x: float, z: float, lift: float = 0.0) -> Vector3:
 	return PlanetMap.to_sphere(x, z, height_at(x, z) + lift)
+
+
+## 마을 둘레에 판 못 [{flat, radius, …}]
+func ponds() -> Array:
+	return _ponds
+
+
+## 바다가 시작되는 거리(m). 바다가 없으면 0
+func shore() -> float:
+	return (_shore if _shore > 0.0 else float(look["water"]["start"])) if look.has("water") else 0.0
 
 
 func is_wet(flat: Vector2) -> bool:
@@ -726,10 +738,25 @@ const FACETS: Array = [Vector3(0, 1, 0), Vector3(0.894, 0.447, 0), Vector3(0.276
 		Vector3(-0.894, -0.447, 0), Vector3(-0.276, -0.447, -0.851), Vector3(0.724, -0.447, -0.526), Vector3(0, -1, 0)]
 
 
+## 행성 돌림판의 자리: 로켓에서 내려서면 왼쪽 앞에 보이는 곳. 길, 집, 광물 더미, 물을 피해 옆으로 옮긴다.
+func _find_wheel(deposits: Array) -> void:
+	var toward := landmark.normalized() if landmark != Vector2.INF else Vector2(0, -1)
+	var busy: Array = homes.map(func(home: Dictionary) -> Dictionary: return {"flat": home["flat"], "radius": 13.0})
+	if landmark != Vector2.INF:
+		busy.append({"flat": landmark, "radius": landmark_radius + 7.0})
+	for deposit: Dictionary in deposits:
+		busy.append({"flat": PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"])), "radius": 9.0})
+	for degrees: float in [-64.0, -56.0, -72.0, -48.0, -80.0, 64.0, 56.0, 72.0, 48.0, 80.0, 100.0, 120.0, -120.0, 150.0]:
+		wheel = toward.rotated(deg_to_rad(degrees)) * 25.0
+		if not is_wet(wheel) and not _near(wheel, busy, 0.0) and not _on_trail(wheel, 2.4):
+			break
+	clear_spots.append({"flat": wheel, "radius": 2.6})
+
+
 func _scatter(seed: int, deposits: Array) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = seed + 99
-	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}]
+	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}, {"flat": wheel, "radius": 7.0}]
 	if landmark != Vector2.INF:
 		keep_out.append({"flat": landmark, "radius": 17.0})
 	for home: Dictionary in homes:

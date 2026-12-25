@@ -810,6 +810,7 @@ func _refresh_card() -> void:
 		data["note"] = Say.t("행성을 하나 고르면 그곳으로 떠날 수 있어요.")
 	if _session.balance.has_route(pick):
 		data["browse"] = pick in _session.balance.route_bodies()
+		data["card"] = func() -> void: _main.open_card(pick)
 		_add_actions(data, state)
 	card.show_card(data)
 

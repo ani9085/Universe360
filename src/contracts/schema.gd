@@ -29,8 +29,8 @@ const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
-const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE"]
-const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE"]
+const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DIG", "SPIN"]
+const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP"]
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
 
@@ -52,6 +52,7 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
 		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null,
+		"cards": [], "stamps": {},
 		"voyage": new_voyage(),
 		"letters": {"received": [], "read": [], "right": []},
 		"colonies": {}, "research": 0, "next_entity_id": 1,
@@ -73,8 +74,10 @@ static func new_colony(body_id: String, seed: int, generator_version: int, capac
 
 
 ## 한 곳의 이웃과 쌓은 사이. greeted·found 는 번호 목록, best 는 놀이 최고 별.
+## dug 는 보물을 팠는지, spins 는 돌림판을 돌린 횟수, last_spin 은 다음에 쉬어야 할 때를 셀 마지막 돌린 때(-1 이면 바로 돌릴 수 있다).
 static func new_bond() -> Dictionary:
-	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0, "gazed": false}
+	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0, "gazed": false,
+			"dug": false, "spins": 0, "last_spin": -1}
 
 
 ## 그곳의 사이. 아직 없으면 빈 값(상태에 넣지는 않는다).
@@ -129,6 +132,13 @@ static func normalize(state: Dictionary) -> Dictionary:
 	# 연료가 떨어져도 떠날 수 있게 되기 전의 v3 저장
 	if not state.has("voyage"):
 		state["voyage"] = new_voyage()
+	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
+	if state.get("schema_version") == VERSION:
+		state.merge({"cards": [], "stamps": {}})
+		if state.get("bonds") is Dictionary:
+			for bond: Variant in state["bonds"].values():
+				if bond is Dictionary:
+					bond.merge({"dug": false, "spins": 0, "last_spin": -1})
 	if ship is Dictionary:
 		ship.merge({"drift_at": 0, "way": "", "helper": null, "slow": null})
 	return state
@@ -235,8 +245,8 @@ static func _validate_bonds(state: Dictionary) -> String:
 		var bond: Variant = state["bonds"][place_id]
 		if not place_id is String or not bond is Dictionary:
 			return Say.t("사이 기록이 올바르지 않습니다.")
-		if not _ints(bond, ["points", "best", "plays"]) or not _ints(bond, ["last_game"], -1) or bond["best"] > 3 \
-				or typeof(bond.get("gift")) != TYPE_BOOL or typeof(bond.get("gazed")) != TYPE_BOOL:
+		if not _ints(bond, ["points", "best", "plays", "spins"]) or not _ints(bond, ["last_game", "last_spin"], -1) or bond["best"] > 3 \
+				or typeof(bond.get("gift")) != TYPE_BOOL or typeof(bond.get("gazed")) != TYPE_BOOL or typeof(bond.get("dug")) != TYPE_BOOL:
 			return Say.t("%s 의 친밀도가 올바르지 않습니다.") % place_id
 		for list_key: String in ["greeted", "found"]:
 			if not _unique_indices(bond.get(list_key)):
@@ -252,6 +262,11 @@ static func _validate_bonds(state: Dictionary) -> String:
 		var trip: Variant = state["trips"][trip_id]
 		if not trip_id is String or not trip is Dictionary or not _ints(trip, ["best"], 1) or trip["best"] > 3:
 			return Say.t("별자리 편지 길 기록이 올바르지 않습니다.")
+	if not _strings(state.get("cards")) or not state.get("stamps") is Dictionary:
+		return Say.t("cards/stamps 가 올바르지 않습니다.")
+	for place_id: Variant in state["stamps"]:
+		if not place_id is String or not _strings(state["stamps"][place_id]):
+			return Say.t("탐험 수첩의 도장이 올바르지 않습니다.")
 	var letters: Variant = state.get("letters")
 	if not letters is Dictionary:
 		return Say.t("letters 가 사전 형식이 아닙니다.")
@@ -274,6 +289,8 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 	state["relays"] = {}
 	state["trips"] = {}
 	state["capsule"] = null
+	state["cards"] = []
+	state["stamps"] = {}
 	state["letters"] = {"received": [], "read": [], "right": []}
 	var bonds := {}
 	var colonies: Variant = state.get("colonies")

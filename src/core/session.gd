@@ -21,9 +21,9 @@ const Governor := preload("res://src/autonomy/governor.gd")
 const Missions := preload("res://src/autonomy/missions.gd")
 const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
-const Bond := preload("res://src/bond/bond.gd")
+const Bond := preload("res://src/bond/outing.gd")
 
-const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE"]
+const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "DIG", "SPIN", "STAMP"]
 
 var catalog: RefCounted
 var balance: RefCounted

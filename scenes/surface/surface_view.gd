@@ -18,6 +18,8 @@ const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 const BaseSheet := preload("res://scenes/ui/base_sheet.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const Stage := preload("res://scenes/games/stage.gd")
+const TreasureMap := preload("res://scenes/ui/treasure_map_sheet.gd")
+const WheelSheet := preload("res://scenes/ui/wheel_sheet.gd")
 const Stargaze := preload("res://scenes/surface/stargaze.gd")
 const SkySheet := preload("res://scenes/ui/sky_sheet.gd")
 const SkyShapes := preload("res://src/content/sky_shapes.gd")
@@ -35,6 +37,12 @@ const RADIUS := PlanetMap.RADIUS
 const TALK_REACH := 13.0
 const PICK_REACH := 7.0
 const HINT_REACH := 46.0
+const DIG_REACH := 6.0
+const WARMTH: Array = [160.0, 80.0, 35.0, DIG_REACH]      ## 이보다 가까우면 보물 온도계가 한 칸 오른다(m)
+const CHEST_SCALE := 2.7
+const LID_OPEN := 1.9
+const WHEEL_REACH := 8.5
+const WHEEL_SCALE := 2.5
 const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
 const COMPANY: Array = [Vector2(7.5, 4.5), Vector2(-7.5, 4.5), Vector2(12.5, 10.0)]   ## 길동무가 걷는 자리(옆, 뒤)
 
@@ -54,6 +62,13 @@ var _ship: Node3D
 var _see: RefCounted = SeeThrough.new()
 var _hidden: Array = []       ## [{id, way, node, flat}]
 var _friends: Array = []      ## 길동무 [{node, way}]
+var _buried := Vector2.INF     ## 보물이 묻힌 자리(평면 좌표)
+var _chest: Node3D            ## 파낸 보물 상자
+var _digging := false
+var _beep := 0.0
+var _heard := 0.0             ## 마지막으로 소리가 났을 때까지 걸은 길이
+var _wheel: Node3D            ## 착륙장 모서리의 행성 돌림판
+var _wheel_flat := Vector2.INF
 var _use: Dictionary = {}     ## 지금 할 수 있는 일 {kind, words, index}
 var _talking := -1
 var _asked := -1              ## 이웃이 알려 준 숨은 물건
@@ -109,6 +124,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		add_child(yard)
 		yard.setup(session, world, _place)
 	_hide_things(land)
+	_stand_wheel()
 	_bring_friends(state)
 	_build_ship()
 	for home: Dictionary in world.homes:
@@ -116,7 +132,10 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	if world.symbol != null:
 		_see.add(world.symbol)
 	_see.add(_ship.body)
+	_see.add(_wheel)
 	_refresh_walls()
+	if Schema.bond_of(state, _place)["dug"]:
+		_put_chest(_buried, true)
 	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
 	# 로켓이 마을 상징물을 가리지 않게 착륙장 옆에 내려선다.
 	walker.put(toward * 2.0 + toward.orthogonal() * WorldScene.STEP_OUT, toward)
@@ -309,6 +328,130 @@ func _look_for_things() -> void:
 			_hidden.remove_at(index)
 
 
+# ── 보물찾기 ──
+
+## 보물이 묻힌 자리. 집·상징물·못·큰 바위·시설을 피해, 숨은 물건 다음 차례의 자리를 쓴다.
+func _bury() -> Vector2:
+	var land: Dictionary = _session.state()["colonies"].get(_place, {})
+	var limit := 460
+	if world.look.has("water"):
+		limit = int(float(world.look["water"]["start"])) - 30
+	var count: int = _session.balance.found_count(_place)
+	var spots: Array = Terrain.treasure_spots(_place, int(land.get("seed", 1)), int(land.get("generator_version", Terrain.GENERATOR_VERSION)), count + 12, 60, limit)
+	var walls: Array = world.clear_spots.duplicate()
+	if yard != null:
+		walls.append_array(yard.walls)
+	var flat := Vector2.INF
+	for index: int in range(count, spots.size()):
+		flat = Vector2.from_angle(deg_to_rad(spots[index].y * 0.1)) * float(spots[index].x)
+		if not world.is_wet(flat) and walls.all(func(wall: Dictionary) -> bool: return flat.distance_to(wall["flat"]) > float(wall["radius"]) + 9.0):
+			return flat
+	return flat
+
+
+## 보물 지도를 펼친다. 지도를 가진 이웃에게 받은 다음부터 볼 수 있다.
+func open_map_sheet() -> void:
+	if _landing or _digging or not _session.bond.hunting(_session.state(), _place):
+		return
+	_hide_title()
+	_talking = -1
+	walker.end_talk()
+	var here: Vector2 = walker.flat()
+	var ahead: Vector2 = PlanetMap.from_sphere(walker.normal + walker.tangent(walker.ahead, walker.normal) * 0.02) - here
+	var sheet := TreasureMap.new()
+	sheet.setup_map(_main, _place, {"spot": _buried, "hero": here, "turn": -PI * 0.5 - ahead.angle(), "homes": world.homes.map(func(home: Dictionary) -> Vector2: return home["flat"]),
+			"landmark": world.landmark, "ponds": world.ponds(), "shore": world.shore()})
+	_main.open_sheet(sheet)
+
+
+## 가까워질수록 온도계가 오르고, 걷는 동안 똑딱 소리가 빨라진다.
+func _feel_warmth(delta: float) -> void:
+	var step := -1
+	if not _landing and not _digging and _main.sheet() == null and _session.bond.hunting(_session.state(), _place):
+		var far: float = walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y))
+		step = WARMTH.filter(func(near: float) -> bool: return far <= near).size()
+		_beep -= delta
+		if step >= 2 and _beep <= 0.0 and walker.walked - _heard > 1.5:
+			_heard = walker.walked
+			_beep = lerpf(0.2, 1.0, clampf((far - DIG_REACH) / WARMTH[1], 0.0, 1.0))
+			Sfx.play("tick", 0.55, lerpf(1.5, 0.8, clampf(far / WARMTH[1], 0.0, 1.0)))
+	_main.hud.show_hunt(step)
+
+
+## 폴짝폴짝 세 번 구르면 흙이 튀고, 상자가 쑥 솟아 뚜껑이 열린다.
+func dig() -> void:
+	if _digging or not _session.bond.hunting(_session.state(), _place):
+		return
+	_digging = true
+	walker.stop()
+	var spot: Vector2 = PlanetMap.from_sphere(walker.normal + walker.tangent(walker.ahead, walker.normal).rotated(walker.normal, -0.75) * 5.4 / RADIUS)      # 주인공에게 가리지 않게 오른쪽 앞에 솟는다
+	walker.turn_toward(PlanetMap.normal_at(spot.x, spot.y))
+	var calm: bool = Settings.value("calm")
+	var tween := create_tween()
+	if not calm:
+		for beat: int in range(3):
+			tween.tween_callback(func() -> void:
+				walker.hero.skip()
+				walker.stamp_ground()
+				Sfx.play("thud", 0.7, 0.9 + beat * 0.14)
+			)
+			tween.tween_interval(0.46)
+	tween.tween_callback(func() -> void: _put_chest(spot, calm))
+	tween.tween_interval(0.05 if calm else 1.5)
+	tween.tween_callback(func() -> void:
+		_digging = false
+		if _session.dispatch({"type": "DIG", "place_id": _place})["ok"]:
+			walker.hero.cheer(1.6)
+			_main.open_treasure(_place, true)
+	)
+
+
+## 땅 위에 상자를 올린다. opened: 이미 열려 있는 상자로 둘지
+func _put_chest(spot: Vector2, opened: bool) -> void:
+	_chest = Node3D.new()
+	var box := Clay.prop("treasurebox")
+	_chest.add_child(box)
+	var lid: Node3D = box.get_node("lid")
+	var glow := BodyStyle.glow_quad(3.4, Color("#ffe6a0"), 0.6, 2.4)
+	glow.position = Vector3(0, 1.1, 0)
+	box.add_child(glow)
+	add_child(_chest)
+	var toward: Vector2 = walker.flat() - spot if not opened else -spot
+	_chest.transform = world.stand(spot, 0.0, toward, 0.0, CHEST_SCALE)
+	_see.add(_chest)
+	if opened:
+		lid.rotation.x = LID_OPEN
+		return
+	glow.visible = false
+	box.position.y = -1.9
+	Sfx.play("build")
+	walker.stamp_ground()
+	var tween := create_tween()
+	tween.tween_property(box, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(0.15)
+	tween.tween_callback(func() -> void: glow.visible = true)
+	tween.tween_property(lid, "rotation:x", LID_OPEN, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# ── 행성 돌림판 ──
+
+## 로켓에서 내려선 자리를 바라보게 세운다.
+func _stand_wheel() -> void:
+	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
+	_wheel_flat = world.wheel
+	_wheel = Clay.prop("planetwheel")
+	add_child(_wheel)
+	_wheel.transform = world.stand(_wheel_flat, 0.0, toward.orthogonal() * WorldScene.STEP_OUT - _wheel_flat, 0.0, WHEEL_SCALE)
+
+
+func open_wheel() -> void:
+	_hide_title()
+	var sheet := WheelSheet.new()
+	sheet.setup_wheel(_main, _place)
+	sheet.turned.connect(func(angle: float) -> void: (_wheel.get_node("disc") as Node3D).rotation.z = angle)
+	_main.open_sheet(sheet)
+
+
 ## 부탁을 들어준 다른 별의 이웃이 길동무로 따라온다. 셋까지.
 func _bring_friends(state: Dictionary) -> void:
 	var from: Array = []
@@ -364,7 +507,7 @@ func _process(delta: float) -> void:
 			_refresh_walls()
 		if not _boxed and stage == null and _session.balance.has_box(_place, Schema.bond_of(_session.state(), _place)):
 			_raise_box()
-	walker.frozen = _landing or _main.overlay_open()
+	walker.frozen = _landing or _digging or _main.overlay_open()
 	if stage != null:
 		# 놀이하는 동안에는 무대가 하늘과 카메라를 맡는다.
 		folk.update(delta, walker.normal, _talking)
@@ -389,6 +532,7 @@ func _process(delta: float) -> void:
 	_see.update(walker.camera.global_position, seen, delta)
 	if yard != null and Engine.get_process_frames() % 15 == 0:
 		yard.mark_nearest(walker.flat())
+	_feel_warmth(delta)
 	_find_use()
 	_show_pins()
 	if walker.walked > 60.0:
@@ -420,19 +564,24 @@ func _refresh_walls() -> void:
 	if key != _walls_key:
 		_walls_key = key
 		walker.set_walls(spots)
+		_buried = _bury()
 
 
 func _find_use() -> void:
 	_use = {}
 	if not walker.frozen and _main.sheet() == null:
 		var near: int = folk.nearest(walker.normal, TALK_REACH)
-		if near >= 0:
+		if _session.bond.hunting(_session.state(), _place) and walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y)) <= DIG_REACH:
+			_use = {"kind": "dig", "words": Say.t("여기 파 보기")}
+		elif near >= 0:
 			var name_: String = folk.people[near]["name"]
 			var words := Say.t("%s에게 말 걸기") % name_
 			var post: Dictionary = _session.bond.delivery(_session.state())
 			if not post.is_empty() and post["to"] == _place and post["to_name"] == name_:
 				words = Say.t("%s에게 편지 건네기") % name_
 			_use = {"kind": "talk", "index": near, "words": words}
+		elif walker.flat().distance_to(_wheel_flat) < WHEEL_REACH:
+			_use = {"kind": "wheel", "words": Say.t("행성 돌림판 돌리기")}
 		elif walker.flat().length() < 17.0 and not _just_arrived():
 			_use = {"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기")}
 		elif world.landmark != Vector2.INF and walker.flat().distance_to(world.landmark) < 21.0:
@@ -454,6 +603,8 @@ func use() -> void:
 		"talk": talk_to(_use["index"])
 		"ship": _main.open_map()
 		"place": open_place()
+		"dig": dig()
+		"wheel": open_wheel()
 
 
 func _show_pins() -> void:
@@ -487,6 +638,8 @@ func _show_pins() -> void:
 				var near: float = walker.distance_to(pile["way"])
 				pins.append({"key": "d%s" % pile["id"], "at": pile["way"] * (RADIUS + 13.0), "ink": Ui.STAR_DEEP, "edge": pile["first"], "up": pile["way"],
 						"words": pile["name"] if near < 40.0 else "%s %d m" % [pile["name"], int(near)]})
+		if walker.flat().distance_to(_wheel_flat) < 34.0:
+			pins.append({"key": "wheel", "at": PlanetMap.to_sphere(_wheel_flat.x, _wheel_flat.y, 12.6), "up": PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "words": Say.t("행성 돌림판")})
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	_pins.show_pins(pins, walker.camera)
@@ -508,6 +661,7 @@ func talk_to(index: int) -> void:
 	)
 	sheet.wants_game.connect(func() -> void: play_game(index))
 	sheet.wants_sky.connect(func() -> void: _main.blink(gaze.bind(index)))
+	sheet.wants_map.connect(open_map_sheet)
 	sheet.asked_hint.connect(func() -> void: sheet.tell_hint(_give_hint()))
 	sheet.setup_talk(_main, _place, index)
 	_main.open_sheet(sheet, false)
@@ -633,7 +787,9 @@ func _leave_gaze() -> void:
 
 
 func _stage_hides() -> Array:
-	var all: Array = [_ship, walker, folk]
+	var all: Array = [_ship, walker, folk, _wheel]
+	if _chest != null:
+		all.append(_chest)
 	for friend: Dictionary in _friends:
 		all.append(friend["node"])
 	for thing: Dictionary in _hidden:

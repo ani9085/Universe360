@@ -7,6 +7,7 @@ signal cheered
 signal wants_game
 signal asked_hint
 signal wants_sky
+signal wants_map
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -118,7 +119,9 @@ func _show_choices() -> void:
 		_acts.add_child(Ui.button(Say.t("부탁 듣기"), _show_wish))
 	if session.bond.level(state, _where) >= session.balance.gaze_level():
 		_acts.add_child(Ui.button(Say.t("같이 별 보기"), func() -> void: wants_sky.emit()))
-	if bond["found"].size() < session.balance.found_count(_where):
+	if _index == session.bond.map_keeper(_where) and not bond["dug"]:
+		_acts.add_child(Ui.button(Say.t("보물 지도 보기"), func() -> void: wants_map.emit()))
+	if bond["found"].size() < session.balance.found_count(_where) and _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button(Say.t("숨은 물건 묻기"), _ask_hint))
 	if _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button(Say.t("이야기 듣기"), _tell_story))

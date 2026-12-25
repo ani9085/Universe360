@@ -9,6 +9,8 @@ const Icons := preload("res://src/ui/icons.gd")
 const Gauge := preload("res://scenes/ui/gauge.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
+const HUNT: Array = ["차가워요", "미지근해요", "따뜻해요", "뜨거워요", "바로 여기예요!"]      ## 보물까지의 거리를 온도로
+
 var _session: RefCounted
 var _main: Node
 var _place: PanelContainer
@@ -27,6 +29,11 @@ var _prompt: PanelContainer
 var _prompt_text: Label
 var _help: PanelContainer
 var _tools: HBoxContainer
+var _hunt: PanelContainer
+var _hunt_word: Label
+var _hunt_tube: Control
+var _hunt_step := -1
+var _stamp_badge: Label
 var _album_badge: Label
 var _album_tool: Button
 var _base_tool: Button
@@ -46,6 +53,7 @@ func setup(session: RefCounted, main: Node) -> void:
 	_build_task()
 	_build_prompt()
 	_build_tools()
+	_build_hunt()
 
 
 func _build_place() -> void:
@@ -139,6 +147,62 @@ func _build_prompt() -> void:
 	_help.visible = false
 
 
+## 보물찾기 쪽지. 보물에 가까워질수록 온도계가 오른다.
+func _build_hunt() -> void:
+	_hunt = Ui.paper(22, 14)
+	_hunt.position = Vector2(36, 220)
+	_hunt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hunt.visible = false
+	add_child(_hunt)
+	_place.resized.connect(func() -> void: _hunt.position.y = _place.position.y + _place.size.y + 14.0)
+	var line := Ui.row(16)
+	_hunt.add_child(line)
+	_hunt_tube = Control.new()
+	_hunt_tube.custom_minimum_size = Vector2(22, 62)
+	_hunt_tube.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hunt_tube.draw.connect(_draw_tube)
+	line.add_child(_hunt_tube)
+	var column := Ui.column(2)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_child(column)
+	_hunt_word = Ui.text("", Ui.BODY, Ui.INK, true)
+	_hunt_word.custom_minimum_size.x = Ui.widest(HUNT.map(func(word: String) -> String: return Say.t(word)), Ui.BODY, 150.0) + 6.0
+	column.add_child(_hunt_word)
+	var open := Ui.link(Say.t("보물 지도 (R)"), func() -> void: _main.view.call("open_map_sheet"), Ui.SMALL)
+	open.focus_mode = Control.FOCUS_NONE
+	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.add_child(open)
+
+
+## step: 0 차가워요 … 4 바로 여기예요. -1 이면 감춘다.
+func show_hunt(step: int) -> void:
+	if step == _hunt_step:
+		return
+	var warmer := step > _hunt_step and _hunt_step >= 0
+	_hunt_step = step
+	_hunt.visible = step >= 0
+	if step < 0:
+		return
+	_hunt_word.text = Say.t(HUNT[step])
+	_hunt_tube.queue_redraw()
+	if warmer and not Settings.value("calm"):
+		_hunt.pivot_offset = _hunt.size * 0.5
+		var tween := _hunt.create_tween()
+		tween.tween_property(_hunt, "scale", Vector2.ONE * 1.06, 0.1).set_ease(Tween.EASE_OUT)
+		tween.tween_property(_hunt, "scale", Vector2.ONE, 0.2).set_ease(Tween.EASE_OUT)
+
+
+func _draw_tube() -> void:
+	var ink: Color = [Ui.AIRBLUE, Ui.AIRBLUE, Ui.STAR_DEEP, Ui.STAR_DEEP, Ui.POSTBOX][maxi(_hunt_step, 0)]
+	_hunt_tube.draw_line(Vector2(11, 10), Vector2(11, 46), Ui.INK, 14.0, true)
+	_hunt_tube.draw_circle(Vector2(11, 10), 7.0, Ui.INK, true, -1.0, true)
+	_hunt_tube.draw_circle(Vector2(11, 50), 11.0, Ui.INK, true, -1.0, true)
+	_hunt_tube.draw_line(Vector2(11, 10), Vector2(11, 46), Ui.STAMP_PAPER, 10.0, true)
+	_hunt_tube.draw_circle(Vector2(11, 10), 5.0, Ui.STAMP_PAPER, true, -1.0, true)
+	_hunt_tube.draw_circle(Vector2(11, 50), 8.5, ink, true, -1.0, true)
+	_hunt_tube.draw_line(Vector2(11, 38.0 - 7.5 * maxi(_hunt_step, 0)), Vector2(11, 48), ink, 6.0, true)
+
+
 func _build_tools() -> void:
 	_tools = Ui.row(10)
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -152,17 +216,25 @@ func _build_tools() -> void:
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
 	_planets_tool = _tool("planet", Say.t("행성 도감"), "P", func() -> void: _main.open_planets())
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
+	var stamps := _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
 	_base_tool = _tool("base", Say.t("기지"), "C", func() -> void: _main.view.call("toggle_base"))
 	_tool("menu", Say.t("메뉴"), "Esc", func() -> void: _main.open_pause())
-	_album_badge = Label.new()
-	_album_badge.add_theme_font_override("font", Ui.font("bold"))
-	_album_badge.add_theme_font_size_override("font_size", Ui.SMALL)
-	_album_badge.add_theme_color_override("font_color", Ui.PAPER)
-	_album_badge.add_theme_stylebox_override("normal", Ui.box(Ui.AIRBLUE, 8, 1, 4))
-	_album_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_album_badge.position = Vector2(8, -14)
-	_album_badge.visible = false
-	_album_tool.add_child(_album_badge)
+	_album_badge = _badge(_album_tool)
+	_stamp_badge = _badge(stamps)
+
+
+## 단추 위에 붙이는 작은 쪽지
+func _badge(tool: Button) -> Label:
+	var made := Label.new()
+	made.add_theme_font_override("font", Ui.font("bold"))
+	made.add_theme_font_size_override("font_size", Ui.SMALL)
+	made.add_theme_color_override("font_color", Ui.PAPER)
+	made.add_theme_stylebox_override("normal", Ui.box(Ui.AIRBLUE, 8, 1, 4))
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.position = Vector2(8, -14)
+	made.visible = false
+	tool.add_child(made)
+	return made
 
 
 func _tool(icon_name: String, words: String, key: String, callback: Callable) -> Button:
@@ -189,6 +261,7 @@ func set_place(kind: String) -> void:
 	_kind = kind
 	_prompt.visible = false
 	_help.visible = false
+	show_hunt(-1)
 	var on_ground := kind.begins_with("surface")
 	_place.visible = on_ground
 	_base_tool.visible = on_ground and _session.worlds.allows_base(kind.trim_prefix("surface:"))
@@ -213,6 +286,9 @@ func refresh(state: Dictionary) -> void:
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	_album_badge.visible = unread > 0
 	_album_badge.text = Say.t("새 편지 %d") % unread
+	var ready: int = _session.bond.waiting_count(state)
+	_stamp_badge.visible = ready > 0
+	_stamp_badge.text = Say.t("도장 %d") % ready
 
 
 func _refresh_bond(state: Dictionary, place: String) -> void:

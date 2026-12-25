@@ -55,6 +55,12 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	if not sky_sentence.is_empty():
 		made_up += " " + sky_sentence
 	body.add_child(Ui.para(made_up, 1020, Ui.SMALL, Ui.INK_SOFT))
+	var more := Ui.link(Say.t("진짜 숫자가 적힌 카드 보기"), func() -> void: main.open_card(place), Ui.BODY)
+	var links := Ui.row(32)
+	links.add_child(more)
+	if Schema.bond_of(session.state(), place)["dug"]:
+		links.add_child(Ui.link(Say.t("찾은 보물 다시 보기"), func() -> void: main.open_treasure(place), Ui.BODY))
+	body.add_child(links)
 
 
 ## 상상 정거장이 곁에 둔 진짜 별. 없으면 빈 것.

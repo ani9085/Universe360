@@ -103,7 +103,11 @@ static func _perforated(area: Vector2) -> PackedVector2Array:
 # ── 그림 ──
 
 func _ink(index: int) -> Color:
-	var inks: Array = _letter["stamp"]["inks"]
+	return two_inks(index, _letter["stamp"]["inks"])
+
+
+## 두 잉크로 찍은 인쇄물의 네 가지 빛깔: 0 종이, 1 첫 잉크, 2 둘째 잉크, 3 둘이 겹친 자리
+static func two_inks(index: int, inks: Array) -> Color:
 	var first := Color(str(inks[0]))
 	var second := Color(str(inks[1]))
 	match index:

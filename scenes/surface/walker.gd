@@ -405,6 +405,11 @@ func _kick(count: int, side: float, size: float) -> void:
 		_dust.puff(hero.global_position + right * side * 0.7 + normal * 0.25, way + normal * 1.6, size * randf_range(0.8, 1.3), 0.42, _dust_color, 2.4, 0.0)
 
 
+## 제자리에서 땅을 쿵 굴러 둘레로 먼지를 일으킨다.
+func stamp_ground() -> void:
+	_kick(9, 0.0, 1.25)
+
+
 func _leave_print() -> void:
 	var here := flat()
 	if here.length() < 12.0:
