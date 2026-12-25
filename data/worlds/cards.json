@@ -2,6 +2,7 @@
  "note": "행성 카드(떠나기 전에 읽는 엽서)에 적는 진짜 사실. 확인한 곳은 docs/data-sources.md '행성 카드' 절. 크기·무게·한 해·거리는 catalog 에서 셈하고, 여기에는 catalog 에 없는 것만 적는다. 줄 하나: [값, 덧붙임]. spin 은 catalog 에 없는 자전 주기(일). photo 가 없으면 게임에서 그린 그림을 쓰고 그림이라고 밝힌다.",
  "cards": {
   "sol.earth": {
+   "photo": {"file": "earth.jpg", "words": "1972년 12월 7일, 달로 가던 아폴로 17호의 우주인이 찍었어요.", "credit": "NASA"},
    "day": ["24시간", "해가 떴다가 다시 뜰 때까지"],
    "warm": ["영상 15도", "온 지구의 평균"],
    "moons": ["1개", "늘 같은 얼굴을 보여 주는 달"],
@@ -10,6 +11,7 @@
    "from": "NASA, JPL"
   },
   "sol.earth.moon": {
+   "photo": {"file": "moon.jpg", "words": "2010년 12월에 LRO 탐사선이 달을 돌며 찍은 사진 1,300장쯤을 이어 붙인 앞면이에요.", "credit": "NASA/GSFC/Arizona State University"},
    "day": ["29.5일", "낮이 보름쯤, 밤이 보름쯤"],
    "warm": ["낮 127도, 밤 영하 173도", "열을 붙잡아 줄 공기가 없어요"],
    "air": ["없어요", "그래서 한낮에도 하늘이 까매요"],
@@ -17,6 +19,7 @@
    "from": "NASA"
   },
   "sol.mercury": {
+   "photo": {"file": "mercury.jpg", "words": "2008년에 수성 곁을 지나던 메신저호가 찍었어요.", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Arizona State University/Carnegie Institution of Washington"},
    "day": ["176일", "해가 떴다가 다시 뜰 때까지"],
    "warm": ["낮 430도, 밤 영하 180도", "열을 붙잡아 줄 공기가 없어요"],
    "moons": ["없어요", ""],
@@ -25,6 +28,7 @@
    "from": "NASA, ESA"
   },
   "sol.venus": {
+   "photo": {"file": "venus.jpg", "words": "1974년에 금성 곁을 지나간 매리너 10호가 찍었어요. 하얀 것은 모두 구름이에요.", "credit": "NASA/JPL-Caltech"},
    "day": ["117일", "해가 서쪽에서 떠서 동쪽으로 져요"],
    "warm": ["영상 464도", "태양에 더 가까운 수성보다 뜨거워요"],
    "moons": ["없어요", ""],
@@ -33,6 +37,7 @@
    "from": "NASA"
   },
   "sol.mars": {
+   "photo": {"file": "mars.jpg", "words": "바이킹 궤도선이 화성을 돌며 찍은 사진 1,000장쯤으로 만들었어요.", "credit": "NASA/JPL/USGS"},
    "day": ["24시간 40분", "지구의 하루와 아주 비슷해요"],
    "warm": ["영하 65도", "평균이에요. 따뜻한 낮에는 영상 20도"],
    "moons": ["2개", "포보스와 데이모스"],
@@ -41,6 +46,7 @@
    "from": "NASA, JPL"
   },
   "sol.jupiter": {
+   "photo": {"file": "jupiter.jpg", "words": "2000년 12월 7일에 카시니 탐사선이 찍은 사진 네 장으로 만들었어요. 검은 점은 유로파의 그림자예요.", "credit": "NASA/JPL/University of Arizona"},
    "day": ["9.9시간", "태양계 행성 가운데 가장 빨리 돌아요"],
    "warm": ["영하 110도", "구름 꼭대기쯤의 온도"],
    "moons": ["115개", "2026년 10월까지 찾은 수"],
@@ -49,6 +55,7 @@
    "from": "NASA, JPL"
   },
   "sol.jupiter.io": {
+   "photo": {"file": "io.jpg", "words": "1999년 7월 3일에 갈릴레오 탐사선이 찍었어요. 사람 눈에 보이는 색에 가까워요.", "credit": "NASA/JPL/University of Arizona"},
    "warm": ["영하 145도 아래", "화산 둘레만 아주 뜨거워요"],
    "air": ["아주 옅은 이산화황", "화산이 뿜은 기체예요"],
    "more": [["화산", "수백 개", "태양계에서 화산이 가장 활발한 곳"]],
@@ -56,6 +63,7 @@
    "from": "NASA, JPL"
   },
   "sol.jupiter.europa": {
+   "photo": {"file": "europa.jpg", "words": "1990년대 끝 무렵에 갈릴레오 탐사선이 찍은 사진으로 만들었어요.", "credit": "NASA/JPL-Caltech/SETI Institute"},
    "warm": ["영하 160도", "적도의 평균. 극지방은 영하 220도"],
    "air": ["아주 옅은 산소", "숨 쉴 만큼은 아니에요"],
    "more": [["얼음 껍질", "15~25 km쯤", "그 밑에 바다가 있을 거라고 짐작해요"]],
@@ -63,6 +71,7 @@
    "from": "NASA, JPL"
   },
   "sol.saturn": {
+   "photo": {"file": "saturn.jpg", "words": "2004년 10월 6일에 카시니 탐사선이 두 시간 동안 찍은 사진 126장을 이어 붙였어요.", "credit": "NASA/JPL/Space Science Institute"},
    "day": ["10.7시간", ""],
    "warm": ["영하 140도", "구름 꼭대기쯤의 온도"],
    "moons": ["293개", "2026년 10월까지 찾은 수. 태양계에서 가장 많아요"],
@@ -71,12 +80,14 @@
    "from": "NASA, JPL"
   },
   "sol.saturn.titan": {
+   "photo": {"file": "titan.jpg", "words": "2012년 1월 30일에 카시니 탐사선이 찍었어요. 두꺼운 안개 때문에 땅이 보이지 않아요.", "credit": "NASA/JPL-Caltech/Space Science Institute"},
    "warm": ["영하 179도", "물은 돌처럼 단단하게 얼어 있어요"],
    "air": ["짙은 질소", "지구보다 1.5배쯤 세게 눌러요"],
    "words": ["지구 말고 땅 위에 강과 호수와 바다가 있는 단 하나의 곳이에요. 물이 아니라 메탄과 에탄이 흘러요.", "2005년에 하위헌스 탐사선이 낙하산을 타고 내렸어요. 2028년에는 날아다니는 탐사선 드래건플라이가 떠날 예정이에요."],
    "from": "NASA, ESA"
   },
   "sol.uranus": {
+   "photo": {"file": "uranus.jpg", "words": "1986년에 천왕성 곁을 지나간 보이저 2호가 찍었어요.", "credit": "NASA/JPL-Caltech"},
    "day": ["17.2시간", "모로 누운 채로 돌아요"],
    "warm": ["영하 195도", "구름 꼭대기쯤의 온도"],
    "moons": ["29개", "2026년 10월까지 찾은 수"],
@@ -85,6 +96,7 @@
    "from": "NASA, JPL"
   },
   "sol.neptune": {
+   "photo": {"file": "neptune.jpg", "words": "1989년에 해왕성으로 다가가던 보이저 2호가 닷새쯤 앞두고 찍었어요.", "credit": "NASA/JPL"},
    "day": ["16.1시간", ""],
    "warm": ["영하 200도", "구름 꼭대기쯤의 온도"],
    "moons": ["16개", "2026년 10월까지 찾은 수"],
@@ -93,6 +105,7 @@
    "from": "NASA, JPL"
   },
   "sol.pluto": {
+   "photo": {"file": "pluto.jpg", "words": "2015년 7월 14일에 뉴허라이즌스가 찍었어요. 땅의 색 차이가 잘 보이게 짙게 만든 사진이에요.", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute"},
    "day": ["6.4일", "카론과 늘 마주 보며 돌아요"],
    "year": ["248년", "태양을 한 바퀴 도는 시간"],
    "warm": ["영하 226~240도", ""],
@@ -102,6 +115,7 @@
    "from": "NASA, JPL"
   },
   "proxima.b": {
+   "photo": {"file": "proxima.jpg", "words": "프록시마 b는 아직 아무도 찍지 못했어요. 이 사진은 그 행성의 해, 프록시마 센타우리예요. 허블 우주망원경이 찍었어요.", "credit": "ESA/Hubble & NASA"},
    "in": "센타우루스자리",
    "eye": false,
    "unseen": true,
@@ -137,6 +151,7 @@
    "from": "NASA 외계행성 자료실"
   },
   "sirius.isle": {
+   "photo": {"file": "sirius.jpg", "words": "허블 우주망원경이 찍었어요. 왼쪽 아래의 아주 작은 점이 짝별이에요.", "credit": "NASA, ESA, H. Bond (STScI), and M. Barstow (University of Leicester)"},
    "in": "canismajor",
    "eye": true,
    "more": [["나이", "2억~3억 살", "태양은 46억 살"], ["짝별", "1개", "지구보다 조금 작은 백색왜성"]],
@@ -167,6 +182,7 @@
    "from": "히파르코스 별 목록과 천문학 논문들"
   },
   "pleiades.isle": {
+   "photo": {"file": "pleiades.jpg", "words": "푸르게 빛나는 별들이 플레이아데스의 형제들이에요.", "credit": "NASA, ESA and AURA/Caltech"},
    "in": "taurus",
    "eye": true,
    "more": [["나이", "1억 2천만 살쯤", "태양은 46억 살"], ["형제 별", "1,000개 넘게", "맨눈에는 여섯이나 일곱 개로 보여요"]],
@@ -181,12 +197,14 @@
    "from": "히파르코스 별 목록과 천문학 논문들"
   },
   "betelgeuse.isle": {
+   "photo": {"file": "betelgeuse.jpg", "words": "칠레에 있는 전파망원경 알마가 담은 베텔게우스예요.", "credit": "ALMA (ESO/NAOJ/NRAO)/E. O’Gorman/P. Kervella"},
    "in": "orion",
    "eye": true,
    "words": ["태양 자리에 놓으면 겉이 목성 길 언저리까지 닿을 만큼 커요. 수명이 거의 다한 별이라, 10만 년 안에 폭발할 거라고 짐작해요.", "2019년 가을부터 갑자기 어두워졌다가 돌아왔어요. 별이 내뿜은 먼지가 별빛을 가렸던 거예요."],
    "from": "히파르코스 별 목록과 천문학 논문들"
   },
   "andromeda.library": {
+   "photo": {"file": "andromeda.jpg", "words": "허블 우주망원경이 찍은 안드로메다은하의 한 부분이에요. 별이 1억 개 넘게 찍혔어요.", "credit": "NASA, ESA, J. Dalcanton (University of Washington, USA), B. F. Williams (University of Washington, USA), L. C. Johnson (University of Washington, USA), the PHAT team, and R. Gendler."},
    "in": "andromeda",
    "eye": true,
    "more": [["너비", "15만 광년", "우리 은하보다 커요"], ["별", "1조 개쯤", ""]],
@@ -210,6 +228,7 @@
    "from": "VLBA 전파망원경, 2021년 논문"
   },
   "sgra": {
+   "photo": {"file": "sgra.jpg", "words": "2022년에 나온 첫 사진이에요. 세계 곳곳의 전파망원경 여덟 대를 하나처럼 이어서 담았어요.", "credit": "EHT Collaboration"},
    "in": "sagittarius",
    "eye": false,
    "more": [["찾은 해", "1974년", "전파망원경으로"], ["사진", "2022년", "지구 곳곳의 전파망원경을 이어서 찍었어요"]],
@@ -217,6 +236,7 @@
    "from": "사건의 지평선 망원경, ESO"
   },
   "m87": {
+   "photo": {"file": "m87.jpg", "words": "2019년에 나온, 사람이 처음 얻은 블랙홀 사진이에요. 세계 곳곳의 전파망원경 여덟 대를 이어서 담았어요.", "credit": "EHT Collaboration"},
    "in": "virgo",
    "eye": false,
    "more": [["사진", "2019년", "사람이 처음 찍은 블랙홀"]],
