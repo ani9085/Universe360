@@ -135,10 +135,10 @@ func paint(c: Control) -> void:
 	c.draw_style_box(_pip_paper(), area)
 	if _upside:
 		c.draw_set_transform(at, PI, Vector2.ONE)
-		words_at(c, Say.t(ORDERS[_order][0]), Vector2.ZERO, 82, Ui.INK, "title")
+		words_at(c, Say.t(ORDERS[_order][0]), Vector2.ZERO, 82, Ui.INK, "title", Ui.CLEAR, 0, area.size.x - 48.0)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		words_at(c, Say.t(ORDERS[_order][0]), at, 82, Ui.INK, "title")
+		words_at(c, Say.t(ORDERS[_order][0]), at, 82, Ui.INK, "title", Ui.CLEAR, 0, area.size.x - 48.0)
 	if _state == "ask":
 		var left := 1.0 - _clock / _limit
 		c.draw_rect(Rect2(area.position + Vector2(16, area.size.y - 14), Vector2((area.size.x - 32) * left, 6)), Ui.AIRBLUE if left > 0.3 else Ui.POSTBOX)

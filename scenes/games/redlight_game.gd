@@ -215,13 +215,15 @@ func paint(c: Control) -> void:
 		words_at(c, Say.t("멈춰요!"), area.get_center(), 50, Ui.PAPER, "title")
 	else:
 		var font := Ui.font("title")
+		var song: Array = CHANT if Say.tongue == "ko" else (CHANT_KANA if Say.tongue == "ja" else CHANT_ABROAD)
+		var high := 46 if Say.tongue == "ko" else Ui.fitted("".join(PackedStringArray(song)), "title", 40, area.size.x - 130.0)
 		var x := area.position.x + 48.0
 		for slot: int in range(CHANT.size()):
-			var piece: String = CHANT[slot] if Say.tongue == "ko" else (CHANT_KANA if Say.tongue == "ja" else CHANT_ABROAD)[slot]
-			var wide := 48.0 if Say.tongue == "ko" else font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 4.0
+			var piece: String = song[slot]
+			var wide := 48.0 if Say.tongue == "ko" else font.get_string_size(piece, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x + 3.0
 			if piece == " ":
-				wide = 20.0
-			c.draw_string(font, Vector2(x, area.get_center().y + 17.0), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, 46 if Say.tongue == "ko" else 40, Ui.INK if slot < _said else Color(Ui.INK_SOFT, 0.35))
+				wide = 20.0 if Say.tongue == "ko" else 13.0
+			c.draw_string(font, Vector2(x, area.get_center().y + 17.0), piece, HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.INK if slot < _said else Color(Ui.INK_SOFT, 0.35))
 			x += wide
 	# 술래까지 남은 길과 해의 자리
 	var bar := Rect2((size.x - 620.0) * 0.5, 140, 620, 34)

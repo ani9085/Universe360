@@ -305,7 +305,7 @@ func paint(c: Control) -> void:
 	c.draw_line(Vector2(now, CHART.position.y - 8.0), Vector2(now, CHART.end.y + 8.0), Ui.INK, 3.0)
 	c.draw_rect(CHART, Ui.INK, false, 2.0)
 	words_at(c, Say.t("지금"), Vector2(now, CHART.position.y - 22.0), Ui.SMALL)
-	words_at(c, Say.t("별빛의 밝기"), Vector2(CHART.position.x + 50.0, CHART.position.y - 22.0), Ui.SMALL, Ui.INK_SOFT)
+	words_beside(c, Say.t("별빛의 밝기"), Vector2(CHART.position.x, CHART.position.y - 22.0), 1, Ui.SMALL, Ui.INK_SOFT)
 
 
 func _paint_sky(c: Control) -> void:

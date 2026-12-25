@@ -184,8 +184,9 @@ func _build_tags() -> void:
 	tag.visible = false
 	var words := Ui.column(2)
 	words.add_child(Ui.title(_name, 32))
-	_tag_goal = Ui.text(str(_info.get("goal", "")), Ui.SMALL, Ui.INK_SOFT)
+	_tag_goal = Ui.para("", 0.0, Ui.SMALL, Ui.INK_SOFT)
 	words.add_child(_tag_goal)
+	goal(str(_info.get("goal", "")))
 	tag.add_child(words)
 	_papers.add_child(tag)
 	# 오른쪽 위: 닫기
@@ -238,8 +239,15 @@ func _key_line(list: Array) -> HBoxContainer:
 	return line
 
 
+const GOAL_WIDTH := 560.0                 ## 가운데 위의 점수 종이에 닿지 않는 폭
+
 func goal(words: String) -> void:
-	_tag_goal.text = words
+	_tag_goal.text = Ui.keep(Say.tight(words))
+	# 길면 두 줄로 나누되, 아랫줄에 한 낱말만 남지 않게 폭을 고른다
+	var wide := Ui.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 2.0
+	_tag_goal.autowrap_mode = TextServer.AUTOWRAP_OFF if wide <= GOAL_WIDTH else TextServer.AUTOWRAP_WORD_SMART
+	_tag_goal.custom_minimum_size.x = 0.0 if wide <= GOAL_WIDTH else minf(wide * 0.62, GOAL_WIDTH)
+	_tag.reset_size()
 
 
 # ───────────────────────── 방법 보기 ─────────────────────────
@@ -749,14 +757,23 @@ func key_at(c: CanvasItem, name_: String, at: Vector2, on: bool = false) -> void
 # ───────────────────────── 그리는 도우미 ─────────────────────────
 
 ## 가운데를 at 에 맞춘 글 한 줄.
-func words_at(c: CanvasItem, words: String, at: Vector2, high: int = 26, color: Color = Ui.INK, kind: String = "bold", outline: Color = Ui.CLEAR, thick: int = 0) -> void:
+## most 를 주면 그 폭에 들어가게 글자를 줄인다
+func words_at(c: CanvasItem, words: String, at: Vector2, high: int = 26, color: Color = Ui.INK, kind: String = "bold", outline: Color = Ui.CLEAR, thick: int = 0, most: float = 0.0) -> void:
 	Say.drawn(words)
 	var font := Ui.font(kind)
+	if most > 0.0:
+		high = Ui.fitted(words, kind, high, most)
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
 	var base := at + Vector2(-wide * 0.5, (font.get_ascent(high) - font.get_descent(high)) * 0.5)
 	if thick > 0:
 		c.draw_string_outline(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, thick, outline)
 	c.draw_string(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, color)
+
+
+## 눈금이나 표 옆에 붙는 글. side 가 1 이면 at 에서 시작하고, -1 이면 at 에서 끝난다.
+func words_beside(c: CanvasItem, words: String, at: Vector2, side: int, high: int = 26, color: Color = Ui.INK, kind: String = "bold", outline: Color = Ui.CLEAR, thick: int = 0) -> void:
+	var wide := Ui.font(kind).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+	words_at(c, words, at + Vector2(wide * 0.5 * side, 0), high, color, kind, outline, thick)
 
 
 ## 두 잉크로 찍은 듯한 도형: 색은 조금 어긋나게, 윤곽은 또렷하게.

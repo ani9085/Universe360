@@ -210,7 +210,7 @@ func paint(c: Control) -> void:
 	# 부탁받은 것
 	c.draw_rect(Rect2(0, 0, board_size.x, 108), Color(ink_b, 0.16))
 	_item(c, _target, Rect2(48, 8, 92, 92), 1.0)
-	words_at(c, Say.t("헛손질 %d번") % _wasted, Vector2(board_size.x - 90, 54), Ui.BODY, Ui.INK, "bold")
+	words_beside(c, Say.t("헛손질 %d번") % _wasted, Vector2(board_size.x - 28, 54), -1, Ui.BODY, Ui.INK, "bold")
 	# 선반
 	for slot: int in range(_shelf.size()):
 		_card(c, _shelf[slot], _cell(slot), slot == _cursor, _new.has(_shelf[slot]))
@@ -246,7 +246,7 @@ func _card(c: Control, item: String, area: Rect2, chosen: bool, shining: bool) -
 	paper_box(c, area, Ui.STAMP_PAPER, Ui.AIRBLUE if chosen else ink_a, 5 if chosen else 2)
 	var side := minf(area.size.x - 22.0, area.size.y - 44.0)
 	_item(c, item, Rect2(area.position + Vector2((area.size.x - side) * 0.5, 9), Vector2(side, side)), 1.0)
-	words_at(c, Say.t(Items.NAMES[item]), Vector2(area.get_center().x, area.end.y - 18), 20 if Say.t(Items.NAMES[item]).length() < 5 else 18)
+	words_at(c, Say.t(Items.NAMES[item]), Vector2(area.get_center().x, area.end.y - 18), 20 if Say.t(Items.NAMES[item]).length() < 5 else 18, Ui.INK, "bold", Ui.CLEAR, 0, area.size.x - 14.0)
 	if shining:
 		c.draw_colored_polygon(Stamp.star_points(area.position + Vector2(area.size.x - 4, 4), 15.0), Ui.STAR)
 

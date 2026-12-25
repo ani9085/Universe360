@@ -398,7 +398,7 @@ func _small_card(c: Control, word: Dictionary, area: Rect2) -> void:
 	c.draw_polyline(line, ink_b, 3.0, true)
 	for point: Vector2 in line:
 		c.draw_circle(point, 5.5, ink_a, true, -1.0, true)
-	words_at(c, str(word["mean"]), Vector2(area.get_center().x, area.end.y - 16), 18)
+	words_at(c, str(word["mean"]), Vector2(area.get_center().x, area.end.y - 16), 18, Ui.INK, "bold", Ui.CLEAR, 0, area.size.x - 12.0)
 
 
 func touch(at: Vector2, kind: String) -> void:

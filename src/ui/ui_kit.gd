@@ -187,6 +187,7 @@ const SMALL_KANA := "ぁぃぅぇぉっゃゅょァィゥェォッャュョー" 
 
 ## 낱말 가운데서 줄이 바뀌지 않게, 붙어 있는 한글 사이에 '이음표(U+2060)'를 넣는다.
 static func keep(words: String) -> String:
+	words = Say.tight(words)
 	var out := PackedStringArray()
 	var before := 0
 	for index: int in range(words.length()):

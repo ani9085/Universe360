@@ -82,8 +82,8 @@ func setup_sky(main: Node, place: String, person: Dictionary, stage: Node3D, sha
 func turn_to(next: int) -> void:
 	page = clampi(next, 0, pages.size() - 1)
 	var here: Dictionary = pages[page]
-	_title.text = here["title"]
-	_sub.text = here["sub"] if pages.size() == 1 else "%s, %d / %d" % [here["sub"], page + 1, pages.size()]
+	_title.text = Say.tight(here["title"])
+	_sub.text = Say.tight(here["sub"] if pages.size() == 1 else "%s, %d / %d" % [here["sub"], page + 1, pages.size()])
 	Ui.clear(_extra)
 	if here["sketch"]:
 		_extra.add_child(_sketch(here["shape"]))

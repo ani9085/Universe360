@@ -194,8 +194,11 @@ func paint(c: Control) -> void:
 		c.draw_circle(area.position + Vector2(100, area.size.y * 0.5), 19.0, _color(planet["letter"]), true, -1.0, true)
 		words_at(c, str(planet["letter"]), area.position + Vector2(100, area.size.y * 0.5 - 1), 22, Ui.STAMP_PAPER)
 		var font := Ui.font("bold")
-		c.draw_string(font, area.position + Vector2(138, area.size.y * 0.5 - 2), _days(planet["days"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ui.INK)
-		c.draw_string(Ui.font(), area.position + Vector2(138, area.size.y * 0.5 + 24), (Say.t("지금 울려요") if on else Say.t("곧 끼어들어요")) if phase == "play" else Say.t("종 %d번") % (number + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK_SOFT)
+		var room := area.size.x - 138.0 - 14.0
+		var turn := _days(planet["days"])
+		c.draw_string(font, area.position + Vector2(138, area.size.y * 0.5 - 2), turn, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fitted(turn, "bold", 20, room), Ui.INK)
+		var told := (Say.t("지금 울려요") if on else Say.t("곧 끼어들어요")) if phase == "play" else Say.t("종 %d번") % (number + 1)
+		c.draw_string(Ui.font(), area.position + Vector2(138, area.size.y * 0.5 + 24), told, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fitted(told, "text", Ui.SMALL, room), Ui.INK_SOFT)
 
 
 static func _days(days: float) -> String:

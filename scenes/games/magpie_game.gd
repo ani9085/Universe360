@@ -326,7 +326,8 @@ func paint(c: Control) -> void:
 	if _state == "show":
 		var words := Say.t("외우는 시간")
 		var at := Vector2(size.x * 0.5, 128)
-		c.draw_style_box(_pip_paper(), Rect2(at - Vector2(92, 24), Vector2(184, 48)))
+		var wide := maxf(184.0, Ui.font("bold").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 48.0)
+		c.draw_style_box(_pip_paper(), Rect2(at - Vector2(wide * 0.5, 24), Vector2(wide, 48)))
 		words_at(c, words, at, 24)
 	elif _state == "ask" and _at + 1 < _steps:
 		var pair: Array = _birds[_at + 1]

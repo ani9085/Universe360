@@ -379,7 +379,7 @@ func paint(c: Control) -> void:
 	if _quake != "calm" and phase == "play":
 		var sign_ := Rect2(CENTER.x - 170, 40, 340, 64)
 		c.draw_rect(sign_, Ui.POSTBOX)
-		words_at(c, Say.t("바늘을 떼요!"), sign_.get_center(), 36, Ui.PAPER, "title")
+		words_at(c, Say.t("바늘을 떼요!"), sign_.get_center(), 36, Ui.PAPER, "title", Ui.CLEAR, 0, sign_.size.x - 40.0)
 
 
 func _draw_needle(c: Control, at: Vector2) -> void:

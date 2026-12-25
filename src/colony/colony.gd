@@ -228,9 +228,14 @@ static func format_cost(cost: Dictionary) -> String:
 	return Say.listed(parts)
 
 
+## "달 기지", "Moon Base", "Base en la Luna". 뒤에서 꾸미는 말은 이름에 관사를 붙인다.
+static func base_title(place: String) -> String:
+	return Say.tight(Say.t("%s 기지") % (Say.named(place) if Say.tongue in Say.AFTER else place))
+
+
 func colony_name(colony_id: String) -> String:
 	if _catalog != null and _catalog.has_body(colony_id):
-		return Say.t("%s 기지") % _catalog.short_name(colony_id)
+		return base_title(_catalog.short_name(colony_id))
 	return Say.t("%s 기지") % colony_id
 
 

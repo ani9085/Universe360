@@ -254,8 +254,8 @@ func paint(c: Control) -> void:
 		return
 	var area := Rect2((size.x - 560.0) * 0.5, size.y - 158.0, 560, 40)
 	ruler(c, area, _pull, Vector2(maxf(_middle - _half(), 0.0), minf(_middle + _half(), 1.0)), Vector2(_middle - 0.065, _middle + 0.065))
-	words_at(c, Say.t("느슨"), Vector2(area.position.x - 44.0, area.get_center().y), 24, Ui.PAPER, "bold", Ui.INK, 10)
-	words_at(c, Say.t("팽팽함"), Vector2(area.end.x + 44.0, area.get_center().y), 24, Ui.PAPER, "bold", Ui.INK, 10)
+	words_beside(c, Say.t("느슨"), Vector2(area.position.x - 18.0, area.get_center().y), -1, 24, Ui.PAPER, "bold", Ui.INK, 10)
+	words_beside(c, Say.t("팽팽함"), Vector2(area.end.x + 18.0, area.get_center().y), 1, 24, Ui.PAPER, "bold", Ui.INK, 10)
 	# 바람과 높이
 	var wind := 1500.0 + 520.0 * _gust + 40.0 * sin(time * 5.0)
 	var words := Say.t("바람 시속 %s km") % Ui.thousands(roundf(wind / 10.0) * 10.0)

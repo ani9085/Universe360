@@ -332,7 +332,7 @@ func _dress(at_once: bool) -> void:
 	elif _way == "friend":
 		var home: String = _session.state()["ship"]["helper"]
 		var who: String = _session.navigation.drift.helper_name(home)
-		_title.text = Say.t("%s 함께 %s") % [Korean.josa(who, "과"), Korean.josa(to, "으로")]
+		_title.text = Say.tight(Say.t("%s 함께 %s") % [Korean.josa(who, "과"), Korean.josa(to, "으로")])
 		_call_friend(home)
 		_say(Say.t("이웃의 구조"), Say.t("%s 밧줄로 배를 끌어 줘요. 꼭 붙잡고 가요.") % Korean.josa(who, "이"))
 

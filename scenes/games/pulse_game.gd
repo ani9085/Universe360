@@ -338,7 +338,7 @@ func _paint_wave(c: Control) -> void:
 	words_at(c, Say.fit(Say.t("%.1f일") % _period), Vector2(PLOT.position.x + 12 + wide * 0.5, y + 26), 26, Ui.POSTBOX_PRESS)
 	# 어긋남
 	var bar := Rect2(PLOT.end.x - 224, PLOT.position.y + 20, 204, 18)
-	words_at(c, Say.t("어긋남"), Vector2(bar.position.x - 40, bar.get_center().y), 18)
+	words_beside(c, Say.t("어긋남"), Vector2(bar.position.x - 12, bar.get_center().y), -1, 18)
 	c.draw_rect(bar, Ui.PAPER_SHADE)
 	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * _miss, bar.size.y)), Ui.AIRBLUE)
 
