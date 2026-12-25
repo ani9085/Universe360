@@ -48,6 +48,7 @@ const SOUNDS := {
 	"step": [{"from": 190.0, "to": 120.0, "long": 0.04, "loud": 0.3, "fade": 3.0}],
 	"hop": [{"from": 360.0, "to": 1060.0, "bend": 0.55, "long": 0.15, "loud": 0.4, "fade": 1.6, "tones": ROUND}],
 	"land": [{"from": 230.0, "to": 110.0, "long": 0.09, "loud": 0.55, "fade": 3.0, "tones": ROUND}, {"noise": "low", "from": 800.0, "to": 300.0, "long": 0.08, "loud": 0.5, "fade": 3.0}],
+	"wade": [{"noise": "band", "from": 900.0, "to": 2400.0, "long": 0.13, "loud": 0.42, "fade": 2.6}, {"from": 420.0, "to": 760.0, "bend": 0.5, "long": 0.07, "loud": 0.22, "fade": 2.4, "tones": ROUND}],
 	"drum": [{"from": 132.0, "to": 66.0, "long": 0.34, "loud": 1.0, "fade": 4.0, "tones": [[1.0, 1.0], [1.59, 0.35]]}, {"noise": "band", "from": 1500.0, "to": 500.0, "long": 0.035, "loud": 0.7, "fade": 4.0}],
 	"rim": [{"from": 620.0, "to": 560.0, "long": 0.06, "loud": 0.4, "fade": 5.0, "tones": WOOD}, {"noise": "band", "from": 2600.0, "long": 0.02, "loud": 0.7, "fade": 4.0}],
 	"caw": [{"from": 1500.0, "to": 1250.0, "long": 0.09, "loud": 0.34, "tones": [[1.0, 1.0], [2.0, 0.6], [3.0, 0.4]], "wobble": [60.0, 0.12]}],

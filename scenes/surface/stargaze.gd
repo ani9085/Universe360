@@ -117,6 +117,8 @@ func _find_seat(more: Array, galaxy: bool) -> void:
 		suns.append(Looks.direction(world.look["sun2"]["way"]))
 	var walls: Array = world.clear_spots.map(func(spot: Dictionary) -> Array: return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"])])
 	walls.append([Vector3.UP, 12.0])
+	for hill: Dictionary in world.scenery.hills:
+		walls.append([hill["way"], float(hill["radius"]) * 0.9])
 	for spot: Dictionary in more:
 		walls.append([PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"])])
 	# 시설이 빼곡해 어두운 빈터가 없으면 조금 밝은 데라도 자리를 편다.
@@ -140,7 +142,7 @@ func _search_seat(walls: Array, suns: Array, dusk: float, galaxy: bool) -> bool:
 					continue
 			elif high > dusk:
 				continue
-			if world.is_wet(flat):
+			if world.is_wet(flat) or not world.open_at(flat, 5.0):
 				continue
 			var room := 40.0
 			for wall: Array in walls:

@@ -244,6 +244,32 @@ func _act(word: String) -> void:
 		"tongue":
 			_main.open_tongue(value)
 			await wait(0.8)
+		"river":
+			# 강가에 서서 강을 비스듬히 바라본다. river=번호+강길의 어디쯤(%)
+			var stream: Dictionary = view.world.scenery.streams[mini(int(value.get_slice("+", 0)), view.world.scenery.streams.size() - 1)]
+			var flats: PackedVector2Array = stream["flats"]
+			var index := clampi(int(flats.size() * float(value.get_slice("+", 1)) * 0.01), 1, flats.size() - 2)
+			var along := (flats[index + 1] - flats[index]).normalized()
+			var off := along.orthogonal() * (float(stream["wide"]) * 0.5 + 9.0)
+			if (flats[index] + off).length() > (flats[index] - off).length():
+				off = -off
+			view.walker.put(flats[index] + off, (along - off.normalized() * 0.55).normalized())
+			await wait(1.2)
+		"bridge":
+			var bridge: Dictionary = view.world.scenery.bridges[mini(int(value), view.world.scenery.bridges.size() - 1)]
+			view.walker.put(bridge["flat"] - bridge["way"].rotated(0.35) * 24.0, bridge["way"])
+			await wait(1.2)
+		"hill":
+			# 산 앞, 또는 hill=번호+top 이면 꼭대기
+			var hill: Dictionary = view.world.scenery.hills[int(value.get_slice("+", 0))]
+			var way: Vector2 = hill["flat"].normalized()
+			view.walker.put(hill["flat"] - way * (0.0 if value.ends_with("top") else float(hill["radius"]) + 24.0), way)
+			await wait(1.2)
+		"step":
+			# 앞으로 몇 초 걷는다
+			Input.action_press("u360_forward")
+			await wait(float(value))
+			Input.action_release("u360_forward")
 		"near":
 			var person: Dictionary = view.folk.people[int(value)]
 			var flat: Vector2 = person["flat"]

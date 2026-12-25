@@ -19,6 +19,13 @@ uniform vec3 lap = vec3(0.0);      // 한 바퀴 길의 축. 0 이면 길이 없
 uniform vec3 lap_light : source_color = vec3(0.90, 0.84, 0.70);
 uniform vec3 lap_dark : source_color = vec3(0.72, 0.60, 0.42);
 uniform float wet_shine = 0.0;
+uniform int hill_count = 0;
+uniform int hill_kind = 0;         // 0 뾰족한 산과 눈 산 1 화산 2 둥근 산 3 층진 산 4 접은 산
+uniform vec4 hills[24];            // xyz 산 한가운데, w 산자락까지(라디안)
+uniform vec4 hill_turns[24];       // xyz 산을 도는 각의 기준, w 처음 각
+uniform vec3 hill_rock : source_color = vec3(0.5);
+uniform vec3 hill_cap : source_color = vec3(1.0);
+uniform float cap_from = 0.6;
 varying vec3 place;
 
 // 둥근 땅을 여섯 면으로 나눠 네모 칸을 고르게 깐다. xy = 면 위의 자리(m), z = 면 번호
@@ -358,10 +365,48 @@ void fragment() {
 		base = mix(base, vec3(0.72, 0.33, 0.24), edge * 0.45);
 	}
 
+	// 산: 산자락에서 바위로, 꼭대기에서 눈이나 구름으로 바뀐다
+	float on_hill = 0.0;
+	for (int i = 0; i < hill_count; i++) {
+		float off = acos(clamp(dot(p, hills[i].xyz), -1.0, 1.0)) / hills[i].w;
+		if (off > 1.05) {
+			continue;
+		}
+		float t = 1.0 - off;
+		vec3 v = cross(hills[i].xyz, hill_turns[i].xyz);
+		float turn = atan(dot(p, v), dot(p, hill_turns[i].xyz)) + hill_turns[i].w;
+		float rag = (fine - 0.5) * 0.16 + (noise(p * 90.0) - 0.5) * 0.05;
+		vec3 rock = hill_rock * (0.90 + 0.16 * smoothstep(0.46, 0.50, fbm(p * 26.0 + 3.0)));
+		float cap = smoothstep(cap_from - 0.012, cap_from + 0.012, t + rag + 0.05 * sin(turn * 5.0) + 0.03 * sin(turn * 9.0 + 2.0));
+		float foot = smoothstep(0.13, 0.17, t + rag);
+		if (hill_kind == 2) {
+			foot = smoothstep(0.0, 0.30, t);
+			rock = mix(base, hill_rock, 0.75);
+			cap = smoothstep(cap_from - 0.22, cap_from + 0.16, t + rag * 0.4);
+		} else if (hill_kind == 3) {
+			// 켜켜이 쌓인 바위 줄무늬
+			float layer = (high + (broad - 0.5) * 3.0) * 0.62;
+			rock = mix(hill_rock, hill_rock * 0.74, smoothstep(0.42, 0.50, abs(fract(layer) - 0.5) * 2.0));
+			rock = mix(rock, hill_cap, step(0.82, hash(vec3(floor(layer), 3.0, float(i)))) * 0.55);
+		} else if (hill_kind == 4) {
+			// 접은 자리마다 밝기가 다르고 금이 선다
+			float piece = turn / 1.2566371;
+			float side = abs(fract(piece) - 0.5) * 2.0;
+			rock = hill_rock * (0.84 + 0.22 * hash(vec3(floor(piece), float(i), 2.0)));
+			rock = mix(rock, hill_cap, smoothstep(1.0 - 0.035 / max(off, 0.08), 1.0, side) * 0.85);
+			foot = smoothstep(0.045, 0.06, t);
+		} else if (hill_kind == 1) {
+			// 화산: 굳은 용암이 흘러내린 골
+			rock = mix(rock, hill_cap, smoothstep(0.55, 0.62, noise(vec3(turn * 3.2, off * 2.0, float(i)))) * 0.55);
+		}
+		base = mix(base, mix(rock, hill_cap * (0.95 + 0.07 * grain), cap), foot);
+		on_hill = max(on_hill, foot);
+	}
+
 	// 가파른 곳은 조금 어둡게, 물가에는 젖은 모래
 	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float slope = clamp((1.0 - dot(world_normal, p)) * 7.0, 0.0, 1.0);
-	base = mix(base, color_c * 0.9, slope * 0.55);
+	base = mix(base, mix(color_c * 0.9, base * 0.80, on_hill), slope * 0.55);
 	if (level > -50.0) {
 		float shore = smoothstep(level + 2.4, level + 1.0, high + (fine - 0.5) * 1.6);
 		base = mix(base, color_d, shore);

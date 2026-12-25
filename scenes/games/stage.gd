@@ -93,6 +93,10 @@ func pick_lap(room: float = 16.0) -> Vector3:
 			var gap: float = absf(asin(clampf(PlanetMap.normal_at(at.x, at.y).dot(side), -1.0, 1.0))) * PlanetMap.RADIUS - float(spot["radius"])
 			if gap < room:
 				cost += (room - gap) * (3.0 if float(spot["radius"]) > 10.0 else 1.0)
+		for hill: Dictionary in world.scenery.hills:
+			var off: float = absf(asin(clampf((hill["way"] as Vector3).dot(side), -1.0, 1.0))) * PlanetMap.RADIUS - float(hill["radius"]) * 0.8
+			if off < 7.0:
+				cost += (7.0 - off) * 0.5
 		if cost < least:
 			least = cost
 			best = way

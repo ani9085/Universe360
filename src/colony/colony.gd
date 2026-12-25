@@ -20,6 +20,7 @@ extends RefCounted
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
+const Scenery := preload("res://src/colony/scenery.gd")
 const Korean := preload("res://src/core/korean.gd")
 
 const STATUS_OK := ""
@@ -163,6 +164,9 @@ func placement_problem(state: Dictionary, colony_id: Variant, type: Variant, gri
 	if Terrain.is_landmark(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(colony["body_id"]),
 			colony["deposits"], grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", Say.t("마을 한가운데 자리예요. 다른 자리에 지어요."))
+	if Scenery.cells(colony["body_id"], colony["seed"], colony["generator_version"], _balance.native_count(colony["body_id"]),
+			colony["deposits"]).has(grid_y * Terrain.GRID + grid_x):
+		return _placement("INVALID_PLACEMENT", Say.t("산이나 강, 이웃집이 있는 곳이에요. 다른 자리에 지어요."))
 	if not Terrain.is_buildable(colony["body_id"], colony["seed"], colony["generator_version"], grid_x, grid_y):
 		return _placement("INVALID_PLACEMENT", Say.t("땅이 많이 기울었어요. 평평한 칸에 지어요."))
 	for building: Dictionary in colony["buildings"]:

@@ -14,6 +14,8 @@ const Cosmos := preload("res://src/catalog/cosmos.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const LandingPad := preload("res://scenes/surface/landing_pad.gd")
 const Cover := preload("res://scenes/surface/ground_cover.gd")
+const Scenery := preload("res://src/colony/scenery.gd")
+const SceneryView := preload("res://scenes/surface/scenery_view.gd")
 const GroundShader := preload("res://scenes/surface/shaders/ground.gdshader")
 const WaterShader := preload("res://scenes/surface/shaders/water.gdshader")
 const DomeShader := preload("res://scenes/common/shaders/dome.gdshader")
@@ -31,6 +33,7 @@ const RINGS := 126
 const SECTORS := 252
 const HOUSE_SCALE := 3.0
 const LANDMARK_SCALE := 3.15
+const LIP_REACH := 1.4          ## 강 가장자리에서 이만큼까지는 얕은 여울이다
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
 const SKY_REACH := 6000.0
 const STAR_REACH := 7000.0
@@ -46,6 +49,8 @@ var landmark := Vector2.INF    ## 상징물의 평면 좌표
 var landmark_radius := 0.0
 var symbol: Node3D             ## 상징물 모형
 var wheel := Vector2.INF       ## 행성 돌림판을 세울 자리
+var scenery: Node3D               ## 산과 강(scenery_view)
+var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}]
 var clear_spots: Array = []    ## [{flat, radius}] 걸어 들어갈 수 없는 곳
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
@@ -60,6 +65,8 @@ var _soil: ShaderMaterial        ## 땅의 재질
 var _lap_by: Object
 var ring_up := Vector3.ZERO      ## 고리에 선 마을에서 고리 판의 위쪽. 다른 곳은 0
 
+var _raised := false             ## 산을 얹었는가
+var _carved := false             ## 강을 팠는가
 var _heights := PackedFloat32Array()
 var _mask := PackedByteArray()
 var _flats: Array = []         ## 평평하게 다진 자리 [{flat, radius, high}]
@@ -100,7 +107,11 @@ func build(world_id: String, setup: Dictionary, land: Dictionary) -> void:
 	_mask = Terrain.buildable_mask(id, seed, version)
 	_read_heights(seed, version)
 	_choose_places(seed, version, deposits)
+	_lay_scenery(Scenery.of(id, seed, version, _village(), deposits))
+	if look.has("water") and int(look["water"].get("ponds", 0)) > 0:
+		_dig_ponds(int(look["water"]["ponds"]), seed, version)
 	_build_ground()
+	scenery.build()
 	_build_sky(float(setup.get("jd", 2461406.5)))
 	_build_village()
 	_find_wheel(deposits)
@@ -141,7 +152,23 @@ func _choose_places(seed: int, version: int, deposits: Array) -> void:
 	if look.has("water") and int(look["water"].get("ponds", 0)) > 0:
 		# 바다가 집으로 가는 길을 끊지 않게, 가장 먼 집 너머에서 시작한다.
 		_shore = maxf(float(look["water"]["start"]), _farthest + 40.0)
-		_dig_ponds(int(look["water"]["ponds"]), seed, version)
+
+
+## 산을 솟게 하고 강길을 판다. 강물의 높이는 산까지 얹은 땅에서 정한다.
+func _lay_scenery(plan: Dictionary) -> void:
+	scenery = SceneryView.new()
+	scenery.setup(id, plan, look)
+	add_child(scenery)
+	for hill: Dictionary in scenery.hills:
+		hill["foot"] = _ground_height(hill["flat"].x, hill["flat"].y)
+	_raised = true
+	cottages = plan["cottages"]
+	for house: Dictionary in cottages:
+		var at: Vector2 = house["flat"]
+		_flats.append({"flat": at, "radius": float(house["size"]) * 2.4, "high": _ground_height(at.x, at.y)})
+	scenery.settle(func(x: float, z: float) -> float: return height_at(x, z), float(look["water"]["level"]) if look.has("water") else -1000.0)
+	_carved = true
+	scenery.rest_bridges(func(x: float, z: float) -> float: return height_at(x, z))
 
 
 ## 마을 가까이에 파 두는 못. 길과 집, 숨은 물건이 있는 자리는 비켜 간다.
@@ -172,6 +199,7 @@ func _dig_ponds(count: int, seed: int, version: int) -> void:
 			free = free and flat.distance_to(spot) > wide + 5.0
 		for other: Dictionary in _ponds:
 			free = free and flat.distance_to(other["flat"]) > wide + float(other["radius"]) + 6.0
+		free = free and open_at(flat, wide + 9.0) and cottages.all(func(house: Dictionary) -> bool: return flat.distance_to(house["flat"]) > wide + 9.0)
 		if free:
 			_ponds.append({"flat": flat, "radius": wide, "phase": random.randf() * TAU})
 
@@ -185,7 +213,17 @@ func height_at(x: float, z: float) -> float:
 		var away := Vector2(x, z).distance_to(flat)
 		if away < radius * 1.7:
 			high = lerpf(spot["high"], high, smoothstep(radius * 0.85, radius * 1.7, away))
-	return high
+	return scenery.carve(PlanetMap.normal_at(x, z), high) if _carved else high
+
+
+## 발이 닿는 높이. 다리와 빙하 위, 강물에 잠긴 만큼까지 셈한다.
+func foot_at(x: float, z: float) -> float:
+	return scenery.footing(PlanetMap.normal_at(x, z), Vector2(x, z), height_at(x, z))
+
+
+## 산과 강에서 room m 넘게 떨어진 자리인가
+func open_at(flat: Vector2, room: float) -> bool:
+	return scenery.clear_of(PlanetMap.normal_at(flat.x, flat.y), room)
 
 
 func _ground_height(x: float, z: float) -> float:
@@ -217,7 +255,7 @@ func _ground_height(x: float, z: float) -> float:
 			if edge < 1.6:
 				edge /= 1.0 + 0.13 * sin(off.angle() * 3.0 + float(pond["phase"])) + 0.06 * sin(off.angle() * 5.0)
 				high = lerpf(level - 3.4, maxf(high, level + 1.5), smoothstep(0.6, 1.25, edge)) if edge < 1.25 else high
-	return high
+	return high + scenery.lift(PlanetMap.normal_at(x, z)) if _raised else high
 
 
 func point(x: float, z: float, lift: float = 0.0) -> Vector3:
@@ -234,8 +272,19 @@ func shore() -> float:
 	return (_shore if _shore > 0.0 else float(look["water"]["start"])) if look.has("water") else 0.0
 
 
+## 물건을 두거나 자리를 펴면 안 되는 물(바다, 못, 강)
 func is_wet(flat: Vector2) -> bool:
-	return look.has("water") and height_at(flat.x, flat.y) < level + 0.35
+	return is_deep(flat) or not scenery.liquid(PlanetMap.normal_at(flat.x, flat.y), flat).is_empty()
+
+
+## 걸어 들어갈 수 없는 바다와 못. 강은 건널 수 있다.
+func is_deep(flat: Vector2) -> bool:
+	return look.has("water") and foot_at(flat.x, flat.y) < level + 0.35 and not (flat.length() < shore() and scenery.by_stream(PlanetMap.normal_at(flat.x, flat.y), LIP_REACH))
+
+
+## 발밑의 강 이름("water", "lava" …). 강이 아니면 ""
+func stream_at(flat: Vector2) -> String:
+	return scenery.liquid(PlanetMap.normal_at(flat.x, flat.y), flat)
 
 
 ## 물체를 평면 좌표에 세운다. toward: 바라볼 방향(평면), 없으면 spin 만큼 돌린다.
@@ -314,6 +363,15 @@ func _build_ground() -> void:
 	while trails.size() < 6:
 		trails.append(Vector4.ZERO)
 	paint.set_shader_parameter("trails", trails)
+	if not scenery.hills.is_empty():
+		var inks: Array = scenery.look["hill"]
+		paint.set_shader_parameter("hill_count", scenery.hills.size())
+		paint.set_shader_parameter("hill_kind", {"volcano": 1, "shield": 1, "dome": 2, "mesa": 3, "fold": 4}.get(scenery.hills[0]["kind"], 0))
+		paint.set_shader_parameter("hills", scenery.hills.map(func(hill: Dictionary) -> Vector4: return Vector4(hill["way"].x, hill["way"].y, hill["way"].z, float(hill["radius"]) / RADIUS)))
+		paint.set_shader_parameter("hill_turns", scenery.hills.map(func(hill: Dictionary) -> Vector4: return Vector4(hill["u"].x, hill["u"].y, hill["u"].z, hill["phase"])))
+		paint.set_shader_parameter("hill_rock", Color(str(inks[0])))
+		paint.set_shader_parameter("hill_cap", Color(str(inks[1])))
+		paint.set_shader_parameter("cap_from", float(inks[2]))
 	if look.has("water"):
 		level = float(look["water"]["level"])
 		paint.set_shader_parameter("level", level)
@@ -748,7 +806,7 @@ func _find_wheel(deposits: Array) -> void:
 		busy.append({"flat": PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"])), "radius": 9.0})
 	for degrees: float in [-64.0, -56.0, -72.0, -48.0, -80.0, 64.0, 56.0, 72.0, 48.0, 80.0, 100.0, 120.0, -120.0, 150.0]:
 		wheel = toward.rotated(deg_to_rad(degrees)) * 25.0
-		if not is_wet(wheel) and not _near(wheel, busy, 0.0) and not _on_trail(wheel, 2.4):
+		if not is_wet(wheel) and open_at(wheel, 5.0) and not _near(wheel, busy, 0.0) and not _on_trail(wheel, 2.4):
 			break
 	clear_spots.append({"flat": wheel, "radius": 2.6})
 
@@ -764,14 +822,17 @@ func _scatter(seed: int, deposits: Array) -> void:
 		keep_out.append({"flat": home["flat"] + home["door"] * 9.0, "radius": 6.0})
 	for deposit: Dictionary in deposits:
 		keep_out.append({"flat": PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"])), "radius": 8.5})
+	for house: Dictionary in cottages:
+		keep_out.append({"flat": house["flat"], "radius": float(house["size"]) * 2.3})
 	var taken: Array = []
 	var groups: Dictionary = {}
 	var tints: Dictionary = {}
+	var groves := _groves(random)
 	for kind: Array in look["scatter"]:
 		var model := str(kind[0])
 		if kind.size() > 4:
 			tints[model] = Color(str(kind[4]))
-		var wanted := int(int(kind[1]) * (1.6 if int(kind[1]) > 10 else 1.0))
+		var wanted := int(int(kind[1]) * (2.1 if int(kind[1]) > 10 else 1.0))
 		var tries := 0
 		var made := 0
 		while made < wanted and tries < wanted * 30:
@@ -783,11 +844,22 @@ func _scatter(seed: int, deposits: Array) -> void:
 				reach = random.randf_range(19.0, 135.0)
 			var flat := Vector2(cos(turn), sin(turn)) * reach
 			var size := random.randf_range(float(kind[2]), float(kind[3]))
+			# 셋에 하나는 숲과 강가에 모여 난다
+			if not groves.is_empty() and random.randf() < 0.34:
+				var grove: Array = groves[random.randi() % groves.size()]
+				flat = (grove[0] as Vector2) + Vector2(random.randfn(), random.randfn()) * float(grove[1])
+				if flat.length() > 480.0:
+					continue
 			if is_wet(flat) or _near(flat, keep_out, size * 0.6) or _near(flat, taken, size * 0.9) or _on_trail(flat, size):
+				continue
+			if size > 1.4 and landmark != Vector2.INF and flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, -landmark.normalized() * 24.0, landmark)) < 11.0 + size:
+				continue        # 내린 자리에서 상징물을 가리지 않는다
+			var way := PlanetMap.normal_at(flat.x, flat.y)
+			if not scenery.clear_of(way, size * 0.45 + 0.6, 0.0) or scenery.climb(way) > 0.50 or scenery.on_bridge(flat) > -500.0:
 				continue
 			made += 1
 			taken.append({"flat": flat, "radius": size * 0.9})
-			var facet := _facet_of(PlanetMap.normal_at(flat.x, flat.y))
+			var facet := _facet_of(way)
 			var key := "%s|%d" % [model, facet]
 			if not groups.has(key):
 				groups[key] = []
@@ -795,6 +867,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 			if size > 1.4 and _before_camera(flat):
 				continue
 			groups[key].append({"transform": stand(flat, 0.0, Vector2.ZERO, lean, size), "flat": flat, "size": size, "refs": [], "shown": 1.0, "hidden": false, "gone": false})
+	_add_cottages(groups)
 	_cover_ground(random, keep_out)
 	for key: String in groups:
 		var model := key.get_slice("|", 0)
@@ -813,20 +886,53 @@ func _scatter(seed: int, deposits: Array) -> void:
 			many.transform_format = MultiMesh.TRANSFORM_3D
 			many.mesh = bundle["parts"][part]
 			many.instance_count = items.size()
+			var hut: bool = model == str(look["house"])
+			var pivots: Dictionary = bundle["rig"].get("pivots", {})
+			var shift := Clay.to_vector(pivots[part]) if pivots.has(part) else Vector3.ZERO
 			for index: int in range(items.size()):
-				many.set_instance_transform(index, items[index]["transform"])
-				items[index]["refs"].append([many, index])
+				many.set_instance_transform(index, (items[index]["transform"] as Transform3D).translated_local(shift) if hut else items[index]["transform"])
+				if not hut:
+					items[index]["refs"].append([many, index])
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
 			node.material_override = Clay.material(bundle["materials"][part])
 			if tints.has(model) and bundle["materials"][part] == "clay":
 				node.set_instance_shader_parameter("tint", tints[model])
+			if hut and look.has("house_tint") and part == "main":
+				node.set_instance_shader_parameter("tint", Color(str(look["house_tint"])).lerp(Color.WHITE, 0.3))
 			add_child(node)
 			_batches.append({"node": node, "way": FACETS[facet]})
 		for item: Dictionary in items:
 			if float(item["size"]) > 2.6 and model in ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk",
 					"stonearch", "giantcap", "bigcoral", "icespire", "cloudtower", "lavaspout", "silvertree", "snowfir", "stonecairn", "balloontree", "mulberry", "haystack", "persimmon", "trumpetflower"]:
 				clear_spots.append({"flat": item["flat"], "radius": float(item["size"]) * 0.42})
+
+
+## 숲이 되는 자리 [가운데, 퍼진 정도]: 산자락과 강가, 그리고 빈 들 몇 곳
+func _groves(random: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	for hill: Dictionary in scenery.hills:
+		for _copse: int in range(2):
+			out.append([(hill["flat"] as Vector2) + Vector2.from_angle(random.randf() * TAU) * (float(hill["radius"]) + random.randf_range(1.0, 7.0)), 6.0])
+	for stream: Dictionary in scenery.streams:
+		var flats: PackedVector2Array = stream["flats"]
+		for index: int in range(5, flats.size() - 1, 9):
+			var side := (flats[index + 1] - flats[index]).normalized().orthogonal() * (1.0 if random.randf() < 0.5 else -1.0)
+			out.append([flats[index] + side * (float(stream["wide"]) * 0.5 + random.randf_range(8.0, 13.0)), 4.0])
+	for house: Dictionary in cottages:
+		out.append([(house["flat"] as Vector2) - (house["door"] as Vector2).normalized() * 10.0, 4.5])
+	return out
+
+
+## 딸린 집과 먼 마을. 지평선 너머면 함께 감추도록 나무처럼 묶어 그린다.
+func _add_cottages(groups: Dictionary) -> void:
+	for house: Dictionary in cottages:
+		var flat: Vector2 = house["flat"]
+		var key := "%s|%d" % [look["house"], _facet_of(PlanetMap.normal_at(flat.x, flat.y))]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append({"transform": stand(flat, 0.0, house["door"], 0.0, house["size"]), "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false})
+		clear_spots.append({"flat": flat, "radius": float(house["size"]) * 1.85})
 
 
 ## 발치의 풀포기·조약돌·얼음 조각. 몇 개씩 모여 난다.
@@ -844,10 +950,13 @@ func _cover_ground(random: RandomNumberGenerator, keep_out: Array) -> void:
 			var middle := Vector2(cos(turn), sin(turn)) * reach
 			for _index: int in range(random.randi_range(2, 6)):
 				var flat := middle + Vector2(random.randfn(), random.randfn()) * 3.2
-				if flat.length() < 12.0 or is_wet(flat) or _near(flat, keep_out, -5.0) or _on_trail(flat, 0.2):
+				if flat.length() < 12.0 or _near(flat, keep_out, -5.0) or _on_trail(flat, 0.2) or is_wet(flat):
+					continue
+				var way := PlanetMap.normal_at(flat.x, flat.y)
+				if not scenery.clear_of(way, 1.9, 0.0) or scenery.climb(way) > 0.45 or scenery.on_bridge(flat) > -500.0:
 					continue
 				made += 1
-				var facet := _facet_of(PlanetMap.normal_at(flat.x, flat.y))
+				var facet := _facet_of(way)
 				if not groups.has(facet):
 					groups[facet] = []
 				groups[facet].append(stand(flat, -0.05, Vector2.ZERO, random.randf() * TAU,

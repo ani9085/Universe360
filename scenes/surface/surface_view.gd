@@ -239,7 +239,7 @@ func _show_count(index: int) -> void:
 		tween.tween_property(word, "modulate:a", 0.0, 0.3)
 
 
-const TITLE_WIDTH := 880.0      ## 양쪽 위의 종이 사이에 들어가는 폭
+const TITLE_WIDTH := 800.0
 
 
 ## 도착한 곳의 이름을 하늘에 잠깐 띄운다. 처음 온 곳이면 한마디를 덧붙인다.
@@ -344,7 +344,7 @@ func _bury() -> Vector2:
 	var flat := Vector2.INF
 	for index: int in range(count, spots.size()):
 		flat = Vector2.from_angle(deg_to_rad(spots[index].y * 0.1)) * float(spots[index].x)
-		if not world.is_wet(flat) and walls.all(func(wall: Dictionary) -> bool: return flat.distance_to(wall["flat"]) > float(wall["radius"]) + 9.0):
+		if not world.is_wet(flat) and world.open_at(flat, 4.0) and walls.all(func(wall: Dictionary) -> bool: return flat.distance_to(wall["flat"]) > float(wall["radius"]) + 9.0):
 			return flat
 	return flat
 
@@ -360,7 +360,8 @@ func open_map_sheet() -> void:
 	var ahead: Vector2 = PlanetMap.from_sphere(walker.normal + walker.tangent(walker.ahead, walker.normal) * 0.02) - here
 	var sheet := TreasureMap.new()
 	sheet.setup_map(_main, _place, {"spot": _buried, "hero": here, "turn": -PI * 0.5 - ahead.angle(), "homes": world.homes.map(func(home: Dictionary) -> Vector2: return home["flat"]),
-			"landmark": world.landmark, "ponds": world.ponds(), "shore": world.shore()})
+			"landmark": world.landmark, "ponds": world.ponds(), "shore": world.shore(),
+			"hills": world.scenery.hills, "streams": world.scenery.streams, "scenery": world.scenery.look})
 	_main.open_sheet(sheet)
 
 

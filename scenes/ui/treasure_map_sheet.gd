@@ -83,6 +83,7 @@ func _draw_map(board: Control) -> void:
 	for pond: Dictionary in _facts["ponds"]:
 		if (pond["flat"] as Vector2).length() + float(pond["radius"]) < _reach:
 			board.draw_circle(_at(pond["flat"]), float(pond["radius"]) * unit, water, true, -1.0, true)
+	_draw_land(board, unit)
 	# 100 m 마다 잔금을 그어 얼마나 먼지 어림하게 한다
 	var step := 100.0
 	while step < _reach:
@@ -98,6 +99,31 @@ func _draw_map(board: Control) -> void:
 	_draw_sign(board, "rocket", middle)
 	_draw_sign(board, "x", spot)
 	_draw_sign(board, "me", _at(_facts["hero"]))
+
+
+## 강은 빛깔대로 굽이치게, 산은 손으로 그린 봉우리로
+func _draw_land(board: Control, unit: float) -> void:
+	for stream: Dictionary in _facts["streams"]:
+		var inks: Array = _facts["scenery"].get(stream["kind"], ["#2f7596", "#8fcbd6"])
+		var tint := Ui.STAMP_PAPER.lerp(Color(str(inks[0])).lerp(Color(str(inks[1])), 0.35), 0.62)
+		var line := PackedVector2Array()
+		for flat: Vector2 in stream["flats"]:
+			if flat.length() < _reach - 4.0:
+				line.append(_at(flat))
+		if line.size() > 2:
+			board.draw_polyline(line, tint, maxf(float(stream["wide"]) * unit * 1.15, 4.0), true)
+		var lake: Dictionary = stream["lake"]
+		if not lake.is_empty() and (lake["flat"] as Vector2).length() + float(lake["radius"]) < _reach:
+			board.draw_circle(_at(lake["flat"]), float(lake["radius"]) * unit * 1.1, tint, true, -1.0, true)
+	for hill: Dictionary in _facts["hills"]:
+		var flat: Vector2 = hill["flat"]
+		if flat.length() + float(hill["radius"]) * 0.7 > _reach:
+			continue
+		var at := _at(flat)
+		var half := maxf(float(hill["radius"]) * unit * 0.82, 11.0)
+		var peak := PackedVector2Array([at + Vector2(-half, half * 0.5), at + Vector2(-half * 0.30, -half * 0.62), at + Vector2(0, -half * 0.82), at + Vector2(half * 0.32, -half * 0.56), at + Vector2(half, half * 0.5)])
+		board.draw_colored_polygon(peak, Ui.STAMP_PAPER.lerp(Color(str(_facts["scenery"]["hill"][0])), 0.42))
+		board.draw_polyline(peak, Color(_ink(0), 0.7), 2.0, true)
 
 
 ## 서 있는 곳에서 X 까지, 손으로 그은 듯 조금 휜 점선

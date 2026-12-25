@@ -6,6 +6,7 @@ extends RefCounted
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
+const Scenery := preload("res://src/colony/scenery.gd")
 const Korean := preload("res://src/core/korean.gd")
 
 static var _cell_order: Array = []
@@ -110,6 +111,9 @@ func free_cell(colony: Dictionary) -> Vector2i:
 	for home: int in Terrain.native_cells(colony["body_id"], colony["seed"], colony["generator_version"],
 			_balance.native_count(colony["body_id"]), colony["deposits"]):
 		occupied[home] = true
+	for wild: int in Scenery.cells(colony["body_id"], colony["seed"], colony["generator_version"],
+			_balance.native_count(colony["body_id"]), colony["deposits"]):
+		occupied[wild] = true
 	var landmark: Vector2i = Terrain.landmark_spot(colony["body_id"], colony["seed"], colony["generator_version"],
 			_balance.native_count(colony["body_id"]), colony["deposits"])
 	if landmark.x >= 0:

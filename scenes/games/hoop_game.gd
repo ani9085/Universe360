@@ -119,7 +119,7 @@ func _frame(along: float, side: float) -> Basis:
 
 func _floor(along: float, side: float) -> float:
 	var flat := PlanetMap.from_sphere(_out(along, side))
-	return lerpf(0.55, stage.world.height_at(flat.x, flat.y), smoothstep(9.6, 12.0, flat.length()))
+	return lerpf(0.55, stage.world.foot_at(flat.x, flat.y), smoothstep(9.6, 12.0, flat.length()))
 
 
 ## 알갱이가 늘어선 굽잇길의 옆자리

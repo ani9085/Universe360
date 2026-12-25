@@ -4,6 +4,7 @@ extends Node3D
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
+const Scenery := preload("res://src/colony/scenery.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Models := preload("res://scenes/surface/building_models.gd")
 const Settings := preload("res://src/ui/settings.gd")
@@ -68,7 +69,8 @@ func _build_grid(colony: Dictionary) -> void:
 	var seed: int = int(colony.get("seed", 0))
 	var version: int = int(colony.get("generator_version", Terrain.GENERATOR_VERSION))
 	var mask: PackedByteArray = Terrain.buildable_mask(_place, seed, version)
-	var closed: Dictionary = Terrain.native_cells(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", []))
+	var closed: Dictionary = Terrain.native_cells(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", [])).duplicate()
+	closed.merge(Scenery.cells(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", [])))
 	var spot: Vector2i = Terrain.landmark_spot(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", []))
 	if spot.x >= 0:
 		for x: int in range(2):
