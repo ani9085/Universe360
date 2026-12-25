@@ -133,7 +133,15 @@ static func _offline(t: RefCounted) -> void:
 	var hits: Array = []
 	_scan("res://src", hits)
 	_scan("res://scenes", hits)
-	t.eq(hits, [], "게임 코드에 네트워크 API(HTTPRequest 등) 사용 없음")
+	# 같이 놀기의 연결만 예외다. 집 안의 와이파이와 (플러그인이 있을 때) 스팀 친구에게만 이어지고, 웹 주소로 가는 길은 어디에도 없다.
+	hits = hits.filter(func(hit: String) -> bool: return not hit.begins_with("res://src/link/"))
+	t.eq(hits, [], "같이 놀기의 연결 말고는 네트워크를 쓰지 않는다")
+	var web: Array = []
+	_scan("res://src/link", web)
+	t.eq(web, ["res://src/link/nearby.gd: PacketPeerUDP"], "같이 놀기도 웹 주소로는 가지 않는다")
+	var idle: Node = load("res://src/link/nearby.gd").new()
+	t.ok(idle._out == null and idle._in == null, "방을 열거나 찾기 전에는 아무것도 내보내지 않는다")
+	idle.free()
 
 
 static func _scan(directory: String, hits: Array) -> void:

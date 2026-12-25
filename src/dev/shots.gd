@@ -84,6 +84,7 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 
 
 func _go(name_: String) -> void:
+	_main.link.leave()
 	var parts := name_.split("/")
 	for index: int in range(parts.size()):
 		# 외계행성은 exo~Kepler-186_f 처럼 적는다(쌍점과 빈칸 대신).
@@ -166,6 +167,143 @@ func _go(name_: String) -> void:
 			await wait(0.8)
 		"trip":
 			await _trip(value, parts)
+		"together":
+			if value == "steam" and not _main.steam.awake():
+				_main.wake_steam(StandIn.new())
+			_main.show_title()
+			await wait(0.8)
+			_main.open_together(value if not value.is_empty() else "here")
+			await wait(1.0)
+		"lobby":
+			# 방에 친구 둘이 들어온 모습. 연결은 이 컴퓨터 안에서만 연다
+			_main.show_title()
+			await wait(0.4)
+			_open_lobby()
+			if not value.is_empty():
+				_main.link.kind = "steam"
+				_main.link.crew = {0: "haru"} if value == "alone" else _main.link.crew
+			_main.open_room()
+			await wait(1.4)
+		"friends":
+			await _friends(value, parts)
+		"room", "race":
+			await _room(head.get_slice("=", 0), value, parts)
+		"duel":
+			await _duel(value, parts)
+
+
+## room=<놀이>[/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
+func _room(kind: String, value: String, parts: PackedStringArray) -> void:
+	_main.show_title()
+	await wait(0.4)
+	var heroes: Array = ["haru", "kkomul"]
+	_main.enter_room({"heroes": heroes, "seed": 11, "rounds": int(value)} if kind == "race" else {"heroes": heroes, "seed": 11, "game": value})
+	await wait(2.6)
+	var sheet: Control = _main.sheet()
+	for index: int in range(1, parts.size()):
+		var given := parts[index].get_slice("=", 1)
+		match parts[index].get_slice("=", 0):
+			"t":
+				sheet.auto = true
+				sheet.start_play()
+				await wait(float(given) + 0.9)
+			"hold":
+				sheet.auto = false
+				sheet.start_play()
+				await wait(float(given) + 0.9)
+			"result":
+				if sheet.phase == "intro":
+					sheet.start_play()
+					await wait(1.2)
+				sheet.finish_duo(1, true)
+				await wait(3.0)
+			"at":
+				_main.view.race.at = [int(given.get_slice("+", 0)), int(given.get_slice("+", 1))]
+				_main.view.race.played = 2
+				sheet._board.place(_main.view.race.at)
+				for who: int in range(2):
+					sheet._tell_face(sheet._faces[who], who)
+				sheet._ask_next()
+				await wait(0.6)
+			"cards":
+				sheet.settle(0)
+				await wait(4.6)
+			"open":
+				sheet._pick(1)
+				await wait(1.2)
+			"over":
+				sheet._finish()
+				await wait(1.0)
+
+
+## duel=<행성 수>[/run=<점수>][/turn][/flag][/over]  한 컴퓨터에서 번갈아 하는 행성 깃발 대결
+func _duel(value: String, parts: PackedStringArray) -> void:
+	_main.show_title()
+	await wait(0.4)
+	_main.start_duel({"planets": int(value), "seats": [0, 1], "heroes": ["haru", "kkomul"], "seed": 8})
+	await wait(1.6)
+	var run: Node = _main.duel
+	for index: int in range(1, parts.size()):
+		var given := parts[index].get_slice("=", 1)
+		match parts[index].get_slice("=", 0):
+			"run":
+				run.set_out()
+				await wait(5.0)
+				run.rules.tell(run.me, int(given))
+				await wait(0.8)
+			"turn":
+				run.left = 0.0
+				await wait(1.4)
+			"flag":
+				run.rules.spent[0] = 91.0
+				run.rules.tell(0, 64)
+				run.rules.tell(1, 42)
+				run._turn = 1
+				run._end_turn()
+				await wait(1.4)
+			"over":
+				run.rules.at = run.rules.places.size() - 1
+				run.rules.flags[1].append(run.rules.places[0])
+				run.rules.tell(1, 61)
+				run._turn = 1
+				run._end_turn()
+				await wait(1.4)
+
+
+## 스팀이 없는 컴퓨터에서 스팀 화면을 찍을 때 끼워 넣는 것
+class StandIn:
+	signal lobby_created(result: int, lobby: int)
+	signal lobby_joined(lobby: int, permissions: int, locked: bool, response: int)
+	signal join_requested(lobby: int, friend: int)
+
+
+func _open_lobby() -> void:
+	_main.link.leave()
+	_main.link.host("haru", "127.0.0.1")
+	_main.link.crew = {0: "haru", 1: "bori", 2: "kkomul"}
+	_main.link.crew_changed.emit()
+
+
+## friends=<세계>[/slip][/walk]  친구 둘과 한 행성에 선 모습
+func _friends(place: String, parts: PackedStringArray) -> void:
+	_stage(place, true)
+	await wait(3.0)
+	_open_lobby()
+	_main.link.begin("trip")
+	await wait(0.6)
+	var walker: Node3D = _main.view.walker
+	var ahead: Vector2 = walker.flat() + walker.flat().normalized() * 15.0
+	for step: int in range(2 if "walk" in parts else 1):
+		for who: int in [1, 2]:
+			var flat := ahead + Vector2(-7.0 if who == 1 else 8.0, step * 1.0 + who * 1.5)
+			_main.link._seen(who, place, {"way": PlanetMap.normal_at(flat.x, flat.y), "heading": -PlanetMap.normal_at(flat.x, flat.y).cross(walker.basis.x).normalized(), "speed": 0.0, "up": 0.0, "doing": 0})
+		await wait(0.4)
+	_main.link.carded.emit(1, 0)
+	await wait(0.3)
+	_main.link.carded.emit(2, 4)
+	if "slip" in parts:
+		_main.link.called.emit(1, {"game": "starroad", "place": place, "index": 0, "tier": 0, "easy": false, "seed": 3})
+	await wait(1.0)
 
 
 ## trip=<별자리>[/at=<몇 번째 별+구간 0~1>][/side][/home][/post][/menu]
@@ -275,6 +413,17 @@ func _act(word: String) -> void:
 			var flat: Vector2 = person["flat"]
 			view.walker.put(flat - flat.normalized() * 24.0, flat.normalized())
 			await wait(1.2)
+		"door":
+			# 별길 문 앞. door=<초> 면 문에서 놀이를 시작해 그만큼 달린다
+			var door: Vector2 = view.world.road_door
+			view.walker.put(door - door.normalized() * 15.0, door.normalized())
+			await wait(1.2)
+			if not value.is_empty() and value != "door":
+				view.open_road(1)
+				_main.sheet().auto = true
+				await wait(0.6)
+				_main.sheet().start_play()
+				await wait(float(value) + 0.9)
 		"place":
 			view.open_place()
 			await wait(0.7)
