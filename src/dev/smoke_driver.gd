@@ -662,11 +662,12 @@ func _save_and_load() -> void:
 	await _wait(0.6)
 	await _shot("pause")
 	var before: Dictionary = _state().duplicate(true)
+	var there: String = _main._view_kind
 	await _press("처음 화면으로 가기")
 	await _wait(1.6)
 	_check(not _main._in_game, "첫 화면으로 나간다")
 	await _press("이어서 배달하기")
-	_check(await _until(func() -> bool: return _main._in_game and _main._view_kind == "surface:sol.earth.moon", 6.0), "있던 곳에서 이어진다")
+	_check(await _until(func() -> bool: return _main._in_game and _main._view_kind == there, 6.0), "있던 곳에서 이어진다(%s)" % there)
 	var now: Dictionary = _state()
 	var kept := true
 	for id: String in before["bonds"]:
