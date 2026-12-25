@@ -21,7 +21,9 @@ src/dev/            자동 검사와 화면 찍기 (게임 규칙에는 쓰이�
 scenes/title, main  시작 화면, 화면 전환
 scenes/surface      걸어 다니는 꼬마 행성, 이웃, 기지
 scenes/characters   캐릭터 움직임
-scenes/games        놀이 28가지 (registry.gd 가 이름을 잇는다)
+src/link/           친구와 잇기: 글 검사(wire), 방(link), 같은 와이파이 찾기(nearby), 함께하는 여행(shared_trip), 둘이 하는 놀이(pal), 스팀(steam_friends)
+scenes/together     같이 놀기 종이, 방, 멀리 가기 시합, 행성 깃발 대결
+scenes/games        놀이 29가지 (registry.gd 가 이름을 잇는다)
 scenes/cosmos       여덟 넓이 우주 지도, 비행
 scenes/space        천체·하늘 셰이더, 로켓
 scenes/common       점토 재질, 별 하늘, 화면 찍기
@@ -140,6 +142,15 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER·DIG·SPIN과 BUILD·TRANSFER는 로�
 - 저장: `user://save_v3.json`. 임시 파일에 쓰고 → 다시 읽어 검증하고 → 기존 정상 파일을 `.bak`으로 돌린 뒤 교체합니다. 실패하면 기존 파일을 지킵니다.
   더 새로운 스키마 파일은 불러오지도 덮어쓰지도 않습니다. 꺼져 있던 동안의 시간은 반영하지 않습니다.
 - 게임 시각: 1 tick = 게임 속 1시간, 시작 시각 2027-01-01 00:00(JD 2461406.5). 이동 시간은 게임 규칙이며 실제 비행 시간이 아닙니다.
+
+## 친구와 잇기
+
+- 방을 연 선장(자리 0)이 규칙의 주인입니다. 친구의 명령은 선장에게 가서 차례를 받고, 모든 컴퓨터가 같은 상태에서 같은 명령을 같은 차례로 적용합니다. 상태의 지문이 어긋나면 선장의 상태를 통째로 다시 받습니다.
+- 친구의 컴퓨터는 자기 명령을 먼저 적용해 보고(기다리지 않게), 선장의 차례와 다르면 되돌려 다시 맞춥니다.
+- 오가는 것은 사전 하나이고 `Wire`가 크기·종류·범위를 검사합니다. 모르는 모양은 조용히 버리므로, 놀이에서 보내는 `deed`의 값은 두 겹을 넘지 않는 수와 짧은 글이어야 합니다(어기면 보내는 쪽에서 오류가 납니다).
+- 친구가 할 수 없는 명령: 떠나기·착륙·이륙·속도·시간 우체통·집배원 바꾸기. 친구가 할 수 있는 명령은 `src/link/wire.gd`의 `GUEST_COMMANDS`에 있습니다.
+- 잇는 길은 `MultiplayerPeer` 하나로 갈아 끼웁니다. 지금은 ENet(같은 와이파이), 스팀 플러그인이 있으면 `SteamMultiplayerPeer`입니다.
+- 스팀을 켜려면 GodotSteam GDExtension을 `addons/`에 넣고 `src/link/steam_friends.gd`의 `APP`에 게임 번호를 적습니다. 시험할 때는 환경 변수 `DEAR_UNIVERSE_STEAM_APP`에 번호를 줍니다.
 
 ## 지형
 

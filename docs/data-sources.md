@@ -1,7 +1,7 @@
 # 데이터 출처
 
 게임이 쓰는 실제 천문 수치는 2026-12-24에 아래 공개 자료에서 직접 받아 `tools/`의 스크립트로 옮겼습니다.
-게임은 만들어진 파일만 읽고, 실행 중에는 네트워크를 쓰지 않습니다.
+게임은 만들어진 파일만 읽고, 자료를 받으려고 네트워크를 쓰는 일은 없습니다(친구와 같이 놀 때만 같은 와이파이로 이어집니다).
 
 | 만드는 스크립트 | 결과 | 담긴 것 |
 |---|---|---|
@@ -209,6 +209,15 @@ K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
 | 태양 돛 | [IKAROS](https://en.wikipedia.org/wiki/IKAROS), [LightSail](https://en.wikipedia.org/wiki/LightSail), [Breakthrough Starshot](https://en.wikipedia.org/wiki/Breakthrough_Starshot) |
 | 이웃의 구조 | [Rescue Agreement](https://en.wikipedia.org/wiki/Rescue_Agreement), [Soyuz MS-23](https://en.wikipedia.org/wiki/Soyuz_MS-23), [Mission Extension Vehicle](https://en.wikipedia.org/wiki/Mission_Extension_Vehicle), [Apollo 13](https://en.wikipedia.org/wiki/Apollo_13), [Free-return trajectory](https://en.wikipedia.org/wiki/Free-return_trajectory) |
 | 그 밖의 생각들 | [Bussard ramjet](https://en.wikipedia.org/wiki/Bussard_ramjet), [Mars Oxygen ISRU Experiment](https://en.wikipedia.org/wiki/Mars_Oxygen_ISRU_Experiment), [Ion thruster](https://en.wikipedia.org/wiki/Ion_thruster) |
+
+### 별길 달리기와 멀리 가기 시합
+
+| 게임에 적은 것 | 확인한 곳 |
+|---|---|
+| "이곳의 중력은 지구의 17%예요", "6배 높이 올라요" | 카탈로그의 표면 중력(위 "태양계"의 출처) ÷ 9.80665 m/s². 같은 속도로 뛰면 높이가 중력에 반비례한다는 고전 역학 셈. 값이 없는 곳에서는 재어 보지 못했다고 적습니다 |
+| 놀이에서 쓰는 중력 | 게임 설정. 진짜 값을 0.5~1.25배 안으로 줄이고 화면에 그렇게 적습니다 |
+| 시합 지도의 차례와 빛이 걸리는 시간 | 카탈로그의 거리와 궤도 모델. 행성의 거리는 게임 속 날짜(2027-01-01부터)에 따라 달라지므로 판마다 차례가 바뀔 수 있습니다 |
+| 스윙바이·햇빛 돛·느린 시간·웜홀 봉투 | 위 "연료가 떨어졌을 때"와 이론 편지의 출처. 몇 칸 가는지는 게임 설정입니다 |
 
 ### 행성 카드
 
