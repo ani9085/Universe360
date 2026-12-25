@@ -5,6 +5,7 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Alien := preload("res://src/content/alien.gd")
+const Land := preload("res://src/content/land.gd")
 
 var _main: Node
 
@@ -51,6 +52,12 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	if got.size() < found["items"].size():
 		right.add_child(Ui.para(Say.t("아직 %d개가 숨어 있어요. 이웃에게 물어보면 어느 쪽인지 알려 줘요.") % (found["items"].size() - got.size()), 470, Ui.SMALL, Ui.INK_SOFT))
 
+	if Land.has(place):
+		var land := Ui.column(4)
+		land.add_child(Ui.text(Say.t("진짜 산과 강"), Ui.BODY, Ui.INK, true))
+		land.add_child(Ui.para(Land.words(place), 1020))
+		body.add_child(Ui.gap(6))
+		body.add_child(land)
 	body.add_child(Ui.gap(6))
 	var made_up := Say.t("%s 이웃, 땅 모양과 자원, %s 이야기로 꾸몄어요.") % ([Say.t("정거장과"), Say.t("이곳의 중력은")] if beside_star else [Say.t("마을과"), Say.t("행성의 크기는")])
 	if not sky_sentence.is_empty():

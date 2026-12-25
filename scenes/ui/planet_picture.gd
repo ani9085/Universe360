@@ -74,6 +74,10 @@ func _whole_scene(session: RefCounted, id: String) -> void:
 	_stage.add_child(_system)
 	_system.build(id, session.catalog, session.ephemeris, session.current_jd())
 	_camera.fov = 40.0
+	for made: String in _system.bodies:
+		# 이야기로 지은 곳(안드로메다 책방)은 진짜 모습을 보이는 그림에 넣지 않는다
+		if made != id and session.catalog.is_imagined(made):
+			(_system.bodies[made]["node"] as Node3D).visible = false
 
 
 func _sphere(radius: float, paint: Material) -> MeshInstance3D:

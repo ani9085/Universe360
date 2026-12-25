@@ -24,6 +24,7 @@ const Stargaze := preload("res://scenes/surface/stargaze.gd")
 const SkySheet := preload("res://scenes/ui/sky_sheet.gd")
 const SkyShapes := preload("res://src/content/sky_shapes.gd")
 const Clay := preload("res://scenes/common/clay.gd")
+const Land := preload("res://src/content/land.gd")
 const Rocket := preload("res://scenes/surface/rocket.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
@@ -65,6 +66,7 @@ var _friends: Array = []      ## 길동무 [{node, way}]
 var _buried := Vector2.INF     ## 보물이 묻힌 자리(평면 좌표)
 var _chest: Node3D            ## 파낸 보물 상자
 var _digging := false
+var _topped := false          ## 이번에 내려서 산꼭대기에 올라 봤는지
 var _beep := 0.0
 var _heard := 0.0             ## 마지막으로 소리가 났을 때까지 걸은 길이
 var _wheel: Node3D            ## 착륙장 모서리의 행성 돌림판
@@ -499,6 +501,16 @@ func _walk_friends(delta: float) -> void:
 
 # ───────────────────────── 매 프레임 ─────────────────────────
 
+## 산꼭대기에 처음 오르면 진짜 산 이야기를 한 줄 들려준다. 내릴 때마다 한 번이다.
+func _reach_top() -> void:
+	if _topped or _landing or world.scenery.climb(walker.normal) < 0.8:
+		return
+	_topped = true
+	walker.hero.cheer()
+	Sfx.play("found")
+	_main.toast(Say.t("꼭대기예요!") + " " + (Land.top(_place) if Land.has(_place) else Say.t("마을이 한눈에 내려다보여요.")), "info")
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if _dirty:
@@ -522,6 +534,7 @@ func _process(delta: float) -> void:
 		# 카메라가 로켓을 따라 고개를 든다.
 		walker.raise = minf(_ship.height * 0.62, 88.0)
 	walker.update(delta)
+	_reach_top()
 	folk.update(delta, walker.normal, _talking)
 	_walk_friends(delta)
 	_look_for_things()

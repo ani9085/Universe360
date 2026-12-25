@@ -8,6 +8,7 @@ const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const WorldLooks := preload("res://scenes/surface/world_looks.gd")
 const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
+const Land := preload("res://src/content/land.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -15,6 +16,7 @@ static func run(t: RefCounted) -> void:
 	_layout(t)
 	_rules(t)
 	_rivers(t)
+	_stories(t)
 
 
 ## 날씨마다 진짜 외계행성 하나씩
@@ -141,3 +143,14 @@ static func _rivers(t: RefCounted) -> void:
 				last = high
 			t.near(last, 0.0, 0.01, "%s 산자락은 땅과 이어진다" % kind)
 		t.ok(top > 14.0 and top < 23.0 and jump < 2.6, "%s 산 높이 %.1f, 가장 큰 턱 %.2f" % [kind, top, jump])
+
+
+static func _stories(t: RefCounted) -> void:
+	t.suite("scenery — 진짜 산과 강 이야기")
+	for id: String in Scenery.PLANS:
+		t.eq(Land.has(id), id.begins_with("sol."), "%s: 확인한 태양계 천체에만 이야기가 있다" % id)
+	for id: String in Land.data()["places"]:
+		var told: Dictionary = Land.data()["places"][id]
+		t.ok(Land.words(id).length() <= 100 and Land.words(id).ends_with("요."), "%s 글의 길이와 말투" % id)
+		t.ok(Land.top(id).length() <= 44 and Land.top(id).ends_with("요."), "%s 꼭대기 한 줄" % id)
+		t.ok(not told["sources"].is_empty(), "%s 확인한 곳이 적혀 있다" % id)

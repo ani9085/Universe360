@@ -108,7 +108,8 @@ func _right(session: RefCounted, id: String, leaving: bool, short: bool) -> Cont
 		half.add_child(Ui.para(words, RIGHT))
 		half.add_child(Ui.gap(8))
 	half.add_child(Ui.gap(2))
-	half.add_child(Ui.para(_honest(session, id) + " " + Say.t("숫자가 온 곳: %s.") % Card.source(id), RIGHT, Ui.SMALL, Ui.INK_SOFT))
+	half.add_child(Ui.para(_honest(session, id), RIGHT, Ui.SMALL, Ui.INK_SOFT))
+	half.add_child(Ui.para(Say.t("숫자가 온 곳: %s.") % Card.source(id), RIGHT, Ui.SMALL, Ui.INK_SOFT))
 	if leaving:
 		half.add_child(Ui.gap(18))
 		var go := Ui.action(Say.t("%s 떠나기") % Korean.josa(session.catalog.short_name(id), "으로"), func() -> void: _main.depart(id, short, true), 24)
@@ -143,6 +144,18 @@ func _sizes(beside: Dictionary) -> Control:
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var times := float(beside["times"])
 	board.draw.connect(func() -> void:
+		var ink: Color = Ui.STAR if beside["star"] else Ui.AIRBLUE
+		if times > 9.0:
+			# 너무 커서 다 담을 수 없는 별은 둥근 가장자리만 보인다. 견준 크기는 그대로다.
+			var small := 2.2
+			var huge := small * times
+			board.draw_circle(Vector2(SIZES - 58.0 + huge, 23.0), huge, Color(Ui.INK, 0.12), true, -1.0, true)
+			board.draw_circle(Vector2(SIZES - 58.0 + huge, 23.0), huge, Ui.INK, false, 2.0, true)
+			board.draw_circle(Vector2(SIZES - 58.0 - 10.0 - small, 23.0), small, ink, true, -1.0, true)
+			var label: String = Say.t("태양") if beside["star"] else Say.t("지구")
+			var long := Ui.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
+			board.draw_string(Ui.font(), Vector2(SIZES - 58.0 - 10.0 - small * 2.0 - 8.0 - long, 30.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK_SOFT)
+			return
 		var big := 18.0
 		var ours := big / maxf(times, 1.0)
 		var theirs := big * minf(times, 1.0)
@@ -153,7 +166,6 @@ func _sizes(beside: Dictionary) -> Control:
 		var start: float = SIZES - wide - 8.0 - ours * 2.0 - 14.0 - theirs * 2.0 - 3.0
 		board.draw_string(font, Vector2(start, 30.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK_SOFT)
 		var at := Vector2(start + wide + 8.0 + ours, floor_ - ours)
-		var ink: Color = Ui.STAR if beside["star"] else Ui.AIRBLUE
 		board.draw_circle(at, maxf(ours, 1.2), ink, true, -1.0, true)
 		board.draw_circle(Vector2(at.x + ours + 14.0 + theirs, floor_ - theirs), maxf(theirs, 1.2), Ui.INK, false, 2.0, true)
 	)
