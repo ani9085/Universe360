@@ -28,10 +28,10 @@ var _shown: Dictionary = {}
 func setup_room(main: Node) -> void:
 	_main = main
 	_link = main.link
-	setup(Say.t("우리 방"), 1120, {"subtitle": _about(), "shade": true})
+	setup(Say.t("우리 방"), 1120 if Touch.on else 1440, {"subtitle": _about(), "shade": true})
 	_seats = Ui.row(18)
 	body.add_child(_seats)
-	_acts = Ui.column(16)
+	_acts = Ui.column(16 if Touch.on else 12)
 	body.add_child(_acts)
 	_link.crew_changed.connect(_refresh)
 	_refresh()
@@ -45,7 +45,7 @@ func _about() -> String:
 	if not _link.leading():
 		return Say.t("방을 연 선장이 무엇을 할지 고르면 함께 시작해요.")
 	var mine: String = Nearby.my_address()
-	var words := Say.t("친구 컴퓨터에서 '같이 놀기'의 '같은 와이파이에서'를 열면 이 방이 보여요.")
+	var words := Say.t("친구의 컴퓨터나 휴대폰에서 '같이 놀기'의 '같은 와이파이에서'를 열면 이 방이 보여요.")
 	return words if mine.is_empty() else words + " " + Say.t("안 보이면 이 주소를 적으라고 알려 주세요: %s") % mine
 
 
@@ -74,7 +74,7 @@ func _seat(who: int) -> Control:
 	var style := Ui.outline(Crew.INKS[who] if there else Ui.PAPER_EDGE, 14, 12, 2, Ui.STAMP_PAPER if there else Ui.CLEAR)
 	style.border_width_top = 8 if there else 2
 	card.add_theme_stylebox_override("panel", style)
-	card.custom_minimum_size = Vector2(246, 268)
+	card.custom_minimum_size = Vector2(246, 268 if Touch.on else 236)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var words := Ui.column(4)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -86,7 +86,7 @@ func _seat(who: int) -> Control:
 		return card
 	var hero: String = _link.crew[who]
 	var portrait := Portrait.new()
-	portrait.setup(hero, {"size": Vector2(212, 172), "look": {"helmet": false}, "yaw": 8.0})
+	portrait.setup(hero, {"size": Vector2(212, 172 if Touch.on else 146), "look": {"helmet": false}, "yaw": 8.0})
 	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	words.add_child(portrait)
 	var line := Ui.row(4)

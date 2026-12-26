@@ -178,7 +178,7 @@ func _process(delta: float) -> void:
 		_second = 0.0
 		_talked = {}
 	if _peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
-		var unmet := Say.t("친구의 방에 이어지지 못했어요. 친구가 방을 닫지 않았는지 살펴보세요.") if kind == "steam" else Say.t("방에 이어지지 못했어요. 방을 연 컴퓨터가 켜져 있는지, 같은 와이파이인지 살펴보세요.")
+		var unmet := Say.t("친구의 방에 이어지지 못했어요. 친구가 방을 닫지 않았는지 살펴보세요.") if kind == "steam" else Say.t("방에 이어지지 못했어요. 방을 연 기기가 켜져 있는지, 같은 와이파이인지 살펴보세요.")
 		_end(unmet if seat < 0 else Say.t("친구와 이어진 길이 끊겼어요."))
 		return
 	if seat < 0:
@@ -370,7 +370,7 @@ func _hear_host(got: Array) -> void:
 	match got[0]:
 		"no":
 			_end({
-				"version": Say.t("두 컴퓨터에 깔린 Dear Universe의 판이 달라요. 같은 판으로 맞춘 다음 다시 들어와 주세요."),
+				"version": Say.t("두 기기에 깔린 Dear Universe의 판이 달라요. 같은 판으로 맞춘 다음 다시 들어와 주세요."),
 				"full": Say.t("방이 꽉 찼어요. 한 방에는 네 사람까지 모일 수 있어요."),
 				"busy": Say.t("지금 시합을 하고 있어요. 끝나면 다시 들어와 주세요."),
 			}.get(got[1], Say.t("방에 들어갈 수 없어요.")))

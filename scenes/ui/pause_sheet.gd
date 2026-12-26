@@ -65,7 +65,7 @@ func _show_main() -> void:
 			_main.show_title()
 		))
 		if guest:
-			acts.add_child(Ui.para(Say.t("함께하는 여행은 방을 연 선장의 컴퓨터에 저장돼요."), 270.0, Ui.SMALL, Ui.INK_SOFT))
+			acts.add_child(Ui.para(Say.t("함께하는 여행은 방을 연 선장의 기기에 저장돼요."), 270.0, Ui.SMALL, Ui.INK_SOFT))
 			line.add_child(acts)
 			Ui.focus(go)
 			line.add_child(_options())

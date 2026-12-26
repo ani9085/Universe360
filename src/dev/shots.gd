@@ -339,6 +339,7 @@ class StandIn:
 
 func _open_lobby() -> void:
 	_main.link.leave()
+	_main.link.port = 48000 + OS.get_process_id() % 8000          # 여러 창에서 나란히 찍어도 문이 겹치지 않게
 	_main.link.host("haru", "127.0.0.1")
 	_main.link.crew = {0: "haru", 1: "bori", 2: "kkomul"}
 	_main.link.crew_changed.emit()

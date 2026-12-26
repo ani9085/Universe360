@@ -51,7 +51,7 @@ static func my_hero() -> String:
 
 
 func _tab_names() -> Array:
-	var out: Array = [["here", Say.t("한 컴퓨터에서")], ["wifi", Say.t("같은 와이파이에서")]]
+	var out: Array = [["here", Say.t("한 화면에서")], ["wifi", Say.t("같은 와이파이에서")]]
 	if _main.steam.awake():
 		out.append(["steam", Say.t("스팀 친구와")])
 	return out
@@ -84,7 +84,7 @@ func _show_here() -> void:
 	_names = []
 	_portraits = []
 	_lengths = []
-	_page.add_child(Ui.para(Say.t("한 컴퓨터 앞에 둘이 나란히 앉아 놀아요. 게임패드를 꽂으면 그것으로도 할 수 있어요."), 1000.0))
+	_page.add_child(Ui.para(Say.t("한 화면 앞에 둘이 나란히 앉아 놀아요. 게임패드를 이으면 그것으로도 할 수 있어요."), 1000.0))
 	var seats := Ui.row(28)
 	for who: int in range(2):
 		seats.add_child(_seat(who))
@@ -151,7 +151,7 @@ func _duel_line() -> Control:
 # ───────────────────────── 같은 와이파이에서 ─────────────────────────
 
 func _show_wifi() -> void:
-	_page.add_child(Ui.para(Say.t("한 사람이 방을 열고, 다른 컴퓨터에서 그 방에 들어와요. 네 사람까지 모여 같은 별을 걷거나 겨룰 수 있어요."), 1000.0))
+	_page.add_child(Ui.para(Say.t("한 사람이 방을 열면 친구들이 들어와요. 컴퓨터와 휴대폰, 태블릿이 서로 이어져요. 네 사람까지 모여 같은 별을 걷거나 겨룰 수 있어요."), 1000.0))
 	var both := Ui.row(40)
 	_page.add_child(both)
 	var open := _host_side(both, _open_room, Say.t("윈도우가 '네트워크 액세스'를 물으면 '허용'을 눌러 주세요."))
@@ -231,7 +231,7 @@ func _show_steam() -> void:
 
 func _open_room() -> void:
 	if _main.link.host(_mine) != OK:
-		_main.toast(Say.t("방을 열지 못했어요. 이 컴퓨터에서 다른 방이 이미 열려 있는지 살펴보세요."), "error")
+		_main.toast(Say.t("방을 열지 못했어요. 이 기기에서 다른 방이 이미 열려 있는지 살펴보세요."), "error")
 		return
 	_main.open_room()
 

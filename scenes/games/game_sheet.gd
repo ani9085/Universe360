@@ -795,7 +795,7 @@ func _seat_cards() -> Control:
 				one.add_child(Ui.text(move[1], Ui.SMALL))
 				words.add_child(one)
 		else:
-			words.add_child(Ui.text(Say.t("다른 컴퓨터에서 해요"), Ui.SMALL, Ui.INK_SOFT))
+			words.add_child(Ui.text(Say.t("다른 기기에서 해요"), Ui.SMALL, Ui.INK_SOFT))
 		card.add_child(words)
 		line.add_child(card)
 	return line
