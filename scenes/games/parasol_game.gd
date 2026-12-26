@@ -213,4 +213,5 @@ func auto_play(_delta: float) -> void:
 			soonest = flare["clock"]
 			target = flare["slot"]
 	if target >= 0:
+		show_way(Vector2(target - _slot, 0))
 		_go(target)

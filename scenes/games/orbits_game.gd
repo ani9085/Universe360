@@ -230,4 +230,4 @@ func auto_play(_delta: float) -> void:
 		var planet: Dictionary = _planets[number]
 		var moment := _crossing(planet, planet["judged"])
 		if moment < LENGTH and time >= moment - 0.008 and time - float(planet["rung"]) > 0.2:
-			press(str(number + 1))
+			tap(str(number + 1))

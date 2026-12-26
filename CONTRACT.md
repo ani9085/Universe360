@@ -10,7 +10,7 @@ src/contracts/      상태 스키마 v3 (schema.gd)
 src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd)
 src/catalog/        천체 카탈로그, 궤도 모델, 은하 지도 자료
 src/navigation/     이동·연료·착륙, 연료가 떨어졌을 때(drift.gd)
-src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통, 탐험(outing.gd: 카드·보물·돌림판·도장), 춤
+src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통, 탐험(outing.gd: 카드·보물·돌림판·놀이 보따리·도장), 춤
 src/letters/        우주 이론 편지
 src/content/        행성마다의 이야기와 주인공, 외계행성의 마을(exo_worlds.gd), 별자리 길(star_trips.gd),
                     행성 카드(planet_card.gd), 보물(treasures.gd), 이웃의 말(alien.gd), 산과 강 이야기(land.gd)
@@ -48,7 +48,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 - **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, drift_at, way, helper|null, slow|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
   - `drift_at` 연료가 떨어져 배가 멈추는 때(0이면 멈추지 않음), `way` 고른 방법(`"" | swingby | sail | friend`), `helper` 도와준 이웃이 사는 곳, `slow {from, base, ticks}` 천천히 가는 구간
 - **voyage**: `{drifts, swingby, sail, friend, helpers[]}` — 연료가 떨어졌던 횟수와 고른 방법
-- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin}`
+- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -121,6 +121,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"READ_CARD","place_id":"sol.mars"}              행성 카드를 읽었다. 어디서든 된다
 {"type":"DIG","place_id":"sol.earth.moon"}              보물 파기. 지도를 받은 다음 한 번
 {"type":"SPIN","place_id":"sol.earth.moon"}             행성 돌림판. 나올 칸은 씨앗과 돌린 횟수로 정해진다
+{"type":"YARD","place_id":"sol.earth.moon","game":"tuho","stars":2}   놀이 보따리의 놀이 결과(별 1~3). 그곳에서 처음 딴 별만큼만 친밀도 3씩. 이웃이 쉬는 시간과 상관없다
 {"type":"STAMP","place_id":"sol.earth.moon","kind":"arrive"}   탐험 수첩에 도장 찍기. 어디서든 된다
 {"type":"SLINGSHOT","place_id":"m87","stars":2}         중계소 놀이 결과
 {"type":"TRIP","trip_id":"orion","stars":3}             별자리 편지 길을 다녀온 결과. 날아가는 중만 아니면 된다
@@ -133,7 +134,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"SET_SPEED","speed":10}   {"type":"SET_PAUSED","paused":true}
 ```
 
-GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN과 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
+GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
 
 ## tick과 저장
 
@@ -174,4 +175,7 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN과 BUILD·TRANSFER�
 - **행성**: `data/catalog/bodies.json`(수치와 출처) → `data/worlds/worlds.json`(개념·이웃·말·부탁·숨은 물건) → `data/balance/balance.json`의 `travel.places`와 `planets` → `scenes/surface/world_looks.gd`(땅·하늘·소품).
   모형이 필요하면 `tools/models/`에 도형식을 쓰고 `tools/models/make.sh`로 굽습니다. `tests/suites/test_content.gd`가 빠진 항목을 잡습니다.
 - **놀이**: `scenes/games/game_sheet.gd`를 이어받아 `info(), prepare(), begin(), play(delta), paint(canvas), touch(at, kind), auto_play(delta)`를 채우고 `registry.gd`에 이름을 올립니다.
-  `tools/games_check.sh <이름>`이 `auto_play`로 어려움 세 단계를 끝까지 해 봅니다.
+  어떤 놀이인지는 `src/content/plays.gd`에 한 문단으로 적습니다(갈래와 설명, 사실은 `docs/data-sources.md`에 확인한 곳). `auto_play`는 "시범 보기"에도 쓰이므로, 누르는 글쇠를 `tap`·`tap_by`·`show_key`·`show_way`로 알려 화면에 불이 들어오게 합니다.
+  `tools/games_check.sh <이름>`이 `auto_play`로 어려움 세 단계를 끝까지 해 봅니다. 둘이 하는 판은 `duo_<이름>`, 시범은 `demo_<이름>`입니다.
+  꾹 눌러 힘을 모으는 놀이는 `hold_names()`에 그 글쇠를 적습니다. 시작하기 조금 전부터 누르고 있어도 눌린 것으로 칩니다.
+- **보따리에 넣을 놀이**: `scenes/games/yard_sheet.gd`를 이어받고 셈은 `src/content/yard.gd`에 둡니다. 중력은 `g`, 화면에서 늘이거나 줄인 빠르기는 `pace_words()`로 밝힙니다. `Yard.BUNDLE`에 이름을 더합니다.

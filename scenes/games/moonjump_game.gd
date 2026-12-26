@@ -444,4 +444,5 @@ func auto_play(_delta: float) -> void:
 	if not is_mine(_turn):
 		return
 	if jump.state in ["run", "air", "crouch"] and jump.due_in() < 0.035 and not jump.pressed_early():
+		show_key("act", _turn)
 		_kick(_turn)

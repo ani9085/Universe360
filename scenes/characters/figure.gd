@@ -41,6 +41,9 @@ var stride_foot := 0         ## 멀리 뛸 때 앞으로 뻗는 발
 
 var seated := 0.0            ## 1 = 다리를 앞으로 뻗고 바닥에 앉기
 var tugging := 0.0           ## 1 = 두 손을 앞으로 모으고 몸을 뒤로 젖혀 줄 당기기
+var crouching := 0.0         ## 1 = 무릎을 굽혀 웅크리기
+var kicking := 0.0           ## 1 = stride_foot 의 발을 앞으로 차올린다
+var arm_pose: Array = []     ## 놀이가 정한 두 팔의 자세 [오른팔 회전, 왼팔 회전]. 비었으면 평소처럼
 var north := Vector3.ZERO    ## 나침이의 코가 가리킬 쪽(월드 방향). 0 이면 살랑거리기만 한다
 var beat_shift := 0.0        ## 춤이 음악보다 앞서거나 늦은 박(줄지어 추는 춤, 그림 검사)
 var swell := 0.0             ## 부풀이가 숨을 더 들이마신 만큼(0 = 평소)
@@ -717,7 +720,7 @@ func _process(delta: float) -> void:
 	_turn_parts(delta, minf(walking, 1.0))
 	if seated > 0.0 and not _legs.is_empty():
 		lift -= maxf(_pivot(rig.get("pivots", {}), "leg").y - 0.12, 0.0) * seated
-	_body.position = hip + Vector3(0, bob + lift, 0)
+	_body.position = hip + Vector3(0, bob + lift - 0.24 * crouching, 0)
 	_body.scale = Vector3(1.0 + squash * 0.6 - breathe * 0.5, 1.0 - squash + breathe, 1.0 + squash * 0.6 - breathe * 0.5)
 	if rig.has("puff"):
 		# 부풀이는 숨을 크게 쉰다. 신나면 더 빨리 부푼다.
@@ -740,6 +743,8 @@ func _process(delta: float) -> void:
 			leg.get_child(0).rotation.x = 0.0
 		else:
 			leg.rotation.x = stride * sign_ if _hop < 0.0 else 0.35 * sign_
+			leg.position.y -= 0.24 * crouching
+			leg.scale = Vector3(1.0 + 0.16 * crouching, 1.0 - 0.45 * crouching, 1.0 + 0.16 * crouching)
 			if flying > 0.0:
 				leg.rotation.x = lerpf(leg.rotation.x, 0.22 + sin(_time * 3.0 + index * PI) * 0.16, flying)
 			if leaping > 0.0:
@@ -748,6 +753,10 @@ func _process(delta: float) -> void:
 				# 앉아서 발을 까딱까딱
 				leg.rotation.x = lerpf(leg.rotation.x, 1.42 + sin(_time * 2.2 + index * 1.9) * 0.08 * calm, seated)
 
+			if kicking > 0.0:
+				# 무릎을 밖으로 벌려 발 안쪽으로 찬다
+				leg.rotation.x = lerpf(leg.rotation.x, 1.05 if index == stride_foot else -0.06, kicking)
+			leg.rotation.z = sign_ * 0.42 * kicking if index == stride_foot else 0.0
 			if tugging > 0.0:
 				leg.rotation.x = lerpf(leg.rotation.x, 0.30 + 0.28 * sign_, minf(tugging, 1.0))
 
@@ -762,6 +771,8 @@ func _process(delta: float) -> void:
 			goal = Vector3(-0.2, 0, sign_ * (2.15 + sin(_time * 14.0) * 0.18))
 		elif _wave > 0.0 and index == 0:
 			goal = Vector3(-0.25, 0, 2.2 + sin(_time * 11.0) * 0.32)
+		elif not arm_pose.is_empty():
+			goal = arm_pose[index]
 		elif _held != null and index == 0:
 			goal = Vector3(-0.9, 0, 0.3)
 		elif tugging > 0.0:

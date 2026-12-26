@@ -22,6 +22,7 @@ extends Control
 ## deed 를 거친 일은 wire 로도 나가므로, 다른 컴퓨터에 앉은 친구와도 같은 규칙으로 놀 수 있다.
 
 signal finished(stars: int)
+signal wants_fresh                 ## 시범이 끝났다. 무대부터 새로 차려 같은 놀이를 다시 펼쳐 달라
 
 const Say := preload("res://src/core/say.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
@@ -41,6 +42,7 @@ const Utter := preload("res://scenes/ui/utter.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Dances := preload("res://src/content/dances.gd")
+const Plays := preload("res://src/content/plays.gd")
 
 const KEY_NAMES := {
 	KEY_A: "left", KEY_LEFT: "left", KEY_D: "right", KEY_RIGHT: "right", KEY_W: "up", KEY_UP: "up", KEY_S: "down", KEY_DOWN: "down",
@@ -115,7 +117,12 @@ var _bout := 1                ## 그 친구와 하는 몇 번째 판
 var _pal_set := false              ## 내가 준비를 마쳤는가
 var _seed := 0                 ## 두 컴퓨터가 함께 쓰는 씨앗
 var _go_button: Button
+var _demo_paper: Control             ## 시범을 보이는 동안 글쇠를 알려 주는 종이
+var _caps: Array = []          ## 그 종이의 글쇠 [[글쇠 그림, 글쇠 이름, 켜졌는가], …]
+var _lit: Dictionary = {}      ## 방금 누른 글쇠 → 켜 둘 시간
+var demo := false              ## 시범을 보이는 중인가
 static var _last_friend := ""
+static var _back: Dictionary = {}      ## 시범을 보고 돌아온 놀이가 이어받을 것 {id, duo, friend}
 
 
 # ───────────────────────── 이어받는 쪽이 채울 것 ─────────────────────────
@@ -227,10 +234,16 @@ func _ready() -> void:
 	_build_tags()
 	resized.connect(_layout)
 	prepare()
+	if _back.get("id", "") == _id() and not _duo_only and _back["duo"]:
+		duo = true
+		friend_id = _back["friend"]
+	_back = {}
 	if duo:
 		_seat_friend()
 	_layout()
 	_show_intro()
+	if stage != null:
+		stage.lean(_aside(), true)
 
 
 func _layout() -> void:
@@ -303,6 +316,7 @@ func _key_line(list: Array) -> HBoxContainer:
 	return line
 
 
+const SIDE_GAP := 28.0
 const GOAL_WIDTH := 560.0                 ## 가운데 위의 점수 종이에 닿지 않는 폭
 
 func goal(words: String) -> void:
@@ -318,12 +332,20 @@ func goal(words: String) -> void:
 
 func _show_intro() -> void:
 	phase = "intro"
-	_intro = _panel(760.0 if duo else 660.0)
+	var beside := _aside() > 0.0
+	_intro = _panel(CARD_DUO if duo else CARD, false, beside)
+	if stage != null:
+		stage.lean(_aside())
 	var body: VBoxContainer = _intro.get_meta("body")
-	var wide := 680.0 if duo else 580.0
+	var wide := (CARD_DUO if duo else CARD) - 80.0
 	var told: Dictionary = _info["duo"] if duo else _info
-	body.add_child(Ui.title(_name, 56))
+	var head := Ui.column(4)
+	head.add_child(Ui.text(Plays.kind(_id()), Ui.SMALL, Ui.AIRBLUE, true))
+	head.add_child(Ui.title(_name, Ui.fitted(_name, "title", 56, wide)))
+	head.add_child(Ui.para(Plays.about(_id()), wide))
+	body.add_child(head)
 	body.add_child(Ui.para(str(told.get("goal", "")), wide, 24))
+	(body.get_child(-1) as Label).add_theme_font_override("font", Ui.font("bold"))
 	if _info.has("duo") and not _duo_only:
 		var who := HFlowContainer.new()
 		who.custom_minimum_size.x = wide
@@ -358,9 +380,124 @@ func _show_intro() -> void:
 	var go := Ui.action(Say.t("시작하기"), _begin, 24)
 	_go_button = go
 	line.add_child(go)
+	if _pal == null:
+		line.add_child(Ui.button(Say.t("시범 보기"), show_how, 24))
 	line.add_child(Ui.button(Say.t("돌아가기"), close, 24))
 	body.add_child(line)
 	Ui.focus(go)
+
+
+const CARD := 660.0
+const CARD_DUO := 760.0
+
+
+## 무대에서 하는 놀이는 종이를 왼쪽에 펼치고 그만큼 무대를 오른쪽으로 비켜 세운다. 종이에 가려지는 화면 폭
+func _aside() -> float:
+	if stage == null or _style != "stage" or phase != "intro":
+		return 0.0
+	return (CARD_DUO if duo else CARD) + SIDE_GAP
+
+
+# ───────────────────────── 시범 ─────────────────────────
+
+## 놀이가 스스로 노는 모습을 보여 준다. 누르는 글쇠에 불이 들어온다. 아무 글쇠나 누르면 방법을 보는 종이로 돌아온다.
+func show_how() -> void:
+	if phase != "intro" or _pal != null:
+		return
+	demo = true
+	auto = true
+	start_play()
+	_guide.visible = false
+	_demo_paper = Ui.paper(24, 18)
+	_demo_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_demo_paper.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_demo_paper.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_demo_paper.offset_left = 28
+	_demo_paper.offset_top = -28
+	_demo_paper.offset_bottom = -28
+	var wide := 300.0 if _style == "board" else 440.0
+	var body := Ui.column(10)
+	_demo_paper.add_child(body)
+	body.add_child(Ui.text(Say.t("시범을 보고 있어요"), Ui.HEAD, Ui.INK, true))
+	_caps = []
+	var told: Dictionary = _info["duo"] if duo else _info
+	for entry: Variant in told.get("how", []):
+		if entry is Array:
+			var line := Ui.row(10)
+			for name_: String in entry[0]:
+				line.add_child(_demo_cap(name_))
+			line.add_child(Ui.para(entry[1], maxf(wide - 46.0 * entry[0].size() - 20.0, 170.0), Ui.SMALL))
+			body.add_child(line)
+	if duo:
+		for who: int in range(2):
+			for move: Array in _info["duo"]["moves"]:
+				var line := Ui.row(8)
+				line.add_child(Ui.text(seat_name(who), Ui.SMALL, Seats.INKS[who], true))
+				for name_: String in move[0]:
+					line.add_child(_demo_cap(cap(who, name_), "%d%s" % [who, name_]))
+				line.add_child(Ui.text(move[1], Ui.SMALL))
+				body.add_child(line)
+	body.add_child(Ui.para(Say.t("아무 글쇠나 누르면 돌아가요."), wide, Ui.SMALL, Ui.INK_SOFT))
+	_papers.add_child(_demo_paper)
+	Ui.enter(_demo_paper)
+
+
+const CAP_NAMES := {"Space": "act", "←": "left", "→": "right", "↑": "up", "↓": "down", "Z": "undo"}
+
+
+func _demo_cap(words: String, name_: String = "") -> PanelContainer:
+	var made := Ui.key(words)
+	_caps.append([made, name_ if not name_.is_empty() else str(CAP_NAMES.get(words, words)), false])
+	return made
+
+
+## 스스로 놀 때 누른 글쇠를 알린다. auto_play 가 press 대신 부른다.
+func tap(name_: String) -> void:
+	show_key(name_)
+	press(name_)
+
+
+func tap_by(who: int, name_: String) -> void:
+	show_key(name_, who)
+	press_by(who, name_)
+
+
+func show_key(name_: String, who: int = 0) -> void:
+	if demo:
+		_lit[("%d%s" % [who, name_]) if duo else name_] = 0.24
+
+
+## 어느 쪽으로 모는지를 화살표 글쇠로 알린다. 화면처럼 y 는 아래가 +
+func show_way(way: Vector2, who: int = 0) -> void:
+	if absf(way.x) > 0.3:
+		show_key("right" if way.x > 0.0 else "left", who)
+	if absf(way.y) > 0.3:
+		show_key("down" if way.y > 0.0 else "up", who)
+
+
+func _light_caps(delta: float) -> void:
+	for name_: String in _lit.keys():
+		_lit[name_] -= delta
+		if _lit[name_] <= 0.0:
+			_lit.erase(name_)
+	for entry: Array in _caps:
+		var on: bool = _lit.has(entry[1]) or (not duo and held.has(entry[1])) or (duo and held_by[int(str(entry[1])[0])].has(str(entry[1]).substr(1)))
+		if on == entry[2] or not is_instance_valid(entry[0]):
+			continue
+		entry[2] = on
+		var style := Ui.outline(Ui.INK, 9, 1, 2, Ui.STAR if on else Ui.STAMP_PAPER)
+		style.border_width_bottom = 2 if on else 4
+		style.border_width_top = 4 if on else 2
+		(entry[0] as Control).add_theme_stylebox_override("panel", style)
+
+
+## 시범을 접는다. 놀던 흔적이 남지 않게 무대부터 새로 차린다.
+func stop_how() -> void:
+	if not demo or _back.has("id"):
+		return
+	_back = {"id": _id(), "duo": duo, "friend": friend_id}
+	set_process(false)
+	wants_fresh.emit()
 
 
 # ───────────────────────── 둘이 하기 ─────────────────────────
@@ -375,6 +512,7 @@ func set_duo(on: bool) -> void:
 		_seat_friend()
 	elif stage != null:
 		stage.send_home()
+		_set_out_again()
 	_reopen_intro()
 
 
@@ -504,6 +642,15 @@ func _seat_friend() -> void:
 	_last_friend = friend_id
 	if stage != null:
 		stage.invite(friend_id, _watch_spot())
+		_set_out_again()
+		stage.seat_host(_watch_spot())
+
+
+## 함께 하는 이가 바뀌면 물건과 자리도 다시 차린다. 혼자용으로 차린 것을 둘이 쓰면 물건이 모자란다.
+func _set_out_again() -> void:
+	stage.reset()
+	deal.seed = _seed
+	prepare()
 
 
 func _watch_spot() -> Vector2:
@@ -641,11 +788,17 @@ func _duo_result(body: VBoxContainer) -> void:
 
 ## 가운데 아래에 놓이는 종이 한 장. 안에 채울 칸은 meta "body".
 ## 가운데에 펼치는 종이. low 면 무대 위의 인형들이 보이도록 아래쪽에 낮게 펼친다.
-func _panel(width: float, low: bool = false) -> Control:
-	var holder: Container = CenterContainer.new() if not low else VBoxContainer.new()
+## beside 면 무대가 보이도록 왼쪽에 붙여 펼친다.
+func _panel(width: float, low: bool = false, beside: bool = false) -> Control:
+	var holder: Container = VBoxContainer.new() if low else (HBoxContainer.new() if beside else CenterContainer.new())
 	Ui.full(holder)
 	var panel := Ui.paper(0, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	if beside:
+		var edge := Ui.gap(0)
+		edge.custom_minimum_size.x = SIDE_GAP - holder.get_theme_constant("separation")
+		holder.add_child(edge)
+		panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	holder.add_child(panel)
 	if low:
 		(holder as VBoxContainer).alignment = BoxContainer.ALIGNMENT_END
@@ -677,6 +830,8 @@ func start_play() -> void:
 		Ui.leave(_result)
 		_result = null
 	phase = "ready"
+	if stage != null:
+		stage.lean(0.0)
 	_tag.visible = true
 	goal(str((_info["duo"] if duo else _info).get("goal", "")))
 	time = 0.0
@@ -700,6 +855,7 @@ func _process(delta: float) -> void:
 		_ready_left -= delta
 		if _ready_left <= 0.0:
 			phase = "play"
+			_take_early()
 	elif phase == "play":
 		time += delta
 		_open_inbox()
@@ -709,6 +865,8 @@ func _process(delta: float) -> void:
 			play(delta)
 	if stage != null:
 		stage.update(delta)
+	if demo:
+		_light_caps(delta)
 	if _balloon_left > 0.0:
 		_balloon_left -= delta
 		_place_balloon()
@@ -997,6 +1155,11 @@ func finish_play(stars: int) -> void:
 	if stage != null:
 		_rejoice()
 	Sfx.play("mission" if _earned >= 2 else "good")
+	if demo:
+		await get_tree().create_timer(1.8).timeout
+		if is_inside_tree():
+			stop_how()
+		return
 	await get_tree().create_timer(0.1 if auto else 0.8).timeout
 	if is_inside_tree():
 		_show_result()
@@ -1110,6 +1273,9 @@ func leave() -> void:
 
 
 func close() -> void:
+	if demo:
+		stop_how()
+		return
 	_drop_pal(true)
 	finished.emit(_earned if phase == "result" else -1)
 
@@ -1142,6 +1308,10 @@ func _play_again() -> void:
 # ───────────────────────── 입력 ─────────────────────────
 
 func _gui_input(event: InputEvent) -> void:
+	if demo:
+		if event is InputEventMouseButton and event.pressed:
+			stop_how()
+		return
 	if phase != "play":
 		return
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -1181,11 +1351,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if name_.is_empty():
 		return
 	get_viewport().set_input_as_handled()
+	if demo:
+		if event.is_pressed():
+			stop_how()
+		return
 	_on_name(who, name_, event.is_pressed())
 
 
 ## 막대는 글쇠처럼 읽는다. 게임패드마다 따로 기억한다.
 func _on_stick(event: InputEventJoypadMotion) -> void:
+	if demo:
+		return
 	if not _sticks_held.has(event.device):
 		_sticks_held[event.device] = {}
 	for change: Array in Seats.of_stick(event.axis, event.axis_value, _sticks_held[event.device]):
@@ -1198,6 +1374,16 @@ func _pad_seat(device: int) -> int:
 
 ## who: 글쇠를 누른 자리. 자리를 하나만 맡았으면 어느 글쇠든 그 자리의 것이다.
 func _on_name(who: int, name_: String, down: bool) -> void:
+	if phase == "ready":
+		# 시작하기 조금 전부터 누르고 있어도 눌린 것으로 친다. 걷는 놀이는 바로 걷고, 꾹 누르는 놀이는 바로 힘이 모인다.
+		var keys: Dictionary = held
+		if duo:
+			keys = held_by[who if here[0] and here[1] else (0 if here[0] else 1)]
+		if down:
+			keys[name_] = true
+		else:
+			keys.erase(name_)
+		return
 	if phase != "play":
 		return
 	if duo:
@@ -1215,6 +1401,21 @@ func _on_name(who: int, name_: String, down: bool) -> void:
 	else:
 		held.erase(name_)
 		release(name_)
+
+
+## 꾹 누르는 놀이가 누르고 있어야 하는 글쇠. 시작하기 전부터 누르고 있었으면 시작하자마자 눌러 준다.
+func hold_names() -> Array:
+	return []
+
+
+func _take_early() -> void:
+	for name_: String in hold_names():
+		if duo:
+			for who: int in range(2):
+				if held_by[who].has(name_):
+					press_by(who, name_)
+		elif held.has(name_):
+			press(name_)
 
 
 # ───────────────────────── 판 놀이 도우미 ─────────────────────────

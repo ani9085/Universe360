@@ -558,7 +558,7 @@ func auto_play(_delta: float) -> void:
 				_auto_seat(who)
 		return
 	if _mine.spin < 0.5:
-		press("act")
+		tap("act")
 	var least := INF
 	_pointer = Vector2.ZERO
 	for storm: Dictionary in _storms:
@@ -566,12 +566,13 @@ func auto_play(_delta: float) -> void:
 		if at.length() < ARENA - 0.4 and _mine.at.distance_to(at) < least:
 			least = _mine.at.distance_to(at)
 			_pointer = at + Vector2(_wind(at.y) * 0.3, 0)
+	show_way((_pointer - _mine.at).limit_length(1.0))
 
 
 func _auto_seat(who: int) -> void:
 	var top := _top(who)
 	if top.spin < 0.5:
-		press_by(who, "act")
+		tap_by(who, "act")
 	var least := INF
 	var target := Vector2.ZERO
 	for storm: Dictionary in _storms:
@@ -580,3 +581,4 @@ func _auto_seat(who: int) -> void:
 			least = top.at.distance_to(at)
 			target = at + Vector2(_wind(at.y) * 0.3, 0)
 	top.steer = (target - top.at).limit_length(1.0)
+	show_way(top.steer, who)

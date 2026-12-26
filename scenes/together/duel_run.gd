@@ -40,7 +40,7 @@ func setup(main: Node, options: Dictionary) -> Node:
 	for slot: int in range(seats.size()):
 		heroes[seats[slot]] = str(main.link.crew[seats[slot]]) if together else str(options["heroes"][slot])
 	me = main.link.seat if together else seats[0]
-	rules = Duel.new().setup(seats, Duel.route(_session, int(options.get("planets", 3)), _seed))
+	rules = Duel.new().setup(seats, Duel.route(_session, int(options.get("planets", 3)), _seed), options.get("wheel", false) == true, _seed)
 	if together:
 		main.link.played.connect(_on_word)
 		main.link.crew_changed.connect(_on_crew)
@@ -94,8 +94,36 @@ func _show_card(planted: Array, fresh: bool = false) -> void:
 	_main.open_sheet(sheet)
 
 
+## 도전장을 보내거나(["dare", 깃발 수]), 보내지 않거나(["skip", 0]), 받을지 정한다(["answer", 1 또는 0]).
+## 여러 컴퓨터로 할 때는 선장의 컴퓨터가 차례를 정해 모두에게 알린다.
+func choose(what: String, count: int, seat: int = me) -> void:
+	if not together:
+		_apply(seat, what, count)
+	elif leads():
+		if _apply(me, what, count):
+			_say({"deed": [me, what, count]})
+	else:
+		_say({"choose": [what, count]})
+
+
+func _apply(seat: int, what: String, count: int) -> bool:
+	var done := false
+	if phase == "card":
+		match what:
+			"dare": done = rules.dare(seat, count)
+			"skip": done = rules.skip_dare(seat)
+			"answer": done = rules.answer(seat, count > 0)
+	if done:
+		Sfx.play({"dare": "paper", "skip": "tick", "answer": "stamp"}[what])
+		if _main.sheet() is DuelSheet:
+			_main.sheet().tell_dare()
+	return done
+
+
 ## 준비됐어요. 모두 누르면 함께 내린다.
 func set_out() -> void:
+	if not rules.settled():
+		return
 	if not together:
 		_go()
 	elif leads():
@@ -173,14 +201,14 @@ func _judge() -> void:
 
 func _plant(who: Array) -> void:
 	var marks: Array = rules.seats.map(func(seat: int) -> int: return rules.points[seat])
-	_say({"flag": who, "marks": marks, "seats": rules.seats.duplicate()})
+	rules.plant(who)
+	_say({"flag": who, "marks": marks, "seats": rules.seats.duplicate(), "scores": rules.seats.map(func(seat: int) -> int: return rules.score[seat])})
 	_planted(who)
 
 
 func _planted(who: Array) -> void:
 	phase = "flag"
 	clock = false
-	rules.plant(who)
 	Sfx.play("mission" if me in who or not together else "arrive")
 	_main.clear_for_duel()
 	_show_card(who)
@@ -222,6 +250,10 @@ func _on_word(seat: int, key: int, what: Dictionary) -> void:
 		return
 	if what.has("ready") and leads():
 		_count_ready(seat)
+	elif what.get("choose") is Array and leads():
+		var asked: Array = what["choose"]
+		if asked.size() == 2 and asked[0] is String and asked[1] is int and _apply(seat, asked[0], asked[1]):
+			_say({"deed": [seat, asked[0], asked[1]]})
 	elif what.get("points") is int:
 		rules.tell(seat, clampi(what["points"], 0, 999))
 		_judge()
@@ -229,13 +261,23 @@ func _on_word(seat: int, key: int, what: Dictionary) -> void:
 		return                       # 아래는 선장만 정하는 일
 	elif what.get("count") is int:
 		_tell_wait(what["count"])
+	elif what.get("deed") is Array:
+		var deed: Array = what["deed"]
+		if deed.size() == 3 and deed[0] is int and deed[1] is String and deed[2] is int:
+			_apply(deed[0], deed[1], deed[2])
 	elif what.has("go") and phase == "card":
 		_go()
 	elif what.get("flag") is Array and what.get("marks") is Array and what.get("seats") is Array and phase in ["run", "fly", "card"]:
 		for slot: int in range(mini(what["seats"].size(), what["marks"].size())):
 			if what["seats"][slot] is int and what["marks"][slot] is int:
 				rules.tell(what["seats"][slot], what["marks"][slot])
-		_planted(what["flag"].filter(func(one: Variant) -> bool: return one is int and one in rules.seats))
+		var who: Array = what["flag"].filter(func(one: Variant) -> bool: return one is int and one in rules.seats)
+		rules.plant(who)
+		if what.get("scores") is Array:
+			for slot: int in range(mini(what["seats"].size(), what["scores"].size())):
+				if what["scores"][slot] is int and rules.score.has(what["seats"][slot]):
+					rules.score[what["seats"][slot]] = clampi(what["scores"][slot], 0, 9999)
+		_planted(who)
 
 
 func _on_crew() -> void:
@@ -246,8 +288,11 @@ func _on_crew() -> void:
 	if rules.seats.size() < 2:
 		_main.toast(Say.t("친구가 모두 돌아가서 대결을 마쳐요."), "info")
 		_leave()
-	elif phase == "card" and leads() and not _ready_seats.is_empty():
-		_count_ready(_ready_seats[0])
+	elif phase == "card":
+		if _main.sheet() is DuelSheet:
+			_main.sheet().tell_dare()
+		if leads() and not _ready_seats.is_empty():
+			_count_ready(_ready_seats[0])
 
 
 func _leave() -> void:

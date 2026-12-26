@@ -515,6 +515,7 @@ func news(who: int, command: Dictionary) -> String:
 		"DELIVER": return Say.t("%s 편지를 전했어요!") % name_
 		"PLAY": return Say.t("%s 놀이를 하고 연료를 모았어요.") % name_ if int(command.get("stars", 0)) > 0 else ""
 		"SPIN": return Say.t("%s 행성 돌림판을 돌렸어요.") % name_
+		"YARD": return Say.t("%s 마당 놀이에서 별을 땄어요.") % name_ if int(command.get("stars", 0)) > 0 else ""
 		"GIFT": return Say.t("%s 이웃의 부탁을 들어줬어요.") % name_
 		"BUILD": return Say.t("%s 기지에 시설을 지었어요.") % name_
 	return ""

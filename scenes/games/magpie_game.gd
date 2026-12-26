@@ -338,4 +338,5 @@ func paint(c: Control) -> void:
 
 func auto_play(_delta: float) -> void:
 	if _state == "ask" and _clock > 0.1 and _at + 1 < _steps:
+		show_key("up" if _answer[_at + 1] == 0 else "down")
 		_jump(_answer[_at + 1])

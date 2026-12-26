@@ -710,7 +710,8 @@
    "star_again": 4,
    "gaze": 10,
    "dance": 10,
-   "treasure": 12
+   "treasure": 12,
+   "yard_star": 3
   },
   "research": {
    "greet": 3,

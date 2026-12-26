@@ -173,7 +173,7 @@ func _host_match() -> void:
 		await _until(func() -> bool: return _main.sheet() is RoomSheet, "방으로 돌아왔다")
 	if _only not in ["race", "games"]:
 		await _wait(2.0)
-		link.begin("duel", {"planets": 2, "seats": [0, 1, 2], "seed": 77})
+		link.begin("duel", {"planets": 2, "seats": [0, 1, 2], "seed": 77, "wheel": true})
 		await _duel()
 		link.back_to_room()
 		await _until(func() -> bool: return _main.sheet() is RoomSheet, "대결을 마치고 방으로 돌아왔다")
@@ -343,6 +343,21 @@ func _duel() -> void:
 	var run: Node = _main.duel
 	for number: int in range(2):
 		await _wait(0.3 + seat * 0.3)
+		_main.sheet()._arrive()
+		_main.sheet()._wheel.spin()
+		await _until(func() -> bool: return _main.sheet() is DuelSheet and _main.sheet()._wheel.done, "돌림판이 멈췄다", 20.0)
+		# 첫 행성에서는 도전장을 한 사람만 받고, 둘째 행성에서는 보내지 않는다
+		if run.rules.asker == seat:
+			if number == 0:
+				run.choose("dare", 2)
+			else:
+				run.choose("skip", 0)
+		if number == 0:
+			await _until(func() -> bool: return run.rules.extra == 2, "도전장이 모두에게 왔다")
+			if run.rules.asker != seat:
+				run.choose("answer", 1 if seat == 1 else 0)
+		await _until(func() -> bool: return run.rules.settled(), "도전장의 답이 정해졌다")
+		print("깃발판  %d %d %d %s" % [number, run.rules.worth, run.rules.extra, run.rules.answers.keys().size()])
 		run.set_out()
 		var place: String = run.rules.places[number]
 		await _until(func() -> bool: return _on_ground(place), "%s에 내렸다" % place, 40.0)
@@ -357,8 +372,8 @@ func _duel() -> void:
 		await _until(func() -> bool: return is_instance_valid(run) and run.phase == "card" and run.rules.at == number + 1, "깃발이 꽂혔다", 60.0)
 		if not is_instance_valid(run):
 			return
-	print("깃발  %s" % [run.rules.flags])
-	_ok(run.rules.over() and run.rules.winners() == [0, 1], "하나씩 꽂아 나란히 이겼다")
+	print("깃발  %s %s" % [run.rules.flags, run.rules.score])
+	_ok(run.rules.over() and 0 in run.rules.winners(), "뒤지던 선장이 마지막 행성에서 따라잡았다")
 	await _wait(2.0)
 
 

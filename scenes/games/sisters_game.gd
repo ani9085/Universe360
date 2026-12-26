@@ -256,6 +256,7 @@ func auto_play(_delta: float) -> void:
 	if _state == "ask" and _clock > 0.15:
 		for number: int in _targets:
 			if number not in _found:
+				show_key("act")
 				_point(_seats.find(number))
 				return
 

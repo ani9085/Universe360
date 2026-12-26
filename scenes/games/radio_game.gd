@@ -356,6 +356,6 @@ func auto_play(_delta: float) -> void:
 			continue
 		var gap := float(station["at"]) - _tuned
 		if absf(gap) < 0.12:
-			press("act")
+			tap("act")
 		elif absf(gap) > absf(_speed) * absf(_speed) / 40.0 + 0.02:
 			held["right" if gap > 0.0 else "left"] = true

@@ -1,6 +1,7 @@
 extends Node
 ## 모든 놀이를 어려움 세 단계로 끝까지 스스로 해 본다.  godot --path . -- --games[=<이름,이름…>]
 ## 이름 자리에 abroad 를 적으면 외계행성에서 하는 놀이를, 이름난 행성을 돌며 한 번씩 모두 해 본다.
+## 이름 자리에 demo 를 적으면 놀이마다 시범을 보다가 돌아와 시작해 본다.
 ## 이름 자리에 duo 를 적으면 둘이 할 수 있는 놀이를 두 자리 모두 스스로 해 본다.
 ## 놀이마다 별을 몇 개 받았는지, 놀이 속 시간으로 몇 초 걸렸는지 적는다. 다시 하기와 도중에 그만두기도 한 번씩 해 본다.
 ## 운이 섞인 놀이(LUCK)는 잘해도 질 수 있다. 진 판은 통과에 넣지 않고 '짐'으로 따로 세며, 난이도는 tests/suites/test_games.gd 가 이길 확률로 잰다.
@@ -9,11 +10,14 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const Games := preload("res://scenes/games/registry.gd")
+const Duel := preload("res://src/content/duel.gd")
+const Yard := preload("res://src/content/yard.gd")
+const DriftSheet := preload("res://scenes/cosmos/drift_sheet.gd")
 const RELAYS := ["gaiabh1", "cygx1", "sgra"]
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const Say := preload("res://src/core/say.gd")
 const LUCK := ["yut", "balloon"]
-const PAIRS := ["starroad", "rps", "ddakji", "yut", "tops", "tug", "balloon", "moonjump", "lavafloor"]      ## 둘이 할 수 있는 놀이
+const PAIRS := ["starroad", "rps", "ddakji", "yut", "tops", "tug", "balloon", "moonjump", "lavafloor", "jegi", "tuho", "neol"]      ## 둘이 할 수 있는 놀이
 const LIMIT := 260.0            ## 놀이 속 시간으로 이만큼 지나도 안 끝나면 실패
 
 var _main: Node
@@ -42,8 +46,19 @@ func _ready() -> void:
 			continue
 		for tier: int in range(3):
 			await _try(id, tier)
-	if _only.is_empty() or "duo" in _only:
-		for id: String in PAIRS:
+	for part: int in range(4):                                  # duo1 … duo4 로 나누어 함께 돌릴 수 있다
+		if _only.is_empty() or "duo" in _only or "duo%d" % (part + 1) in _only:
+			for number: int in range(part, PAIRS.size(), 4):
+				for tier: int in range(3):
+					await _try(PAIRS[number], tier, "", true)
+	for part: int in range(6):                                  # 시범은 오래 걸려서 demo1 … demo6 으로 나누어 함께 돌릴 수 있다
+		if _only.is_empty() or "demo" in _only or "demo%d" % (part + 1) in _only:
+			for number: int in range(part, Games.GAMES.size(), 6):
+				await _demo(Games.GAMES.keys()[number])
+	for id: String in Games.GAMES:                              # demo_jegi 처럼 하나만
+		if "demo_" + id in _only:
+			await _demo(id)
+		if "duo_" + id in _only:                                # duo_jegi 도 마찬가지
 			for tier: int in range(3):
 				await _try(id, tier, "", true)
 	if _only.is_empty() or "race" in _only:
@@ -79,6 +94,13 @@ func _try(id: String, tier: int, place: String = "", pair: bool = false) -> void
 	if pair:
 		game.set_duo(true)
 		await _frames(6)
+		if tier == 1:
+			# 이웃과 하기로 되돌렸다가 다시, 친구도 한 번 바꿔 본다. 바꿀 때마다 무대가 새로 차려져야 한다.
+			game.set_duo(false)
+			await _frames(6)
+			game.set_duo(true)
+			game._change_friend(1)
+			await _frames(6)
 		_read_screen(game)
 	if pair and tier == 1:
 		input_note = await _two_hands(game)
@@ -156,15 +178,74 @@ func _race() -> void:
 		print("실패  시합을 마치고 첫 화면으로 돌아오지 않음")
 
 
+## 시범을 보다가 아무 글쇠나 눌러 돌아온 다음, 처음부터 제대로 시작되는지 본다. 시범은 기록을 남기지 않아야 한다.
+func _demo(id: String) -> void:
+	var place := _place_of(id, 0)
+	_put(place, id != "slingshot")
+	await _frames(8)
+	if id == "swingby":
+		DriftSheet.play_swingby(_main, 0)                       # 떠돌 때 여는 진짜 길로 연다. 시범을 보고 돌아오는 것까지 이어져 있어야 한다
+	var game: Control = _main.sheet() if id == "swingby" else _open(id, place, 0)
+	await _frames(20)
+	var before: String = JSON.stringify(_main.session.state()["bonds"])
+	var note := ""
+	for stop: float in [1.2, 5.0]:
+		game.show_how()
+		await get_tree().create_timer(stop).timeout
+		_read_screen(game)
+		if not game.demo or game.phase not in ["ready", "play", "result"]:
+			note += " 시범이 돌아가지 않음(%s)" % game.phase
+		_key(KEY_ENTER, true)
+		await _frames(2)
+		_key(KEY_ENTER, false)
+		await get_tree().create_timer(1.6).timeout              # 가벼운 화면은 장면이 아주 빨리 지나가서 장면 수로는 셀 수 없다
+		await _frames(20)
+		var next: Control = _main.sheet()
+		if next == null or next == game or next.get("phase") != "intro" or next.demo:
+			note += " %.1f초 보고 돌아오지 않음(%s)" % [stop, "종이 없음" if next == null else "%s %s" % [next.get("phase"), next == game]]
+			break
+		game = next
+	if note.is_empty():
+		game.start_play()
+		await get_tree().create_timer(0.8).timeout
+		await _frames(20)
+		if game.phase not in ["ready", "play"] or game.auto or game.demo:
+			note += " 시범 다음에 시작되지 않음(%s)" % game.phase
+	if JSON.stringify(_main.session.state()["bonds"]) != before:
+		note += " 시범이 기록을 바꿈"
+	if _main.sheet() != null and _main.sheet().has_method("leave"):
+		_main.sheet().leave()
+	await _frames(40)
+	_passed += 1 if note.is_empty() else 0
+	_failed += 0 if note.is_empty() else 1
+	print("%s  %s 시범%s" % ["통과" if note.is_empty() else "실패", id, note])
+
+
 ## 한 컴퓨터에서 번갈아 하는 행성 깃발 대결. 왼쪽은 놀이를 이기고, 오른쪽은 인사만 한다.
 func _flag() -> void:
 	_main.show_title()
 	await _frames(60)
-	_main.start_duel({"planets": 2, "seats": [0, 1], "heroes": ["bori", "kkomul"], "seed": 5})
+	_main.start_duel({"planets": 2, "seats": [0, 1], "heroes": ["bori", "kkomul"], "seed": 5, "wheel": true})
 	await _frames(60)
 	var run: Node = _main.duel
 	var good := true
+	var least: Array = []
 	for number: int in range(2):
+		_read_screen(_main.sheet())
+		_main.sheet()._arrive()
+		await _frames(10)
+		_read_screen(_main.sheet())
+		_main.sheet()._wheel.spin()
+		await get_tree().create_timer(3.8).timeout
+		_read_screen(_main.sheet())
+		var asker: int = run.rules.asker
+		run.choose("dare", run.rules.most(), asker)
+		await _frames(10)
+		_read_screen(_main.sheet())
+		run.choose("answer", 1 - number, 1 - asker)      # 첫 도전장은 받고, 다음 것은 받지 않는다
+		await _frames(10)
+		good = good and run.rules.settled() and run.rules.taken() == (number == 0)
+		least.append(run.rules.gain(0))
 		for who: int in range(2):
 			_read_screen(_main.sheet())
 			run.set_out()
@@ -196,11 +277,11 @@ func _flag() -> void:
 			if run.phase == "run":
 				run.left = 0.05
 			await _frames(200)
-	good = good and run.rules.over() and run.rules.winners() == [0]
+	good = good and run.rules.over() and run.rules.winners() == [0] and run.rules.score[0] == least[0] + least[1] and run.rules.score[1] == Duel.BRAVE
 	_read_screen(_main.sheet())
 	_passed += 1 if good else 0
 	_failed += 0 if good else 1
-	print("%s  행성 깃발 대결 %s, 이긴 자리 %s" % ["통과" if good else "실패", run.rules.flags, run.rules.winners()])
+	print("%s  행성 깃발 대결 %s, 깃발 %s, 이긴 자리 %s" % ["통과" if good else "실패", run.rules.flags, run.rules.score, run.rules.winners()])
 	_main.leave_duel()
 	await _frames(200)
 	if _main.duel != null:
@@ -211,6 +292,8 @@ func _flag() -> void:
 func _place_of(id: String, tier: int) -> String:
 	if id == "starroad":
 		return ["sol.earth.moon", "sol.mars", "sol.jupiter"][tier]       # 가볍게, 조금 가볍게, 무겁게 뛰는 곳
+	if id in Yard.LIST:
+		return ["sol.earth", "sol.earth.moon", "sol.pluto"][tier]       # 보통, 약한 중력, 아주 약한 중력
 	for place: String in _main.session.worlds.world_ids():
 		if id in _main.session.worlds.games(place):
 			return place
@@ -231,6 +314,8 @@ func _open(id: String, place: String, tier: int) -> Control:
 			_main.open_sheet(made)
 	elif id == "starroad":
 		_main.view.open_road(tier)
+	elif id in Yard.LIST:
+		_main.view.play_yard(id, tier)
 	else:
 		_main.view.play_game(tier % maxi(_main.session.worlds.neighbours(place, _main.session.hero_id()).size(), 1), tier, id)
 	return _main.sheet()

@@ -398,4 +398,4 @@ func auto_play(_delta: float) -> void:
 		held.erase("act")
 	elif not held.has("act"):
 		held["act"] = true
-		press("act")
+		tap("act")

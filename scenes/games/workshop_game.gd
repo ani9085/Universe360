@@ -280,5 +280,6 @@ func auto_play(_delta: float) -> void:
 	var step := _next_step(_target, {})
 	if step.is_empty():
 		return
+	show_key("act")
 	_put(step[0] if _slots[0].is_empty() else step[1])
 	_clock = 0.0

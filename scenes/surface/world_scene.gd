@@ -36,6 +36,7 @@ const SECTORS := 252
 const HOUSE_SCALE := 3.0
 const LANDMARK_SCALE := 3.15
 const WHEEL_SCALE := 2.5
+const MAT_SCALE := 2.7
 const DOORSTEP := 0.5           ## 집은 이보다 깊이 내려앉히지 않는다(문이 묻히지 않게, m)
 const LIP_REACH := 1.4          ## 강 가장자리에서 이만큼까지는 얕은 여울이다
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
@@ -54,6 +55,8 @@ var landmark_radius := 0.0
 var symbol: Node3D             ## 상징물 모형
 var wheel := Vector2.INF       ## 행성 돌림판을 세울 자리
 var wheel_at := Transform3D.IDENTITY
+var mat := Vector2.INF         ## 놀이 보따리를 펴 둔 자리
+var mat_at := Transform3D.IDENTITY
 var road_door := Vector2.INF   ## 별길 문을 세울 자리
 var road_way := Vector2(0, -1) ## 문을 지나 봉투 계단이 뻗는 쪽
 var scenery: Node3D               ## 산과 강(scenery_view)
@@ -942,7 +945,7 @@ const FACETS: Array = [Vector3(0, 1, 0), Vector3(0.894, 0.447, 0), Vector3(0.276
 		Vector3(-0.894, -0.447, 0), Vector3(-0.276, -0.447, -0.851), Vector3(0.724, -0.447, -0.526), Vector3(0, -1, 0)]
 
 
-## 행성 돌림판과 별길 문을 세운다. 자리는 건설 규칙과 함께 쓰는 Scenery 의 stands 를 따른다.
+## 행성 돌림판과 별길 문을 세우고 놀이 보따리를 편다. 자리는 건설 규칙과 함께 쓰는 Scenery 의 stands 를 따른다.
 ## 그 자리에 이미 시설이 있거나(전에 저장한 기지) 비어 있는 칸이 없던 곳에서는 길, 집, 광물 더미, 시설, 물을 피해 옆에서 찾는다.
 func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 	var toward := landmark.normalized() if landmark != Vector2.INF else Vector2(0, -1)
@@ -969,6 +972,13 @@ func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 	wheel_at = seat("planetwheel", wheel, 0.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - wheel, 0.0, WHEEL_SCALE)[0]
 	_block("planetwheel", wheel_at, WHEEL_SCALE)
 	clear_spots.append({"flat": road_door, "radius": 4.6})
+	busy.append({"flat": road_door, "radius": 12.0})
+	mat = stands.get("yard", Vector2.INF)
+	if mat == Vector2.INF or _near(mat, plants, 4.0):
+		mat = _free_way(toward, [-96.0, -110.0, 96.0, 110.0, -125.0, 125.0, 180.0, 150.0, -150.0, -40.0, 40.0], [26.0, 35.0, 45.0],
+				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 4.0) and not _on_trail(flat, 2.4))
+	mat_at = seat("yardmat", mat, 1.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - mat, 0.0, MAT_SCALE)[0]
+	_block("yardmat", mat_at, MAT_SCALE)
 
 
 ## 가까운 고리부터, 그 고리에서는 앞에 적은 쪽부터 빈 자리를 찾는다. 없으면 첫 자리
@@ -984,7 +994,7 @@ static func _free_way(toward: Vector2, turns: Array, rings: Array, free: Callabl
 func _scatter(seed: int, deposits: Array) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = seed + 99
-	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}]
+	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}, {"flat": mat, "radius": 7.5}]
 	if landmark != Vector2.INF:
 		keep_out.append({"flat": landmark, "radius": 17.0})
 	for home: Dictionary in homes:

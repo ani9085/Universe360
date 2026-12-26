@@ -262,6 +262,6 @@ func auto_play(_delta: float) -> void:
 	if duo and not is_mine(_thrower()):
 		return
 	if _state == "aim" and _clock > 0.4 and absf(_aim) < 0.35:
-		press("act")
+		tap("act")
 	elif _state == "power" and _clock > 0.2 and absf(_power - _center) < 0.03:
-		press("act")
+		tap("act")

@@ -31,6 +31,8 @@ var _flying := false           ## 카메라를 놀이가 직접 옮길 때(날�
 var _up := Vector3.UP
 var _focus := Vector3.ZERO
 var _lamp := OmniLight3D.new()
+var _lean := 0.0               ## 화면 왼쪽을 이만큼(px) 가린 종이를 비켜 무대를 오른쪽에 보인다
+var _lean_goal := 0.0
 
 
 ## info: place, hero, helmet(bool), gravity(지구=1), person, index, people(이웃 목록)
@@ -304,6 +306,20 @@ func view(from: Vector3, to: Vector3, seconds: float = 0.0, fov: float = 0.0) ->
 	_aim_camera()
 
 
+## 화면 왼쪽을 px 만큼 종이가 가리고 있다. 남은 자리의 가운데에 무대가 보이게 비켜 선다.
+func lean(px: float, now: bool = false) -> void:
+	_lean_goal = px
+	if now or Settings.value("calm"):
+		_lean = px
+		_sidestep()
+
+
+func _sidestep() -> void:
+	var far := camera.global_position.distance_to(_focus) if _flying else _from.distance_to(_to)
+	var high := maxf(get_viewport().get_visible_rect().size.y, 1.0)
+	camera.h_offset = -_lean * 0.5 / high * 2.0 * far * tan(deg_to_rad(camera.fov * 0.5))
+
+
 func shake(amount: float) -> void:
 	if not Settings.value("calm"):
 		_shake = maxf(_shake, amount)
@@ -326,6 +342,11 @@ func land() -> void:
 
 
 func update(delta: float) -> void:
+	if _lean != _lean_goal or _lean > 0.0:
+		_lean = lerpf(_lean, _lean_goal, 1.0 - exp(-delta * 7.0))
+		if absf(_lean - _lean_goal) < 0.5:
+			_lean = _lean_goal
+		_sidestep()
 	if _flying:
 		_shake = move_toward(_shake, 0.0, delta * maxf(_shake * 5.0, 0.4))
 		world.follow(camera.global_transform, _up, _focus, delta)

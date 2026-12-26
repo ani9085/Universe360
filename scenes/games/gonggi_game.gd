@@ -19,6 +19,7 @@ var _hand: Node3D
 var _palm: Node3D
 var _hand_goal := HOME
 var _hand_up := 1.0                        ## 1 손바닥이 위, 0 손등이 위
+var _early := false                       ## 던질 차례가 되기 조금 전에 눌러 두었는가
 var _state := "spread"
 var _clock := 0.0
 var _level := 0
@@ -161,9 +162,14 @@ func touch(_at: Vector2, kind: String) -> void:
 		release("act")
 
 
+func hold_names() -> Array:
+	return ["act"]
+
+
 func press(name_: String) -> void:
 	if name_ != "act":
 		return
+	_early = _state in ["spread", "caught", "missed"]
 	match _state:
 		"hold":
 			_state = "charge"
@@ -184,6 +190,8 @@ func press(name_: String) -> void:
 
 
 func release(name_: String) -> void:
+	if name_ == "act":
+		_early = false
 	if name_ != "act" or _state != "charge":
 		return
 	_state = "air"
@@ -303,6 +311,8 @@ func _ready_to_throw() -> void:
 				if (_stones[index]["spot"] as Vector3).distance_to(HOME) < (_stones[_tossed]["spot"] as Vector3).distance_to(HOME):
 					_tossed = index
 		_stones[_tossed]["state"] = "hand"
+	if _early:
+		press("act")
 
 
 func _grab() -> void:
@@ -507,19 +517,19 @@ func auto_play(_delta: float) -> void:
 	match _state:
 		"hold":
 			if _clock > 0.15:
-				press("act")
+				tap("act")
 		"charge":
 			if _power > [0.3, 0.45, 0.6, 0.78, 0.94][_need()]:
 				release("act")
 		"air":
 			if _picked.size() < _need():
 				if _clock > 0.15:
-					press("act")
+					tap("act")
 			elif _reach <= 0.0 and _clock > _flight() - 0.03:
-				press("act")
+				tap("act")
 		"flip", "back":
 			if _clock > 0.3:
-				press("act")
+				tap("act")
 		"flip_air", "back_air":
 			if _clock > _flight() - 0.02:
-				press("act")
+				tap("act")

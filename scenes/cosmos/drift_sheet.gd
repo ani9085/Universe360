@@ -98,5 +98,6 @@ static func play_swingby(main: Node, forced_tier: int = -1) -> void:
 		if stars >= 1:
 			session.dispatch({"type": "CHOOSE_WAY", "way": "swingby", "stars": stars})
 	)
+	game.wants_fresh.connect(func() -> void: main.blink(play_swingby.bind(main, forced_tier), true))
 	main.open_sheet(game)
 	main.hush(game.quiet_music)

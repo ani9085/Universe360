@@ -350,7 +350,7 @@ func auto_play(delta: float) -> void:
 		_choose(_odd)
 	elif absf(_period - _true) < 1.5:
 		held.clear()
-		press("act")
+		tap("act")
 	else:
 		held.clear()
 		held["right" if _true > _period else "left"] = true

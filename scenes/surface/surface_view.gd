@@ -24,6 +24,8 @@ const Games := preload("res://scenes/games/registry.gd")
 const Stage := preload("res://scenes/games/stage.gd")
 const TreasureMap := preload("res://scenes/ui/treasure_map_sheet.gd")
 const WheelSheet := preload("res://scenes/ui/wheel_sheet.gd")
+const BundleSheet := preload("res://scenes/ui/bundle_sheet.gd")
+const Company := preload("res://scenes/surface/company.gd")
 const Stargaze := preload("res://scenes/surface/stargaze.gd")
 const SkySheet := preload("res://scenes/ui/sky_sheet.gd")
 const SkyShapes := preload("res://src/content/sky_shapes.gd")
@@ -50,6 +52,7 @@ const CHEST_SCALE := 2.7
 const LID_OPEN := 1.9
 const WHEEL_REACH := 8.5
 const ROAD_REACH := 9.5
+const MAT_REACH := 8.5
 const RoadGame := preload("res://scenes/games/starroad_game.gd")
 const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
 const POSE_EVERY := 0.08       ## 걷는 동안 내 자리를 친구들에게 알리는 사이(초)
@@ -83,6 +86,7 @@ var _beep := 0.0
 var _heard := 0.0             ## 마지막으로 소리가 났을 때까지 걸은 길이
 var _wheel: Node3D            ## 착륙장 모서리의 행성 돌림판
 var _wheel_flat := Vector2.INF
+var _mat: Node3D              ## 멍석에 펴 둔 놀이 보따리
 var _road_door: Node3D        ## 별길 달리기를 하는 문
 var _use: Dictionary = {}     ## 지금 할 수 있는 일 {kind, words, index}
 var _began := 0                    ## 지금 놀이를 시작한 시각(tick)
@@ -154,6 +158,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_level = session.bond.level(state, _place)
 	_hide_things(land)
 	_stand_wheel()
+	_lay_mat()
 	_stand_road_door()
 	_bring_friends(state)
 	_build_ship()
@@ -163,6 +168,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		_see.add(world.symbol)
 	_see.add(_ship.body)
 	_see.add(_wheel)
+	_see.add(_mat)
 	for piece: Node3D in _road_door.get_children():
 		_see.add(piece, _road_door.transform)          # 봉투 계단은 문 뒤로 길게 떠 있어서 한 칸씩 따로 본다
 		if piece.position.z < -2.0:
@@ -656,6 +662,12 @@ func _stand_wheel() -> void:
 	_wheel.transform = world.wheel_at
 
 
+func _lay_mat() -> void:
+	_mat = Clay.prop("yardmat")
+	add_child(_mat)
+	_mat.transform = world.mat_at
+
+
 ## 별길 문은 착륙장을 바라본다. 문 너머로 봉투 계단이 하늘로 오른다.
 func _stand_road_door() -> void:
 	_road_door = RoadGame.door()
@@ -684,6 +696,19 @@ func open_wheel() -> void:
 	_main.open_sheet(sheet)
 
 
+## 놀이 보따리를 푼다. 가까이 있는 이웃과 지구의 마당 놀이를 한다. 이웃이 쉬는 동안에도 할 수 있다.
+func open_bundle() -> void:
+	_hide_title()
+	var sheet := BundleSheet.new()
+	sheet.setup_bundle(_main, _place)
+	sheet.wants_game.connect(func(id: String) -> void: _main.blink(play_yard.bind(id), true))
+	_main.open_sheet(sheet)
+
+
+func play_yard(id: String, forced_tier: int = -1) -> void:
+	play_game(maxi(folk.nearest(walker.normal, INF), 0), forced_tier if forced_tier >= 0 else _session.bond.yard_tier(_session.state(), _place, id), id, true)
+
+
 ## 부탁을 들어준 다른 별의 이웃이 길동무로 따라온다. 셋까지.
 func _bring_friends(state: Dictionary) -> void:
 	var from: Array = []
@@ -699,7 +724,9 @@ func _bring_friends(state: Dictionary) -> void:
 		add_child(node)
 		made[1]["size"] = float(made[1]["size"]) * 0.72
 		node.setup(made[0], made[1])
-		_friends.append({"node": node, "way": walker.normal, "slot": index, "made": made})
+		var guide := Walker.new()
+		node.add_child(guide)
+		_friends.append({"node": node, "way": walker.normal, "slot": index, "made": made, "step": Company.new().setup(guide)})
 
 
 func _walk_friends(delta: float) -> void:
@@ -714,18 +741,18 @@ func _walk_friends(delta: float) -> void:
 			if close < 6.5:
 				spot = (spot + walker.tangent(spot - other, spot) * (6.5 - close) / RADIUS).normalized()
 		var way: Vector3 = friend["way"]
-		# 집과 나무도 비켜 간다. 멀리 뒤처졌으면 그냥 질러 온다.
+		# 집과 나무도 비켜 간다
 		spot = walker.beside_walls(spot)
 		var gap := RADIUS * way.angle_to(spot)
 		var node: Node3D = friend["node"]
-		if gap > 2.0:
-			way = way.slerp(spot, minf(27.0 * delta / gap, 1.0)).normalized()
-			friend["way"] = way if gap > 40.0 else walker.beside_walls(way)
-		node.walk_speed = 1.0 if gap > 2.0 else 0.0
+		var before := way
+		way = friend["step"].step(way, spot, walker.walls, delta)
+		friend["way"] = way
+		node.walk_speed = 1.0 if gap > Company.NEAR else 0.0
 		if walker.hero.is_hopping() and not node.is_hopping():
 			node.hop(0.5)
 		var flat := PlanetMap.from_sphere(friend["way"])
-		var toward: Vector3 = walker.tangent(spot - way if gap > 2.0 else walker.normal - way, way)
+		var toward: Vector3 = walker.tangent(way - before if not way.is_equal_approx(before) else walker.normal - way, way)
 		var basis := PlanetMap.basis_for(friend["way"], toward)
 		var ground: Array = world.foothold(flat)
 		friend["up"] = (friend.get("up", ground[0]) as Vector3).lerp(ground[0], 1.0 - exp(-10.0 * delta)).normalized()
@@ -887,6 +914,8 @@ func _find_use() -> void:
 			_use = {"kind": "wheel", "words": Say.t("행성 돌림판 돌리기")}
 		elif walker.flat().distance_to(world.road_door) < ROAD_REACH:
 			_use = {"kind": "road", "words": Games.verb("starroad")}
+		elif walker.flat().distance_to(world.mat) < MAT_REACH:
+			_use = {"kind": "bundle", "words": Say.t("놀이 보따리 풀기")}
 		elif walker.flat().length() < 17.0 and not _just_arrived():
 			_use = {"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기")}
 		elif world.landmark != Vector2.INF and walker.flat().distance_to(world.landmark) < 21.0:
@@ -911,6 +940,7 @@ func use() -> void:
 		"dig": dig()
 		"wheel": open_wheel()
 		"road": open_road()
+		"bundle": open_bundle()
 
 
 ## 지금 만나야 할 이웃. 처음에는 국장님이고, 그다음부터는 편지를 받을 이웃이다. 없으면 -1
@@ -956,6 +986,8 @@ func _show_pins() -> void:
 			pins.append({"key": "wheel", "at": PlanetMap.to_sphere(_wheel_flat.x, _wheel_flat.y, 12.6), "up": PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "words": Say.t("행성 돌림판")})
 		if walker.flat().distance_to(world.road_door) < 38.0:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
+		if walker.flat().distance_to(world.mat) < 34.0:
+			pins.append({"key": "bundle", "at": PlanetMap.to_sphere(world.mat.x, world.mat.y, 6.4), "up": PlanetMap.normal_at(world.mat.x, world.mat.y), "words": Say.t("놀이 보따리")})
 		if crew != null:
 			pins.append_array(crew.pins(walker))
 		if walker.flat().length() > 70.0:
@@ -1072,7 +1104,7 @@ func _give_hint() -> String:
 
 ## forced_tier 는 검증 도구가 어려움을 정해 열어 볼 때만 쓴다.
 ## other: 이곳의 이름난 놀이 말고 다른 것을 할 때(이곳의 몸 놀이, 별길 달리기)
-func play_game(index: int, forced_tier: int = -1, other: String = "") -> void:
+func play_game(index: int, forced_tier: int = -1, other: String = "", bundle: bool = false) -> void:
 	var id: String = other if not other.is_empty() else _session.worlds.game(_place)
 	if not Games.has(id):
 		return
@@ -1083,7 +1115,8 @@ func play_game(index: int, forced_tier: int = -1, other: String = "") -> void:
 	_began = int(state["tick"])
 	var game := Games.create(id)
 	game.setup_game(_main, {"place": _place, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": forced_tier if forced_tier >= 0 else clampi(int(level * 0.75), 0, 2)})
-	game.finished.connect(func(stars: int) -> void: _finish_game(stars, index))
+	game.finished.connect(func(stars: int) -> void: _finish_game(stars, index, id if bundle else ""))
+	game.wants_fresh.connect(func() -> void: _main.blink(play_game.bind(index, forced_tier, other, bundle), true))
 	_main.open_sheet(game)
 	_main.hush(game.quiet_music)
 
@@ -1166,7 +1199,7 @@ func _leave_gaze() -> void:
 
 
 func _stage_hides() -> Array:
-	var all: Array = [_ship, walker, folk, _wheel, _road_door]
+	var all: Array = [_ship, walker, folk, _wheel, _mat, _road_door]
 	if _chest != null:
 		all.append(_chest)
 	if crew != null:
@@ -1183,12 +1216,16 @@ func _hide_title() -> void:
 		_title.queue_free()
 
 
-func _finish_game(stars: int, index: int) -> void:
+## bundle: 놀이 보따리에서 꺼낸 놀이의 이름. 이웃의 놀이면 빈 글
+func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 	_main.hush(false)
 	_main.close_sheet()
 	if stars < 0:
 		return
-	_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
+	if bundle.is_empty():
+		_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
+	else:
+		_session.dispatch({"type": "YARD", "place_id": _place, "game": bundle, "stars": stars})
 	var guest: Node3D = folk.people[index]["node"]
 	if stars == 0:
 		walker.hero.feel("oops", 2.2)
@@ -1317,6 +1354,8 @@ func _walk_to_pin(key: String) -> bool:
 		_walk_and_use(PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "wheel")
 	elif key == "road":
 		_walk_and_use(PlanetMap.normal_at(world.road_door.x, world.road_door.y), "road")
+	elif key == "bundle":
+		_walk_and_use(PlanetMap.normal_at(world.mat.x, world.mat.y), "bundle")
 	elif key == "place":
 		_walk_and_use(PlanetMap.normal_at(world.landmark.x, world.landmark.y), "place")
 	elif key.begins_with("n") and key.substr(1).is_valid_int():
@@ -1350,7 +1389,7 @@ func _use_now(kind: String) -> void:
 
 ## 이름표 말고 몸통을 눌러도 되는 물건들: [이름표 글쇠, 서 있는 평면 자리, 높이, 반 너비]
 func _bodies() -> Array:
-	var bodies: Array = [["ship", Vector2.ZERO, 19.0, 4.2], ["wheel", _wheel_flat, 12.0, 4.6], ["road", world.road_door, 14.0, 7.0]]
+	var bodies: Array = [["ship", Vector2.ZERO, 19.0, 4.2], ["wheel", _wheel_flat, 12.0, 4.6], ["road", world.road_door, 14.0, 7.0], ["bundle", world.mat, 4.0, 4.2]]
 	if world.landmark != Vector2.INF:
 		bodies.append(["place", world.landmark, 13.0, 6.0])
 	return bodies

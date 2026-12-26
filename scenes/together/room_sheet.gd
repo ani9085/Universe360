@@ -14,6 +14,7 @@ const PLANETS: Array = [1, 3, 5]
 
 static var _rounds := 5
 static var _planets := 3
+static var _wheel := true            ## 깃발 대결에서 돌림판과 도전장을 쓰는가
 
 var _main: Node
 var _link: Node
@@ -126,6 +127,7 @@ func _captain_acts() -> void:
 	trip.add_child(go)
 	_acts.add_child(trip)
 	var duel := _line(Say.t("행성 깃발 대결"), Say.t("모두 같은 행성에 내려, 먼저 %d점을 모은 집배원이 깃발을 꽂아요.") % Duel.GOAL)
+	duel.get_child(0).add_child(Ui.toggle(Say.t("돌림판으로 깃발 수 정하기"), _wheel, func(on: bool) -> void: _wheel = on))
 	var stops: Array = []
 	for count: int in PLANETS:
 		var one := Ui.choice(Say.t("행성 %d곳") % count, count == _planets, func() -> void:
@@ -136,7 +138,7 @@ func _captain_acts() -> void:
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		stops.append(one)
 		duel.add_child(one)
-	var plant := Ui.button(Say.t("대결 시작하기"), func() -> void: _link.begin("duel", {"planets": _planets, "seats": _link.crew.keys(), "seed": randi() & 0x7FFFFFFF}), 24)
+	var plant := Ui.button(Say.t("대결 시작하기"), func() -> void: _link.begin("duel", {"planets": _planets, "wheel": _wheel, "seats": _link.crew.keys(), "seed": randi() & 0x7FFFFFFF}), 24)
 	plant.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	duel.add_child(plant)
 	_acts.add_child(duel)

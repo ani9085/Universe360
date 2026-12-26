@@ -400,6 +400,8 @@ func _think(delta: float) -> void:
 		if way != Vector2i.ZERO and rng.randf() < slip:
 			way = Lava.WAYS.values()[rng.randi() % 4]
 		if way != Vector2i.ZERO:
+			if not made:
+				show_key(Lava.WAYS.find_key(way), who)
 			_hop(who, way)
 			_thinks[who] = (float(Lava.PAUSE[tier]) * (1.3 if easy else 1.0) if made else (0.5 + 0.1 * who if duo else 0.3)) * rng.randf_range(0.8, 1.2)
 		else:

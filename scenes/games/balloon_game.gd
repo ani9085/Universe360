@@ -14,6 +14,7 @@ var _state := "wait"                      ## wait → blow → judge → next
 var _clock := 0.0
 var _own := 0
 var _other := 0
+var _early: Array = [false, false]        ## 불 차례가 되기 조금 전에 눌러 두었는가
 var _downs: Array = [false, false]        ## 자리마다 지금 불고 있는가
 var _pumps: Array = []                    ## [{lid, bag, stroke, puffed}]  혼자 할 때는 하나
 var _sparks: Node3D
@@ -134,6 +135,10 @@ static func shake_from(level: int, gentle: bool) -> float:
 	return [0.66, 0.74, 0.80][level] - (0.10 if gentle else 0.0)
 
 
+func hold_names() -> Array:
+	return ["act"]
+
+
 func press(name_: String) -> void:
 	press_by(my_seat() if duo else 0, name_)
 
@@ -144,6 +149,7 @@ func release(name_: String) -> void:
 
 
 func press_by(who: int, name_: String) -> void:
+	_early[who] = name_ == "act" and _state != "blow"
 	if _state != "blow" or _star(who)["state"] != "on":
 		return
 	if name_ == "act":
@@ -153,6 +159,8 @@ func press_by(who: int, name_: String) -> void:
 
 
 func release_by(who: int, name_: String) -> void:
+	if name_ == "act":
+		_early[who] = false
 	if name_ == "act" and _state == "blow" and _star(who)["state"] == "on":
 		deed(who, {"blow": false, "size": _star(who)["size"]})
 
@@ -230,6 +238,8 @@ func play(delta: float) -> void:
 	match _state:
 		"blow":
 			for who: int in range(2 if duo else 1):
+				if _early[who] and (not duo or is_mine(who)):
+					press_by(who, "act")
 				if _star(who)["state"] == "on" and _downs[who]:
 					_star(who)["size"] += _speed(_star(who)) * delta
 					_blowing(who, delta)
@@ -365,6 +375,6 @@ func auto_play(_delta: float) -> void:
 		if _state != "blow" or _star(who)["state"] != "on" or not is_mine(who):
 			continue
 		if _danger(_star(who)) > (0.12 if not duo else 0.05 + 0.3 * absf(sin(_round * 2.1 + who * 1.3))):
-			press_by(who, "down")
+			tap_by(who, "down")
 		elif not _downs[who]:
-			press_by(who, "act")
+			tap_by(who, "act")

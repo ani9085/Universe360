@@ -46,7 +46,8 @@ func _process(delta: float) -> void:
 	visible = _run.phase == "run"
 	if not visible:
 		return
-	_head.text = Say.t("먼저 %d점을 모아 깃발 꽂기") % Duel.GOAL
+	var gain: int = _run.rules.gain(_run.me)
+	_head.text = Say.t("먼저 %d점을 모아 깃발 꽂기") % Duel.GOAL if gain == 1 else Say.t("먼저 %d점을 모으면 깃발 %d개") % [Duel.GOAL, gain]
 	var left := ceili(_run.left)
 	_time.text = "%d:%02d" % [left / 60, left % 60]
 	_time.add_theme_color_override("font_color", Ui.POSTBOX if left <= 30 else Ui.INK)

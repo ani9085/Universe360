@@ -244,6 +244,6 @@ func auto_play(_delta: float) -> void:
 	if duo:
 		for who: int in range(2):
 			if is_mine(who) and _state == "pick" and _picks[who] < 0 and _clock > 0.4 + who * 0.2:
-				press_by(who, str(rng.randi_range(1, 3)))
+				tap_by(who, str(rng.randi_range(1, 3)))
 	elif _state == "pick" and _clock > 0.5:
-		press(str(Hands.beats(_next) + 1))
+		tap(str(Hands.beats(_next) + 1))

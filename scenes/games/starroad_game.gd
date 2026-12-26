@@ -566,6 +566,10 @@ func _steer(who: int) -> void:
 				jump = false
 		if jump:
 			road.want_jump(who)
+		if duo or who == 0:
+			if jump:
+				show_key("act", who)
+			show_way(Vector2(float(one["steer"]), 0), who)
 		return
 	var keys: Dictionary = held_by[who] if duo else held
 	one["steer"] = (1.0 if keys.has("right") else 0.0) - (1.0 if keys.has("left") else 0.0)

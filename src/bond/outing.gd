@@ -1,8 +1,9 @@
 extends "res://src/bond/bond.gd"
-## 탐험: 행성 카드 읽기, 보물 파기, 돌림판, 탐험 수첩의 도장. 이웃과의 사이(bond.gd) 위에 얹은 규칙이다.
+## 탐험: 행성 카드 읽기, 보물 파기, 돌림판, 놀이 보따리, 탐험 수첩의 도장. 이웃과의 사이(bond.gd) 위에 얹은 규칙이다.
 ## 무엇이 나올지는 세계 씨앗과 돌린 횟수로 정해져서, 같은 저장에서는 늘 같은 칸이 나온다.
 
 const Terrain := preload("res://src/colony/terrain_generator.gd")
+const Yard := preload("res://src/content/yard.gd")
 
 const KINDS: Array = ["arrive", "card", "greet", "play", "wish", "found", "sky", "dance", "treasure", "wheel"]
 const FULL_TANK_BOND := 3        ## 연료나 재료를 더 실을 수 없을 때 대신 받는 친밀도
@@ -17,6 +18,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _dig(state, command)
 		"SPIN":
 			return _spin(state, command)
+		"YARD":
+			return _yard(state, command)
 		"STAMP":
 			return _stamp(state, command)
 	return super.apply(state, command)
@@ -132,6 +135,20 @@ func next_slot(state: Dictionary, place_id: String) -> int:
 	return int((mixed >> 8) % _balance.wheel()["slots"].size())
 
 
+## 놀이 보따리의 놀이에서 그곳에서 딴 별
+func yard_stars(state: Dictionary, place_id: String, game: String) -> int:
+	return int(Schema.bond_of(state, place_id)["yard"].get(game, 0))
+
+
+## 놀이 보따리의 놀이는 별 셋을 딴 곳이 늘수록 조금씩 어려워진다(0~2). 지금 있는 곳은 빼고 센다.
+func yard_tier(state: Dictionary, place_id: String, game: String) -> int:
+	var done_ := 0
+	for other: String in state["bonds"]:
+		if other != place_id and yard_stars(state, other, game) >= _balance.max_stars():
+			done_ += 1
+	return 0 if done_ < 1 else (1 if done_ < 4 else 2)
+
+
 # ── 명령 ──
 
 ## 행성 카드를 읽었다. 어디서든, 아직 가 보지 않은 곳의 카드도 읽을 수 있다.
@@ -201,6 +218,24 @@ func spin_words(state: Dictionary) -> String:
 
 static func _fuel_words(gained: int) -> String:
 	return Say.t("연료 +%d.") % gained if gained > 0 else Say.t("연료 탱크가 이미 가득해요.")
+
+
+## 놀이 보따리에서 지구의 마당 놀이를 했다. 그곳에서 새로 딴 별에만 친밀도를 주고, 이웃을 쉬게 하지 않는다.
+func _yard(state: Dictionary, command: Dictionary) -> Dictionary:
+	var place_id: String = command["place_id"]
+	var game: Variant = command.get("game")
+	var stars: Variant = command.get("stars")
+	if not game is String or game not in Yard.BUNDLE or typeof(stars) != TYPE_INT or stars < 0 or stars > _balance.max_stars():
+		return _error(state, "INVALID_TARGET", Say.t("놀이 결과가 올바르지 않아요."))
+	var next := state.duplicate(true)
+	var had := yard_stars(state, place_id, game)
+	if stars <= had:
+		return Schema.result(true, "OK", Say.t("별 %d개! 이곳에서 딴 별은 그대로 %d개예요.") % [stars, had] if stars > 0 else "", next)
+	_open(next, place_id)["yard"][game] = stars
+	var message := Say.t("별 %d개! %s") % [stars, _gain_text(_add_points(next, place_id, (stars - had) * _balance.bond_points("yard_star")))]
+	message += _set_box(state, next, place_id)
+	Schema.add_log(next, "YARD", message, place_id)
+	return Schema.result(true, "OK", message, next)
 
 
 func _stamp(state: Dictionary, command: Dictionary) -> Dictionary:

@@ -158,7 +158,7 @@ static func _registry(t: RefCounted) -> void:
 			if not Registry.has(game):
 				missing.append(id)
 	t.ok(worlds.world_ids().size() >= 25 and missing.is_empty(), "모든 세계(%d곳)에 할 수 있는 놀이가 있다 %s" % [worlds.world_ids().size(), missing])
-	t.ok(Registry.GAMES.size() == 33, "놀이는 서른세 가지")
+	t.ok(Registry.GAMES.size() == 38, "놀이는 서른여덟 가지")
 	for id: String in Registry.GAMES:
 		var game: Control = Registry.create(id)
 		var info: Dictionary = game.info()

@@ -448,4 +448,5 @@ func auto_play(_delta: float) -> void:
 		_angle = _answer[0]
 		_power = _answer[1]
 		_preview()
+		show_key("act")
 		_launch()

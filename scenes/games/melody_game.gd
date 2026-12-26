@@ -414,6 +414,6 @@ func auto_play(_delta: float) -> void:
 		return
 	_clock = 0.0
 	if _kind in ["mean", "line"]:
-		press(str(_options.find(_meaning(_ask)) + 1))
+		tap(str(_options.find(_meaning(_ask)) + 1))
 	else:
-		press(str(ORDER.find(_song()[_typed.size()]) + 1))
+		tap(str(ORDER.find(_song()[_typed.size()]) + 1))

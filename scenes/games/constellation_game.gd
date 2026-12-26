@@ -361,6 +361,7 @@ func auto_play(_delta: float) -> void:
 	for line: Array in _lines:
 		if not _is_drawn(line[0], line[1]):
 			_hold = line[0]
+			show_key("act")
 			_join(line[0], line[1])
 			_clock = 0.0
 			return

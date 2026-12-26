@@ -110,21 +110,21 @@ static func cells(place: String, seed: int, version: int, count: int, deposits: 
 	return of(place, seed, version, count, deposits)["cells"]
 
 
-## 행성 돌림판과 별길 문이 서 있어서 시설을 지을 수 없는 칸 {칸 번호: true}
+## 행성 돌림판, 별길 문, 놀이 보따리가 있어서 시설을 지을 수 없는 칸 {칸 번호: true}
 static func stand_cells(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
 	return of(place, seed, version, count, deposits)["stands"]["cells"]
 
 
-## 착륙장을 둘러싼 열두 칸 가운데 돌림판 한 칸과, 별길 문과 그 뒤로 떠 있는 봉투 계단 두 칸을 맡아 둔다.
+## 착륙장을 둘러싼 열두 칸 가운데 돌림판 한 칸, 별길 문과 그 뒤로 떠 있는 봉투 계단 두 칸, 놀이 보따리를 펴 둔 멍석 한 칸을 맡아 둔다.
 ## 내려서면 돌림판은 왼쪽 앞, 문은 오른쪽 앞에 보이는 칸부터 본다. 마을로 가는 길을 막지 않는 칸을 먼저 고른다.
 static func _reserve_stands(made: Dictionary, here: Dictionary, mask: PackedByteArray) -> void:
-	const ASIDE := 64.0
+	const ASIDE := {"wheel": -64.0, "road": 64.0, "yard": -96.0}
 	var stands: Dictionary = made["stands"]
 	var taken: Dictionary = made["cells"].duplicate()
 	for pile: Vector2 in here["piles"]:
 		taken[_cell_at(pile)] = true
-	for what: String in ["wheel", "road"]:
-		var toward: Vector2 = (here["front"] as Vector2).rotated(deg_to_rad(-ASIDE if what == "wheel" else ASIDE))
+	for what: String in ["wheel", "road", "yard"]:
+		var toward: Vector2 = (here["front"] as Vector2).rotated(deg_to_rad(ASIDE[what]))
 		var best: Array = []
 		var least := INF
 		for x: int in range(Terrain.PAD_MIN - 1, Terrain.PAD_MAX + 2):
@@ -132,11 +132,11 @@ static func _reserve_stands(made: Dictionary, here: Dictionary, mask: PackedByte
 				if Terrain.is_pad(x, y):
 					continue
 				var step := Vector2i(signi(x - Terrain.PAD_MIN) if x < Terrain.PAD_MIN or x > Terrain.PAD_MAX else 0, signi(y - Terrain.PAD_MIN) if y < Terrain.PAD_MIN or y > Terrain.PAD_MAX else 0)
-				var used: Array = [Vector2i(x, y)] if what == "wheel" else [Vector2i(x, y), Vector2i(x, y) + step]
+				var used: Array = [Vector2i(x, y), Vector2i(x, y) + step] if what == "road" else [Vector2i(x, y)]
 				if used.any(func(cell: Vector2i) -> bool: return taken.has(cell.y * GRID + cell.x) or mask[cell.y * GRID + cell.x] != 1):
 					continue
 				var flat := _center(x, y)
-				var cost := absf(flat.angle_to(toward)) + (10.0 if _off_trail(flat, here["ends"]) < (5.0 if what == "wheel" else 6.2) else 0.0)
+				var cost := absf(flat.angle_to(toward)) + (10.0 if _off_trail(flat, here["ends"]) < (6.2 if what == "road" else 5.0) else 0.0)
 				if cost < least - 0.0001:
 					least = cost
 					best = used

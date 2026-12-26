@@ -15,6 +15,7 @@ const PLANETS: Array = [1, 3, 5]
 static var _heroes: Array = ["haru", "bori"]
 static var _rounds := 5
 static var _planets := 3
+static var _wheel := true            ## 깃발 대결에서 돌림판과 도전장을 쓰는가
 static var _mine := "haru"
 static var _tab := "here"
 
@@ -127,6 +128,7 @@ func _duel_line() -> Control:
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	about.add_child(Ui.text(Say.t("행성 깃발 대결"), Ui.HEAD, Ui.INK, true))
 	about.add_child(Ui.para(Say.t("같은 행성을 번갈아 여행해요. 이웃과 더 빨리 친해진 쪽이 깃발을 꽂아요."), 480.0))
+	about.add_child(Ui.toggle(Say.t("돌림판으로 깃발 수 정하기"), _wheel, func(on: bool) -> void: _wheel = on))
 	line.add_child(about)
 	var picks := Ui.row(10)
 	picks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -140,7 +142,7 @@ func _duel_line() -> Control:
 		stops.append(one)
 		picks.add_child(one)
 	line.add_child(picks)
-	var go := Ui.button(Say.t("대결 시작하기"), func() -> void: _main.start_duel({"planets": _planets, "seats": [0, 1], "heroes": _heroes.duplicate(), "seed": randi() & 0x7FFFFFFF}), 24)
+	var go := Ui.button(Say.t("대결 시작하기"), func() -> void: _main.start_duel({"planets": _planets, "wheel": _wheel, "seats": [0, 1], "heroes": _heroes.duplicate(), "seed": randi() & 0x7FFFFFFF}), 24)
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(go)
 	return line

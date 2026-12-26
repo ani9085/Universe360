@@ -10,6 +10,8 @@ static func run(t: RefCounted) -> void:
 	t.suite("duel")
 	_routes(t)
 	_flags(t)
+	_wheel(t)
+	_dares(t)
 	_leaving(t)
 	_landing(t)
 
@@ -58,6 +60,57 @@ static func _flags(t: RefCounted) -> void:
 	one.plant([1])
 	one.go_on()
 	t.ok(one.over() and one.winners() == [1, 2], "깃발 수가 같으면 나란히 이긴다")
+
+
+static func _wheel(t: RefCounted) -> void:
+	var plain: RefCounted = Duel.new().setup([0, 1], ["a", "b", "c"], false, 9)
+	t.eq([plain.worth, plain.settled(), plain.asker], [1, true, -1], "돌림판을 쓰지 않으면 늘 깃발 하나, 도전장도 없다")
+	var seen := {}
+	for seed: int in range(400):
+		var one: RefCounted = Duel.new().setup([0, 1], ["a", "b", "c"], true, seed)
+		var other: RefCounted = Duel.new().setup([0, 1], ["a", "b", "c"], true, seed)
+		t.ok(one.slot() == other.slot() and one.worth == Duel.WHEEL[one.slot()] and not one.settled(), "모든 컴퓨터에서 같은 칸에 멈춘다")
+		seen[one.slot()] = int(seen.get(one.slot(), 0)) + 1
+		# 한쪽이 계속 지고 도전장도 쓰지 않아도, 마지막 행성만 이기면 적어도 나란해진다
+		for _at: int in range(2):
+			one.skip_dare(one.asker)
+			one.plant([0])
+			one.go_on()
+		t.ok(one.last() and one.worth >= one.score[0] and one.asker == 1, "마지막 행성에는 뒤진 쪽도 따라잡을 만큼 걸린다")
+		one.skip_dare(1)
+		one.plant([1])
+		one.go_on()
+		t.ok(one.over() and 1 in one.winners(), "끝까지 뒤집을 수 있다")
+	t.ok(seen.size() == 8 and seen.values().min() >= 25, "여덟 칸이 고루 나온다 %s" % [seen])
+
+
+static func _dares(t: RefCounted) -> void:
+	var one: RefCounted = Duel.new().setup([0, 1, 2], ["a", "b", "c", "d"], true, 3)
+	var asker: int = one.asker
+	var rest: Array = one.seats.filter(func(seat: int) -> bool: return seat != asker)
+	t.eq(one.most(), Duel.LEAST_DARE, "깃발이 없어도 도전장은 쓸 수 있다")
+	t.ok(not one.dare(rest[0], 1) and not one.dare(asker, 3) and not one.dare(asker, 0) and not one.answer(rest[0], true), "차례가 아니거나 너무 많으면 받지 않는다")
+	t.ok(one.dare(asker, 2) and not one.settled() and one.waiting() == rest, "보내면 나머지가 답한다")
+	t.ok(not one.skip_dare(asker) and not one.dare(asker, 1), "보낸 도전장은 무르지 못한다")
+	t.ok(one.answer(rest[0], true) and not one.settled() and one.answer(rest[1], false) and one.settled(), "모두 답하면 정해진다")
+	t.eq([one.gain(asker), one.gain(rest[0]), one.gain(rest[1])], [one.worth + 2, one.worth + 2, one.worth], "보낸 사람과 받은 사람만 더 꽂는다")
+	var got: int = one.gain(rest[0])
+	one.plant([rest[0]])
+	t.eq([one.score[rest[0]], one.score[asker], one.score[rest[1]]], [got, 0, 0], "진 쪽은 아무것도 잃지 않는다")
+	one.go_on()
+	t.ok(one.asker != rest[0] and one.extra == 0 and not one.settled(), "다음 도전장은 뒤진 사람이 쓴다")
+	asker = one.asker
+	one.dare(asker, 1)
+	for seat: int in one.waiting():
+		one.answer(seat, false)
+	t.eq([one.score[asker], one.taken(), one.gain(asker)], [Duel.BRAVE, false, one.worth], "아무도 받지 않으면 용기의 깃발 하나")
+	one.plant([asker])
+	one.go_on()
+	one.score = {0: 9, 1: 4, 2: 6}
+	one.fresh()
+	t.eq([one.asker, one.most()], [1, 8], "제 깃발의 두 배까지 적을 수 있다")
+	one.drop(1)
+	t.ok(one.settled() and one.seats == [0, 2], "도전장을 쓰던 사람이 떠나면 그대로 이어 간다")
 
 
 static func _leaving(t: RefCounted) -> void:

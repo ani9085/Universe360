@@ -449,7 +449,7 @@ func auto_play(_delta: float) -> void:
 	if _state != "run":
 		return
 	if _speed < 20.0:
-		press("act")
+		tap("act")
 	var here := _along + AHEAD / PlanetMap.RADIUS
 	var target := _lane(here + 7.0 / PlanetMap.RADIUS)
 	for rock: Dictionary in _rocks:

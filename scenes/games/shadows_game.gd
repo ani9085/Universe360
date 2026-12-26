@@ -332,6 +332,7 @@ func auto_play(_delta: float) -> void:
 		for x: int in range(3):
 			if _grid[z][x] < want[z][x]:
 				_cursor = Vector2i(x, z)
+				show_key("act")
 				_put(1)
 				return
 

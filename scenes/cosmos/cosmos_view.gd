@@ -875,6 +875,7 @@ func play_slingshot(forced_tier: int = -1) -> void:
 		if stars >= 0:
 			_session.dispatch({"type": "SLINGSHOT", "place_id": place, "stars": stars})
 	)
+	game.wants_fresh.connect(func() -> void: _main.blink(play_slingshot.bind(forced_tier), true))
 	_show_papers(false)
 	_main.open_sheet(game)
 	_main.hush(game.quiet_music)

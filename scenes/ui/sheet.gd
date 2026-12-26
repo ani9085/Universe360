@@ -14,6 +14,7 @@ var body: VBoxContainer
 var panel: PanelContainer
 var closable := true
 var _side := "center"
+var heading: Label             ## 제목 글. 종이를 그대로 두고 내용을 바꿀 때 고친다
 var _head: HBoxContainer
 var _scroll: ScrollContainer
 var _scroll_limit := 0.0
@@ -69,7 +70,8 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 		var names := Ui.column(4)
 		names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if not title.is_empty():
-			names.add_child(Ui.title(title))
+			heading = Ui.title(title)
+			names.add_child(heading)
 		if options.has("subtitle"):
 			names.add_child(Ui.para(options["subtitle"], 0.0, Ui.SMALL, Ui.INK_SOFT))
 		_head.add_child(names)

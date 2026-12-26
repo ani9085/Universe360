@@ -259,16 +259,31 @@ func _room(kind: String, value: String, parts: PackedStringArray) -> void:
 				await wait(1.0)
 
 
-## duel=<행성 수>[/run=<점수>][/turn][/flag][/over]  한 컴퓨터에서 번갈아 하는 행성 깃발 대결
+## duel=<행성 수>[/wheel[/arrive][/spin][/dare=<깃발>][/yes][/no][/skip]][/run=<점수>][/turn][/flag][/over]  한 컴퓨터에서 번갈아 하는 행성 깃발 대결
 func _duel(value: String, parts: PackedStringArray) -> void:
 	_main.show_title()
 	await wait(0.4)
-	_main.start_duel({"planets": int(value), "seats": [0, 1], "heroes": ["haru", "kkomul"], "seed": 8})
+	_main.start_duel({"planets": int(value), "seats": [0, 1], "heroes": ["haru", "kkomul"], "seed": 8, "wheel": "wheel" in parts})
 	await wait(1.6)
 	var run: Node = _main.duel
 	for index: int in range(1, parts.size()):
 		var given := parts[index].get_slice("=", 1)
 		match parts[index].get_slice("=", 0):
+			"arrive":
+				_main.sheet()._arrive()
+				await wait(0.8)
+			"spin":
+				_main.sheet()._wheel.spin()
+				await wait(4.0)
+			"dare":
+				run.choose("dare", int(given), run.rules.asker)
+				await wait(0.6)
+			"yes", "no":
+				run.choose("answer", 1 if parts[index] == "yes" else 0, run.rules.waiting()[0])
+				await wait(0.6)
+			"skip":
+				run.choose("skip", 0, run.rules.asker)
+				await wait(0.6)
 			"run":
 				run.set_out()
 				await wait(5.0)
@@ -287,6 +302,8 @@ func _duel(value: String, parts: PackedStringArray) -> void:
 			"over":
 				run.rules.at = run.rules.places.size() - 1
 				run.rules.flags[1].append(run.rules.places[0])
+				run.rules.score[1] += 1
+				run.rules.told.append({"place": run.rules.places[0], "who": [1], "got": 1})
 				run.rules.tell(1, 61)
 				run._turn = 1
 				run._end_turn()
@@ -527,6 +544,16 @@ func _act(word: String) -> void:
 				if float(value) > 0.0:
 					_main.sheet().spin()
 					await wait(float(value))
+		"bundle":
+			# 놀이 보따리 앞. bundle=<놀이 이름> 이면 풀어서 그 놀이를 고른다
+			var mat: Vector2 = view.world.mat
+			view.walker.put(mat + mat.normalized() * 9.0, -mat)
+			await wait(1.4)
+			if not value.is_empty() and value != "1":
+				view.open_bundle()
+				await wait(0.6)
+				_main.sheet().pick(maxi(_main.sheet()._ids.find(value), 0), false)
+				await wait(0.5)
 		"stamps":
 			_main.open_stamps(value)
 			await wait(0.8)
@@ -628,11 +655,18 @@ func _game(value: String, parts: PackedStringArray) -> void:
 		_main.view.play_game(1, tier, value)
 	await wait(0.6)
 	var game: Control = _main.sheet()
-	if not "intro" in acts:
+	if "how" in acts:
+		game.show_how()              # 시범 보기
+	elif not "intro" in acts:
 		game.start_play()
 	for act: String in acts:
 		if act == "auto":
 			game.auto = true
+		elif act == "back":
+			await wait(2.5)
+			game.stop_how()
+		elif act == "duo":
+			game.set_duo(true)
 		elif act.begins_with("result"):
 			game.finish_play(int(act.get_slice("=", 1)))
 	if skip > 0.0:

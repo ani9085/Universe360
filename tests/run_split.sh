@@ -9,7 +9,7 @@ one files core integration playthrough &
 one moves moves games &
 one link link duel together &
 one world starroad surface scenery &
-one rules catalog navigation drift colony autonomy bond outing &
+one rules catalog navigation drift colony autonomy bond outing yard &
 one words alien content exo dances &
 one tongue tongue &
 one sound sound &

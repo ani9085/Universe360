@@ -215,7 +215,7 @@ func touch(_at: Vector2, kind: String) -> void:
 func auto_play(_delta: float) -> void:
 	for event: Dictionary in _events:
 		if event["kind"] == "planet" and not event["done"] and time >= float(event["at"]) + (0.2 if _lens else 0.0):
-			press("act")
+			tap("act")
 
 
 # ───────────────────────── 그래프 ─────────────────────────

@@ -1,11 +1,12 @@
 extends SceneTree
 ## 화면에 붙이는 물건 그림을 점토 모형 그대로 찍는다 → assets/things/<이름>.png (스티커처럼 흰 테를 두른다)
-##   godot --path . --resolution 640x360 --script res://tools/models/things.gd
+##   godot --path . --resolution 640x360 --script res://tools/models/things.gd [-- 이름 이름 …]     이름을 적으면 그것만 찍는다
 
 const Clay := preload("res://scenes/common/clay.gd")
 const OUT := "res://assets/things"
 const SIDE := 512                 ## 크게 찍어 줄인다
 const LAST := 176
+const GONGGI := ["miranda", "ariel", "umbriel", "titania", "oberon"]
 ## 이름: [모형, 돌린 각(위아래, 좌우), 담는 너비(0 이면 모형에 맞춘다), 흰 테, 눕히는 각]
 const LIST := {
 	"map": ["t_map", Vector2(16, -20), 2.7, true], "constellation": ["t_starbook", Vector2(10, -24), 2.6, true], "planet": ["t_planet", Vector2(8, 0), 2.8, true],
@@ -16,10 +17,62 @@ const LIST := {
 	"gift": ["giftbox", Vector2(10, -20), 0.0, true], "rocket": ["ship", Vector2(8, 0), 0.0, true, 90.0],
 	"box": ["t_crate", Vector2(16, -28), 2.8, true], "wheel": ["planetwheel", Vector2(4, 0), 0.0, true],
 	"dance": ["t_dance", Vector2(8, -14), 2.6, true],
+	"jegi": ["jegi", Vector2(14, -20), 0.0, true], "tops": ["+tops", Vector2(18, -20), 0.0, true], "gonggi": ["+gonggi", Vector2(34, -10), 0.0, true],
+	"ddakji": ["+ddakji", Vector2(40, -14), 0.0, true], "bisa": ["+bisa", Vector2(14, -28), 0.0, true], "tuho": ["+tuho", Vector2(8, -10), 0.0, true],
+	"neol": ["+neol", Vector2(12, -24), 0.0, true], "geune": ["+geune", Vector2(6, -24), 0.0, true], "bundle": ["yardmat", Vector2(24, -18), 0.0, true],
 }
 
 ## 아직 비어 있는 모습도 쓰는 것
 const HOLLOW := ["bond", "star"]
+
+
+## 마당 놀이는 도구를 노는 모양대로 늘어놓고 찍는다.
+func _set_out(name_: String) -> Node3D:
+	var all := Node3D.new()
+	var put := func(model: String, part: String, at: Vector3, turn: Vector3 = Vector3.ZERO, size: float = 1.0) -> Node3D:
+		var node := Clay.part(model, part)
+		node.position = at
+		node.rotation = turn
+		node.scale = Vector3.ONE * size
+		all.add_child(node)
+		return node
+	match name_:
+		"tops":
+			put.call("tops", "mine", Vector3(0, 0, 0), Vector3(0, 0, 0.12))
+		"gonggi":
+			for index: int in range(5):
+				var angle := TAU * index / 5.0
+				put.call("gonggi", GONGGI[index], Vector3(cos(angle) * 0.62, 0, sin(angle) * 0.62) if index > 0 else Vector3(0.62, 0, 0), Vector3(0, index * 1.3, 0))
+		"ddakji":
+			put.call("ddakji", "blue", Vector3(0.28, 0, 0.30), Vector3(0, 0.5, 0))
+			put.call("ddakji", "red", Vector3(-0.28, 0.24, -0.26), Vector3(0.10, -0.2, 0.14))
+		"bisa":
+			put.call("bisa", "stand", Vector3(0.10, 0, 0.12))
+			put.call("bisa", "mine", Vector3(-0.42, 0, -0.42), Vector3(0, 0.4, 0))
+		"tuho":
+			put.call("tuho", "jar", Vector3.ZERO)
+			for row: Array in [["red", -0.10, 0.16], ["blue", 0.10, -0.10], ["red", 0.02, 0.02]]:
+				put.call("tuho", row[0], Vector3(row[1], 1.78, 0.04), Vector3(-PI * 0.5, row[2], 0))
+		"neol":
+			put.call("neol", "bale", Vector3.ZERO)
+			var board: Node3D = put.call("neol", "board", Vector3(0, 0.61, 0), Vector3(0, 0, 0.21))
+			board.scale = Vector3(0.62, 1.4, 1.5)
+		"geune":
+			put.call("geune", "frame", Vector3.ZERO)
+			put.call("geune", "seat", Vector3(0, 1.0, 0), Vector3.ZERO, 1.5)
+			for side: float in [-1.0, 1.0]:
+				var rope := MeshInstance3D.new()
+				var tube := CylinderMesh.new()
+				tube.top_radius = 0.06
+				tube.bottom_radius = 0.06
+				tube.height = 4.5
+				rope.mesh = tube
+				var paint := StandardMaterial3D.new()
+				paint.albedo_color = Color("#c9a26a")
+				rope.material_override = paint
+				rope.position = Vector3(side * 0.54, 3.25, 0)
+				all.add_child(rope)
+	return all
 
 
 func _init() -> void:
@@ -53,9 +106,12 @@ func _run() -> void:
 	var camera := Camera3D.new()
 	camera.fov = 14.0
 	view.add_child(camera)
+	var only := OS.get_cmdline_user_args()
 	for name_: String in LIST:
+		if not only.is_empty() and name_ not in only:
+			continue
 		var spec: Array = LIST[name_]
-		var node: Node3D = Clay.prop(spec[0])
+		var node: Node3D = _set_out(str(spec[0]).trim_prefix("+")) if str(spec[0]).begins_with("+") else Clay.prop(spec[0])
 		view.add_child(node)
 		var wide: float = spec[2]
 		var way: Vector2 = spec[1]

@@ -257,5 +257,5 @@ func auto_play(_delta: float) -> void:
 	var nm := lerpf(FROM, TO, _shuttle)
 	for index: int in range(_lines.size()):
 		if index not in _good and nm >= float(_lines[index]) - 0.5 and nm < float(_lines[index]) + 6.0:
-			press("act")
+			tap("act")
 			return

@@ -257,6 +257,7 @@ func auto_play(_delta: float) -> void:
 	if _state == "aim" and _clock > 0.6:
 		_x = _best_x
 		_preview()
+		show_key("act")
 		_launch()
 
 

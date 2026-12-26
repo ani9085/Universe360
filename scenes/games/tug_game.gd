@@ -357,5 +357,6 @@ func auto_play(_delta: float) -> void:
 				if duo and rng.randf() < 0.12:
 					note["slip%d" % who] = true        # 자동 놀이끼리는 가끔 놓쳐야 승부가 난다
 				else:
+					show_key("act", who)
 					_heft(who)
 				return

@@ -618,5 +618,7 @@ func _draw_facts(c: Control) -> void:
 
 func auto_play(_delta: float) -> void:
 	_auto_way = fall.think()
+	show_way(Vector2(_auto_way.x, -_auto_way.y))
 	if fall.ground_in() < Fall.BEST:
+		show_key("act")
 		_puff_up()

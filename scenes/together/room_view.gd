@@ -208,6 +208,10 @@ func _play(id: String) -> void:
 	game.setup_game(_main, given)
 	game.finished.connect(func(stars: int) -> void: _on_finished(game, stars))
 	_first = 1 - _first
+	game.wants_fresh.connect(func() -> void:
+		_first = 1 - _first          # 시범은 판으로 치지 않는다
+		_main.blink(_play.bind(id), true)
+	)
 	_sheet = game
 	_main.open_sheet(game)
 	if auto:

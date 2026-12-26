@@ -7,6 +7,7 @@ const Route := preload("res://scenes/surface/route.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const WorldLooks := preload("res://scenes/surface/world_looks.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
+const Company := preload("res://scenes/surface/company.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
 
@@ -18,6 +19,37 @@ static func run(t: RefCounted) -> void:
 	_lakes(t)
 	_far_side(t)
 	_elbow_room(t)
+	_company(t)
+
+
+## 길동무가 집 뒤에 걸려 40 m 뒤처질 때까지 서 있었다. 곧장 가다 막히면 돌아가고, 갇힌 자리에서는 조금 뒤에 질러 온다.
+static func _company(t: RefCounted) -> void:
+	t.suite("surface — 길동무가 집을 돌아서 온다")
+	var home := {"flat": Vector2(0, -20), "radius": 9.0}
+	_follow(t, "집 바로 뒤", [home], Vector2(0, -32), 2.6, true)
+	_follow(t, "집 모서리", [home], Vector2(5, -34), 2.4, true)
+	_follow(t, "붙어 있는 집 두 채", [home, {"flat": Vector2(13, -22), "radius": 8.0}], Vector2(6, -34), 3.4, true)
+	_follow(t, "세 채에 둘러싸인 안쪽", [home, {"flat": Vector2(15, -30), "radius": 9.0}, {"flat": Vector2(-15, -30), "radius": 9.0}, {"flat": Vector2(0, -42), "radius": 9.0}],
+			Vector2(0, -31), 5.0, false)
+
+
+static func _follow(t: RefCounted, words: String, spots: Array, from: Vector2, most: float, outside: bool) -> void:
+	var walker := _walker(spots, Vector2.ZERO)
+	var guide: Node3D = Walker.new()
+	var step: RefCounted = Company.new().setup(guide)
+	var way: Vector3 = walker.beside_walls(PlanetMap.normal_at(from.x, from.y))
+	var inside := false
+	var seconds := 0.0
+	while walker.distance_to(way) > Company.NEAR and seconds < 12.0:
+		way = step.step(way, walker.normal, walker.walls, 1.0 / 60.0)
+		seconds += 1.0 / 60.0
+		for wall: Dictionary in walker.walls:
+			inside = inside or way.angle_to(wall["normal"]) < float(wall["angle"]) - 0.0005
+	t.ok(seconds <= most, "%s: %.1f초 안에 곁으로 온다(%.1f초)" % [words, most, seconds])
+	if outside:
+		t.ok(not inside, "%s: 집을 뚫지 않는다" % words)
+	guide.free()
+	walker.free()
 
 
 ## 행성 뒤쪽의 섬은 둥글게 솟는다. 평면으로 편 좌표로 재면 뒤쪽에서 가늘게 눌려, 섬이 칼날처럼 서서 타이탄의 뗏목을 뚫고 올라왔다.

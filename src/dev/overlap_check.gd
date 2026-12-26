@@ -143,14 +143,14 @@ func _note(job: String, what: String, depth: float, place: String, more: String 
 		if depth <= float(one["depth"]):
 			return
 		one.merge({"depth": depth, "place": place, "more": more}, true)
-	if job == "놀이" and depth > 0.4:
+	if job.begins_with("놀이") and depth > 0.4:
 		_picture(what)
 
 
 ## 가장 깊이 겹친 순간의 화면을 남긴다.
 func _picture(what: String) -> void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_jpg(_folder.path_join(what.replace(":", "").replace(" ", "_").replace("×", "x") + ".jpg"), 0.8)
+	get_viewport().get_texture().get_image().save_jpg(_folder.path_join(what.replace(":", "").replace("/", "_").replace(" ", "_").replace("×", "x") + ".jpg"), 0.8)
 
 
 func _sum_up() -> void:
@@ -295,6 +295,7 @@ func _things(view: Node, place: String) -> Array:
 	if world.symbol != null:
 		out.append(_gather("상징물", world.symbol))
 	out.append(_gather("돌림판", view._wheel))
+	out.append(_gather("놀이 보따리", view._mat))
 	for piece: Node3D in view._road_door.get_children():
 		out.append(_gather("별길 문" if piece.position.z > -2.0 else "봉투 계단", piece))
 	out.append(_gather("로켓", view._ship.body))

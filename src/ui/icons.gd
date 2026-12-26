@@ -49,7 +49,8 @@ const SHAPES := {
 
 ## 모형을 찍은 물건 그림이 있는 이름. 뜻이 같은 이름은 같은 물건을 쓴다.
 const THINGS := {"map": "map", "constellation": "constellation", "planet": "planet", "album": "album", "book": "book", "base": "base", "menu": "menu",
-		"letter": "letter", "bond": "bond", "bond_full": "bond", "star": "star", "fuel": "fuel", "clock": "clock", "lock": "lock", "gift": "gift", "rocket": "rocket", "box": "box", "wheel": "wheel", "dance": "dance"}
+		"letter": "letter", "bond": "bond", "bond_full": "bond", "star": "star", "fuel": "fuel", "clock": "clock", "lock": "lock", "gift": "gift", "rocket": "rocket", "box": "box", "wheel": "wheel", "dance": "dance",
+		"jegi": "jegi", "tops": "tops", "gonggi": "gonggi", "ddakji": "ddakji", "bisa": "bisa", "tuho": "tuho", "neol": "neol", "geune": "geune", "bundle": "bundle"}
 
 static var _cache: Dictionary = {}
 

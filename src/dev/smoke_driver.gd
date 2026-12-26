@@ -303,6 +303,16 @@ func _state() -> Dictionary:
 
 
 ## 옮김: 검사 시간을 줄이려고 상태를 손대는 곳
+## 앞 단계 없이 골라 할 때는 지구에 서 있으므로 달로 옮긴다.
+func _on_moon() -> void:
+	const MOON := "sol.earth.moon"
+	if _main.view.get("world") != null and _state()["ship"]["body_id"] == MOON and _state()["ship"]["mode"] == Schema.SURFACE:
+		return
+	_move(MOON, true)
+	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _wait(0.6)
+
+
 func _move(place: String, on_ground: bool, change: Callable = Callable()) -> void:
 	if _main.sheet() != null:
 		_main.close_sheet()
@@ -354,7 +364,7 @@ func _run_smoke() -> void:
 		await _press("English")
 		return
 	await _begin()
-	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "base": _base,
+	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "land": _land, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in OS.get_cmdline_user_args():
@@ -432,9 +442,14 @@ func _play_here(name_: String) -> void:
 		return
 	await _press(play.text)
 	await _wait(1.0)
-	var game: Control = _main.sheet()
-	if not _check(game != null and game.has_method("start_play"), "놀이가 열린다"):
+	if not _check(_main.sheet() != null and _main.sheet().has_method("start_play"), "놀이가 열린다"):
 		return
+	await _play_out(name_)
+
+
+## 설명이 펼쳐진 놀이를 시작해 끝까지 하고 마을로 돌아온다.
+func _play_out(name_: String) -> void:
+	var game: Control = _main.sheet()
 	await _press("시작하기")
 	_check(await _until(func() -> bool: return game.phase == "play", 4.0), "놀이가 시작된다")
 	game.auto = true
@@ -673,6 +688,7 @@ func _hidden() -> void:
 func _outing() -> void:
 	_note("■ 보물찾기, 행성 돌림판, 탐험 수첩")
 	const MOON := "sol.earth.moon"
+	await _on_moon()
 	var view: Node = _main.view
 	var who: int = _session().bond.map_keeper(MOON)
 	_check(await _walk_to(view.folk.way_of(who), 11.0, 30.0), "보물 지도를 가진 이웃 앞까지 간다")
@@ -709,7 +725,12 @@ func _outing() -> void:
 	await _click((book._cells["treasure"] as Button).get_global_rect().get_center())
 	await _wait(0.8)
 	_check("treasure" in _session().bond.stamped(_state(), MOON), "칸을 누르면 도장이 찍힌다")
-	await _press("이 쪽의 도장 모두 찍기")
+	# 단추는 찍을 것이 둘 넘게 쌓여야 나온다. 이 단계만 따로 돌리면 하나뿐이라 그 칸을 눌러 찍는다
+	var left: Array = _session().bond.waiting(_state(), MOON)
+	if left.size() > 1:
+		await _press("이 쪽의 도장 모두 찍기")
+	elif left.size() == 1:
+		await _click((book._cells[left[0]] as Button).get_global_rect().get_center())
 	await _wait(1.4)
 	_check(_session().bond.waiting(_state(), MOON).is_empty(), "해낸 일의 도장을 모두 찍는다(%d개)" % _session().bond.stamped(_state(), MOON).size())
 	await _shot("stamps")
@@ -738,6 +759,42 @@ func _outing() -> void:
 	_check("wheel" in _session().bond.stamped(_state(), MOON), "돌림판 도장도 찍는다")
 	await _key(KEY_ESCAPE)
 	await _wait(0.4)
+
+
+## 놀이 보따리를 풀어 마당 놀이를 고르고, 시범을 본 다음 끝까지 한다.
+func _yard() -> void:
+	_note("■ 놀이 보따리와 시범")
+	const MOON := "sol.earth.moon"
+	await _on_moon()
+	var view: Node = _main.view
+	_check(await _walk_to(PlanetMap.normal_at(view.world.mat.x, view.world.mat.y), 7.0, 40.0), "놀이 보따리 앞까지 간다")
+	view.walker.stop()
+	await _wait(0.4)
+	_check(view._use.get("kind", "") == "bundle", "보따리를 풀라고 알려 준다")
+	await _key(KEY_F)
+	await _wait(0.8)
+	var sheet: Control = _main.sheet()
+	if not _check(sheet != null and sheet.has_method("setup_bundle"), "놀이 보따리가 펼쳐진다"):
+		return
+	_check(sheet._cards.size() == 8, "놀이가 여덟 가지 있다")
+	await _click((sheet._cards[sheet._ids.find("tuho")] as Button).get_global_rect().get_center())
+	await _wait(0.5)
+	await _shot("bundle")
+	await _press("시작하기")
+	await _wait(1.2)
+	var game: Control = _main.sheet()
+	if not _check(game != null and game.has_method("show_how") and game._id() == "tuho", "고른 놀이의 설명이 펼쳐진다"):
+		return
+	await _shot("yard_intro")
+	await _press("시범 보기")
+	_check(await _until(func() -> bool: return game.demo and game.phase == "play" and game._thrown >= 1, 20.0), "시범이 스스로 던져 보인다")
+	await _shot("yard_how")
+	await _key(KEY_SPACE)
+	var shown := game.get_instance_id()      # 시범 화면은 닫히며 사라지므로 번호로 견준다
+	_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().get_instance_id() != shown and _main.sheet().get("phase") == "intro", 6.0), "아무 글쇠나 누르면 설명으로 돌아온다")
+	await _wait(1.0)
+	await _play_out("yard_play")
+	_check(int(Schema.bond_of(_state(), MOON)["yard"].get("tuho", 0)) >= 1, "이곳에서 딴 별이 보따리에 적힌다")
 
 
 ## 지구의 산에 오르고 다리를 건넌다.

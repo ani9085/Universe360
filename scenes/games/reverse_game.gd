@@ -155,5 +155,5 @@ func auto_play(_delta: float) -> void:
 	if _state == "ask" and _clock > 0.5:
 		for shape: int in range(3):
 			if Hands.judge(shape, _hand.shape) == ORDERS[_order][1]:
-				press(str(shape + 1))
+				tap(str(shape + 1))
 				return

@@ -503,6 +503,7 @@ func auto_play(delta: float) -> void:
 		if _auto_foot <= 0.0:
 			_auto_foot = 0.17
 			_auto_side = not _auto_side
+			show_key("left" if _auto_side else "right")
 			_foot("left" if _auto_side else "right")
 	elif run.state == "air" and run.landing() < run.target - 0.15:
 		held["act"] = true

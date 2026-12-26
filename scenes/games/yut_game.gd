@@ -473,9 +473,11 @@ func auto_play(_delta: float) -> void:
 	if not _ours():
 		return
 	if _state == "aim" and _clock > 0.15 and absf(_power - 0.5) < 0.2:
+		show_key("act", _turn)
 		_act("act")
 	elif _state == "pick" and _clock > 0.15:
 		var pick: Array = Yut.choose(_board, _turn, _values, 1.0, func() -> float: return 0.0)
+		show_key("act", _turn)
 		for number: int in range(_choices_now.size()):
 			if _values[_choices_now[number][0]] == _values[pick[0]] and _choices_now[number][1] == pick[1]:
 				_go(_choices_now[number])

@@ -120,9 +120,9 @@ static func _rules(t: RefCounted) -> void:
 			"INVALID_PLACEMENT", "산이나 강에는 지을 수 없다")
 
 
-## 행성 돌림판과 별길 문이 설 자리에는 시설이 들어서지 않는다. 예전에는 기지가 자라며 돌림판과 문을 뚫고 지어졌다.
+## 행성 돌림판과 별길 문이 설 자리, 놀이 보따리를 펼 자리에는 시설이 들어서지 않는다. 예전에는 기지가 자라며 돌림판과 문을 뚫고 지어졌다.
 static func _stands(t: RefCounted) -> void:
-	t.suite("scenery — 돌림판과 별길 문의 자리를 비워 둔다")
+	t.suite("scenery — 돌림판, 별길 문, 놀이 보따리의 자리를 비워 둔다")
 	for seed: int in [360, 77, 5]:
 		var game: RefCounted = t.session(seed)
 		for place: String in Scenery.PLANS.keys():
@@ -134,7 +134,7 @@ static func _stands(t: RefCounted) -> void:
 			var made: Dictionary = Scenery.of(place, land["seed"], land["generator_version"], game.balance.native_count(place), land["deposits"])
 			var held: Array = made["stands"]["cells"].keys()
 			var tag := "%s/%d " % [place, seed]
-			t.ok(made["stands"]["wheel"] != Vector2.INF and made["stands"]["road"] != Vector2.INF and held.size() == 3, tag + "돌림판 한 칸, 별길 문과 계단 두 칸")
+			t.ok(made["stands"]["wheel"] != Vector2.INF and made["stands"]["road"] != Vector2.INF and made["stands"]["yard"] != Vector2.INF and held.size() == 4, tag + "돌림판 한 칸, 별길 문과 계단 두 칸, 놀이 보따리 한 칸")
 			t.ok(held.all(func(cell: int) -> bool: return not made["cells"].has(cell)), tag + "산과 강을 비켜 있다")
 			t.ok(land["deposits"].all(func(pile: Dictionary) -> bool: return not held.has(int(pile["grid_y"]) * Terrain.GRID + int(pile["grid_x"]))), tag + "광물을 비켜 있다")
 			var free: Vector2i = game.advisor.free_cell(land)

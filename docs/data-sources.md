@@ -184,7 +184,7 @@ K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
 | 북극성 | [Polaris](https://en.wikipedia.org/wiki/Polaris), [Pole star](https://en.wikipedia.org/wiki/Pole_star), [Cepheid variable](https://en.wikipedia.org/wiki/Cepheid_variable), [Henrietta Swan Leavitt](https://en.wikipedia.org/wiki/Henrietta_Swan_Leavitt), [Stellar parallax](https://en.wikipedia.org/wiki/Stellar_parallax), [Magnetic declination](https://en.wikipedia.org/wiki/Magnetic_declination), [Yunnori](https://en.wikipedia.org/wiki/Yunnori), [Evans et al. 2024](https://arxiv.org/abs/2407.09641), [Universe Today](https://www.universetoday.com/articles/polaris-earths-north-star-has-a-surprisingly-spotted-surface), [윷놀이](https://ko.wikipedia.org/wiki/윷놀이) |
 | 베텔게우스 | [Betelgeuse](https://en.wikipedia.org/wiki/Betelgeuse), [Great Dimming](https://en.wikipedia.org/wiki/Great_Dimming), [Chandrasekhar limit](https://en.wikipedia.org/wiki/Chandrasekhar_limit), [Subrahmanyan Chandrasekhar](https://en.wikipedia.org/wiki/Subrahmanyan_Chandrasekhar), [Joyce et al. 2020](https://arxiv.org/abs/2006.09837), [NASA Webb](https://science.nasa.gov/asset/webb/massive-stars-engines-of-creation-infographic) |
 | 은하년과 이른 공룡, 북극성이 북쪽에 가장 가까워지는 때, 지구의 적도 지름, 태양의 자전, 0등급의 기준 | [Galactic year](https://en.wikipedia.org/wiki/Galactic_year), [Dinosaur](https://en.wikipedia.org/wiki/Dinosaur), [Polaris](https://en.wikipedia.org/wiki/Polaris), [Earth](https://en.wikipedia.org/wiki/Earth), [Solar rotation](https://en.wikipedia.org/wiki/Solar_rotation), [Vega](https://en.wikipedia.org/wiki/Vega) |
-| 놀이와 옛이야기 | [줄다리기](https://ko.wikipedia.org/wiki/줄다리기), [공기놀이(문화체육관광부)](https://www.mcst.go.kr/usr/child/enter/play/gonggi.jsp), [연날리기](https://encykorea.aks.ac.kr/Article/E0004249), [삼태성](https://ko.wikipedia.org/wiki/삼태성), [별을 보고 나는 새(스미스소니언)](https://nationalzoo.si.edu/migratory-birds/news/stellar-migrant) |
+| 놀이와 옛이야기 | [줄다리기](https://ko.wikipedia.org/wiki/줄다리기), [공기놀이(문화체육관광부)](https://www.mcst.go.kr/usr/child/enter/play/gonggi.jsp), [연날리기](https://encykorea.aks.ac.kr/Article/E0036725), [삼태성](https://ko.wikipedia.org/wiki/삼태성), [별을 보고 나는 새(스미스소니언)](https://nationalzoo.si.edu/migratory-birds/news/stellar-migrant) |
 
 북극성까지의 거리는 히파르코스 값(약 433광년)과 2024년의 값(약 447광년)이 다릅니다. 게임은 2024년 값을 씁니다.
 
@@ -349,6 +349,28 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - 보물 이야기에서 해를 적은 널리 알려진 일들(스푸트니크, 가가린, 아폴로 11호, 허블과 웹 망원경, 해왕성·천왕성·명왕성·세레스의 발견, 그레고리력, 튀코의 새 별, 라이트 형제, 핼리 혜성의 1986년 탐사선, 쌍둥이 화성 탐사차, 화성의 두 달)
 - 모스 부호의 SOS, 크레셴도, 우리 시조의 네 박자, 앞뒤로 읽어도 같은 낱말, 코를 막으면 콧소리가 나지 않는 것, 터지는 소리와 입술 모양, 무전기로 말하는 차례
 - 춤의 까닭 가운데 고양이의 발끝 걸음, 떨면 열이 나는 것, 가스 행성에 디딜 땅이 없는 것, 별에서 알맞게 떨어져야 물이 흐른다는 것
+
+### 놀이마다의 설명과 마당 놀이
+
+놀이를 열면 나오는 "어떤 놀이인지" 한 문단(`src/content/plays.gd`)과 놀면서 읽는 까닭을 확인한 곳입니다(2026-12-26).
+
+| 놀이 | 확인한 곳 |
+|---|---|
+| 제기차기 (엽전과 종이, 설날 무렵, 땅강아지·어지자지·헐랭이) | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0051251), [문화체육관광부](https://www.mcst.go.kr/usr/child/enter/play/jegichagi.jsp) |
+| 비석치기 (던지기부터 발등·무릎·배·어깨·머리까지, 도둑발) | [문화체육관광부](https://www.mcst.go.kr/usr/child/enter/play/bisachigi.jsp) |
+| 투호 (삼국 시대, 조선 왕실의 잔치) | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0059493), [문화체육관광부](https://www.mcst.go.kr/usr/child/enter/play/tuhonori.jsp) |
+| 널뛰기 (설날) | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0012613). 담 너머를 보려고 뛰었다는 이야기는 넣지 않았습니다 |
+| 그네뛰기 (단오, 장대 끝의 방울) | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0007319) |
+| 팽이치기 | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0059817), [문화체육관광부](https://www.mcst.go.kr/usr/child/enter/play/paengi.jsp) |
+| 공기놀이, 굴렁쇠 굴리기, 연날리기, 줄다리기 | [공기놀이](https://encykorea.aks.ac.kr/Article/E0004249), [굴렁쇠](https://encykorea.aks.ac.kr/Article/E0006742), [연날리기](https://encykorea.aks.ac.kr/Article/E0036725), [줄다리기](https://encykorea.aks.ac.kr/Article/E0053659) |
+| 딱지치기 (두꺼운 종이, 책 표지) | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0017175), [문화체육관광부](https://www.mcst.go.kr/usr/child/enter/play/ddakjichigi.jsp) |
+| 윷놀이 | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0042794), [문화체육관광부](https://www.mcst.go.kr/usr/child/enter/play/yutnori.jsp) |
+| 가위바위보, 달고나, 무궁화 꽃과 '할머니 발걸음' | [가위바위보](https://encykorea.aks.ac.kr/Article/E0000295), [Dalgona](https://en.wikipedia.org/wiki/Dalgona), [코리아헤럴드](https://www.koreaherald.com/article/2702359), [Statues](https://en.wikipedia.org/wiki/Statues_(game)) |
+| 세단뛰기 (1896년) | [World Athletics](https://worldathletics.org/disciplines/jump/triple-jump), [Triple jump](https://en.wikipedia.org/wiki/Triple_jump) |
+| 깃털공이 늘 코르크 쪽으로 도는 것, 흔들이의 주기와 흔들이 시계, 로켓이 불꽃의 방향을 트는 것 | [Shuttlecock](https://en.wikipedia.org/wiki/Shuttlecock), [Pendulum](https://en.wikipedia.org/wiki/Pendulum), [Gimbaled thrust](https://en.wikipedia.org/wiki/Gimbaled_thrust) |
+
+"바닥은 용암"은 어디서 시작했는지 믿을 만한 자료를 찾지 못해, 아이들 놀이라고만 적었습니다.
+공기가 거의 없는 곳에서 제기가 제멋대로 뒤집힌다는 말은 술에 걸리는 공기의 힘이 없어진다는 데서 끌어낸 것입니다.
 
 ## 이용 조건 메모
 
