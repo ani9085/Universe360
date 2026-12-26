@@ -99,14 +99,17 @@ func _stand(index: int, step: float) -> void:
 
 func _wanted_view() -> Array:
 	var up := PlanetMap.normal_at(_spot.x, _spot.y)
+	# 태블릿처럼 폭이 좁은 화면에서는 그만큼 물러나 다섯이 다 보이게 한다
+	var room := get_viewport().get_visible_rect().size
+	var back := clampf(16.0 / 9.0 * room.y / maxf(room.x, 1.0), 1.0, 1.4)
 	if _picking:
 		var flat: Vector2 = _heroes[_index]["flat"].lerp(_spot, 0.62)
 		var look: Vector3 = _world.point(flat.x, flat.y, 3.1) - up * 1.9
-		var from := flat + _forward * 26.0
+		var from := flat + _forward * 26.0 * back
 		return [_world.point(from.x, from.y, 5.2), look, up]
 	# 첫 화면: 우체국과 다섯은 오른쪽, 하늘과 제목은 왼쪽
 	var target := _spot + _side * 8.5
-	var from_far := _spot + _forward * 38.0 + _side * 3.0
+	var from_far := _spot + _forward * 38.0 * back + _side * 3.0
 	return [_world.point(from_far.x, from_far.y, 7.4), _world.point(target.x, target.y, 8.6), up]
 
 

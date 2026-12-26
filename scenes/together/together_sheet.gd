@@ -166,6 +166,7 @@ func _show_wifi() -> void:
 	var typed := LineEdit.new()
 	typed.placeholder_text = "192.168.0.12"
 	typed.max_length = 20
+	typed.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL          # 점과 숫자가 가까운 글자판
 	typed.custom_minimum_size = Vector2(240, 52)
 	typed.text_submitted.connect(func(_text: String) -> void: _knock(typed.text))
 	by_hand.add_child(typed)
@@ -206,7 +207,8 @@ func _host_side(both: HBoxContainer, act: Callable, note: String) -> Button:
 	words.add_child(open)
 	line.add_child(words)
 	left.add_child(line)
-	left.add_child(Ui.para(note, 400.0, Ui.SMALL, Ui.INK_SOFT))
+	if not note.is_empty():
+		left.add_child(Ui.para(note, 400.0, Ui.SMALL, Ui.INK_SOFT))
 	return open
 
 

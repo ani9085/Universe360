@@ -169,6 +169,7 @@ func _ready() -> void:
 	_slip_layer = Ui.full(Control.new())
 	_ui.add_child(_slip_layer)
 	_toasts = Toasts.new()
+	_toasts.sky = func() -> Vector2: return hud.sky() if hud.visible else Vector2(0, hud.size.x)
 	_ui.add_child(_toasts)
 	_fade = ColorRect.new()
 	_fade.color = Color(Ui.NIGHT, 0.0)

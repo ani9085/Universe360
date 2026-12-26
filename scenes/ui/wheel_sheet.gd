@@ -40,7 +40,7 @@ func setup_wheel(main: Node, place: String) -> void:
 	_where = place
 	var session: RefCounted = main.session
 	_slots = session.balance.wheel()["slots"]
-	setup(Say.t("행성 돌림판"), BOARD + SIDE + 48.0 + 80.0, {"subtitle": session.worlds.title(place)})
+	setup(Say.t("행성 돌림판"), BOARD + SIDE + 48.0 + 80.0, {"subtitle": session.worlds.title(place), "whole": true})
 	var line := Ui.row(48)
 	body.add_child(line)
 	_board = Control.new()

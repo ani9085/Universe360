@@ -30,6 +30,7 @@ func announce(hello: Callable) -> void:
 func search() -> bool:
 	stop()
 	_in = PacketPeerUDP.new()
+	_in.set_broadcast_enabled(true)          # 안드로이드는 이것을 켜야 와이파이로 두루 보낸 소식을 받는다
 	if _in.bind(PORT) != OK:
 		_in = null
 		return false

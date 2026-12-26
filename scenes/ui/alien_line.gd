@@ -7,6 +7,7 @@ const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Script_ := preload("res://scenes/ui/alien_script.gd")
 
+const Touch := preload("res://src/ui/touch.gd")
 const TALL := 30.0
 
 var _marks: Array = []
@@ -27,12 +28,14 @@ func write(spoken: Dictionary, how: Dictionary, tall: float = TALL) -> void:
 	_marks = []
 	_sounds = []
 	_lit = -1
-	add_theme_constant_override("h_separation", 2 if spoken["joined"] else 18)
+	var small := Touch.on and Touch.grow > 1.1          # 휴대폰에서는 촘촘히 적어 종이를 낮춘다
+	add_theme_constant_override("h_separation", 2 if spoken["joined"] else (13 if small else 18))
+	var bare: bool = small and spoken["words"].all(func(word: Dictionary) -> bool: return not word["known"])
 	for word: Dictionary in spoken["words"]:
-		add_child(piece(word, how, tall))
+		add_child(piece(word, how, tall * 0.82 if small else tall, not bare))
 
 
-func piece(word: Dictionary, how: Dictionary, tall: float) -> Control:
+func piece(word: Dictionary, how: Dictionary, tall: float, told: bool = true) -> Control:
 	var known: bool = word["known"]
 	var ink := Ui.AIRBLUE if known else Ui.INK_SOFT
 	var one := Ui.column(1)
@@ -41,7 +44,8 @@ func piece(word: Dictionary, how: Dictionary, tall: float) -> Control:
 	letters.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	one.add_child(letters)
 	one.add_child(Ui.text(word["text"], Ui.SMALL, ink, known))
-	one.add_child(Ui.text(word["gloss"] if known else " ", Ui.SMALL, Ui.INK, false))
+	if told:
+		one.add_child(Ui.text(word["gloss"] if known else " ", Ui.SMALL, Ui.INK, false))
 	_marks.append(letters)
 	_sounds.append(known)
 	if known:

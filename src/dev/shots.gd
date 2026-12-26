@@ -197,6 +197,11 @@ func _go(name_: String) -> void:
 			await wait(0.8)
 			_main.open_together(value if not value.is_empty() else "here")
 			await wait(1.0)
+			if "keys" in parts:         # 휴대폰의 글자판이 올라왔을 때
+				var fields := _main.find_children("*", "LineEdit", true, false)
+				(fields[0] as LineEdit).grab_focus()
+				preload("res://src/ui/touch.gd").played_keys = 0.55
+				await wait(0.4)
 		"lobby":
 			# 방에 친구 둘이 들어온 모습. 연결은 이 컴퓨터 안에서만 연다
 			_main.show_title()

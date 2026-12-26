@@ -30,11 +30,14 @@ var _grown := 1.0              ## 작은 화면에서 종이를 키운 곱
 var _cap := 9.0                ## 자리가 잡힌 뒤의 곱. 쪽을 넘겨도 종이가 다시 커지지는 않는다
 var _news := 0
 var _growing := false
+var _whole := false            ## 조금 작아져도 늘 한눈에 다 보여야 하는 종이(돌림판처럼 그림과 단추가 짝인 것)
+var _lifted := 0.0             ## 글자판을 피해 밀어 올린 만큼
 
 
-## options: side, shade(bool), closable(bool), scroll(내용이 이 높이를 넘으면 안에서 굴림), subtitle, cover(cover.gd 의 물건 이름)
+## options: side, shade(bool), closable(bool), whole(휴대폰에서도 굴리지 않고 한눈에), scroll(내용이 이 높이를 넘으면 안에서 굴림), subtitle, cover(cover.gd 의 물건 이름)
 func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	_side = options.get("side", "center")
+	_whole = options.get("whole", false)
 	closable = options.get("closable", true)
 	_top = float(options.get("top", -1.0))
 	_floor = float(options.get("floor", -1.0))
@@ -163,14 +166,14 @@ func _grow() -> void:
 	var rim := Vector2(32, 44) if _cover != null else Vector2(20, 20)
 	var free := Vector2(room.x - Touch.side * 2.0, room.y) - Vector2(16, 12)
 	if _side == "bottom" or _floor >= 0.0 or _top >= 0.0:
-		free.y -= maxf(maxf(_floor, _top), 40.0)
+		free.y -= maxf(maxf(_floor, _top), _under())
 	var want := minf(clampf(Touch.dots / Touch.PAPER, 1.0, 1.42), free.x / (own.x + rim.x))
 	if is_instance_valid(_scroll):
 		var inside := body.get_combined_minimum_size().y
 		var chrome := own.y - _scroll.get_combined_minimum_size().y + rim.y
 		var whole := free.y / (chrome + inside)
 		if Touch.grow > 1.1:
-			want = minf(want, whole if whole >= ONE_LOOK else FINE)
+			want = minf(want, whole if whole >= (0.9 if _whole else ONE_LOOK) else FINE)
 		else:
 			want = minf(want, maxf(whole, 1.0))
 		_grown = minf(want, _cap)
@@ -178,7 +181,7 @@ func _grow() -> void:
 	else:
 		_grown = minf(minf(want, free.y / (own.y + rim.y)), _cap)
 	scale = Vector2.ONE * _grown
-	position = Vector2.ZERO
+	position = Vector2(0, -_lifted)
 	size = room / _grown
 	_growing = false
 
@@ -192,6 +195,25 @@ func _settle() -> void:
 	await get_tree().create_timer(0.25).timeout
 	if mine == _news:
 		_cap = _grown
+
+
+## 아래에 펼친 종이를 아랫변에서 띄우는 만큼. 작은 화면에서는 뒤의 모습이 더 보이게 바짝 내린다.
+func _under() -> float:
+	return 12.0 if Touch.on and Touch.grow > 1.1 else 40.0
+
+
+## 휴대폰의 글자판이 올라오면, 적고 있는 칸이 가려지지 않게 종이를 밀어 올린다.
+func _process(_delta: float) -> void:
+	if not Touch.on or not Touch.types():
+		return
+	var up := 0.0
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	if field != null and is_ancestor_of(field):
+		var foot := field.get_global_rect().end.y + _lifted + 24.0
+		up = clampf(foot - (get_viewport_rect().size.y - Touch.keyboard()), 0.0, Touch.keyboard())
+	if absf(up - _lifted) > 1.0:
+		_lifted = up
+		position.y = -up
 
 
 func _place() -> void:
@@ -210,7 +232,7 @@ func _place() -> void:
 		"right":
 			panel.position = Vector2(area.x - own.x - edge, (area.y - own.y) * 0.5)
 		"bottom":
-			panel.position = Vector2((area.x - own.x) * 0.5, area.y - own.y - 40)
+			panel.position = Vector2((area.x - own.x) * 0.5, area.y - own.y - _under())
 		_:
 			panel.position = (area - own) * 0.5
 	if _top >= 0.0:

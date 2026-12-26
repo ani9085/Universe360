@@ -49,6 +49,24 @@ static func fit(window: Window) -> void:
 		side = maxf(safe.position.x, real.x - safe.end.x) / each
 
 
+## 사진을 찍을 때 글자판이 올라온 척하는 키(화면 높이의 몇 배). 놀이에서는 늘 0
+static var played_keys := 0.0
+
+
+## 화면 글자판이 있는 기기인가
+static func types() -> bool:
+	return played_keys > 0.0 or DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)
+
+
+## 올라와 있는 화면 글자판의 키(캔버스 좌표)
+static func keyboard() -> float:
+	var tall := DisplayServer.window_get_size().y
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	if played_keys > 0.0:
+		return played_keys * root.get_visible_rect().size.y
+	return DisplayServer.virtual_keyboard_get_height() * root.get_visible_rect().size.y / maxf(tall, 1.0)
+
+
 ## 화면의 단추를 보일 때인가
 static func fingers() -> bool:
 	return on and not pad

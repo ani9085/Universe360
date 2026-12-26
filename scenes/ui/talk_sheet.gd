@@ -21,7 +21,9 @@ const Alien := preload("res://src/content/alien.gd")
 const Line := preload("res://scenes/ui/alien_line.gd")
 const TongueSheet := preload("res://scenes/ui/tongue_sheet.gd")
 
-const LEFT := 760.0
+const WIDE := 760.0
+const NARROW := 600.0          ## 휴대폰에서는 할 일을 두 줄로 나란히 놓아 종이를 낮춘다
+const ACTS := 470.0
 const MOST := 5              ## 한 번에 보여 주는 단추 수
 ## 말이 통하지 않을 때 마음을 전하는 몸짓 [단추, 그다음에 일어난 일]
 const GESTURES := {
@@ -42,7 +44,8 @@ var _index := 0
 var _person: Dictionary = {}
 var _speech: Label
 var _extra: VBoxContainer
-var _acts: VBoxContainer
+var _acts: Container
+var LEFT := WIDE               ## 이웃의 말이 적히는 폭
 var _page := ""
 var _story := 0
 var _how: Dictionary = {}          ## 이곳의 말. 우리말이 통하는 곳이면 비어 있다
@@ -58,11 +61,13 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	_index = index
 	var session: RefCounted = main.session
 	_person = session.worlds.neighbour(place, index, session.captain_id())
+	var small := Touch.on and Touch.grow > 1.1
+	LEFT = NARROW if small else WIDE
 	setup(_person["name"], 1280, {"side": "bottom", "shade": false, "head": false})
 	var line := Ui.row(40)
 	body.add_child(line)
 	var left := Ui.column(12)
-	left.custom_minimum_size = Vector2(LEFT, 232)
+	left.custom_minimum_size = Vector2(LEFT, 176 if small else 232)
 	line.add_child(left)
 	var names := Ui.row(14)
 	names.add_child(Ui.title(_person["name"]))
@@ -91,7 +96,13 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 		_speech.utterer().over.connect(_line.light.bind(-1))
 	_extra = Ui.column(8)
 	left.add_child(_extra)
-	_acts = Ui.column(10)
+	if small:
+		_acts = GridContainer.new()
+		_acts.add_theme_constant_override("h_separation", 10)
+		_acts.add_theme_constant_override("v_separation", 10)
+		_acts.child_order_changed.connect(_fold, CONNECT_DEFERRED)
+	else:
+		_acts = Ui.column(10)
 	_acts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(_acts)
 	var shut := Ui.icon_button("close", Say.t("그만 이야기하기 (Esc)"), close)
@@ -105,6 +116,22 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 		_first_contact()
 	else:
 		_greet()
+
+
+## 할 일이 셋이 넘고 두 줄로 나란히 놓아도 글이 다 들어가면 그렇게 놓는다. 글이 긴 말에서는 글자를 조금 줄인다.
+func _fold() -> void:
+	if not is_instance_valid(_acts) or not _acts.is_inside_tree():
+		return
+	var buttons: Array = _acts.get_children().filter(func(one: Node) -> bool: return one is Button and not one.is_queued_for_deletion())
+	var grid := _acts as GridContainer
+	grid.columns = 2 if buttons.size() > 3 else 1
+	for one: Button in buttons:
+		one.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		one.remove_theme_font_size_override("font_size")
+		var size_ := Ui.BODY
+		while size_ > Ui.SMALL and one.get_combined_minimum_size().x > (ACTS - 10.0) * 0.5 and grid.columns == 2:
+			size_ -= 2
+			one.add_theme_font_size_override("font_size", size_)
 
 
 func _greet() -> void:

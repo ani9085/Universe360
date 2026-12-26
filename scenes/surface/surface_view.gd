@@ -444,8 +444,15 @@ func _show_title(first: bool) -> void:
 	_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_title.offset_top = 58
+	var wide := TITLE_WIDTH
+	if Touch.on and Touch.grow > 1.1:
+		# 작은 화면에서는 이름표와 할 일 종이가 커서, 그 사이의 하늘에 들어가게 쓴다
+		var sky: Vector2 = _main.hud.sky()
+		wide = clampf(sky.y - sky.x - 60.0, 420.0, TITLE_WIDTH)
+		_title.offset_left = (sky.x + sky.y - _main.hud.size.x) * 0.5
+		_title.offset_right = _title.offset_left
 	var words: String = _session.worlds.title(_place)
-	var name_ := Ui.sticker(Ui.title(words, Ui.fitted(words, "title", 84, TITLE_WIDTH)), 20)
+	var name_ := Ui.sticker(Ui.title(words, Ui.fitted(words, "title", 84, wide)), 20)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_child(name_)
 	if _session.worlds.is_exo(_place):
@@ -460,8 +467,8 @@ func _show_title(first: bool) -> void:
 		slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var said: String = _session.worlds.arrive_text(_place).replace(". ", ".\n").replace("。", "。\n").trim_suffix("\n")
 		var line := Ui.text(said)
-		if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", 1000, TITLE_WIDTH * 1000.0 / Ui.BODY) < 1000):
-			line = Ui.para(said, TITLE_WIDTH - 60.0)
+		if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", 1000, wide * 1000.0 / Ui.BODY) < 1000):
+			line = Ui.para(said, wide - 60.0)
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.add_theme_constant_override("line_spacing", 5)
 		slip.add_child(line)

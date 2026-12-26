@@ -123,6 +123,8 @@ func _show_detail(id: String) -> void:
 	var act: Button = Ui.action(Say.t("새 편지 읽기"), open) if fresh else Ui.button(Say.t("다시 읽기"), open)
 	act.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_detail.add_child(act)
+	if Touch.on and Touch.grow > 1.1:
+		_detail.move_child(act, 2)          # 낮은 화면에서는 글이 길어도 단추가 가려지지 않게 위에 둔다
 
 
 ## 편지가 오는 조건을 문장으로.

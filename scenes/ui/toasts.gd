@@ -4,12 +4,14 @@ extends VBoxContainer
 
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const LIMIT := 3
 const MARKS := {
 	"good": ["check", Ui.AIRBLUE], "warm": ["star", Ui.STAR], "letter": ["letter", Ui.AIRBLUE],
 	"error": ["close", Ui.POSTBOX],
 }
 
+var sky := Callable()              ## () → Vector2(왼쪽 끝, 오른쪽 끝). 작은 화면에서 이름표와 할 일 종이 사이의 빈 하늘
 var _last_text := ""
 var _last_time := -10.0
 
@@ -38,11 +40,18 @@ func show_message(words: String, kind: String = "info") -> void:
 	var line := Ui.row(12)
 	if MARKS.has(kind):
 		line.add_child(Ui.icon(MARKS[kind][0], 24, MARKS[kind][1]))
+	var most := 820.0
+	if sky.is_valid() and Touch.on and Touch.grow > 1.1:
+		var free: Vector2 = sky.call()
+		most = clampf(free.y - free.x - 130.0, 380.0, 820.0)
+		var aside: float = (free.x + free.y - get_viewport_rect().size.x) * 0.5
+		offset_left = aside - 460.0
+		offset_right = aside + 460.0
 	var font: Font = Ui.font()
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
-	var label := Ui.para(words) if wide > 820.0 else Ui.text(words)
-	if wide > 820.0:
-		label.custom_minimum_size.x = 820.0
+	var label := Ui.para(words) if wide > most else Ui.text(words)
+	if wide > most:
+		label.custom_minimum_size.x = most
 	line.add_child(label)
 	slip.add_child(line)
 	slip.set_meta("since", now)

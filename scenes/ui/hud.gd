@@ -454,6 +454,14 @@ func task_bottom() -> float:
 	return _task.offset_top + _task.size.y * _task.scale.y
 
 
+## 위쪽 두 종이(이름표와 할 일) 사이의 빈 하늘 [왼쪽 끝, 오른쪽 끝]
+func sky() -> Vector2:
+	var to: float = size.x + _task.offset_right - _task.get_combined_minimum_size().x * _task.scale.x if _task.visible else size.x
+	# 지도에는 이름표 대신 눈금자가 있다. 오른쪽과 같은 만큼 비운다
+	var from: float = _place.position.x + _place.get_combined_minimum_size().x * _place.scale.x if _place.visible else size.x - to
+	return Vector2(from, to)
+
+
 ## 화면을 덮고 있는 종이들. 지도의 이름표가 그 밑으로 들어가지 않게 알려 준다.
 func papers() -> Array:
 	var out: Array = []
@@ -508,7 +516,21 @@ func _centre(tag: Control, lift: float = 44.0) -> void:
 	# 오른쪽 아래 단추 줄과 겹칠 만큼 길면 그만큼 왼쪽으로 비킨다
 	if Touch.on and not _kind.begins_with("surface"):
 		var from: float = 30.0 + Touch.side + _tools.get_combined_minimum_size().x * _tools.scale.x + 30.0
+		lift = 22.0                       # 오른쪽에 길게 펼친 목적지 종이 밑으로 지나가게 낮춘다
+		tag.scale = Vector2.ONE
 		tag.offset_left = from + tag.get_combined_minimum_size().x * tag.scale.x * 0.5 - size.x * 0.5
+		tag.offset_right = tag.offset_left
+		tag.offset_top = -lift
+		tag.offset_bottom = -lift
+		return
+	if Touch.on and tag == _help:
+		# 걷는 막대와 물건 단추 사이. 글이 긴 말에서는 그 사이에 들어갈 만큼 줄인다
+		var start: float = _pad.home().x + Touch.mm(WalkPad.PAD * 0.5) + 18.0
+		var stop: float = size.x - 30.0 - Touch.side - _tools.get_combined_minimum_size().x * _tools.scale.x - 18.0
+		var wide: float = tag.get_combined_minimum_size().x
+		tag.scale = Vector2.ONE * clampf((stop - start) / maxf(wide, 1.0), 0.8, minf(Touch.grow, 1.15))
+		var middle := clampf(size.x * 0.5, start + wide * tag.scale.x * 0.5, maxf(stop - wide * tag.scale.x * 0.5, start + wide * tag.scale.x * 0.5))
+		tag.offset_left = middle - size.x * 0.5
 		tag.offset_right = tag.offset_left
 		tag.offset_top = -lift
 		tag.offset_bottom = -lift
