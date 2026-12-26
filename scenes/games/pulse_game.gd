@@ -276,7 +276,8 @@ func _paint_strip(c: Control) -> void:
 		for beat: int in range(BEATS):
 			_moments.append((beat + 0.5) / BEATS)
 		_heard = BEATS
-	var along := clampf(_clock / (BEATS * 0.4), 0.0, 1.0) if _state == "print" and phase == "play" else 1.0
+	# 시작을 기다리는 동안 다 그어 두면 답이 미리 보인다
+	var along := clampf(_clock / (BEATS * 0.4), 0.0, 1.0) if _state == "print" and phase != "intro" else 1.0
 	var line := PackedVector2Array()
 	var base := STRIP.position.y + 178.0
 	var noise := RandomNumberGenerator.new()
@@ -339,8 +340,7 @@ func _paint_wave(c: Control) -> void:
 	# 어긋남
 	var bar := Rect2(PLOT.end.x - 224, PLOT.position.y + 20, 204, 18)
 	words_beside(c, Say.t("어긋남"), Vector2(bar.position.x - 12, bar.get_center().y), -1, 18)
-	c.draw_rect(bar, Ui.PAPER_SHADE)
-	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * _miss, bar.size.y)), Ui.AIRBLUE)
+	tube(c, bar.grow(2), _miss)
 
 
 func auto_play(delta: float) -> void:

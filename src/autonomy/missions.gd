@@ -47,9 +47,10 @@ func _post(state: Dictionary) -> Array:
 	var missions: Array = []
 	var earth: Dictionary = Schema.bond_of(state, Schema.EARTH)
 	var mail: int = int(state["mail"])
+	var home: bool = state["ship"]["body_id"] == Schema.EARTH and state["ship"]["mode"] != Schema.FLIGHT        # 다른 별에 있으면 어디서 하는 일인지 적는다
 	missions.append(_mission("hero", Say.t("집배원을 골라요"), Say.t("우체국 문 앞에서 누구와 떠날지 골라요."), not str(state["hero"]).is_empty()))
-	missions.append(_mission("greet_chief", Say.t("국장님께 인사해요"), Say.t("우체국 앞에 서 있는 국장님에게 걸어가요."), 0 in earth["greeted"] or mail > 0, Schema.EARTH))
-	missions.append(_mission("play_earth", Say.t("가위바위보를 해요"), Say.t("놀이판 앞에서 동료와 한 판 해요. 친해진 만큼 연료가 차요."), int(earth["plays"]) > 0 or mail > 0, Schema.EARTH))
+	missions.append(_mission("greet_chief", Say.t("국장님께 인사해요"), Say.t("우체국 앞에 서 있는 국장님에게 걸어가요.") if home else Say.t("지구 우체국 앞에서 국장님이 기다려요. 지구에 들르면 인사해요."), 0 in earth["greeted"] or mail > 0, Schema.EARTH))
+	missions.append(_mission("play_earth", Say.t("가위바위보를 해요"), Say.t("놀이판 앞에서 동료와 한 판 해요. 친해진 만큼 연료가 차요.") if home else Say.t("지구 우체국의 놀이판에서 하는 놀이예요. 지구에 들르면 한 판 해요."), int(earth["plays"]) > 0 or mail > 0, Schema.EARTH))
 	for index: int in range(_worlds.delivery_count()):
 		var post: Dictionary = _worlds.delivery(index)
 		var place: String = post["to"]

@@ -3,7 +3,9 @@ extends Control
 
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const EDGE := Vector2(120, 110)
+const FLOOR := 190.0             ## 아래쪽 가장자리. "F 말 걸기" 쪽지를 가리지 않게 더 띄운다
 
 var _tags: Dictionary = {}
 
@@ -22,7 +24,7 @@ func show_pins(pins: Array, camera: Camera3D) -> void:
 		var screen := camera.unproject_position(at)
 		var hidden := false
 		if pin.has("up") and not pin.get("edge", false):
-			hidden = (pin["up"] as Vector3).dot((camera.global_position - at).normalized()) < 0.02
+			hidden = not PlanetMap.in_sight(camera.global_position, at)
 		var outside := behind or not Rect2(Vector2.ZERO, area).grow(-30.0).has_point(screen)
 		if hidden or (outside and not pin.get("edge", false)):
 			continue
@@ -38,6 +40,8 @@ func show_pins(pins: Array, camera: Camera3D) -> void:
 			if way.length() < 0.5:
 				way = Vector2.DOWN
 			var limit := middle - EDGE
+			if way.y > 0.0:
+				limit.y = middle.y - FLOOR
 			var stretch := minf(limit.x / maxf(absf(way.x), 0.001), limit.y / maxf(absf(way.y), 0.001))
 			tag.position = middle + way * stretch - own * 0.5
 		else:
@@ -46,6 +50,14 @@ func show_pins(pins: Array, camera: Camera3D) -> void:
 		if not alive.has(key):
 			_tags[key].queue_free()
 			_tags.erase(key)
+
+
+## 이 점에 놓인 이름표. 없으면 빈 글
+func key_at(point: Vector2) -> String:
+	for key: String in _tags:
+		if (_tags[key] as Control).get_global_rect().grow(6.0).has_point(point):
+			return key
+	return ""
 
 
 func _tag(pin: Dictionary) -> PanelContainer:

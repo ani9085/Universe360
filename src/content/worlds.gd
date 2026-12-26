@@ -113,6 +113,12 @@ func game(id: String) -> String:
 	return str(world(id).get("game", ""))
 
 
+## 이곳에서 할 수 있는 놀이 모두. 처음 것이 이곳의 이름난 놀이이고, 몸으로 하는 놀이가 하나 더 있는 곳도 있다.
+## 기록과 쉬는 시간은 이곳의 놀이가 함께 쓴다.
+func games(id: String) -> Array:
+	return [game(id), str(world(id).get("more", ""))].filter(func(one: String) -> bool: return not one.is_empty())
+
+
 ## 고리 위처럼 행성을 따라 함께 도는 곳이라 몸무게를 느끼지 못하는 까닭. 그렇지 않은 곳은 빈 문자열.
 func afloat(id: String) -> String:
 	return str(_worlds.get(id, {}).get("afloat", ""))

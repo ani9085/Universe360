@@ -215,7 +215,7 @@ func _reveal_both() -> void:
 func _draw_seat(c: Control, who: int) -> void:
 	var step := 124.0
 	var area := Rect2(40.0 if who == 0 else size.x - 40.0 - step * 3.0, size.y - 172.0, step * 3.0, 132.0)
-	c.draw_style_box(Ui.box(Ui.PAPER), area)
+	c.draw_style_box(_pip_paper(), area)
 	c.draw_rect(Rect2(area.position, Vector2(area.size.x, 8)), Seats.INKS[who])
 	if _picks[who] >= 0:
 		words_at(c, Say.t("골랐어요!"), area.get_center() + Vector2(0, 4), 34, Ui.INK, "title", Ui.CLEAR, 0, area.size.x - 32.0)

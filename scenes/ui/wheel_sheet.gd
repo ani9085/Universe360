@@ -30,6 +30,8 @@ var _spinning := false
 var _tween: Tween
 var _peg := 0
 var _flick := 0.0               ## 바늘이 못에 걸려 젖혀진 만큼
+var _won: Dictionary = {}       ## 방금 멈춘 칸. 판 한가운데로 튀어나와 보인다
+var _show := 0.0                ## 튀어나온 만큼(0~1, 살짝 넘쳤다 돌아온다)
 
 
 func setup_wheel(main: Node, place: String) -> void:
@@ -42,7 +44,12 @@ func setup_wheel(main: Node, place: String) -> void:
 	body.add_child(line)
 	_board = Control.new()
 	_board.custom_minimum_size = Vector2(BOARD, BOARD)
-	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 단추뿐 아니라 판을 눌러도 돈다
+	_board.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_board.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			spin()
+	)
 	_board.draw.connect(_draw_board)
 	line.add_child(_board)
 	var side := Ui.column(14)
@@ -107,6 +114,7 @@ func spin() -> void:
 		return
 	_spinning = true
 	_go.disabled = true
+	_won = {}
 	Ui.clear(_result)
 	var days: float = spin_fact(session, _where)["days"]
 	var way := 1.0 if days < 0.0 else -1.0                 # 북쪽에서 내려다보면 지구는 시계 반대 방향으로 돈다
@@ -144,12 +152,23 @@ func _stopped() -> void:
 	_spinning = false
 	var session: RefCounted = _main.session
 	var slot: Dictionary = _slots[session.bond.next_slot(session.state(), _where)]
-	var spins: int = int(Schema.bond_of(session.state(), _where)["spins"])
+	var before: Dictionary = session.state()
+	var spins: int = int(Schema.bond_of(before, _where)["spins"])
 	if not session.dispatch({"type": "SPIN", "place_id": _where})["ok"]:
 		return
 	if not is_inside_tree():
 		return
 	Sfx.play("star" if slot["kind"] != "again" else "good")
+	_won = received(slot, before, session.state(), _where)
+	_won["index"] = _slots.find(slot)
+	_show = 1.0
+	if not Ui.Settings.value("calm"):
+		var leap := create_tween()
+		leap.tween_method(func(part: float) -> void:
+			_show = part
+			_board.queue_redraw()
+		, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_board.queue_redraw()
 	Ui.clear(_result)
 	_result.add_child(Ui.para(session.bond.spin_words(session.state()), SIDE, Ui.HEAD))
 	(_result.get_child(0) as Label).add_theme_font_override("font", Ui.font("bold"))
@@ -157,6 +176,19 @@ func _stopped() -> void:
 	if slot["kind"] == "story" and not told.is_empty():
 		_result.add_child(Ui.para(told[spins % told.size()], SIDE))
 	_show_wait()
+
+
+## 판에 적힌 것이 아니라 진짜로 받은 것. 탱크나 화물칸이 가득하면 친밀도로 바뀌고, 조금 비었으면 그만큼만 들어간다.
+static func received(slot: Dictionary, before: Dictionary, after: Dictionary, place: String) -> Dictionary:
+	var got := int(slot["amount"])
+	match str(slot["kind"]):
+		"fuel":
+			got = int(after["ship"]["fuel"]) - int(before["ship"]["fuel"])
+		"gift":
+			got = Schema.total(after["ship"]["cargo"]) - Schema.total(before["ship"]["cargo"])
+	if got <= 0 and slot["kind"] in ["fuel", "gift"]:
+		return {"kind": "bond", "amount": int(Schema.bond_of(after, place)["points"]) - int(Schema.bond_of(before, place)["points"])}
+	return {"kind": slot["kind"], "amount": got}
 
 
 ## 쉬는 동안에는 언제 다시 돌릴 수 있는지 알려 준다. 종이를 펼친 동안에는 시간이 멈춰 있다.
@@ -200,8 +232,7 @@ func _draw_board() -> void:
 		var edge := Vector2.from_angle(-PI * 0.5 - SECTOR * 0.5) * wide
 		_board.draw_line(Vector2.ZERO, edge, Ui.STAMP_PAPER, 3.0, true)
 		var amount := int(slot["amount"])
-		var sign_ := Icons.texture(SIGNS[kind], 52.0)
-		_board.draw_texture_rect(sign_, Rect2(Vector2(-26, -wide + 30.0), Vector2(52, 52)), false)
+		_board.draw_texture_rect(Icons.thing(SIGNS[kind]), Rect2(Vector2(-37, -wide + 20.0), Vector2(74, 74)), false)
 		if amount > 0:
 			var words := "+%d" % amount
 			var long := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x
@@ -213,9 +244,39 @@ func _draw_board() -> void:
 		_board.draw_circle(peg - Vector2(0, 1), 5.5, Color("#e9c35c"), true, -1.0, true)
 	_board.draw_circle(middle, 44.0, Color("#8a5a36"), true, -1.0, true)
 	_board.draw_circle(middle, 34.0, Color("#e9c35c"), true, -1.0, true)
+	if not _won.is_empty():
+		_draw_won(middle, wide, font)
 	# 바늘은 못에 걸릴 때마다 도는 쪽으로 살짝 젖혀진다
 	_board.draw_set_transform(Vector2(middle.x, middle.y - rim - 6.0), _flick * 0.26 * (1.0 if spin_fact(_main.session, _where)["days"] < 0.0 else -1.0), Vector2.ONE)
 	_board.draw_colored_polygon(PackedVector2Array([Vector2(-17, -8), Vector2(17, -8), Vector2(0, 44)]), Ui.INK)
 	_board.draw_circle(Vector2(0, -6), 17.0, Ui.INK, true, -1.0, true)
 	_board.draw_circle(Vector2(0, -6), 6.0, Ui.STAMP_PAPER, true, -1.0, true)
+	_board.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 멈춘 칸만 밝게 두고, 받은 물건이 한가운데로 튀어나온다.
+func _draw_won(middle: Vector2, wide: float, font: Font) -> void:
+	var up: float = angle + SECTOR * int(_won["index"]) - PI * 0.5
+	var rest := PackedVector2Array([middle])
+	for part: int in range(57):
+		rest.append(middle + Vector2.from_angle(up + SECTOR * 0.5 + (TAU - SECTOR) * part / 56.0) * wide)
+	_board.draw_colored_polygon(rest, Color(Ui.NIGHT, 0.42 * clampf(_show, 0.0, 1.0)))
+	var at := middle + Vector2(0, 26.0) * _show
+	var big := maxf(_show, 0.02)
+	var amount := int(_won["amount"])
+	_board.draw_set_transform(at, 0.0, Vector2.ONE * big)
+	# 우표처럼 톱니가 있는 둥근 딱지
+	var stamp := PackedVector2Array()
+	for tooth: int in range(48):
+		stamp.append(Vector2.from_angle(TAU * tooth / 48.0) * (152.0 if tooth % 2 == 0 else 143.0))
+	_board.draw_set_transform(at + Vector2(0, 7), 0.0, Vector2.ONE * big)
+	_board.draw_colored_polygon(stamp, Color(Ui.NIGHT, 0.28))
+	_board.draw_set_transform(at, 0.0, Vector2.ONE * big)
+	_board.draw_colored_polygon(stamp, Ui.STAMP_PAPER)
+	_board.draw_circle(Vector2.ZERO, 128.0, Color(INKS[_won["kind"]], 0.9), false, 5.0, true)
+	_board.draw_texture_rect(Icons.thing(SIGNS[_won["kind"]]), Rect2(Vector2(-75, -108 if amount > 0 else -75), Vector2(150, 150)), false)
+	if amount > 0:
+		var words := "+%d" % amount
+		var long := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
+		_board.draw_string(font, Vector2(-long * 0.5, 94.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 64, Ui.INK)
 	_board.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

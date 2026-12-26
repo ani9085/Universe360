@@ -105,6 +105,71 @@ func pick_lap(room: float = 16.0) -> Vector3:
 	return best
 
 
+## 한쪽으로 long m 를 달려 나가는 놀이의 길 [방향(전역), 착륙장에서 그 길로 얼마 간 데서 시작하는가(m)].
+## 행성을 빙 둘러보며 햇빛이 들고, 산·강이 room 안에 없고, 길에서 오른쪽으로 eye m 떨어진 카메라까지 집이 가리지 않는 곳을 고른다.
+func pick_run(long: float, room: float, eye: float = 28.0) -> Array:
+	const GAP := 14.0
+	const WAYS := 40
+	const ASIDE := 12.0   # 지붕과 장식은 막는 자리보다 넓다
+	var cells := int((TAU * PlanetMap.RADIUS - 40.0) / GAP)
+	var many := int(ceil(long / GAP)) + 1
+	var walls: Array = world.clear_spots.map(func(spot: Dictionary) -> Array:
+		return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"]), cos((float(spot["radius"]) + maxf(room, ASIDE)) / PlanetMap.RADIUS)])
+	var tries: Array = []    # [집과 햇빛만 따진 값, 방향 번호, 시작 칸]
+	for step: int in range(WAYS):
+		var way := _run_way(step, WAYS)
+		var right := way.cross(Vector3.UP)
+		var costs: Array = []
+		for number: int in range(cells):
+			var up := _run_up(way, 20.0 + number * GAP)
+			var cost := 9.0 * (1.0 - smoothstep(-0.05, 0.4, world.sun_way.dot(up)))
+			for share: float in [0.0, 0.35, 0.7, 1.0]:
+				var at := up * cos(eye * share / PlanetMap.RADIUS) + right * sin(eye * share / PlanetMap.RADIUS)
+				for wall: Array in walls:
+					var near: float = at.dot(wall[0])
+					if near > wall[2]:
+						cost += maxf((room if share == 0.0 else ASIDE) - (acos(minf(near, 1.0)) * PlanetMap.RADIUS - float(wall[1])), 0.0) * 4.0
+			costs.append(cost)
+		for from: int in range(cells - many):
+			var total := from * 0.02
+			for number: int in range(many):
+				total += float(costs[from + number])
+			tries.append([total, step, from])
+	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# 산과 강은 살피는 데 오래 걸리므로, 좋은 차례대로 보다가 더 나아질 수 없으면 멈춘다
+	var best: Array = [Vector3.FORWARD, 24.0]
+	var least := INF
+	var seen: Dictionary = {}
+	for tried: Array in tries:
+		if float(tried[0]) >= least:
+			break
+		var way := _run_way(tried[1], WAYS)
+		var right := way.cross(Vector3.UP)
+		var total := float(tried[0])
+		for number: int in range(many):
+			var cell := int(tried[1]) * 1000 + int(tried[2]) + number
+			if not seen.has(cell):
+				var up := _run_up(way, 20.0 + (int(tried[2]) + number) * GAP)
+				var there := up * cos(eye / PlanetMap.RADIUS) + right * sin(eye / PlanetMap.RADIUS)
+				seen[cell] = (0.0 if world.open_at(PlanetMap.from_sphere(up), room) else 12.0) + (0.0 if world.open_at(PlanetMap.from_sphere(there), 8.0) else 4.0)
+			total += float(seen[cell])
+			if total >= least:
+				break
+		if total < least:
+			least = total
+			best = [way, 20.0 + int(tried[2]) * GAP]
+	return best
+
+
+static func _run_way(step: int, ways: int) -> Vector3:
+	var flat := Vector2.UP.rotated(TAU * step / ways)
+	return Vector3(flat.x, 0, flat.y)
+
+
+static func _run_up(way: Vector3, meters: float) -> Vector3:
+	return Vector3.UP * cos(meters / PlanetMap.RADIUS) + way * sin(meters / PlanetMap.RADIUS)
+
+
 func _figure(made: Array) -> Node3D:
 	var node := Figure.new()
 	add_child(node)
@@ -221,6 +286,8 @@ func shake(amount: float) -> void:
 ## 카메라를 전역 좌표로 직접 놓는다. 행성을 한 바퀴 도는 놀이가 쓴다.
 func fly(where: Transform3D, up: Vector3, focus: Vector3) -> void:
 	_flying = true
+	if _shake > 0.001:
+		where.origin += where.basis * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake
 	camera.global_transform = where
 	_up = up
 	_focus = focus
@@ -234,6 +301,7 @@ func land() -> void:
 
 func update(delta: float) -> void:
 	if _flying:
+		_shake = move_toward(_shake, 0.0, delta * maxf(_shake * 5.0, 0.4))
 		world.follow(camera.global_transform, _up, _focus, delta)
 		return
 	if _speed > 0.0:
@@ -263,3 +331,10 @@ func on_screen(point: Vector3) -> Vector2:
 
 func head_of(node: Node3D) -> Vector2:
 	return camera.unproject_position(node.global_transform * Vector3(0, 2.15, 0))
+
+
+## 캐릭터가 화면에서 차지하는 네모.
+func shape_of(node: Node3D) -> Rect2:
+	var top := head_of(node)
+	var foot := camera.unproject_position(node.global_position)
+	return Rect2(top, Vector2.ZERO).expand(foot).grow(top.distance_to(foot) * 0.32)

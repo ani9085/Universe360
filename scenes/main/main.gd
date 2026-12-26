@@ -118,6 +118,9 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--tongue="):
 			tongue = argument.trim_prefix("--tongue=")
+		elif argument.begins_with("--hands="):
+			save_path = "user://dev_hands/save.json"
+			tongue = "ko"
 		elif argument.begins_with("--link="):
 			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
 			tongue = "ko"
@@ -755,6 +758,12 @@ func _enter_game() -> void:
 	hud.set_quiet(0)
 
 
+## 창의 X 를 눌러 닫아도, 하던 여행은 그 자리에서 저장하고 끝낸다.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _in_game and not _loading and session != null and not session.visiting() and not session.just_for_fun:
+		save_now()
+
+
 func save_now() -> Dictionary:
 	if view != null and view.has_method("prepare_save"):
 		view.call("prepare_save")
@@ -967,7 +976,7 @@ func _register_actions() -> void:
 			InputMap.action_add_event(action, push)
 
 
-## 개발·검증용 명령줄 인자.  godot --path . -- --smoke=<폴더> | --perf=<초>:<폴더> | --shots=<폴더>:<이름,…>
+## 개발·검증용 명령줄 인자.  godot --path . -- --smoke=<폴더> | --perf=<초>:<폴더> | --shots=<폴더>:<이름,…> | --hands=<폴더>
 ## 화면에 쓰는 말을 바꾼다. 글을 처음부터 다시 읽도록, 하던 곳을 저장하고 게임을 다시 연다.
 func change_tongue(wanted: String) -> void:
 	if wanted == Say.tongue:
@@ -988,6 +997,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/shots.gd"
 		elif argument.begins_with("--games"):
 			script = "res://src/dev/games_check.gd"
+		elif argument.begins_with("--hands="):
+			script = "res://src/dev/hands.gd"
 		elif argument.begins_with("--link="):
 			script = "res://src/dev/link_check.gd"
 		if script.is_empty() or not ResourceLoader.exists(script):

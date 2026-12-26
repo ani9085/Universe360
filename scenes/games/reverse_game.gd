@@ -141,7 +141,14 @@ func paint(c: Control) -> void:
 		words_at(c, Say.t(ORDERS[_order][0]), at, 82, Ui.INK, "title", Ui.CLEAR, 0, area.size.x - 48.0)
 	if _state == "ask":
 		var left := 1.0 - _clock / _limit
-		c.draw_rect(Rect2(area.position + Vector2(16, area.size.y - 14), Vector2((area.size.x - 32) * left, 6)), Ui.AIRBLUE if left > 0.3 else Ui.POSTBOX)
+		# 남은 시간만큼 타들어 가는 심지
+		var from := area.position + Vector2(20, area.size.y - 14)
+		var tip := from + Vector2((area.size.x - 40) * left, 0)
+		c.draw_line(from, tip, Ui.WOOD_DEEP, 6.0, true)
+		c.draw_dashed_line(from, tip, Ui.STAMP_PAPER, 2.0, 7.0)
+		var glow := 1.0 + 0.18 * sin(time * 22.0)
+		c.draw_circle(tip, 10.0 * glow, Ui.STAR, true, -1.0, true)
+		c.draw_circle(tip, 5.5 * glow, Ui.POSTBOX, true, -1.0, true)
 
 
 func auto_play(_delta: float) -> void:

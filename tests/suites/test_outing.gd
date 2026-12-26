@@ -2,6 +2,7 @@ extends RefCounted
 ## 보물찾기, 행성 돌림판, 탐험 수첩, 행성 카드의 규칙과 글.
 
 const Schema := preload("res://src/contracts/schema.gd")
+const Say := preload("res://src/core/say.gd")
 const Treasures := preload("res://src/content/treasures.gd")
 const Card := preload("res://src/content/planet_card.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
@@ -84,6 +85,30 @@ static func _spin(t: RefCounted) -> void:
 	t.eq(seen.size(), 8, "여덟 칸이 모두 나온다")
 	t.ok(seen.values().min() >= 5 and seen.values().max() <= 30, "한쪽으로 치우치지 않는다 (120번 가운데 %d~%d번)" % [seen.values().min(), seen.values().max()])
 	t.ok(not game.bond.spin_words(game.state()).is_empty(), "받은 것을 알리는 글이 있다")
+	# 탱크가 거의 찼을 때는 들어간 만큼만 말하고, 왜 적은지도 알려 준다
+	for _turn: int in range(60):
+		var brim: int = game.balance.fuel_capacity_for(game.state())
+		t.fuel(game, brim - 3)
+		var filled: bool = slots[game.bond.next_slot(game.state(), EARTH)]["kind"] == "fuel"
+		game.dispatch({"type": "SPIN", "place_id": EARTH})
+		if filled:
+			t.eq(game.bond.spin_words(game.state()), Say.t("연료 +%d. 이제 연료 탱크가 가득해요.") % 3, "덜 들어간 까닭을 알려 준다")
+			break
+		game.router.step_ticks(int(game.balance.wheel()["rest_ticks"]))
+	# 판 한가운데로 튀어나오는 상품도 알리는 글과 같아야 한다
+	game.router.step_ticks(int(game.balance.wheel()["rest_ticks"]))
+	for room: int in [0, 3, 40]:
+		for _turn: int in range(60):
+			t.fuel(game, game.balance.fuel_capacity_for(game.state()) - room)
+			var was: Dictionary = game.state()
+			var slot: Dictionary = slots[game.bond.next_slot(was, EARTH)]
+			game.dispatch({"type": "SPIN", "place_id": EARTH})
+			var got: Dictionary = Wheel.received(slot, was, game.state(), EARTH)
+			game.router.step_ticks(int(game.balance.wheel()["rest_ticks"]))
+			if slot["kind"] == "fuel":
+				t.eq(got["kind"], "bond" if room == 0 else "fuel", "빈 자리 %d: 보여 주는 상품" % room)
+				t.ok(str(game.bond.spin_words(game.state())).contains("+%d" % got["amount"]), "빈 자리 %d: 상품과 글의 수가 같다(+%d)" % [room, got["amount"]])
+				break
 	var other: RefCounted = t.session(360, false)
 	t.teleport(other, EARTH)
 	var third: RefCounted = t.session(360, false)

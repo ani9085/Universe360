@@ -1,7 +1,6 @@
 extends "res://scenes/ui/sheet.gd"
 ## 탐험 수첩. 가 본 곳마다 한 쪽씩 있고, 해낸 일의 칸에 도장을 직접 눌러 찍는다. 아직 못 한 칸은 어떻게 하면 찍을 수 있는지 알려 준다.
 
-const Schema := preload("res://src/contracts/schema.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Gauge := preload("res://scenes/ui/gauge.gd")
 const Treasures := preload("res://src/content/treasures.gd")
@@ -43,7 +42,7 @@ func setup_stamps(main: Node, place: String = "") -> void:
 	var session: RefCounted = main.session
 	var state: Dictionary = session.state()
 	_pages = state["discovered"].filter(func(id: String) -> bool: return session.worlds.has_world(id) or session.worlds.is_relay(id))
-	setup(Say.t("탐험 수첩"), CELL.x * 3 + 28.0 + 52.0 + SIDE + 80.0, {"subtitle": Say.t("가 본 곳마다 한 쪽씩 있어요. 해낸 일의 칸을 눌러 도장을 찍어요.")})
+	setup(Say.t("탐험 수첩"), CELL.x * 3 + 28.0 + 52.0 + SIDE + 80.0, {"cover": "note", "subtitle": Say.t("가 본 곳마다 한 쪽씩 있어요. 해낸 일의 칸을 눌러 도장을 찍어요.")})
 	var line := Ui.row(52)
 	body.add_child(line)
 	var left := Ui.column(14)

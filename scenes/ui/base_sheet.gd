@@ -24,7 +24,7 @@ func setup_base(main: Node, place: String, yard: Node3D) -> void:
 	_main = main
 	_where = place
 	_yard = yard
-	setup(Colony.base_title(main.session.catalog.short_name(place)), WIDE + 80.0, {"side": "right", "shade": false, "top": 32.0})
+	setup(Colony.base_title(main.session.catalog.short_name(place)), WIDE + 80.0, {"cover": "board", "side": "right", "shade": false, "top": 32.0})
 	var tabs := Ui.row(8)
 	for id: String in TABS:
 		var tab := Ui.choice(Say.t(TABS[id]), id == _tab, func() -> void: _open(id), Ui.SMALL)
@@ -98,9 +98,14 @@ func _show_build(state: Dictionary, land: Dictionary) -> void:
 	var advice: Array = session.advisor.recommend(state, _where)
 	if not advice.is_empty():
 		var top: Dictionary = advice[0]
-		_page.add_child(Ui.para(Say.t("%s 어때요? %s") % [Korean.josa(top["name"], "은"), top["reason"]], WIDE))
+		var advise := Ui.para(Say.t("%s 어때요? %s") % [Korean.josa(top["name"], "은"), top["reason"]], WIDE)
+		advise.custom_minimum_size.y = 66      # 한 줄이어도 두 줄 자리를 둔다. 아래 단추가 오르내리면 연달아 누르다 헛누른다
+		_page.add_child(advise)
 		if top["affordable"]:
-			var go := Ui.action(Say.t("추천한 자리에 짓기"), func() -> void: session.dispatch(top["command"]))
+			var go := Ui.action(Say.t("추천한 자리에 짓기"), func() -> void:
+				_yard.show_off = true
+				_yard.show_off = session.dispatch(top["command"])["ok"]
+			)
 			go.focus_mode = Control.FOCUS_NONE
 			_page.add_child(go)
 		else:

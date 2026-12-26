@@ -6,9 +6,8 @@ const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
-const Stage := preload("res://scenes/cosmos/trip_stage.gd")
 const Trips := preload("res://src/content/star_trips.gd")
-const Gauge := preload("res://scenes/ui/gauge.gd")
+const RouteLine := preload("res://scenes/ui/route_line.gd")
 const Stamp := preload("res://scenes/ui/stamp.gd")
 
 signal left(again: bool)              ## 여행을 마치거나 그만두었다. again: 같은 길을 다시
@@ -80,7 +79,7 @@ func _build_paper() -> void:
 	_fast = Ui.button(Say.t("빨리 날기"), _toggle_fast, Ui.SMALL)
 	_fast.focus_mode = Control.FOCUS_NONE
 	top.add_child(_fast)
-	_gauge = Gauge.new().setup(Ui.AIRBLUE, 8)
+	_gauge = RouteLine.new()
 	column.add_child(_gauge)
 	_words = Ui.para(Say.t("별을 차례로 지나며 고리마다 소인을 찍어요. 화살표 글쇠나 W A S D로 움직여 금빛 별가루를 모아 보세요. Space를 누르고 있으면 빨리 날아요."), WIDE)
 	_words.custom_minimum_size.y = 68
@@ -210,17 +209,7 @@ func _post() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(column)
 	column.add_child(Ui.title(Say.t("%s 편지 길을 다녀왔어요") % Trips.called(stage.made), 30))
-	var marks := Control.new()
-	marks.custom_minimum_size = Vector2(150, 40)
-	marks.draw.connect(func() -> void:
-		for slot: int in range(3):
-			var points := Stamp.star_points(Vector2(20 + slot * 46, 20), 18.0)
-			if slot < earned:
-				marks.draw_colored_polygon(points, Ui.STAR)
-			points.append(points[0])
-			marks.draw_polyline(points, Ui.STAR_DEEP if slot < earned else Ui.PAPER_EDGE, 2.0, true)
-	)
-	column.add_child(marks)
+	column.add_child(Ui.stars(earned))
 	var told := Say.t("별가루를 %d개 모았어요.") % stage.dust_caught
 	if not result["ok"]:
 		told = str(result["message"])

@@ -12,7 +12,7 @@ const STYLES := {
 	"sol.venus": {"style": 4, "a": "#dcb878", "b": "#f3dfae", "c": "#bb8c50", "seed": 2.1, "tilt": 3.0, "air": 0.6, "air_color": "#ffdc94"},
 	"sol.earth": {"style": 1, "a": "#2f78a8", "b": "#6d9a55", "c": "#c9ab74", "seed": 4.6, "tilt": 23.4, "air": 0.8, "air_color": "#8cc4ee"},
 	"sol.earth.moon": {"style": 0, "a": "#a9abaf", "b": "#cfcfcd", "c": "#74777e", "seed": 7.7, "craters": 1.0},
-	"sol.mars": {"style": 0, "a": "#b5613c", "b": "#dc9464", "c": "#7c3e29", "seed": 3.9, "tilt": 25.2, "air": 0.3, "air_color": "#ffb58a"},
+	"sol.mars": {"style": 0, "a": "#b5613c", "b": "#dc9464", "c": "#7c3e29", "seed": 3.9, "ice": 0.035, "tilt": 25.2, "air": 0.3, "air_color": "#ffb58a"},
 	"sol.mars.phobos": {"style": 0, "a": "#8a7a6c", "b": "#a8978a", "c": "#5b5048", "seed": 2.2, "craters": 1.0},
 	"sol.mars.deimos": {"style": 0, "a": "#a08f7e", "b": "#b9a999", "c": "#776a5e", "seed": 5.2, "craters": 0.6},
 	"sol.jupiter": {"style": 2, "a": "#dcb98e", "b": "#a8704a", "c": "#f3e6cd", "seed": 5.5, "tilt": 3.1, "bands": 11.0,
@@ -87,6 +87,7 @@ static func planet_material(body_id: String) -> ShaderMaterial:
 	material.set_shader_parameter("color_b", Color(str(look["b"])))
 	material.set_shader_parameter("color_c", Color(str(look["c"])))
 	material.set_shader_parameter("craters_amount", float(look.get("craters", 0.0)))
+	material.set_shader_parameter("polar_ice", float(look.get("ice", 0.0)))
 	if look.has("spot"):
 		material.set_shader_parameter("spot_way", look["spot"])
 		material.set_shader_parameter("spot_color", Color(str(look["spot_color"])))

@@ -4,7 +4,6 @@ extends "res://scenes/ui/sheet.gd"
 
 const Korean := preload("res://src/core/korean.gd")
 const Card := preload("res://src/content/planet_card.gd")
-const Schema := preload("res://src/contracts/schema.gd")
 const Ephemeris := preload("res://src/catalog/ephemeris.gd")
 const Picture := preload("res://scenes/ui/planet_picture.gd")
 const WhereMap := preload("res://scenes/ui/where_map.gd")
@@ -18,6 +17,7 @@ const SIZES := 150.0           ## 크기를 견주는 동그라미 두 개의 �
 var place := ""
 var map: Control
 var _main: Node
+var _go := Callable()          ## 떠나려고 펼친 카드의 빨간 단추가 하는 일
 
 
 ## leaving: 떠나려고 펼쳤는지. short: 모자란 연료로 떠나는지
@@ -36,6 +36,13 @@ func setup_card(main: Node, id: String, leaving: bool = false, short: bool = fal
 	session.dispatch({"type": "READ_CARD", "place_id": id})
 
 
+## 지도에서 F 로 여기까지 왔으니, 빨간 단추도 F 로 누를 수 있어야 한다.
+func _unhandled_input(event: InputEvent) -> void:
+	if _go.is_valid() and event.is_action_pressed("u360_use"):
+		get_viewport().set_input_as_handled()
+		_go.call()
+
+
 func _left(session: RefCounted, id: String, about: String) -> Control:
 	var half := Ui.column(8)
 	half.custom_minimum_size.x = LEFT
@@ -52,7 +59,7 @@ func _left(session: RefCounted, id: String, about: String) -> Control:
 		shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		shown.clip_contents = true
 		frame.add_child(Ui.full(shown))
-		half.add_child(Ui.para("%s %s" % [photo["words"], Say.t("사진: %s.") % photo["credit"]], LEFT, Ui.SMALL, Ui.INK_SOFT))
+		half.add_child(Ui.para("%s %s" % [photo["words"], Say.t("사진: %s.") % str(photo["credit"]).trim_suffix(".")], LEFT, Ui.SMALL, Ui.INK_SOFT))
 	else:
 		frame.add_child(Ui.full(Picture.new().setup(session, id, about, SHOWN)))
 		half.add_child(Ui.para(Say.t("아직 가까이에서 찍은 사진이 없어서, 자료로 짐작해 그렸어요.") if Card.unseen(id) else Say.t("게임에서 그린 모습이에요."), LEFT, Ui.SMALL, Ui.INK_SOFT))
@@ -112,9 +119,14 @@ func _right(session: RefCounted, id: String, leaving: bool, short: bool) -> Cont
 	half.add_child(Ui.para(Say.t("숫자가 온 곳: %s.") % Card.source(id), RIGHT, Ui.SMALL, Ui.INK_SOFT))
 	if leaving:
 		half.add_child(Ui.gap(18))
-		var go := Ui.action(Say.t("%s 떠나기") % Korean.josa(session.catalog.short_name(id), "으로"), func() -> void: _main.depart(id, short, true), 24)
-		go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		half.add_child(go)
+		_go = func() -> void: _main.depart(id, short, true)
+		var go := Ui.action(Say.t("%s 떠나기") % Korean.josa(session.catalog.short_name(id), "으로"), _go, 24)
+		var line := Ui.row(14)
+		line.add_child(go)
+		var key := Ui.key("F")
+		key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(key)
+		half.add_child(line)
 		Ui.focus(go)
 	return half
 

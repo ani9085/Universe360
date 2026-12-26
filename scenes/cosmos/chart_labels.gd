@@ -139,7 +139,10 @@ func _draw() -> void:
 				draw_style_box(Ui.box(fill), box)
 				var x := box.position.x + 12.0
 				if mark.has("icon"):
-					draw_texture_rect(Icons.texture(mark["icon"], 20.0, ink), Rect2(x, box.position.y + 7, 20, 20), false)
+					if Icons.has_thing(mark["icon"]):
+						draw_texture_rect(Icons.thing(mark["icon"]), Rect2(x - 4.0, box.position.y + 3, 28, 28), false)
+					else:
+						draw_texture_rect(Icons.texture(mark["icon"], 20.0, ink), Rect2(x, box.position.y + 7, 20, 20), false)
 					x += 28.0
 				draw_string(Ui.font("bold"), Vector2(x, line), words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, ink)
 				if not str(mark.get("note", "")).is_empty():

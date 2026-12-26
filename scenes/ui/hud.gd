@@ -5,11 +5,18 @@ extends Control
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
-const Icons := preload("res://src/ui/icons.gd")
-const Gauge := preload("res://scenes/ui/gauge.gd")
+const FaceStamp := preload("res://scenes/ui/face_stamp.gd")
+const Hearts := preload("res://scenes/ui/hearts.gd")
+const Envelope := preload("res://scenes/ui/envelope.gd")
+const FuelRocket := preload("res://scenes/ui/fuel_rocket.gd")
+const ToolThing := preload("res://scenes/ui/tool_thing.gd")
+const Neighbours := preload("res://scenes/surface/neighbours.gd")
+const Treasures := preload("res://src/content/treasures.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
 const HUNT: Array = ["차가워요", "미지근해요", "따뜻해요", "뜨거워요", "바로 여기예요!"]      ## 보물까지의 거리를 온도로
+
+const HOME := Vector2(36, 32)
 
 var _session: RefCounted
 var _main: Node
@@ -18,13 +25,12 @@ var _place_name: Label
 var _place_title: Label
 var _bond_name: Label
 var _bond_count: Label
-var _bond_gauge: Control
-var _task: PanelContainer
+var _face: Control
+var _hearts: Control
+var _task: Control
 var _task_title: Label
 var _task_hint: Label
-var _fuel_count: Label
-var _fuel_gauge: Control
-var _fuel_need: Label
+var _rocket: Control
 var _prompt: PanelContainer
 var _prompt_text: Label
 var _help: PanelContainer
@@ -44,7 +50,9 @@ var _planets_tool: Button
 var _dueling := false              ## 깃발 대결 중. 편지·연료 이름표와 여행 단추를 치운다
 var _kind := ""
 var _task_key := ""
-var _shown_fuel := -1.0
+var _coming: Tween
+var _ink_place := ""
+var _ink_pair: Array = []
 
 
 func setup(session: RefCounted, main: Node) -> void:
@@ -58,65 +66,62 @@ func setup(session: RefCounted, main: Node) -> void:
 	_build_hunt()
 
 
+## 여기가 어디인지, 그리고 얼마나 친한지: 이웃의 얼굴 우표와 차오르는 하트
 func _build_place() -> void:
-	_place = Ui.paper(26, 16)
-	_place.position = Vector2(36, 32)
+	_place = Ui.paper(20, 16)
+	_place.position = HOME
 	_place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_place)
-	var column := Ui.column(2)
-	column.custom_minimum_size.x = 270
-	_place.add_child(column)
-	_place_name = Ui.title("", 44)
+	var line := Ui.row(18)
+	_place.add_child(line)
+	_face = FaceStamp.new().setup(116.0)
+	line.add_child(_face)
+	var column := Ui.column(0)
+	column.custom_minimum_size.x = 196
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_child(column)
+	_place_name = Ui.title("", 40)
 	column.add_child(_place_name)
 	_place_title = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
 	column.add_child(_place_title)
-	column.add_child(Ui.gap(10))
-	var line := Ui.row(8)
-	line.add_child(Ui.icon("bond_full", 22, Ui.STAR_DEEP))
-	_bond_name = Ui.text("", Ui.BODY, Ui.INK, true)
-	line.add_child(_bond_name)
-	line.add_child(Ui.spring())
-	_bond_count = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
-	line.add_child(_bond_count)
-	column.add_child(line)
-	column.add_child(Ui.gap(2))
-	_bond_gauge = Gauge.new()
-	_bond_gauge.setup(Ui.STAR, 10)
-	column.add_child(_bond_gauge)
-
-
-func _build_task() -> void:
-	var tag := Ui.paper(26, 16)
-	tag.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tag.offset_top = 32
-	tag.offset_right = -36
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(tag)
-	_task = tag
-	var column := Ui.column(4)
-	column.custom_minimum_size.x = 380
-	tag.add_child(column)
-	var top := Ui.row(10)
-	top.add_child(Ui.icon("letter", 26, Ui.POSTBOX))
-	_task_title = Ui.text("", Ui.BODY, Ui.INK, true)
-	top.add_child(_task_title)
-	column.add_child(top)
-	_task_hint = Ui.para("", 380, Ui.SMALL, Ui.INK_SOFT)
-	column.add_child(_task_hint)
 	column.add_child(Ui.gap(8))
-	var line := Ui.row(8)
-	line.add_child(Ui.icon("fuel", 22))
-	line.add_child(Ui.text(Say.t("연료"), Ui.BODY, Ui.INK, true))
-	_fuel_need = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
-	line.add_child(Ui.spring())
-	line.add_child(_fuel_need)
-	_fuel_count = Ui.text("", Ui.BODY, Ui.INK, true)
-	line.add_child(_fuel_count)
-	column.add_child(line)
-	_fuel_gauge = Gauge.new()
-	_fuel_gauge.setup(Ui.INK, 10)
-	column.add_child(_fuel_gauge)
+	_hearts = Hearts.new().setup(_session.balance.bond_levels().size() - 1)
+	column.add_child(_hearts)
+	column.add_child(Ui.gap(2))
+	_bond_name = Ui.text("", Ui.SMALL, Ui.INK, true)
+	column.add_child(_bond_name)
+	_bond_count = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
+	column.add_child(_bond_count)
+
+
+## 지금 전할 편지는 항공 봉투로, 연료는 별빛이 차오르는 유리 로켓으로
+func _build_task() -> void:
+	_task = Ui.column(10)
+	_task.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_task.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_task.offset_top = 32
+	_task.offset_right = -36
+	add_child(_task)
+	var tag := Envelope.new()
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_task.add_child(tag)
+	var column := Ui.column(4)
+	column.custom_minimum_size.x = 436
+	tag.add_child(column)
+	var side := MarginContainer.new()
+	side.add_theme_constant_override("margin_right", 82)      # 우표 자리
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(side)
+	var words := Ui.column(4)
+	words.custom_minimum_size.y = 74
+	side.add_child(words)
+	_task_title = Ui.text("", Ui.BODY, Ui.INK, true)
+	words.add_child(_task_title)
+	_task_hint = Ui.para("", 354, Ui.SMALL, Ui.INK_SOFT)
+	words.add_child(_task_hint)
+	_rocket = FuelRocket.new().setup(492.0)
+	_rocket.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_task.add_child(_rocket)
 
 
 func _build_prompt() -> void:
@@ -206,12 +211,12 @@ func _draw_tube() -> void:
 
 
 func _build_tools() -> void:
-	_tools = Ui.row(10)
+	_tools = Ui.row(6)
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_tools.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_tools.offset_right = -36
-	_tools.offset_bottom = -36
+	_tools.offset_right = -30
+	_tools.offset_bottom = -26
 	add_child(_tools)
 	_tools.minimum_size_changed.connect(_make_room)
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
@@ -233,25 +238,16 @@ func _badge(tool: Button) -> Label:
 	made.add_theme_color_override("font_color", Ui.PAPER)
 	made.add_theme_stylebox_override("normal", Ui.box(Ui.AIRBLUE, 8, 1, 4))
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	made.position = Vector2(8, -14)
 	made.visible = false
 	tool.add_child(made)
+	# 물건의 위쪽 가운데에 붙는다
+	made.resized.connect(func() -> void: made.position = Vector2((tool.size.x - made.size.x) * 0.5, -20.0))
+	tool.resized.connect(func() -> void: made.position = Vector2((tool.size.x - made.size.x) * 0.5, -20.0))
 	return made
 
 
 func _tool(icon_name: String, words: String, key: String, callback: Callable) -> Button:
-	var made := Ui.button(words, callback, Ui.SMALL)
-	made.icon = Icons.texture(icon_name, 26)
-	made.add_theme_constant_override("icon_max_width", 26)
-	made.add_theme_constant_override("h_separation", 9)
-	made.tooltip_text = "%s (%s)" % [words, key]
-	made.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		var style := Ui.box({"normal": Ui.PAPER, "hover": Ui.PAPER_SHADE, "pressed": Ui.PAPER_EDGE}[state], 16, 12)
-		style.shadow_color = Color(Ui.NIGHT, 0.24)
-		style.shadow_size = 6
-		style.shadow_offset = Vector2(0, 3)
-		made.add_theme_stylebox_override(state, style)
+	var made: Button = ToolThing.new().setup(icon_name, words, key, callback)
 	_tools.add_child(made)
 	return made
 
@@ -267,11 +263,18 @@ func set_place(kind: String) -> void:
 	var on_ground := kind.begins_with("surface")
 	_place.visible = on_ground
 	_base_tool.visible = on_ground and not _dueling and _session.worlds.allows_base(kind.trim_prefix("surface:"))
-	_map_tool.text = Say.t("지도") if on_ground else Say.t("지도 접기")
+	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_trips_tool.visible = not on_ground
 	_planets_tool.visible = not on_ground
 	if on_ground:
-		Ui.enter(_place, 0.4, Vector2(-16, 0))
+		_place.position = HOME          # 앞서 들어오던 움직임이 끝나지 않았어도 제자리에서 다시 시작한다
+		if _coming != null:
+			_coming.kill()
+		_place.modulate.a = 0.0
+		_coming = _place.create_tween().set_parallel()
+		_coming.tween_property(_place, "modulate:a", 1.0, 0.3).set_delay(0.4)
+		if not Settings.value("calm"):
+			_coming.tween_property(_place, "position:x", HOME.x, 0.3).from(HOME.x - 16.0).set_delay(0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 func refresh(state: Dictionary) -> void:
@@ -300,14 +303,29 @@ func _refresh_bond(state: Dictionary, place: String) -> void:
 	var points: int = Schema.bond_of(state, place)["points"]
 	var level: int = balance.bond_level(points)
 	var next: int = balance.next_level_points(points)
+	var people: Array = _session.worlds.neighbours(place, str(state["hero"]))
+	_face.visible = not people.is_empty()
+	if _face.visible:
+		_face.show_face("%s|%s" % [place, state["hero"]], Neighbours.figure_of(place, 0, people[0]), _inks(place))
+		_face.feel(level)
 	_bond_name.text = balance.bond_level_name(level)
+	var part := 0.0
 	if next < 0:
 		_bond_count.text = Say.t("가장 가까운 사이")
-		_bond_gauge.show_value(1.0)
-		return
-	var floor_: int = balance.bond_levels()[level]["points"]
-	_bond_count.text = Say.t("다음 단계까지 %d") % (next - points)
-	_bond_gauge.show_value(float(points - floor_) / maxf(next - floor_, 1.0))
+	else:
+		var floor_: int = balance.bond_levels()[level]["points"]
+		_bond_count.text = Say.t("다음 단계까지 %d") % (next - points)
+		part = float(points - floor_) / maxf(next - floor_, 1.0)
+	if _hearts.show_value(level + part, place):
+		_face.cheer()
+
+
+## 그 행성의 기념 우표를 찍은 두 잉크
+func _inks(place: String) -> Array:
+	if place != _ink_place:
+		_ink_place = place
+		_ink_pair = ["#285b9a", "#d3e6f2"] if _session.worlds.is_relay(place) else Treasures.of(_session, place)["inks"]
+	return _ink_pair
 
 
 func _refresh_task(state: Dictionary) -> void:
@@ -320,10 +338,10 @@ func _refresh_task(state: Dictionary) -> void:
 	if task.is_empty():
 		_task_title.text = Say.t("편지를 모두 전했어요")
 		var boxes: int = _session.balance.boxes(state).size()
-		_task_hint.text = Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes
+		_task_hint.text = Ui.keep(Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes)
 	else:
 		_task_title.text = Say.tight(task["title"])
-		_task_hint.text = Say.tight(task["hint"])
+		_task_hint.text = Ui.keep(task["hint"])
 	if changed and not Settings.value("calm"):
 		var tween := _task_title.create_tween()
 		_task_title.modulate = Color(1, 1, 1, 0)
@@ -333,14 +351,14 @@ func _refresh_task(state: Dictionary) -> void:
 func _refresh_fuel(state: Dictionary) -> void:
 	var fuel: int = int(state["ship"]["fuel"])
 	var capacity: int = _session.balance.fuel_capacity_for(state)
-	_fuel_count.text = "%d / %d" % [fuel, capacity]
 	var need := 0
 	var post: Dictionary = _session.bond.delivery(state)
 	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT:
 		var route: Dictionary = _session.balance.route(state["ship"]["body_id"], post["to"], str(state["hero"]))
 		need = int(route.get("fuel", 0))
-	_fuel_need.text = "" if need <= 0 else Say.tight(Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need])
-	_fuel_gauge.show_value(float(fuel) / maxf(capacity, 1.0), clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0)
+	_rocket.show_value(float(fuel) / maxf(capacity, 1.0), "%d / %d" % [fuel, capacity],
+			clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0,
+			"" if need <= 0 else Say.tight(Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need]))
 
 
 func set_duel(on: bool) -> void:

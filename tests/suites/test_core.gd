@@ -4,6 +4,7 @@ extends RefCounted
 const Schema := preload("res://src/contracts/schema.gd")
 const Clock := preload("res://src/core/clock.gd")
 const SaveStore := preload("res://src/core/save_store.gd")
+const Session := preload("res://src/core/session.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -163,6 +164,12 @@ static func _save(t: RefCounted) -> void:
 	other.router.step_ticks(25)
 	game.router.step_ticks(25)
 	t.eq(other.router.snapshot(), game.router.snapshot(), "복원 후 25 tick 진행 결과도 동일")
+
+	t.suite("core/save — 하던 여행이 없으면 저장하지 않는다")
+	var idle: RefCounted = Session.new(store.path)
+	var kept: String = FileAccess.get_file_as_string(store.path)
+	t.code(idle.save_game(), "NOT_PLAYING", "첫 화면에서는 저장을 거절한다")
+	t.eq(FileAccess.get_file_as_string(store.path), kept, "빈 여행이 하던 여행을 덮어쓰지 않는다")
 
 	t.suite("core/save — 백업과 손상 복구")
 	game.save_game()

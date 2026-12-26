@@ -19,7 +19,7 @@
    "from": "NASA"
   },
   "sol.mercury": {
-   "photo": {"file": "mercury.jpg", "words": "2008년에 수성 곁을 지나던 메신저호가 찍었어요.", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Arizona State University/Carnegie Institution of Washington"},
+   "photo": {"file": "mercury.jpg", "words": "2008년에 수성 곁을 지나던 메신저호가 찍었어요. 같은 모습을 색과 밝기만 다르게 맞춘 네 장이에요.", "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Arizona State University/Carnegie Institution of Washington"},
    "day": ["176일", "해가 떴다가 다시 뜰 때까지"],
    "warm": ["낮 430도, 밤 영하 180도", "열을 붙잡아 줄 공기가 없어요"],
    "moons": ["없어요", ""],
@@ -28,7 +28,7 @@
    "from": "NASA, ESA"
   },
   "sol.venus": {
-   "photo": {"file": "venus.jpg", "words": "1974년에 금성 곁을 지나간 매리너 10호가 찍었어요. 하얀 것은 모두 구름이에요.", "credit": "NASA/JPL-Caltech"},
+   "photo": {"file": "venus.jpg", "words": "1974년에 금성 곁을 지나간 매리너 10호가 찍었어요. 하얀 것은 모두 구름이고, 오른쪽은 구름 무늬가 잘 보이게 짙게 만든 거예요.", "credit": "NASA/JPL-Caltech"},
    "day": ["117일", "해가 서쪽에서 떠서 동쪽으로 져요"],
    "warm": ["영상 464도", "태양에 더 가까운 수성보다 뜨거워요"],
    "moons": ["없어요", ""],
@@ -182,7 +182,7 @@
    "from": "히파르코스 별 목록과 천문학 논문들"
   },
   "pleiades.isle": {
-   "photo": {"file": "pleiades.jpg", "words": "푸르게 빛나는 별들이 플레이아데스의 형제들이에요.", "credit": "NASA, ESA and AURA/Caltech"},
+   "photo": {"file": "pleiades.jpg", "words": "푸르게 빛나는 별들이 플레이아데스의 형제들이에요. 초록 선은 허블 우주망원경이 한 번에 보는 둘레를 견주어 그린 거예요. 하늘에 뜬 달만 해요.", "credit": "NASA, ESA and AURA/Caltech"},
    "in": "taurus",
    "eye": true,
    "more": [["나이", "1억 2천만 살쯤", "태양은 46억 살"], ["형제 별", "1,000개 넘게", "맨눈에는 여섯이나 일곱 개로 보여요"]],

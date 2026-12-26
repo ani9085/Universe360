@@ -13,7 +13,7 @@ const RELAYS := ["gaiabh1", "cygx1", "sgra"]
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const Say := preload("res://src/core/say.gd")
 const LUCK := ["yut", "balloon"]
-const PAIRS := ["starroad", "rps", "ddakji", "yut", "tops", "tug", "balloon"]      ## 둘이 할 수 있는 놀이
+const PAIRS := ["starroad", "rps", "ddakji", "yut", "tops", "tug", "balloon", "moonjump", "lavafloor"]      ## 둘이 할 수 있는 놀이
 const LIMIT := 260.0            ## 놀이 속 시간으로 이만큼 지나도 안 끝나면 실패
 
 var _main: Node
@@ -31,6 +31,9 @@ func setup(main: Node, argument: String) -> void:
 
 
 func _ready() -> void:
+	# 모니터가 꺼져 있으면 수직 동기가 초당 몇 장까지 느려져서, 검사할 때는 끄고 60장으로 묶는다
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 60
 	await get_tree().create_timer(0.5).timeout
 	Engine.time_scale = 4.0
 	for id: String in Games.GAMES:
@@ -205,7 +208,7 @@ func _place_of(id: String, tier: int) -> String:
 	if id == "starroad":
 		return ["sol.earth.moon", "sol.mars", "sol.jupiter"][tier]       # 가볍게, 조금 가볍게, 무겁게 뛰는 곳
 	for place: String in _main.session.worlds.world_ids():
-		if _main.session.worlds.game(place) == id:
+		if id in _main.session.worlds.games(place):
 			return place
 	for place: String in ExoWorlds.famous():
 		if _main.session.worlds.game(place) == id:
@@ -225,7 +228,7 @@ func _open(id: String, place: String, tier: int) -> Control:
 	elif id == "starroad":
 		_main.view.open_road(tier)
 	else:
-		_main.view.play_game(tier % maxi(_main.session.worlds.neighbours(place, _main.session.hero_id()).size(), 1), tier)
+		_main.view.play_game(tier % maxi(_main.session.worlds.neighbours(place, _main.session.hero_id()).size(), 1), tier, id)
 	return _main.sheet()
 
 

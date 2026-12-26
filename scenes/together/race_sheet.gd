@@ -6,6 +6,7 @@ signal wants_game(id: String)
 signal left(again: bool)
 
 const Say := preload("res://src/core/say.gd")
+const Icons := preload("res://src/ui/icons.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -252,7 +253,7 @@ func _draw_cards(row: Control) -> void:
 		# 편지 봉투의 접힌 뚜껑
 		var ink: Color = Seats.INKS[_picker] if on else Ui.INK
 		row.draw_polyline(PackedVector2Array([area.position, area.position + Vector2(area.size.x * 0.5, area.size.y * 0.58), area.position + Vector2(area.size.x, 0)]), ink, 3.0, true)
-		row.draw_colored_polygon(Board.Stamp.star_points(area.get_center() + Vector2(0, 12), 17.0), Ui.STAR)
+		row.draw_texture_rect(Icons.thing("star"), Rect2(area.get_center() + Vector2(-24, -12), Vector2(48, 48)), false)
 	if here[_picker]:
 		var note := cap(_picker, "act")
 		var font := Ui.font("bold")

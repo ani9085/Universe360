@@ -5,7 +5,7 @@ extends "res://scenes/ui/sheet.gd"
 
 signal spoke(seconds: float)
 signal cheered
-signal wants_game
+signal wants_game(id: String)
 signal asked_hint
 signal wants_sky
 signal wants_map
@@ -238,13 +238,15 @@ func _show_choices() -> void:
 	if mine:
 		first = Ui.action(Say.t("편지 건네기"), _show_letter)
 		_acts.add_child(first)
-	var game: String = session.worlds.game(_where)
-	if not game.is_empty():
-		var wait: int = session.bond.game_wait(state, _where)
-		var words := Games.verb(game, session.worlds.is_exo(_where)) if wait <= 0 else Say.t("쉬는 중이에요 (%d초 뒤)") % wait
-		var play := Ui.button(words, func() -> void: wants_game.emit()) if mine else Ui.action(words, func() -> void: wants_game.emit())
+	var wait: int = session.bond.game_wait(state, _where)
+	for id: String in session.worlds.games(_where):
+		var main_one: bool = id == session.worlds.game(_where)
+		var ask := func() -> void: wants_game.emit(id)
+		var words := _game_words(id, wait)
+		var play := Ui.button(words, ask) if mine or not main_one else Ui.action(words, ask)
 		play.disabled = wait > 0
 		play.set_meta("wait", wait)
+		play.set_meta("game", id)
 		_acts.add_child(play)
 		if first == null and wait <= 0:
 			first = play
@@ -264,8 +266,16 @@ func _show_choices() -> void:
 	Ui.focus(first)
 
 
+## 놀이 단추의 글. 쉬는 동안에는 맨 위 단추 하나만 남은 시간을 알린다.
+func _game_words(id: String, wait: int) -> String:
+	if wait > 0 and id == _main.session.worlds.game(_where):
+		return Say.t("쉬는 중이에요 (%d초 뒤)") % wait
+	return Games.verb(id, _main.session.worlds.is_exo(_where))
+
+
 func _show_letter() -> void:
 	_page = "letter"
+	gestured.emit("give")
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
 	_quiet()
@@ -367,4 +377,4 @@ func on_state(_state: Dictionary) -> void:
 				return
 			child.set_meta("wait", wait)
 			(child as Button).disabled = wait > 0
-			(child as Button).text = Say.tight(Games.verb(_main.session.worlds.game(_where), _main.session.worlds.is_exo(_where)) if wait <= 0 else Say.t("쉬는 중이에요 (%d초 뒤)") % wait)
+			(child as Button).text = Say.tight(_game_words(child.get_meta("game"), wait))

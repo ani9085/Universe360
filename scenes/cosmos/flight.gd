@@ -1,6 +1,7 @@
 extends Node3D
 ## 날아가는 동안. 같은 식구 안에서는 천체 사이를 둥글게 넘어가고, 다른 별로 갈 때는 둥근 문으로 들어가 웜홀 우편로를 지난다.
-## 길에는 편지 다섯 통이 떠다닌다. 잡으면 가는 곳의 이야기를 하나씩 읽어 준다. 놓쳐도 잃는 것은 없고, 게임 상태도 바꾸지 않는다.
+## 길에는 편지가 세 통에서 다섯 통까지 떠다닌다. 다음 편지가 지나갈 자리에는 고리가 떠서, 배를 그 안에 넣으면 잡힌다.
+## 잡으면 가는 곳의 이야기를 하나씩 읽어 준다. 놓쳐도 잃는 것은 없고, 게임 상태도 바꾸지 않는다.
 ## 모자란 연료로 떠났으면 길에서 불꽃이 꺼지고 배가 떠 있다. 방법을 고르면 돛을 펴거나, 이웃이 밧줄로 끌어 주거나, 스윙바이로 얻은 빠르기로 다시 간다.
 ## 어디까지 왔는지는 세션의 남은 틱에서 셈하므로, 저장했다 이어도 그 자리에서 다시 난다.
 
@@ -9,7 +10,7 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Korean := preload("res://src/core/korean.gd")
-const Gauge := preload("res://scenes/ui/gauge.gd")
+const RouteLine := preload("res://scenes/ui/route_line.gd")
 const PortalShader := preload("res://scenes/cosmos/shaders/portal.gdshader")
 const TunnelShader := preload("res://scenes/cosmos/shaders/wormhole.gdshader")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
@@ -21,7 +22,11 @@ const Ribbon := preload("res://scenes/cosmos/ribbon.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 
-const LETTERS_AT := [0.17, 0.33, 0.49, 0.65, 0.81]
+const FIRST_LETTER := 5.0         ## 첫 편지는 떠나고 이만큼(틱) 지나서 온다. 그동안 글을 읽고 배를 움직여 본다
+const LETTER_GAP := 2.4           ## 편지와 편지 사이(틱)는 적어도 이만큼
+const LAST_LETTER := 0.86
+const CUE_TIME := 3.6             ## 고리는 편지가 닿기 이만큼(틱) 전부터 조여 온다
+const TOLD_FOR := 6.0             ## 이야기 글은 이만큼(초) 있다가 접힌다
 const GATE_TIME := 3.0            ## 둥근 문으로 들어가는 시간(틱)
 const LIGHT_TIME := 1.8           ## 저쪽 빛 속으로 나가는 시간(틱)
 const SHIP_AHEAD := 9.0
@@ -50,8 +55,12 @@ var _gate_unit := 1.0
 var _veil: ColorRect
 var _paper: PanelContainer
 var _gauge: Control
+var _told: VBoxContainer
+var _told_for := 0.0
 var _fact_name: Label
 var _fact: Label
+var _cue: Control                 ## 다음 편지가 지나갈 자리를 알려 주는 고리
+var _cue_now: Dictionary = {}     ## {at, wide, left, ok, ship}
 var _count: HBoxContainer
 var _fast: Button
 var _choose: Button
@@ -75,7 +84,7 @@ func setup(view: Node3D, session: RefCounted, main: Node, ui: Control, from: Str
 	_to = to
 	_tunnel = session.catalog.system_of(from) != session.catalog.system_of(to)
 	_read(session.state())
-	_facts = view.notes().journey(from, to, _tunnel)
+	_facts = view.notes().journey(from, to, _tunnel).slice(0, letter_places(_total).size())
 	if _tunnel:
 		_build_gate()
 		_build_tunnel()
@@ -173,8 +182,16 @@ static func envelope() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+## 편지가 떠 있는 자리(0 떠남 ~ 1 닿음). 가까운 길에는 세 통, 먼 길에는 다섯 통
+static func letter_places(total: float) -> Array:
+	var first := clampf(FIRST_LETTER / total, 0.17, 0.6)
+	var count := clampi(1 + int((LAST_LETTER - first) * total / LETTER_GAP), 1, 5)
+	return range(count).map(func(index: int) -> float: return lerpf(first, LAST_LETTER, index / maxf(count - 1.0, 1.0)))
+
+
 func _build_letters() -> void:
 	var picture := envelope()
+	var places := letter_places(_total)
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(_from + _to) + int(_session.state()["tick"])
 	var p := progress()
@@ -198,9 +215,9 @@ func _build_letters() -> void:
 		node.add_child(halo)
 		add_child(node)
 		side = -side
-		var at: float = LETTERS_AT[index]
+		var at: float = places[index]
 		_letters.append({"node": node, "face": face, "at": at, "state": 2 if at < p else 0, "gone": 0.0,
-				"side": Vector2(side * random.randf_range(0.58, 0.95), random.randf_range(-0.20, 0.75))})
+				"side": Vector2(side * random.randf_range(0.40, 0.66), random.randf_range(0.02, 0.50))})
 
 
 func _build_paper(ui: Control) -> void:
@@ -208,6 +225,11 @@ func _build_paper(ui: Control) -> void:
 	_veil.color = Color(Color("#ffeec9"), 0.0)
 	Ui.full(_veil)
 	ui.add_child(_veil)
+	_cue = Control.new()
+	_cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Ui.full(_cue)
+	_cue.draw.connect(_draw_cue)
+	ui.add_child(_cue)
 	_paper = Ui.paper(28, 18)
 	_paper.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_paper.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -233,14 +255,15 @@ func _build_paper(ui: Control) -> void:
 	_choose.focus_mode = Control.FOCUS_NONE
 	_choose.visible = false
 	top.add_child(_choose)
-	_gauge = Gauge.new().setup(Ui.AIRBLUE, 8)
+	_gauge = RouteLine.new()
 	column.add_child(_gauge)
-	column.add_child(Ui.gap(2))
+	_told = Ui.column(6)
+	column.add_child(_told)
 	_fact_name = Ui.text(Say.t("떠다니는 편지"), Ui.SMALL, Ui.INK_SOFT)
-	column.add_child(_fact_name)
-	_fact = Ui.para(Say.t("화살표 글쇠나 W A S D로 움직여서 편지를 잡아 보세요. 마우스를 누르고 있으면 그쪽으로 따라가요."), 760)
-	_fact.custom_minimum_size.y = 66
-	column.add_child(_fact)
+	_told.add_child(_fact_name)
+	_fact = Ui.para(Say.t("화살표 글쇠나 W A S D로 배를 고리 안에 넣으면 편지를 잡아요. 마우스를 누르고 있으면 그쪽으로 따라가요."), 760)
+	_told.add_child(_fact)
+	_told_for = TOLD_FOR
 	_show_count()
 	_paper.modulate.a = 0.0
 	_paper.create_tween().tween_property(_paper, "modulate:a", 1.0, 0.3).set_delay(0.3)
@@ -342,6 +365,17 @@ func _say(head: String, words: String) -> void:
 	_fact.text = Ui.keep(words)
 	_fact.modulate.a = 0.0
 	_fact.create_tween().tween_property(_fact, "modulate:a", 1.0, 0.2)
+	_told_for = TOLD_FOR
+	_told.visible = true
+
+
+## 이야기를 다 읽을 만하면 종이를 접어 창밖을 넓힌다. 배가 멈췄거나 남은 편지가 없으면 그대로 둔다.
+func _fold(delta: float) -> void:
+	_told_for -= delta
+	var more := _letters.any(func(letter_: Dictionary) -> bool: return letter_["state"] == 0)
+	if _told_for <= 0.0 and _told.visible and more and not _adrift:
+		_told.visible = false
+		_paper.set_deferred("offset_top", _paper.offset_bottom)
 
 
 ## 방법을 고르는 종이를 편다.
@@ -371,6 +405,7 @@ func update(delta: float) -> void:
 	_paper.visible = _main.sheet() == null      # 종이는 한 번에 한 장만
 	var idle := 1.0 if _adrift or not _way.is_empty() else 0.0
 	_idle = move_toward(_idle, idle, delta * 1.4)
+	_fold(delta)
 	if _adrift:
 		_idle_for += delta
 		if _idle_for > 2.2 and not _asked and hold < 0.0 and _main.sheet() == null:
@@ -382,6 +417,7 @@ func update(delta: float) -> void:
 	else:
 		_update_arc(p, delta)
 	_shake = maxf(_shake - delta * 2.2, 0.0)
+	_cue.queue_redraw()
 
 
 func _steer(delta: float) -> void:
@@ -508,6 +544,7 @@ func _update_arc(p: float, delta: float) -> void:
 		var wide := _unit_at(at)
 		var spot_: Vector3 = there[0] + (there[2] * side.x + there[3] * side.y) * wide
 		_move_letter(letter_, spot_, wide * 0.42, p, _off.distance_to(side), delta, camera)
+	_aim_cue(p, camera, func(side: Vector2) -> Vector3: return here + (r * side.x + h * side.y) * unit, spot)
 
 
 # ───────────────────────── 웜홀 우편로 ─────────────────────────
@@ -542,6 +579,7 @@ func _update_tunnel(p: float, delta: float) -> void:
 		_update_gate(ticks / GATE_TIME)
 		for letter_: Dictionary in _letters:
 			(letter_["node"] as Node3D).visible = false
+		_cue_now = {}
 		return
 	var travel := (ticks - GATE_TIME) * _pace()
 	var paint: ShaderMaterial = _tube.material_override
@@ -563,6 +601,7 @@ func _update_tunnel(p: float, delta: float) -> void:
 		_move_letter(letter_, spot_, 2.1, p, _off.distance_to(side), delta, camera)
 		if ahead > 170.0:
 			(letter_["node"] as Node3D).visible = false
+	_aim_cue(p, camera, func(side: Vector2) -> Vector3: return _tube_spot(travel, SHIP_AHEAD) + Vector3(side.x * 3.6, side.y * 3.2 - 0.6, 0), spot)
 
 
 func _update_gate(t: float) -> void:
@@ -593,7 +632,7 @@ func _move_letter(letter_: Dictionary, spot: Vector3, wide: float, p: float, awa
 	var now := Time.get_ticks_msec() * 0.001 + float(letter_["at"]) * 40.0
 	var shown := 1.0
 	if letter_["state"] == 0 and p >= float(letter_["at"]):
-		if away < (0.95 if _session_easy() else 0.55):
+		if away < _reach():
 			letter_["state"] = 1
 			_catch()
 		else:
@@ -613,17 +652,63 @@ func _move_letter(letter_: Dictionary, spot: Vector3, wide: float, p: float, awa
 	face.global_basis = (camera.global_basis * Basis.from_euler(Vector3(0.12 * sin(now * 1.3), 0.35 * sin(now * 0.9), 0.16 * sin(now * 1.1)))).scaled(Vector3.ONE * wide * shown)
 
 
-func _session_easy() -> bool:
-	return Settings.value("easy")
+func _reach() -> float:
+	return 0.95 if Settings.value("easy") else 0.55
+
+
+## 다음 편지가 배 곁을 지나갈 자리를 화면에서 찾는다. place 는 길에서 비켜난 만큼을 3D 자리로 바꾸는 함수
+func _aim_cue(p: float, camera: Camera3D, place: Callable, ship_at: Vector3) -> void:
+	_cue_now = {}
+	if _adrift or int(_session.state()["speed"]) != 1:
+		return
+	for letter_: Dictionary in _letters:
+		if letter_["state"] != 0:
+			continue
+		var left := (float(letter_["at"]) - p) * _total
+		var side: Vector2 = letter_["side"]
+		var spot: Vector3 = place.call(side)
+		if left > CUE_TIME or camera.is_position_behind(spot):
+			return
+		var at := camera.unproject_position(spot)
+		# 고리는 실제로 잡히는 넓이보다 작게 그리고, 배가 고리에 닿으면 노랗게 바꾼다. 조금 벗어나도 잡혀서 억울하지 않다
+		_cue_now = {
+			"at": at, "wide": maxf(at.distance_to(camera.unproject_position(place.call(side + Vector2(_reach() * 0.56, 0)))), 30.0),
+			"left": left / CUE_TIME, "ok": _off.distance_to(side) < _reach() * 0.7, "ship": camera.unproject_position(ship_at),
+		}
+		return
+
+
+## 소인처럼 두 겹인 고리. 바깥 고리가 안쪽 고리에 닿는 때가 편지가 지나가는 때다. 배가 안에 들면 노랗게 바뀐다.
+func _draw_cue() -> void:
+	if _cue_now.is_empty() or not _paper.visible:
+		return
+	var at: Vector2 = _cue_now["at"]
+	var wide: float = _cue_now["wide"]
+	var ok: bool = _cue_now["ok"]
+	var left: float = _cue_now["left"]
+	var shown := 1.0 - smoothstep(0.86, 1.0, left)
+	var ink := Color(Ui.STAR if ok else Ui.PAPER, shown)
+	var back := Color(Ui.NIGHT, 0.55 * shown)
+	if ok:
+		_cue.draw_circle(at, wide, Color(Ui.STAR, 0.16 * shown))
+	else:
+		# 배에서 고리까지 점선
+		var ship: Vector2 = _cue_now["ship"]
+		var gap := at - ship
+		var steps := int((gap.length() - wide - 34.0) / 24.0)
+		for step: int in range(steps):
+			var dot := ship + gap.normalized() * (40.0 + step * 24.0)
+			_cue.draw_circle(dot, 6.5, back, true, -1.0, true)
+			_cue.draw_circle(dot, 4.5, ink, true, -1.0, true)
+	for ring: Array in [[wide, 7.0], [wide * (1.0 + 1.2 * left), 4.0]]:
+		_cue.draw_arc(at, ring[0], 0.0, TAU, 72, back, float(ring[1]) + 5.0, true)
+		_cue.draw_arc(at, ring[0], 0.0, TAU, 72, ink, ring[1], true)
 
 
 func _catch() -> void:
 	var fact: Array = _facts[mini(_caught, _facts.size() - 1)]
 	_caught += 1
-	_fact_name.text = fact[0]
-	_fact.text = Ui.keep(fact[1])
-	_fact.modulate.a = 0.0
-	_fact.create_tween().tween_property(_fact, "modulate:a", 1.0, 0.2)
+	_say(fact[0], fact[1])
 	Sfx.play("letter" if _caught < _facts.size() else "good")
 	_show_count()
 
@@ -644,6 +729,7 @@ func finish() -> void:
 	if _sail != null:
 		_sail.queue_free()
 	Ui.leave(_paper)
+	_cue.queue_free()
 	if _veil.color.a > 0.02:
 		var veil := _veil
 		var tween := veil.create_tween()

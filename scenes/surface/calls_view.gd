@@ -62,7 +62,6 @@ func call_out(seat: int, number: int, speaker: String, ink: Color, near: bool) -
 		_bubbles[seat]["paper"].queue_free()
 	var paper := Ui.paper(18, 10)
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	(paper.get_theme_stylebox("panel") as StyleBoxFlat).border_width_bottom = 0
 	var words := Ui.column(4)
 	paper.add_child(words)
 	var spoken: Dictionary = Calls.spoken(number, _place)

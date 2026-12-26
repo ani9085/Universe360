@@ -1,5 +1,6 @@
 extends Control
-## 펼친 종이 한 장. 윗변에 항공 줄무늬, 제목 줄, 내용이 있다. 한 화면에 하나만 펼친다(main.gd 가 지킨다).
+## 펼친 종이 한 장. 편지지에는 윗변에 항공 줄무늬가 있고, 책이나 집게판에 든 종이는 그 물건이 둘레를 두른다(cover).
+## 그 밑에 제목 줄과 내용이 있다. 한 화면에 하나만 펼친다(main.gd 가 지킨다).
 ## side: center | left | right | bottom.  top 을 주면 윗변을, floor 를 주면 아랫변을 그만큼 띄워 고정한다.  shade 를 켜면 뒤 화면을 어둡게 덮고 바깥을 누르면 닫힌다.
 
 signal closed
@@ -7,6 +8,7 @@ signal closed
 const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Stripes := preload("res://scenes/ui/stripes.gd")
+const Cover := preload("res://scenes/ui/cover.gd")
 
 var body: VBoxContainer
 var panel: PanelContainer
@@ -18,9 +20,11 @@ var _scroll_limit := 0.0
 var _top := -1.0
 var _floor := -1.0
 var _rise := 0.0
+var _cover: Control
+var _badge_art: Control
 
 
-## options: side, shade(bool), closable(bool), scroll(내용이 이 높이를 넘으면 안에서 굴림), subtitle
+## options: side, shade(bool), closable(bool), scroll(내용이 이 높이를 넘으면 안에서 굴림), subtitle, cover(cover.gd 의 물건 이름)
 func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	_side = options.get("side", "center")
 	closable = options.get("closable", true)
@@ -38,14 +42,22 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 		add_child(shade)
 	panel = Ui.paper(0, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bound: bool = options.has("cover")
+	if bound:
+		_cover = Cover.new().setup(options["cover"])
+		add_child(_cover)
 	add_child(panel)
+	if bound:
+		_badge_art = _cover.badge()
+		add_child(_badge_art)
 	var stack := Ui.column(0)
 	panel.add_child(stack)
-	stack.add_child(Stripes.new())
+	if not bound:
+		stack.add_child(Stripes.new())
 	var margin := MarginContainer.new()
 	for edge: String in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + edge, 40)
-	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_top", 34 if bound else 24)
 	margin.add_theme_constant_override("margin_bottom", 34)
 	stack.add_child(margin)
 	var inside := Ui.column(20)
@@ -87,9 +99,11 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 
 ## 나타나기: 흐림과 12px 올라오기. 내용이 바뀌어 자리를 다시 잡아도 어긋나지 않게 올라온 만큼을 따로 센다.
 func _ready() -> void:
-	panel.modulate.a = 0.0
 	var tween := create_tween().set_parallel()
-	tween.tween_property(panel, "modulate:a", 1.0, 0.3).set_ease(Tween.EASE_OUT)
+	for part: Control in [_cover, panel, _badge_art]:
+		if part != null:
+			part.modulate.a = 0.0
+			tween.tween_property(part, "modulate:a", 1.0, 0.3).set_ease(Tween.EASE_OUT)
 	if not Ui.Settings.value("calm"):
 		tween.tween_method(func(rise: float) -> void:
 			_rise = rise
@@ -135,3 +149,5 @@ func _place() -> void:
 	elif _floor >= 0.0:
 		panel.position.y = area.y - own.y - _floor
 	panel.position = panel.position.round() + Vector2(0, _rise)
+	if _cover != null:
+		_cover.wrap(Rect2(panel.position, own))

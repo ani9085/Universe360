@@ -5,6 +5,9 @@ const Seats := preload("res://scenes/games/seats.gd")
 const Race := preload("res://src/content/race.gd")
 const Board := preload("res://scenes/together/race_board.gd")
 const Games := preload("res://scenes/games/registry.gd")
+const Calls := preload("res://src/content/calls.gd")
+const CallsView := preload("res://scenes/surface/calls_view.gd")
+const Ui := preload("res://src/ui/ui_kit.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -12,6 +15,28 @@ static func run(t: RefCounted) -> void:
 	_seats(t)
 	_race(t)
 	_luck(t)
+	_calls(t)
+	_singles(t)
+
+
+## 외계어 카드를 건네면 말풍선이 뜬다. 같은 자리에서 다시 말하면 새 말로 바뀐다.
+static func _calls(t: RefCounted) -> void:
+	for place: String in ["sol.earth", "sol.earth.moon"]:
+		var view: Control = CallsView.new().setup(place)
+		for number: int in range(Calls.LIST.size()):
+			view.call_out(1, number, "bori", Ui.AIRBLUE, false)
+		view.call_out(2, 0, "nabi", Ui.AIRBLUE, false)
+		t.eq(view._bubbles.keys(), [1, 2], "%s: 말한 자리마다 말풍선이 하나씩 있다" % place)
+		view.free()
+
+
+## 하나만 골라서 하는 놀이는 모두 둘이 할 수 있고, 놀 곳이 있다.
+static func _singles(t: RefCounted) -> void:
+	for id: String in Race.SINGLES:
+		var game: Control = Games.create(id)
+		t.ok(game.info().has("duo") and Race.HOMES.has(id), "%s: 둘이 하는 판과 놀 곳이 있다" % id)
+		game.free()
+	t.ok(Race.GAMES.all(func(id: String) -> bool: return id in Race.SINGLES), "시합의 놀이는 모두 하나만 골라서도 할 수 있다")
 
 
 static func _seats(t: RefCounted) -> void:

@@ -76,6 +76,7 @@ var _steered := 0.0
 var _press_at := Vector2.INF
 var _moved := 0.0
 var _mode := ""
+var _land_words := ""            ## 막 닿은 곳에서 할 일(아래 가운데에 적는다)
 var _root_spots: Dictionary = {}
 var _help_key := ""
 var _quality_wait := 0.0
@@ -544,6 +545,8 @@ func _process(delta: float) -> void:
 	labels.visible = not _main.time_held()
 	ruler.show_level(level(), stop_now(), _notes.about(STOPS[stop_now()]["id"], system.root_id if system != null else "sol", body_pick()))
 	card.set_top(_main.hud.task_bottom() + 16.0)
+	# 막 닿은 곳에서 할 일은 땅에서처럼 아래 가운데에도 적어 준다
+	_main.hud.prompt(_land_words if card.visible and not _main.overlay_open() else "")
 	_keep_pace(delta)
 
 
@@ -813,6 +816,9 @@ func _refresh_card() -> void:
 		data["card"] = func() -> void: _main.open_card(pick)
 		_add_actions(data, state)
 	card.show_card(data)
+	_land_words = ""
+	if pick == place and _mode == Schema.ORBIT and data.has("action") and not data["action"].get("off", false):
+		_land_words = data["action"]["words"]
 
 
 func _add_actions(data: Dictionary, state: Dictionary) -> void:
@@ -883,6 +889,7 @@ func open_capsule() -> void:
 func _begin_flight(state: Dictionary) -> void:
 	_mode = Schema.FLIGHT
 	_show_papers(false)
+	_main.hud.prompt("")
 	_route.visible = false
 	_main.hud.hide_help()
 	_help_key = ""

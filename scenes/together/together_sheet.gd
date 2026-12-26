@@ -9,7 +9,6 @@ const Seats := preload("res://scenes/games/seats.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
 const Korean := preload("res://src/core/korean.gd")
-const Duel := preload("res://src/content/duel.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
@@ -110,10 +109,10 @@ func _show_here() -> void:
 	_page.add_child(_duel_line())
 	_page.add_child(Ui.text(Say.t("놀이 하나만 하기"), Ui.HEAD, Ui.INK, true))
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 12)
-	for id: String in Race.GAMES:
+	for id: String in Race.SINGLES:
 		var one := Ui.button(Games.name_of(id), func() -> void: _enter({"game": id}))
 		one.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(one)

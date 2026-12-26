@@ -14,11 +14,7 @@ var _action: Button
 
 
 func _init() -> void:
-	var style := Ui.box(Ui.PAPER, 26, 18)
-	style.shadow_color = Color(Ui.NIGHT, 0.28)
-	style.shadow_size = 10
-	style.shadow_offset = Vector2(0, 4)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", Ui.paper_style("paper", 26, 18))
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN

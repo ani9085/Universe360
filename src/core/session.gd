@@ -144,6 +144,9 @@ func advance(delta: float) -> int:
 
 
 func save_game() -> Dictionary:
+	if not active:
+		# 첫 화면이나 둘이 하는 놀이에서는 하던 여행이 손안에 없다. 빈 여행으로 저장을 덮어쓰지 않는다
+		return {"ok": false, "code": "NOT_PLAYING", "message": Say.t("지금은 저장할 여행이 없어요.")}
 	if visiting():
 		return {"ok": false, "code": "VISITING", "message": Say.t("함께하는 여행은 방을 연 선장의 컴퓨터에 저장돼요.")}
 	if just_for_fun:

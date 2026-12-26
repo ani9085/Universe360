@@ -10,6 +10,8 @@ const Settings := preload("res://src/ui/settings.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
+const Plank := preload("res://scenes/title/plank.gd")
+const GROUND := 962.0              ## 이정표가 박힌 자리의 화면 높이
 const Stripes := preload("res://scenes/ui/stripes.gd")
 const Korean := preload("res://src/core/korean.gd")
 
@@ -34,7 +36,6 @@ var _card_intro: Label
 var _card_perk: Label
 var _card_before: Label
 var _go: Button
-var _dots: Array = []
 var _forward := Vector2.ZERO  ## 우체국에서 착륙장 쪽(평면)
 var _side := Vector2.ZERO
 var _spot := Vector2.ZERO     ## 다섯이 선 자리의 가운데
@@ -156,19 +157,22 @@ func _build_menu() -> void:
 	_menu.add_child(Ui.gap(54))
 	var list := Ui.column(14)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	list.custom_minimum_size.x = 340
+	list.custom_minimum_size.x = 360
+	list.draw.connect(_draw_post.bind(list))
 	_menu.add_child(list)
 	var first: Button
 	if _session.save_store.has_save():
 		first = Ui.action(Say.t("이어서 배달하기"), func() -> void: _main.continue_game(), Ui.HEAD)
 		list.add_child(first)
-		list.add_child(_paper_button(Say.t("새로 시작하기"), _start_pick))
+		list.add_child(Ui.button(Say.t("새로 시작하기"), _start_pick))
 	else:
 		first = Ui.action(Say.t("집배원 고르기"), _start_pick, Ui.HEAD)
 		list.add_child(first)
-	list.add_child(_paper_button(Say.t("같이 놀기"), func() -> void: _main.open_together()))
-	list.add_child(_paper_button(Say.t("설정"), func() -> void: _main.open_pause()))
-	list.add_child(_paper_button(Say.t("끝내기"), func() -> void: get_tree().quit()))
+	list.add_child(Ui.button(Say.t("같이 놀기"), func() -> void: _main.open_together()))
+	list.add_child(Ui.button(Say.t("설정"), func() -> void: _main.open_pause()))
+	list.add_child(Ui.button(Say.t("끝내기"), func() -> void: get_tree().quit()))
+	for index: int in range(list.get_child_count()):
+		Plank.dress(list.get_child(index), list.get_child(index) == first, index)
 	_tongues = _tongue_row()
 	_ui.add_child(_tongues)
 	Ui.focus(first)
@@ -186,14 +190,15 @@ func _tongue_row() -> Control:
 	return row
 
 
-func _paper_button(words: String, callback: Callable) -> Button:
-	var made := Ui.button(words, callback)
-	for state: String in ["normal", "hover", "pressed"]:
-		var style := (made.get_theme_stylebox(state) as StyleBoxFlat).duplicate() as StyleBoxFlat
-		if state == "normal":
-			style.bg_color = Ui.PAPER
-		made.add_theme_stylebox_override(state, style)
-	return made
+## 차림표는 우체국 앞 이정표다. 판자들을 꿰는 기둥이 풀밭에 박혀 있다.
+func _draw_post(list: Control) -> void:
+	var x := 58.0
+	var foot := maxf(GROUND - list.global_position.y, list.size.y + 60.0)
+	list.draw_set_transform(Vector2(x, foot), 0.0, Vector2(1.0, 0.24))
+	list.draw_circle(Vector2(10, 0), 44.0, Color(Ui.NIGHT, 0.20), true, -1.0, true)
+	list.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	list.draw_colored_polygon(PackedVector2Array([Vector2(x - 15, -22), Vector2(x, -34), Vector2(x + 15, -22), Vector2(x + 16, foot), Vector2(x - 16, foot + 3)]), Ui.WOOD_DEEP)
+	list.draw_colored_polygon(PackedVector2Array([Vector2(x - 15, -22), Vector2(x, -34), Vector2(x + 5, -28), Vector2(x + 6, foot), Vector2(x - 16, foot + 3)]), Color("#b67c45"))
 
 
 ## 저장을 읽지 못했을 때: 무엇이 잘못됐고 무엇을 할 수 있는지 차림표 아래에 적는다.

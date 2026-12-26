@@ -5,7 +5,9 @@ const Session := preload("res://src/core/session.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 
-const TEST_SAVE := "user://test_tmp/save_test.json"
+## 묶음을 여러 개 나란히 돌려도 서로의 저장을 건드리지 않게 실행마다 폴더를 따로 쓴다
+static var TEST_FOLDER := "user://test_tmp_%d" % OS.get_process_id()
+static var TEST_SAVE := TEST_FOLDER + "/save_test.json"
 
 var passed := 0
 var failed := 0

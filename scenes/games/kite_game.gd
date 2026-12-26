@@ -264,8 +264,7 @@ func paint(c: Control) -> void:
 	c.draw_style_box(_pip_paper(), paper)
 	words_at(c, words, Vector2(paper.position.x + 24.0 + wide * 0.5, paper.get_center().y), 24)
 	var bar := Rect2(paper.position.x + wide + 52.0, paper.get_center().y - 6.0, 222, 12)
-	c.draw_rect(bar, Ui.PAPER_SHADE)
-	c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * _high, bar.size.y)), Ui.AIRBLUE)
+	tube(c, bar.grow(3), _high)
 	for number: int in range(AT.size()):
 		var at := Vector2(bar.position.x + bar.size.x * float(AT[number]), bar.get_center().y)
 		c.draw_rect(Rect2(at - Vector2(6, 9), Vector2(12, 18)), Ui.STAMP_PAPER if number >= _found else Ui.STAR)

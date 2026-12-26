@@ -25,6 +25,7 @@ signal finished(stars: int)
 
 const Say := preload("res://src/core/say.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
+const Gauge := preload("res://scenes/ui/gauge.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -613,7 +614,9 @@ func turn_tag(c: Control, who: int, words: String = "") -> void:
 	words_at(c, told, area.get_center(), Ui.BODY, Ui.PAPER)
 	if stage != null:
 		var head: Vector2 = stage.head_of(seat_figure(who)) - Vector2(0, 26.0 + (0.0 if Settings.value("calm") else 7.0 * absf(sin(time * 3.4))))
-		c.draw_colored_polygon(PackedVector2Array([head + Vector2(-17, -26), head + Vector2(17, -26), head]), Seats.INKS[who])
+		# 카메라가 아직 자리를 잡지 못한 첫 장면에서는 머리가 화면에서 아주 먼 곳으로 잡힌다
+		if Rect2(Vector2.ZERO, c.size).grow(60.0).has_point(head):
+			c.draw_colored_polygon(PackedVector2Array([head + Vector2(-17, -26), head + Vector2(17, -26), head]), Seats.INKS[who])
 
 
 ## 둘이 했을 때 이긴 자리. 비겼으면 -1
@@ -719,8 +722,11 @@ func _draw_canvas() -> void:
 		_canvas.draw_rect(Rect2(board.position, board_size), tint)
 	else:
 		paint(_canvas)
-	if phase == "ready":
+	# 판 놀이는 그림이 이 글자 위에 얹히므로 무대 놀이에서만 외친다
+	if phase == "ready" and _style != "board":
 		var at := size * Vector2(0.5, 0.42)
+		if _balloon.visible and _balloon.get_rect().intersects(Rect2(at - Vector2(230, 90), Vector2(460, 180))):
+			at.y = _balloon.get_rect().end.y + 110.0
 		words_at(_canvas, Say.t("준비!"), at, 120, Ui.PAPER, "title", Ui.INK, 26)
 
 
@@ -775,24 +781,32 @@ func _draw_pips() -> void:
 		var mark: int = _marks[slot] if slot < _marks.size() else 0
 		match mark:
 			2:
-				_pips.draw_colored_polygon(Stamp.star_points(at, 13.0), Ui.STAR)
+				thing_at(_pips, "star", at, minf(step + 4.0, 38.0))
 			1:
-				_pips.draw_circle(at, 9.0, Ui.AIRBLUE, true, -1.0, true)
+				_ink_dot(_pips, at, slot)
 			-1:
-				_pips.draw_line(at + Vector2(-6, -6), at + Vector2(6, 6), Ui.INK_SOFT, 3.0, true)
-				_pips.draw_line(at + Vector2(6, -6), at + Vector2(-6, 6), Ui.INK_SOFT, 3.0, true)
+				_pips.draw_line(at + Vector2(-7, -7), at + Vector2(7, 7), Ui.INK_SOFT, 4.5, true)
+				_pips.draw_line(at + Vector2(7, -7), at + Vector2(-7, 7), Ui.INK_SOFT, 4.5, true)
 			_:
-				_pips.draw_arc(at, 8.0, 0, TAU, 32, Ui.INK_SOFT, 2.0, true)
+				thing_at(_pips, "star", at, minf(step + 4.0, 38.0) * 0.86, true)
 	if not _pip_words.is_empty():
 		_pips.draw_string(font, Vector2(area.end.x - extra + 2.0, area.get_center().y + 7.0), _pip_words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)
 
 
-static func _pip_paper() -> StyleBoxFlat:
-	var style := Ui.box(Ui.PAPER)
-	style.shadow_color = Color(Ui.NIGHT, 0.28)
-	style.shadow_size = 10
-	style.shadow_offset = Vector2(0, 4)
-	return style
+static func _pip_paper() -> StyleBox:
+	return Ui.paper_style("paper")
+
+
+## 모형을 찍은 물건 그림을 가운데가 at 에 오게 놓는다. empty 는 아직 비어 있는 틀(별과 하트만)
+static func thing_at(c: CanvasItem, name_: String, at: Vector2, side: float, empty: bool = false) -> void:
+	c.draw_texture_rect(Ui.Icons.thing(name_, empty), Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+
+
+## 잘했다는 작은 소인: 두 겹 동그라미. 손으로 찍은 듯 조금씩 어긋난다.
+static func _ink_dot(c: CanvasItem, at: Vector2, seed_: int) -> void:
+	var off := Vector2(sin(seed_ * 2.7), cos(seed_ * 4.1)) * 1.2
+	c.draw_arc(at + off, 10.0, 0, TAU, 40, Ui.AIRBLUE, 3.0, true)
+	c.draw_circle(at + off, 5.0, Ui.AIRBLUE, true, -1.0, true)
 
 
 # ───────────────────────── 말과 튀어나오는 글자 ─────────────────────────
@@ -830,10 +844,21 @@ func _place_balloon() -> void:
 	var at := Vector2(size.x - 60.0, 190.0)
 	if stage != null:
 		at = stage.head_of(stage.speaker()) + Vector2(0, -18)
-	var spot := at - Vector2(own.x * 0.5, own.y)
-	spot.x = clampf(spot.x, 24.0, size.x - own.x - 24.0)
-	spot.y = clampf(spot.y, 112.0, size.y - own.y - 120.0)
+	var spot := _inside(at - Vector2(own.x * 0.5, own.y), own)
+	if stage != null and stage.speaker() != stage.hero and stage.hero.visible:
+		# 말하는 이웃 바로 위에 내 주인공이 있으면, 주인공을 덮지 않게 오른쪽, 왼쪽, 이웃 발밑 차례로 비켜 적는다
+		var body: Rect2 = stage.shape_of(stage.hero)
+		if body.intersects(Rect2(spot, own)):
+			for other: Vector2 in [Vector2(body.end.x + 14.0, spot.y), Vector2(body.position.x - own.x - 14.0, spot.y), Vector2(spot.x, stage.shape_of(stage.speaker()).end.y + 14.0)]:
+				if not body.intersects(Rect2(_inside(other, own), own)):
+					spot = _inside(other, own)
+					break
 	_balloon.position = spot.round()
+
+
+## 말풍선을 화면 안, 위아래 종이를 덮지 않는 곳으로 들인다.
+func _inside(spot: Vector2, own: Vector2) -> Vector2:
+	return Vector2(clampf(spot.x, 24.0, size.x - own.x - 24.0), clampf(spot.y, 112.0, size.y - own.y - 120.0))
 
 
 ## 잘했을 때 튀어 오르는 짧은 말. at 은 화면 좌표.
@@ -844,6 +869,9 @@ func pop(words: String, at: Vector2, color: Color = Ui.STAR, high: int = 54) -> 
 	_papers.add_child(label)
 	label.reset_size()
 	var spot := at - label.size * 0.5
+	# 위로 떠오르고도 화면 밖으로 나가지 않는 자리
+	spot.x = clampf(spot.x, 24.0, maxf(size.x - label.size.x - 24.0, 24.0))
+	spot.y = clampf(spot.y, 170.0, maxf(size.y - label.size.y - 90.0, 170.0))
 	label.position = spot
 	var tween := label.create_tween()
 	if Settings.value("calm"):
@@ -871,12 +899,8 @@ func choices(list: Array, wide: float = 210.0) -> void:
 				press(name_)
 		)
 		made.focus_mode = Control.FOCUS_NONE
-		var paper := Ui.outline(Ui.INK, 18, 12, 2, Ui.PAPER)
-		var over := Ui.outline(Ui.INK, 18, 12, 2, Ui.PAPER_SHADE)
-		for state: String in ["normal", "disabled"]:
-			made.add_theme_stylebox_override(state, paper)
-		for state: String in ["hover", "pressed"]:
-			made.add_theme_stylebox_override(state, over)
+		for state: String in ["normal", "disabled", "hover", "pressed"]:
+			made.add_theme_stylebox_override(state, Ui.raised(Ui.PAPER_SHADE if state in ["hover", "pressed"] else Ui.STAMP_PAPER, Ui.INK, 18, 12, state == "pressed", 2))
 		var tall: float = entry.get("tall", 96.0 if entry.has("icon") else 74.0)
 		made.custom_minimum_size = Vector2(wide, tall)
 		var line := Ui.row(12)
@@ -911,7 +935,7 @@ func mark_choice(slot: int, on: bool = true) -> void:
 		return
 	var made: Button = _choices.get_child(slot)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		made.add_theme_stylebox_override(state, Ui.outline(Ui.AIRBLUE if on else Ui.INK, 18, 12, 6 if on else 2, Ui.PAPER))
+		made.add_theme_stylebox_override(state, Ui.raised(Ui.STAMP_PAPER, Ui.AIRBLUE if on else Ui.INK, 18, 12, on, 6 if on else 2))
 
 
 ## 두 사람이 겨루는 놀이의 점수판: 이름과 채워지는 별 칸.
@@ -949,12 +973,7 @@ func seat_edges(c: Control, area: Rect2) -> void:
 
 
 func _score_star(c: Control, at: Vector2, full: bool) -> void:
-	if full:
-		c.draw_colored_polygon(Stamp.star_points(at, 14.0), Ui.STAR)
-	else:
-		var ring := Stamp.star_points(at, 12.0)
-		ring.append(ring[0])
-		c.draw_polyline(ring, Ui.INK_SOFT, 2.0, true)
+	thing_at(c, "star", at, 38.0 if full else 33.0, not full)
 
 
 # ───────────────────────── 끝 ─────────────────────────
@@ -1028,14 +1047,16 @@ func _draw_stars(c: Control, count: int) -> void:
 		var at := Vector2(58.0 + slot * 124.0, 59.0)
 		if slot < count:
 			c.draw_set_transform(at, [-0.12, 0.07, -0.05][slot], Vector2.ONE)
-			c.draw_arc(Vector2.ZERO, 50.0, 0, TAU, 96, Ui.STAR, 5.0, true)
-			c.draw_arc(Vector2.ZERO, 42.0, 0, TAU, 96, Ui.STAR, 1.5, true)
-			c.draw_colored_polygon(Stamp.star_points(Vector2.ZERO, 32.0), Ui.STAR)
+			# 소인 위에 도톰한 별 스티커 한 장
+			c.draw_arc(Vector2.ZERO, 55.0, 0, TAU, 96, Ui.STAR, 4.0, true)
+			c.draw_arc(Vector2.ZERO, 49.0, 0, TAU, 96, Ui.STAR, 1.5, true)
+			thing_at(c, "star", Vector2.ZERO, 104.0)
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			var steps := 24
 			for dash: int in range(steps):
-				c.draw_arc(at, 48.0, TAU * dash / steps, TAU * (dash + 0.55) / steps, 6, Ui.PAPER_EDGE, 2.5, true)
+				c.draw_arc(at, 53.0, TAU * dash / steps, TAU * (dash + 0.55) / steps, 6, Ui.PAPER_EDGE, 2.5, true)
+			thing_at(c, "star", at, 80.0, true)
 
 
 func leave() -> void:
@@ -1188,10 +1209,8 @@ func ink(number: int) -> Color:
 func key_at(c: CanvasItem, name_: String, at: Vector2, on: bool = false) -> void:
 	var font := Ui.font("bold")
 	var wide := maxf(font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 20.0, 34.0)
-	var style := Ui.outline(Ui.INK, 0, 0, 2, Ui.STAR if on else Ui.STAMP_PAPER)
-	style.border_width_bottom = 4
-	c.draw_style_box(style, Rect2(at - Vector2(wide * 0.5, 17), Vector2(wide, 34)))
-	words_at(c, name_, at + Vector2(0, -1), Ui.SMALL)
+	c.draw_style_box(Ui.raised(Ui.STAR if on else Ui.STAMP_PAPER, Ui.INK, 0, 0, on, 2), Rect2(at - Vector2(wide * 0.5, 17), Vector2(wide, 36)))
+	words_at(c, name_, at + Vector2(0, 2 if on else -1), Ui.SMALL)
 
 
 # ───────────────────────── 그리는 도우미 ─────────────────────────
@@ -1224,23 +1243,42 @@ func print_shape(c: CanvasItem, points: PackedVector2Array, fill: Color, line: C
 	c.draw_polyline(closed, line, wide, true)
 
 
-func print_disc(c: CanvasItem, at: Vector2, radius: float, fill: Color, line: Color, wide: float = 4.0) -> void:
-	c.draw_circle(at + Vector2(3, 3), radius, fill, true, -1.0, true)
-	c.draw_arc(at, radius, 0, TAU, 64, line, wide, true)
-
-
 func paper_box(c: CanvasItem, area: Rect2, fill: Color = Ui.STAMP_PAPER, line: Color = Ui.INK, wide: int = 2) -> void:
 	c.draw_style_box(Ui.outline(line, 0, 0, wide, fill), area)
 
 
-## 정해진 폭 안에서 0..1 을 보여 주는 자. 표시는 삼각형 바늘.
+## 정해진 폭 안에서 0..1 을 보여 주는 나무 자. 표시는 빨간 바늘.
 func ruler(c: CanvasItem, area: Rect2, value: float, good: Vector2, best: Vector2) -> void:
-	paper_box(c, area.grow(8), Ui.PAPER)
-	c.draw_rect(Rect2(area.position + Vector2(area.size.x * good.x, 0), Vector2(area.size.x * (good.y - good.x), area.size.y)), Color(Ui.AIRBLUE, 0.45))
+	wood(c, area.grow(9))
+	c.draw_rect(Rect2(area.position + Vector2(area.size.x * good.x, 0), Vector2(area.size.x * (good.y - good.x), area.size.y)), Ui.PAINT_BLUE)
 	c.draw_rect(Rect2(area.position + Vector2(area.size.x * best.x, 0), Vector2(area.size.x * (best.y - best.x), area.size.y)), Ui.STAR)
 	for tick: int in range(11):
 		var x := area.position.x + area.size.x * tick / 10.0
 		c.draw_line(Vector2(x, area.end.y - (16.0 if tick % 5 == 0 else 9.0)), Vector2(x, area.end.y), Ui.INK, 2.0)
 	var needle := area.position.x + area.size.x * clampf(value, 0.0, 1.0)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(needle, area.position.y + area.size.y * 0.7), Vector2(needle - 13, area.position.y - 16), Vector2(needle + 13, area.position.y - 16)]), Ui.POSTBOX)
-	c.draw_line(Vector2(needle, area.position.y - 10), Vector2(needle, area.end.y), Ui.POSTBOX, 3.0)
+	c.draw_line(Vector2(needle, area.position.y - 10), Vector2(needle, area.end.y + 4.0), Ui.INK, 7.0, true)
+	c.draw_line(Vector2(needle, area.position.y - 10), Vector2(needle, area.end.y + 3.0), Ui.POSTBOX, 3.5, true)
+	c.draw_circle(Vector2(needle, area.position.y - 18), 13.0, Ui.INK, true, -1.0, true)
+	c.draw_circle(Vector2(needle, area.position.y - 18), 11.0, Ui.POSTBOX, true, -1.0, true)
+	c.draw_circle(Vector2(needle - 3.5, area.position.y - 22), 3.0, Color("#f2a59d"), true, -1.0, true)
+
+
+## 색 물이 차오르는 유리관. 힘, 높이, 어긋남처럼 차고 비는 것에 쓴다.
+func tube(c: CanvasItem, area: Rect2, value: float, color: Color = Ui.AIRBLUE) -> void:
+	Gauge.tube(c, area, clampf(value, 0.0, 1.0), color)
+
+
+## 나무판 한 장. 아랫변에 두께가 있고 결이 비친다.
+func wood(c: CanvasItem, area: Rect2) -> void:
+	var board_ := Ui.raised(Ui.WOOD, Ui.WOOD_DEEP, 0, 0)
+	board_.shadow_color = Color(Ui.NIGHT, 0.26)
+	board_.shadow_size = 7
+	board_.shadow_offset = Vector2(0, 4)
+	c.draw_style_box(board_, area)
+	for line: int in range(3):
+		var y := area.position.y + area.size.y * (0.22 + 0.27 * line)
+		var grain := PackedVector2Array()
+		for step: int in range(25):
+			var t := step / 24.0
+			grain.append(Vector2(area.position.x + 5.0 + (area.size.x - 10.0) * t, y + sin(t * 9.0 + line * 2.1) * 1.6))
+		c.draw_polyline(grain, Color(Ui.WOOD_DEEP, 0.22), 1.6, true)

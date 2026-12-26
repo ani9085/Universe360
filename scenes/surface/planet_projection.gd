@@ -58,6 +58,11 @@ static func basis_for(normal: Vector3, forward_hint: Vector3 = Vector3.FORWARD) 
 	return Basis(right, up, -forward)
 
 
+## 둥근 땅에 가리지 않고 보이는가. 발밑이 땅 너머에 있어도 머리가 보이면 그 머리의 자리로 묻는다.
+static func in_sight(eye: Vector3, at: Vector3) -> bool:
+	return Geometry3D.get_closest_point_to_segment(Vector3.ZERO, eye, at).length() > RADIUS - 0.6
+
+
 ## 반지름 radius 인 구와 광선의 가장 가까운 교점. 만나지 않으면 Vector3.INF.
 static func ray_hit(origin: Vector3, direction: Vector3, radius: float = RADIUS) -> Vector3:
 	var b := origin.dot(direction)

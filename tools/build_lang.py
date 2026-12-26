@@ -21,8 +21,8 @@ FORMAT = re.compile(r"%(?:%|[-+ 0]*\d*(?:\.\d+)?[sdfc*])")
 SKIP_KEYS = {"license_note", "notes", "sources", "frame", "epoch"}
 SKIP_FILES = {"src/content/alien.gd", "src/core/korean.gd", "src/core/json_util.gd", "scenes/common/clay.gd", "src/core/say.gd"}
 SKIP_LINES = ("const DAYS :=", "const COUNTS :=", "const COUNT_OF :=", "const ORDER :=", "const NOTES", "const HIGH", "const CHANT", "push_error(", "push_warning(", "print(", "printerr(", "errors.append(", "problems.append(")
-# 옮기지 않아도 되는 글: 조사, 우리말 셈말, 계이름
-NOT_SHOWN = {"조", "억", "만", "이", "가", "성", "%s자리", "이라고", "라고", "'%s'예요", "'%s'라고"}
+# 옮기지 않아도 되는 글: 조사, 우리말 셈말, 계이름, 말투를 가리는 말끝
+NOT_SHOWN = {"조", "억", "만", "이", "가", "성", "요", "니다", "%s자리", "이라고", "라고", "'%s'예요", "'%s'라고"}
 
 
 def spans(text):
@@ -161,6 +161,9 @@ def main():
     if len(sys.argv) > 3 and sys.argv[2] == "add":
         folder = os.path.dirname(sys.argv[3])
         index = json.load(io.open(folder + "/index.json", encoding="utf-8"))
+        old = [words for words in index.values() if words in book]
+        if old:
+            sys.exit("%s/index.json 은 예전 번호표예요(이미 옮긴 글이 %d개). 번역 파일을 todo 로 만든 폴더에 두고 다시 해 주세요." % (folder, len(old)))
         for name in sys.argv[3:]:
             now = None
             made = {}

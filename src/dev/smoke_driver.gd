@@ -6,6 +6,7 @@ extends Node
 ## 글쇠와 마우스 사건을 창에 직접 넣어 플레이어가 누르는 길을 그대로 지난다.
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
 
+const WindowSize := preload("res://src/dev/window_size.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Say := preload("res://src/core/say.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -41,6 +42,10 @@ func setup(main: Node, argument: String) -> void:
 
 
 func _ready() -> void:
+	# 모니터가 꺼져 있으면 수직 동기가 초당 몇 장까지 느려져서, 검사할 때는 끄고 60장으로 묶는다
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 60
+	WindowSize.hold(get_window())
 	DirAccess.make_dir_recursive_absolute(_output)
 	await _wait(0.8)
 	if _mode == "perf":
@@ -301,6 +306,14 @@ func _move(place: String, on_ground: bool, change: Callable = Callable()) -> voi
 		_session().dispatch({"type": "LAND", "body_id": place})
 
 
+## 이웃이나 물건이 서 있지 않은 맨땅의 화면 자리. 마을은 새로 시작할 때마다 다르게 놓인다.
+func _bare_ground(view: Node) -> Vector2:
+	for spot: Vector2 in [Vector2(1240, 610), Vector2(680, 610), Vector2(1340, 740), Vector2(580, 740), Vector2(960, 560)]:
+		if view._pins.key_at(spot).is_empty() and view._body_at(spot).is_empty() and view._ground_under(spot) != Vector3.INF:
+			return spot
+	return Vector2(960, 800)
+
+
 func _walk_to(way: Vector3, near: float, seconds: float = 14.0) -> bool:
 	var view: Node = _main.view
 	view.walker.walk_to(way)
@@ -376,7 +389,7 @@ func _earth() -> void:
 	_check(view.walker.reach > reach * 1.2, "휠로 멀리 본다")
 	await _wheel(Vector2(960, 420), false, 3)
 	start = view.walker.walked
-	await _click(Vector2(1240, 610))
+	await _click(_bare_ground(view))
 	await _wait(1.0)
 	_check(view.walker.walked > start + 2.0, "땅을 누르면 걸어간다(%.0f m)" % (view.walker.walked - start))
 	_check(await _walk_to(view.folk.way_of(0), 11.0), "국장님 앞까지 간다")
@@ -497,7 +510,7 @@ func _fly_to_moon() -> void:
 	await _hold(KEY_D, 0.5)
 	_check(flight._off.x > 0.25, "D 로 배가 오른쪽으로 간다(%.2f)" % flight._off.x)
 	await _catch_letters(flight)
-	_check(flight._caught >= 3, "떠다니는 편지를 잡는다(%d통)" % flight._caught)
+	_check(flight._caught >= flight._letters.size() - 1, "떠다니는 편지를 잡는다(%d통 중 %d통)" % [flight._letters.size(), flight._caught])
 	await _key(KEY_F)
 	_check(int(_state()["speed"]) == 10, "F 로 빨리 간다")
 	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 12.0), "달에 닿는다")
@@ -693,7 +706,8 @@ func _land() -> void:
 		var step: Vector2 = bridge["way"].normalized() * (float(bridge["long"]) * 0.5 + 6.0)
 		view.walker.put(bridge["flat"] - step, bridge["way"])
 		var over: Vector2 = bridge["flat"] + step
-		_check(await _walk_to(PlanetMap.normal_at(over.x, over.y), 4.0, 12.0), "다리를 건넌다")
+		# 건너편 끝에서 6 m 나간 자리로 간다. 그 자리에 이웃이 서 있으면 5.2 m 앞에서 멈추므로 5.8 m 안이면 건넌 것이다.
+		_check(await _walk_to(PlanetMap.normal_at(over.x, over.y), 5.8, 12.0), "다리를 건넌다")
 		await _shot("bridge")
 	var topped := false
 	for hill: Dictionary in made.hills:

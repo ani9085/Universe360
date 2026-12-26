@@ -33,7 +33,7 @@ func setup_planets(main: Node, id: String = "") -> void:
 	_main = main
 	var session: RefCounted = main.session
 	var boxes: int = session.balance.boxes(session.state()).size()
-	setup(Say.t("행성 도감"), 1290, {"subtitle": Say.t("다른 별을 도는 행성 %s개가 실려 있어요. %s") % [Ui.thousands(Exo.count()),
+	setup(Say.t("행성 도감"), 1290, {"cover": "atlas", "subtitle": Say.t("다른 별을 도는 행성 %s개가 실려 있어요. %s") % [Ui.thousands(Exo.count()),
 			Say.t("아직 우리 우체통이 선 곳은 없어요.") if boxes == 0 else Say.t("그 가운데 %d곳에 우리 우체통이 있어요.") % boxes]})
 	var head := Ui.row(6)
 	for tab: Array in TABS:

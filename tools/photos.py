@@ -1,7 +1,7 @@
 """행성 카드에 넣을 진짜 사진을 내려받아 엽서 크기로 다듬는다.
 
     python tools/photos.py list     # 무엇을 어디서 받는지, 크기와 이용 조건 (내려받지 않는다)
-    python tools/photos.py get      # 내려받아 assets/photos/ 에 넣는다. 사용자가 허락한 뒤에만 돌린다
+    python tools/photos.py get      # 내려받아 assets/photos/ 에 넣는다. 사용자가 허락한 뒤에만 돌린다. 뒤에 이름을 적으면 그것만 다시 받는다
 
 카드 글(words)과 찍은 이(credit)는 data/worlds/cards.json 의 photo 에 있다. 파일이 없으면 게임은 그린 그림을 쓰고 그림이라고 밝힌다.
 """
@@ -49,14 +49,20 @@ PHOTOS = {
 }
 
 
+# 사진 둘레의 빈 테두리를 잘라 낸다: 남길 네모 (왼쪽, 위, 오른쪽, 아래), 0~1
+KEEP = {"pleiades": (0.030, 0.0, 0.970, 1.0)}
+
+
 def ask(address, method):
     return urllib.request.urlopen(urllib.request.Request(address, method=method, headers={"User-Agent": "photo-tool/1.0"}), timeout=60)
 
 
-def trim(picture, way):
+def trim(picture, way, keep=None):
     """엽서 칸에 맞춘다. 천체의 비율은 그대로 둔다."""
     from PIL import Image
     picture = picture.convert("RGB")
+    if keep:
+        picture = picture.crop((round(picture.width * keep[0]), round(picture.height * keep[1]), round(picture.width * keep[2]), round(picture.height * keep[3])))
     ratios = (SIZE[0] / picture.width, SIZE[1] / picture.height)
     scale = max(ratios) if way == "cover" else min(ratios)
     picture = picture.resize((max(round(picture.width * scale), 1), max(round(picture.height * scale), 1)), Image.LANCZOS)
@@ -71,6 +77,7 @@ def main():
     wrong = [key for key in PHOTOS if cards[key].get("photo", {}).get("file") != PHOTOS[key][0] + ".jpg"]
     assert not wrong, "cards.json 의 photo.file 과 다르다: %s" % wrong
     want = sys.argv[1] if len(sys.argv) > 1 else "list"
+    only = sys.argv[2:]
     total = 0
     if want == "get":
         from PIL import Image
@@ -78,9 +85,10 @@ def main():
         rows = []
     for key, (name, address, page, terms, way) in PHOTOS.items():
         if want == "get":
-            data = ask(address, "GET").read()
             made = os.path.join(OUT, name + ".jpg")
-            trim(Image.open(io.BytesIO(data)), way).save(made, quality=88, optimize=True)
+            if not only or name in only:
+                data = ask(address, "GET").read()
+                trim(Image.open(io.BytesIO(data)), way, KEEP.get(name)).save(made, quality=88, optimize=True)
             total += os.path.getsize(made)
             rows.append("| %s.jpg | %s | %s | <%s> |" % (name, cards[key]["photo"]["credit"], terms, page))
             print(made, os.path.getsize(made))
@@ -89,7 +97,7 @@ def main():
             total += size
             print("%-18s %7d  %s  [%s]  %s" % (key, size, address, terms, cards[key]["photo"]["credit"]))
     if want == "get":
-        text = "# 행성 카드의 사진\n\n`python tools/photos.py get` 으로 받아 칸 크기에 맞게 줄이고, 남는 곳은 까맣게 채웠습니다. 색은 손대지 않았습니다.\n\n| 파일 | 찍은 이 | 이용 조건 | 소개 쪽 |\n|---|---|---|---|\n"
+        text = "# 행성 카드의 사진\n\n`python tools/photos.py get` 으로 받아 칸 크기에 맞게 줄이고, 남는 곳은 까맣게 채웠습니다. 플레이아데스 사진은 양옆의 빈 테두리를 잘랐습니다. 색은 손대지 않았습니다.\n허블과 ESO 사진의 이용 조건: <https://creativecommons.org/licenses/by/4.0/deed.ko>\n\n| 파일 | 찍은 이 | 이용 조건 | 소개 쪽 |\n|---|---|---|---|\n"
         io.open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n").write(text + "\n".join(rows) + "\n")
     print("모두 %d장, %.1f MB" % (len(PHOTOS), total / 1e6))
 

@@ -11,6 +11,7 @@ const STEP := 0.5              ## 한 번에 걷는 거리(m)
 static func run(t: RefCounted) -> void:
 	_paths(t)
 	_clicks(t)
+	_sight(t)
 	_lakes(t)
 
 
@@ -36,6 +37,17 @@ static func _clicks(t: RefCounted) -> void:
 	t.ok(front.y > -60.0 and front.y < -30.0, "산에 가린 곳을 누르면 앞쪽 비탈이 맞는다(%.0f m)" % front.y)
 	t.ok(PlanetMap.land_hit(eye, eye.normalized(), hill) == Vector3.INF, "하늘을 누르면 아무 데도 아니다")
 	t.ok(PlanetMap.land_hit(eye * 6.0, Vector3.RIGHT, hill) == Vector3.INF, "행성을 비껴가면 아무 데도 아니다")
+
+
+## 이름표는 발밑이 아니라 머리가 보이는지로 정한다. 발밑으로 셈하면 지평선 가까이 선 국장님의 이름표가 뜨지 않았다.
+static func _sight(t: RefCounted) -> void:
+	t.suite("surface — 지평선 너머로 머리가 보이는 이웃")
+	var eye := PlanetMap.to_sphere(0, 0, 40.0)
+	t.ok(PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -80, 0.0)), "지평선 안의 땅은 보인다")
+	t.ok(not PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -120, 0.0)), "지평선 너머의 발밑은 가려진다")
+	t.ok(PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -120, 8.0)), "그 자리에 선 이웃의 머리는 보인다")
+	t.ok(not PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -200, 8.0)), "더 멀면 머리도 가려진다")
+	t.ok(not PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -480, 20.0)), "행성 반대편은 보이지 않는다")
 
 
 ## 호수 셋이 있는 땅. 가로로 긴 것, 안으로 움푹한 것, 섬을 두른 것.

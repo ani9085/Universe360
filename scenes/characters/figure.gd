@@ -15,6 +15,8 @@ var walk_speed := 0.0        ## 0 = 서 있음, 1 = 보통 걸음
 var gravity_scale := 1.0     ## 뛸 때의 중력(지구 = 1)
 var lively := true           ## 끄면 가만히 있는다(움직임 줄이기, 사진 찍기)
 var flying := 0.0            ## 0 = 땅, 1 = 날기. 팔을 뒤로 모으고 다리를 뻗는다. 날개 있는 이웃은 크게 퍼덕인다
+var leaping := 0.0           ## 1 = 멀리뛰기로 떠 있음. 다리를 앞뒤로 크게 벌리고 두 팔을 활짝 든다
+var stride_foot := 0         ## 멀리 뛸 때 앞으로 뻗는 발
 
 var seated := 0.0            ## 1 = 다리를 앞으로 뻗고 바닥에 앉기
 var tugging := 0.0           ## 1 = 두 손을 앞으로 모으고 몸을 뒤로 젖혀 줄 당기기
@@ -407,6 +409,8 @@ func _process(delta: float) -> void:
 			leg.rotation.x = stride * sign_ if _hop < 0.0 else 0.35 * sign_
 			if flying > 0.0:
 				leg.rotation.x = lerpf(leg.rotation.x, 0.22 + sin(_time * 3.0 + index * PI) * 0.16, flying)
+			if leaping > 0.0:
+				leg.rotation.x = lerpf(leg.rotation.x, 1.05 if index == stride_foot else -0.95, leaping)
 			if seated > 0.0:
 				# 앉아서 발을 까딱까딱
 				leg.rotation.x = lerpf(leg.rotation.x, 1.42 + sin(_time * 2.2 + index * 1.9) * 0.08 * calm, seated)
@@ -429,6 +433,8 @@ func _process(delta: float) -> void:
 			goal = Vector3(-0.9, 0, 0.3)
 		elif tugging > 0.0:
 			goal = Vector3(-1.75, 0, sign_ * -0.34)
+		elif leaping > 0.0:
+			goal = Vector3(-0.5 if index == stride_foot else 0.7, 0, sign_ * 1.75) * leaping
 		elif flying > 0.0:
 			goal = Vector3(0.35, 0, sign_ * 0.75) * flying
 		if rig.get("wings", false):

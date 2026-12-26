@@ -239,7 +239,26 @@ K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
 ### 카드의 사진
 
 카드의 사진 스무 장은 `tools/photos.py`가 주소와 출처, 쓸 수 있는 조건을 알고 있습니다. `python tools/photos.py list`로 볼 수 있고, `get`을 하면 내려받아 `assets/photos/README.md`에 출처를 함께 적습니다.
-NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 그대로)입니다. 사진이 없으면 게임에서 그린 모습을 보여 주고 그렇게 적습니다.
+NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 그대로)입니다. 2026-12-26에 사용자 허락을 받아 모두 내려받았고, 장마다의 출처는 [assets/photos/README.md](../assets/photos/README.md)에 있습니다.
+사진이 없는 곳은 게임에서 그린 모습을 보여 주고 그렇게 적습니다. 찍은 이는 카드의 사진 아래와 게임 메뉴의 출처에도 나옵니다.
+
+사진을 받고 나서 설명 글을 사진에 맞게 고쳤고, 아래에서 확인했습니다.
+
+| 사진 | 확인한 곳 |
+|---|---|
+| 수성(색을 다르게 살린 같은 사진 네 장) | [NASA](https://science.nasa.gov/photojournal/mercurys-true-color-is-in-the-eye-of-the-beholder) |
+| 금성(매리너 10호) | [NASA](https://science.nasa.gov/photojournal/venus-from-mariner-10/) |
+| 해왕성(보이저 2호) | [NASA](https://science.nasa.gov/photojournal/neptune-full-disk-view) |
+| 플레이아데스 | [NASA](https://science.nasa.gov/asset/hubble/annotated-image-of-the-pleiades-and-hst-field-of-view), [ESA/Hubble](https://esahubble.org/images/opo0420b/) |
+
+### 몸으로 하는 놀이 넷
+
+| 놀이 | 확인한 곳 |
+|---|---|
+| 미란다의 베로나 절벽, 바닥까지 12분 | [NASA](https://science.nasa.gov/image-article/apod-2020-november-29-verona-rupes-tallest-known-cliff-in-the-solar-system/), [APOD](https://apod.nasa.gov/apod/ap201129.html), [Verona Rupes](https://en.wikipedia.org/wiki/Verona_Rupes) |
+| 이오의 용암 호수 로키 파테라 | [UC Berkeley](https://news.berkeley.edu/2017/05/10/waves-of-lava-seen-in-ios-largest-volcanic-crater/), [JPL](https://www.jpl.nasa.gov/news/nasas-juno-gets-a-close-up-look-at-lava-lakes-on-jupiters-moon-io/), [Loki Patera](https://en.wikipedia.org/wiki/Loki_Patera) |
+| 달에서 걷고 뛰는 법 | [NASA ALSJ](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.gaits.html), [Smithsonian](https://www.smithsonianmag.com/air-space-magazine/mr-moonwalk-180967001), [Scientific American](https://www.scientificamerican.com/article/astronauts-may-moonwalk-faster-than-expected/), [MIT](https://news.mit.edu/2009/spacesuit-0813) |
+| 타이탄에서 사람 힘으로 날기 | [Leicester 대학 물리 학생 논문](https://journals.le.ac.uk/index.php/pst/article/view/2127), [ScienceDaily](https://www.sciencedaily.com/releases/2014/03/140303084300.htm) |
 
 ### 산과 강
 

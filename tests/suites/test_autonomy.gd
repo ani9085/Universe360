@@ -168,6 +168,16 @@ static func _missions(t: RefCounted) -> void:
 	t.ok(str(fresh.missions.current(fresh.state())["hint"]).contains("모자라요"), "연료가 모자라면 얼마나 모자라는지 알려 준다")
 	t.eq(fresh.missions.progress(fresh.state())["done"], 5, "할 일 5개를 마쳤다")
 
+	# 인사도 놀이도 안 하고 먼저 떠난 집배원
+	var early: RefCounted = t.Session.new(t.TEST_SAVE)
+	early.autosave_enabled = false
+	early.begin(360, "bori")
+	t.ok(not str(early.missions.current(early.state())["hint"]).contains("지구"), "지구에 있을 때는 바로 걸어갈 곳을 말한다")
+	t.arrive(early, MOON)
+	t.ok(str(early.missions.current(early.state())["hint"]).contains("지구"), "다른 별에 있으면 국장님이 지구에 있다고 말한다")
+	early.dispatch({"type": "LAND", "body_id": MOON})
+	t.ok(str(early.missions.current(early.state())["hint"]).contains("지구"), "내린 뒤에도 그대로다")
+
 	t.suite("autonomy — 할 일 안내: 기지 짓기")
 	var game: RefCounted = t.landed(360, MOON, false)
 	var missions: RefCounted = game.missions

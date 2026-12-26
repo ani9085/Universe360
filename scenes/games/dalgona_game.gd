@@ -291,7 +291,7 @@ func _crack(why: String) -> void:
 
 
 func _count_crack(why: String) -> void:
-	pop(why, board.position + Vector2(540, 96), Ui.PAPER, 36)
+	pop(why, board.position + Vector2(540, 196), Ui.PAPER, 36)      # 빨간 '바늘을 떼요!' 아래
 	Sfx.play("error")
 	stage.guest.hop(0.3)
 	if _slips >= _limit:

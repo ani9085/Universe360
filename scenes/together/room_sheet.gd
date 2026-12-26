@@ -4,7 +4,6 @@ extends "res://scenes/ui/sheet.gd"
 const Sfx := preload("res://src/ui/sfx.gd")
 const Race := preload("res://src/content/race.gd")
 const Games := preload("res://scenes/games/registry.gd")
-const Seats := preload("res://scenes/games/seats.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
@@ -168,7 +167,7 @@ func _captain_acts() -> void:
 	var told := Ui.text(Say.t("놀이 하나만 하기"), Ui.BODY, Ui.INK, true)
 	told.custom_minimum_size.x = 190.0
 	games.add_child(told)
-	for id: String in Race.GAMES:
+	for id: String in Race.SINGLES:
 		games.add_child(Ui.button(Games.name_of(id), func() -> void: _begin("game", {"game": id})))
 	_acts.add_child(games)
 	_acts.add_child(_last_line())

@@ -17,11 +17,7 @@ var _done := false
 
 func setup(from: int, name_: String, game: String) -> PanelContainer:
 	seat = from
-	var style := Ui.box(Ui.PAPER)
-	style.shadow_color = Color(Ui.NIGHT, 0.3)
-	style.shadow_size = 16
-	style.shadow_offset = Vector2(0, 6)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", Ui.paper_style("paper"))
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	offset_left = 0

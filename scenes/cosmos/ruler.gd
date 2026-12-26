@@ -19,11 +19,7 @@ var _stop := -1
 
 
 func setup(count: int) -> Control:
-	var style := Ui.box(Ui.PAPER, 22, 16)
-	style.shadow_color = Color(Ui.NIGHT, 0.28)
-	style.shadow_size = 10
-	style.shadow_offset = Vector2(0, 4)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", Ui.paper_style("paper", 22, 16))
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	position = Vector2(36, 32)
 	var column := Ui.column(6)
@@ -107,9 +103,16 @@ func show_level(level: float, stop: int, about: String) -> void:
 func _paint() -> void:
 	var count := _rows.size()
 	var bottom := ROW * (count - 0.5)
-	_lane.draw_line(Vector2(LINE_AT, ROW * 0.5), Vector2(LINE_AT, bottom), Ui.INK, 2.0)
+	# 나무 자. 눈금은 새겨 넣고, 지금 넓이에는 놋쇠 추가 걸려 있다
+	var board := Ui.raised(Ui.WOOD, Ui.WOOD_DEEP, 0, 0)
+	_lane.draw_style_box(board, Rect2(LINE_AT - 13.0, 4.0, 25.0, ROW * count - 8.0))
+	for line: int in range(2):
+		_lane.draw_line(Vector2(LINE_AT - 8.0 + line * 5.0, 12.0), Vector2(LINE_AT - 7.0 + line * 5.0, ROW * count - 14.0), Color(Ui.WOOD_DEEP, 0.25), 1.5, true)
 	for tick: int in range((count - 1) * 5 + 1):
 		var y := bottom - ROW * tick / 5.0
-		_lane.draw_line(Vector2(LINE_AT, y), Vector2(LINE_AT + (10.0 if tick % 5 == 0 else 5.0), y), Ui.INK, 2.0 if tick % 5 == 0 else 1.0)
+		_lane.draw_line(Vector2(LINE_AT + 12.0 - (14.0 if tick % 5 == 0 else 7.0), y), Vector2(LINE_AT + 11.0, y), Ui.INK, 2.5 if tick % 5 == 0 else 1.5)
 	var at := bottom - ROW * clampf(_level, -0.3, count - 0.7)
-	_lane.draw_colored_polygon(PackedVector2Array([Vector2(0, at - 9), Vector2(LINE_AT - 3, at), Vector2(0, at + 9)]), Ui.AIRBLUE)
+	for ring: Array in [[13.0, Ui.INK], [11.0, Ui.STAR], [4.5, Ui.INK]]:
+		_lane.draw_circle(Vector2(LINE_AT, at), ring[0], ring[1], true, -1.0, true)
+	_lane.draw_line(Vector2(LINE_AT - 13.0, at), Vector2(LINE_AT + 13.0, at), Ui.INK, 2.0, true)
+	_lane.draw_circle(Vector2(LINE_AT - 4.0, at - 5.5), 2.2, Color("#fff0c2"), true, -1.0, true)

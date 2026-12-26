@@ -29,6 +29,7 @@ const TALK_LIMIT := 150                          ## 한 사람이 1초에 보낼
 
 var seat := -1                                   ## 내 자리. 선장은 0, 이어지지 않았으면 -1
 var crew: Dictionary = {}                        ## 자리 → 집배원
+var port := Wire.PORT                            ## 방의 문. 검사가 방 여럿을 나란히 열 때만 바꾼다
 var kind := "wifi"                               ## 이어진 길: wifi | steam
 var mode := ""                                   ## 방에서 기다리는 중이면 빈 글자, 아니면 trip | race | game
 var options: Dictionary = {}
@@ -88,7 +89,7 @@ func host(hero: String, only: String = "") -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	if not only.is_empty():
 		peer.set_bind_ip(only)
-	var error := peer.create_server(Wire.PORT, Wire.CROWD - 1)
+	var error := peer.create_server(port, Wire.CROWD - 1)
 	if error == OK:
 		host_on(peer, hero)
 		kind = "wifi"
@@ -98,7 +99,7 @@ func host(hero: String, only: String = "") -> Error:
 
 func join(address: String, hero: String) -> Error:
 	var peer := ENetMultiplayerPeer.new()
-	var error := peer.create_client(address, Wire.PORT)
+	var error := peer.create_client(address, port)
 	if error == OK:
 		join_on(peer, hero)
 		kind = "wifi"

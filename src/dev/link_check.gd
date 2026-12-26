@@ -12,6 +12,7 @@ const TitleView := preload("res://scenes/title/title_view.gd")
 const DuelSheet := preload("res://scenes/together/duel_sheet.gd")
 const RADIUS := 160.0
 const ROUNDS := 7                 ## 시합 한 번에 일곱 놀이를 모두 해 본다
+const SINGLES := ["moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
 
 var _main: Node
 var _role := ""
@@ -20,15 +21,15 @@ var _good := 0
 var _bad := 0
 var _farewell := ""                                            ## 방이 닫힐 때 들은 말
 var _slow := maxf(1.0, float(OS.get_environment("SLOW")))      ## 일부러 바쁘게 한 컴퓨터에서 돌릴 때는 SLOW=4 처럼 더 기다린다
-var _races: Array = []
 
 
-## 이름 뒤에 +race 나 +duel 을 붙이면(host+race) 함께 여행하기를 건너뛰고 그것만 해 본다.
+## 이름 뒤에 +trip, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 넷을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
 func setup(main: Node, argument: String) -> void:
 	_main = main
 	var words := argument.trim_prefix("--link=").split("+")
 	_role = words[0]
 	_only = words[1] if words.size() > 1 else ""
+	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel"].find(_only))
 
 
 func _ready() -> void:
@@ -101,9 +102,10 @@ func _gap(seat: int, to: Vector3) -> float:
 # ───────────────────────── 선장 ─────────────────────────
 
 func _host() -> void:
-	if _only.is_empty():
+	if _only in ["", "trip"]:
 		await _host_trip()
-	await _host_match()
+	if _only != "trip":
+		await _host_match()
 
 
 func _host_trip() -> void:
@@ -150,12 +152,19 @@ func _host_match() -> void:
 	_ok(link.host("nabi", "127.0.0.1") == OK, "방을 다시 연다")
 	_main.open_room()
 	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 다시 들어왔다")
-	if _only != "duel":
+	if _only in ["", "games"]:
+		for id: String in SINGLES:
+			link.begin("game", {"game": id, "seats": [0, 1], "seed": 41})
+			await _single(id)
+			link.back_to_room()
+			await _until(func() -> bool: return _main.sheet() is RoomSheet and link.mode.is_empty(), "%s 뒤에 방으로 돌아왔다" % id)
+			await _wait(2.0)
+	if _only not in ["duel", "games"]:
 		link.begin("race", {"rounds": ROUNDS, "seats": [0, 1], "seed": int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 20261225})
 		await _race()
 		link.back_to_room()
 		await _until(func() -> bool: return _main.sheet() is RoomSheet, "방으로 돌아왔다")
-	if _only != "race":
+	if _only not in ["race", "games"]:
 		await _wait(2.0)
 		link.begin("duel", {"planets": 2, "seats": [0, 1, 2], "seed": 77})
 		await _duel()
@@ -168,9 +177,10 @@ func _host_match() -> void:
 # ───────────────────────── 손님 ─────────────────────────
 
 func _guest(number: int) -> void:
-	if _only.is_empty():
+	if _only in ["", "trip"]:
 		await _guest_trip(number)
-	await _guest_match(number)
+	if _only != "trip":
+		await _guest_match(number)
 
 
 ## 선장이 아직 방을 열지 않았으면 열릴 때까지 다시 두드린다.
@@ -225,12 +235,18 @@ func _guest_match(number: int) -> void:
 	await _wait(2.0 + (number - 1) * 0.5)
 	await _knock("bori")
 	await _until(func() -> bool: return link.on(), "방에 다시 들어왔다")
-	if _only != "duel":
+	if _only in ["", "games"]:
+		for id: String in SINGLES:
+			await _until(func() -> bool: return link.mode == "game", "선장이 %s 놀이를 골랐다" % id)
+			if link.seat == 1:
+				await _single(id)
+			await _until(func() -> bool: return _main.sheet() is RoomSheet and link.mode.is_empty(), "%s 뒤에 방으로 돌아왔다" % id, 200.0)
+	if _only not in ["duel", "games"]:
 		await _until(func() -> bool: return link.mode == "race", "선장이 시합을 시작했다")
 		if link.seat == 1:
 			await _race()
 		await _until(func() -> bool: return _main.sheet() is RoomSheet and link.mode.is_empty(), "방으로 돌아왔다", 2400.0)
-	if _only != "race":
+	if _only not in ["race", "games"]:
 		await _duel()
 	await _until(func() -> bool: return not link.on(), "방이 닫혔다", 60.0)
 	if not OS.has_environment("SLOW"):
@@ -249,6 +265,19 @@ func _play_along() -> void:
 	print("승부  %s  %d" % [game._id(), game.winner()])
 	await _wait(1.5)
 	game.leave()
+
+
+## 방에서 놀이 하나만 골라 끝까지 겨룬다.
+func _single(id: String) -> void:
+	if not await _until(func() -> bool: return _main.view is RoomView and _main.view._sheet != null, "%s 무대에 섰다" % id):
+		return
+	var game: Control = _main.view._sheet
+	game.auto = true
+	game.begin_now()
+	if not await _until(func() -> bool: return not is_instance_valid(game) or game.phase == "result", "%s 끝까지 했다" % id, 200.0):
+		return
+	print("한판  %s  %d" % [id, game.winner()])
+	await _wait(2.0)
 
 
 func _race() -> void:

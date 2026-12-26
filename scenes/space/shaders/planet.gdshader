@@ -15,6 +15,7 @@ uniform vec3 sun_position = vec3(0.0);
 uniform float ambient = 0.14;
 uniform float toon = 0.3; // 1 에 가까울수록 만화처럼 밝기를 계단식으로 나눈다
 uniform float craters_amount = 0.0;
+uniform float polar_ice = 0.0;               // 극에 얹힌 얼음의 넓이(화성). 0 이면 없음
 uniform vec3 spot_way = vec3(0.0);           // 큰 점(대적점)의 방향. 0 이면 없음
 uniform vec3 spot_color : source_color = vec3(0.75, 0.32, 0.2);
 uniform vec3 face = vec3(0.0, 0.0, 1.0);     // 하트가 있는 쪽
@@ -53,13 +54,16 @@ void fragment() {
 			float pits = smoothstep(0.62, 0.66, noise(p * 14.0 + seed * 3.1));
 			base *= 1.0 - pits * 0.16;
 		}
+		if (polar_ice > 0.0) {
+			base = mix(base, vec3(0.95, 0.95, 0.96), smoothstep(1.0 - polar_ice, 1.0 - polar_ice * 0.72, abs(p.y) + (terrain - 0.5) * 0.04));
+		}
 	} else if (style == 1) {
 		float continents = fbm(p * 2.1 + seed);
 		float land = smoothstep(0.5, 0.55, continents);
 		vec3 ocean = mix(color_a * 0.55, color_a, fbm(p * 6.0 + 2.0));
 		vec3 ground = mix(color_b, color_c, fbm(p * 5.0 + 9.0));
 		base = mix(ocean, ground, land);
-		float ice = smoothstep(0.8, 0.9, abs(p.y) + continents * 0.12);
+		float ice = smoothstep(0.935, 0.965, max(p.y, -p.y + 0.03) + (continents - 0.5) * 0.05);      // 북극 바다 얼음은 위도 70~75도, 남극은 조금 더 넓게
 		base = mix(base, vec3(0.93, 0.96, 1.0), ice);
 		float clouds = smoothstep(0.52, 0.72, fbm(p * 3.6 + vec3(TIME * 0.006, 0.0, seed * 0.5)));
 		base = mix(base, vec3(1.0), clouds * 0.75);

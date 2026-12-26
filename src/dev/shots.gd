@@ -2,6 +2,7 @@ extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
 ## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
+const WindowSize := preload("res://src/dev/window_size.gd")
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Schema := preload("res://src/contracts/schema.gd")
@@ -10,6 +11,7 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 var _main: Node
 var _folder := ""
 var _names: PackedStringArray = []
+var quiet := false                        ## 손으로 해 보기(hands.gd)가 장면만 빌려 쓸 때
 
 
 func setup(main: Node, argument: String) -> void:
@@ -21,6 +23,12 @@ func setup(main: Node, argument: String) -> void:
 
 
 func _ready() -> void:
+	if quiet:
+		return
+	# 모니터가 꺼져 있으면 수직 동기가 초당 몇 장까지 느려져서, 검사할 때는 끄고 60장으로 묶는다
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 60
+	WindowSize.hold(get_window())
 	DirAccess.make_dir_recursive_absolute(_folder)
 	await wait(0.6)
 	var number := 0
@@ -85,6 +93,8 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 
 func _go(name_: String) -> void:
 	_main.link.leave()
+	if _main.trip != null:
+		_main._end_trip("")          # 별자리 길을 날고 있으면 땅으로 돌아온 다음 찍는다
 	var parts := name_.split("/")
 	for index: int in range(parts.size()):
 		# 외계행성은 exo~Kepler-186_f 처럼 적는다(쌍점과 빈칸 대신).
@@ -142,7 +152,9 @@ func _go(name_: String) -> void:
 			await _map(value, parts)
 		"planets":
 			_stage("sol.earth", true, func(state: Dictionary) -> void:
-				state["bonds"][Exo.id_of("51 Peg b")] = {"points": 30, "greeted": [0, 1, 2], "best": 2, "plays": 1, "last_game": 0, "found": [], "gift": false, "gazed": false}
+				var bond: Dictionary = Schema.new_bond()
+				bond.merge({"points": 30, "greeted": [0, 1, 2], "best": 2, "plays": 1}, true)
+				state["bonds"][Exo.id_of("51 Peg b")] = bond
 				state["discovered"].append(Exo.id_of("51 Peg b"))
 			)
 			await wait(0.6)
@@ -358,6 +370,9 @@ func _act(word: String) -> void:
 			var spot := Vector2(sin(angle), -cos(angle)) * float(value.get_slice("+", 1))
 			view.walker.put(spot, spot.normalized() if value.get_slice_count("+") < 3 else spot.normalized().rotated(deg_to_rad(float(value.get_slice("+", 2)))))
 			await wait(1.2)
+		"close":
+			await _close_to(int(value))
+			view = _main.view
 		"zoom":
 			view.walker.reach = float(value)
 			view.walker.tilt = 0.5
@@ -492,6 +507,21 @@ func _grow(ticks: int) -> void:
 	_main.session.router.step_ticks(ticks)
 
 
+## 이곳 이웃 모두와 인사를 마치고 친밀도가 points 만큼 쌓인 상태로 다시 내린다.
+func _close_to(points: int) -> void:
+	var state: Dictionary = _main.session.state()
+	var here: String = state["ship"]["body_id"]
+	var bond: Dictionary = Schema.new_bond()
+	bond["points"] = points
+	bond["greeted"] = [0, 1, 2, 3, 4]
+	state["bonds"][here] = bond
+	state["ship"]["mode"] = Schema.ORBIT
+	_main.session.router.restore(state)
+	await wait(0.4)
+	_main.session.dispatch({"type": "LAND", "body_id": here})
+	await wait(1.0)
+
+
 ## 다른 곳 이웃 몇과 단짝이 된 상태로 다시 내린다(길동무 보기).
 func _befriend(count: int) -> void:
 	var state: Dictionary = _main.session.state()
@@ -515,14 +545,16 @@ func _game(value: String, parts: PackedStringArray) -> void:
 	const Games := preload("res://scenes/games/registry.gd")
 	var place := "sol.earth"
 	for id: String in _main.session.worlds.world_ids():
-		if _main.session.worlds.game(id) == value:
+		if value in _main.session.worlds.games(id):
 			place = id
 	var tier := 0
 	var seconds := 1.0
+	var skip := 0.0
 	var acts: Array = []
 	for index: int in range(1, parts.size()):
 		var word := parts[index]
 		match word.get_slice("=", 0):
+			"skip": skip = float(word.get_slice("=", 1))      # 앞부분은 네 배로 빨리 돌린다
 			"tier": tier = int(word.get_slice("=", 1))
 			"on": place = word.get_slice("=", 1)
 			"t": seconds = float(word.get_slice("=", 1))
@@ -540,7 +572,7 @@ func _game(value: String, parts: PackedStringArray) -> void:
 		made.finished.connect(func(_stars: int) -> void: _main.close_sheet())
 		_main.open_sheet(made)
 	else:
-		_main.view.play_game(1, tier)
+		_main.view.play_game(1, tier, value)
 	await wait(0.6)
 	var game: Control = _main.sheet()
 	if not "intro" in acts:
@@ -550,6 +582,10 @@ func _game(value: String, parts: PackedStringArray) -> void:
 			game.auto = true
 		elif act.begins_with("result"):
 			game.finish_play(int(act.get_slice("=", 1)))
+	if skip > 0.0:
+		Engine.time_scale = 4.0
+		await get_tree().create_timer(skip).timeout
+		Engine.time_scale = 1.0
 	await wait(seconds)
 
 

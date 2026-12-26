@@ -20,6 +20,8 @@ var hover := Vector2i(-1, -1)
 var report: Dictionary = {}
 var walls: Array = []            ## 시설과 더미가 막는 자리 [{flat, radius}]
 var see_through: RefCounted      ## 카메라를 막는 시설을 비쳐 보이게 하는 도우미
+var show_off := false            ## 추천한 자리에 막 지었다. 안 보이는 곳이면 카메라가 가서 본다
+var go_see: Callable             ## go_see(자리: Vector2) -> bool  카메라가 보러 가면 참
 
 var _session: RefCounted
 var _world: Node3D
@@ -149,7 +151,10 @@ func sync(state: Dictionary, at_once: bool = false) -> void:
 			if not at_once and not Settings.value("calm"):
 				var full := node.scale
 				node.scale = full * 0.05
-				node.create_tween().tween_property(node, "scale", full, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				var grow := node.create_tween()
+				if show_off and go_see.is_valid() and go_see.call(_center(building)):
+					grow.tween_interval(0.55)          # 카메라가 닿은 다음에 자란다
+				grow.tween_property(node, "scale", full, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		var reason: String = report["statuses"].get(id, "")
 		var kind := "running" if reason.is_empty() else ("waiting" if reason in ["RESERVE", "STOCKED"] else "stopped")
 		_nodes[id].set_meta("reason", reason)
@@ -161,6 +166,7 @@ func sync(state: Dictionary, at_once: bool = false) -> void:
 		if not present.has(id):
 			_nodes[id].queue_free()
 			_nodes.erase(id)
+	show_off = false
 
 
 func _process(delta: float) -> void:

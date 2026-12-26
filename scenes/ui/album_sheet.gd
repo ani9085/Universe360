@@ -17,7 +17,7 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 	var state: Dictionary = main.session.state()
 	var got: int = state["letters"]["received"].size()
 	var all: int = main.session.letters.ids().size()
-	setup(Say.t("우표첩"), 1160, {"subtitle": Say.t("우주의 이론이 보낸 편지 %d통 가운데 %d통을 받았어요. 소인은 %d개 찍혔어요.") % [all, got, state["letters"]["right"].size()]})
+	setup(Say.t("우표첩"), 1160, {"cover": "album", "subtitle": Say.t("우주의 이론이 보낸 편지 %d통 가운데 %d통을 받았어요. 소인은 %d개 찍혔어요.") % [all, got, state["letters"]["right"].size()]})
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation", 10)
 	tabs.add_theme_constant_override("v_separation", 10)

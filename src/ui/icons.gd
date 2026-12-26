@@ -1,8 +1,9 @@
 extends RefCounted
 ## 그림 글자. SVG 선 그림을 코드에 적어 두고 필요한 크기와 색으로 찍어 쓴다(직접 그린 것, 외부 자산 없음).
-## 24×24 칸, 선 굵기 2, 끝과 모서리는 둥글게. 채운 모양은 별·불꽃처럼 뜻이 있는 것만.
+## 24×24 칸, 선 굵기 2.8, 끝과 모서리는 둥글게. 닫기·앞뒤 같은 조작과 소인에만 쓴다.
+## 물건을 뜻하는 자리에는 선 그림 대신 이 세계의 모형을 찍은 물건 그림을 쓴다(thing, tools/models/things.gd).
 
-const LINE := '<g fill="none" stroke="#INK#" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</g>'
+const LINE := '<g fill="none" stroke="#INK#" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">%s</g>'
 const FILL := '<g fill="#INK#">%s</g>'
 const SHAPES := {
 	"close": [LINE, '<path d="M6 6 18 18M18 6 6 18"/>'],
@@ -45,7 +46,23 @@ const SHAPES := {
 	"switch_off": ["", '<rect x="2" y="2" width="52" height="26" rx="13" fill="none" stroke="#495c77" stroke-width="2.500"/><circle cx="15" cy="15" r="8.500" fill="#495c77"/>'],
 }
 
+## 모형을 찍은 물건 그림이 있는 이름. 뜻이 같은 이름은 같은 물건을 쓴다.
+const THINGS := {"map": "map", "constellation": "constellation", "planet": "planet", "album": "album", "book": "book", "base": "base", "menu": "menu",
+		"letter": "letter", "bond": "bond", "bond_full": "bond", "star": "star", "fuel": "fuel", "clock": "clock", "lock": "lock", "gift": "gift", "rocket": "rocket", "box": "box", "wheel": "wheel"}
+
 static var _cache: Dictionary = {}
+
+
+static func has_thing(name: String) -> bool:
+	return THINGS.has(name)
+
+
+## 모형을 찍은 물건 그림(흰 테를 두른 스티커)
+static func thing(name: String, empty: bool = false) -> Texture2D:
+	var id := "thing|%s%s" % [THINGS[name], "_empty" if empty else ""]
+	if not _cache.has(id):
+		_cache[id] = load("res://assets/things/%s%s.png" % [THINGS[name], "_empty" if empty else ""])      # 그리는 동안 사라지지 않게 쥐고 있는다
+	return _cache[id]
 
 
 ## 이름난 그림을 size 픽셀 높이로. 또렷하게 보이도록 두 배로 찍어 줄인다.

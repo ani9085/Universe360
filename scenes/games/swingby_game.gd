@@ -342,9 +342,8 @@ func _draw_ship(c: Control, at: Vector2, angle: float) -> void:
 func _draw_speed(c: Control) -> void:
 	var area := Rect2(772, 34, 268, 16)
 	var top := maxf(_best, 1.2) * 1.05
-	c.draw_rect(area, Color(Ui.PAPER, 0.22))
-	c.draw_rect(Rect2(area.position, Vector2(area.size.x * clampf(_shown / top, 0.0, 1.0), area.size.y)), Ui.STAR if _shown >= 1.0 else Ui.PAPER_EDGE)
+	tube(c, area.grow(3), _shown / top, Ui.STAR if _shown >= 1.0 else Ui.PAPER_EDGE)
 	var first := area.position.x + area.size.x / top
-	c.draw_line(Vector2(first, area.position.y - 5), Vector2(first, area.end.y + 5), Ui.PAPER, 2.5, true)
+	c.draw_line(Vector2(first, area.position.y - 5), Vector2(first, area.end.y + 5), Ui.POSTBOX, 3.5, true)
 	words_at(c, Say.t("떠날 때"), Vector2(first, area.end.y + 20), 18, Ui.PAPER)
 	words_beside(c, Say.fit(Say.t("빠르기 %.1f배") % _shown), Vector2(area.position.x - 14, area.position.y + 8), -1, 20, Ui.PAPER)

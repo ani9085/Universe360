@@ -34,6 +34,14 @@ const RESOURCE_INKS := {
 	"silicon": Color("#5d5a7e"), "parts": Color("#8a5a10"), "fuel": Color("#1f7052"),
 }
 
+const PAPER_PAD := 28                 ## 종이 그림에서 그림자가 차지하는 폭
+const THICK := 4                      ## 단추의 두께
+const WOOD := Color("#dfae72")         ## 놀이의 자와 판
+const WOOD_DEEP := Color("#9a6430")
+const PAINT_BLUE := Color("#86b3d6")   ## 나무 자에 칠한 파란 칸
+const POSTBOX_DEEP := Color("#7f1a13")
+const AIRBLUE_DEEP := Color("#173c69")
+
 static var _theme: Theme
 static var _fonts: Dictionary = {}
 
@@ -91,7 +99,7 @@ static func theme() -> Theme:
 	built.default_font_size = BODY
 	built.set_color("font_color", "Label", INK)
 	built.set_constant("line_spacing", "Label", 6)
-	built.set_stylebox("panel", "PanelContainer", box(PAPER, 24, 18))
+	built.set_stylebox("panel", "PanelContainer", paper_style("paper", 24, 18))
 	built.set_stylebox("panel", "TooltipPanel", box(INK, 14, 8))
 	built.set_color("font_color", "TooltipLabel", PAPER)
 	built.set_font_size("font_size", "TooltipLabel", SMALL)
@@ -145,6 +153,33 @@ static func box(color: Color, side: int = 0, top: int = 0, corner: int = 3) -> S
 	style.content_margin_top = top
 	style.content_margin_bottom = top
 	style.anti_aliasing = true
+	return style
+
+
+## 결이 있는 진짜 종이. 그림자와 종이 두께까지 그림에 들어 있다(tools/ui_paper.py). kind: paper | stamp_paper
+static func paper_style(kind: String = "paper", side: int = 0, top: int = 0) -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = load("res://assets/things/%s.png" % kind)
+	style.set_texture_margin_all(PAPER_PAD + 12)
+	style.set_expand_margin_all(PAPER_PAD)
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	style.content_margin_left = side
+	style.content_margin_right = side
+	style.content_margin_top = top
+	style.content_margin_bottom = top
+	return style
+
+
+## 두께가 있는 단추. 아랫변이 두껍고, 누르면(down) 그만큼 내려앉는다. 어느 쪽이든 차지하는 자리는 같다.
+static func raised(fill: Color, edge: Color, side: int, top: int, down: bool = false, line: int = 0) -> StyleBoxFlat:
+	var style := box(fill, side, top, 6)
+	style.border_color = edge
+	style.set_border_width_all(line)
+	style.border_width_bottom = maxi(line, 1) + (0 if down else THICK)
+	style.expand_margin_top = -THICK if down else 0
+	style.content_margin_top = top - 2 + (THICK if down else 0)
+	style.content_margin_bottom = top + 2 - (THICK if down else 0)
 	return style
 
 
@@ -243,22 +278,18 @@ static func sticker(label: Label, edge: int = 14) -> Label:
 static func action(words: String, callback: Callable = Callable(), size: int = BODY) -> Button:
 	var button := _button(words, callback, size)
 	button.add_theme_font_override("font", font("bold"))
-	button.add_theme_stylebox_override("normal", box(POSTBOX, 26, 13))
-	button.add_theme_stylebox_override("hover", box(POSTBOX_PRESS, 26, 13))
-	button.add_theme_stylebox_override("pressed", box(POSTBOX_PRESS, 26, 13))
-	button.add_theme_stylebox_override("disabled", box(PAPER_SHADE, 26, 13))
+	button.add_theme_stylebox_override("normal", raised(POSTBOX, POSTBOX_DEEP, 26, 13))
+	button.add_theme_stylebox_override("hover", raised(POSTBOX_PRESS, POSTBOX_DEEP, 26, 13))
+	button.add_theme_stylebox_override("pressed", raised(POSTBOX_PRESS, POSTBOX_DEEP, 26, 13, true))
+	button.add_theme_stylebox_override("disabled", raised(PAPER_SHADE, PAPER_EDGE, 26, 13, true))
 	_paint_text(button, PAPER)
 	return button
 
 
-## 그 밖의 행동. 잉크 테두리만 두른다.
+## 그 밖의 행동. 잉크 테두리를 두른 흰 종이 단추.
 static func button(words: String, callback: Callable = Callable(), size: int = BODY) -> Button:
 	var made := _button(words, callback, size)
-	made.add_theme_stylebox_override("normal", outline(INK, 24, 11))
-	made.add_theme_stylebox_override("hover", outline(INK, 24, 11, 2, PAPER_SHADE))
-	made.add_theme_stylebox_override("pressed", outline(INK, 24, 11, 2, PAPER_EDGE))
-	made.add_theme_stylebox_override("disabled", outline(PAPER_EDGE, 24, 11))
-	_paint_text(made, INK)
+	_plain(made)
 	return made
 
 
@@ -271,10 +302,20 @@ static func choice(words: String, chosen: bool, callback: Callable = Callable(),
 
 
 static func mark_chosen(target: Button, chosen: bool) -> void:
+	if not chosen:
+		_plain(target)
+		return
 	for state: String in ["normal", "hover", "pressed"]:
-		var plain := outline(INK, 24, 11, 2, CLEAR if state == "normal" else PAPER_SHADE)
-		target.add_theme_stylebox_override(state, box(AIRBLUE, 26, 13) if chosen else plain)
-	_paint_text(target, PAPER if chosen else INK)
+		target.add_theme_stylebox_override(state, raised(AIRBLUE, AIRBLUE_DEEP, 24, 13, true))
+	_paint_text(target, PAPER)
+
+
+static func _plain(target: Button) -> void:
+	target.add_theme_stylebox_override("normal", raised(STAMP_PAPER, INK, 24, 13, false, 2))
+	target.add_theme_stylebox_override("hover", raised(PAPER_SHADE, INK, 24, 13, false, 2))
+	target.add_theme_stylebox_override("pressed", raised(PAPER_SHADE, INK, 24, 13, true, 2))
+	target.add_theme_stylebox_override("disabled", raised(CLEAR, PAPER_EDGE, 24, 13, true, 2))
+	_paint_text(target, INK)
 
 
 ## 밑줄 있는 글 단추.
@@ -372,7 +413,14 @@ static func focus(target: Control) -> void:
 
 static func icon(icon_name: String, size: float = 24.0, color: Color = INK) -> TextureRect:
 	var made := TextureRect.new()
-	made.texture = Icons.texture(icon_name, size, color)
+	if Icons.has_thing(icon_name):
+		# 모형을 찍은 물건은 조금 크게 놓아야 옆의 글자와 무게가 맞는다. 아직 비어 있다는 뜻의 옅은 색이면 흐리게 둔다
+		made.texture = Icons.thing(icon_name)
+		size = round(size * 1.35)
+		if color == PAPER_EDGE:
+			made.self_modulate = Color(0.62, 0.72, 0.82, 0.55)
+	else:
+		made.texture = Icons.texture(icon_name, size, color)
 	made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	made.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	made.custom_minimum_size = Vector2(size, size)
@@ -380,6 +428,20 @@ static func icon(icon_name: String, size: float = 24.0, color: Color = INK) -> T
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return made
+
+
+## 별 점수. 받은 별은 점토 별, 못 받은 별은 자리만 남은 옅은 별이다.
+static func stars(got: int, all: int = 3, size: float = 44.0) -> HBoxContainer:
+	var line := row(4)
+	for slot: int in range(all):
+		var star := TextureRect.new()
+		star.texture = Icons.thing("star", slot >= got)
+		star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		star.custom_minimum_size = Vector2(size, size)
+		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(star)
+	return line
 
 
 ## 글쇠 그림.
@@ -399,11 +461,7 @@ static func key(name: String, size: int = SMALL) -> PanelContainer:
 
 static func paper(side: int = 24, top: int = 18) -> PanelContainer:
 	var made := PanelContainer.new()
-	var style := box(PAPER, side, top)
-	style.shadow_color = Color(NIGHT, 0.28)
-	style.shadow_size = 10
-	style.shadow_offset = Vector2(0, 4)
-	made.add_theme_stylebox_override("panel", style)
+	made.add_theme_stylebox_override("panel", paper_style("paper", side, top))
 	return made
 
 

@@ -16,6 +16,7 @@ const SUITES := {
 	"alien": preload("res://tests/suites/test_alien.gd"),
 	"content": preload("res://tests/suites/test_content.gd"),
 	"games": preload("res://tests/suites/test_games.gd"),
+	"moves": preload("res://tests/suites/test_moves.gd"),
 	"together": preload("res://tests/suites/test_together.gd"),
 	"link": preload("res://tests/suites/test_link.gd"),
 	"duel": preload("res://tests/suites/test_duel.gd"),
@@ -41,8 +42,9 @@ func _init() -> void:
 		if wanted:
 			SUITES[name].run(harness)
 	var exit_code: int = harness.summary()
-	var cleanup := DirAccess.open("user://test_tmp")
+	var cleanup := DirAccess.open(Harness.TEST_FOLDER)
 	if cleanup != null:
 		for file: String in cleanup.get_files():
 			cleanup.remove(file)
+		DirAccess.remove_absolute(Harness.TEST_FOLDER)
 	quit(exit_code)

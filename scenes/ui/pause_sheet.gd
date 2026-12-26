@@ -18,6 +18,7 @@ const CREDITS: Array = [
 	["태양계", "행성과 달의 자리·크기: NASA JPL Horizons, NASA 행성 정보표."],
 	["외계행성", "NASA Exoplanet Archive에 등록된 행성 %s개와 그 별들."],
 	["별과 은하", "유럽우주국 히파르코스 별 목록, 해리스와 디아스의 성단 목록, 2MASS 적색편이 조사와 가까운 은하 목록의 은하 %s개. 먼 은하의 거리는 적색편이로 어림한 값이에요."],
+	["사진", "행성 카드의 사진은 NASA, 허블 우주망원경(ESA/Hubble), 유럽남방천문대(ESO)에서 왔어요. 허블과 ESO 사진은 CC BY 4.0으로 쓰고, 칸에 맞게 줄이거나 잘랐어요."],
 	["상상한 것", "이웃들과 마을, 땅 모양, 자원, 그리고 별 사이를 순식간에 잇는 우체국 길은 이야기예요."],
 ]
 
@@ -28,7 +29,7 @@ var _in_game := false
 func setup_menu(main: Node, in_game: bool) -> void:
 	_main = main
 	_in_game = in_game
-	setup(Say.t("잠깐 쉬어요") if in_game else Say.t("설정"), 880, {"subtitle": _where() if in_game else Say.t("바꾸면 바로 저장돼요.")})
+	setup(Say.t("잠깐 쉬어요") if in_game else Say.t("설정"), 880, {"cover": "bag", "subtitle": _where() if in_game else Say.t("바꾸면 바로 저장돼요.")})
 	_show_main()
 
 

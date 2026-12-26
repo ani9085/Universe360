@@ -6,8 +6,11 @@ const Say := preload("res://src/core/say.gd")
 
 const EARTH := "sol.earth"
 const GAMES := ["starroad", "rps", "tops", "ddakji", "tug", "balloon", "yut"]
+## 시합에는 나오지 않고 하나만 골라서 하는 놀이까지 모두
+const SINGLES := ["starroad", "rps", "tops", "ddakji", "tug", "balloon", "yut", "moonjump", "lavafloor"]
 ## 놀이가 태어난 곳. 별길 달리기는 붕붕 뛰어지는 달에서 한다
-const HOMES := {"starroad": "sol.earth.moon", "rps": "sol.earth", "tops": "sol.jupiter", "ddakji": "sol.pluto", "tug": "sirius.isle", "balloon": "betelgeuse.isle", "yut": "polaris.isle"}
+const HOMES := {"starroad": "sol.earth.moon", "rps": "sol.earth", "tops": "sol.jupiter", "ddakji": "sol.pluto", "tug": "sirius.isle", "balloon": "betelgeuse.isle", "yut": "polaris.isle",
+		"moonjump": "sol.earth.moon", "lavafloor": "sol.jupiter.io"}
 const PLACES := ["sol.earth.moon", "sol.mercury", "sol.venus", "sol.mars", "sol", "sol.ceres", "sol.jupiter", "sol.saturn", "sol.uranus", "sol.neptune",
 		"sol.pluto", "sol.haumea", "sol.makemake", "sol.eris", "proxima", "sirius", "tauceti", "altair", "vega", "trappist1", "kepler16", "pleiades",
 		"polaris", "betelgeuse", "gaiabh1", "psr1257", "cygx1", "sgra", "andromeda", "m87"]

@@ -51,6 +51,8 @@ var _pad_lift := 0.55
 var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
 var _talk_side := 1.0
 var _raised := 0.0
+var _peek := Vector3.INF          ## 방금 지은 시설처럼, 카메라만 잠깐 가서 보고 올 자리
+var _peek_left := 0.0
 var _dust: Node3D                 ## 발끝에서 폴싹 이는 먼지
 var _dust_color := Color.WHITE
 var _leap: Dictionary = {}        ## 용암이나 메탄을 뛰어넘는 중 {from, to, t, seconds, high}
@@ -218,6 +220,8 @@ func update(delta: float) -> void:
 		walking = _step_back(minf(SPEED * 0.6 * delta, TALK_GAP - distance_to(facing_point)))
 	ahead = tangent(ahead, normal)
 	heading = tangent(heading, normal)
+	if walking:
+		_peek_left = 0.0
 	hero.walk_speed = 1.15 if walking else 0.0
 	_stand(delta)
 	_wade(delta, walking)
@@ -466,7 +470,16 @@ func zoom(times: float) -> void:
 	reach = clampf(reach * times, NEAREST, FARTHEST)
 
 
+## 카메라만 잠깐 그 자리로 가서 보여 주고 돌아온다. 걷거나 둘러보면 곧바로 돌아온다.
+func peek(way: Vector3, seconds: float = 2.1) -> void:
+	if _distance > 120.0:
+		return                    # 멀리 빼서 온 행성을 보고 있으면 그대로 둔다
+	_peek = way
+	_peek_left = seconds
+
+
 func drag(by: Vector2) -> void:
+	_peek_left = 0.0
 	ahead = ahead.rotated(normal, -by.x * 0.005)
 	tilt = clampf(tilt + by.y * 0.004, -0.02, 1.45)
 
@@ -500,7 +513,41 @@ func end_talk() -> void:
 	if facing_point == Vector3.INF:
 		return
 	facing_point = Vector3.INF
-	ahead = tangent(heading, normal)
+	ahead = _open_side(tangent(heading, normal))
+
+
+## 놀이나 별 보기처럼 다른 카메라를 쓰다 돌아왔을 때, 곧바로 제자리에서 다시 본다.
+func look_again() -> void:
+	ahead = _open_side(tangent(heading, normal))
+	_snap = true
+
+
+## 바라던 쪽에서 가장 조금 돌려서, 뒤에 선 카메라가 집이나 산에 가리지 않는 쪽
+func _open_side(want: Vector3) -> Vector3:
+	var best := want
+	var most := -INF
+	for step: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]:
+		var way := want.rotated(normal, step * PI / 6.0)
+		var room := _room_behind(way)
+		if room >= 1.5:
+			return way
+		if room > most:
+			most = room
+			best = way
+	return best
+
+
+## 카메라가 way 쪽을 볼 때, 주인공과 카메라 사이가 가장 가까운 벽에서 얼마나 떨어졌는가
+func _room_behind(way: Vector3) -> float:
+	var room := 99.0
+	var far := minf(reach, 90.0) * cos(tilt)
+	for share: float in [0.3, 0.5, 0.75, 1.0]:
+		var spot := (normal - way * far * share / RADIUS).normalized()
+		for wall: Dictionary in walls:
+			room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
+		for hill: Dictionary in _world.scenery.hills:
+			room = minf(room, RADIUS * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.6)
+	return room
 
 
 func _follow(delta: float) -> void:
@@ -520,6 +567,15 @@ func _follow(delta: float) -> void:
 		eye = middle + side * 25.0 - line * 7.0 + up * (SIZE * 1.9)
 		at = middle + up * (SIZE * 0.05)
 		quick = 4.5
+	elif _peek_left > 0.0:
+		_peek_left -= delta
+		up = _peek
+		var there := PlanetMap.from_sphere(_peek)
+		var back := tangent(normal - _peek, _peek)
+		at = _peek * (RADIUS + _world.height_at(there.x, there.y) + 5.0)
+		eye = at + back * 38.0 + _peek * 15.0
+		at += (-back).cross(_peek).normalized() * 9.0          # 오른쪽에는 기지 종이가 펼쳐져 있다
+		quick = 5.5
 	else:
 		var forward := tangent(ahead, up)
 		at = hero.global_position + up * SIZE * 1.55
@@ -530,7 +586,7 @@ func _follow(delta: float) -> void:
 	var floor_: float = RADIUS + _world.height_at(spot.x, spot.y) + 2.4
 	if eye.length() < floor_:
 		eye = eye.normalized() * floor_
-	if facing_point == Vector3.INF and _distance < 200.0:
+	if facing_point == Vector3.INF and _distance < 200.0 and _peek_left <= 0.0:
 		eye += up * _over_hills(eye)
 	if _snap:
 		_eye = eye
@@ -542,6 +598,9 @@ func _follow(delta: float) -> void:
 		_eye = _eye.lerp(eye, ease_)
 		_at = _at.lerp(at, ease_)
 		_up = _up.lerp(up, ease_).normalized()
+		# 먼 자리로 곧장 가다가 둥근 땅속을 지나지 않게 한다
+		var under := PlanetMap.from_sphere(_eye)
+		_eye = _eye.normalized() * maxf(_eye.length(), RADIUS + _world.height_at(under.x, under.y) + 2.4)
 	_raised = lerpf(_raised, raise, 1.0 - exp(-7.0 * delta))
 	var jolt := Vector3.ZERO
 	if shake > 0.01:

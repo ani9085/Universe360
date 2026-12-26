@@ -23,7 +23,7 @@ scenes/surface      걸어 다니는 꼬마 행성, 이웃, 기지
 scenes/characters   캐릭터 움직임
 src/link/           친구와 잇기: 글 검사(wire), 방(link), 같은 와이파이 찾기(nearby), 함께하는 여행(shared_trip), 둘이 하는 놀이(pal), 스팀(steam_friends)
 scenes/together     같이 놀기 종이, 방, 멀리 가기 시합, 행성 깃발 대결
-scenes/games        놀이 29가지 (registry.gd 가 이름을 잇는다)
+scenes/games        놀이 33가지 (registry.gd 가 이름을 잇는다)
 scenes/cosmos       여덟 넓이 우주 지도, 비행
 scenes/space        천체·하늘 셰이더, 로켓
 scenes/common       점토 재질, 별 하늘, 화면 찍기

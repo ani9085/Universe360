@@ -152,12 +152,13 @@ static func _yut(t: RefCounted) -> void:
 
 static func _registry(t: RefCounted) -> void:
 	var missing: Array = []
-	var worlds := Worlds.new()
+	var worlds := Worlds.load_default()
 	for id: String in worlds.world_ids():
-		if not Registry.has(worlds.game(id)):
-			missing.append(id)
-	t.ok(missing.is_empty(), "모든 세계에 할 수 있는 놀이가 있다 %s" % [missing])
-	t.ok(Registry.GAMES.size() == 29, "놀이는 스물아홉 가지")
+		for game: String in worlds.games(id):
+			if not Registry.has(game):
+				missing.append(id)
+	t.ok(worlds.world_ids().size() >= 25 and missing.is_empty(), "모든 세계(%d곳)에 할 수 있는 놀이가 있다 %s" % [worlds.world_ids().size(), missing])
+	t.ok(Registry.GAMES.size() == 33, "놀이는 서른세 가지")
 	for id: String in Registry.GAMES:
 		var game: Control = Registry.create(id)
 		var info: Dictionary = game.info()

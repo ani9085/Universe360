@@ -1,8 +1,11 @@
 extends "res://scenes/games/game_sheet.gd"
 ## 달방아 찧기(달). 공이는 정말로 달의 중력으로 떨어진다. 바닥에 닿는 순간에 맞춰 누르면 떡이 찰져진다.
-## 어려워지면 박자마다 지구·화성·달의 중력이 섞인다. 높이 h 에서 떨어지는 시간은 √(2h/g).
+## 토끼가 공이를 높이 들기도 하고 낮게 들기도 해서 박자가 달라진다. 어려워지면 지구·화성·달의 중력도 섞인다. 높이 h 에서 떨어지는 시간은 √(2h/g).
+## 떡 위에는 고리가 조여 온다. 안쪽 고리에 닿는 때가 공이가 떡에 닿는 때다. 어려움이 오르면 고리가 늦게 나타난다.
 
-const HEIGHT := 4.2                       ## 공이가 떨어지는 높이(m)
+const HEIGHT := 4.2                       ## 공이가 떨어지는 가장 높은 높이(m)
+const LIFTS := [4.2, 2.4, 1.3]            ## 토끼가 드는 높이(m)
+const CUE_FROM := [0.0, 0.45, 0.7]        ## 떨어지는 동안의 이만큼이 지나면 고리가 보인다
 const WORLDS := {"moon": ["달", 1.624], "mars": ["화성", 3.71], "earth": ["지구", 9.8]}
 const POUNDS := 12
 const BOWL := 3.0
@@ -12,6 +15,8 @@ var _pestle: Node3D
 var _dough: Node3D
 var _ghosts: Array = []
 var _order: Array = []
+var _tops: Array = []                     ## 박마다 드는 높이(m)
+var _ring := 0.0                          ## 닿은 뒤 고리가 사라지기까지
 var _marks_now: Array = []
 var _number := 0
 var _state := "lift"                      ## lift → fall → rest
@@ -39,7 +44,7 @@ func prepare() -> void:
 		stage.gather(-12.5, 21.0)
 	stage.put(stage.hero, -6.6, 1.0, 1.5, 9.0)
 	stage.put(stage.guest, 6.8, 1.0, -1.5, 9.0)
-	stage.view(Vector3(0, 9.4, 26.5), Vector3(0, 5.9, 0))
+	stage.view(Vector3(0, 14.9, 27.5), Vector3(0, 5.7, 0))
 	var bowl := Clay.part("mill", "bowl")
 	bowl.scale = Vector3.ONE * BOWL
 	stage.props.add_child(bowl)
@@ -68,7 +73,10 @@ func prepare() -> void:
 
 func begin() -> void:
 	_order = []
+	_tops = []
 	for pound: int in range(POUNDS):
+		# 처음 세 번은 같은 높이로 박자를 익힌다
+		_tops.append(HEIGHT if pound < 3 else LIFTS[rng.randi() % LIFTS.size()])
 		var where := "moon"
 		if tier == 1 and pound >= 4 and pound % 3 == 1:
 			where = "mars"
@@ -88,35 +96,44 @@ func _gravity() -> float:
 	return WORLDS[_order[mini(_number, POUNDS - 1)]][1]
 
 
+func _top() -> float:
+	return _tops[mini(_number, POUNDS - 1)]
+
+
 func play(delta: float) -> void:
 	_clock += delta
+	_ring = move_toward(_ring, 0.0, delta * 3.2)
 	match _state:
 		"lift":
 			# 토끼가 공이를 들어 올린다
 			var t := clampf(_clock / 0.75, 0.0, 1.0)
-			_pestle.position.y = REST_Y + HEIGHT * (1.0 - pow(1.0 - t, 2.0))
+			_pestle.position.y = REST_Y + _top() * (1.0 - pow(1.0 - t, 2.0))
 			if t >= 1.0 and _clock > 0.95:
 				_state = "fall"
 				_clock = 0.0
-				_fall = sqrt(2.0 * HEIGHT / _gravity())
+				_fall = sqrt(2.0 * _top() / _gravity())
 				if _order[_number] != "moon" or (_number > 0 and _order[_number - 1] != "moon"):
 					say(Say.t("이번에는 %s 중력!") % Say.t(WORLDS[_order[_number]][0]), 1.2)
+				elif _number > 0 and _top() < _tops[_number - 1]:
+					say(Say.t("이번에는 낮게! 더 빨리 닿아."), 1.2)
+				elif _number > 0 and _top() > _tops[_number - 1]:
+					say(Say.t("이번에는 높이! 천천히 기다려."), 1.2)
 				for ghost: Node3D in _ghosts:
 					ghost.visible = false
 		"fall":
-			var drop := minf(0.5 * _gravity() * _clock * _clock, HEIGHT)
-			_pestle.position.y = REST_Y + HEIGHT - drop
+			var drop := minf(0.5 * _gravity() * _clock * _clock, _top())
+			_pestle.position.y = REST_Y + _top() - drop
 			# 같은 시간 간격으로 남는 자취: 아래로 갈수록 사이가 벌어진다
 			for slot: int in range(_ghosts.size()):
 				var moment := _fall * (slot + 1) / (_ghosts.size() + 1.0)
 				if _clock > moment and not _ghosts[slot].visible:
 					_ghosts[slot].visible = true
-					_ghosts[slot].position.y = REST_Y + HEIGHT - 0.5 * _gravity() * moment * moment
+					_ghosts[slot].position.y = REST_Y + _top() - 0.5 * _gravity() * moment * moment
 			if _clock >= _fall:
 				_land()
 		"rest":
 			if _hit == 0 and _clock > _window(0):
-				_judge(-1)
+				_judge(-1, Say.t("조금 늦었어요"))
 			if _clock > 0.5:
 				_number += 1
 				if _number >= POUNDS:
@@ -139,6 +156,7 @@ func _land() -> void:
 	_state = "rest"
 	_clock = 0.0
 	_squash = 1.0
+	_ring = 1.0
 	stage.shake(0.16)
 	Sfx.play("thud")
 
@@ -155,10 +173,10 @@ func press(name_: String) -> void:
 		off = _clock
 	if off > _window(0) * 2.4:
 		return        # 너무 이른 누름은 헛손질로 치지 않는다
-	_judge(2 if off <= _window(1) else (1 if off <= _window(0) else -1))
+	_judge(2 if off <= _window(1) else (1 if off <= _window(0) else -1), Say.t("조금 일렀어요") if _state == "fall" else Say.t("조금 늦었어요"))
 
 
-func _judge(mark: int) -> void:
+func _judge(mark: int, sorry: String = "") -> void:
 	_hit = mark
 	_marks_now.append(mark)
 	pips(POUNDS, _marks_now)
@@ -175,8 +193,31 @@ func _judge(mark: int) -> void:
 			pop(Say.t("쿵덕!"), at, Ui.PAPER)
 			Sfx.play("good")
 		_:
-			pop(Say.t("앗, 박자가!"), at, Ui.PAPER, 40)
+			pop(sorry, at, Ui.PAPER, 40)
 			Sfx.play("miss")
+
+
+## 떡 위의 고리. 두 고리가 겹치는 때에 누른다.
+func paint(c: Control) -> void:
+	if phase != "play" or _state == "lift":
+		return
+	var at: Vector2 = stage.on_screen(Vector3(0, REST_Y + 0.4, 0))
+	var wide: float = at.distance_to(stage.on_screen(Vector3(2.5, REST_Y + 0.4, 0)))
+	var flat := 0.46                       # 위에서 비스듬히 내려다본 둥근 떡
+	var part := clampf(_clock / _fall, 0.0, 1.0) if _state == "fall" else 1.0
+	var from: float = CUE_FROM[tier]
+	var shown := smoothstep(from, from + 0.12, part) if _state == "fall" else _ring
+	if shown <= 0.01:
+		return
+	var near: bool = _state == "rest" or _fall - _clock <= _window(1)
+	var ink := Color(Ui.STAR if near else Ui.PAPER, shown)
+	var back := Color(Ui.NIGHT, 0.5 * shown)
+	for ring: Array in [[wide, 6.0], [wide * (1.0 + 2.4 * (1.0 - part)), 4.0]]:
+		var points := PackedVector2Array()
+		for step: int in range(65):
+			points.append(at + Vector2.from_angle(TAU * step / 64.0) * Vector2(ring[0], float(ring[0]) * flat))
+		c.draw_polyline(points, back, float(ring[1]) + 5.0, true)
+		c.draw_polyline(points, ink, ring[1], true)
 
 
 func _finish() -> void:

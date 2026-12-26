@@ -172,7 +172,7 @@ func _spin(state: Dictionary, command: Dictionary) -> Dictionary:
 		"fuel":
 			var gained := _add_fuel(next, int(slot["amount"]))
 			# 탱크가 가득하면 꽝이 되지 않게 친밀도를 대신 준다
-			message = _fuel_words(gained) if gained > 0 else Say.t("연료 탱크가 가득해서 친밀도를 받았어요. 친밀도 +%d.") % _add_points(next, place_id, FULL_TANK_BOND)["points"]
+			message = Say.t("연료 +%d. 이제 연료 탱크가 가득해요.") % gained if gained > 0 and gained < int(slot["amount"]) else _fuel_words(gained) if gained > 0 else Say.t("연료 탱크가 가득해서 친밀도를 받았어요. 친밀도 +%d.") % _add_points(next, place_id, FULL_TANK_BOND)["points"]
 		"bond", "story":
 			message = _gain_text(_add_points(next, place_id, int(slot["amount"])))
 		"gift":
