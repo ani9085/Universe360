@@ -40,9 +40,10 @@ func _ready() -> void:
 		var image := get_viewport().get_texture().get_image()
 		var file := "%s/%02d_%s.png" % [_folder, number, name_.replace("/", "_").replace("=", "-").replace("@", "-").replace(":", "-")]
 		image.save_png(file)
-		print("찍음 %s  (%d ms, 그리기 %d, 삼각형 %d, FPS %d)" % [file.get_file(), Time.get_ticks_msec() - began,
+		print("찍음 %s  (%d ms, 그리기 %d, 삼각형 %d, FPS %d, 그림 %d MB, 모형 %d MB)" % [file.get_file(), Time.get_ticks_msec() - began,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second()])
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second(),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20])
 		for words: String in Leftovers.find(_main):
 			print("  우리말 남음: ", words.replace("\n", " / "))
 		for words: String in Leftovers.spilled(_main):

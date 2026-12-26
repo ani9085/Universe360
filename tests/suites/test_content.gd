@@ -236,16 +236,28 @@ static func _weights(t: RefCounted) -> void:
 static func _options(t: RefCounted) -> void:
 	t.suite("content — 설정")
 	const Settings := preload("res://src/ui/settings.gd")
+	const Finish := preload("res://src/ui/finish.gd")
 	const Menu := preload("res://scenes/ui/pause_sheet.gd")
 	var shown: Array = Menu.OPTIONS.map(func(option: Array) -> String: return option[0])
 	t.eq(shown.filter(func(key: String) -> bool: return not Settings.DEFAULTS.has(key)), [], "메뉴의 설정은 모두 기본값이 있다")
 	t.eq(shown.size(), Menu.OPTIONS.reduce(func(seen: Dictionary, option: Array) -> Dictionary: seen[option[1]] = true; return seen, {}).size(), "설정 이름이 겹치지 않는다")
 	var before: bool = Settings.value("light")
 	Settings.preview_light(true)
-	t.near(Settings.sharpness(), Settings.LIGHT_SCALE, 0.0001, "가볍게 그리면 3D 배율이 낮아진다")
+	t.near(Settings.sharpness(), Finish.DESK[1]["scale"], 0.0001, "가볍게 그리면 3D 배율이 낮아진다")
 	Settings.preview_light(false)
 	t.near(Settings.sharpness(), 1.0, 0.0001, "보통으로 되돌리면 3D 배율이 1이다")
 	Settings.preview_light(before)
+	# 휴대폰이 스스로 찾는 단계: 버거우면 내리고, 넉넉하면 올리고, 버거웠던 단계로는 돌아가지 않는다
+	const Pace := preload("res://scenes/main/pace.gd")
+	var last := Finish.HAND.size() - 1
+	t.eq(Pace.judge(38.0, 24.0, 60.0, 1, 0, last), 1, "1초에 38장이면 한 단계 가볍게 한다")
+	t.eq(Pace.judge(38.0, 24.0, 60.0, last, 0, last), 0, "가장 가벼운 단계에서는 더 내릴 것이 없다")
+	t.eq(Pace.judge(60.0, 3.0, 60.0, 1, 0, last), -1, "아주 넉넉하면 한 단계 곱게 해 본다")
+	t.eq(Pace.judge(60.0, 3.0, 60.0, 1, 1, last), 0, "버거웠던 단계로는 다시 올리지 않는다")
+	t.eq(Pace.judge(60.0, 0.0, 60.0, 1, 0, last), 0, "그리는 시간을 알려 주지 않는 기기에서는 올려 보지 않는다")
+	t.eq(Pace.judge(60.0, 9.0, 60.0, 1, 0, last), 0, "알맞으면 그대로 둔다")
+	for index: int in range(last):
+		t.ok(Finish.HAND[index]["dots"] > Finish.HAND[index + 1]["dots"], "그리기 단계 %d번보다 %d번이 가볍다" % [index, index + 1])
 
 
 static func _voice(t: RefCounted) -> void:

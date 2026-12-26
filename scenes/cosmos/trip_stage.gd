@@ -5,6 +5,7 @@ extends Node3D
 
 const Say := preload("res://src/core/say.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Finish := preload("res://src/ui/finish.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Trips := preload("res://src/content/star_trips.gd")
 const Shapes := preload("res://src/content/sky_shapes.gd")
@@ -92,7 +93,7 @@ func _build_room() -> void:
 	environment.ambient_light_energy = 0.70
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.glow_enabled = true
+	Finish.glow(environment)
 	environment.glow_intensity = 0.5
 	environment.glow_bloom = 0.0
 	environment.glow_hdr_threshold = 1.15

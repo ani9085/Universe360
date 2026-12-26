@@ -10,6 +10,7 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Finish := preload("res://src/ui/finish.gd")
 const Touch := preload("res://src/ui/touch.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Clay := preload("res://scenes/common/clay.gd")
@@ -115,7 +116,7 @@ func _build_stage() -> void:
 	environment.ambient_light_energy = 0.62
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.glow_enabled = true
+	Finish.glow(environment)
 	environment.glow_intensity = 0.5
 	environment.glow_bloom = 0.0
 	environment.glow_hdr_threshold = 1.15

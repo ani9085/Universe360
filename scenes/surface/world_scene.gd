@@ -24,6 +24,7 @@ const DomeShader := preload("res://scenes/common/shaders/dome.gdshader")
 const GalaxyShader := preload("res://scenes/common/shaders/galaxy.gdshader")
 const RingPlainShader := preload("res://scenes/surface/shaders/ringplain.gdshader")
 const Settings := preload("res://src/ui/settings.gd")
+const Finish := preload("res://src/ui/finish.gd")
 
 const RADIUS := PlanetMap.RADIUS
 const RESOLUTION := 128
@@ -583,7 +584,7 @@ func _build_sky(jd: float) -> void:
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_environment.glow_enabled = true
+	Finish.glow(_environment)
 	_environment.glow_intensity = 0.5
 	_environment.glow_bloom = 0.0
 	_environment.glow_hdr_threshold = 1.15
@@ -595,8 +596,7 @@ func _build_sky(jd: float) -> void:
 	_sun.light_color = Color(str(look["sun"]["color"]))
 	_sun.light_energy = float(look["sun"]["energy"])
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = 420.0
+	Finish.shade(_sun, 420.0)
 	_sun.directional_shadow_split_1 = 0.22
 	_sun.shadow_blur = 1.4
 	# 해가 낮은 곳에서는 비스듬한 빛 때문에 땅에 줄무늬가 생기므로 그림자를 더 띄운다.
@@ -609,8 +609,7 @@ func _build_sky(jd: float) -> void:
 		_sun2.light_color = Color(str(look["sun2"]["color"]))
 		_sun2.light_energy = float(look["sun2"]["energy"])
 		_sun2.shadow_enabled = true
-		_sun2.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		_sun2.directional_shadow_max_distance = 300.0
+		Finish.shade(_sun2, 300.0)
 		_sun2.shadow_blur = 1.4
 		add_child(_sun2)
 		_sun2.basis = _facing(-Looks.direction(look["sun2"]["way"]))

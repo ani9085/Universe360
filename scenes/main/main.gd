@@ -14,6 +14,8 @@ const Music := preload("res://src/ui/music.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
 const Hud := preload("res://scenes/ui/hud.gd")
+const Finish := preload("res://src/ui/finish.gd")
+const Pace := preload("res://scenes/main/pace.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
@@ -176,6 +178,11 @@ func _ready() -> void:
 	Ui.full(_fade)
 	_ui.add_child(_fade)
 
+	var pace := Pace.new()
+	pace.busy = func() -> bool: return _loading or not _in_game
+	add_child(pace)
+	if Finish.handheld():
+		get_window().size_changed.connect(Settings.apply)          # 접는 휴대폰을 펴거나 창을 나누면 3D 의 점 수를 다시 맞춘다
 	link = Link.new()
 	add_child(link)
 	link.setup(session)
@@ -316,7 +323,7 @@ func toast(message: String, kind: String = "info") -> void:
 
 ## 화면이 오래 뚝뚝 끊기면 가볍게 그리는 길이 있다고 한 번만 알려 준다.
 func _watch_pace(delta: float) -> void:
-	if _slow_told or not _in_game or Settings.value("light") or not get_window().has_focus():
+	if _slow_told or not _in_game or Finish.handheld() or Settings.value("light") or not get_window().has_focus():
 		_slow_for = 0.0
 		return
 	_slow_for = _slow_for + delta if Engine.get_frames_per_second() < SLOW_FPS else 0.0

@@ -3,12 +3,13 @@ extends RefCounted
 
 const Sfx := preload("res://src/ui/sfx.gd")
 const Say := preload("res://src/core/say.gd")
+const Finish := preload("res://src/ui/finish.gd")
 const PATH := "user://settings.cfg"
 ## calm: 움직임 줄이기, easy: 놀이를 느긋하게, light: 느린 컴퓨터에서 3D 그림을 가볍게
 ## tongue: 화면에 쓰는 말. 비어 있으면 컴퓨터의 말을 따른다
+## step, step_best: 휴대폰과 태블릿이 스스로 찾은 그리기 단계와, 버겁지 않다고 알려진 가장 고운 단계(scenes/main/pace.gd)
 ## sound, music: 소리와 음악의 크기. 0(끔)부터 4(크게)까지
-const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false, "tongue": ""}
-const LIGHT_SCALE := 0.7          ## 가볍게 그릴 때 3D 화면의 가로세로 배율. 글자는 늘 또렷하게 그린다
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false, "tongue": "", "step": Finish.START, "step_best": 0}
 
 static var _values: Dictionary = {}
 static var _loaded := false
@@ -22,11 +23,25 @@ static func value(key: String) -> Variant:
 static func set_value(key: String, new_value: Variant) -> void:
 	_ensure()
 	_values[key] = new_value
+	_save()
+	apply()
+
+
+## 휴대폰이 스스로 찾은 그리기 단계. 컴퓨터에서 흉내 낼 때는 설정 파일에 남기지 않는다.
+static func found_step(step: int, best: int) -> void:
+	_ensure()
+	_values["step"] = step
+	_values["step_best"] = best
+	if OS.has_feature("mobile"):
+		_save()
+	_apply_light(_values["light"])
+
+
+static func _save() -> void:
 	var config := ConfigFile.new()
 	for name: String in _values:
 		config.set_value("options", name, _values[name])
 	config.save(PATH)
-	apply()
 
 
 static func apply() -> void:
@@ -69,22 +84,11 @@ static func preview_light(on: bool) -> void:
 
 ## 3D 화면의 배율. 화면마다 배율을 만질 때는 이 값에서 시작한다.
 static func sharpness() -> float:
-	return LIGHT_SCALE if value("light") else 1.0
+	return Finish.sharpness()
 
 
 static func _apply_light(light: bool) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree == null:
-		return
-	# 또렷하게 늘리는 방식(FSR)은 큰 그리기 방식에서만 된다. 휴대폰 방식에서는 부드럽게 늘린다
-	var sharp: bool = light and RenderingServer.get_current_rendering_method() == "forward_plus"
-	tree.root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if sharp else Viewport.SCALING_3D_MODE_BILINEAR
-	tree.root.scaling_3d_scale = sharpness()
-	tree.root.msaa_3d = Viewport.MSAA_2X if light else Viewport.MSAA_4X
-	tree.root.mesh_lod_threshold = 1.6 if light else 1.0
-	RenderingServer.directional_shadow_atlas_set_size(2048 if light else 4096, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if light else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	Finish.use(light, int(_values["step"]))
 
 
 static func _ensure() -> void:
@@ -98,6 +102,6 @@ static func _ensure() -> void:
 			var stored: Variant = config.get_value("options", name, DEFAULTS[name])
 			if typeof(stored) == typeof(DEFAULTS[name]):
 				_values[name] = stored
-	# 아직 고른 적이 없으면, 내장 그래픽을 쓰는 컴퓨터에서는 가볍게 그리는 쪽으로 시작한다.
-	if not config.has_section_key("options", "light") and DisplayServer.get_name() != "headless":
+	# 아직 고른 적이 없으면, 내장 그래픽을 쓰는 컴퓨터에서는 가볍게 그리는 쪽으로 시작한다. 휴대폰은 스스로 단계를 찾는다.
+	if not Finish.handheld() and not config.has_section_key("options", "light") and DisplayServer.get_name() != "headless":
 		_values["light"] = RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
