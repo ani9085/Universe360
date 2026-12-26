@@ -1,8 +1,8 @@
 extends SceneTree
-## build/models_raw/*.bin → assets/models/*.res (압축한 ArrayMesh 묶음, 먼 거리용 단순 모형 포함)
+## build/models_thin/*.bin → assets/models/*.res (압축한 ArrayMesh 묶음, 먼 거리용 단순 모형 포함)
 ##   godot --headless --path . --script res://tools/models/bake.gd [-- 이름 일부 …]
 
-const RAW := "res://build/models_raw"
+const RAW := "res://build/models_thin"
 const OUT := "res://assets/models"
 
 
@@ -54,7 +54,7 @@ func _bake(name: String) -> int:
 		arrays[Mesh.ARRAY_COLOR] = color
 		arrays[Mesh.ARRAY_INDEX] = indices
 		var importer := ImporterMesh.new()
-		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "clay", 0)
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, null, "clay", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		importer.generate_lods(60.0, 25.0, [])
 		parts[part["name"]] = importer.get_mesh()
 		materials[part["name"]] = part["mat"]
