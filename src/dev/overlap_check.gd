@@ -258,7 +258,7 @@ func _world(place: String) -> void:
 		view.yard.sync(_main.session.state(), true)          # 그사이 자동 관리가 지은 시설까지 다 자란 모습으로
 		view._refresh_walls()
 	_ground = TriangleMesh.new()
-	_ground.create_from_faces((view.world.get_node("Ground") as MeshInstance3D).mesh.get_faces())
+	_ground.create_from_faces(view.world.ground_faces())
 	var began := Time.get_ticks_msec()
 	var things := _things(view, place)
 	if "base" in _jobs:
@@ -590,7 +590,7 @@ func _look_at_game(game: Control) -> void:
 	var world: Node3D = stage.world
 	if _game_things.is_empty() or _game_things[0] != game:
 		_ground = TriangleMesh.new()
-		_ground.create_from_faces((world.get_node("Ground") as MeshInstance3D).mesh.get_faces())
+		_ground.create_from_faces(world.ground_faces())
 		_game_things = [game, _things(view, view.get("_place")) if view.get("_ship") != null else []]
 	var who: String = "%s %d" % [game._id(), int(game.get("tier"))]
 	var bodies: Array = []

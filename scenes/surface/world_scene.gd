@@ -33,6 +33,8 @@ const CELL := 16.0
 const GRID := 32
 const RINGS := 126
 const SECTORS := 252
+## 땅은 고리 스물한 줄씩 여섯 띠로, 띠마다 이만큼씩 나눠 그린다. 화면에 안 드는 조각은 그리지 않는다
+const PATCHES: Array = [4, 6, 12, 12, 6, 4]
 const HOUSE_SCALE := 3.0
 const LANDMARK_SCALE := 3.15
 const WHEEL_SCALE := 2.5
@@ -474,22 +476,6 @@ func _build_ground() -> void:
 					if normal.dot(radial) < 0.0:
 						normal = -normal
 			normals[index] = normal
-	var indices := PackedInt32Array()
-	indices.resize(RINGS * SECTORS * 6)
-	var write := 0
-	for ring: int in range(RINGS):
-		for sector: int in range(SECTORS):
-			var a := ring * stride + sector
-			for step: int in [a, a + stride, a + stride + 1, a, a + stride + 1, a + 1]:
-				indices[write] = step
-				write += 1
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var paint := ShaderMaterial.new()
 	_soil = paint
 	paint.shader = GroundShader
@@ -539,12 +525,53 @@ func _build_ground() -> void:
 		sea.material_override = wave
 		sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(sea)
-	var ground := MeshInstance3D.new()
+	var ground := Node3D.new()
 	ground.name = "Ground"
-	ground.mesh = mesh
-	ground.material_override = paint
 	add_child(ground)
+	var tall := int(RINGS / PATCHES.size())
+	for band: int in range(PATCHES.size()):
+		var wide := int(SECTORS / PATCHES[band])
+		for turn: int in range(PATCHES[band]):
+			var patch := MeshInstance3D.new()
+			patch.mesh = _patch(positions, normals, band * tall, tall, turn * wide, wide)
+			patch.material_override = paint
+			ground.add_child(patch)
 	_drawn = highs
+
+
+## 땅의 한 조각. 이웃한 조각과 맞닿는 줄의 자리와 방향이 똑같아서 이음매가 보이지 않는다.
+func _patch(positions: PackedVector3Array, normals: PackedVector3Array, ring: int, tall: int, sector: int, wide: int) -> ArrayMesh:
+	var spots := PackedVector3Array()
+	var ways := PackedVector3Array()
+	for row: int in range(tall + 1):
+		var from := (ring + row) * (SECTORS + 1) + sector
+		spots.append_array(positions.slice(from, from + wide + 1))
+		ways.append_array(normals.slice(from, from + wide + 1))
+	var indices := PackedInt32Array()
+	indices.resize(tall * wide * 6)
+	var write := 0
+	for row: int in range(tall):
+		for column: int in range(wide):
+			var a := row * (wide + 1) + column
+			for step: int in [a, a + wide + 1, a + wide + 2, a, a + wide + 2, a + 1]:
+				indices[write] = step
+				write += 1
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = spots
+	arrays[Mesh.ARRAY_NORMAL] = ways
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## 그려진 땅의 삼각형을 모두 이어 붙인 것(겹침을 잴 때 쓴다).
+func ground_faces() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for patch: MeshInstance3D in get_node("Ground").get_children():
+		out.append_array(patch.mesh.get_faces())
+	return out
 
 
 # ───────────────────────── 하늘 ─────────────────────────
@@ -1092,6 +1119,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 				node.set_instance_shader_parameter("tint", tints[model])
 			if hut and look.has("house_tint") and part == "main":
 				node.set_instance_shader_parameter("tint", Color(str(look["house_tint"])).lerp(Color.WHITE, 0.3))
+			node.name = model
 			add_child(node)
 			_batches.append({"node": node, "way": FACETS[facet]})
 		if model in SOFT or model == str(look["house"]):
@@ -1169,6 +1197,7 @@ func _cover_ground(random: RandomNumberGenerator, keep_out: Array) -> void:
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind in ["peg", "shard"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.name = "cover_" + kind
 			add_child(node)
 			_batches.append({"node": node, "way": FACETS[facet]})
 

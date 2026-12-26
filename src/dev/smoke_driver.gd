@@ -2,7 +2,8 @@ extends Node
 ## 진짜 창에서 처음부터 끝까지 눌러 보는 자동 검사.
 ##   godot --path . -- --smoke=<폴더>          첫 화면 → 배달 → 지도 → 비행 → 기지 → 블랙홀 → 모든 세계. 화면을 남기고 끝난다.
 ##   godot --path . -- --smoke=<폴더> --only=far,tour   배달을 시작한 뒤 고른 단계만 해 본다(고치는 동안 쓴다).
-##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔). --light 를 붙이면 가볍게 그리기로 잰다.
+##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔). --light 를 붙이면 가볍게 그리기로, --only=sol.earth 를 붙이면 그 세계만 잰다.
+##       --parts 는 삼각형이 많은 것부터, --costs 는 하나씩 껐을 때 줄어드는 시간을 적는다.
 ## 글쇠와 마우스 사건을 창에 직접 넣어 플레이어가 누르는 길을 그대로 지난다.
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
 
@@ -28,6 +29,9 @@ var _shots := 0
 var _left: Dictionary = {}
 var _frames: PackedFloat32Array = []
 var _measuring := false
+var _tick := 0
+var _woke := 0
+var _think := 0.0
 var _strangers := 0              ## 검사 중에 끼어든 진짜 마우스의 수
 var _lines: PackedStringArray = []
 var _slow := 0                   ## 기다리는 동안 한 장이 SLOWEST 보다 오래 걸린 수
@@ -78,9 +82,14 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _measuring:
-		_frames.append(delta * 1000.0)
+		# 아주 느린 컴퓨터에서는 게임 속 시간(delta)이 0.13초에서 잘리므로 진짜 시계로 잰다
+		var now := Time.get_ticks_usec()
+		if _tick > 0:
+			_frames.append((now - _tick) / 1000.0)
+		_tick = now
+		_think += (now - _woke) / 1000.0
 
 
 # ───────────────────────── 도구 ─────────────────────────
@@ -643,11 +652,12 @@ func _gaze() -> void:
 func _dance() -> void:
 	_note("■ 춤과 표정")
 	var view: Node = _main.view
+	var place: String = _state()["ship"]["body_id"]
 	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
 	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "이웃 앞까지 걸어간다")
 	await _wait(0.3)
-	var before: Dictionary = Schema.bond_of(_state(), "sol.earth.moon")
-	var here: String = Dances.of_place("sol.earth.moon")
+	var before: Dictionary = Schema.bond_of(_state(), place)
+	var here: String = Dances.of_place(place)
 	await _key(KEY_G)
 	await _wait(0.6)
 	if not _check(view.floor_.id == _session().hero_id() and view.walker.hero.dancing() == view.floor_.id, "G 로 내 춤을 춘다"):
@@ -656,8 +666,8 @@ func _dance() -> void:
 	_check(view.floor_._hit_at >= 0, "Space 로 탬버린을 친다")
 	_check(await _until(func() -> bool: return view.floor_.lesson == "follow", 9.0), "이웃이 이곳의 춤을 보여 준다")
 	await _shot("dance")
-	_check(await _until(func() -> bool: return Schema.bond_of(_state(), "sol.earth.moon")["danced"], 12.0), "따라 추면 배운다")
-	_check(int(Schema.bond_of(_state(), "sol.earth.moon")["points"]) == int(before["points"]) + (0 if before["danced"] else 10), "함께 춘 만큼 친밀도가 오른다")
+	_check(await _until(func() -> bool: return Schema.bond_of(_state(), place)["danced"], 12.0), "따라 추면 배운다")
+	_check(int(Schema.bond_of(_state(), place)["points"]) == int(before["points"]) + (0 if before["danced"] else 10), "함께 춘 만큼 친밀도가 오른다")
 	_check(view.floor_.known().has(here) and view.walker.hero.dancing() == here, "배운 춤을 이어서 춘다")
 	await _key(KEY_2)
 	await _wait(1.2)
@@ -851,6 +861,7 @@ func _base() -> void:
 	_check(not piles.is_empty(), "캘 수 있는 더미가 노란 칸으로 보인다(%d곳)" % piles.size())
 	# 더미의 땅이 종이나 집에 가리지 않고 보일 때까지 E 로 둘러본다. 집이나 산에 가린 더미면 다음 더미로 간다.
 	var found := false
+	var seen_at := Vector3.ZERO
 	for pile: Dictionary in piles.slice(0, 4):
 		await _walk_to(pile["way"], 26.0, 24.0)
 		view.walker.stop()
@@ -866,15 +877,21 @@ func _base() -> void:
 		, 9.0)
 		_send_key(KEY_E, false)
 		if found:
+			seen_at = pile_at
 			break
 		_note("  (더미까지 %.0f m, 보이지 않음)" % view.walker.distance_to(pile["way"]))
 	_check(found, "E 로 둘러보면 더미가 보인다")
 	await _wait(0.6)
 	var placed := false
+	# 눈에 보인 바로 그 자리를 먼저 누른다. 멀리 납작하게 보이는 더미는 화면을 듬성듬성 훑으면 놓친다
+	var spots: Array = [[PlanetMap.cell_of(PlanetMap.from_sphere(seen_at.normalized())), seen_at]] if found else []
 	for cell: Vector2i in _cells_on_screen(view):
+		var flat := PlanetMap.cell_center(cell.x, cell.y)
+		spots.append([cell, view.world.point(flat.x, flat.y, 0.4)])
+	for spot: Array in spots:
+		var cell: Vector2i = spot[0]
 		if view.yard.problem(cell).is_empty():
-			var flat := PlanetMap.cell_center(cell.x, cell.y)
-			var at: Vector2 = view.walker.camera.unproject_position(view.world.point(flat.x, flat.y, 0.4))
+			var at: Vector2 = view.walker.camera.unproject_position(spot[1])
 			if view._cell_under(at) != cell:
 				continue
 			_mouse(at)
@@ -1313,12 +1330,26 @@ func _run_perf() -> void:
 	_main.start_new("haru")
 	await _wait(4.0)
 	var each := maxf(_seconds / 13.0, 2.0)
+	var only: PackedStringArray = []
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--only="):
+			only = argument.trim_prefix("--only=").split(",")
 	for place: String in ["sol.earth", "sol.mars", "sol.jupiter.europa", "trappist1.e", "andromeda.library"]:
-		_move(place, true)
-		await _wait(3.4)
+		if not only.is_empty() and not only.has(place):
+			continue
+		var built: Array = []
+		for _turn: int in range(3 if not only.is_empty() else 1):
+			var from := Time.get_ticks_usec()
+			_move(place, true)
+			built.append(int((Time.get_ticks_usec() - from) / 1000.0))
+			await _wait(0.4)
+		_note("짓는 시간 %s ms  %s" % [built, place])
+		await _wait(3.0)
 		_send_key(KEY_W, true)
 		await _measure("걷기: " + _session().worlds.title(place), each)
 		_send_key(KEY_W, false)
+	if not only.is_empty():
+		return
 	_move("sol.mars", true)
 	var state: Dictionary = _session().state()
 	state["research"] = 220
@@ -1350,11 +1381,140 @@ func _run_perf() -> void:
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, size])
 
 
+## 하나씩 숨겨 보며 화면과 그림자에 실제로 그려지는 삼각형이 얼마나 줄어드는지 세어, 많은 것부터 적는다.
+func _note_parts() -> void:
+	var screen := get_viewport().get_viewport_rid()
+	var many := func(kind: int) -> int: return RenderingServer.viewport_get_render_info(screen, kind, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	var sums := {}
+	get_tree().paused = true
+	var was_mode := process_mode
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for node: Node in _main.view.find_children("*", "GeometryInstance3D", true, false):
+		var skin: GeometryInstance3D = node
+		if not skin.is_visible_in_tree():
+			continue
+		for _frame: int in range(2):
+			await RenderingServer.frame_post_draw
+		var seen: int = many.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE)
+		var shade: int = many.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)
+		var layers := skin.layers
+		var cast := skin.cast_shadow
+		skin.layers = 0
+		skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for _frame: int in range(2):
+			await RenderingServer.frame_post_draw
+		seen -= many.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE)
+		shade -= many.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)
+		skin.layers = layers
+		skin.cast_shadow = cast
+		if seen == 0 and shade == 0:
+			continue
+		var up: Node = node.get_parent()
+		var name := "%s/%s" % [str(up.name).rstrip("0123456789"), str(node.name).rstrip("0123456789")]
+		var row: Array = sums.get(name, [0, 0, 0])
+		sums[name] = [row[0] + seen, row[1] + shade, row[2] + 1]
+	get_tree().paused = false
+	process_mode = was_mode
+	var names := sums.keys()
+	names.sort_custom(func(one: String, two: String) -> bool: return sums[one][0] + sums[one][1] > sums[two][0] + sums[two][1])
+	for name: String in names.slice(0, 26):
+		_note("    보이는 것 %7d  그림자 %7d  %3d개  %s" % [sums[name][0], sums[name][1], sums[name][2], name])
+
+
+## 멈춘 화면에서 하나씩 꺼 보며 한 장 그리는 시간이 얼마나 줄어드는지 잰다. 약한 그래픽에서 무엇이 비싼지 알아볼 때 쓴다.
+func _note_costs() -> void:
+	var root := get_tree().root
+	var world: Node3D = _main.view.world
+	get_tree().paused = true
+	var was_mode := process_mode
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var suns := world.find_children("*", "DirectionalLight3D", true, false)
+	var ground: Array = world.get_node("Ground").get_children() if world.get_node("Ground").get_child_count() > 0 else [world.get_node("Ground")]
+	var soil: Material = (ground[0] as MeshInstance3D).material_override
+	var plain := StandardMaterial3D.new()
+	plain.albedo_color = Color("#8fb86a")
+	var papers := root.find_children("*", "CanvasLayer", true, false).filter(func(layer: CanvasLayer) -> bool: return layer.visible)
+	var controls := root.find_children("*", "Control", true, false).filter(func(sheet: Control) -> bool: return sheet.visible and not sheet.get_parent() is Control)
+	var scale := root.scaling_3d_scale
+	var msaa := root.msaa_3d
+	var plants: Array = world._batches.map(func(batch: Dictionary) -> Node3D: return batch["node"]).filter(func(node: Node3D) -> bool: return node.visible)
+	var cases: Array = [
+		["그대로", func(_off: bool) -> void: pass],
+		["해 그림자", func(off: bool) -> void:
+			for sun: DirectionalLight3D in suns:
+				if not off:
+					sun.set_meta("was", sun.shadow_enabled)
+				sun.shadow_enabled = false if not off else bool(sun.get_meta("was"))],
+		["땅의 무늬", func(off: bool) -> void:
+			for patch: MeshInstance3D in ground:
+				patch.material_override = soil if off else plain],
+		["땅 모두", func(off: bool) -> void:
+			for patch: MeshInstance3D in ground:
+				patch.visible = off],
+		["풀과 나무", func(off: bool) -> void:
+			for node: Node3D in plants:
+				node.visible = off],
+		["하늘", func(off: bool) -> void: (world.get_node("Sky") as Node3D).visible = off],
+		["빛 번짐", func(off: bool) -> void: world._environment.glow_enabled = off],
+		["계단 지우기(MSAA)", func(off: bool) -> void: root.msaa_3d = msaa if off else Viewport.MSAA_DISABLED],
+		["종이와 글(2D)", func(off: bool) -> void:
+			for layer: CanvasLayer in papers:
+				layer.visible = off
+			for sheet: Control in controls:
+				sheet.visible = off],
+		["3D 전부", func(off: bool) -> void: root.disable_3d = not off],
+		["3D 배율 절반", func(off: bool) -> void: root.scaling_3d_scale = scale if off else scale * 0.5],
+		["그대로(다시)", func(_off: bool) -> void: pass],
+	]
+	var whole := 0.0
+	for case: Array in cases:
+		case[1].call(false)
+		var until := Time.get_ticks_msec() + 900
+		while Time.get_ticks_msec() < until:
+			await RenderingServer.frame_post_draw
+		var times: Array = []
+		var from := Time.get_ticks_usec()
+		until = Time.get_ticks_msec() + 2600
+		while Time.get_ticks_msec() < until or times.size() < 7:
+			await RenderingServer.frame_post_draw
+			times.append((Time.get_ticks_usec() - from) / 1000.0)
+			from = Time.get_ticks_usec()
+		times.sort()
+		var middle: float = times[times.size() / 2]
+		if whole == 0.0:
+			whole = middle
+		_note("    %-14s 없으면 %7.2f ms  (줄어드는 것 %6.2f ms, %3.0f%%)" % [case[0], middle, whole - middle, (whole - middle) / whole * 100.0])
+		case[1].call(true)
+	get_tree().paused = false
+	process_mode = was_mode
+
+
 func _measure(words: String, seconds: float) -> void:
 	_frames = PackedFloat32Array()
+	_tick = 0
+	_think = 0.0
+	# 장면마다 맨 먼저 깨어나고 맨 나중에 셈해서, 그사이에 돈 게임 코드의 시간을 잰다
+	var order := process_priority
+	process_priority = 100000
+	_woke = Time.get_ticks_usec()
+	var screen := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(screen, true)
 	_measuring = true
-	await _wait(seconds)
+	var draw := 0.0
+	var looks := 0
+	var left := seconds
+	while left > 0.0:
+		await get_tree().process_frame
+		_woke = Time.get_ticks_usec()
+		left -= get_process_delta_time()
+		draw += RenderingServer.viewport_get_measured_render_time_gpu(screen)
+		looks += 1
 	_measuring = false
+	process_priority = order
+	if "--parts" in OS.get_cmdline_user_args():
+		await _note_parts()
+	if "--costs" in OS.get_cmdline_user_args():
+		await _note_costs()
 	var sorted := Array(_frames)
 	sorted.sort()
 	var sum := 0.0
@@ -1362,6 +1522,9 @@ func _measure(words: String, seconds: float) -> void:
 		sum += frame
 	var mean := sum / maxf(sorted.size(), 1.0)
 	var slow: float = sorted[int(sorted.size() * 0.99)] if not sorted.is_empty() else 0.0
-	_note("%-28s 평균 %5.2f ms (%4.0f FPS), 느린 1%% %5.2f ms, 그리기 %d, 삼각형 %d" % [words, mean, 1000.0 / maxf(mean, 0.01), slow,
+	var many := func(kind: int) -> int: return RenderingServer.viewport_get_render_info(screen, kind, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	_note("%-28s 가운데 %5.2f ms, 평균 %5.2f ms (%4.0f FPS), 느린 1%% %5.2f ms, 그림 %5.2f ms, 게임 코드 %4.2f ms, 그리기 %d, 삼각형 %d(보이는 것 %d, 그림자 %d)" % [
+			words, sorted[sorted.size() / 2] if not sorted.is_empty() else 0.0, mean, 1000.0 / maxf(mean, 0.01), slow, draw / maxi(1, looks), _think / maxi(1, _frames.size()),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			many.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE), many.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW)])

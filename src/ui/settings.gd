@@ -73,7 +73,9 @@ static func _apply_light(light: bool) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return
-	tree.root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if light else Viewport.SCALING_3D_MODE_BILINEAR
+	# 또렷하게 늘리는 방식(FSR)은 큰 그리기 방식에서만 된다. 휴대폰 방식에서는 부드럽게 늘린다
+	var sharp: bool = light and RenderingServer.get_current_rendering_method() == "forward_plus"
+	tree.root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if sharp else Viewport.SCALING_3D_MODE_BILINEAR
 	tree.root.scaling_3d_scale = sharpness()
 	tree.root.msaa_3d = Viewport.MSAA_2X if light else Viewport.MSAA_4X
 	tree.root.mesh_lod_threshold = 1.6 if light else 1.0

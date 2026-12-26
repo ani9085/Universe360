@@ -57,7 +57,12 @@ static func mesh(kind: String, low: Color, high: Color) -> ArrayMesh:
 		"scrap":
 			_sheet(tool, Transform3D(Basis.from_euler(Vector3(0.12, 0.3, 0.1)), Vector3(0, 0.06, 0)), Vector2(0.62, 0.82), low, high)
 			_sheet(tool, Transform3D(Basis.from_euler(Vector3(-0.1, 1.5, -0.08)), Vector3(0.4, 0.05, 0.36)), Vector2(0.5, 0.66), low, high)
-	var made := tool.commit()
+	# 멀리 있는 포기는 성기게 그리도록 먼 모습도 함께 만든다
+	tool.index()
+	var draft := ImporterMesh.new()
+	draft.add_surface(Mesh.PRIMITIVE_TRIANGLES, tool.commit_to_arrays())
+	draft.generate_lods(60.0, 25.0, [])
+	var made := draft.get_mesh()
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
