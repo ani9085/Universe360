@@ -1,0 +1,200 @@
+extends RefCounted
+## 게임 세션. 카탈로그·규칙·모듈·라우터·저장소를 한데 묶는 조립 지점이다.
+## 화면(UI)은 이 객체의 dispatch() 로만 명령을 보내고 state_changed 로 상태를 읽는다.
+
+signal state_changed(state: Dictionary)
+signal notice(message: String, kind: String)
+signal command_done(type: String, ok: bool)
+
+const Say := preload("res://src/core/say.gd")
+const Schema := preload("res://src/contracts/schema.gd")
+const Balance := preload("res://src/core/balance.gd")
+const GameState := preload("res://src/core/game_state.gd")
+const CommandRouter := preload("res://src/core/command_router.gd")
+const SaveStore := preload("res://src/core/save_store.gd")
+const Catalog := preload("res://src/catalog/catalog.gd")
+const Ephemeris := preload("res://src/catalog/ephemeris.gd")
+const Navigation := preload("res://src/navigation/navigation.gd")
+const Colony := preload("res://src/colony/colony.gd")
+const Advisor := preload("res://src/autonomy/advisor.gd")
+const Governor := preload("res://src/autonomy/governor.gd")
+const Missions := preload("res://src/autonomy/missions.gd")
+const Worlds := preload("res://src/content/worlds.gd")
+const Letters := preload("res://src/letters/letters.gd")
+const Bond := preload("res://src/bond/outing.gd")
+
+const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "DIG", "SPIN", "STAMP"]
+
+var catalog: RefCounted
+var balance: RefCounted
+var ephemeris: RefCounted
+var worlds: RefCounted
+var letters: RefCounted
+var bond: RefCounted
+var navigation: RefCounted
+var colony: RefCounted
+var advisor: RefCounted
+var governor: RefCounted
+var missions: RefCounted
+var game: RefCounted
+var router: RefCounted
+var save_store: RefCounted
+var autosave_enabled := true
+var shared: RefCounted            ## 여럿이 함께 여행하는 동안의 약속(src/link/shared_trip.gd). 혼자면 null
+var own_hero := ""                ## 함께 여행할 때 이 컴퓨터의 집배원
+var active := false
+var just_for_fun := false         ## 대결처럼 저장하지 않는 여행. 하던 여행의 저장을 덮어쓰지 않는다
+
+
+func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
+	catalog = Catalog.load_default()
+	balance = Balance.load_default()
+	ephemeris = Ephemeris.new(catalog)
+	worlds = Worlds.load_default()
+	letters = Letters.load_default()
+	bond = Bond.new(balance, worlds, letters, catalog)
+	navigation = Navigation.new(catalog, balance, letters, worlds)
+	colony = Colony.new(balance, catalog, worlds)
+	advisor = Advisor.new(balance, colony)
+	governor = Governor.new(balance, colony, advisor)
+	missions = Missions.new(balance, worlds, catalog, navigation)
+	game = GameState.new(360, balance.start())
+	router = CommandRouter.new(game, navigation, colony, governor, bond, letters)
+	router.state_changed.connect(_on_state_changed)
+	save_store = SaveStore.new(save_path)
+
+
+func new_game(world_seed: int) -> void:
+	active = true
+	router.new_game(world_seed, balance.start())
+
+
+## 화면에서 새 게임을 시작한다: 집배원을 고르고 지구 우체국 앞마당에 선다.
+func begin(world_seed: int, hero_id: String) -> void:
+	new_game(world_seed)
+	router.dispatch({"type": "CHOOSE_HERO", "hero_id": hero_id})
+	router.dispatch({"type": "LAND", "body_id": Schema.EARTH})
+
+
+## 주인공의 이름과 글. 아직 고르지 않았으면 빈 사전.
+func hero() -> Dictionary:
+	return worlds.hero(hero_id())
+
+
+## 이 컴퓨터 앞에 앉은 사람의 집배원
+func hero_id() -> String:
+	return own_hero if not own_hero.is_empty() else captain_id()
+
+
+## 이 여행을 시작한 집배원. 지구의 이웃이 누구인지는 이 집배원에 따라 달라진다.
+func captain_id() -> String:
+	return str(router.peek()["hero"])
+
+
+## 남의 여행에 손님으로 와 있는가
+func visiting() -> bool:
+	return shared != null and not shared.leading()
+
+
+## 읽기 전용 현재 상태(복사하지 않는다).
+func state() -> Dictionary:
+	return router.peek()
+
+
+func dispatch(command: Dictionary) -> Dictionary:
+	var result: Dictionary
+	if shared == null:
+		result = router.dispatch(command)
+	else:
+		result = shared.ask(command) if visiting() else shared.lead(command)
+	if result["ok"]:
+		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled and not visiting() and not just_for_fun:
+			var saved: Dictionary = save_store.save(router.peek())
+			if not saved["ok"]:
+				notice.emit(Say.t("저절로 저장하지 못했어요. %s") % saved["message"], "error")
+		if not str(result["message"]).is_empty():
+			notice.emit(result["message"], "good")
+	else:
+		notice.emit(result["message"], "error")
+	command_done.emit(str(command.get("type", "")), result["ok"])
+	return result
+
+
+## 손님이 한 일도 선장의 컴퓨터에 저절로 저장한다.
+func keep(command: Dictionary) -> void:
+	if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled:
+		save_store.save(router.peek())
+
+
+## 친구의 여행을 받아 손님으로 들어간다.
+func visit() -> void:
+	active = true
+
+
+func advance(delta: float) -> int:
+	if not active:
+		return 0
+	if visiting():
+		router.drift(delta)
+		return 0
+	var passed: int = router.advance(delta)
+	if shared != null:
+		shared.ticked()
+	return passed
+
+
+func save_game() -> Dictionary:
+	if not active:
+		# 첫 화면이나 둘이 하는 놀이에서는 하던 여행이 손안에 없다. 빈 여행으로 저장을 덮어쓰지 않는다
+		return {"ok": false, "code": "NOT_PLAYING", "message": Say.t("지금은 저장할 여행이 없어요.")}
+	if visiting():
+		return {"ok": false, "code": "VISITING", "message": Say.t("함께하는 여행은 방을 연 선장의 컴퓨터에 저장돼요.")}
+	if just_for_fun:
+		return {"ok": false, "code": "JUST_FOR_FUN", "message": Say.t("대결은 저장하지 않아요. 하던 여행은 그대로 있어요.")}
+	var saved: Dictionary = save_store.save(router.peek())
+	notice.emit(saved["message"], "good" if saved["ok"] else "error")
+	return saved
+
+
+func load_game() -> Dictionary:
+	return _restore(save_store.load_state())
+
+
+func load_backup() -> Dictionary:
+	return _restore(save_store.load_backup())
+
+
+## 게임 속 현재 시각(율리우스일). 화면 보간을 위해 tick 사이 진행분을 포함한다.
+func current_jd() -> float:
+	var current: Dictionary = router.peek()
+	return jd_at(float(current["tick"]) + router.tick_fraction())
+
+
+func jd_at(tick: float) -> float:
+	return balance.epoch_jd() + tick * balance.hours_per_tick() / 24.0
+
+
+func date_text() -> String:
+	return Ephemeris.format_date(jd_at(float(router.peek()["tick"])))
+
+
+func unlocked() -> Array:
+	return balance.unlocked(int(router.peek()["research"]))
+
+
+func _restore(loaded: Dictionary) -> Dictionary:
+	if loaded["ok"]:
+		if loaded.get("migrated", false):
+			letters.backfill(loaded["state"], balance)
+		if router.restore(loaded["state"]):
+			active = true
+			notice.emit(Say.t("이어서 시작해요."), "good")
+		else:
+			loaded["ok"] = false
+			loaded["code"] = "CORRUPT"
+			loaded["message"] = Say.t("저장 파일의 내용이 올바르지 않아요.")
+	return loaded
+
+
+func _on_state_changed(current: Dictionary) -> void:
+	state_changed.emit(current)

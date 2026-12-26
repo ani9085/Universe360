@@ -1,0 +1,366 @@
+extends Node
+## 여러 컴퓨터가 이어진 여행과 시합을 스스로 해 보는 검사. 프로그램을 셋 띄워 서로 잇는다(이 컴퓨터 안에서만).
+##   godot --path . -- --link=host   /  --link=guest1  /  --link=guest2      (tools/link_check.sh 가 한꺼번에 돌린다)
+
+const Schema := preload("res://src/contracts/schema.gd")
+const Wire := preload("res://src/link/wire.gd")
+const Crew := preload("res://scenes/surface/crew.gd")
+const SurfaceView := preload("res://scenes/surface/surface_view.gd")
+const RoomView := preload("res://scenes/together/room_view.gd")
+const RoomSheet := preload("res://scenes/together/room_sheet.gd")
+const TitleView := preload("res://scenes/title/title_view.gd")
+const DuelSheet := preload("res://scenes/together/duel_sheet.gd")
+const RADIUS := 160.0
+const ROUNDS := 7                 ## 시합 한 번에 일곱 놀이를 모두 해 본다
+const SINGLES := ["moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
+
+var _main: Node
+var _role := ""
+var _only := ""
+var _good := 0
+var _bad := 0
+var _farewell := ""                                            ## 방이 닫힐 때 들은 말
+var _slow := maxf(1.0, float(OS.get_environment("SLOW")))      ## 일부러 바쁘게 한 컴퓨터에서 돌릴 때는 SLOW=4 처럼 더 기다린다
+
+
+## 이름 뒤에 +trip, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 넷을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
+func setup(main: Node, argument: String) -> void:
+	_main = main
+	var words := argument.trim_prefix("--link=").split("+")
+	_role = words[0]
+	_only = words[1] if words.size() > 1 else ""
+	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel"].find(_only))
+
+
+func _ready() -> void:
+	if OS.has_environment("SLOW"):
+		_watch()
+	_main.link.closed.connect(func(message: String) -> void:
+		_farewell = message
+		print("끊김  %s  %s" % [_role, message])
+	)
+	_main.link.told.connect(func(words: String, _kind: String) -> void: print("소식  %s  %s" % [_role, words]))
+	_main.session.save_store.delete_all()          # 검사만 쓰는 저장 파일(user://dev_link/)
+	await get_tree().create_timer(0.5).timeout
+	if _role == "host":
+		await _host()
+	else:
+		await _guest(1 if _role == "guest1" else 2)
+	print("끝  %s  통과 %d, 실패 %d" % [_role, _good, _bad])
+	get_tree().quit(1 if _bad > 0 else 0)
+
+
+## 화면이 1초 넘게 멈춘 때를 적는다.
+func _watch() -> void:
+	var last := Time.get_ticks_msec()
+	while is_inside_tree():
+		await get_tree().process_frame
+		var now := Time.get_ticks_msec()
+		if now - last > 1000:
+			print("멈춤  %s  %.1f초  (%s까지)" % [_role, (now - last) / 1000.0, Time.get_time_string_from_system()])
+		last = now
+
+
+func _ok(good: bool, words: String) -> void:
+	if good:
+		_good += 1
+	else:
+		_bad += 1
+	print("%s  %s  %s" % ["통과" if good else "실패", _role, words])
+
+
+## 될 때까지 기다린다. 끝내 안 되면 실패로 적는다.
+func _until(test: Callable, words: String, seconds: float = 25.0) -> bool:
+	var left := seconds * _slow
+	while left > 0.0:
+		if test.call():
+			_ok(true, words)
+			return true
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	_ok(false, words)
+	return false
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _state() -> Dictionary:
+	return _main.session.state()
+
+
+func _on_ground(place: String) -> bool:
+	return _main.view is SurfaceView and _state()["ship"]["mode"] == Schema.SURFACE and _state()["ship"]["body_id"] == place and not _main.view._landing
+
+
+func _gap(seat: int, to: Vector3) -> float:
+	var crew: Node3D = _main.view.crew
+	return RADIUS * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
+
+
+# ───────────────────────── 선장 ─────────────────────────
+
+func _host() -> void:
+	if _only in ["", "trip"]:
+		await _host_trip()
+	if _only != "trip":
+		await _host_match()
+
+
+func _host_trip() -> void:
+	var link: Node = _main.link
+	_ok(link.host("haru", "127.0.0.1") == OK, "방을 연다")
+	_main.open_room()
+	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 들어왔다")
+	var heroes: Array = link.crew.values()
+	_ok(heroes[0] != heroes[1] and heroes[1] != heroes[2] and heroes[0] != heroes[2], "모두 다른 집배원이다: %s" % [heroes])
+	_main.travel_together()
+	await _until(func() -> bool: return _on_ground(Schema.EARTH), "지구에 내렸다")
+	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 2 and _main.view.crew.people.values().all(func(one: Dictionary) -> bool: return one["doing"] == Crew.WALK), "친구 둘이 곁에 섰다")
+	await _until(func() -> bool: return Schema.bond_of(_state(), Schema.EARTH)["greeted"].size() == 2, "친구들이 이웃 둘에게 한 인사가 내 여행에 적혔다", 40.0)
+	await _until(func() -> bool: return _gap(1, Vector3(0.5, 0.8, 0.33).normalized()) < 12.0, "첫째 친구가 걸어간 자리가 보인다", 40.0)
+	_main.say_card(1)
+	await _until(func() -> bool: return _main._slip != null, "첫째 친구의 놀이 쪽지가 왔다", 40.0)
+	if _main._slip != null:
+		_main._slip._answer(true)
+	await _until(func() -> bool: return _main.view.stage != null, "놀이 무대에 섰다")
+	await _play_along()
+	await _until(func() -> bool: return Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다", 60.0)
+	await _until(func() -> bool: return _main.view.stage == null, "마을로 돌아왔다")
+	await _until(func() -> bool: return link.playing().is_empty(), "친구도 놀이를 마쳤다")
+	var quote: Dictionary = _main.session.navigation.quote(_state(), Schema.MOON)
+	_ok(quote["ok"], "달까지 갈 연료가 있다")
+	_main.depart(Schema.MOON, false, true)
+	await _until(func() -> bool: return _main.view != null and _state()["ship"]["mode"] != Schema.SURFACE, "이륙했다", 40.0)
+	await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, "달에 닿았다", 90.0)
+	_main.session.dispatch({"type": "LAND", "body_id": Schema.MOON})
+	await _until(func() -> bool: return _on_ground(Schema.MOON), "달에 내렸다")
+	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들도 달에 내렸다")
+	await _until(func() -> bool: return not _main.view._landing, "로켓에서 내렸다")
+	_main.view.toggle_dance()
+	_main.view.floor_.feel(1)
+	_ok(not _main.view.floor_.id.is_empty(), "친구들 앞에서 춤을 춘다: %s" % _main.view.floor_.id)
+	await _until(func() -> bool: return _moving(1) == [_main.view.crew.people[1]["hero"], "wink"], "첫째 친구가 자기 춤을 추며 찡긋하는 것이 보인다", 60.0)
+	_main.close_sheet()
+	_ok(_main.view.floor_.id.is_empty(), "춤을 그친다")
+	await _until(func() -> bool: return not Schema.bond_of(_state(), Schema.MOON)["found"].is_empty(), "둘째 친구가 숨은 물건을 찾았다", 60.0)
+	await _wait(3.0)
+	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
+	print("지문  %d  %s" % [_state()["tick"], Wire.digest(_state())])
+	_main.show_title()
+	_ok(not link.on(), "여행을 마치고 방을 닫았다")
+
+
+## 멀리 가기 시합과 행성 깃발 대결
+func _host_match() -> void:
+	var link: Node = _main.link
+	await _wait(1.0)
+	_ok(link.host("nabi", "127.0.0.1") == OK, "방을 다시 연다")
+	_main.open_room()
+	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 다시 들어왔다")
+	if _only in ["", "games"]:
+		for id: String in SINGLES:
+			link.begin("game", {"game": id, "seats": [0, 1], "seed": 41})
+			await _single(id)
+			link.back_to_room()
+			await _until(func() -> bool: return _main.sheet() is RoomSheet and link.mode.is_empty(), "%s 뒤에 방으로 돌아왔다" % id)
+			await _wait(2.0)
+	if _only not in ["duel", "games"]:
+		link.begin("race", {"rounds": ROUNDS, "seats": [0, 1], "seed": int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 20261225})
+		await _race()
+		link.back_to_room()
+		await _until(func() -> bool: return _main.sheet() is RoomSheet, "방으로 돌아왔다")
+	if _only not in ["race", "games"]:
+		await _wait(2.0)
+		link.begin("duel", {"planets": 2, "seats": [0, 1, 2], "seed": 77})
+		await _duel()
+		link.back_to_room()
+		await _until(func() -> bool: return _main.sheet() is RoomSheet, "대결을 마치고 방으로 돌아왔다")
+	await _wait(3.0)
+	link.leave()
+
+
+# ───────────────────────── 손님 ─────────────────────────
+
+func _guest(number: int) -> void:
+	if _only in ["", "trip"]:
+		await _guest_trip(number)
+	if _only != "trip":
+		await _guest_match(number)
+
+
+## 선장이 아직 방을 열지 않았으면 열릴 때까지 다시 두드린다.
+func _knock(hero: String) -> void:
+	var link: Node = _main.link
+	await _until(func() -> bool:
+		if not link.on() and not link.knocking():
+			link.join("127.0.0.1", hero)
+		return link.on()
+	, "방을 두드려 들어간다", 60.0)
+
+
+func _guest_trip(number: int) -> void:
+	var link: Node = _main.link
+	await _wait(1.0 + number * 0.4)
+	await _knock("haru")
+	await _until(func() -> bool: return link.on() and _main.sheet() is RoomSheet, "방에 들어왔다")
+	await _until(func() -> bool: return _on_ground(Schema.EARTH), "선장의 여행을 받아 지구에 내렸다", 40.0)
+	_ok(_main.session.visiting() and _main.session.hero_id() == link.crew[link.seat], "나는 %s 로 걷는다" % _main.session.hero_id())
+	await _wait(1.0)
+	var mine: int = link.seat
+	_main.session.dispatch({"type": "GREET", "place_id": Schema.EARTH, "neighbour_id": mine})
+	_ok(Schema.bond_of(_state(), Schema.EARTH)["greeted"].has(mine), "내가 한 인사가 곧바로 적혔다")
+	_ok(not _main.session.dispatch({"type": "TAKEOFF"})["ok"], "손님은 로켓을 띄우지 못한다")
+	if mine == 1:
+		var there := Vector3(0.5, 0.8, 0.33).normalized()
+		_main.view.walker.walk_to(there)
+		await _until(func() -> bool: return _main.view.walker.distance_to(there) < 12.0, "걸어갔다", 30.0)
+		await _until(func() -> bool: return _main.view._calls != null and not _main.view._calls._bubbles.is_empty(), "선장의 외계어 카드가 보인다")
+		_main.view.play_game(0)
+		await _wait(0.5)
+		var game: Control = _main.sheet()
+		_ok(link.friends_at(Schema.EARTH).has(0), "선장을 부를 수 있다")
+		game._ask_friend(0)
+		await _play_along()
+		await _until(func() -> bool: return _main.view.stage == null, "마을로 돌아왔다")
+		_ok(Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다")
+	await _until(func() -> bool: return _on_ground(Schema.MOON), "선장을 따라 달에 내렸다", 200.0)
+	await _until(func() -> bool: return _moving(0)[1] == "love", "선장이 춤추며 하트 눈을 한 것이 보인다: %s" % [_moving(0)], 60.0)
+	_ok(not _moving(0)[0].is_empty(), "선장이 추는 춤이 보인다: %s" % _moving(0)[0])
+	if mine == 1:
+		await _until(func() -> bool: return not _main.view._landing, "로켓에서 내렸다")
+		_main.view.toggle_dance()
+		_main.view.floor_.feel(3)
+	await _until(func() -> bool: return _moving(0) == ["", ""], "선장이 춤을 그친 것도 보인다", 60.0)
+	if mine == 1:
+		await _wait(1.0)
+		_main.close_sheet()
+	if mine == 2:
+		var thing: Dictionary = _main.view._hidden[0]
+		_main.view.walker.walk_to(thing["way"])
+		await _until(func() -> bool: return not Schema.bond_of(_state(), Schema.MOON)["found"].is_empty(), "숨은 물건을 찾았다", 60.0)
+	else:
+		var before: int = _main.view._hidden.size()
+		await _until(func() -> bool: return _main.view._hidden.size() < before, "친구가 찾은 물건이 내 화면에서도 사라졌다", 60.0)
+	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 40.0)
+	_ok(not _main.session.save_store.has_save(), "내 저장 파일에는 아무것도 적지 않았다")
+
+
+func _guest_match(number: int) -> void:
+	var link: Node = _main.link
+	await _wait(2.0 + (number - 1) * 0.5)
+	await _knock("bori")
+	await _until(func() -> bool: return link.on(), "방에 다시 들어왔다")
+	if _only in ["", "games"]:
+		for id: String in SINGLES:
+			await _until(func() -> bool: return link.mode == "game", "선장이 %s 놀이를 골랐다" % id)
+			if link.seat == 1:
+				await _single(id)
+			await _until(func() -> bool: return _main.sheet() is RoomSheet and link.mode.is_empty(), "%s 뒤에 방으로 돌아왔다" % id, 200.0)
+	if _only not in ["duel", "games"]:
+		await _until(func() -> bool: return link.mode == "race", "선장이 시합을 시작했다")
+		if link.seat == 1:
+			await _race()
+		await _until(func() -> bool: return _main.sheet() is RoomSheet and link.mode.is_empty(), "방으로 돌아왔다", 2400.0)
+	if _only not in ["race", "games"]:
+		await _duel()
+	await _until(func() -> bool: return not link.on(), "방이 닫혔다", 60.0)
+	if not OS.has_environment("SLOW"):
+		_ok(_farewell == "선장이 방을 닫았어요.", "선장이 방을 닫았다고 들었다: %s" % _farewell)
+
+
+# ───────────────────────── 함께 하는 일 ─────────────────────────
+
+## 내 화면에서 그 자리의 친구가 추는 춤과 짓는 표정
+func _moving(seat: int) -> Array:
+	if _main.view.get("crew") == null or not _main.view.crew.people.has(seat):
+		return ["", ""]
+	var node: Node3D = _main.view.crew.people[seat]["node"]
+	return [node.dancing(), node.feeling()]
+
+
+
+## 지금 펼친 놀이를 스스로 끝까지 한다.
+func _play_along() -> void:
+	var game: Control = _main.sheet()
+	game.auto = true
+	game.begin_now()
+	if not await _until(func() -> bool: return not is_instance_valid(game) or game.phase == "result", "놀이를 끝까지 했다(%s)" % game._id(), 150.0):
+		return
+	print("승부  %s  %d" % [game._id(), game.winner()])
+	await _wait(1.5)
+	game.leave()
+
+
+## 방에서 놀이 하나만 골라 끝까지 겨룬다.
+func _single(id: String) -> void:
+	if not await _until(func() -> bool: return _main.view is RoomView and _main.view._sheet != null, "%s 무대에 섰다" % id):
+		return
+	var game: Control = _main.view._sheet
+	game.auto = true
+	game.begin_now()
+	if not await _until(func() -> bool: return not is_instance_valid(game) or game.phase == "result", "%s 끝까지 했다" % id, 200.0):
+		return
+	print("한판  %s  %d" % [id, game.winner()])
+	await _wait(2.0)
+
+
+func _race() -> void:
+	if not await _until(func() -> bool: return _main.view is RoomView, "시합이 시작됐다"):
+		return
+	Engine.time_scale = 3.0
+	var view: Node3D = _main.view
+	view.auto = true
+	if view._sheet != null and "auto" in view._sheet:
+		view._sheet.auto = true
+	var race: RefCounted = view.race
+	var left := 1500.0
+	var seen := ""
+	while left > 0.0 and is_instance_valid(view) and not (view._sheet is RoomView.RaceSheet and view._sheet.phase == "over"):
+		if _in_play(view) and view._sheet.phase == "result" and view._sheet._result != null:
+			await _wait(0.8)
+			if _in_play(view):
+				view._sheet.leave()
+				await _wait(1.0)
+		if _in_play(view) and seen != "%d %s" % [race.played, view._sheet._id()]:
+			seen = "%d %s" % [race.played, view._sheet._id()]
+			print("놀이  %s" % seen)
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	Engine.time_scale = 1.0
+	if not race.over():
+		var stuck: Control = view._sheet
+		print("멈춤  %s  %s" % [stuck.get_script().resource_path, ["phase", "time", "_state", "_turn", "_bonus", "_inbox", "_pal_set", "_over", "_claimed"].map(func(key: String) -> String: return "%s=%s" % [key, stuck.get(key)])])
+	_ok(race.over(), "시합을 끝까지 했다")
+	print("시합  %s  %s" % [race.played, race.at])
+
+
+## 행성 깃발 대결. 첫 행성은 첫째 손님이, 둘째 행성은 선장이 먼저 점수를 모은다.
+func _duel() -> void:
+	var seat: int = _main.link.seat
+	await _until(func() -> bool: return _main.duel != null and _main.sheet() is DuelSheet, "대결이 시작됐다", 60.0)
+	var run: Node = _main.duel
+	for number: int in range(2):
+		await _wait(0.3 + seat * 0.3)
+		run.set_out()
+		var place: String = run.rules.places[number]
+		await _until(func() -> bool: return _on_ground(place), "%s에 내렸다" % place, 40.0)
+		await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 2, "친구 둘도 같은 행성에 있다", 40.0)
+		_ok(Schema.bond_of(_state(), place)["points"] == 0 and _main.session.hero_id() == _main.link.crew[seat], "0점에서 %s 시작한다" % _main.session.hero_id())
+		_main.session.dispatch({"type": "GREET", "place_id": place, "neighbour_id": seat})
+		await _until(func() -> bool: return not is_instance_valid(run) or run.rules.at > number or run.rules.points.values().min() >= 6, "모두의 점수가 보인다")
+		if seat == (1 if number == 0 else 0):
+			for index: int in range(5):
+				_main.session.dispatch({"type": "GREET", "place_id": place, "neighbour_id": index})
+			_main.session.dispatch({"type": "PLAY", "place_id": place, "stars": 3})
+		await _until(func() -> bool: return is_instance_valid(run) and run.phase == "card" and run.rules.at == number + 1, "깃발이 꽂혔다", 60.0)
+		if not is_instance_valid(run):
+			return
+	print("깃발  %s" % [run.rules.flags])
+	_ok(run.rules.over() and run.rules.winners() == [0, 1], "하나씩 꽂아 나란히 이겼다")
+	await _wait(2.0)
+
+
+func _in_play(view: Node3D) -> bool:
+	return is_instance_valid(view) and is_instance_valid(view._sheet) and view._sheet.has_method("begin_now")

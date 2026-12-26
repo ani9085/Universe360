@@ -1,0 +1,404 @@
+extends RefCounted
+## 게임 상태 스키마 v3 — 기본값, 정규화, 검증, 이전 저장 옮기기, 명령 결과 형식.
+## 상태는 순수 Dictionary/Array/int/bool/String 으로만 구성한다(local_pose 만 float).
+
+const Say := preload("res://src/core/say.gd")
+
+
+const VERSION := 3
+const SPEEDS: Array = [1, 10, 60]
+const CARGO_RESOURCES: Array = ["ore", "metal", "ice", "silicon", "parts"]
+const RESOURCES: Array = ["ore", "metal", "ice", "silicon", "parts", "fuel"]
+const DEPOSIT_RESOURCES: Array = ["ore", "ice", "silicon"]
+const RESOURCE_KO := {
+	"ore": "광석", "metal": "금속", "ice": "얼음", "silicon": "실리콘", "parts": "부품", "fuel": "연료",
+}
+const ORBIT := "ORBIT"
+const FLIGHT := "FLIGHT"
+const SURFACE := "SURFACE"
+const MODES: Array = [ORBIT, FLIGHT, SURFACE]
+const EARTH := "sol.earth"
+const MOON := "sol.earth.moon"
+const MARS := "sol.mars"
+const GRID_SIZE := 32
+const CELL_M := 16.0
+const LOG_LIMIT := 40
+const CAPSULE_LENGTH := 60
+
+const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
+const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
+const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
+# 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
+const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN"]
+const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP"]
+const LETTER_COMMANDS: Array = ["READ_LETTER"]
+
+
+static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
+	var cargo := {}
+	for resource: String in CARGO_RESOURCES:
+		cargo[resource] = 0
+	var start_cargo: Dictionary = start.get("cargo", {"metal": 50, "ice": 20, "parts": 20})
+	for resource: String in start_cargo:
+		cargo[resource] = int(start_cargo[resource])
+	var body_id: String = start.get("body_id", EARTH)
+	return {
+		"schema_version": VERSION, "world_seed": world_seed, "tick": 0, "speed": 1, "paused": false,
+		"ship": {
+			"body_id": body_id, "mode": ORBIT, "destination_id": null, "origin_id": null,
+			"travel_ticks_remaining": 0, "travel_ticks_total": 0, "target_id": null,
+			"drift_at": 0, "way": "", "helper": null, "slow": null,
+			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
+			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
+		},
+		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null,
+		"cards": [], "stamps": {},
+		"voyage": new_voyage(),
+		"letters": {"received": [], "read": [], "right": []},
+		"colonies": {}, "research": 0, "next_entity_id": 1,
+		"discovered": [body_id], "log": [], "log_seq": 0,
+	}
+
+
+## 연료가 떨어졌던 횟수와 그때 고른 방법들. helpers 는 구하러 와 준 이웃이 사는 곳(처음에는 연료를 더 많이 나눠 준다).
+static func new_voyage() -> Dictionary:
+	return {"drifts": 0, "swingby": 0, "sail": 0, "friend": 0, "helpers": []}
+
+
+static func new_colony(body_id: String, seed: int, generator_version: int, capacity: int) -> Dictionary:
+	return {
+		"id": body_id, "body_id": body_id, "seed": seed, "generator_version": generator_version,
+		"inventory": {}, "capacity": capacity, "buildings": [], "deposits": [],
+		"research": 0, "upgrades": [], "autopilot": false,
+	}
+
+
+## 한 곳의 이웃과 쌓은 사이. greeted·found 는 번호 목록, best 는 놀이 최고 별.
+## danced 는 그곳의 춤을 배웠는지, dug 는 보물을 팠는지, spins 는 돌림판을 돌린 횟수, last_spin 은 다음에 쉬어야 할 때를 셀 마지막 돌린 때(-1 이면 바로 돌릴 수 있다).
+static func new_bond() -> Dictionary:
+	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0, "gazed": false, "danced": false,
+			"dug": false, "spins": 0, "last_spin": -1}
+
+
+## 그곳의 사이. 아직 없으면 빈 값(상태에 넣지는 않는다).
+static func bond_of(state: Dictionary, place_id: String) -> Dictionary:
+	return state.get("bonds", {}).get(place_id, new_bond())
+
+
+static func result(ok: bool, code: String, message: String, state: Dictionary = {}) -> Dictionary:
+	return {"ok": ok, "code": code, "message": message, "state": state}
+
+
+static func amount(inventory: Dictionary, resource: String) -> int:
+	return int(inventory.get(resource, 0))
+
+
+static func total(inventory: Dictionary) -> int:
+	var sum := 0
+	for resource: Variant in inventory:
+		sum += int(inventory[resource])
+	return sum
+
+
+static func resource_name(resource: String) -> String:
+	return Say.t(RESOURCE_KO.get(resource, resource))
+
+
+## 상태 기록에 한 줄을 추가한다. 화면은 seq 로 새 항목을 구분한다.
+static func add_log(state: Dictionary, kind: String, text: String, body_id: String = "") -> void:
+	var seq: int = int(state.get("log_seq", 0)) + 1
+	state["log_seq"] = seq
+	var entries: Array = state.get("log", [])
+	entries.append({"seq": seq, "tick": int(state.get("tick", 0)), "kind": kind, "text": text, "body_id": body_id})
+	while entries.size() > LOG_LIMIT:
+		entries.pop_front()
+	state["log"] = entries
+
+
+## JSON 에서 읽은 상태를 메모리 형식으로 맞춘다(local_pose 숫자는 float).
+static func normalize(state: Dictionary) -> Dictionary:
+	var ship: Variant = state.get("ship")
+	if ship is Dictionary and ship.get("local_pose") is Dictionary:
+		var pose: Dictionary = ship["local_pose"]
+		for key: Variant in pose:
+			if pose[key] is Array:
+				var numbers: Array = []
+				for number: Variant in pose[key]:
+					numbers.append(float(number) if typeof(number) in [TYPE_INT, TYPE_FLOAT] else number)
+				pose[key] = numbers
+	# 별자리 편지 길이 생기기 전의 v3 저장
+	if state.get("schema_version") == VERSION and not state.has("trips"):
+		state["trips"] = {}
+	# 연료가 떨어져도 떠날 수 있게 되기 전의 v3 저장
+	if not state.has("voyage"):
+		state["voyage"] = new_voyage()
+	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
+	if state.get("schema_version") == VERSION:
+		state.merge({"cards": [], "stamps": {}})
+		if state.get("bonds") is Dictionary:
+			for bond: Variant in state["bonds"].values():
+				if bond is Dictionary:
+					bond.merge({"dug": false, "spins": 0, "last_spin": -1, "danced": false})
+	if ship is Dictionary:
+		ship.merge({"drift_at": 0, "way": "", "helper": null, "slow": null})
+	return state
+
+
+static func is_valid(state: Variant) -> bool:
+	return validate_state(state).is_empty()
+
+
+## 올바르면 빈 문자열, 아니면 첫 번째 문제를 설명하는 문자열을 돌려준다.
+static func validate_state(value: Variant) -> String:
+	if not value is Dictionary:
+		return Say.t("상태가 사전 형식이 아닙니다.")
+	var state: Dictionary = value
+	if typeof(state.get("schema_version")) != TYPE_INT or state["schema_version"] != VERSION:
+		return Say.t("schema_version 이 %d 가 아닙니다.") % VERSION
+	if typeof(state.get("world_seed")) != TYPE_INT:
+		return Say.t("world_seed 가 정수가 아닙니다.")
+	if typeof(state.get("paused")) != TYPE_BOOL:
+		return Say.t("paused 가 불리언이 아닙니다.")
+	if typeof(state.get("speed")) != TYPE_INT or state["speed"] not in SPEEDS:
+		return Say.t("speed 가 허용된 배속이 아닙니다.")
+	if not _ints(state, ["tick", "research", "log_seq"]) or not _ints(state, ["next_entity_id"], 1):
+		return Say.t("tick/research/log_seq/next_entity_id 가 올바르지 않습니다.")
+	if not state.get("hero") is String or not _ints(state, ["mail"]):
+		return Say.t("hero/mail 이 올바르지 않습니다.")
+	var voyage: Variant = state.get("voyage")
+	if not voyage is Dictionary or not _ints(voyage, ["drifts", "swingby", "sail", "friend"]) or not _strings(voyage.get("helpers")):
+		return Say.t("voyage 가 올바르지 않습니다.")
+	var bond_problem := _validate_bonds(state)
+	if not bond_problem.is_empty():
+		return bond_problem
+	var ship_problem := _validate_ship(state.get("ship"))
+	if not ship_problem.is_empty():
+		return ship_problem
+	if not state.get("colonies") is Dictionary:
+		return Say.t("colonies 가 사전 형식이 아닙니다.")
+	var bodies := {}
+	for colony_id: Variant in state["colonies"]:
+		var colony: Variant = state["colonies"][colony_id]
+		var problem := validate_colony(colony)
+		if not problem.is_empty():
+			return Say.t("기지 %s: %s") % [colony_id, problem]
+		if colony_id != colony["id"] or bodies.has(colony["body_id"]):
+			return Say.t("기지 %s 의 ID 또는 천체가 중복됩니다.") % colony_id
+		bodies[colony["body_id"]] = true
+	if not _strings(state.get("discovered")):
+		return Say.t("discovered 가 문자열 배열이 아닙니다.")
+	if not state.get("log") is Array:
+		return Say.t("log 가 배열이 아닙니다.")
+	for entry: Variant in state["log"]:
+		if not entry is Dictionary or not _ints(entry, ["seq", "tick"]) \
+				or not entry.get("kind") is String or not entry.get("text") is String:
+			return Say.t("log 항목이 올바르지 않습니다.")
+	return ""
+
+
+static func validate_colony(value: Variant) -> String:
+	if not value is Dictionary:
+		return Say.t("기지가 사전 형식이 아닙니다.")
+	var colony: Dictionary = value
+	if not _ids(colony, ["id", "body_id"]) or typeof(colony.get("seed")) != TYPE_INT:
+		return Say.t("id/body_id/seed 가 올바르지 않습니다.")
+	if not _ints(colony, ["capacity", "research"]) or not _ints(colony, ["generator_version"], 1):
+		return Say.t("capacity/research/generator_version 이 올바르지 않습니다.")
+	if typeof(colony.get("autopilot")) != TYPE_BOOL or not _strings(colony.get("upgrades")):
+		return Say.t("autopilot/upgrades 가 올바르지 않습니다.")
+	if not _valid_inventory(colony.get("inventory"), RESOURCES):
+		return Say.t("재고가 올바르지 않습니다.")
+	if total(colony["inventory"]) > colony["capacity"]:
+		return Say.t("재고가 저장 용량을 넘습니다.")
+	if not colony.get("deposits") is Array or not colony.get("buildings") is Array:
+		return Say.t("deposits/buildings 가 배열이 아닙니다.")
+	var deposit_ids := {}
+	for deposit: Variant in colony["deposits"]:
+		if not deposit is Dictionary or not _ids(deposit, ["id"]) or deposit_ids.has(deposit["id"]):
+			return Say.t("자원 노드 ID 가 올바르지 않습니다.")
+		if deposit.get("resource") not in DEPOSIT_RESOURCES or not _ints(deposit, ["remaining"]) \
+				or not _in_grid(deposit):
+			return Say.t("자원 노드 %s 가 올바르지 않습니다.") % deposit["id"]
+		deposit_ids[deposit["id"]] = true
+	var building_ids := {}
+	var cells := {}
+	for building: Variant in colony["buildings"]:
+		if not building is Dictionary or not _ids(building, ["id", "type"]) or building_ids.has(building["id"]):
+			return Say.t("시설 ID 가 올바르지 않습니다.")
+		if not _in_grid(building) or not building.has("deposit_id"):
+			return Say.t("시설 %s 의 위치가 올바르지 않습니다.") % building["id"]
+		var deposit_id: Variant = building["deposit_id"]
+		if deposit_id != null and (not deposit_id is String or not deposit_ids.has(deposit_id)):
+			return Say.t("시설 %s 의 자원 노드가 올바르지 않습니다.") % building["id"]
+		var cell: int = building["grid_y"] * GRID_SIZE + building["grid_x"]
+		if cells.has(cell):
+			return Say.t("시설 %s 이(가) 다른 시설과 겹칩니다.") % building["id"]
+		cells[cell] = true
+		building_ids[building["id"]] = true
+	return ""
+
+
+static func _validate_bonds(state: Dictionary) -> String:
+	if not state.get("bonds") is Dictionary or not state.get("relays") is Dictionary:
+		return Say.t("bonds/relays 가 사전 형식이 아닙니다.")
+	for place_id: Variant in state["bonds"]:
+		var bond: Variant = state["bonds"][place_id]
+		if not place_id is String or not bond is Dictionary:
+			return Say.t("사이 기록이 올바르지 않습니다.")
+		if not _ints(bond, ["points", "best", "plays", "spins"]) or not _ints(bond, ["last_game", "last_spin"], -1) or bond["best"] > 3 \
+				or typeof(bond.get("gift")) != TYPE_BOOL or typeof(bond.get("gazed")) != TYPE_BOOL or typeof(bond.get("dug")) != TYPE_BOOL \
+				or typeof(bond.get("danced")) != TYPE_BOOL:
+			return Say.t("%s 의 친밀도가 올바르지 않습니다.") % place_id
+		for list_key: String in ["greeted", "found"]:
+			if not _unique_indices(bond.get(list_key)):
+				return Say.t("%s 의 %s 가 올바르지 않습니다.") % [place_id, list_key]
+	for place_id: Variant in state["relays"]:
+		var relay: Variant = state["relays"][place_id]
+		if not place_id is String or not relay is Dictionary or not _ints(relay, ["best"]) \
+				or not _ints(relay, ["last_game"], -1) or relay["best"] > 3:
+			return Say.t("중계소 기록이 올바르지 않습니다.")
+	if not state.get("trips") is Dictionary:
+		return Say.t("trips 가 사전 형식이 아닙니다.")
+	for trip_id: Variant in state["trips"]:
+		var trip: Variant = state["trips"][trip_id]
+		if not trip_id is String or not trip is Dictionary or not _ints(trip, ["best"], 1) or trip["best"] > 3:
+			return Say.t("별자리 편지 길 기록이 올바르지 않습니다.")
+	if not _strings(state.get("cards")) or not state.get("stamps") is Dictionary:
+		return Say.t("cards/stamps 가 올바르지 않습니다.")
+	for place_id: Variant in state["stamps"]:
+		if not place_id is String or not _strings(state["stamps"][place_id]):
+			return Say.t("탐험 수첩의 도장이 올바르지 않습니다.")
+	var letters: Variant = state.get("letters")
+	if not letters is Dictionary:
+		return Say.t("letters 가 사전 형식이 아닙니다.")
+	for list_key: String in ["received", "read", "right"]:
+		if not _strings(letters.get(list_key)):
+			return Say.t("letters.%s 가 올바르지 않습니다.") % list_key
+	var capsule: Variant = state.get("capsule")
+	if capsule != null and (not capsule is Dictionary or not capsule.get("text") is String \
+			or not _ints(capsule, ["written", "due"]) or not _ids(capsule, ["place_id"])):
+		return Say.t("시간 우체통이 올바르지 않습니다.")
+	return ""
+
+
+## v2 저장을 v3 으로 옮긴다. 기지에 적혀 있던 친구·소원·별을 이웃과의 사이(bonds)로 나눈다.
+static func migrate_v2(old: Dictionary) -> Dictionary:
+	var state := old.duplicate(true)
+	state["schema_version"] = VERSION
+	state["hero"] = "haru"
+	state["mail"] = 0
+	state["relays"] = {}
+	state["trips"] = {}
+	state["capsule"] = null
+	state["cards"] = []
+	state["stamps"] = {}
+	state["letters"] = {"received": [], "read": [], "right": []}
+	var bonds := {}
+	var colonies: Variant = state.get("colonies")
+	if colonies is Dictionary:
+		for colony_id: Variant in colonies:
+			var colony: Variant = colonies[colony_id]
+			if not colony is Dictionary or not colony.get("body_id") is String:
+				continue
+			var bond := new_bond()
+			var friends: Array = colony.get("friends", [])
+			bond["greeted"] = friends.filter(func(index: Variant) -> bool: return typeof(index) == TYPE_INT and index < 5)
+			bond["gift"] = bool(colony.get("helped", false))
+			bond["found"] = colony.get("found", []).filter(func(index: Variant) -> bool: return typeof(index) == TYPE_INT and index < 5)
+			bond["best"] = clampi(int(colony.get("stars", 0)), 0, 3)
+			bond["last_game"] = int(colony.get("last_exchange", -1))
+			bond["plays"] = 1 if bond["best"] > 0 else 0
+			bond["points"] = bond["greeted"].size() * 6 + (20 if bond["gift"] else 0) + bond["best"] * 10 + bond["found"].size() * 3
+			bonds[colony["body_id"]] = bond
+			for key: String in ["friends", "helped", "found", "stars", "last_exchange"]:
+				colony.erase(key)
+	state["bonds"] = bonds
+	return state
+
+
+static func _validate_ship(value: Variant) -> String:
+	if not value is Dictionary:
+		return Say.t("ship 이 사전 형식이 아닙니다.")
+	var ship: Dictionary = value
+	if not _ids(ship, ["body_id"]) or ship.get("mode") not in MODES:
+		return Say.t("ship.body_id/mode 가 올바르지 않습니다.")
+	if not _ints(ship, ["travel_ticks_remaining", "travel_ticks_total", "fuel"]):
+		return Say.t("ship 의 숫자 필드가 올바르지 않습니다.")
+	if not _valid_inventory(ship.get("cargo"), CARGO_RESOURCES):
+		return Say.t("ship.cargo 가 올바르지 않습니다.")
+	for key: String in ["destination_id", "origin_id", "target_id", "helper"]:
+		if not ship.has(key) or (ship[key] != null and (not ship[key] is String or ship[key].is_empty())):
+			return Say.t("ship.%s 가 올바르지 않습니다.") % key
+	if not _ints(ship, ["drift_at"]) or not ship.get("way") is String or not ship.has("slow"):
+		return Say.t("ship.drift_at/way/slow 가 올바르지 않습니다.")
+	if ship["slow"] != null and (not ship["slow"] is Dictionary or not _ints(ship["slow"], ["from"]) or not _ints(ship["slow"], ["base", "ticks"], 1)):
+		return Say.t("ship.slow 가 올바르지 않습니다.")
+	var pose: Variant = ship.get("local_pose")
+	if not pose is Dictionary:
+		return Say.t("ship.local_pose 가 올바르지 않습니다.")
+	for key: Variant in pose:
+		if not key is String or not pose[key] is Array:
+			return Say.t("ship.local_pose 가 올바르지 않습니다.")
+		for number: Variant in pose[key]:
+			if typeof(number) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(number)):
+				return Say.t("ship.local_pose 에 숫자가 아닌 값이 있습니다.")
+	if ship["mode"] == FLIGHT:
+		if ship["destination_id"] == null or ship["travel_ticks_remaining"] <= 0 \
+				or ship["travel_ticks_total"] < ship["travel_ticks_remaining"]:
+			return Say.t("비행 상태가 올바르지 않습니다.")
+	elif ship["destination_id"] != null or ship["travel_ticks_remaining"] != 0 or ship["drift_at"] != 0 or ship["slow"] != null:
+		return Say.t("정지 상태에 비행 정보가 남아 있습니다.")
+	return ""
+
+
+static func _valid_inventory(value: Variant, allowed: Array) -> bool:
+	if not value is Dictionary:
+		return false
+	for resource: Variant in value:
+		if resource not in allowed or typeof(value[resource]) != TYPE_INT or value[resource] < 0:
+			return false
+	return true
+
+
+static func _in_grid(entity: Dictionary) -> bool:
+	for key: String in ["grid_x", "grid_y"]:
+		var coordinate: Variant = entity.get(key)
+		if typeof(coordinate) != TYPE_INT or coordinate < 0 or coordinate >= GRID_SIZE:
+			return false
+	return true
+
+
+static func _ids(data: Dictionary, keys: Array) -> bool:
+	for key: String in keys:
+		var value: Variant = data.get(key)
+		if not value is String or value.is_empty():
+			return false
+	return true
+
+
+static func _ints(data: Dictionary, keys: Array, minimum: int = 0) -> bool:
+	for key: String in keys:
+		var value: Variant = data.get(key)
+		if typeof(value) != TYPE_INT or value < minimum:
+			return false
+	return true
+
+
+static func _unique_indices(value: Variant) -> bool:
+	if not value is Array:
+		return false
+	var seen := {}
+	for entry: Variant in value:
+		if typeof(entry) != TYPE_INT or entry < 0 or seen.has(entry):
+			return false
+		seen[entry] = true
+	return true
+
+
+static func _strings(value: Variant) -> bool:
+	if not value is Array:
+		return false
+	for item: Variant in value:
+		if not item is String:
+			return false
+	return true

@@ -1,0 +1,98 @@
+extends RefCounted
+## 사용자 옵션(user://settings.cfg). 게임 상태와는 별개로 저장한다.
+
+const Sfx := preload("res://src/ui/sfx.gd")
+const Say := preload("res://src/core/say.gd")
+const PATH := "user://settings.cfg"
+## calm: 움직임 줄이기, easy: 놀이를 느긋하게, light: 느린 컴퓨터에서 3D 그림을 가볍게
+## tongue: 화면에 쓰는 말. 비어 있으면 컴퓨터의 말을 따른다
+## sound, music: 소리와 음악의 크기. 0(끔)부터 4(크게)까지
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false, "tongue": ""}
+const LIGHT_SCALE := 0.7          ## 가볍게 그릴 때 3D 화면의 가로세로 배율. 글자는 늘 또렷하게 그린다
+
+static var _values: Dictionary = {}
+static var _loaded := false
+
+
+static func value(key: String) -> Variant:
+	_ensure()
+	return _values.get(key, DEFAULTS.get(key))
+
+
+static func set_value(key: String, new_value: Variant) -> void:
+	_ensure()
+	_values[key] = new_value
+	var config := ConfigFile.new()
+	for name: String in _values:
+		config.set_value("options", name, _values[name])
+	config.save(PATH)
+	apply()
+
+
+static func apply() -> void:
+	_ensure()
+	Sfx.enabled = int(_values["sound"]) > 0
+	if DisplayServer.get_name() == "headless":
+		return
+	apply_sound()
+	var wanted := DisplayServer.WINDOW_MODE_FULLSCREEN if _values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
+	var current := DisplayServer.window_get_mode()
+	if _values["fullscreen"] != (current in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]):
+		DisplayServer.window_set_mode(wanted)
+	DisplayServer.window_set_vsync_mode(
+			DisplayServer.VSYNC_ENABLED if _values["vsync"] else DisplayServer.VSYNC_DISABLED)
+	_apply_light(_values["light"])
+
+
+## 화면에 쓸 말. 고른 적이 없으면 그 컴퓨터의 말로, 옮긴 글이 없는 말이면 영어로 시작한다.
+static func tongue() -> String:
+	var chosen: String = value("tongue")
+	return chosen if not chosen.is_empty() else (OS.get_locale_language() if Say.TONGUES.has(OS.get_locale_language()) else "en")
+
+
+## 소리 길이 생긴 뒤에도 한 번 더 불러 크기를 맞춘다.
+static func apply_sound() -> void:
+	_ensure()
+	Sfx.set_level(["Paper", "Field", "Air"], int(_values["sound"]))
+	Sfx.set_level(["Music"], int(_values["music"]))
+
+
+## 저장하지 않고 이번만 바꿔 본다(빠르기를 잴 때).
+static func preview_light(on: bool) -> void:
+	_ensure()
+	_values["light"] = on
+	_apply_light(on)
+
+
+## 3D 화면의 배율. 화면마다 배율을 만질 때는 이 값에서 시작한다.
+static func sharpness() -> float:
+	return LIGHT_SCALE if value("light") else 1.0
+
+
+static func _apply_light(light: bool) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	tree.root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if light else Viewport.SCALING_3D_MODE_BILINEAR
+	tree.root.scaling_3d_scale = sharpness()
+	tree.root.msaa_3d = Viewport.MSAA_2X if light else Viewport.MSAA_4X
+	tree.root.mesh_lod_threshold = 1.6 if light else 1.0
+	RenderingServer.directional_shadow_atlas_set_size(2048 if light else 4096, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if light else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+
+
+static func _ensure() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	_values = DEFAULTS.duplicate()
+	var config := ConfigFile.new()
+	if config.load(PATH) == OK:
+		for name: String in DEFAULTS:
+			var stored: Variant = config.get_value("options", name, DEFAULTS[name])
+			if typeof(stored) == typeof(DEFAULTS[name]):
+				_values[name] = stored
+	# 아직 고른 적이 없으면, 내장 그래픽을 쓰는 컴퓨터에서는 가볍게 그리는 쪽으로 시작한다.
+	if not config.has_section_key("options", "light") and DisplayServer.get_name() != "headless":
+		_values["light"] = RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU

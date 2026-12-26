@@ -1,0 +1,190 @@
+extends RefCounted
+## 꼬마 행성 위에서 눌러 걷기: 집이나 바위가 길을 막아도 돌아서 끝까지 가는지.
+
+const Walker := preload("res://scenes/surface/walker.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Route := preload("res://scenes/surface/route.gd")
+const WorldScene := preload("res://scenes/surface/world_scene.gd")
+const WorldLooks := preload("res://scenes/surface/world_looks.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
+
+const STEP := 0.5              ## 한 번에 걷는 거리(m)
+
+
+static func run(t: RefCounted) -> void:
+	_paths(t)
+	_clicks(t)
+	_sight(t)
+	_lakes(t)
+	_far_side(t)
+	_elbow_room(t)
+
+
+## 행성 뒤쪽의 섬은 둥글게 솟는다. 평면으로 편 좌표로 재면 뒤쪽에서 가늘게 눌려, 섬이 칼날처럼 서서 타이탄의 뗏목을 뚫고 올라왔다.
+static func _far_side(t: RefCounted) -> void:
+	t.suite("surface — 행성 뒤쪽의 섬과 언덕")
+	for id: String in WorldLooks.LOOKS:
+		var look: Dictionary = WorldLooks.LOOKS[id]
+		var world: Node3D = WorldScene.new()
+		world.look = look
+		var steep := 0.0
+		for ring: int in range(9):
+			var down := deg_to_rad(95.0 + ring * 9.0)
+			for turn: int in range(48):
+				var way := Vector3(sin(down) * cos(turn * TAU / 48.0), cos(down), sin(down) * sin(turn * TAU / 48.0))
+				var flat := PlanetMap.from_sphere(way * PlanetMap.RADIUS)
+				var here: float = world._ground_height(flat.x, flat.y)
+				var aside := way.cross(Vector3.UP).normalized()
+				for side: Vector3 in [aside, aside.cross(way)]:
+					var near := PlanetMap.from_sphere((way * PlanetMap.RADIUS + side * 1.5).normalized() * PlanetMap.RADIUS)
+					steep = maxf(steep, absf(world._ground_height(near.x, near.y) - here) / 1.5)
+		world.free()
+		t.ok(steep < 1.4, "%s 뒤쪽의 비탈은 완만하다(가장 가파른 곳 %.1f)" % [id, steep])
+
+
+## 모형의 진짜 꼭짓점으로 셈한 막는 자리가 모형을 덮는다. 눈대중 반지름을 쓰면 집배원이 집의 모서리로 들어갔다.
+static func _elbow_room(t: RefCounted) -> void:
+	t.suite("surface — 막는 자리가 모형을 다 덮는다")
+	for name: String in ["igloo", "mailhouse", "thatchhouse", "postoffice", "planetwheel", "tree", "lamp"]:
+		var spots: Array = Footprint.circles(name, 3.0)
+		var out := 0
+		var all := 0
+		for spot: Vector3 in Footprint.points(name):
+			var high := spot.y * 3.0
+			if high < Footprint.STEP_OVER or high > 1.0:
+				continue
+			all += 1
+			var at := Vector2(spot.x, spot.z) * 3.0
+			if not spots.any(func(one: Array) -> bool: return at.distance_to(one[0]) < float(one[1]) + Footprint.FEET):
+				out += 1
+		t.ok(not spots.is_empty() and out <= all * 0.03, "%s: 발치의 꼭짓점 %d개 가운데 막는 자리 밖은 %d개" % [name, all, out])
+
+
+## 화면을 눌렀을 때 산과 언덕까지 셈한 땅을 맞히는가. 매끈한 공으로 셈하면 산비탈을 눌러도 산 너머로 걸어갔다.
+static func _clicks(t: RefCounted) -> void:
+	t.suite("surface — 눌러서 땅 맞히기")
+	var hill := func(flat: Vector2) -> float: return 3.0 + 30.0 * maxf(0.0, 1.0 - flat.distance_to(Vector2(0, -60)) / 28.0)
+	var eye := PlanetMap.to_sphere(0, 0, 40.0)      # 이 높이에서는 99 m 앞까지가 지평선 안이다
+	var off := 0.0
+	var seen := 0
+	for spot: Vector2 in [Vector2(0, 0), Vector2(8, -20), Vector2(0, -42), Vector2(-9, -50), Vector2(0, -57), Vector2(40, -30), Vector2(-60, -10)]:
+		var mark := PlanetMap.to_sphere(spot.x, spot.y, hill.call(spot))
+		var hit := PlanetMap.land_hit(eye, (mark - eye).normalized(), hill)
+		if hit == Vector3.INF:
+			continue
+		seen += 1
+		off = maxf(off, hit.distance_to(mark))
+	t.eq(seen, 7, "보이는 땅은 모두 맞힌다")
+	t.ok(off < 0.8, "누른 자리와 0.8 m 안에서 맞는다(가장 큰 차이 %.2f m)" % off)
+	# 산 너머의 땅을 가리키면 그 앞의 산이 맞아야 한다.
+	var behind := PlanetMap.to_sphere(0, -92, 3.0)
+	var front := PlanetMap.from_sphere(PlanetMap.land_hit(eye, (behind - eye).normalized(), hill))
+	t.ok(front.y > -60.0 and front.y < -30.0, "산에 가린 곳을 누르면 앞쪽 비탈이 맞는다(%.0f m)" % front.y)
+	t.ok(PlanetMap.land_hit(eye, eye.normalized(), hill) == Vector3.INF, "하늘을 누르면 아무 데도 아니다")
+	t.ok(PlanetMap.land_hit(eye * 6.0, Vector3.RIGHT, hill) == Vector3.INF, "행성을 비껴가면 아무 데도 아니다")
+
+
+## 이름표는 발밑이 아니라 머리가 보이는지로 정한다. 발밑으로 셈하면 지평선 가까이 선 국장님의 이름표가 뜨지 않았다.
+static func _sight(t: RefCounted) -> void:
+	t.suite("surface — 지평선 너머로 머리가 보이는 이웃")
+	var eye := PlanetMap.to_sphere(0, 0, 40.0)
+	t.ok(PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -80, 0.0)), "지평선 안의 땅은 보인다")
+	t.ok(not PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -120, 0.0)), "지평선 너머의 발밑은 가려진다")
+	t.ok(PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -120, 8.0)), "그 자리에 선 이웃의 머리는 보인다")
+	t.ok(not PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -200, 8.0)), "더 멀면 머리도 가려진다")
+	t.ok(not PlanetMap.in_sight(eye, PlanetMap.to_sphere(0, -480, 20.0)), "행성 반대편은 보이지 않는다")
+
+
+## 호수 셋이 있는 땅. 가로로 긴 것, 안으로 움푹한 것, 섬을 두른 것.
+class Lakes extends RefCounted:
+	func is_deep(flat: Vector2) -> bool:
+		if absf(flat.y + 60.0) < 9.4 and absf(flat.x) < 40.0:
+			return true
+		if flat.distance_to(Vector2(120, 0)) < 34.0 and flat.distance_to(Vector2(104, 0)) > 22.0:
+			return true
+		var isle := flat.distance_to(Vector2(-130, 0))
+		return isle > 14.0 and isle < 30.0
+
+	func stream_at(_flat: Vector2) -> String:
+		return ""
+
+
+## 물이 길을 막으면 물가를 돌아가는 길을 찾는가. 예전에는 물 앞에서 그대로 멈춰 섰다.
+static func _lakes(t: RefCounted) -> void:
+	t.suite("surface — 호수를 돌아가는 길")
+	var world := Lakes.new()
+	var finder: RefCounted = Route.new().setup(world)
+	var rock := [{"normal": PlanetMap.normal_at(44, -60), "angle": 5.0 / PlanetMap.RADIUS}]
+	for one: Array in [["긴 호수 건너편", Vector2(0, -30), Vector2(0, -95), [], 2.1], ["호수 끝에 바위가 있을 때", Vector2(10, -30), Vector2(10, -95), rock, 2.2],
+			["움푹한 물가 안쪽에서", Vector2(108, 0), Vector2(175, 0), [], 2.6]]:
+		var from := PlanetMap.normal_at(one[1].x, one[1].y)
+		var to := PlanetMap.normal_at(one[2].x, one[2].y)
+		var line: Array = finder.find(from, to, one[3])
+		var length := 0.0
+		var dry := not line.is_empty()
+		var before := from
+		for stop: Vector3 in line:
+			length += PlanetMap.RADIUS * before.angle_to(stop)
+			dry = dry and not world.is_deep(PlanetMap.from_sphere(stop))
+			for wall: Dictionary in one[3]:
+				dry = dry and stop.angle_to(wall["normal"]) >= float(wall["angle"])
+			before = stop
+		var straight := PlanetMap.RADIUS * from.angle_to(to)
+		t.ok(dry and before == to, "%s: 마른 땅으로 끝까지 이어진다" % one[0])
+		t.ok(length < straight * float(one[4]), "%s: 곧은 길의 %.1f배 안쪽(%.2f배)" % [one[0], one[4], length / straight])
+		t.ok(not finder.is_open(from, to), "%s: 곧은 길은 물에 막혀 있다" % one[0])
+	var isle: Array = finder.find(PlanetMap.normal_at(-80, 0), PlanetMap.normal_at(-130, 0), [])
+	t.ok(isle.is_empty(), "물로 둘러싸인 섬에는 걸어갈 길이 없다")
+
+
+static func _paths(t: RefCounted) -> void:
+	t.suite("surface — 눌러서 걸을 때 길 찾기")
+	var home := {"flat": Vector2(0, -60), "radius": 11.0}
+	_walk(t, "막는 것이 없으면 곧장", [], Vector2(0, 0), Vector2(0, -120), 1.01)
+	_walk(t, "집 한 채가 한가운데를 막을 때", [home], Vector2(0, 0), Vector2(0, -120), 1.15)
+	_walk(t, "집 한쪽 모서리만 걸릴 때", [home], Vector2(6, 0), Vector2(6, -120), 1.10)
+	_walk(t, "집에 딱 붙어 서 있을 때", [home], Vector2(0, -47.6), Vector2(0, -120), 1.5)
+	_walk(t, "집이 나란히 세 채일 때", [home, {"flat": Vector2(30, -62), "radius": 10.0}, {"flat": Vector2(-30, -62), "radius": 10.0}],
+			Vector2(0, 0), Vector2(4, -130), 1.35)
+	_walk(t, "앞뒤로 집이 이어질 때", [home, {"flat": Vector2(12, -95), "radius": 10.0}, {"flat": Vector2(-14, -128), "radius": 9.0}],
+			Vector2(0, 0), Vector2(0, -170), 1.35)
+	_walk(t, "행성 반대편까지", [home, {"flat": Vector2(20, -200), "radius": 14.0}], Vector2(10, 5), Vector2(-20, -330), 1.3)
+	_walk(t, "집 곁에 이웃이 서 있을 때", [home], Vector2(10, 0), Vector2(10, -120), 1.35, [Vector2(16, -58)])
+	_walk(t, "집과 이웃 사이에 끼어 있을 때", [home], Vector2(10.6, -52), Vector2(12, -120), 1.8, [Vector2(16.5, -58)])
+	_walk(t, "이웃 셋이 나란히 서 있을 때", [], Vector2(0, 0), Vector2(0, -90), 1.4, [Vector2(-8, -40), Vector2(0, -41), Vector2(8, -40)])
+	# 집 안을 누르면 담장 앞에서 멈춘다.
+	var walker := _walker([home], Vector2(0, 0))
+	var goal := PlanetMap.normal_at(0, -60)
+	for _index: int in range(400):
+		_step(walker, goal)
+	t.near(walker.distance_to(goal), 12.2, 0.6, "집을 누르면 집 앞에서 멈춘다")
+	walker.free()
+
+
+static func _walk(t: RefCounted, words: String, spots: Array, from: Vector2, to: Vector2, most: float, folk: Array = []) -> void:
+	var walker := _walker(spots, from)
+	walker.company = folk.map(func(at: Vector2) -> Vector3: return PlanetMap.normal_at(at.x, at.y))
+	var goal := PlanetMap.normal_at(to.x, to.y)
+	var straight: float = walker.distance_to(goal)
+	var walked := 0.0
+	var inside := false
+	while walker.distance_to(goal) > 1.0 and walked < straight * 3.0:
+		_step(walker, goal)
+		walked += STEP
+		for wall: Dictionary in walker.walls:
+			inside = inside or walker.normal.angle_to(wall["normal"]) < float(wall["angle"]) - 0.0005
+	t.ok(walker.distance_to(goal) <= 1.0 and not inside, "%s: 끝까지 간다" % words)
+	t.ok(walked <= straight * most + 2.0, "%s: 곧은 길의 %.2f배 안쪽 (%.2f배)" % [words, most, walked / straight])
+	walker.free()
+
+
+static func _walker(spots: Array, from: Vector2) -> Node3D:
+	var walker: Node3D = Walker.new()
+	walker.set_walls(spots)
+	walker.normal = PlanetMap.normal_at(from.x, from.y)
+	return walker
+
+
+static func _step(walker: Node3D, goal: Vector3) -> void:
+	var way: Vector3 = walker._way_around(goal)
+	walker.normal = walker._push_out((walker.normal + way * STEP / PlanetMap.RADIUS).normalized())

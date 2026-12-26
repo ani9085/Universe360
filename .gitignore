@@ -1,0 +1,13 @@
+# Godot 4
+.godot/
+/android/
+*.tmp
+
+# 빌드 산출물
+/build/
+
+# 테스트·계측 임시 출력
+/docs/evidence/_tmp/
+
+# Python
+__pycache__/

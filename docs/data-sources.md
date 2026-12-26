@@ -1,0 +1,367 @@
+# 데이터 출처
+
+게임이 쓰는 실제 천문 수치는 2026-12-24에 아래 공개 자료에서 직접 받아 `tools/`의 스크립트로 옮겼습니다.
+게임은 만들어진 파일만 읽고, 자료를 받으려고 네트워크를 쓰는 일은 없습니다(친구와 같이 놀 때만 같은 와이파이로 이어집니다).
+
+| 만드는 스크립트 | 결과 | 담긴 것 |
+|---|---|---|
+| `tools/build_catalog.py` + `tools/catalog_far.py` | `data/catalog/bodies.json` | 손으로 고른 천체: 태양, 행성 8, 왜행성 5, 위성 21, 이름난 별, 외계행성, 펄서, 블랙홀 4, 안드로메다 |
+| `tools/build_cosmos.py` | `data/cosmos/` | 은하 지도: 맨눈 별 8,785개, 행성을 거느린 별 4,849개, 성단 2,185개, 은하 44,144개, 거리를 아는 외계행성 6,460개 |
+| `tools/build_letters.py` | `data/letters/letters.json` | 우주 이론 편지 99통(편지마다 출처 링크) |
+| `tools/build_skies.py` | `data/worlds/skies.json` | 세계마다 이웃들이 이어 그리는 별자리(별은 Hipparcos의 진짜 별) |
+
+값마다 `관측값(observed)` · `모델값(modelled)` · `게임 설정(generated)`을 적습니다. 확인하지 못한 값은 `null`이고, 화면에는 "확인한 값 없음"으로 나옵니다.
+
+## 태양계
+
+| 출처 키 | 자료 | 쓰는 값 | 상태 |
+|---|---|---|---|
+| `jpl_planet_phys` | [JPL SSD — Planetary Physical Parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html) | 8행성 반지름, 질량, 자전·공전 주기 | 관측값 |
+| `jpl_dwarf_phys` | 위 자료와 Small-Body Database | 왜행성 반지름, 질량, 자전 주기 | 관측값 |
+| `jpl_approx_pos` | [JPL SSD — Approximate Positions of the Planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html) Table 1 | 케플러 요소와 세기당 변화율(1800–2050) | 모델값 |
+| `jpl_sbdb` | [JPL Small-Body Database](https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html) | 왜행성 궤도 요소 | 모델값 |
+| `horizons_moons` | [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | 위성의 2027-01-01 접촉 궤도 요소 | 모델값 |
+| `jpl_sat_elem` | [JPL SSD — Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/) | 달 평균 궤도 요소, 세차 주기 | 모델값 |
+| `jpl_sat_phys`, `jpl_sat_gm` | [JPL SSD — Planetary Satellite Physical Parameters](https://ssd.jpl.nasa.gov/sats/phys_par/) | 위성 반지름, GM과 거기서 유도한 질량·중력 | 관측값·파생값 |
+| `nssdca_sun` | [NASA NSSDCA — Sun Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html) | 태양 반지름, 질량 | 관측값 |
+
+상수(천문단위, 황도 경사, 광속, G)는 [JPL Astrodynamic Parameters](https://ssd.jpl.nasa.gov/astro_par.html)에서 가져왔습니다.
+
+## 태양계 밖
+
+| 출처 키 | 자료 | 쓰는 값 |
+|---|---|---|
+| `exoplanet_archive` | [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) (pscomppars) | 외계행성 6,488개, 별 4,877개. 프록시마, TRAPPIST-1, 케플러-16, PSR B1257+12의 값 |
+| `kepler16_binary` | [Kepler-16](https://en.wikipedia.org/wiki/Kepler-16) | 쌍성 궤도와 별 B |
+| `gaia_bh1` | [El-Badry et al. 2023](https://arxiv.org/abs/2209.06833) | 가이아 BH1 질량, 거리, 공전 주기 |
+| `cygnus_x1` | [Miller-Jones et al. 2021](https://arxiv.org/abs/2102.09091) | 백조자리 X-1 질량 21.2 ± 2.2 태양질량. 2025년 연구들은 더 작은 값(13.8~17.5)을 냅니다 |
+| `sgr_a` | [GRAVITY Collaboration 2022](https://arxiv.org/abs/2112.07478) | 궁수자리 A* 질량과 거리 |
+| `m87_eht` | [ESO eso1907](https://www.eso.org/public/news/eso1907/) | M87* 질량과 거리 |
+| `cosmicflows3` | [Cosmicflows-3](https://arxiv.org/abs/1605.01765) | 안드로메다 거리 |
+
+## 은하 지도 (`data/cosmos/`)
+
+| 무엇 | 자료 | 메모 |
+|---|---|---|
+| 밤하늘의 별 | [Hipparcos Catalogue, VizieR I/239](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I/239/hip_main) | 6.5등급보다 밝은 별. 거리는 1/시차. 시차가 0.3 mas 이하인 별은 6,000광년에 놓았습니다 |
+| 행성을 거느린 별 | NASA Exoplanet Archive | 거리를 아는 4,849개만 지도에 올립니다 |
+| 구상성단 145개 | [Harris, VizieR VII/202](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=VII/202) | |
+| 산개성단 2,040개 | [Dias+, VizieR B/ocl](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=B/ocl/clusters) | |
+| 은하 43,000여 개 | [2MASS Redshift Survey, VizieR J/ApJS/199/26](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/ApJS/199/26/table3) | 거리는 적색편이 ÷ 70 km/s/Mpc 로 어림한 값입니다 |
+| 가까운 은하 869개 | [Updated Nearby Galaxy Catalog, VizieR J/AJ/145/101](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/AJ/145/101/catalog) | |
+| 보이저 1호 위치 | JPL Horizons | 2026-12-25 기준 173.51 AU |
+
+은하수의 나선팔 그림은 관측 자료가 아니라 모양을 흉내 낸 그림이고, 그 위의 별·성단·블랙홀 위치만 실제 값입니다.
+
+## 계산한 값
+
+- 행성 궤도 긴반지름(km) = a(au) × 149,597,870.7
+- 항성 거리(광년) = 1000 ÷ 시차(mas) × 3.261563777
+- 위성 질량 = GM ÷ 6.67430×10⁻¹¹, 표면 중력 = GM ÷ 평균 반지름²
+- 사건의 지평선 반지름 = 2GM/c²
+- 외계행성의 표면 중력은 지구를 1로 두고 질량 ÷ 반지름². 질량을 모르는 행성은 `null`
+
+## 궤도 모델 검증
+
+`tests/fixtures/`에 [JPL Horizons API](https://ssd.jpl.nasa.gov/api/horizons.api)(DE441)에서 받은 황도 좌표가 있습니다.
+`tests/suites/test_catalog.gd`가 `ephemeris.gd`의 결과를 이 값과 비교합니다.
+
+| 대상 | 방향 오차(최대) | 허용 |
+|---|---|---|
+| 행성 8개 | 0.074° | 0.25° |
+| 왜행성 5개 | 0.032° | 0.5° |
+| 달 | 2.49° | 6° |
+| 미마스 / 엔셀라두스 | 12.64° / 3.14° | 15° / 5° |
+| 다른 위성 | 1.73° | 2.5° |
+
+달은 평균 요소만 써서 출차·변동이 빠져 있습니다. 미마스는 테티스와 서로 끌어당겨 몇 해 만에 10° 넘게 밀리는데, 이 모델은 그 효과를 넣지 않았습니다.
+게임에서는 화면 배치에만 씁니다.
+
+## 글로 옮긴 사실을 확인한 곳
+
+화면에 적는 이야기와 한 줄 설명은 아래 자료로 확인했습니다. 편지 99통은 편지마다 출처를 따로 적습니다.
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 포보스가 화성에 가까워지고 언젠가 고리가 될 수 있음 | [NASA Phobos](https://science.nasa.gov/mars/moons/phobos/), [UC 버클리](https://vcresearch.berkeley.edu/node/19928) |
+| 미마스의 허셜 구덩이가 지름의 3분의 1 | [NASA Mimas](https://science.nasa.gov/saturn/moons/mimas) |
+| 엔셀라두스의 물기둥이 토성 E 고리를 만듦 | [NASA Cassini](https://science.nasa.gov/missions/cassini/put-a-ring-on-it/) |
+| 테티스의 1,000 km 넘는 골짜기 | [NASA, The Great Rift](https://science.nasa.gov/photojournal/the-great-rift/) |
+| 디오네의 얼음 절벽 | [NASA, Dione's Surprise](https://science.nasa.gov/photojournal/diones-surprise/) |
+| 이아페투스의 흰 쪽과 까만 쪽 | [NASA Iapetus](https://science.nasa.gov/saturn/moons/iapetus/) |
+| 에어리얼이 가장 밝고 움브리엘이 가장 어두움 | [NASA Uranus Moons](https://science.nasa.gov/uranus/moons/facts), [NASA Umbriel](https://science.nasa.gov/uranus/moons/umbriel) |
+| 하우메아의 네 시간 하루, 마케마케의 이름 | [영국 왕립천문대](https://www.rmg.co.uk/stories/space-astronomy/dwarf-planets-pluto-ceres-haumea-makemake-eris) |
+| 에리스 발견과 명왕성이 왜행성이 된 일 | [NASA Eris](https://science.nasa.gov/dwarf-planets/eris/) |
+| 세레스의 소금 자국 | [NASA Dawn](https://www.nasa.gov/missions/dawn/mystery-solved-bright-areas-on-ceres-come-from-salty-water-below/) |
+| 명왕성의 하트와 푸른 안개 | [NASA New Horizons](https://science.nasa.gov/photojournal/a-heart-on-pluto), [NASA, 10 Things](https://science.nasa.gov/missions/new-horizons/10-things-looking-back-at-pluto/) |
+| TRAPPIST-1e의 공기를 웹 망원경이 살피는 중 | [NASA Webb 2025](https://science.nasa.gov/missions/webb/nasa-webb-looks-at-earth-sized-habitable-zone-exoplanet-trappist-1-e) |
+| 가장 먼 은하 MoM-z14 | [arXiv 2505.11263](https://arxiv.org/abs/2505.11263), [ESA Webb](https://esawebb.org/news/weic2603/) |
+| 관측 가능한 우주의 크기 | [Observable universe](https://en.wikipedia.org/wiki/Observable_universe) |
+| 백조자리 X-1의 짝별 | [arXiv 2411.12507](https://arxiv.org/pdf/2411.12507) |
+| 가위바위보의 버릇(이긴 손을 또 내고, 지면 바꿈) | [Wang, Xu, Zhou 2014](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5376050/) |
+| 아폴로 15호의 망치와 깃털 | [NASA NSSDCA](https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_15_feather_drop.html) |
+| 프록시마의 2019년 플레어 | [ALMA](https://www.almaobservatory.org/en/press-releases/record-breaking-stellar-flare-from-nearby-star-recorded-in-multiple-wavelengths-for-the-first-time/) |
+| 유로파 바다의 물이 지구의 두 배쯤 | [NASA Europa Clipper](https://science.nasa.gov/mission/europa-clipper/why-europa-evidence-for-an-ocean/) |
+| 물속 소리의 빠르기 | [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound) |
+| 처음 확인된 외계행성 PSR B1257+12 | [Space.com](https://www.space.com/35253-exoplanet-discovery-anniversary-25-years.html) |
+| 갈릴레이가 1609년에 본 달의 산 | [NASA](https://solarsystem.nasa.gov/news/2009/02/25/our-solar-system-galileos-observations-of-the-moon-jupiter-venus-and-the-sun) |
+| 알파 센타우리 쪽에서 보면 해가 카시오페이아에 0.5등급 안팎으로 보임(이 게임의 셈은 0.40등급) | [telescope.live](https://telescope.live/gallery/alpha-centauri-8), [Centauri Dreams](https://www.centauri-dreams.org/2013/02/25/looking-back-from-deep-space/) |
+| 뉴허라이즌스가 찍은 가까운 별의 자리 바뀜 | [arXiv 2506.21666](https://arxiv.org/abs/2506.21666) |
+| 북두칠성 가운데 다섯 별이 함께 움직임 | [NASA APOD](https://science.nasa.gov/image-article/apod-2006-march-17-the-big-dipper-cluster/) |
+| 안타레스 이름의 뜻(화성의 맞수) | [Etymonline](https://www.etymonline.com/word/antares) |
+| 베텔게우스의 크기(목성 궤도 언저리) | [ESO](https://www.eso.org/public/news/eso0927/), [NASA APOD](https://science.nasa.gov/image-article/apod-1996-january-22-betelgeuse-betelgeuse-betelgeuse/) |
+| 수성의 북극성은 용자리 오미크론, 수성과 달의 까만 하늘, 금성에서 별이 안 보임 | [Extraterrestrial sky](https://en.wikipedia.org/wiki/Extraterrestrial_sky), [Omicron Draconis](https://en.wikipedia.org/wiki/Omicron_Draconis) |
+| 화성의 북쪽 하늘 한가운데 가까이에 밝은 별이 없음 | [NASA APOD](https://science.nasa.gov/image-article/apod-2019-november-30-star-trails-for-a-red-planet/) |
+| 금성의 구름과 타이탄의 안개 | [ESA](https://www.esa.int/Science_Exploration/Space_Science/Chasing_clouds_on_Venus), [NASA](https://science.nasa.gov/image-detail/pia02238) |
+| 이오의 아주 옅은 공기 | [NASA APOD](https://science.nasa.gov/image-article/apod-2026-january-20-io-in-true-color/) |
+| 공기가 없으면 별이 반짝거리지 않음 | [위스콘신 대학교](https://news.wisc.edu/curiosities-why-do-stars-appear-to-twinkle-in-the-night-sky) |
+| 안드로메다 은하는 맨눈으로 보는 가장 먼 것 가운데 하나 | [NASA APOD](https://science.nasa.gov/image-article/apod-2023-march-22-m31-the-andromeda-galaxy/) |
+| 오리온 대성운까지의 거리 1,267광년, 백조자리 X-1의 자리 | [Orion Nebula](https://en.wikipedia.org/wiki/Orion_Nebula), [Cygnus X-1](https://en.wikipedia.org/wiki/Cygnus_X-1) |
+| 은하 원반에서 멀어질수록 별이 드물어짐(얇은 원반의 두께 척도 300 pc) | [Jurić+ 2008](https://arxiv.org/abs/astro-ph/0510520) |
+| 프록시마 b의 자전은 아직 모름(늘 같은 쪽이거나 3:2) | [arXiv 1608.06813](https://arxiv.org/abs/1608.06813) |
+| 태양이 태양계 무게의 99.8% | [ESO/NASA](https://supernova.eso.org/exhibition/images/0301B_nasa_sun), [Space.com](https://space.com/42649-solar-mass.html) |
+| 가니메데가 수성보다 큼 | [NASA Ganymede](https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/) |
+| 칼리스토의 오래된 구덩이투성이 얼굴 | [Sky at Night](https://www.skyatnightmagazine.com/solar-system/callisto) |
+| 데이모스의 크기(15 × 12 × 11 km)와 두꺼운 먼지 | [NASA Deimos](https://science.nasa.gov/mars/moons/deimos/) |
+| 레아가 토성에서 두 번째로 큰 달 | [NASA Rhea](https://science.nasa.gov/saturn/moons/rhea/) |
+| 티타니아와 오베론의 이름, 미란다의 절벽 | [NASA Uranus Moons](https://science.nasa.gov/uranus/moons/facts), [NASA APOD](https://science.nasa.gov/image-article/apod-2016-november-27-verona-rupes-tallest-known-cliff-in-the-solar-system/) |
+| 트리톤이 거꾸로 돌고, 붙들려 온 천체로 짐작됨 | [NASA Triton](https://science.nasa.gov/neptune/moons/triton) |
+| TRAPPIST-1이 목성보다 조금 큼 | [TRAPPIST-1](https://en.wikipedia.org/wiki/TRAPPIST-1) |
+| 같은 무게의 블랙홀로 바꿔도 지구는 그대로 돎 | [NASA](https://www.nasa.gov/learning-resources/what-is-a-black-hole/), [NASA Imagine](https://imagine.gsfc.nasa.gov/educators/blackholes/imagine/page26.html) |
+| 금성이 거꾸로 도는 까닭은 아직 연구 중 | [Scientific American](https://www.scientificamerican.com/article/why-venus-spins-the-wrong/), [FAPESP 2026](https://agencia.fapesp.br/59093) |
+| 화성까지 가는 데 일곱 달쯤 | [Space.com](https://www.space.com/24701-how-long-does-it-take-to-get-to-mars.html) |
+| 탐사선으로 가장 가까운 별까지 7만 년 넘게 | [Sky at Night](https://www.skyatnightmagazine.com/space-missions/how-long-voyager-1-one-lightyear-away) |
+| 몸속의 철과 칼슘이 별에서 만들어짐 | [NASA Goddard](https://imagine.gsfc.nasa.gov/educators/calcium/got_calcium_litho.html) |
+| 외계행성 포베토르와 폴터가이스트의 이름 | [국제천문연맹](https://iauarchive.eso.org/public/themes/naming_exoplanets/) |
+| 작은 물방울이 더 높은 소리를 냄 | [Minnaert resonance](https://en.wikipedia.org/wiki/Minnaert_resonance) |
+| 흙벽돌이 방사선을 조금 막음 | [Planetary and Space Science 2022](https://ui.adsabs.harvard.edu/abs/2022P&SS..21805517L/abstract) |
+
+이오의 하늘이 늘 까맣다는 말은 공기가 거의 없다는 사실에서 미루어 적은 것입니다.
+별 보기 화면의 별자리는 Hipparcos의 시차로 별마다 거리를 구해, 그 세계의 자리에서 본 방향과 밝기로 다시 셈한 모양입니다.
+지구에서 6.5등급보다 어두운 별은 목록에 없으므로, 그곳에서만 밝게 보일 별은 빠져 있습니다(먼 세계의 첫 화면에 적어 둡니다).
+
+MoM-z14의 지금 거리 339억 광년은 적색편이 14.44를 표준 우주론(H0 67.66, Ωm 0.3111)에 넣어 직접 계산한 값입니다.
+천체 겉모습의 색은 사진을 보고 고른 그림 색이며, 측정값이 아닙니다.
+
+## 별 마을, 별자리 편지 길, 외계행성, 연료가 떨어졌을 때
+
+2026-12-24와 12-25에 아래 쪽을 열어 문장을 하나씩 맞춰 보았습니다.
+
+### 진짜 외계행성 6,460곳
+
+`data/cosmos/hosts.json`은 NASA Exoplanet Archive의 TAP 질의로 받은 행성과 별의 값입니다(질의문은 `tools/build_cosmos.py`).
+거리를 아는 6,460곳에 모두 내릴 수 있고, 그 가운데 6,457곳의 마을은 자료를 읽고 `src/content/exo_worlds.gd`가 짓습니다.
+
+| 무엇 | 어떻게 |
+|---|---|
+| 찾은 방법, 해, 망원경, 별 앞을 지나는지, 의심받는지 | 목록의 값 그대로 |
+| 크기를 모르고 질량만 아는 행성의 크기 | Chen & Kipping 2017의 질량–반지름 관계를 어림해서 썼습니다. 화면에는 "아직 재지 못했어요"라고 적고 겉모습에만 씁니다 |
+| 광도를 모르는 별의 광도 | 온도와 반지름, 없으면 질량에서 어림 |
+| 따뜻한 정도와 날씨 열아홉 가지 | 받는 별빛으로 셈한 평형 온도에 게임이 정한 눈금을 댄 것. 공기의 효과는 넣지 않았습니다 |
+| 식물의 빛깔, 집, 이웃 | 상상 |
+
+이름난 행성의 이야기: [HD 189733 b](https://en.wikipedia.org/wiki/HD_189733_b), [WASP-12b](https://en.wikipedia.org/wiki/WASP-12b), [55 Cancri e](https://en.wikipedia.org/wiki/55_Cancri_e), [GJ 1214 b](https://en.wikipedia.org/wiki/GJ_1214_b), [K2-18b](https://en.wikipedia.org/wiki/K2-18b), [Kepler-22b](https://en.wikipedia.org/wiki/Kepler-22b), [Kepler-452b](https://en.wikipedia.org/wiki/Kepler-452b), [HD 209458 b](https://en.wikipedia.org/wiki/HD_209458_b), [TOI-700 d](https://en.wikipedia.org/wiki/TOI-700_d), [LHS 1140 b](https://en.wikipedia.org/wiki/LHS_1140_b), [TrES-2b](https://en.wikipedia.org/wiki/TrES-2b), [Kepler-10b](https://en.wikipedia.org/wiki/Kepler-10b), [KELT-9b](https://en.wikipedia.org/wiki/KELT-9b), [HD 80606 b](https://en.wikipedia.org/wiki/HD_80606_b), [HR 8799](https://en.wikipedia.org/wiki/HR_8799), [Beta Pictoris b](https://en.wikipedia.org/wiki/Beta_Pictoris_b), [Kepler-51](https://en.wikipedia.org/wiki/Kepler-51), [WASP-76b](https://en.wikipedia.org/wiki/WASP-76b), [WASP-39b](https://en.wikipedia.org/wiki/WASP-39b), [OGLE-2005-BLG-390Lb](https://en.wikipedia.org/wiki/OGLE-2005-BLG-390Lb), [Gliese 436 b](https://en.wikipedia.org/wiki/Gliese_436_b), [Kepler-90](https://en.wikipedia.org/wiki/Kepler-90), [Kepler-186f](https://en.wikipedia.org/wiki/Kepler-186f), [51 Pegasi b](https://en.wikipedia.org/wiki/51_Pegasi_b), [Barnard's Star](https://en.wikipedia.org/wiki/Barnard's_Star), [8 Ursae Minoris](https://en.wikipedia.org/wiki/8_Ursae_Minoris), [Methods of detecting exoplanets](https://en.wikipedia.org/wiki/Methods_of_detecting_exoplanets), [Exoplanet naming convention](https://en.wikipedia.org/wiki/Exoplanet_naming_convention)
+
+케플러-186f는 생명체가 살 만한 자리에서 처음 찾은 지구만 한 행성으로 알려졌지만, 뒤의 연구들은 잘못 본 것일 확률을 4%(2019)와 20%(2025)로 냈습니다. 게임에도 그렇게 적었습니다.
+K2-18b의 생명 신호 이야기는 다투는 중이라고 적었습니다.
+
+### 별자리 편지 길
+
+별의 자리와 거리는 Hipparcos 시차이고, 별 이름은 [국제천문연맹 별 이름 목록](https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt)(2022-04-04)을 따랐습니다.
+별마다의 한마디: [Mizar](https://en.wikipedia.org/wiki/Mizar), [Megrez](https://en.wikipedia.org/wiki/Megrez), [Alioth](https://en.wikipedia.org/wiki/Alioth), [Gamma Cassiopeiae](https://en.wikipedia.org/wiki/Gamma_Cassiopeiae), [Albireo](https://en.wikipedia.org/wiki/Albireo), [Beta Lyrae](https://en.wikipedia.org/wiki/Beta_Lyrae), [Epsilon Tauri](https://en.wikipedia.org/wiki/Epsilon_Tauri), [Epsilon Canis Majoris](https://en.wikipedia.org/wiki/Epsilon_Canis_Majoris), [Delta Geminorum](https://en.wikipedia.org/wiki/Delta_Geminorum), [Regulus](https://en.wikipedia.org/wiki/Regulus), [Gamma Virginis](https://en.wikipedia.org/wiki/Gamma_Virginis), [Epsilon Virginis](https://en.wikipedia.org/wiki/Epsilon_Virginis), [Alpha Librae](https://en.wikipedia.org/wiki/Alpha_Librae), [Beta Librae](https://en.wikipedia.org/wiki/Beta_Librae), [Beta Aquarii](https://en.wikipedia.org/wiki/Beta_Aquarii), [Alpha Piscium](https://en.wikipedia.org/wiki/Alpha_Piscium), [Eta Aquilae](https://en.wikipedia.org/wiki/Eta_Aquilae), [Kochab](https://en.wikipedia.org/wiki/Kochab), [Arcturus](https://en.wikipedia.org/wiki/Arcturus), [Alnilam](https://en.wikipedia.org/wiki/Alnilam), [Zeta Geminorum](https://en.wikipedia.org/wiki/Zeta_Geminorum), [Gamma Aquilae](https://en.wikipedia.org/wiki/Gamma_Aquilae), [Gamma Cancri](https://en.wikipedia.org/wiki/Gamma_Cancri), [Delta Cancri](https://en.wikipedia.org/wiki/Delta_Cancri), [Lambda Scorpii](https://en.wikipedia.org/wiki/Lambda_Scorpii), [Alpha Ophiuchi](https://en.wikipedia.org/wiki/Alpha_Ophiuchi), [Epsilon Pegasi](https://en.wikipedia.org/wiki/Epsilon_Pegasi), [Alpha Pegasi](https://en.wikipedia.org/wiki/Alpha_Pegasi), [Beta Pegasi](https://en.wikipedia.org/wiki/Beta_Pegasi), [Alpheratz](https://en.wikipedia.org/wiki/Alpheratz), [Alpha Ceti](https://en.wikipedia.org/wiki/Alpha_Ceti), [Beta Ceti](https://en.wikipedia.org/wiki/Beta_Ceti), [Epsilon Boötis](https://en.wikipedia.org/wiki/Epsilon_Boötis), [Beta Canis Majoris](https://en.wikipedia.org/wiki/Beta_Canis_Majoris), [Beta Andromedae](https://en.wikipedia.org/wiki/Beta_Andromedae), [Kappa Virginis](https://en.wikipedia.org/wiki/Kappa_Virginis), [Delta Capricorni](https://en.wikipedia.org/wiki/Delta_Capricorni), [Zeta Ophiuchi](https://en.wikipedia.org/wiki/Zeta_Ophiuchi), [Pollux](https://en.wikipedia.org/wiki/Pollux), [Antares](https://en.wikipedia.org/wiki/Antares), [Hyades](https://en.wikipedia.org/wiki/Hyades), [Aldebaran](https://en.wikipedia.org/wiki/Aldebaran), [Deneb](https://en.wikipedia.org/wiki/Deneb), [Gamma Cygni](https://en.wikipedia.org/wiki/Gamma_Cygni), [Gamma Leonis](https://en.wikipedia.org/wiki/Gamma_Leonis), [Beta Leonis](https://en.wikipedia.org/wiki/Beta_Leonis), [Gamma2 Sagittarii](https://en.wikipedia.org/wiki/Gamma2_Sagittarii), [Lambda Sagittarii](https://en.wikipedia.org/wiki/Lambda_Sagittarii), [Alpha Cassiopeiae](https://en.wikipedia.org/wiki/Alpha_Cassiopeiae), [SN 1054](https://en.wikipedia.org/wiki/SN_1054)
+
+### 별 마을 일곱 곳
+
+별은 진짜이고 정거장은 상상입니다. 정거장은 별빛이 지구에서 받는 햇빛만큼 되는 거리에 있다고 정했습니다.
+
+| 곳 | 확인한 곳 |
+|---|---|
+| 시리우스 | [Sirius](https://en.wikipedia.org/wiki/Sirius), [White dwarf](https://en.wikipedia.org/wiki/White_dwarf), [Twinkling](https://en.wikipedia.org/wiki/Twinkling) |
+| 고래자리 타우 | [Tau Ceti](https://en.wikipedia.org/wiki/Tau_Ceti), [Project Ozma](https://en.wikipedia.org/wiki/Project_Ozma), [Debris disk](https://en.wikipedia.org/wiki/Debris_disk), [Zodiacal light](https://en.wikipedia.org/wiki/Zodiacal_light), [Hydrogen line](https://en.wikipedia.org/wiki/Hydrogen_line). 둘레의 행성은 아직 확인되지 않았습니다 |
+| 알타이르 | [Altair](https://en.wikipedia.org/wiki/Altair), [Summer Triangle](https://en.wikipedia.org/wiki/Summer_Triangle), [Peryton (astronomy)](https://en.wikipedia.org/wiki/Peryton_%28astronomy%29), [NASA](https://science.nasa.gov/universe/stars/summer-triangle-corner-altair/), [견우성](https://ko.wikipedia.org/wiki/견우성), [칠석](https://ko.wikipedia.org/wiki/칠석). 견우성을 염소자리 다비흐로 보는 옛 지도도 있습니다 |
+| 베가 | [Vega](https://en.wikipedia.org/wiki/Vega), [Fraunhofer lines](https://en.wikipedia.org/wiki/Fraunhofer_lines), [Balmer series](https://en.wikipedia.org/wiki/Balmer_series), [Apparent magnitude](https://en.wikipedia.org/wiki/Apparent_magnitude), [NIST 헬륨 선](https://physics.nist.gov/PhysRefData/Handbook/Tables/heliumtable2.htm) |
+| 플레이아데스 | [Pleiades](https://en.wikipedia.org/wiki/Pleiades), [Reflection nebula](https://en.wikipedia.org/wiki/Reflection_nebula), [Brown dwarf](https://en.wikipedia.org/wiki/Brown_dwarf), [Teide 1](https://en.wikipedia.org/wiki/Teide_1), [이십팔수](https://ko.wikipedia.org/wiki/이십팔수), [좀생이보기](https://encykorea.aks.ac.kr/Article/E0052883) |
+| 북극성 | [Polaris](https://en.wikipedia.org/wiki/Polaris), [Pole star](https://en.wikipedia.org/wiki/Pole_star), [Cepheid variable](https://en.wikipedia.org/wiki/Cepheid_variable), [Henrietta Swan Leavitt](https://en.wikipedia.org/wiki/Henrietta_Swan_Leavitt), [Stellar parallax](https://en.wikipedia.org/wiki/Stellar_parallax), [Magnetic declination](https://en.wikipedia.org/wiki/Magnetic_declination), [Yunnori](https://en.wikipedia.org/wiki/Yunnori), [Evans et al. 2024](https://arxiv.org/abs/2407.09641), [Universe Today](https://www.universetoday.com/articles/polaris-earths-north-star-has-a-surprisingly-spotted-surface), [윷놀이](https://ko.wikipedia.org/wiki/윷놀이) |
+| 베텔게우스 | [Betelgeuse](https://en.wikipedia.org/wiki/Betelgeuse), [Great Dimming](https://en.wikipedia.org/wiki/Great_Dimming), [Chandrasekhar limit](https://en.wikipedia.org/wiki/Chandrasekhar_limit), [Subrahmanyan Chandrasekhar](https://en.wikipedia.org/wiki/Subrahmanyan_Chandrasekhar), [Joyce et al. 2020](https://arxiv.org/abs/2006.09837), [NASA Webb](https://science.nasa.gov/asset/webb/massive-stars-engines-of-creation-infographic) |
+| 은하년과 이른 공룡, 북극성이 북쪽에 가장 가까워지는 때, 지구의 적도 지름, 태양의 자전, 0등급의 기준 | [Galactic year](https://en.wikipedia.org/wiki/Galactic_year), [Dinosaur](https://en.wikipedia.org/wiki/Dinosaur), [Polaris](https://en.wikipedia.org/wiki/Polaris), [Earth](https://en.wikipedia.org/wiki/Earth), [Solar rotation](https://en.wikipedia.org/wiki/Solar_rotation), [Vega](https://en.wikipedia.org/wiki/Vega) |
+| 놀이와 옛이야기 | [줄다리기](https://ko.wikipedia.org/wiki/줄다리기), [공기놀이(문화체육관광부)](https://www.mcst.go.kr/usr/child/enter/play/gonggi.jsp), [연날리기](https://encykorea.aks.ac.kr/Article/E0004249), [삼태성](https://ko.wikipedia.org/wiki/삼태성), [별을 보고 나는 새(스미스소니언)](https://nationalzoo.si.edu/migratory-birds/news/stellar-migrant) |
+
+북극성까지의 거리는 히파르코스 값(약 433광년)과 2024년의 값(약 447광년)이 다릅니다. 게임은 2024년 값을 씁니다.
+
+### 목성, 토성, 천왕성, 해왕성, 명왕성과 태양계 편지
+
+| 곳 | 확인한 곳 |
+|---|---|
+| 목성 | [NASA](https://science.nasa.gov/jupiter/jupiter-facts/), [JPL 주노](https://www.jpl.nasa.gov/news/shallow-lightning-and-mushballs-reveal-ammonia-to-nasas-juno-scientists/), [예일대](https://news.yale.edu/2024/07/18/new-explanation-jupiters-great-shrinking-spot), [Space.com](https://www.space.com/jupiter-great-red-spot-eats-smaller-storms), [Great Red Spot](https://en.wikipedia.org/wiki/Great_Red_Spot) (1831년부터 지켜봄. 1665–1713년의 점과 같은 것인지는 모름) |
+| 토성 | [NASA](https://science.nasa.gov/saturn/facts/), [갈릴레오 박물관](https://catalogue.museogalileo.it/indepth/SaturnsRings.html), [NASA 판](https://science.nasa.gov/saturn/moons/pan/), [Sky at Night](https://www.skyatnightmagazine.com/space-science/saturn-ring-plane-crossing), [PDS 고리 표](https://pds-rings.seti.org/saturn/saturn_rings_table.html), [NASA 카시니](https://science.nasa.gov/missions/cassini/nasa-research-reveals-saturn-is-losing-its-rings-at-worst-case-scenario-rate/) |
+| 천왕성 | [NASA](https://science.nasa.gov/uranus/facts/), [구름의 냄새](https://science.nasa.gov/solar-system/what-uranus-cloud-tops-have-in-common-with-rotten-eggs/), [허셜](https://www.nasa.gov/history/240-years-ago-astronomer-william-herschel-identifies-uranus-as-the-seventh-planet/) |
+| 해왕성 | [NASA](https://science.nasa.gov/neptune/neptune-facts/), [발견](https://www.nasa.gov/history/175-years-ago-astronomers-discover-neptune-the-eighth-planet), [Discovery of Neptune](https://en.wikipedia.org/wiki/Discovery_of_Neptune) |
+| 명왕성 | [NASA](https://science.nasa.gov/dwarf-planets/pluto/facts) |
+| 다른 행성의 북극성 | [oikofuge](https://oikofuge.com/pole-stars-of-other-planets/), [Poles of astronomical bodies](https://en.wikipedia.org/wiki/Poles_of_astronomical_bodies) |
+| 펄서 행성 | [PSR B1257+12](https://en.wikipedia.org/wiki/PSR_B1257%2B12) |
+| 니스 모형, 라그랑주점, 로슈 한계, 고리의 나이, 다이아몬드 비, 아홉째 행성, 오르트 구름, 별똥별 | [Nice model](https://en.wikipedia.org/wiki/Nice_model), [NASA](https://science.nasa.gov/solar-system/resources/faq/what-are-lagrange-points), [OpenStax](https://openstax.org/books/astronomy-2e/pages/12-5-planetary-rings-and-enceladus), [Science News](https://www.sciencenews.org/article/experts-dont-agree-age-saturn-rings), [SLAC](https://www6.slac.stanford.edu/news/2022-09-02-diamond-rain-giant-icy-planets-could-be-more-common), [Astronomy](https://www.astronomy.com/science/does-planet-nine-exist/), [NASA](https://science.nasa.gov/solar-system/oort-cloud/facts), [NASA Space Place](https://spaceplace.nasa.gov/meteor-shower/en/) |
+
+### 연료가 떨어졌을 때
+
+| 방법 | 확인한 곳 |
+|---|---|
+| 스윙바이 | [Gravity assist](https://en.wikipedia.org/wiki/Gravity_assist), [Hiten (spacecraft)](https://en.wikipedia.org/wiki/Hiten_%28spacecraft%29), [Aerobraking](https://en.wikipedia.org/wiki/Aerobraking) |
+| 태양 돛 | [IKAROS](https://en.wikipedia.org/wiki/IKAROS), [LightSail](https://en.wikipedia.org/wiki/LightSail), [Breakthrough Starshot](https://en.wikipedia.org/wiki/Breakthrough_Starshot) |
+| 이웃의 구조 | [Rescue Agreement](https://en.wikipedia.org/wiki/Rescue_Agreement), [Soyuz MS-23](https://en.wikipedia.org/wiki/Soyuz_MS-23), [Mission Extension Vehicle](https://en.wikipedia.org/wiki/Mission_Extension_Vehicle), [Apollo 13](https://en.wikipedia.org/wiki/Apollo_13), [Free-return trajectory](https://en.wikipedia.org/wiki/Free-return_trajectory) |
+| 그 밖의 생각들 | [Bussard ramjet](https://en.wikipedia.org/wiki/Bussard_ramjet), [Mars Oxygen ISRU Experiment](https://en.wikipedia.org/wiki/Mars_Oxygen_ISRU_Experiment), [Ion thruster](https://en.wikipedia.org/wiki/Ion_thruster) |
+
+### 별길 달리기와 멀리 가기 시합
+
+| 게임에 적은 것 | 확인한 곳 |
+|---|---|
+| "이곳의 중력은 지구의 17%예요", "6배 높이 올라요" | 카탈로그의 표면 중력(위 "태양계"의 출처) ÷ 9.80665 m/s². 같은 속도로 뛰면 높이가 중력에 반비례한다는 고전 역학 셈. 값이 없는 곳에서는 재어 보지 못했다고 적습니다 |
+| 놀이에서 쓰는 중력 | 게임 설정. 진짜 값을 0.5~1.25배 안으로 줄이고 화면에 그렇게 적습니다 |
+| 시합 지도의 차례와 빛이 걸리는 시간 | 카탈로그의 거리와 궤도 모델. 행성의 거리는 게임 속 날짜(2027-01-01부터)에 따라 달라지므로 판마다 차례가 바뀔 수 있습니다 |
+| 스윙바이·햇빛 돛·느린 시간·웜홀 봉투 | 위 "연료가 떨어졌을 때"와 이론 편지의 출처. 몇 칸 가는지는 게임 설정입니다 |
+
+### 행성 카드
+
+| 행성 카드에 적은 것 | 확인한 곳 |
+|---|---|
+| 행성의 하루, 온도, 공기, 크기 | [NASA NSSDCA Planetary Fact Sheet (2026-11-13판)](https://nssdc.gsfc.nasa.gov/planetary/factsheet/), [NASA Mercury](https://science.nasa.gov/mercury/facts/), [NASA Venus](https://science.nasa.gov/venus/facts/), [NASA Mars](https://science.nasa.gov/mars/facts/), [NASA Jupiter](https://science.nasa.gov/jupiter/facts/), [NASA Saturn](https://science.nasa.gov/saturn/facts/), [NASA Uranus](https://science.nasa.gov/uranus/facts/), [NASA Neptune](https://science.nasa.gov/neptune/facts/) |
+| 찾은 달의 수(2026년 10월까지. 화성 2, 목성 115, 토성 293, 천왕성 29, 해왕성 16, 명왕성 5) | [JPL SSD, 위성 발견 기록](https://ssd.jpl.nasa.gov/sats/discovery.html) |
+| 수성의 메신저호와 베피콜롬보 | [NASA MESSENGER](https://science.nasa.gov/mission/messenger/), [Universe Today](https://www.universetoday.com/articles/bepicolombo-captures-mercury-orbit-after-8-year-trip), [Space.com](https://www.space.com/space-exploration/missions/esa-jaxa-bepicolomobo-mission-mercury-orbit-arrival) |
+| 금성의 베네라 7호, 지구가 떠오르는 사진 | [Venera 7](https://en.wikipedia.org/wiki/Venera_7), [Earthrise](https://en.wikipedia.org/wiki/Earthrise) |
+| 달을 돌아온 아르테미스 2호(2026년 4월) | [OPB](https://www.opb.org/article/2026/04/10/artemis-ii-astronauts-return-from-moon-with-a-splashdown-to-close-out-a-record-breaking-lunar-voyage) |
+| 화성의 퍼서비어런스, 목성의 주노, 유로파 클리퍼 | [Mars 2020](https://science.nasa.gov/mission/mars-2020-perseverance/), [Juno](https://science.nasa.gov/mission/juno/), [Europa Clipper](https://science.nasa.gov/mission/europa-clipper/) |
+| 이오, 유로파, 타이탄, 천왕성, 해왕성, 명왕성 | [Io](https://en.wikipedia.org/wiki/Io_(moon)), [Europa](https://en.wikipedia.org/wiki/Europa_(moon)), [Titan](https://en.wikipedia.org/wiki/Titan_(moon)), [Uranus](https://en.wikipedia.org/wiki/Uranus), [Neptune](https://en.wikipedia.org/wiki/Neptune), [Pluto](https://en.wikipedia.org/wiki/Pluto) |
+| 시리우스, 타우 세티, 알타이르, 직녀성, 플레이아데스, 북극성, 베텔게우스, 안드로메다은하 | [Sirius](https://en.wikipedia.org/wiki/Sirius), [Tau Ceti](https://en.wikipedia.org/wiki/Tau_Ceti), [Altair](https://en.wikipedia.org/wiki/Altair), [Vega](https://en.wikipedia.org/wiki/Vega), [Pleiades](https://en.wikipedia.org/wiki/Pleiades), [Polaris](https://en.wikipedia.org/wiki/Polaris), [Betelgeuse](https://en.wikipedia.org/wiki/Betelgeuse), [Andromeda Galaxy](https://en.wikipedia.org/wiki/Andromeda_Galaxy) |
+| 백조자리 X-1, 궁수자리 A*, M87* | [Cygnus X-1](https://en.wikipedia.org/wiki/Cygnus_X-1), [Sagittarius A*](https://en.wikipedia.org/wiki/Sagittarius_A*), [Messier 87](https://en.wikipedia.org/wiki/Messier_87) |
+| 지금 알려진 가장 가까운 블랙홀 가이아 BH21(2026년 12월 2일) | [ESA Gaia DR4](https://www.cosmos.esa.int/web/gaia/dr4-black-holes) |
+| 외계행성의 크기, 무게, 한 해 | [NASA Exoplanet Archive, 2026-12-17](https://exoplanetarchive.ipac.caltech.edu/) |
+| 돌림판이 도는 빠르기: 알타이르 0.32일, 직녀성 0.69일 | [Altair](https://en.wikipedia.org/wiki/Altair), [arXiv astro-ph/0509236](https://arxiv.org/abs/astro-ph/0509236), [Vega](https://en.wikipedia.org/wiki/Vega) |
+
+### 카드의 사진
+
+카드의 사진 스무 장은 `tools/photos.py`가 주소와 출처, 쓸 수 있는 조건을 알고 있습니다. `python tools/photos.py list`로 볼 수 있고, `get`을 하면 내려받아 `assets/photos/README.md`에 출처를 함께 적습니다.
+NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 그대로)입니다. 2026-12-26에 사용자 허락을 받아 모두 내려받았고, 장마다의 출처는 [assets/photos/README.md](../assets/photos/README.md)에 있습니다.
+사진이 없는 곳은 게임에서 그린 모습을 보여 주고 그렇게 적습니다. 찍은 이는 카드의 사진 아래와 게임 메뉴의 출처에도 나옵니다.
+
+사진을 받고 나서 설명 글을 사진에 맞게 고쳤고, 아래에서 확인했습니다.
+
+| 사진 | 확인한 곳 |
+|---|---|
+| 수성(색을 다르게 살린 같은 사진 네 장) | [NASA](https://science.nasa.gov/photojournal/mercurys-true-color-is-in-the-eye-of-the-beholder) |
+| 금성(매리너 10호) | [NASA](https://science.nasa.gov/photojournal/venus-from-mariner-10/) |
+| 해왕성(보이저 2호) | [NASA](https://science.nasa.gov/photojournal/neptune-full-disk-view) |
+| 플레이아데스 | [NASA](https://science.nasa.gov/asset/hubble/annotated-image-of-the-pleiades-and-hst-field-of-view), [ESA/Hubble](https://esahubble.org/images/opo0420b/) |
+
+### 몸으로 하는 놀이 넷
+
+| 놀이 | 확인한 곳 |
+|---|---|
+| 미란다의 베로나 절벽, 바닥까지 12분 | [NASA](https://science.nasa.gov/image-article/apod-2020-november-29-verona-rupes-tallest-known-cliff-in-the-solar-system/), [APOD](https://apod.nasa.gov/apod/ap201129.html), [Verona Rupes](https://en.wikipedia.org/wiki/Verona_Rupes) |
+| 이오의 용암 호수 로키 파테라 | [UC Berkeley](https://news.berkeley.edu/2017/05/10/waves-of-lava-seen-in-ios-largest-volcanic-crater/), [JPL](https://www.jpl.nasa.gov/news/nasas-juno-gets-a-close-up-look-at-lava-lakes-on-jupiters-moon-io/), [Loki Patera](https://en.wikipedia.org/wiki/Loki_Patera) |
+| 달에서 걷고 뛰는 법 | [NASA ALSJ](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.gaits.html), [Smithsonian](https://www.smithsonianmag.com/air-space-magazine/mr-moonwalk-180967001), [Scientific American](https://www.scientificamerican.com/article/astronauts-may-moonwalk-faster-than-expected/), [MIT](https://news.mit.edu/2009/spacesuit-0813) |
+| 타이탄에서 사람 힘으로 날기 | [Leicester 대학 물리 학생 논문](https://journals.le.ac.uk/index.php/pst/article/view/2127), [ScienceDaily](https://www.sciencedaily.com/releases/2014/03/140303084300.htm) |
+
+### 산과 강
+
+| 산과 강 이야기 | 확인한 곳 |
+|---|---|
+| 지구의 바닷속 산맥 6만 5천 km | [NOAA](https://oceanservice.noaa.gov/facts/midoceanridge.html) |
+| 달의 해들리 골짜기 | [Rima Hadley](https://en.wikipedia.org/wiki/Rima_Hadley), [DLR](https://www.dlr.de/en/images/moon-special/hadley-rille-on-the-moon) |
+| 수성의 절벽과 얼음 | [NASA](https://www.nasa.gov/solar-system/the-incredible-shrinking-mercury-is-active-after-all/), [JPL](https://www.jpl.nasa.gov/news/nasa-spacecraft-finds-new-mercury-water-ice-evidence/) |
+| 금성의 발티스 계곡 6,800 km(논문에 따라 7,000~7,400 km) | [JPL](https://www.jpl.nasa.gov/news/longest-channel-in-the-solar-system-discovered), [Baltis Vallis](https://en.wikipedia.org/wiki/Baltis_Vallis) |
+| 올림푸스몬스 26 km(기준면에서는 21.9 km), 예제로의 옛 강 | [NASA Photojournal](https://science.nasa.gov/photojournal/pj-olympus-mons-26/), [Perseverance](https://science.nasa.gov/mission/mars-2020-perseverance/science-highlights/) |
+| 이오의 화산과 로키 파테라 | [Volcanism on Io](https://en.wikipedia.org/wiki/Volcanism_on_Io), [Loki Patera](https://en.wikipedia.org/wiki/Loki_Patera) |
+| 유로파의 얼음 등성이 | [JPL PIA01664](https://www.jpl.nasa.gov/images/pia01664-three-dimensional-view-of-double-ridges-on-europa) |
+| 토성 B 고리의 솟은 곳 2.5 km(3.5 km로 적은 자료도 있음) | [NASA](https://www.nasa.gov/image-article/tallest-peaks/), [JPL PIA12796](https://www.jpl.nasa.gov/images/pia12796-long-spiky-shadows/) |
+| 타이탄의 비드 강과 가장 높은 산 | [JPL](https://www.jpl.nasa.gov/news/cassini-finds-flooded-canyons-on-titan/), [Nature](https://www.nature.com/articles/536253a), [Mithrim Montes](https://en.wikipedia.org/wiki/Mithrim_Montes) |
+| 목성, 천왕성, 해왕성에는 땅이 없음 | [Jupiter](https://science.nasa.gov/jupiter/jupiter-facts/), [Uranus](https://science.nasa.gov/uranus/facts/), [Neptune](https://science.nasa.gov/neptune/facts) |
+| 명왕성의 텐징산과 질소 빙하 | [Tenzing Montes](https://en.wikipedia.org/wiki/Tenzing_Montes), [Geology of Pluto](https://en.wikipedia.org/wiki/Geology_of_Pluto) |
+
+### 보물찾기
+
+| 보물 이야기 | 확인한 곳 |
+|---|---|
+| 지구의 타임캡슐 | [Westinghouse Time Capsules](https://en.wikipedia.org/wiki/Westinghouse_Time_Capsules) |
+| 달의 골프공 | [USGA](https://www.usga.org/content/usga/home-page/articles/2021/02/shepard-moon-club-50th-anniversary-usga-museum.html), [Astronomy](https://www.astronomy.com/observing/alan-shepard-smacked-golf-balls-on-the-moon-and-now-we-know-where-they-landed/) |
+| 수성에 닿은 메신저호 | [NASA Photojournal](https://science.nasa.gov/photojournal/best-determination-of-messengers-impact-location/) |
+| 베네라 14호의 카메라 뚜껑 | [Venera 14](https://en.wikipedia.org/wiki/Venera_14), [NASA APOD](https://science.nasa.gov/image-article/apod-2021-march-17-the-surface-of-venus-from-venera-14/) |
+| 라이트 형제 비행기의 천 | [JPL PIA24291](https://www.jpl.nasa.gov/images/pia24291-swatch-of-wright-brothers-flyer-1-attached-to-mars-helicopter), [Space.com](https://www.space.com/ingenuity-mars-helicopter-wright-flyer-fabric) |
+| 주노의 작은 인형 셋 | [JPL](https://www.jpl.nasa.gov/news/juno-spacecraft-to-carry-three-figurines-to-jupiter-orbit/), [Space.com](https://www.space.com/12546-lego-figures-jupiter-juno-spacecraft.html) |
+| 갈릴레이의 관찰 공책 | [NASA](https://www.nasa.gov/history/410-years-ago-galileo-discovers-jupiters-moons), [Museo Galileo](https://brunelleschi.imss.fi.it/galileopalazzostrozzi/object/GalileoGalileiAutographDiaryOfObservationsOfJupiter.html), [미국 의회도서관](https://www.loc.gov/item/2021667673/) |
+| 유로파 클리퍼의 금속판 | [NASA, 시](https://science.nasa.gov/mission/europa-clipper/message-in-a-bottle-poem/), [NASA, 금속판](https://science.nasa.gov/mission/europa-clipper/europa-clipper-vault-plate/) |
+| 카시니의 서명 61만 6,400개 | [NASA](https://science.nasa.gov/resource/616400-signatures/), [JPL](https://www.jpl.nasa.gov/news/signatures-from-earth-board-spacecraft-to-saturn/) |
+| 타이탄에 간 노래 | [ESA](https://www.esa.int/Science_Exploration/Space_Science/Cassini-Huygens/Music2Titan_sounds_of_a_spaceprobe), [Music2Titan](https://en.wikipedia.org/wiki/Music2titan) |
+| 천왕성의 옛 이름 '조지의 별' | [Smithsonian](https://www.smithsonianmag.com/science-nature/the-georgian-planet-a-case-of-clever-marketing-37402558/), [Word Histories](https://wordhistories.net/2017/02/08/georgium-sidus/) |
+| 보이저의 금빛 레코드 | [NASA](https://science.nasa.gov/mission/voyager/golden-record-contents/greetings/), [Voyager 2](https://science.nasa.gov/mission/voyager/voyager-2) |
+| 명왕성까지 간 우표 | [USPS](https://about.usps.com/news/national-releases/2016/pr16_057.htm), [Guinness World Records](https://www.guinnessworldrecords.com/news/2016/7/us-postal-service-sends-stamp-to-pluto-on-nasas-new-horizons-spacecraft-436352) |
+
+| 먼 곳에 닿는 지구의 빛 | 확인한 곳 |
+|---|---|
+| 한글(1446), 반구대, 성덕대왕신종(771) | [훈민정음 해례](https://en.wikipedia.org/wiki/Hunminjeongeum_Haerye), [UNESCO 반구천](https://whc.unesco.org/en/list/1740), [Bell of King Seongdeok](https://en.wikipedia.org/wiki/Bell_of_King_Seongdeok) |
+| 아리아바타(499), 1054년의 초신성, 핼리 혜성 | [Aryabhata](https://en.wikipedia.org/wiki/Aryabhata), [NASA APOD](https://apod.nasa.gov/apod/ap250808.html), [NASA, Halley](https://www.nasa.gov/history/955-years-ago-halleys-comet-and-the-battle-of-hastings) |
+| 2만 년 전의 그릇, 네브라 원반 | [Science 2012](https://ui.adsabs.harvard.edu/abs/2012Sci...336.1696W/abstract), [ESA](https://www.esa.int/ESA_Multimedia/Images/2022/03/The_Nebra_Sky_Disc) |
+| 보이저 2호(2018), 1919년의 일식 | [JPL](https://www.jpl.nasa.gov/news/nasas-voyager-2-probe-enters-interstellar-space/), [ESA](https://www.esa.int/Science_Exploration/Space_Science/Relativity_and_the_1919_eclipse) |
+
+### 이웃의 말
+
+| 이웃의 말 옆에 적은 지구의 말 | 확인한 곳 |
+|---|---|
+| 휘파람말(라고메라섬) | [UNESCO](https://ich.unesco.org/en/RL/whistled-language-of-the-island-of-la-gomera-canary-islands-00172) |
+| 동서남북으로 말하는 구구이미티르말 | [Haviland](https://pages.ucsd.edu/~jhaviland/Publications/ETHOSw.Diags.pdf) |
+| 홀소리 어울림(터키말) | [Vowel harmony](https://en.wikipedia.org/wiki/Vowel_harmony) |
+| 첫소리를 되풀이하는 타갈로그말, 되풀이하는 인도네시아말 | [Tagalog grammar](https://en.wikipedia.org/wiki/Tagalog_grammar), [Indonesian Online](https://indonesian-online.com/some-notes-on-anak-ibu-dan-bapak/) |
+| 하는 일부터 말하는 아일랜드말 | [Verb-subject-object](https://en.wikipedia.org/wiki/Verb%E2%80%93subject%E2%80%93object_word_order) |
+| 긴 낱말 하나에 한 문장을 담는 말 | [Polysynthetic language](https://en.wikipedia.org/wiki/Polysynthetic_language) |
+| 어떻게 알게 됐는지 붙이는 케추아말 | [Faller](https://personalpages.manchester.ac.uk/staff/Martina.T.Faller/documents/Thesis-A4.pdf) |
+| 혀를 차는 코사말, 떠는 소리가 있는 스페인말 | [Xhosa](https://en.wikipedia.org/wiki/Xhosa_language), [Cambridge](https://www.cambridge.org/core/product/B1B8A27E37559029E3EC3436CCA9614F) |
+| 높낮이로 뜻이 바뀌는 베트남말, 말하는 요루바 북 | [MSU](https://openbooks.lib.msu.edu/vietnamese/chapter/section-2-tone-and-tone-marks/), [Frontiers](https://www.frontiersin.org/articles/10.3389/fcomm.2021.652542) |
+| 솔레솔, 하와이말, 고대 중국말, 끝말잇기 | [Solresol](https://en.wikipedia.org/wiki/Solresol), [Hawaiian phonology](https://en.wikipedia.org/wiki/Hawaiian_phonology), [Old Chinese](https://en.wikipedia.org/wiki/Old_Chinese), [Shiritori](https://en.wikipedia.org/wiki/Shiritori) |
+| 늑대의 울음, 속삭임 | [미국 국립공원청](https://www.nps.gov/articles/why-wolves-howl.htm), [UCL](https://www.phon.ucl.ac.uk/courses/spsci/iss/week4.php) |
+
+### 춤의 까닭
+
+2026-12-26에 확인했습니다. 몸짓은 상상이고, 까닭으로 적은 말만 사실입니다.
+
+| 춤 | 확인한 곳 |
+|---|---|
+| 지구 23.93시간, 화성 24.66시간, 목성 9.925시간 | [NASA NSSDC](https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html), [목성](https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html) |
+| 수성에서 해가 뜨고 다시 뜰 때까지 176일 | [NASA](https://science.nasa.gov/mercury/facts), [NASA Space Place](https://spaceplace.nasa.gov/all-about-mercury/) |
+| 해왕성의 바람이 소리보다 빠름 | [NASA SVS](https://science.nasa.gov/svs/supersonic-wind/) |
+| 타이탄에서 팔에 날개를 달고 날기 | [Space.com](https://space.com/24910-usain-bolt-could-fly-on-moon-titan.html), [레스터 대학교 학생 논문집](https://journals.le.ac.uk/index.php/pst/article/download/2127/2031) |
+| TRAPPIST-1의 e와 f가 3 대 2로 돎 | [arXiv 2406.08677](https://arxiv.org/html/2406.08677v1) |
+| 펄서 PSR B1257+12의 자전 | [PSR B1257+12](https://en.wikipedia.org/wiki/PSR_B1257%2B12) |
+| 시리우스의 짝별이 50년에 한 바퀴 | [arXiv 1703.10625](https://arxiv.org/pdf/1703.10625), [Sirius B](https://en.wikipedia.org/wiki/Sirius_B) |
+| 좀생이별이 한 구름에서 태어남 | [NASA SVS](https://science.nasa.gov/svs/tess-triples-size-of-pleiades-star-cluster/) |
+| 베텔기우스가 400일쯤마다 부풂 | [arXiv 2006.09837](https://arxiv.org/abs/2006.09837v5) |
+| 별에 바짝 붙은 행성의 용암 바다 | [NASA](https://science.nasa.gov/exoplanets) |
+| 발을 번갈아 드는 나미브 사막의 도마뱀 | [Meroles anchietae](https://en.wikipedia.org/wiki/Meroles_anchietae), [The Open University](https://www.open.edu/openlearn/nature-environment/natural-history/animals-the-extremes-the-desert-environment/content-section-2.3) |
+| 달의 비탈에 남은 바위 자국 | [NASA](https://science.nasa.gov/photojournal/bouncing-bounding-boulders/), [Eos](https://eos.org/articles/scientists-track-down-fresh-boulder-falls-on-the-moon) |
+
+금성의 거꾸로 도는 자전, 천왕성의 98도, 이오의 100 m 밀물, 유로파의 바다, 명왕성과 카론, 프록시마 b, 케플러-16, 오즈마 계획, 견우성, 직녀성, 북극성, 안드로메다는 이 문서의 다른 자리에 적은 곳과 같습니다.
+
+### 따로 찾아보지 않고 적은 것
+
+널리 알려진 값이라 셈하거나 외워서 적었고, 위의 자료로 하나하나 맞춰 보지는 않았습니다.
+
+- 북두칠성 국자 끝 두 별을 다섯 배 이으면 북극성이라는 길잡이, 궁수자리와 고래자리에서 어느 별이 가장 밝은지 같은 말 몇 줄
+- 블랙홀 반지름이 태양 하나 무게마다 2.95 km라는 것, 빛이 1초에 지구를 일곱 바퀴 반 돈다는 것
+- 철과 납이 녹는 온도, 공기가 없을 때 지구의 온도, 멀리서 사진에 찍힌 행성이 제 열로 빛난다는 설명
+- 천체와 별빛의 그림 색
+- 보물 이야기에서 해를 적은 널리 알려진 일들(스푸트니크, 가가린, 아폴로 11호, 허블과 웹 망원경, 해왕성·천왕성·명왕성·세레스의 발견, 그레고리력, 튀코의 새 별, 라이트 형제, 핼리 혜성의 1986년 탐사선, 쌍둥이 화성 탐사차, 화성의 두 달)
+- 모스 부호의 SOS, 크레셴도, 우리 시조의 네 박자, 앞뒤로 읽어도 같은 낱말, 코를 막으면 콧소리가 나지 않는 것, 터지는 소리와 입술 모양, 무전기로 말하는 차례
+- 춤의 까닭 가운데 고양이의 발끝 걸음, 떨면 열이 나는 것, 가스 행성에 디딜 땅이 없는 것, 별에서 알맞게 떨어져야 물이 흐른다는 것
+
+## 이용 조건 메모
+
+- NASA/JPL 자료는 공개 수치만 사용했고, NASA·JPL의 보증이나 제휴를 뜻하지 않습니다.
+- This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology,
+  under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.
+- This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.
+- Hipparcos: ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200.
+- 2MASS Redshift Survey: Huchra et al. 2012, ApJS 199, 26.
+
+## 상상으로 만든 것
+
+별빛 우체국과 집배원, 이웃과 그들의 말과 글자, 보물 지도와 돌림판, 부탁과 놀이, 꼬마 행성의 모양·크기·지형, 자원과 시설, 우표값과 이동 시간은 모두 게임 설정입니다.
+이름난 별 일곱 곁의 정거장과 외계행성 6,460곳의 마을도 상상입니다.
+**두그림자**(케플러-16 둘레를 도는 달)와 **맨뒷장**(안드로메다의 도서관)은 있는지 확인되지 않은 상상의 장소이고, 화면에도 그렇게 적습니다.
+실제로 이 천체들에서 생명체가 발견된 적은 없습니다.

@@ -1,0 +1,860 @@
+{
+ "balance_version": 3,
+ "note": "이 파일의 모든 수치는 게임 규칙(가정)이며 실제 관측값이 아닙니다.",
+ "start": {
+  "body_id": "sol.earth",
+  "fuel": 20,
+  "cargo": {
+   "metal": 50,
+   "ice": 20,
+   "parts": 20
+  }
+ },
+ "ship": {
+  "fuel_capacity": 40,
+  "cargo_capacity": 200
+ },
+ "time": {
+  "hours_per_tick": 1,
+  "epoch_jd": 2461406.5,
+  "epoch_label": "2027-01-01 00:00"
+ },
+ "travel": {
+  "note": "우표값(연료)은 받는 곳마다 정해져 있다. 같은 행성 식구(지구와 달, 목성의 달끼리…)는 near 규칙을 쓴다. ticks 는 1배속에서 걸리는 초.",
+  "near": {
+   "fuel": 5,
+   "ticks": 12
+  },
+  "families": [
+   [
+    "sol.earth",
+    "sol.earth.moon"
+   ],
+   [
+    "sol.jupiter",
+    "sol.jupiter.io",
+    "sol.jupiter.europa"
+   ],
+   [
+    "sol.saturn",
+    "sol.saturn.titan"
+   ]
+  ],
+  "places": {
+   "sol.earth": {
+    "fuel": 5,
+    "ticks": 24
+   },
+   "sol.earth.moon": {
+    "fuel": 5,
+    "ticks": 20
+   },
+   "sol.mars": {
+    "fuel": 15,
+    "ticks": 24
+   },
+   "sol.venus": {
+    "fuel": 20,
+    "ticks": 24
+   },
+   "sol.mercury": {
+    "fuel": 30,
+    "ticks": 26
+   },
+   "sol.jupiter": {
+    "fuel": 45,
+    "ticks": 30
+   },
+   "sol.jupiter.io": {
+    "fuel": 50,
+    "ticks": 30
+   },
+   "sol.jupiter.europa": {
+    "fuel": 55,
+    "ticks": 30
+   },
+   "sol.saturn": {
+    "fuel": 70,
+    "ticks": 32
+   },
+   "sol.saturn.titan": {
+    "fuel": 75,
+    "ticks": 32
+   },
+   "sol.uranus": {
+    "fuel": 85,
+    "ticks": 34
+   },
+   "sol.neptune": {
+    "fuel": 95,
+    "ticks": 36
+   },
+   "sol.pluto": {
+    "fuel": 105,
+    "ticks": 38
+   },
+   "proxima.b": {
+    "fuel": 140,
+    "ticks": 36
+   },
+   "sirius.isle": {
+    "fuel": 150,
+    "ticks": 36
+   },
+   "tauceti.isle": {
+    "fuel": 158,
+    "ticks": 36
+   },
+   "altair.isle": {
+    "fuel": 165,
+    "ticks": 36
+   },
+   "vega.isle": {
+    "fuel": 170,
+    "ticks": 36
+   },
+   "trappist1.e": {
+    "fuel": 175,
+    "ticks": 36
+   },
+   "gaiabh1": {
+    "fuel": 190,
+    "ticks": 38
+   },
+   "kepler16.moon": {
+    "fuel": 210,
+    "ticks": 38
+   },
+   "pleiades.isle": {
+    "fuel": 217,
+    "ticks": 39
+   },
+   "polaris.isle": {
+    "fuel": 222,
+    "ticks": 39
+   },
+   "betelgeuse.isle": {
+    "fuel": 232,
+    "ticks": 40
+   },
+   "psr1257.c": {
+    "fuel": 245,
+    "ticks": 40
+   },
+   "cygx1": {
+    "fuel": 260,
+    "ticks": 40
+   },
+   "sgra": {
+    "fuel": 290,
+    "ticks": 42
+   },
+   "andromeda.library": {
+    "fuel": 330,
+    "ticks": 45
+   },
+   "m87": {
+    "fuel": 370,
+    "ticks": 45
+   }
+  },
+  "exo": {
+   "fuel": 120,
+   "fuel_per_ten": 32,
+   "ticks": 32,
+   "ticks_per_ten": 3
+  }
+ },
+ "emergency_return": {
+  "body_id": "sol.earth",
+  "tick_multiplier": 3
+ },
+ "resupply": {
+  "body_id": "sol.earth",
+  "cargo_floor": {
+   "parts": 20,
+   "metal": 50,
+   "ice": 10
+  },
+  "fuel_floor": 20
+ },
+ "colony": {
+  "base_capacity": 100,
+  "deposit_amount": 1000,
+  "deposit_counts": {
+   "ore": 4,
+   "ice": 2,
+   "silicon": 2
+  }
+ },
+ "process_order": [
+  "solar",
+  "miner",
+  "refiner",
+  "assembler",
+  "fuel_plant",
+  "lab"
+ ],
+ "build_menu": [
+  "solar",
+  "miner",
+  "refiner",
+  "storage",
+  "lab",
+  "assembler",
+  "fuel_plant"
+ ],
+ "buildings": {
+  "solar": {
+   "name": "발전기",
+   "summary": "전기 10을 만들어요.",
+   "cost": {
+    "metal": 10,
+    "parts": 2
+   },
+   "power": 10
+  },
+  "miner": {
+   "name": "채굴기",
+   "summary": "자원 더미에서 2씩 캐요.",
+   "cost": {
+    "metal": 10,
+    "parts": 2
+   },
+   "power": -3,
+   "mine": 2,
+   "needs_deposit": true,
+   "stock_limit": {
+    "ice": 60,
+    "silicon": 60
+   }
+  },
+  "refiner": {
+   "name": "정제기",
+   "summary": "광석 2로 금속 1을 만들어요.",
+   "cost": {
+    "metal": 15,
+    "parts": 3
+   },
+   "power": -4,
+   "inputs": {
+    "ore": 2
+   },
+   "outputs": {
+    "metal": 1
+   }
+  },
+  "storage": {
+   "name": "창고",
+   "summary": "짐 100개를 더 넣을 수 있어요.",
+   "cost": {
+    "metal": 5
+   },
+   "power": 0,
+   "capacity": 100
+  },
+  "lab": {
+   "name": "연구소",
+   "summary": "금속 1로 연구를 1 쌓아요.",
+   "cost": {
+    "metal": 10,
+    "parts": 5
+   },
+   "power": -2,
+   "inputs": {
+    "metal": 1
+   },
+   "research": 1,
+   "reserve": {
+    "metal": 25
+   }
+  },
+  "assembler": {
+   "name": "부품 공장",
+   "summary": "금속 2와 실리콘 1로 부품을 만들어요.",
+   "cost": {
+    "metal": 20,
+    "parts": 4
+   },
+   "power": -4,
+   "inputs": {
+    "metal": 2,
+    "silicon": 1
+   },
+   "outputs": {
+    "parts": 1
+   },
+   "reserve": {
+    "metal": 20
+   },
+   "stock_limit": {
+    "parts": 30
+   },
+   "requires": "advanced_industry"
+  },
+  "fuel_plant": {
+   "name": "연료 합성기",
+   "summary": "얼음 2로 연료 1을 만들어요.",
+   "cost": {
+    "metal": 20,
+    "parts": 5
+   },
+   "power": -5,
+   "inputs": {
+    "ice": 2
+   },
+   "outputs": {
+    "fuel": 1
+   },
+   "stock_limit": {
+    "fuel": 40
+   },
+   "requires": "fuel_synthesis"
+  }
+ },
+ "mineable": {
+  "ore": null,
+  "ice": "advanced_industry",
+  "silicon": "advanced_industry"
+ },
+ "upgrades": [
+  {
+   "id": "mining_efficiency_1",
+   "research": 20,
+   "name": "단단한 드릴",
+   "effect": "채굴기마다 하나씩 더 캐요."
+  },
+  {
+   "id": "advanced_industry",
+   "research": 60,
+   "name": "부품 만들기",
+   "effect": "얼음과 실리콘을 캐고 부품 공장을 지을 수 있어요."
+  },
+  {
+   "id": "autonomous_construction",
+   "research": 120,
+   "name": "스스로 짓기",
+   "effect": "기지가 혼자서도 시설을 늘릴 수 있어요."
+  },
+  {
+   "id": "fuel_synthesis",
+   "research": 200,
+   "name": "연료 만들기",
+   "effect": "얼음으로 연료를 만드는 합성기를 지을 수 있어요."
+  }
+ ],
+ "mining_bonus": {
+  "mining_efficiency_1": 1
+ },
+ "autonomy": {
+  "requires": "autonomous_construction",
+  "interval_ticks": 5,
+  "max_labs": 3,
+  "max_assemblers": 2,
+  "max_fuel_plants": 1,
+  "max_storages": 6,
+  "storage_threshold_percent": 85
+ },
+ "log_limit": 40,
+ "planets": {
+  "note": "발전 세기·자원 분포·답례는 실제 특징에서 착안한 게임 설정입니다.",
+  "default": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 4,
+    "ice": 2,
+    "silicon": 2
+   }
+  },
+  "sol.earth": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   }
+  },
+  "sol.earth.moon": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 3,
+    "ice": 2,
+    "silicon": 3
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   },
+   "power_note": "햇빛이 고루 들어요."
+  },
+  "sol.mars": {
+   "solar_percent": 60,
+   "deposit_counts": {
+    "ore": 4,
+    "ice": 3,
+    "silicon": 1
+   },
+   "answer": {
+    "resource": "ice",
+    "amount": 10
+   },
+   "power_note": "태양에서 멀어 햇빛이 약해요."
+  },
+  "sol.venus": {
+   "solar_percent": 50,
+   "deposit_counts": {
+    "ore": 5,
+    "ice": 1,
+    "silicon": 2
+   },
+   "answer": {
+    "resource": "ore",
+    "amount": 20
+   },
+   "power_note": "구름이 두꺼워 어둑해요."
+  },
+  "sol.mercury": {
+   "solar_percent": 200,
+   "deposit_counts": {
+    "ore": 4,
+    "ice": 1,
+    "silicon": 3
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   },
+   "power_note": "태양이 가까워 햇빛이 세요."
+  },
+  "sol.jupiter": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   }
+  },
+  "sol.jupiter.io": {
+   "solar_percent": 160,
+   "deposit_counts": {
+    "ore": 5,
+    "ice": 1,
+    "silicon": 3
+   },
+   "answer": {
+    "resource": "ore",
+    "amount": 20
+   },
+   "power_note": "땅이 뜨거워 전기가 잘 나와요."
+  },
+  "sol.jupiter.europa": {
+   "solar_percent": 70,
+   "deposit_counts": {
+    "ore": 2,
+    "ice": 5,
+    "silicon": 1
+   },
+   "answer": {
+    "resource": "ice",
+    "amount": 10
+   },
+   "power_note": "얼음 밑 물살로 전기를 만들어요."
+  },
+  "sol.saturn": {
+   "solar_percent": 60,
+   "deposit_counts": {
+    "ore": 1,
+    "ice": 6,
+    "silicon": 2
+   },
+   "answer": {
+    "resource": "silicon",
+    "amount": 10
+   },
+   "power_note": "토성에 비친 햇빛까지 모아요."
+  },
+  "sol.saturn.titan": {
+   "solar_percent": 60,
+   "deposit_counts": {
+    "ore": 3,
+    "ice": 4,
+    "silicon": 1
+   },
+   "answer": {
+    "resource": "ice",
+    "amount": 10
+   },
+   "power_note": "느린 바람으로 전기를 만들어요."
+  },
+  "sol.uranus": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "sol.neptune": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   }
+  },
+  "sol.pluto": {
+   "solar_percent": 40,
+   "deposit_counts": {
+    "ore": 2,
+    "ice": 4,
+    "silicon": 3
+   },
+   "answer": {
+    "resource": "silicon",
+    "amount": 10
+   },
+   "power_note": "햇빛이 아주 희미해요."
+  },
+  "proxima.b": {
+   "solar_percent": 90,
+   "deposit_counts": {
+    "ore": 4,
+    "ice": 2,
+    "silicon": 3
+   },
+   "answer": {
+    "resource": "silicon",
+    "amount": 10
+   },
+   "power_note": "붉은 햇빛이 낮인 쪽에만 들어요."
+  },
+  "sirius.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "tauceti.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "silicon",
+    "amount": 10
+   }
+  },
+  "altair.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "vega.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   }
+  },
+  "trappist1.e": {
+   "solar_percent": 110,
+   "deposit_counts": {
+    "ore": 4,
+    "ice": 3,
+    "silicon": 2
+   },
+   "answer": {
+    "resource": "metal",
+    "amount": 10
+   },
+   "power_note": "붉은 해가 하늘에 크게 떠 있어요."
+  },
+  "kepler16.moon": {
+   "solar_percent": 120,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "pleiades.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "parts",
+    "amount": 10
+   }
+  },
+  "polaris.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "ore",
+    "amount": 20
+   }
+  },
+  "betelgeuse.isle": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   },
+   "answer": {
+    "resource": "silicon",
+    "amount": 10
+   }
+  },
+  "psr1257.c": {
+   "solar_percent": 130,
+   "deposit_counts": {
+    "ore": 5,
+    "ice": 1,
+    "silicon": 3
+   },
+   "answer": {
+    "resource": "ore",
+    "amount": 20
+   },
+   "power_note": "등대별의 빛줄기를 받아요."
+  },
+  "andromeda.library": {
+   "solar_percent": 100,
+   "deposit_counts": {
+    "ore": 0,
+    "ice": 0,
+    "silicon": 0
+   }
+  }
+ },
+ "bond": {
+  "note": "이웃과 쌓는 친밀도. 얻은 점수 × 단계 배율만큼 연료가 차고, 모든 곳의 단계 합만큼 연료 탱크가 커진다.",
+  "levels": [
+   {
+    "name": "낯선 사이",
+    "points": 0,
+    "fuel_percent": 100
+   },
+   {
+    "name": "아는 사이",
+    "points": 20,
+    "fuel_percent": 150
+   },
+   {
+    "name": "친구",
+    "points": 50,
+    "fuel_percent": 200
+   },
+   {
+    "name": "단짝",
+    "points": 90,
+    "fuel_percent": 250
+   },
+   {
+    "name": "식구",
+    "points": 140,
+    "fuel_percent": 300
+   }
+  ],
+  "capacity_per_level": 10,
+  "points": {
+   "greet": 6,
+   "deliver": 25,
+   "wish": 20,
+   "found": 3,
+   "new_star": 10,
+   "star_again": 4,
+   "gaze": 10,
+   "dance": 10,
+   "treasure": 12
+  },
+  "research": {
+   "greet": 3,
+   "wish": 10,
+   "found": 2
+  },
+  "game_rest_ticks": 30,
+  "max_stars": 3,
+  "letter_level": 3,
+  "gaze_level": 1
+ },
+ "trip": {
+  "note": "별자리 편지 길. 새로 딴 별마다 new_star, 이미 딴 별마다 star_again 만큼 연료를 받는다. 쉬는 시간은 없다.",
+  "new_star": 8,
+  "star_again": 2
+ },
+ "wheel": {
+  "note": "행성 돌림판. 거는 것도 꽝도 없다. 여덟 칸이 나올 가능성은 모두 같고(1/8), 한 번 돌리면 rest_ticks 동안 쉰다. fuel 은 연료, bond 는 친밀도, gift 는 그 행성에서 흔한 재료, story 는 행성 카드 이야기와 친밀도, again 은 쉬지 않고 한 번 더.",
+  "rest_ticks": 180,
+  "slots": [
+   {
+    "kind": "fuel",
+    "amount": 5
+   },
+   {
+    "kind": "bond",
+    "amount": 3
+   },
+   {
+    "kind": "gift",
+    "amount": 5
+   },
+   {
+    "kind": "fuel",
+    "amount": 10
+   },
+   {
+    "kind": "story",
+    "amount": 3
+   },
+   {
+    "kind": "bond",
+    "amount": 6
+   },
+   {
+    "kind": "fuel",
+    "amount": 15
+   },
+   {
+    "kind": "again",
+    "amount": 0
+   }
+  ]
+ },
+ "stamps": {
+  "note": "탐험 수첩. 도장 하나마다 fuel, 한 곳의 도장을 모두 모으면 page_fuel 만큼 연료를 더 받는다. ranks 는 모은 도장 수로 얻는 이름이다.",
+  "fuel": 2,
+  "page_fuel": 20,
+  "ranks": [
+   {
+    "from": 0,
+    "name": "첫걸음 탐험가"
+   },
+   {
+    "from": 5,
+    "name": "별빛 산책가"
+   },
+   {
+    "from": 15,
+    "name": "행성 탐험가"
+   },
+   {
+    "from": 35,
+    "name": "우주 여행가"
+   },
+   {
+    "from": 70,
+    "name": "별바다 항해사"
+   },
+   {
+    "from": 120,
+    "name": "은하 길잡이"
+   },
+   {
+    "from": 180,
+    "name": "우주 탐험 박사"
+   }
+  ]
+ },
+ "drift": {
+  "note": "연료가 모자란 채로 떠나면 길에서 떨어진다. 우표값의 least_percent 이상 있어야 떠날 수 있다. 남은 길을 태양 돛은 sail_percent, 스윙바이는 별 1·2·3개마다 swingby_percent 의 시간에 간다. 다른 별로 갈 때는 둥근 문까지 gate_* 틱이 걸린다. 구하러 온 이웃은 처음에 gift_first, 다음부터 gift_again 만큼 연료를 나눠 준다.",
+  "least_percent": 50,
+  "sail_percent": 300,
+  "swingby_percent": [
+   200,
+   150,
+   100
+  ],
+  "gate_sail": 30,
+  "gate_swingby": [
+   12,
+   9,
+   6
+  ],
+  "home_ticks": 14,
+  "friend_level": 2,
+  "gift_first": 60,
+  "gift_again": 20
+ },
+ "relay": {
+  "note": "블랙홀 중계소의 편지 새총. 새 기록이면 별마다 new_star, 다시 하면 별마다 star_again 만큼 연료를 받는다.",
+  "new_star": 20,
+  "star_again": 8,
+  "rest_ticks": 20,
+  "capsule_ticks": 120
+ },
+ "heroes": {
+  "haru": {
+   "greet_bonus": 2
+  },
+  "bori": {
+   "notice_percent": 200
+  },
+  "nabi": {
+   "jump_percent": 150
+  },
+  "dalgrak": {
+   "fuel_percent": 90
+  },
+  "kkomul": {
+   "rest_percent": 50
+  }
+ },
+ "neighbours": {
+  "count": 5,
+  "helper_mining_bonus": 1
+ },
+ "found": {
+  "count": 5
+ },
+ "exo": {
+  "neighbours": 3,
+  "found": 3,
+  "boxes_per_level": 3,
+  "box_fuel": 12
+ }
+}
