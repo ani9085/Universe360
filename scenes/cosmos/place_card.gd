@@ -19,9 +19,14 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_right = -36 - Touch.side
+	add_to_group(Touch.FITS)
+	refit()
 	pivot_offset_ratio = Vector2(1, 0)
 	visible = false
+
+
+func refit() -> void:
+	offset_right = -36 - Touch.side
 
 
 ## 윗변의 자리. 위쪽 임무 이름표의 높이가 바뀌면 따라 내려간다.

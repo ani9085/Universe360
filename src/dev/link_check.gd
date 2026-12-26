@@ -1,6 +1,7 @@
 extends Node
 ## 여러 컴퓨터가 이어진 여행과 시합을 스스로 해 보는 검사. 프로그램을 셋 띄워 서로 잇는다(이 컴퓨터 안에서만).
 ##   godot --path . -- --link=host   /  --link=guest1  /  --link=guest2      (tools/link_check.sh 가 한꺼번에 돌린다)
+##   godot --headless --path . -- --link=wait      컴퓨터가 방을 열고 2분 동안 사람 손으로 들어오는 친구를 맞는다. 가상 휴대폰에서는 주소 10.0.2.2 로 들어온다.
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Wire := preload("res://src/link/wire.gd")
@@ -42,7 +43,10 @@ func _ready() -> void:
 	_main.link.told.connect(func(words: String, _kind: String) -> void: print("소식  %s  %s" % [_role, words]))
 	_main.session.save_store.delete_all()          # 검사만 쓰는 저장 파일(user://dev_link/)
 	await get_tree().create_timer(0.5).timeout
-	if _role == "host":
+	if _role == "wait":
+		_main.link.port = Wire.PORT
+		await _greet_a_person()
+	elif _role == "host":
 		await _host()
 	else:
 		await _guest(1 if _role == "guest1" else 2)
@@ -97,6 +101,29 @@ func _on_ground(place: String) -> bool:
 func _gap(seat: int, to: Vector3) -> float:
 	var crew: Node3D = _main.view.crew
 	return RADIUS * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
+
+
+## 사람이 들어오면 함께 지구로 떠나, 말카드와 춤을 보이고 친구가 하는 일을 적는다.
+func _greet_a_person() -> void:
+	var link: Node = _main.link
+	_ok(link.host("haru", "127.0.0.1") == OK, "방을 연다")
+	_main.open_room()
+	if not await _until(func() -> bool: return link.crew.size() == 2, "친구가 들어왔다", 120.0):
+		return
+	await _wait(6.0)
+	_main.travel_together()
+	await _until(func() -> bool: return _on_ground(Schema.EARTH), "지구에 내렸다")
+	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 1 and _main.view.crew.people.values()[0]["doing"] == Crew.WALK, "친구가 곁에 섰다", 60.0)
+	var from: Vector3 = _main.view.crew.people.values()[0]["way"]
+	_main.say_card(1)
+	await _wait(4.0)
+	_main.view.toggle_dance()
+	_main.view.floor_.feel(1)
+	await _until(func() -> bool: return not link.crew.has(1) or RADIUS * from.angle_to(_main.view.crew.people[1]["way"]) > 5.0, "친구가 걷는 것이 보인다", 60.0)
+	await _until(func() -> bool: return not link.crew.has(1) or not Schema.bond_of(_state(), Schema.EARTH)["greeted"].is_empty(), "친구가 이웃에게 인사했다", 60.0)
+	await _wait(10.0)
+	print("어긋남 %d번" % link.losses)
+	link.leave()
 
 
 # ───────────────────────── 선장 ─────────────────────────
@@ -206,6 +233,8 @@ func _guest_trip(number: int) -> void:
 	await _knock("haru")
 	await _until(func() -> bool: return link.on() and _main.sheet() is RoomSheet, "방에 들어왔다")
 	await _until(func() -> bool: return _on_ground(Schema.EARTH), "선장의 여행을 받아 지구에 내렸다", 40.0)
+	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.has(0), "선장이 보인다")
+	_ok(_gap(0, _main.view.walker.normal) > 3.4, "선장과 겹치지 않게 내렸다(%.1fm)" % _gap(0, _main.view.walker.normal))
 	_ok(_main.session.visiting() and _main.session.hero_id() == link.crew[link.seat], "나는 %s 로 걷는다" % _main.session.hero_id())
 	await _wait(1.0)
 	var mine: int = link.seat

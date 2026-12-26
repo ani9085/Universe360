@@ -59,14 +59,20 @@ func setup(place: String) -> Control:
 		_open = ThumbButton.new().setup("puck", "talk", Say.t("말 건네기"), Touch.mm(11.0))
 		_open.pushed.connect(func() -> void: _tray.visible = not _tray.visible)
 		add_child(_open)
-		Ui.enlarge(_tray, Vector2(0, 1))
 		resized.connect(_seat)
+		add_to_group(Touch.FITS)
 		_seat()
 	return self
 
 
+func refit() -> void:
+	_seat()
+
+
 ## 걷는 막대 바로 위에 단추를, 그 오른쪽에 펼친 카드를 놓는다
 func _seat() -> void:
+	Ui.enlarge(_tray, Vector2(0, 1))
+	_open.resize(Touch.mm(11.0))
 	var foot := Touch.mm(WalkPad.PAD + 11.0)
 	_open.position = Vector2(Touch.side + Touch.mm(5.0), size.y - foot - Touch.mm(11.0))
 	_tray.offset_left = _open.position.x + Touch.mm(14.0)

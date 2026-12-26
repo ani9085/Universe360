@@ -91,6 +91,7 @@ var _sheet_holds := false
 var _late_toasts: Array = []      ## 놀이하는 동안 온 쪽지
 var _view_kind := ""
 var _map_open := false
+var _back_at := -1000             # 뒤로 가기를 마지막으로 들은 때(ms)
 var _was_on_ground := false
 var _last_log_seq := 0
 var _away_told := -AWAY_NEWS_TICKS   ## 떠나 있는 기지의 소식을 마지막으로 띄운 때(tick)
@@ -789,7 +790,12 @@ func _notification(what: int) -> void:
 
 
 ## 안드로이드의 뒤로 가기. 컴퓨터의 Esc 와 같고, 첫 화면에서는 게임을 닫는다.
+## 안드로이드는 한 번 누른 것을 몇 ms 사이에 두 번 알려 준다. 그대로 들으면 열자마자 닫히므로 뒤엣것은 듣지 않는다.
 func _go_back() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _back_at < 200:
+		return
+	_back_at = now
 	if not _in_game and _sheet == null and view is TitleView and not view.get("_picking"):
 		get_tree().quit()
 		return
@@ -797,7 +803,7 @@ func _go_back() -> void:
 		var event := InputEventAction.new()
 		event.action = "ui_cancel"
 		event.pressed = down
-		Input.parse_input_event(event)
+		get_window().push_input.call_deferred(event)        # Input.parse_input_event 는 다음 손짓이 올 때까지 묵혀 둔다
 
 
 func save_now() -> Dictionary:

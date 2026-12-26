@@ -7,6 +7,8 @@ extends Node
 ## 글쇠와 마우스 사건을 창에 직접 넣어 플레이어가 누르는 길을 그대로 지난다.
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
 
+const Touch := preload("res://src/ui/touch.gd")
+const Ui := preload("res://src/ui/ui_kit.gd")
 const WindowSize := preload("res://src/dev/window_size.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Say := preload("res://src/core/say.gd")
@@ -33,6 +35,7 @@ var _tick := 0
 var _woke := 0
 var _think := 0.0
 var _strangers := 0              ## 검사 중에 끼어든 진짜 마우스의 수
+var _taps := 0                      ## 손가락으로 누른 횟수
 var _lines: PackedStringArray = []
 var _slow := 0                   ## 기다리는 동안 한 장이 SLOWEST 보다 오래 걸린 수
 
@@ -77,7 +80,7 @@ func _ready() -> void:
 
 ## 검사하는 동안 진짜 마우스가 창 위를 지나가면 단추 누름이 취소된다. 로봇이 보낸 것만 듣는다.
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse and event.device != MINE:
+	if event is InputEventMouse and event.device != MINE and not (Touch.on and event.device == InputEvent.DEVICE_ID_EMULATION):
 		_strangers += 1
 		get_viewport().set_input_as_handled()
 
@@ -196,6 +199,17 @@ func _mouse(at: Vector2, button: MouseButton = MOUSE_BUTTON_NONE, down: bool = f
 
 
 func _click(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	if Touch.on and button == MOUSE_BUTTON_LEFT:           # TOUCH=phone, TOUCH=pad 로 돌리면 모든 단추를 손가락으로 누른다
+		for down: bool in [true, false]:
+			var event := InputEventScreenTouch.new()
+			event.position = get_viewport().get_final_transform() * at
+			event.pressed = down
+			Input.parse_input_event(event)
+			# 두 번에 한 번은 누르자마자 떼는 아주 짧은 톡이다. 한 번 누른 것이 두 번 눌리지 않는지도 이때 드러난다
+			for frame: int in range(4 if not down or _taps % 2 == 0 else 0):
+				await get_tree().process_frame
+		_taps += 1
+		return
 	_mouse(at)
 	await get_tree().process_frame
 	_mouse(at, button, true)
@@ -247,24 +261,48 @@ func _go_to(place: String) -> String:
 	return Say.t("%s 떠나기") % Korean.josa(_session().catalog.short_name(place), "으로")
 
 
+## 휴대폰에서는 긴 종이를 굴려야 보이는 단추가 있다. 굴려서 찾고, 어떤 단추였는지 적어 둔다.
+func _roll_to(button: Control) -> void:
+	var above := button.get_parent()
+	while above is Control and not above is ScrollContainer:
+		above = above.get_parent()
+	if above is ScrollContainer and not (above as Control).get_global_rect().grow(2.0).encloses(button.get_global_rect()):
+		_note("  (굴려서 찾음: %s%s)" % [button.text if button is Button else "", ", 빨간 단추" if button is Button and button.get_theme_stylebox("normal").get("bg_color") == Ui.POSTBOX else ""])
+		(above as ScrollContainer).ensure_control_visible(button)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+
+## 그림만 있는 칸을 누른다
+func _tap_cell(cell: Control) -> void:
+	if Touch.on:
+		await _roll_to(cell)
+	await _click(cell.get_global_rect().get_center())
+
+
 ## 단추의 한가운데를 마우스로 누른다. 화면 밖이거나 다른 것에 가려 있으면 실패로 친다.
 func _press(words: String, under: Node = null) -> bool:
 	var button := _find(words, under)
 	if button == null:
 		return _check(false, "단추 '%s' 찾기" % words)
-	var area := button.get_global_rect()
 	var screen := get_viewport().get_visible_rect()
+	if Touch.on:
+		await _roll_to(button)
+	var area := button.get_global_rect()
 	if button.disabled or not screen.grow(1.0).encloses(area):
 		return _check(false, "단추 '%s' 누를 수 있음(꺼짐 %s, 자리 %s)" % [words, button.disabled, area])
-	var heard := [false]
-	button.pressed.connect(func() -> void: heard[0] = true, CONNECT_ONE_SHOT)
+	var heard := [0]
+	var count := func() -> void: heard[0] += 1
+	button.pressed.connect(count)
 	await _click(area.get_center())
 	# 다른 프로그램이 앞으로 나오면 창이 누름을 놓칠 때가 있다. 단추가 그대로 있으면 한 번만 더 눌러 본다.
-	if not heard[0] and is_instance_valid(button) and button.is_visible_in_tree():
+	if heard[0] == 0 and is_instance_valid(button) and button.is_visible_in_tree():
 		_note("  (단추 '%s' 한 번 더 누름. 끼어든 마우스 %d번, 창이 앞에 있음 %s)" % [words, _strangers, get_window().has_focus()])
 		await _wait(0.6)
 		await _click(button.get_global_rect().get_center())
-	return _check(heard[0], "단추 '%s' 누르기" % words)
+	if is_instance_valid(button) and button.pressed.is_connected(count):
+		button.pressed.disconnect(count)
+	return _check(heard[0] == 1, "단추 '%s' 누르기%s" % [words, "" if heard[0] < 2 else "(한 번 눌렀는데 %d번 눌렸다)" % heard[0]])
 
 
 ## 떠나기를 누른다. 처음 가는 곳이면 행성 카드가 먼저 펼쳐지므로, 카드 안의 떠나기를 한 번 더 누른다.
@@ -732,7 +770,7 @@ func _outing() -> void:
 	var book: Control = _main.sheet()
 	if not _check(book != null and book.has_method("setup_stamps"), "탐험 수첩이 펼쳐진다"):
 		return
-	await _click((book._cells["treasure"] as Button).get_global_rect().get_center())
+	await _tap_cell(book._cells["treasure"])
 	await _wait(0.8)
 	_check("treasure" in _session().bond.stamped(_state(), MOON), "칸을 누르면 도장이 찍힌다")
 	# 단추는 찍을 것이 둘 넘게 쌓여야 나온다. 이 단계만 따로 돌리면 하나뿐이라 그 칸을 눌러 찍는다
@@ -740,7 +778,7 @@ func _outing() -> void:
 	if left.size() > 1:
 		await _press("이 쪽의 도장 모두 찍기")
 	elif left.size() == 1:
-		await _click((book._cells[left[0]] as Button).get_global_rect().get_center())
+		await _tap_cell(book._cells[left[0]])
 	await _wait(1.4)
 	_check(_session().bond.waiting(_state(), MOON).is_empty(), "해낸 일의 도장을 모두 찍는다(%d개)" % _session().bond.stamped(_state(), MOON).size())
 	await _shot("stamps")
@@ -764,7 +802,7 @@ func _outing() -> void:
 	await _key(KEY_T)
 	await _wait(0.7)
 	_check(_main.sheet() != null and _main.sheet().has_method("setup_stamps"), "T 로 탐험 수첩을 편다")
-	await _click((_main.sheet()._cells["wheel"] as Button).get_global_rect().get_center())
+	await _tap_cell(_main.sheet()._cells["wheel"])
 	await _wait(0.8)
 	_check("wheel" in _session().bond.stamped(_state(), MOON), "돌림판 도장도 찍는다")
 	await _key(KEY_ESCAPE)
@@ -787,7 +825,7 @@ func _yard() -> void:
 	if not _check(sheet != null and sheet.has_method("setup_bundle"), "놀이 보따리가 펼쳐진다"):
 		return
 	_check(sheet._cards.size() == 8, "놀이가 여덟 가지 있다")
-	await _click((sheet._cards[sheet._ids.find("tuho")] as Button).get_global_rect().get_center())
+	await _tap_cell(sheet._cards[sheet._ids.find("tuho")])
 	await _wait(0.5)
 	await _shot("bundle")
 	await _press("시작하기")
@@ -898,6 +936,10 @@ func _base() -> void:
 			await _wait(0.3)
 			await _shot("base_pile")
 			await _click(at)
+			if Touch.on:                             # 손끝이 자리를 가리므로 한 번 누르면 자리만 보이고, 한 번 더 눌러야 짓는다
+				_check(view.yard.land()["buildings"].size() == 1, "한 번 누르면 지을 자리만 보인다")
+				await _wait(0.4)
+				await _click(at)
 			placed = view.yard.land()["buildings"].size() == 2
 			break
 	_check(placed, "더미를 눌러 채굴기를 짓는다")
@@ -940,9 +982,9 @@ func _album() -> void:
 	await _shot("letter")
 	var id: String = sheet._letter["id"]
 	var wrong := (int(sheet._letter["right"]) + 1) % int(sheet._choices.size())
-	await _click(sheet._choices[wrong].get_global_rect().get_center())
+	await _tap_cell(sheet._choices[wrong])
 	_check(sheet._choices[wrong].disabled and id not in _state()["letters"]["right"], "틀린 답은 다시 고르게 한다")
-	await _click(sheet._choices[int(sheet._letter["right"])].get_global_rect().get_center())
+	await _tap_cell(sheet._choices[int(sheet._letter["right"])])
 	await _wait(0.6)
 	_check(id in _state()["letters"]["right"], "바른 답을 고르면 소인이 찍힌다")
 	await _shot("letter_right")
@@ -953,6 +995,14 @@ func _album() -> void:
 
 func _save_and_load() -> void:
 	_note("■ 저장하고 이어 하기")
+	for twice: int in range(2):             # 안드로이드는 한 번 누른 것을 두 번 알려 준다
+		get_window().propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.6)
+	_check(_main.sheet() != null, "휴대폰의 뒤로 가기로 가방(메뉴)을 연다")
+	await get_tree().create_timer(0.3, true, false, true).timeout        # 검사는 시간을 빨리 돌리므로 진짜 시계로 기다린다
+	get_window().propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.6)
+	_check(_main.sheet() == null, "한 번 더 누르면 가방을 덮는다")
 	await _key(KEY_ESCAPE)
 	await _wait(0.6)
 	await _shot("pause")

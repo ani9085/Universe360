@@ -19,6 +19,9 @@ static var dots := 8.1         ## 1mm에 들어가는 화면 점(캔버스 좌�
 static var grow := 1.0         ## 이름표를 키우는 곱. 태블릿 1.0, 휴대폰 1.3
 static var side := 0.0         ## 카메라 구멍과 둥근 모서리가 가리는 양옆의 폭. 돌려 쥐어도 되게 두 쪽을 같게 비운다
 
+## 화면 크기가 바뀌면(돌려 쥐기, 접는 휴대폰 펴기, 창 나누기) 크기를 다시 맞출 것들의 무리. 저마다 refit() 이 있다.
+const FITS := "fits_the_hand"
+
 static var _pretend := ""
 
 
@@ -38,6 +41,7 @@ static func fit(window: Window) -> void:
 	var real := Vector2(window.size)
 	if real.x < 1.0 or real.y < 1.0:
 		return
+	var before := [dots, grow, side]
 	window.content_scale_factor = clampf(real.x / real.y * BASE.y / BASE.x, 1.0, ZOOM)
 	var each := minf(real.x / BASE.x, real.y / BASE.y) * window.content_scale_factor
 	dots = PRETEND.get(_pretend, DisplayServer.screen_get_dpi() / 25.4 / each)
@@ -47,6 +51,14 @@ static func fit(window: Window) -> void:
 	var safe := DisplayServer.get_display_safe_area()
 	if OS.has_feature("mobile") and safe.has_area():
 		side = maxf(safe.position.x, real.x - safe.end.x) / each
+	if before != [dots, grow, side] and window.is_inside_tree():
+		window.get_tree().call_group_flags(SceneTree.GROUP_CALL_DEFERRED, FITS, "refit")
+
+
+## 컴퓨터에서 흉내 내는 동안 접거나 편다. kind: phone | pad
+static func fold(window: Window, kind: String) -> void:
+	_pretend = kind
+	fit(window)
 
 
 ## 사진을 찍을 때 글자판이 올라온 척하는 키(화면 높이의 몇 배). 놀이에서는 늘 0

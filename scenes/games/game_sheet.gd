@@ -96,6 +96,7 @@ var _papers: Control            ## 종이 이름표들이 놓이는 층
 var _intro: Control
 var _result: Control
 var _pips: Control
+var _shut: Control                ## 오른쪽 위 닫기
 var _marks: Array = []
 var _pip_total := 0
 var _pip_words := ""
@@ -352,21 +353,10 @@ func _build_tags() -> void:
 		keys = Thumbs.guide(_id(), keys, _thumb_plan())
 	_guide.set_meta("bare", keys.is_empty())
 	_guide.add_child(_key_line(keys))
+	_shut = corner
 	if Touch.on:
-		for part: Array in [[tag, Vector2.ZERO], [corner, Vector2(1, 0)], [_guide, Vector2(0.5, 1)]]:
-			Ui.enlarge(part[0], part[1])
-		_pips.scale = Vector2.ONE * Touch.grow
-		_pips.offset_top = 34.0 - 34.0 * Touch.grow - 12.0
-		if _style == "board":              # 판을 가리지 않게 왼쪽 아래 구석에 붙인다
-			_guide.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-			_guide.grow_horizontal = Control.GROW_DIRECTION_END
-			_guide.pivot_offset_ratio = Vector2(0, 1)
-			_guide.offset_left = 20 + Touch.side
-			_guide.offset_right = _guide.offset_left
-		tag.position = Vector2(20 + Touch.side, 20)
-		corner.offset_left = -20 - Touch.side
-		corner.offset_right = -20 - Touch.side
-		corner.offset_top = 20
+		_grow_tags()
+		add_to_group(Touch.FITS)
 	_guide.visible = false
 	_papers.add_child(_guide)
 	# 이웃의 말풍선
@@ -376,6 +366,31 @@ func _build_tags() -> void:
 	_balloon.add_child(_balloon_label)
 	_balloon.visible = false
 	_papers.add_child(_balloon)
+
+
+## 손가락으로 노는 기기에서는 이름표를 키워 구석에 붙인다
+func _grow_tags() -> void:
+	for part: Array in [[_tag, Vector2.ZERO], [_shut, Vector2(1, 0)], [_guide, Vector2(0.5, 1)]]:
+		Ui.enlarge(part[0], part[1])
+	_pips.scale = Vector2.ONE * Touch.grow
+	_pips.offset_top = 34.0 - 34.0 * Touch.grow - 12.0
+	if _style == "board":                  # 판을 가리지 않게 왼쪽 아래 구석에 붙인다
+		_guide.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_guide.grow_horizontal = Control.GROW_DIRECTION_END
+		_guide.pivot_offset_ratio = Vector2(0, 1)
+		_guide.offset_left = 20 + Touch.side
+		_guide.offset_right = _guide.offset_left
+	_tag.position = Vector2(20 + Touch.side, 20)
+	_shut.offset_left = -20 - Touch.side
+	_shut.offset_right = -20 - Touch.side
+	_shut.offset_top = 20
+
+
+## 놀이하는 도중에 화면 크기가 바뀌었을 때
+func refit() -> void:
+	_grow_tags()
+	goal(_tag_goal.text)
+	_layout()
 
 
 func _id() -> String:

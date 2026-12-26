@@ -44,6 +44,13 @@ func setup(thing: String, sign_: String, name_: String, across: float, ring: Col
 	return self
 
 
+func resize(across: float) -> void:
+	_across = across
+	custom_minimum_size = Vector2(across, across)
+	size = custom_minimum_size
+	queue_redraw()
+
+
 func swap(thing: String, sign_: String, name_: String) -> void:
 	_art = Icons.thing(thing)
 	_sign = sign_

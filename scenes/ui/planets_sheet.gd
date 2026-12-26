@@ -186,6 +186,7 @@ func _show(id: String) -> void:
 	for key: String in _slots:
 		(_slots[key] as Button).add_theme_stylebox_override("normal", Ui.outline(Ui.AIRBLUE, 0, 0, 3) if key == id else Ui.box(Ui.CLEAR))
 	Ui.clear(_detail)
+	let_go()
 	var session: RefCounted = _main.session
 	var state: Dictionary = session.state()
 	var name_: String = session.catalog.short_name(id)
@@ -222,6 +223,7 @@ func _show(id: String) -> void:
 	var go := Ui.action(Say.t("지도에서 보기"), func() -> void: _main.show_on_map(id), 24)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_detail.add_child(go)
+	keep_in_reach(go)
 
 
 ## 짧은 숫자들 [[이름, 값]…]

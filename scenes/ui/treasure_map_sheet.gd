@@ -20,7 +20,7 @@ func setup_map(main: Node, place: String, facts: Dictionary) -> void:
 	_facts = facts
 	var session: RefCounted = main.session
 	_inks = Treasures.of(session, place)["inks"]
-	setup(Say.t("보물 지도"), BOARD + SIDE + 40.0 + 80.0, {"subtitle": session.worlds.title(place)})
+	setup(Say.t("보물 지도"), BOARD + SIDE + 40.0 + 80.0, {"subtitle": session.worlds.title(place), "whole": true})
 	var spot: Vector2 = facts["spot"]
 	_reach = clampf(maxf(maxf(spot.length(), (facts["hero"] as Vector2).length()), 110.0) * 1.18, 200.0, WHOLE)
 	var line := Ui.row(40)

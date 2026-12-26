@@ -82,6 +82,9 @@ func _input(event: InputEvent) -> void:
 			_up(event.index, event.position)
 	elif event is InputEventScreenDrag:
 		_move(event.index, event.position, event.relative)
+	# 엔진의 단추는 손가락도 스스로 알아듣는다. 그대로 흘려보내면 짧게 톡 누른 것이 손가락으로 한 번, 마우스로 또 한 번 눌린다
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		get_viewport().set_input_as_handled()
 
 
 func _down(finger: int, at: Vector2) -> void:
@@ -89,7 +92,6 @@ func _down(finger: int, at: Vector2) -> void:
 		var taker: Variant = _takers[number]
 		if is_instance_valid(taker) and taker.is_visible_in_tree() and taker.finger_down(finger, at):
 			_held[finger] = taker
-			get_viewport().set_input_as_handled()
 			return
 	_free[finger] = at
 	if _pointer < 0:
@@ -108,7 +110,6 @@ func _move(finger: int, at: Vector2, by: Vector2) -> void:
 		if is_instance_valid(_held[finger]):
 			_held[finger].finger_move(finger, at)
 			_pass_on(finger, at)
-		get_viewport().set_input_as_handled()
 		return
 	if not _free.has(finger):
 		return
@@ -134,7 +135,6 @@ func _pass_on(finger: int, at: Vector2) -> void:
 func _up(finger: int, at: Vector2) -> void:
 	if _held.has(finger):
 		_lift(finger)
-		get_viewport().set_input_as_handled()
 		return
 	_free.erase(finger)
 	if finger == _pointer:

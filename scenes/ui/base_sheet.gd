@@ -24,7 +24,7 @@ func setup_base(main: Node, place: String, yard: Node3D) -> void:
 	_main = main
 	_where = place
 	_yard = yard
-	setup(Colony.base_title(main.session.catalog.short_name(place)), WIDE + 80.0, {"cover": "board", "side": "right", "shade": false, "top": 32.0})
+	setup(Colony.base_title(main.session.catalog.short_name(place)), WIDE + 80.0, {"cover": "board", "side": "right", "shade": false, "top": 32.0, "roll": true})
 	var tabs := Ui.row(8)
 	for id: String in TABS:
 		var tab := Ui.choice(Say.t(TABS[id]), id == _tab, func() -> void: _open(id), Ui.SMALL)

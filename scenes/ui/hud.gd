@@ -78,6 +78,7 @@ func setup(session: RefCounted, main: Node) -> void:
 	if Touch.on:
 		_grow()
 		get_window().size_changed.connect(_grow, CONNECT_DEFERRED)
+		add_to_group(Touch.FITS)
 
 
 # ───────────────────────── 손가락 ─────────────────────────
@@ -106,6 +107,10 @@ func _covered(at: Vector2) -> bool:
 
 
 ## 화면이 작을수록 이름표를 키우고, 카메라 구멍과 둥근 모서리를 피한다
+func refit() -> void:
+	_grow()
+
+
 func _grow() -> void:
 	home.x = 36.0 + Touch.side
 	_place.position = home
@@ -116,6 +121,8 @@ func _grow() -> void:
 	_seat_tools()
 	Ui.enlarge(_prompt, Vector2(1, 0.5))
 	Ui.enlarge(_help, Vector2(0.5, 1), minf(Touch.grow, 1.15))
+	_jump.resize(Touch.mm(JUMP))
+	_beside_jump.call_deferred()
 	_jump.position = Vector2(get_viewport_rect().size.x - Touch.side - Touch.mm(JUMP + 4.5), get_viewport_rect().size.y - 40.0 - 100.0 * Touch.grow - Touch.mm(JUMP) * 1.22)
 	_hunt.position = Vector2(home.x, _place.position.y + (_place.size.y + 14.0) * Touch.grow)
 

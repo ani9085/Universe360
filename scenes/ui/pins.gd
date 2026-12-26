@@ -3,6 +3,7 @@ extends Control
 
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const EDGE := Vector2(120, 110)
 const FLOOR := 190.0             ## 아래쪽 가장자리. "F 말 걸기" 쪽지를 가리지 않게 더 띄운다
@@ -46,6 +47,10 @@ func show_pins(pins: Array, camera: Camera3D) -> void:
 			tag.position = middle + way * stretch - own * 0.5
 		else:
 			tag.position = screen - Vector2(own.x * 0.5, own.y)
+		# 가장자리의 이름표가 잘리지 않게, 카메라 구멍이 있는 쪽은 그만큼 더 안으로 들인다
+		var rim := 14.0 + Touch.side
+		tag.position.x = clampf(tag.position.x, rim, maxf(area.x - own.x - rim, rim))
+		tag.position.y = maxf(tag.position.y, 14.0)
 	for key: String in _tags.keys():
 		if not alive.has(key):
 			_tags[key].queue_free()

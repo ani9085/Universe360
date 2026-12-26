@@ -118,7 +118,8 @@ func _right(session: RefCounted, id: String, leaving: bool, short: bool) -> Cont
 	half.add_child(Ui.para(_honest(session, id), RIGHT, Ui.SMALL, Ui.INK_SOFT))
 	half.add_child(Ui.para(Say.t("숫자가 온 곳: %s.") % Card.source(id), RIGHT, Ui.SMALL, Ui.INK_SOFT))
 	if leaving:
-		half.add_child(Ui.gap(18))
+		var above := Ui.gap(18)
+		half.add_child(above)
 		_go = func() -> void: _main.depart(id, short, true)
 		var go := Ui.action(Say.t("%s 떠나기") % Korean.josa(session.catalog.short_name(id), "으로"), _go, 24)
 		var line := Ui.row(14)
@@ -128,6 +129,8 @@ func _right(session: RefCounted, id: String, leaving: bool, short: bool) -> Cont
 			key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			line.add_child(key)
 		half.add_child(line)
+		keep_in_reach(line)
+		above.visible = line.get_parent() == half
 		Ui.focus(go)
 	return half
 

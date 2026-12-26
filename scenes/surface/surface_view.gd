@@ -62,6 +62,9 @@ const EARSHOT := 90.0          ## 이만큼 안에 있는 친구의 말만 소�
 const COMPANY: Array = [Vector2(7.5, 4.5), Vector2(-7.5, 4.5), Vector2(12.5, 10.0)]   ## 길동무가 걷는 자리(옆, 뒤)
 
 var world: Node3D
+## 함께 내린 친구들이 겹쳐 서지 않게 자리마다 비켜 선다(로켓에서 먼 쪽으로 x, 뒤로 -y 미터)
+const STAND := [Vector2.ZERO, Vector2(4.6, 0.6), Vector2(1.0, -5.0), Vector2(5.6, -4.4)]
+
 var walker: Node3D
 var folk: Node3D
 var yard: Node3D
@@ -180,7 +183,8 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		_put_chest(_buried, true)
 	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
 	# 로켓이 마을 상징물을 가리지 않게 착륙장 옆에 내려선다.
-	walker.put(toward * 2.0 + toward.orthogonal() * WorldScene.STEP_OUT, toward)
+	var beside: Vector2 = STAND[clampi(main.link.seat, 0, STAND.size() - 1)]
+	walker.put(toward * (2.0 + beside.y) + toward.orthogonal() * (WorldScene.STEP_OUT + beside.x), toward)
 	if leaving:
 		walker.hero.visible = false
 		return

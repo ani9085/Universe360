@@ -69,6 +69,13 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_camera.make_current()
 	_aim(true)
 	_build_menu()
+	add_to_group(Touch.FITS)
+
+
+## 화면 크기가 바뀌면 차림표를 다시 놓는다
+func refit() -> void:
+	if _menu != null and not _picking:
+		_build_menu()
 
 
 func on_state(_state: Dictionary) -> void:

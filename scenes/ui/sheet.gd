@@ -28,13 +28,14 @@ const FINE := 1.25                 ## 휴대폰에서 넘치는 종이는 이만
 const ONE_LOOK := 1.12                ## 이만큼만 키워도 다 들어가는 종이는 굴리지 않고 한눈에 보인다
 var _grown := 1.0              ## 작은 화면에서 종이를 키운 곱
 var _cap := 9.0                ## 자리가 잡힌 뒤의 곱. 쪽을 넘겨도 종이가 다시 커지지는 않는다
+var _kept: Control                ## 굴리는 칸 밑에 붙박아 둔 단추
 var _news := 0
 var _growing := false
 var _whole := false            ## 조금 작아져도 늘 한눈에 다 보여야 하는 종이(돌림판처럼 그림과 단추가 짝인 것)
 var _lifted := 0.0             ## 글자판을 피해 밀어 올린 만큼
 
 
-## options: side, shade(bool), closable(bool), whole(휴대폰에서도 굴리지 않고 한눈에), scroll(내용이 이 높이를 넘으면 안에서 굴림), subtitle, cover(cover.gd 의 물건 이름)
+## options: side, shade(bool), closable(bool), whole(휴대폰에서도 굴리지 않고 한눈에), scroll(내용이 이 높이를 넘으면 안에서 굴림), roll(손가락으로 노는 기기에서 넘치면 안에서 굴릴지. 가운데 종이는 늘 그렇다), subtitle, cover(cover.gd 의 물건 이름)
 func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	_side = options.get("side", "center")
 	_whole = options.get("whole", false)
@@ -92,7 +93,7 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	body = Ui.column(16)
 	body.custom_minimum_size.x = width - 80.0
 	_scroll_limit = float(options.get("scroll", 0.0))
-	if Touch.on and _side == "center" and options.get("roll", true):
+	if Touch.on and options.get("roll", _side == "center"):
 		_scroll_limit = maxf(_scroll_limit, 1.0)
 	if _scroll_limit > 0.0:
 		_scroll = ScrollContainer.new()
@@ -112,14 +113,18 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	)
 	if Touch.on:
 		set_anchors_preset(Control.PRESET_TOP_LEFT)
-		tree_entered.connect(func() -> void: get_parent_control().resized.connect(func() -> void:
-			_cap = 9.0
-			_settle()
-			_place()
-		))
+		tree_entered.connect(func() -> void: get_parent_control().resized.connect(refit))
+		add_to_group(Touch.FITS)
 	else:
 		resized.connect(_place)
 	return self
+
+
+## 화면 크기가 바뀌면 종이의 크기를 처음부터 다시 잡는다
+func refit() -> void:
+	_cap = 9.0
+	_settle()
+	_place()
 
 
 ## 나타나기: 흐림과 12px 올라오기. 내용이 바뀌어 자리를 다시 잡아도 어긋나지 않게 올라온 만큼을 따로 센다.
@@ -143,6 +148,26 @@ func add_to_head(node: Control) -> void:
 	_head.add_child(node)
 	if closable:
 		_head.move_child(node, _head.get_child_count() - 2)
+
+
+## 휴대폰에서는 긴 종이를 안에서 굴린다. 그때 '지금 할 일' 단추가 굴려야만 보이는 곳에 숨지 않게 굴리는 칸 밑에 붙박아 둔다.
+## 고른 것에 따라 단추가 바뀌는 종이는 새로 부르면 앞의 것과 바뀌고, 단추가 없어지면 let_go() 로 치운다.
+func keep_in_reach(part: Control) -> void:
+	let_go()
+	if not is_instance_valid(_scroll) or not Touch.on or Touch.grow <= 1.1:
+		return
+	if part.get_parent() != null:
+		part.get_parent().remove_child(part)
+	part.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_scroll.get_parent().add_child(part)
+	_kept = part
+
+
+func let_go() -> void:
+	if is_instance_valid(_kept):
+		_kept.get_parent().remove_child(_kept)
+		_kept.queue_free()
+	_kept = null
 
 
 func close() -> void:

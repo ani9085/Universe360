@@ -19,11 +19,16 @@ var _level := 1.0
 var _stop := -1
 
 
+func refit() -> void:
+	position = Vector2(36 + Touch.side, 32)
+	Ui.enlarge(self, Vector2.ZERO, minf(Touch.grow, 1.18))
+
+
 func setup(count: int) -> Control:
 	add_theme_stylebox_override("panel", Ui.paper_style("paper", 22, 16))
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	position = Vector2(36 + Touch.side, 32)
-	Ui.enlarge(self, Vector2.ZERO, minf(Touch.grow, 1.18))
+	add_to_group(Touch.FITS)
+	refit()
 	var column := Ui.column(6)
 	add_child(column)
 	var head := Ui.row(8)

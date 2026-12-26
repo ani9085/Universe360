@@ -2,6 +2,7 @@ extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
 ## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
+const Touch := preload("res://src/ui/touch.gd")
 const WindowSize := preload("res://src/dev/window_size.gd")
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
@@ -36,10 +37,16 @@ func _ready() -> void:
 		number += 1
 		var began := Time.get_ticks_msec()
 		await _go(name_)
+		if not _fold().is_empty():           # 놀던 기기를 접거나 폈다가 찍는다: --touch=phone --fold=pad
+			Touch.fold(get_window(), _fold())
+			await wait(0.8)
 		await RenderingServer.frame_post_draw
 		var image := get_viewport().get_texture().get_image()
 		var file := "%s/%02d_%s.png" % [_folder, number, name_.replace("/", "_").replace("=", "-").replace("@", "-").replace(":", "-")]
 		image.save_png(file)
+		if not _fold().is_empty():
+			Touch.fold(get_window(), "phone" if _fold() == "pad" else "pad")
+			await wait(0.3)
 		print("찍음 %s  (%d ms, 그리기 %d, 삼각형 %d, FPS %d, 그림 %d MB, 모형 %d MB)" % [file.get_file(), Time.get_ticks_msec() - began,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second(),
@@ -66,6 +73,13 @@ func press(action: String) -> void:
 	event.pressed = false
 	Input.parse_input_event(event)
 	await get_tree().process_frame
+
+
+static func _fold() -> String:
+	for word: String in preload("res://src/dev/args.gd").list():
+		if word.begins_with("--fold="):
+			return word.get_slice("=", 1)
+	return ""
 
 
 ## 규칙을 건너뛰고 그 자리의 상태를 만든다(찍기 전용).

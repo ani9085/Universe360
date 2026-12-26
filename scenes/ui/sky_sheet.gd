@@ -174,5 +174,3 @@ func _process(_delta: float) -> void:
 func _on_sky_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.button_mask != 0:
 		_stage.glance(event.relative)
-	elif event is InputEventScreenDrag:
-		_stage.glance(event.relative)

@@ -1,5 +1,7 @@
 extends RefCounted
-## JSON 저장소. 임시 파일에 쓰고 → 다시 읽어 검증하고 → 기존 정상 파일을 백업으로 돌린 뒤 교체한다.
+## JSON 저장소. 임시 파일에 쓰고 → 다시 읽어 검증하고 → 기존 정상 파일을 백업으로 베낀 뒤, 임시 파일의 이름을 바꿔 덮어쓴다.
+## 저장 파일이 없는 순간을 두지 않는다. 휴대폰의 저장 장치는 '있던 파일을 덮어쓰는 이름 바꾸기'라야 내용부터 적어 두므로,
+## 배터리가 갑자기 나가도 앞의 저장이나 새 저장이 온전히 남는다(빈 파일이 되지 않는다).
 ## 저장에 실패하면 기존 파일을 그대로 둔다. 미래 스키마 파일은 덮어쓰지 않고 오류로 알린다.
 
 const Say := preload("res://src/core/say.gd")
@@ -51,18 +53,15 @@ func save(state: Dictionary) -> Dictionary:
 	if not written["ok"]:
 		_remove(temp_path)
 		return _result(false, "WRITE_FAILED", Say.t("저장한 내용을 확인하지 못했어요. 앞서 저장한 것은 그대로 있어요."))
-	var had_main := FileAccess.file_exists(path)
-	if had_main:
-		if existing["ok"]:
-			_remove(backup_path)
-			if _rename(path, backup_path) != OK:
-				_remove(temp_path)
-				return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
-		else:
-			_remove(path)
+	if existing["ok"]:
+		var copied := path + ".old"
+		if _copy(path, copied) != OK or _rename(copied, backup_path) != OK:
+			_remove(copied)
+			_remove(temp_path)
+			return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
 	if _rename(temp_path, path) != OK:
-		if had_main and existing["ok"]:
-			_rename(backup_path, path)
+		if existing["ok"] and not FileAccess.file_exists(path):      # 윈도우는 덮어쓸 파일을 먼저 지운다
+			_copy(backup_path, path)
 		_remove(temp_path)
 		return _result(false, "WRITE_FAILED", Say.t("저장 파일을 바꾸지 못했어요. 앞서 저장한 것은 그대로 있어요."))
 	return _result(true, "OK", Say.t("저장했어요."))
@@ -123,6 +122,10 @@ func _read(target: String) -> Dictionary:
 
 func _rename(from: String, to: String) -> Error:
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
+
+
+func _copy(from: String, to: String) -> Error:
+	return DirAccess.copy_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
 
 
 func _remove(target: String) -> void:
