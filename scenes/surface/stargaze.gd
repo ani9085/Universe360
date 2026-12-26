@@ -115,7 +115,7 @@ func _find_seat(more: Array, galaxy: bool) -> void:
 	var suns: Array = [world.sun_way]
 	if world.look.has("sun2"):
 		suns.append(Looks.direction(world.look["sun2"]["way"]))
-	var walls: Array = world.clear_spots.map(func(spot: Dictionary) -> Array: return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"])])
+	var walls: Array = world.big_spots().map(func(spot: Dictionary) -> Array: return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"])])
 	walls.append([Vector3.UP, 12.0])
 	for hill: Dictionary in world.scenery.hills:
 		walls.append([hill["way"], float(hill["radius"]) * 0.9])

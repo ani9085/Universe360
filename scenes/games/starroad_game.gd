@@ -5,6 +5,7 @@ extends "res://scenes/games/game_sheet.gd"
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Road := preload("res://src/content/starroad.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
 const Glide := preload("res://scenes/games/glide_game.gd")
 const RADIUS := PlanetMap.RADIUS
 const CLEAR := 7.0                         ## 땅과 언덕에서 이만큼 위로 길을 띄운다
@@ -38,6 +39,7 @@ var _over := -1.0                          ## 누군가 결승문을 지난 뒤 
 var _slips: Dictionary = {}                ## 자동으로 달릴 때 이번 일을 놓치는가
 var _stride: Array = [0.0, 0.0]
 var _real := 0.0
+var _reach := 5.0                          ## 두 사람의 몸통 반지름을 더한 값. 이보다 가까우면 옆으로 비킨다
 
 
 func info() -> Dictionary:
@@ -112,6 +114,12 @@ func prepare() -> void:
 
 func begin() -> void:
 	_figures = [stage.hero, stage.guest]
+	_reach = 0.0
+	for node: Node3D in _figures:
+		_reach += Footprint.girth(node.model) * 3.5
+	_reach = clampf(_reach, 3.0, 6.4)
+	for one: Dictionary in road.runners:
+		one["x"] = signf(one["home"]) * maxf(Road.LANE, _reach * 0.5 + 0.1)      # 몸집이 큰 이웃과도 어깨가 닿지 않게 선다
 
 
 ## 땅과 언덕을 비켜 가게 길의 높이를 잰다. 8 m 마다 둘레에서 가장 높은 곳을 찾고 부드럽게 잇는다.
@@ -523,6 +531,7 @@ func play(delta: float) -> void:
 			_hear(who, road.keep_up(who, _place_of(1 - who)))
 	if duo and road.runners[0]["state"] == "run" and road.runners[1]["state"] == "run":
 		_shove()
+	_part(delta)
 	if duo and not both_here():
 		_tell(delta)
 	_move_things()
@@ -589,6 +598,16 @@ func _tell(delta: float) -> void:
 	var who := my_seat()
 	var one: Dictionary = road.runners[who]
 	wire.call(who, {"spot": [snappedf(one["s"], 0.01), snappedf(one["x"], 0.01), snappedf(one["y"], 0.01), one["state"]]})
+
+
+## 몸이 서로 통과하지 않게 비켜 달린다. 혼자 할 때는 이웃이 비켜 주고, 둘이 할 때는 저마다 비킨다.
+func _part(delta: float) -> void:
+	for who: int in ([0, 1] if duo else [1]):
+		if duo and not is_mine(who):
+			continue
+		var other: Dictionary = road.runners[1 - who]
+		if other["state"] in ["run", "done"]:
+			road.part(who, other["x"], other["s"], other["y"], _reach, delta)
 
 
 func _shove() -> void:
@@ -711,7 +730,18 @@ func _pose(who: int, delta: float) -> void:
 		turn = turn * Basis(Vector3.RIGHT, (Road.DROP - one["left"]) * 4.2)
 	elif one["dizzy"] > 0.0:
 		turn = turn * Basis(Vector3.FORWARD, sin(road.time * 26.0) * 0.22 * float(one["dizzy"]))
-	node.global_transform = Transform3D(turn.scaled(Vector3.ONE * 3.5), _spot(one["s"], one["x"], one["y"]))
+	var at := _spot(one["s"], one["x"], one["y"])
+	node.seated = 0.0
+	if state in ["fall", "lift"]:
+		# 길 아래 땅에 닿으면 땅속으로 꺼지지 않고 주저앉아 거품을 기다린다. 닿기 전에 몸을 바로 세운다.
+		var flat := PlanetMap.from_sphere(at)
+		var above: float = at.length() - RADIUS - maxf(stage.world.height_at(flat.x, flat.y), stage.world.level - 1.5)
+		if above < 7.0:
+			turn = turn.orthonormalized().slerp(_frame(one["s"], one["x"]), 1.0 - smoothstep(0.5, 7.0, above))
+		if above < 0.0:
+			at -= at.normalized() * above
+			node.seated = 1.0
+	node.global_transform = Transform3D(turn.scaled(Vector3.ONE * 3.5), at)
 	if running and is_mine(who):
 		_stride[who] += delta * (4.4 if one["boost"] > 0.0 else 3.4)
 		if _stride[who] >= 1.0:
@@ -719,7 +749,7 @@ func _pose(who: int, delta: float) -> void:
 			Sfx.pace(hero_id if who == 0 else friend_id, "hard", 0.45)
 	_bubbles[who].visible = state == "lift"
 	if state == "lift":
-		_bubbles[who].global_position = _spot(one["s"], one["x"], one["y"] + 3.4)
+		_bubbles[who].global_position = at + at.normalized() * 3.4
 
 
 ## 혼자면 내 뒤를, 한 컴퓨터에서 둘이면 둘이 함께 보이는 자리를 따라간다.

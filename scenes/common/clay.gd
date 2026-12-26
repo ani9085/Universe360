@@ -62,6 +62,18 @@ static func to_vector(value: Array) -> Vector3:
 	return Vector3(value[0], value[1], value[2])
 
 
+## 꽃과 갈대를 헤치고 선 이들 [Vector4(자리, 몸 너비 m)]. 여덟까지만 본다.
+static func tread(feet: Array) -> void:
+	var soft: ShaderMaterial = material("soft")
+	var many := mini(feet.size(), 8)
+	soft.set_shader_parameter("tread_count", many)
+	if many > 0:
+		var spots := feet.slice(0, 8)
+		while spots.size() < 8:
+			spots.append(Vector4.ZERO)
+		soft.set_shader_parameter("treads", PackedVector4Array(spots))
+
+
 static func material(kind: String) -> Material:
 	if _materials.has(kind):
 		return _materials[kind]
@@ -91,6 +103,11 @@ static func material(kind: String) -> Material:
 			ice.set_shader_parameter("print_strength", 0.05)
 			ice.set_shader_parameter("shade_tint", Color(0.45, 0.62, 0.78))
 			made = ice
+		"soft":
+			# 지나가면 옆으로 눕는 꽃과 갈대
+			var soft := ShaderMaterial.new()
+			soft.shader = CLAY_SHADER
+			made = soft
 		_:
 			var clay := ShaderMaterial.new()
 			clay.shader = CLAY_SHADER

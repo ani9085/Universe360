@@ -34,6 +34,7 @@ const SHAPES := {
 	"bond_full": [FILL, '<path d="M12 20.500C5.700 16.300 2.700 12.800 2.700 9A5 5 0 0 1 12 6.300 5 5 0 0 1 21.300 9c0 3.800-3 7.300-9.300 11.500z"/>'],
 	"wheel": [LINE, '<circle cx="12" cy="13" r="8"/><path d="M12 5v16M4 13h16M6.300 7.300l11.400 11.400M17.700 7.300 6.300 18.700"/><path d="M12 4.500 10.200 1.800h3.600z" fill="#INK#"/>'],
 	"book": [LINE, '<path d="M6 3.500h12.500v17H6z"/><path d="M3.500 7H6M3.500 12H6M3.500 17H6"/><circle cx="12.300" cy="10" r="3.200"/><path d="M9.300 16.500h6"/>'],
+	"note": [LINE, '<path d="M9 17.500V5.500l10-2v12"/><path d="M9 9l10-2"/><ellipse cx="6.500" cy="17.500" rx="2.700" ry="2.200" fill="#INK#"/><ellipse cx="16.500" cy="15.500" rx="2.700" ry="2.200" fill="#INK#"/>'],
 	"land": [LINE, '<path d="M12 3.500v11M7 10l5 5 5-5"/><path d="M4 20h16"/>'],
 	"launch": [LINE, '<path d="M12 16V4.500M7 9l5-5 5 5"/><path d="M4 20h16"/>'],
 	"search": [LINE, '<circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5.500 5.500"/>'],
@@ -48,7 +49,7 @@ const SHAPES := {
 
 ## 모형을 찍은 물건 그림이 있는 이름. 뜻이 같은 이름은 같은 물건을 쓴다.
 const THINGS := {"map": "map", "constellation": "constellation", "planet": "planet", "album": "album", "book": "book", "base": "base", "menu": "menu",
-		"letter": "letter", "bond": "bond", "bond_full": "bond", "star": "star", "fuel": "fuel", "clock": "clock", "lock": "lock", "gift": "gift", "rocket": "rocket", "box": "box", "wheel": "wheel"}
+		"letter": "letter", "bond": "bond", "bond_full": "bond", "star": "star", "fuel": "fuel", "clock": "clock", "lock": "lock", "gift": "gift", "rocket": "rocket", "box": "box", "wheel": "wheel", "dance": "dance"}
 
 static var _cache: Dictionary = {}
 

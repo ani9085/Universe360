@@ -14,6 +14,7 @@ const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
+const Dances := preload("res://src/content/dances.gd")
 
 var _balance: RefCounted
 var _worlds: RefCounted
@@ -40,6 +41,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _collect(state, command)
 		"PLAY":
 			return _play(state, command)
+		"DANCE":
+			return _dance(state, command)
 		"GAZE":
 			return _gaze(state, command)
 		"DELIVER":
@@ -228,6 +231,24 @@ func _gaze(state: Dictionary, command: Dictionary) -> Dictionary:
 	_letters.grant(next, "gaze")
 	var message := Say.t("%s에서 함께 별을 봤어요. %s") % [_worlds.title(place_id), _gain_text(_add_points(next, place_id, _balance.bond_points("gaze")))]
 	Schema.add_log(next, "GAZE", message, place_id)
+	return Schema.result(true, "OK", message, next)
+
+
+## 이웃 곁에서 그곳의 춤을 함께 췄다. 말이 통하기 전에도 할 수 있다. 한 곳에 한 번 배운다.
+func _dance(state: Dictionary, command: Dictionary) -> Dictionary:
+	var place_id: String = command["place_id"]
+	var dance := Dances.of_place(place_id)
+	if dance.is_empty():
+		return _error(state, "INVALID_TARGET", Say.t("여기서는 배울 춤이 없어요."))
+	var next := state.duplicate(true)
+	if Schema.bond_of(state, place_id)["danced"]:
+		return Schema.result(true, "OK", "", next)
+	var known := dance in Dances.learnt(state)        # 같은 종족의 다른 마을에서 이미 배운 춤
+	_open(next, place_id)["danced"] = true
+	var gained := _gain_text(_add_points(next, place_id, _balance.bond_points("dance")))
+	var message := (Say.t("'%s'을 함께 췄어요. %s") if known else Say.t("'%s'을 배웠어요. %s")) % [Dances.title(dance), gained]
+	message += _set_box(state, next, place_id)
+	Schema.add_log(next, "DANCE", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
 

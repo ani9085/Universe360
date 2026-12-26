@@ -74,6 +74,7 @@ const SOUNDS := {
 			{"from": 52.0, "to": 96.0, "long": 2.8, "loud": 0.6, "fade": 1.6}],
 	"retro": [{"noise": "low", "from": 420.0, "to": 1300.0, "long": 2.7, "loud": 0.9, "attack": 1.3, "fade": 0.0, "throb": [23.0, 0.35]}, {"from": 96.0, "to": 50.0, "long": 2.7, "loud": 0.45, "attack": 1.2, "fade": 0.0}],
 	"boom": [{"from": 100.0, "to": 36.0, "long": 0.5, "loud": 1.0, "fade": 4.0}, {"noise": "low", "from": 620.0, "to": 110.0, "long": 0.7, "loud": 0.9, "fade": 4.0}, {"noise": "high", "from": 2600.0, "long": 0.45, "at": 0.03, "loud": 0.12, "fade": 3.0}],
+	"jingle": [{"noise": "high", "from": 5200.0, "long": 0.13, "loud": 0.26, "throb": [46.0, 0.8]}, {"from": 3136.0, "long": 0.16, "loud": 0.10, "fade": 5.0, "tones": GLASS}, {"from": 190.0, "to": 120.0, "long": 0.07, "loud": 0.55, "fade": 4.0}],
 	"hatch": [{"noise": "high", "from": 3000.0, "long": 0.16, "loud": 0.22, "swell": true}, {"from": 300.0, "to": 820.0, "bend": 0.5, "at": 0.13, "long": 0.09, "loud": 0.45, "fade": 2.0, "tones": ROUND}],
 	"whoosh": [{"noise": "band", "from": 500.0, "to": 2600.0, "bend": 0.7, "long": 0.42, "loud": 0.9, "swell": true}],
 	"splash": [{"noise": "band", "from": 1800.0, "to": 700.0, "long": 0.3, "loud": 0.9, "fade": 4.0}, {"from": 420.0, "to": 1200.0, "bend": 0.5, "at": 0.05, "long": 0.07, "loud": 0.3, "tones": ROUND},

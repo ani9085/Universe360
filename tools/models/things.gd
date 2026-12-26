@@ -15,6 +15,7 @@ const LIST := {
 	"lock": ["t_lock", Vector2(8, -16), 2.2, true], "nose": ["t_nose", Vector2(6, 0), 4.4, false], "tail": ["t_tail", Vector2(6, 0), 3.2, false],
 	"gift": ["giftbox", Vector2(10, -20), 0.0, true], "rocket": ["ship", Vector2(8, 0), 0.0, true, 90.0],
 	"box": ["t_crate", Vector2(16, -28), 2.8, true], "wheel": ["planetwheel", Vector2(4, 0), 0.0, true],
+	"dance": ["t_dance", Vector2(8, -14), 2.6, true],
 }
 
 ## 아직 비어 있는 모습도 쓰는 것

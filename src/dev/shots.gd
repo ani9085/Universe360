@@ -68,12 +68,23 @@ func press(action: String) -> void:
 
 
 ## 규칙을 건너뛰고 그 자리의 상태를 만든다(찍기 전용).
+static func _seed() -> int:
+	for word: String in OS.get_cmdline_user_args():
+		if word.begins_with("--seed="):
+			return int(word.trim_prefix("--seed="))
+	return 360
+
+
 func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> void:
-	if not _main._in_game:
+	var fresh: bool = not _main._in_game
+	if fresh:
 		_main.start_new("haru")
 	if _main.sheet() != null:
 		_main.close_sheet()
 	var state: Dictionary = _main.session.state()
+	if fresh:
+		state["world_seed"] = _seed()        # 돌릴 때마다 같은 마을이 나와야 고치기 전과 견줄 수 있다
+		state["colonies"] = {}
 	state["ship"]["body_id"] = place
 	state["ship"]["mode"] = Schema.ORBIT
 	state["ship"]["destination_id"] = null
@@ -296,7 +307,7 @@ func _open_lobby() -> void:
 	_main.link.crew_changed.emit()
 
 
-## friends=<세계>[/slip][/walk]  친구 둘과 한 행성에 선 모습
+## friends=<세계>[/slip][/walk][/dance]  친구 둘과 한 행성에 선 모습
 func _friends(place: String, parts: PackedStringArray) -> void:
 	_stage(place, true)
 	await wait(3.0)
@@ -315,6 +326,12 @@ func _friends(place: String, parts: PackedStringArray) -> void:
 	_main.link.carded.emit(2, 4)
 	if "slip" in parts:
 		_main.link.called.emit(1, {"game": "starroad", "place": place, "index": 0, "tier": 0, "easy": false, "seed": 3})
+	if "dance" in parts:
+		_main.view.toggle_dance()
+		await wait(0.5)
+		_main.link.moved.emit(1, 1, 1)
+		_main.link.moved.emit(2, 4, 2)
+		await wait(2.0)
 	await wait(1.0)
 
 
@@ -369,6 +386,30 @@ func _act(word: String) -> void:
 			var angle := deg_to_rad(float(value.get_slice("+", 0)))
 			var spot := Vector2(sin(angle), -cos(angle)) * float(value.get_slice("+", 1))
 			view.walker.put(spot, spot.normalized() if value.get_slice_count("+") < 3 else spot.normalized().rotated(deg_to_rad(float(value.get_slice("+", 2)))))
+			await wait(1.2)
+		"hill":
+			# 그 갈래의 산(hill=<갈래>[+<꼭대기에서 떨어진 m>]) 위에 선다
+			for hill: Dictionary in view.world.scenery.hills:
+				if hill["kind"] == value.get_slice("+", 0):
+					var peak := PlanetMap.from_sphere((hill["way"] as Vector3) * PlanetMap.RADIUS)
+					var back := float(value.get_slice("+", 1)) if "+" in value else 0.0
+					view.walker.put(peak + peak.normalized() * back, -peak.normalized())
+					break
+			await wait(1.2)
+		"prop":
+			# 그 모형(prop=<이름>[+<몇 번째>[+<떨어진 m>]]) 곁에 선다
+			var wanted := value.get_slice("+", 0)
+			var which := int(value.get_slice("+", 1)) if value.get_slice_count("+") > 1 else 0
+			var away := float(value.get_slice("+", 2)) if value.get_slice_count("+") > 2 else 0.0
+			var meshes: Array = preload("res://scenes/common/clay.gd").bundle(wanted)["parts"].values()
+			for item: Dictionary in view.world._props:
+				if item["refs"].is_empty() or (item["refs"][0][0] as MultiMesh).mesh not in meshes or (item["flat"] as Vector2).length() > 150.0:
+					continue
+				which -= 1
+				if which < 0:
+					var spot: Vector2 = item["flat"]
+					view.walker.put(spot - spot.normalized() * away, spot.normalized())
+					break
 			await wait(1.2)
 		"close":
 			await _close_to(int(value))
@@ -492,6 +533,18 @@ func _act(word: String) -> void:
 			if value == "sol.earth.moon":
 				_main.sheet().press_all()
 				await wait(2.4)
+		"dance":
+			# 춤판. dance=<표정 번호> 면 그 표정을 짓는다(0 이면 콧노래)
+			view.toggle_dance()
+			await wait(0.5)
+			if int(value) > 0:
+				view.floor_.feel(int(value) - 1)
+		"hits":
+			# 여덟 박 가운데 몇 박을 맞추고 배운 모습
+			view.floor_._sheet.show_dance(view.floor_.id, "learnt", int(value))
+		"next":
+			view.toggle_dance()
+			await wait(0.6)
 		"wait":
 			await wait(float(value))
 

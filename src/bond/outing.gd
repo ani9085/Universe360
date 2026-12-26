@@ -4,7 +4,7 @@ extends "res://src/bond/bond.gd"
 
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 
-const KINDS: Array = ["arrive", "card", "greet", "play", "wish", "found", "sky", "treasure", "wheel"]
+const KINDS: Array = ["arrive", "card", "greet", "play", "wish", "found", "sky", "dance", "treasure", "wheel"]
 const FULL_TANK_BOND := 3        ## 연료나 재료를 더 실을 수 없을 때 대신 받는 친밀도
 const RELAY_KINDS: Array = ["arrive", "card", "sling"]
 
@@ -56,6 +56,8 @@ func done(state: Dictionary, place_id: String, kind: String) -> bool:
 			return bond["found"].size() >= _balance.found_count(place_id)
 		"sky":
 			return bond["gazed"]
+		"dance":
+			return bond["danced"]
 		"treasure":
 			return bond["dug"]
 		"wheel":

@@ -4,7 +4,8 @@ extends "res://scenes/ui/sheet.gd"
 ## 첫 만남이면 인사부터 한다. 편지 건네기, 놀기, 부탁, 숨은 물건 묻기를 여기서 고른다.
 
 signal spoke(seconds: float)
-signal cheered
+signal cheered(face: String)
+signal wants_dance
 signal wants_game(id: String)
 signal asked_hint
 signal wants_sky
@@ -27,6 +28,7 @@ const GESTURES := {
 	"wave": ["손 흔들기", "손을 크게 흔들었어요. %s 똑같이 흔들어요."],
 	"echo": ["들은 말 따라 하기", "들은 소리를 따라 했어요. %s 깜짝 놀라 다시 말해 줘요."],
 	"draw": ["그림 그려 보이기", "땅에 지구와 우체통을 그렸어요. %s 그 옆에 자기 집을 그려요."],
+	"dance": ["춤춰 보이기", "내가 좋아하는 춤을 췄어요. %s 신이 나서 자기 춤을 보여 줘요."],
 }
 ## 이곳 말로 말했을 때 이웃이 하는 말
 const DELIGHT: Array = ["와, 방금 우리말로 한 거야? 한 번만 더 해 줘!", "소리가 조금 웃기지만 다 알아들었어.", "우리 할머니가 들으면 깜짝 놀라실 거야.",
@@ -108,7 +110,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 func _greet() -> void:
 	_main.session.dispatch({"type": "GREET", "place_id": _where, "neighbour_id": _index})
 	_say(_person["hello"])
-	cheered.emit.call_deferred()
+	cheered.emit.call_deferred(_person.get("mood", "happy"))
 	_show_word()
 	_show_choices()
 
@@ -209,7 +211,7 @@ func _speak(entry: Dictionary) -> void:
 	gestured.emit("echo")
 	_say(Say.t(DELIGHT[_praise % DELIGHT.size()]))
 	_praise += 1
-	cheered.emit()
+	cheered.emit("wow")
 	_extra.add_child(Ui.para(Say.t("내가 '%s' 하고 말했어요.") % entry["text"], LEFT, Ui.SMALL, Ui.INK_SOFT))
 
 
@@ -257,6 +259,8 @@ func _show_choices() -> void:
 		_acts.add_child(Ui.button(Say.t("같이 별 보기"), func() -> void: wants_sky.emit()))
 	if _index == session.bond.map_keeper(_where) and not bond["dug"]:
 		_acts.add_child(Ui.button(Say.t("보물 지도 보기"), func() -> void: wants_map.emit()))
+	if not bond["danced"] and _acts.get_child_count() < MOST:
+		_acts.add_child(Ui.button(Say.t("같이 춤추기"), func() -> void: wants_dance.emit()))
 	if bond["found"].size() < session.balance.found_count(_where) and _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button(Say.t("숨은 물건 묻기"), _ask_hint))
 	if _acts.get_child_count() < MOST:
@@ -295,7 +299,7 @@ func _show_reply(post: Dictionary) -> void:
 	if not result["ok"]:
 		_show_choices()
 		return
-	cheered.emit()
+	cheered.emit(post.get("mood", "happy"))
 	Ui.clear(_extra)
 	_quiet()
 	_extra.add_child(Ui.text(Say.t("%s에게 보내는 답장") % post["from"], Ui.BODY, Ui.INK, true))
@@ -331,7 +335,7 @@ func _show_wish() -> void:
 	var give := Ui.action(Say.t("%s %d개 주기") % [name_, need], func() -> void:
 		var result: Dictionary = session.dispatch({"type": "GIFT", "place_id": _where})
 		if result["ok"]:
-			cheered.emit()
+			cheered.emit("love")
 			Ui.clear(_extra)
 			_say(wish["thanks"])
 		_show_choices()
@@ -352,6 +356,7 @@ func _tell_story() -> void:
 	var stories: Array = [_person["hello"], _main.session.worlds.arrive_text(_where), _person["talk"]]
 	_say(stories[_story % stories.size()])
 	if _story % stories.size() == 0:
+		cheered.emit(_person.get("mood", "happy"))
 		_show_word()
 	_story += 1
 

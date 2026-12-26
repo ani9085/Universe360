@@ -207,7 +207,8 @@ func _carry(from: int, to: int, t: float, side: float) -> void:
 	var a := _seat(from)
 	var b := _seat(to)
 	var doll: Node3D = _dolls[_seats[from]]
-	doll.position = a.lerp(b, smooth) + Vector3(0, sin(smooth * PI) * 0.8, sin(smooth * PI) * side * 2.5)
+	# 나란히 선 자매들과 몸이 겹치지 않게 넉넉히 앞뒤로 비켜 돈다
+	doll.position = a.lerp(b, smooth) + Vector3(0, sin(smooth * PI) * 0.8, pow(maxf(sin(smooth * PI), 0.0), 0.6) * side * 3.9)
 
 
 func _shine(delta: float) -> void:

@@ -532,7 +532,16 @@ func _pose(node: Node3D, who: int, at_: Vector2, delta: float) -> void:
 	else:
 		turn = Basis(Vector3.UP, PI + (-0.45 if who == 0 else 0.45))
 	var out := _leap_out()
-	var middle := Vector3(at_.x, at_.y + hop + out.x, (0.0 if who == 0 else -3.5) + out.y)
+	var back := 0.0
+	if who == 1 and started and not fall.landed:
+		# 바짝 따라붙으면 이웃이 옆과 뒤로 조금 더 물러난다. 그러지 않으면 두 몸이 겹쳐 보인다.
+		var gap: Vector2 = at_ - fall.at
+		var near := 1.0 - smoothstep(3.0, 8.0, gap.length())
+		back = 3.5 + 1.5 * near
+		at_ += (gap.normalized() if gap.length() > 0.1 else Vector2.RIGHT) * 2.0 * near
+	elif who == 1:
+		back = 3.5
+	var middle := Vector3(at_.x, at_.y + hop + out.x, out.y - back)
 	if fall.landed:
 		middle.y = fall.at.y + hop + 2.4
 	node.global_transform = _set.global_transform * Transform3D(turn.scaled(Vector3.ONE * 3.5), middle - turn * Vector3(0, FEET - 0.2, 0))

@@ -8,7 +8,7 @@ const RISE := 7.6
 const SINK := -4.0
 const SLIDE := 11.0
 const LOW := 5.0                          ## 땅에서 이만큼은 떠 있다
-const HIGH := 30.0
+const HIGH := 38.0
 
 var _heading := Vector3.FORWARD           ## 착륙장에서 날아 나가는 쪽(전역)
 var _right := Vector3.RIGHT
@@ -24,6 +24,7 @@ var _eye_high := 10.0
 var _wings: Array = []
 var _beat := 0.0
 var _lift := 0.0                          ## 0 서 있음 → 1 엎드려 날기
+var _guide_high := 8.0                    ## 앞서 나는 이웃의 높이(산을 넘느라 고친 값)
 var _passed := 0
 var _state := "fly"                       ## fly → land
 var _down := 0.0
@@ -51,6 +52,7 @@ func prepare() -> void:
 	_climb = 0.0
 	_slide = 0.0
 	_lift = 0.0
+	_guide_high = 8.0
 	_passed = 0
 	_state = "fly"
 	_down = 0.0
@@ -86,6 +88,7 @@ func _place_hoops() -> void:
 		var hoop := _make_hoop()
 		stage.props.add_child(hoop)
 		var along := TAU * (number + 1.25) / (count + 1.75)
+		high = minf(maxf(high, _ground(along, side) + _radius + 3.0), HIGH - 3.0)
 		hoop.global_transform = Transform3D(_frame(along, side).scaled(Vector3.ONE * _radius), _spot(along, side, high))
 		_hoops.append({"node": hoop, "along": along, "side": side, "high": high, "state": 0})
 
@@ -124,6 +127,19 @@ func _out(along: float, side: float) -> Vector3:
 	return up * cos(side / PlanetMap.RADIUS) + _right * sin(side / PlanetMap.RADIUS)
 
 
+func _ground(along: float, side: float) -> float:
+	var flat := PlanetMap.from_sphere(_out(along, side))
+	return stage.world.height_at(flat.x, flat.y)
+
+
+## 바로 앞 12 m 까지에서 가장 높은 땅. 산이 있으면 부딪히기 전에 미리 떠오른다.
+func _over(along: float, side: float) -> float:
+	var most := -INF
+	for ahead: float in [0.0, 6.0, 12.0]:
+		most = maxf(most, _ground(minf(along + ahead / PlanetMap.RADIUS, TAU), side))
+	return most
+
+
 func _ahead_at(along: float) -> Vector3:
 	return _heading * cos(along) - Vector3.UP * sin(along)
 
@@ -153,8 +169,7 @@ func play(delta: float) -> void:
 	_along += SPEED * slow * delta / PlanetMap.RADIUS * lerpf(0.35, 1.0, _lift)
 	_side = clampf(_side + _slide * delta, -24.0, 24.0)
 	_high += _climb * delta
-	var flat := PlanetMap.from_sphere(_out(_along, _side))
-	var ground: float = stage.world.height_at(flat.x, flat.y)
+	var ground := _ground(_along, _side)
 	if _high < ground + LOW:
 		_high = ground + LOW
 		_climb = 5.0
@@ -186,6 +201,8 @@ func _fly_guide() -> void:
 	var t := smoothstep(0.0, 1.0, clampf((along - last["along"]) / maxf(next["along"] - last["along"], 0.001), 0.0, 1.0))
 	var side := lerpf(last["side"], next["side"], t)
 	var high := lerpf(last["high"], next["high"], t) + sin(time * 2.4) * 0.5
+	_guide_high = maxf(lerpf(_guide_high, maxf(high, _over(along, side) + 7.0), 0.12), _ground(along, side) + LOW)
+	high = _guide_high
 	stage.guest.flying = _lift
 	var tilt := Basis.from_euler(Vector3(-1.15 * _lift, 0, 0))
 	stage.guest.global_transform = Transform3D((_frame(along, side) * tilt).scaled(Vector3.ONE * 3.5), _spot(along, side, high) - _frame(along, side) * tilt * Vector3(0, 3.5, 0))
@@ -253,7 +270,7 @@ func _come_down(delta: float) -> void:
 	var pull := 1.0 - exp(-delta * 3.0)
 	_side = lerpf(_side, 0.0, pull)
 	_slide = lerpf(_slide, 0.0, pull)
-	_high = lerpf(_high, 4.0, pull)
+	_high = maxf(lerpf(_high, maxf(4.0, _over(_along, _side) + LOW * _lift), pull), _ground(_along, _side) + maxf(LOW * _lift, 3.6))
 	_climb = 0.0
 	_lift = move_toward(_lift, 0.0, delta / 1.5)
 	_beat += delta * 11.0

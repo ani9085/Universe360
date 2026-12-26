@@ -2,7 +2,7 @@ extends RefCounted
 ## 같이 놀 때 오가는 말. 묶고 푸는 일과 '받아도 되는 말인가'만 본다. 화면도 연결도 모른다.
 ## 다른 컴퓨터에서 온 것은 믿지 않는다: 모르는 말, 너무 큰 말, 모양이 다른 말은 버린다.
 
-const NUMBER := 1                        ## 오가는 말의 판 번호. 말의 모양이 바뀌면 올린다
+const NUMBER := 2                        ## 오가는 말의 판 번호. 말의 모양이 바뀌면 올린다
 const PORT := 47360
 const CROWD := 4                         ## 한 방에 모이는 사람 수(방을 연 사람까지)
 const SMALL := 16384                     ## 손님이 보내는 말의 크기 한도(바이트)
@@ -26,17 +26,18 @@ const SHAPES := {
 	"lost": [],                                                 ## 지문이 달라요. 상태를 다시 보내 주세요
 	"pose": [TYPE_INT, TYPE_STRING, TYPE_PACKED_BYTE_ARRAY],    ## 자리, 있는 곳, 몸짓
 	"card": [TYPE_INT, TYPE_INT],                               ## 자리, 외계어 카드 번호
+	"move": [TYPE_INT, TYPE_INT, TYPE_INT],                     ## 자리, 춤 번호(-1 이면 안 춤), 표정 번호(-1 이면 평소 얼굴)
 	"lift": [],                                                 ## 로켓이 곧 떠나요
 	"call": [TYPE_INT, TYPE_INT, TYPE_DICTIONARY],              ## 부르는 자리, 부름받는 자리, 놀이
 	"reply": [TYPE_INT, TYPE_INT, TYPE_BOOL],                   ## 답하는 자리, 부른 자리, 같이 하는지
 	"play": [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_DICTIONARY],    ## 보낸 자리, 받을 자리(-1 모두), 몇 번째 판, 한 일
 	"bye": [],
 }
-const FROM_GUEST: Array = ["hello", "hero", "ask", "lost", "pose", "card", "call", "reply", "play", "bye"]
-const FROM_HOST: Array = ["no", "crew", "start", "stop", "state", "did", "deny", "tick", "check", "pose", "card", "lift", "call", "reply", "play", "bye"]
+const FROM_GUEST: Array = ["hello", "hero", "ask", "lost", "pose", "card", "move", "call", "reply", "play", "bye"]
+const FROM_HOST: Array = ["no", "crew", "start", "stop", "state", "did", "deny", "tick", "check", "pose", "card", "move", "lift", "call", "reply", "play", "bye"]
 const QUICK: Array = ["pose"]            ## 하나쯤 빠져도 되는 말
 ## 손님이 부탁할 수 있는 일. 떠나고 내리는 일은 방을 연 선장이 정한다.
-const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DIG", "SPIN", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT",
+const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT",
 		"BUILD", "TRANSFER", "SET_AUTOPILOT"]
 
 

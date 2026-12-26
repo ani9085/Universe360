@@ -317,6 +317,27 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 | 솔레솔, 하와이말, 고대 중국말, 끝말잇기 | [Solresol](https://en.wikipedia.org/wiki/Solresol), [Hawaiian phonology](https://en.wikipedia.org/wiki/Hawaiian_phonology), [Old Chinese](https://en.wikipedia.org/wiki/Old_Chinese), [Shiritori](https://en.wikipedia.org/wiki/Shiritori) |
 | 늑대의 울음, 속삭임 | [미국 국립공원청](https://www.nps.gov/articles/why-wolves-howl.htm), [UCL](https://www.phon.ucl.ac.uk/courses/spsci/iss/week4.php) |
 
+### 춤의 까닭
+
+2026-12-26에 확인했습니다. 몸짓은 상상이고, 까닭으로 적은 말만 사실입니다.
+
+| 춤 | 확인한 곳 |
+|---|---|
+| 지구 23.93시간, 화성 24.66시간, 목성 9.925시간 | [NASA NSSDC](https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html), [목성](https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html) |
+| 수성에서 해가 뜨고 다시 뜰 때까지 176일 | [NASA](https://science.nasa.gov/mercury/facts), [NASA Space Place](https://spaceplace.nasa.gov/all-about-mercury/) |
+| 해왕성의 바람이 소리보다 빠름 | [NASA SVS](https://science.nasa.gov/svs/supersonic-wind/) |
+| 타이탄에서 팔에 날개를 달고 날기 | [Space.com](https://space.com/24910-usain-bolt-could-fly-on-moon-titan.html), [레스터 대학교 학생 논문집](https://journals.le.ac.uk/index.php/pst/article/download/2127/2031) |
+| TRAPPIST-1의 e와 f가 3 대 2로 돎 | [arXiv 2406.08677](https://arxiv.org/html/2406.08677v1) |
+| 펄서 PSR B1257+12의 자전 | [PSR B1257+12](https://en.wikipedia.org/wiki/PSR_B1257%2B12) |
+| 시리우스의 짝별이 50년에 한 바퀴 | [arXiv 1703.10625](https://arxiv.org/pdf/1703.10625), [Sirius B](https://en.wikipedia.org/wiki/Sirius_B) |
+| 좀생이별이 한 구름에서 태어남 | [NASA SVS](https://science.nasa.gov/svs/tess-triples-size-of-pleiades-star-cluster/) |
+| 베텔기우스가 400일쯤마다 부풂 | [arXiv 2006.09837](https://arxiv.org/abs/2006.09837v5) |
+| 별에 바짝 붙은 행성의 용암 바다 | [NASA](https://science.nasa.gov/exoplanets) |
+| 발을 번갈아 드는 나미브 사막의 도마뱀 | [Meroles anchietae](https://en.wikipedia.org/wiki/Meroles_anchietae), [The Open University](https://www.open.edu/openlearn/nature-environment/natural-history/animals-the-extremes-the-desert-environment/content-section-2.3) |
+| 달의 비탈에 남은 바위 자국 | [NASA](https://science.nasa.gov/photojournal/bouncing-bounding-boulders/), [Eos](https://eos.org/articles/scientists-track-down-fresh-boulder-falls-on-the-moon) |
+
+금성의 거꾸로 도는 자전, 천왕성의 98도, 이오의 100 m 밀물, 유로파의 바다, 명왕성과 카론, 프록시마 b, 케플러-16, 오즈마 계획, 견우성, 직녀성, 북극성, 안드로메다는 이 문서의 다른 자리에 적은 곳과 같습니다.
+
 ### 따로 찾아보지 않고 적은 것
 
 널리 알려진 값이라 셈하거나 외워서 적었고, 위의 자료로 하나하나 맞춰 보지는 않았습니다.
@@ -327,6 +348,7 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - 천체와 별빛의 그림 색
 - 보물 이야기에서 해를 적은 널리 알려진 일들(스푸트니크, 가가린, 아폴로 11호, 허블과 웹 망원경, 해왕성·천왕성·명왕성·세레스의 발견, 그레고리력, 튀코의 새 별, 라이트 형제, 핼리 혜성의 1986년 탐사선, 쌍둥이 화성 탐사차, 화성의 두 달)
 - 모스 부호의 SOS, 크레셴도, 우리 시조의 네 박자, 앞뒤로 읽어도 같은 낱말, 코를 막으면 콧소리가 나지 않는 것, 터지는 소리와 입술 모양, 무전기로 말하는 차례
+- 춤의 까닭 가운데 고양이의 발끝 걸음, 떨면 열이 나는 것, 가스 행성에 디딜 땅이 없는 것, 별에서 알맞게 떨어져야 물이 흐른다는 것
 
 ## 이용 조건 메모
 

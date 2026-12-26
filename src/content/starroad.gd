@@ -345,6 +345,34 @@ func bump(who: int, x: float, s: float, y: float) -> bool:
 	return true
 
 
+## 몸이 겹치지 않게 비켜 준다. 옆에 설 자리가 있으면 옆으로, 길이 좁으면 앞뒤로 벌어진다. reach: 두 사람의 몸통 반지름을 더한 값(m)
+func part(who: int, x: float, s: float, y: float, reach: float, delta: float) -> bool:
+	const QUICK := 13.0        # 옆으로 비켜 서는 빠르기(m/s)
+	const SLOW := 9.0          # 뒤로 처지거나 앞서 나가는 빠르기(m/s)
+	var one: Dictionary = runners[who]
+	var along := absf(s - one["s"])
+	if one["state"] not in ["run", "done"] or along >= reach or absf(y - one["y"]) > 4.0:
+		return false
+	var need := sqrt(reach * reach - along * along) - absf(one["x"] - x)
+	if need <= 0.0:
+		return false
+	var lane := road(one["s"], time)
+	var left: float = -HALF if lane.is_empty() else lane[0]
+	var right: float = HALF if lane.is_empty() else lane[1]
+	var way := signf(one["home"]) if absf(one["x"] - x) < 0.05 else signf(one["x"] - x)
+	var room := right - x if way > 0.0 else x - left
+	if room < reach * 0.8 and right - left - room > room:
+		way = -way             # 그쪽은 길이 모자란다. 더 넓은 쪽으로 돌아 비킨다
+		room = right - left - room
+	var goal := clampf(one["x"] + way * minf(need, QUICK * delta), minf(left, one["x"]), maxf(right, one["x"]))
+	one["x"] = goal
+	if one["vx"] * way < 0.0:
+		one["vx"] = 0.0
+	if room < reach * 0.8 and not lane.is_empty() and one["state"] == "run":
+		one["s"] += (SLOW if one["s"] > s else -SLOW) * delta
+	return true
+
+
 # ───────────────────────── 스스로 달리기 ─────────────────────────
 
 ## 이웃과 검사용 자동 달리기의 머리. 앞을 보고 옆으로 비키거나 뛸 때를 고른다. 돌려주는 값: 뛸까

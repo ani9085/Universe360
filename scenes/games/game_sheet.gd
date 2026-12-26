@@ -40,6 +40,7 @@ const Alien := preload("res://src/content/alien.gd")
 const Utter := preload("res://scenes/ui/utter.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Wire := preload("res://src/link/wire.gd")
+const Dances := preload("res://src/content/dances.gd")
 
 const KEY_NAMES := {
 	KEY_A: "left", KEY_LEFT: "left", KEY_D: "right", KEY_RIGHT: "right", KEY_W: "up", KEY_UP: "up", KEY_S: "down", KEY_DOWN: "down",
@@ -639,12 +640,17 @@ func _duo_result(body: VBoxContainer) -> void:
 
 
 ## 가운데 아래에 놓이는 종이 한 장. 안에 채울 칸은 meta "body".
-func _panel(width: float) -> Control:
-	var holder := CenterContainer.new()
+## 가운데에 펼치는 종이. low 면 무대 위의 인형들이 보이도록 아래쪽에 낮게 펼친다.
+func _panel(width: float, low: bool = false) -> Control:
+	var holder: Container = CenterContainer.new() if not low else VBoxContainer.new()
 	Ui.full(holder)
 	var panel := Ui.paper(0, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	holder.add_child(panel)
+	if low:
+		(holder as VBoxContainer).alignment = BoxContainer.ALIGNMENT_END
+		panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		holder.add_child(Ui.gap(40))
 	var stack := Ui.column(0)
 	panel.add_child(stack)
 	stack.add_child(Stripes.new())
@@ -988,19 +994,55 @@ func finish_play(stars: int) -> void:
 	_balloon.visible = false
 	_balloon_left = 0.0
 	clear_choices()
-	if stage != null and _earned >= 2:
-		stage.hero.cheer(1.6)
-		stage.guest.cheer(1.8)
-		stage.cheer_crowd()
+	if stage != null:
+		_rejoice()
 	Sfx.play("mission" if _earned >= 2 else "good")
 	await get_tree().create_timer(0.1 if auto else 0.8).timeout
 	if is_inside_tree():
 		_show_result()
 
 
+## 별 셋이면 둘이 이곳의 춤을 추고, 하나도 못 땄으면 아이코 하는 얼굴을 이웃이 웃으며 달래 준다.
+## 둘이 했으면 이긴 집배원이 자기 춤을 추고, 진 집배원은 아이코 했다가 이내 웃으며 손뼉을 친다.
+func _rejoice() -> void:
+	if duo:
+		stage.cheer_crowd()
+		for who: int in range(2):
+			var doll := seat_figure(who)
+			if _winner >= 0 and who != _winner:
+				doll.feel("oops", 1.5)
+				# 인형에 묶어 두면, 그사이에 놀이를 닫아도 인형과 함께 사라진다
+				var after := doll.create_tween()
+				after.tween_interval(1.6)
+				after.tween_callback(doll.feel.bind("happy", 4.0))
+				after.tween_callback(doll.cheer.bind(1.6))
+				continue
+			doll.feel("wow", 2.6)
+			doll.cheer(1.6)
+			doll.dance(hero_id if who == 0 else friend_id, 9.0)
+		return
+	if _earned == 0:
+		stage.hero.feel("oops", 3.0)
+		stage.guest.feel("happy", 3.0)
+		return
+	for doll: Node3D in [stage.hero, stage.guest]:
+		doll.feel("happy" if _earned < 3 else "wow", 2.6)
+	if _earned >= 2:
+		stage.hero.cheer(1.6)
+		stage.guest.cheer(1.8)
+		stage.cheer_crowd()
+	var dance := Dances.of_place(place)
+	if _earned == 3 and not dance.is_empty():
+		stage.hero.dance(dance, 9.0)
+		stage.guest.dance(dance, 9.0)
+
+
 func _show_result() -> void:
-	_result = _panel(680.0)
-	var body: VBoxContainer = _result.get_meta("body")
+	_result = _panel(1180.0, true)
+	var halves := Ui.row(56)
+	(_result.get_meta("body") as VBoxContainer).add_child(halves)
+	var body := Ui.column(14)
+	halves.add_child(body)
 	if duo:
 		_duo_result(body)
 	var stamps := Control.new()
@@ -1010,11 +1052,14 @@ func _show_result() -> void:
 	stamps.draw.connect(func() -> void: _draw_stars(stamps, shown[0]))
 	body.add_child(stamps)
 	if not duo:
-		body.add_child(Ui.para(str(_info.get("lines", {}).get(_earned, "")), 600.0, 26))
+		var words := str(_info.get("lines", {}).get(_earned, ""))
+		if not words.is_empty():
+			body.add_child(Ui.para(words, 520.0, 26))
 	var why := Ui.column(6)
+	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	why.add_child(Ui.text(str(_info.get("why_title", Say.t("이 놀이에 담긴 우주"))), Ui.SMALL, Ui.AIRBLUE, true))
 	why.add_child(Ui.para(str(_info.get("why", "")), 600.0))
-	body.add_child(why)
+	halves.add_child(why)
 	var line := Ui.row(16)
 	var again := Ui.action(Say.t("다시 하기"), restart, 24) if _earned < 2 else Ui.button(Say.t("다시 하기"), restart, 24)
 	_go_button = again

@@ -17,6 +17,8 @@ var _bubbles: Array = []
 var _thinks: Array = [0.0, 0.0]
 var _over := -1.0
 var _turns: Array = [0.0, 0.0]
+var _spots: Array = [Vector3.ZERO, Vector3.ZERO]      ## 비키기 전의 자리
+var _asides: Array = [Vector3.ZERO, Vector3.ZERO]     ## 서로 부딪히지 않게 비켜 선 만큼
 var _told_wave := -9.0
 var _swell: MeshInstance3D                ## 왼쪽에서 밀려와 돌을 삼키는 용암 물결
 
@@ -47,6 +49,8 @@ func prepare() -> void:
 	for who: int in range(2):
 		seat_figure(who).scale = Vector3.ONE * SIZE
 		_turns[who] = 0.0
+		_spots[who] = _at(lava.runners[who]["cell"].x, lava.runners[who]["cell"].y, 0.0)
+		_asides[who] = Vector3.ZERO
 	_draw_all(0.0)
 	stage.view(Vector3(0, 32, 31), Vector3(0, 0.0, -2.6), 0.0, 42.0)
 
@@ -461,8 +465,6 @@ func _pose(who: int, delta: float) -> void:
 	var node: Node3D = seat_figure(who)
 	var here: Vector2i = one["cell"]
 	var from: Vector2i = one["from"]
-	var both: bool = lava.runners[0]["cell"] == lava.runners[1]["cell"]
-	var aside := (who - 0.5) * 2.2 if both else 0.0
 	var at := _at(here.x, here.y, maxf(_top(Lava.number(here)), 0.2))
 	var tilt := 0.0
 	node.flying = 0.0
@@ -489,13 +491,30 @@ func _pose(who: int, delta: float) -> void:
 		"stand":
 			# 서 있을 때는 카메라 쪽으로 조금 돌아본다
 			_turns[who] = lerp_angle(_turns[who], PI + (0.5 if who == 0 else -0.5), 1.0 - exp(-delta * 2.0))
-	node.position = at + Vector3(aside, 0, 0)
+	_spots[who] = at
+	_asides[who] = (_asides[who] as Vector3).lerp(_apart(who), 1.0 - exp(-delta * 26.0))
+	var aside: Vector3 = _asides[who]
+	node.position = at + aside
 	node.basis = Basis.from_euler(Vector3(0, _turns[who], tilt)).scaled(Vector3.ONE * SIZE)
 	var mark: Node3D = _rings[who]
 	mark.visible = one["state"] in ["stand", "hop"] and (duo or who == 0)
 	if mark.visible:
-		mark.position = _at(lerpf(here.x, from.x, float(one["left"]) / Lava.HOP if one["state"] == "hop" else 0.0), lerpf(here.y, from.y, float(one["left"]) / Lava.HOP if one["state"] == "hop" else 0.0), _top(Lava.number(here)) + 0.12) + Vector3(aside, 0, 0)
+		mark.position = _at(lerpf(here.x, from.x, float(one["left"]) / Lava.HOP if one["state"] == "hop" else 0.0), lerpf(here.y, from.y, float(one["left"]) / Lava.HOP if one["state"] == "hop" else 0.0), _top(Lava.number(here)) + 0.12) + aside
 		mark.scale = Vector3(1.55, 1.0, 1.55)
+
+
+## 같은 돌에 섰거나 스치듯 건너뛸 때 저마다 반씩 비키는 만큼. 돌 밖으로 나가지 않게 조금만 비킨다.
+func _apart(who: int) -> Vector3:
+	const ROOM := 3.6
+	const MOST := 1.4
+	var off: Vector3 = _spots[who] - _spots[1 - who]
+	var high := absf(off.y)
+	off.y = 0.0
+	var far := off.length()
+	if far >= ROOM or high > 5.0:
+		return Vector3.ZERO
+	var way := off / far if far > 0.2 else Vector3(who * 2.0 - 1.0, 0, 0)
+	return way * minf((ROOM - far) * 0.5 + 0.1, MOST)
 
 
 func paint(c: Control) -> void:

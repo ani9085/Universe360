@@ -21,6 +21,7 @@ var _only: PackedStringArray = []
 var _failed := 0
 var _passed := 0
 var _lost := 0
+var watch := Callable()         ## 놀이가 돌아가는 동안 몇 장마다 부른다(겹침 검사가 쓴다). 있으면 끝나도 게임을 닫지 않는다
 var _wrong := {}                ## 다른 말로 볼 때 남은 우리말과 잘린 글
 
 
@@ -61,6 +62,9 @@ func _ready() -> void:
 				await _try(id, tier, place)
 	Engine.time_scale = 1.0
 	print("놀이 검사 끝: 통과 %d, 짐 %d, 실패 %d" % [_passed, _lost, _failed])
+	if watch.is_valid():
+		queue_free()
+		return
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
@@ -299,6 +303,8 @@ func _until_result(game: Control) -> float:
 		frame += 1
 		if frame % 20 == 0:
 			_read_screen(game)
+			if watch.is_valid():
+				watch.call(game)
 	await _frames(30)
 	_read_screen(game)
 	return seconds

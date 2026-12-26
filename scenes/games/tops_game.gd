@@ -60,7 +60,7 @@ func info() -> Dictionary:
 
 func prepare() -> void:
 	if stage.crowd.is_empty():
-		stage.gather(-14.5, 24.0)
+		stage.gather(-16.2, 26.0)
 	stage.put(stage.hero, -7.6, -8.8, -1.0, 6.0)
 	stage.put(stage.guest, 7.6, -8.8, 1.0, 6.0)
 	stage.view(Vector3(0, 21.5, 20.5), Vector3(0, 0.4, -1.5))

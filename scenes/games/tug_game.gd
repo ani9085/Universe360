@@ -2,6 +2,7 @@ extends "res://scenes/games/game_sheet.gd"
 ## 줄다리기(시리우스). 북소리에 맞춰 다 같이 당긴다. 힘이 아니라 박자가 모일 때 줄이 움직인다.
 ## 시리우스의 두 별도 서로를 당기며 50년에 한 바퀴를 돈다. 베셀은 밝은 별의 비틀걸음만 보고 짝별이 있다는 것을 알아냈다.
 
+const Footprint := preload("res://scenes/common/footprint.gd")
 const ROPE := 3.45                        ## 줄 높이(m)
 const SLIDE := 4.6                        ## 한쪽이 이길 때까지 줄이 끌려가는 거리(m)
 const LANE := 620.0                       ## 북 장단이 흘러오는 길(px)
@@ -17,6 +18,7 @@ var _ribbon: Node3D
 var _drum: Node3D
 var _stick: Node3D
 var _mine: Array = []
+var _gaps: Array = [4.3, 4.3]              ## 편마다 앞뒤 사이의 거리. 넓은 이웃이 있으면 더 벌려 선다
 var _theirs: Array = []
 var _notes: Array = []                    ## [{at, state: [왼쪽, 오른쪽]}]  "" 아직, hit, near, miss
 var _written := 0.0                       ## 여기까지 장단을 적어 두었다(초)
@@ -62,6 +64,11 @@ func prepare() -> void:
 	if crowd.size() > 1:
 		_mine.append(crowd[0])
 		_theirs.append(crowd[1])
+	_gaps = [_mine, _theirs].map(func(team: Array) -> float:
+		var sum := 0.0
+		for node: Node3D in team:
+			sum += Footprint.girth(node.model) * 3.5
+		return clampf(sum, 4.3, 5.8) if team.size() > 1 else 4.3)
 	_drum = Clay.part("tugset", "drum")
 	_drum.scale = Vector3.ONE * 2.3
 	_drum.position = Vector3(0, 0, -6.6)
@@ -71,7 +78,7 @@ func prepare() -> void:
 	_stick.scale = Vector3.ONE * 2.6
 	stage.props.add_child(_stick)
 	if crowd.size() > 2:
-		stage.put(crowd[2], 3.9, -6.0, 0.0, 0.0)
+		stage.put(crowd[2], 4.7, -5.8, 0.0, 0.0)
 	if crowd.size() > 3:
 		stage.put(crowd[3], -4.6, -7.6, 0.0, 6.0)
 	_rope = Node3D.new()
@@ -275,7 +282,7 @@ func _pose(delta: float) -> void:
 		var strain := _heave if side == 0 else _heave_other
 		for row: int in range(team.size()):
 			var node: Node3D = team[row]
-			var x := way * (4.6 + row * 4.3) + slide + way * strain * 0.55
+			var x: float = way * (4.6 + row * float(_gaps[side])) + slide + way * strain * 0.55
 			stage.put(node, x, 0.35 * way, 0.0, 0.35 * way)
 			if _state != "over":
 				node.tugging = 0.62 + 0.5 * strain if busy else 0.5

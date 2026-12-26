@@ -49,18 +49,18 @@ const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이�
 const SLOW_FPS := 26.0                ## 이보다 느린 화면이
 const SLOW_SECONDS := 8.0             ## 이만큼 이어지면 가볍게 그리는 길을 알려 준다.
 const COMMAND_SOUNDS := {"TRAVEL": "launch", "LAND": "arrive", "BUILD": "build", "GREET": "friend", "GIFT": "friend",
-		"COLLECT": "found", "DELIVER": "stamp", "SLINGSHOT": "good", "SET_AUTOPILOT": "good", "WRITE_CAPSULE": "stamp", "GAZE": "friend", "CHOOSE_WAY": "good", "DIG": "star", "STAMP": "stamp"}
+		"COLLECT": "found", "DELIVER": "stamp", "SLINGSHOT": "good", "SET_AUTOPILOT": "good", "WRITE_CAPSULE": "stamp", "GAZE": "friend", "DANCE": "star", "CHOOSE_WAY": "good", "DIG": "star", "STAMP": "stamp"}
 const ACTIONS := {
 	"u360_forward": [KEY_W, KEY_UP], "u360_back": [KEY_S, KEY_DOWN],
 	"u360_left": [KEY_A, KEY_LEFT], "u360_right": [KEY_D, KEY_RIGHT],
 	"u360_turn_left": [KEY_Q], "u360_turn_right": [KEY_E],
 	"u360_jump": [KEY_SPACE], "u360_use": [KEY_F],
 	"u360_map": [KEY_M], "u360_album": [KEY_B], "u360_base": [KEY_C], "u360_trips": [KEY_K], "u360_planets": [KEY_P],
-	"u360_stamps": [KEY_T], "u360_hunt": [KEY_R],
+	"u360_stamps": [KEY_T], "u360_hunt": [KEY_R], "u360_dance": [KEY_G],
 }
 const PAD_ACTIONS := {
 	"u360_jump": JOY_BUTTON_A, "u360_use": JOY_BUTTON_X, "u360_map": JOY_BUTTON_Y, "u360_album": JOY_BUTTON_BACK,
-	"u360_turn_left": JOY_BUTTON_LEFT_SHOULDER, "u360_turn_right": JOY_BUTTON_RIGHT_SHOULDER, "u360_base": JOY_BUTTON_DPAD_UP,
+	"u360_turn_left": JOY_BUTTON_LEFT_SHOULDER, "u360_turn_right": JOY_BUTTON_RIGHT_SHOULDER, "u360_base": JOY_BUTTON_DPAD_UP, "u360_dance": JOY_BUTTON_DPAD_DOWN,
 }
 const PAD_AXES := {
 	"u360_forward": [JOY_AXIS_LEFT_Y, -1.0], "u360_back": [JOY_AXIS_LEFT_Y, 1.0],
@@ -235,6 +235,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		view.call("open_map_sheet")
 	elif event.is_action_pressed("u360_base") and view.has_method("toggle_base"):
 		view.call("toggle_base")
+	elif event.is_action_pressed("u360_dance") and view.has_method("toggle_dance"):
+		view.call("toggle_dance")
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -1001,6 +1003,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/hands.gd"
 		elif argument.begins_with("--link="):
 			script = "res://src/dev/link_check.gd"
+		elif argument.begins_with("--overlap="):
+			script = "res://src/dev/overlap_check.gd"
 		if script.is_empty() or not ResourceLoader.exists(script):
 			continue
 		var driver: Node = load(script).new()

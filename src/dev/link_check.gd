@@ -137,6 +137,13 @@ func _host_trip() -> void:
 	_main.session.dispatch({"type": "LAND", "body_id": Schema.MOON})
 	await _until(func() -> bool: return _on_ground(Schema.MOON), "달에 내렸다")
 	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들도 달에 내렸다")
+	await _until(func() -> bool: return not _main.view._landing, "로켓에서 내렸다")
+	_main.view.toggle_dance()
+	_main.view.floor_.feel(1)
+	_ok(not _main.view.floor_.id.is_empty(), "친구들 앞에서 춤을 춘다: %s" % _main.view.floor_.id)
+	await _until(func() -> bool: return _moving(1) == [_main.view.crew.people[1]["hero"], "wink"], "첫째 친구가 자기 춤을 추며 찡긋하는 것이 보인다", 60.0)
+	_main.close_sheet()
+	_ok(_main.view.floor_.id.is_empty(), "춤을 그친다")
 	await _until(func() -> bool: return not Schema.bond_of(_state(), Schema.MOON)["found"].is_empty(), "둘째 친구가 숨은 물건을 찾았다", 60.0)
 	await _wait(3.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
@@ -219,6 +226,16 @@ func _guest_trip(number: int) -> void:
 		await _until(func() -> bool: return _main.view.stage == null, "마을로 돌아왔다")
 		_ok(Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다")
 	await _until(func() -> bool: return _on_ground(Schema.MOON), "선장을 따라 달에 내렸다", 200.0)
+	await _until(func() -> bool: return _moving(0)[1] == "love", "선장이 춤추며 하트 눈을 한 것이 보인다: %s" % [_moving(0)], 60.0)
+	_ok(not _moving(0)[0].is_empty(), "선장이 추는 춤이 보인다: %s" % _moving(0)[0])
+	if mine == 1:
+		await _until(func() -> bool: return not _main.view._landing, "로켓에서 내렸다")
+		_main.view.toggle_dance()
+		_main.view.floor_.feel(3)
+	await _until(func() -> bool: return _moving(0) == ["", ""], "선장이 춤을 그친 것도 보인다", 60.0)
+	if mine == 1:
+		await _wait(1.0)
+		_main.close_sheet()
 	if mine == 2:
 		var thing: Dictionary = _main.view._hidden[0]
 		_main.view.walker.walk_to(thing["way"])
@@ -254,6 +271,15 @@ func _guest_match(number: int) -> void:
 
 
 # ───────────────────────── 함께 하는 일 ─────────────────────────
+
+## 내 화면에서 그 자리의 친구가 추는 춤과 짓는 표정
+func _moving(seat: int) -> Array:
+	if _main.view.get("crew") == null or not _main.view.crew.people.has(seat):
+		return ["", ""]
+	var node: Node3D = _main.view.crew.people[seat]["node"]
+	return [node.dancing(), node.feeling()]
+
+
 
 ## 지금 펼친 놀이를 스스로 끝까지 한다.
 func _play_along() -> void:

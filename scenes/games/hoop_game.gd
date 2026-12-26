@@ -27,6 +27,8 @@ var _clock := 0.0
 var _lift := 0.0                          ## 0 서 있는 화면 → 1 뒤따라가는 화면
 var _hero_side := 0.0
 var _hero_high := 0.0
+var _hero_up := Vector3.UP
+var _guest_up := Vector3.UP
 var _wheel_high := 0.0
 var _eye_side := 0.0
 var _eye_high := 0.0
@@ -61,7 +63,7 @@ func prepare() -> void:
 	_ground = stage.world
 	_heading = stage.pick_lap(20.0)
 	_right = _heading.cross(Vector3.UP)
-	_ground.show_lap(_right, _heading, self)
+	_ground.show_lap(_right, self)
 	_along = 0.0
 	_side = 0.0
 	_slide = 0.0
@@ -120,6 +122,20 @@ func _frame(along: float, side: float) -> Basis:
 func _floor(along: float, side: float) -> float:
 	var flat := PlanetMap.from_sphere(_out(along, side))
 	return lerpf(0.55, stage.world.foot_at(flat.x, flat.y), smoothstep(9.6, 12.0, flat.length()))
+
+
+## 발밑 [위쪽, 높이]. 비탈에서는 몸을 눕히고 산 쪽 발만큼 든다
+func _hold(along: float, side: float) -> Array:
+	var out := _out(along, side)
+	var flat := PlanetMap.from_sphere(out)
+	if flat.length() < 12.0:
+		return [out, _floor(along, side)]
+	return stage.world.foothold(flat)
+
+
+## 위쪽이 up 이 되게 눕힌 틀
+static func _lean(frame: Basis, up: Vector3) -> Basis:
+	return Basis(Quaternion(frame.y, up)) * frame
 
 
 ## 알갱이가 늘어선 굽잇길의 옆자리
@@ -323,9 +339,12 @@ func _tell() -> void:
 func _pose(delta: float) -> void:
 	var soft := 1.0 - exp(-delta * 9.0) if delta > 0.0 else 1.0
 	var there := _along + AHEAD / PlanetMap.RADIUS
-	_wheel_high = lerpf(_wheel_high, _floor(there, _side), soft)
+	_wheel_high = maxf(lerpf(_wheel_high, _floor(there, _side), soft), _floor(there, _side))
 	_hero_side = lerpf(_hero_side, _side - LEFT, 1.0 - exp(-delta * 7.0) if delta > 0.0 else 1.0)
-	_hero_high = lerpf(_hero_high, _floor(_along, _hero_side), soft)
+	# 가파른 오르막에서 높이가 늦게 따라와 발이 묻히지 않게, 부드럽게 잇되 발밑보다 낮아지지는 않는다
+	var hold := _hold(_along, _hero_side)
+	_hero_high = maxf(lerpf(_hero_high, hold[1], soft), hold[1])
+	_hero_up = _hero_up.slerp(hold[0], soft).normalized()
 	# 굴렁쇠: 도는 쪽으로 기울고, 느리면 비틀거리고, 쓰러지면 눕는다
 	_turned += _speed * delta / WHEEL
 	var lean := clampf(_slide * 0.022, -0.32, 0.32) + sin(time * 7.0) * _wobble * 0.42
@@ -337,7 +356,7 @@ func _pose(delta: float) -> void:
 	# 주인공
 	var hero: Node3D = stage.hero
 	hero.walk_speed = clampf(_speed / 13.0, 0.0, 1.6)
-	var hero_frame := _frame(_along, _hero_side)
+	var hero_frame := _lean(_frame(_along, _hero_side), _hero_up)
 	var tilt := hero_frame * Basis(Vector3.RIGHT, -0.10 * _lift) * Basis(Vector3.BACK, -clampf(_slide * 0.012, -0.15, 0.15))
 	hero.global_transform = Transform3D(tilt.scaled(Vector3.ONE * 3.5), _spot(_along, _hero_side, _hero_high))
 	# 채: 오른손에서 굴렁쇠 뒤까지
@@ -357,11 +376,12 @@ func _pose(delta: float) -> void:
 func _lead(delta: float) -> void:
 	var along := minf(_along + lerpf(3.0, GUIDE, smoothstep(0.0, 1.0, _lift)) / PlanetMap.RADIUS, TAU + 0.02)
 	var side := lerpf(-6.0, _lane(along), smoothstep(0.02, 0.24, along))
-	var high := _floor(along, side)
+	var hold := _hold(along, side)
+	_guest_up = _guest_up.slerp(hold[0], 1.0 - exp(-delta * 9.0) if delta > 0.0 else 1.0).normalized()
 	var turn := clampf((_lane(along + 0.02) - _lane(along)) / 3.2, -0.6, 0.6) * smoothstep(0.02, 0.24, along)
 	var guest: Node3D = stage.guest
 	guest.walk_speed = clampf(_speed / 13.0, 0.0, 1.5)
-	guest.global_transform = Transform3D((_frame(along, side) * Basis(Vector3.UP, -turn)).scaled(Vector3.ONE * 3.5), _spot(along, side, high))
+	guest.global_transform = Transform3D((_lean(_frame(along, side), _guest_up) * Basis(Vector3.UP, -turn)).scaled(Vector3.ONE * 3.5), _spot(along, side, hold[1]))
 	if delta <= 0.0:
 		return
 

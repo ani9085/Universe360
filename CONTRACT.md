@@ -10,7 +10,7 @@ src/contracts/      상태 스키마 v3 (schema.gd)
 src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd)
 src/catalog/        천체 카탈로그, 궤도 모델, 은하 지도 자료
 src/navigation/     이동·연료·착륙, 연료가 떨어졌을 때(drift.gd)
-src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통, 탐험(outing.gd: 카드·보물·돌림판·도장)
+src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통, 탐험(outing.gd: 카드·보물·돌림판·도장), 춤
 src/letters/        우주 이론 편지
 src/content/        행성마다의 이야기와 주인공, 외계행성의 마을(exo_worlds.gd), 별자리 길(star_trips.gd),
                     행성 카드(planet_card.gd), 보물(treasures.gd), 이웃의 말(alien.gd), 산과 강 이야기(land.gd)
@@ -48,7 +48,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 - **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, drift_at, way, helper|null, slow|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
   - `drift_at` 연료가 떨어져 배가 멈추는 때(0이면 멈추지 않음), `way` 고른 방법(`"" | swingby | sail | friend`), `helper` 도와준 이웃이 사는 곳, `slow {from, base, ticks}` 천천히 가는 구간
 - **voyage**: `{drifts, swingby, sail, friend, helpers[]}` — 연료가 떨어졌던 횟수와 고른 방법
-- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, dug, spins, last_spin}`
+- **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -69,7 +69,7 @@ Navigation.apply(state, command) -> Result     TRAVEL, CHOOSE_WAY, LAND, TAKEOFF
 Navigation.step(state) -> state
 Drift.is_adrift(state) -> bool                 가는 길에 연료가 떨어져 떠 있는지. 고를 때까지 남은 시간이 줄지 않는다
 
-Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DELIVER, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
+Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DANCE, DELIVER, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
 Bond.level(state, place_id) -> int             0 낯선 사이 … 4 식구
 Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
@@ -117,6 +117,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}
 {"type":"GAZE","place_id":"sol.earth.moon"}             같이 별 보기. '아는 사이'부터, 친밀도는 곳마다 처음 한 번만
+{"type":"DANCE","place_id":"sol.earth.moon"}            이웃과 이곳의 춤을 여덟 박 함께 췄다. 친밀도는 곳마다 처음 한 번만
 {"type":"READ_CARD","place_id":"sol.mars"}              행성 카드를 읽었다. 어디서든 된다
 {"type":"DIG","place_id":"sol.earth.moon"}              보물 파기. 지도를 받은 다음 한 번
 {"type":"SPIN","place_id":"sol.earth.moon"}             행성 돌림판. 나올 칸은 씨앗과 돌린 횟수로 정해진다
@@ -132,7 +133,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"SET_SPEED","speed":10}   {"type":"SET_PAUSED","paused":true}
 ```
 
-GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER·DIG·SPIN과 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
+GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN과 BUILD·TRANSFER는 로켓이 그곳 표면(SURFACE)에 있을 때만 됩니다(라우터가 검사).
 
 ## tick과 저장
 
@@ -148,6 +149,7 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DELIVER·DIG·SPIN과 BUILD·TRANSFER는 로�
 - 방을 연 선장(자리 0)이 규칙의 주인입니다. 친구의 명령은 선장에게 가서 차례를 받고, 모든 컴퓨터가 같은 상태에서 같은 명령을 같은 차례로 적용합니다. 상태의 지문이 어긋나면 선장의 상태를 통째로 다시 받습니다.
 - 친구의 컴퓨터는 자기 명령을 먼저 적용해 보고(기다리지 않게), 선장의 차례와 다르면 되돌려 다시 맞춥니다.
 - 오가는 것은 사전 하나이고 `Wire`가 크기·종류·범위를 검사합니다. 모르는 모양은 조용히 버리므로, 놀이에서 보내는 `deed`의 값은 두 겹을 넘지 않는 수와 짧은 글이어야 합니다(어기면 보내는 쪽에서 오류가 납니다).
+- 춤과 표정은 `move`로 자리, 춤 번호, 표정 번호 셋만 보냅니다. 번호는 `src/content/dances.gd`의 `LIST`와 `FACES`의 차례이므로 새 춤은 끝에 더합니다. 추는 동안 4초마다 다시 알리고, 받는 쪽은 9초 동안 소식이 없으면 그친 것으로 봅니다.
 - 친구가 할 수 없는 명령: 떠나기·착륙·이륙·속도·시간 우체통·집배원 바꾸기. 친구가 할 수 있는 명령은 `src/link/wire.gd`의 `GUEST_COMMANDS`에 있습니다.
 - 잇는 길은 `MultiplayerPeer` 하나로 갈아 끼웁니다. 지금은 ENet(같은 와이파이), 스팀 플러그인이 있으면 `SteamMultiplayerPeer`입니다.
 - 스팀을 켜려면 GodotSteam GDExtension을 `addons/`에 넣고 `src/link/steam_friends.gd`의 `APP`에 게임 번호를 적습니다. 시험할 때는 환경 변수 `DEAR_UNIVERSE_STEAM_APP`에 번호를 줍니다.

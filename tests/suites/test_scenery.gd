@@ -15,6 +15,7 @@ static func run(t: RefCounted) -> void:
 	_plans(t)
 	_layout(t)
 	_rules(t)
+	_stands(t)
 	_rivers(t)
 	_stories(t)
 
@@ -117,6 +118,31 @@ static func _rules(t: RefCounted) -> void:
 	t.ok(not wild.is_empty(), "산과 강이 차지한 칸이 있다")
 	t.code(game.dispatch({"type": "BUILD", "colony_id": place, "building_type": "solar", "grid_x": wild[0] % Terrain.GRID, "grid_y": wild[0] / Terrain.GRID}),
 			"INVALID_PLACEMENT", "산이나 강에는 지을 수 없다")
+
+
+## 행성 돌림판과 별길 문이 설 자리에는 시설이 들어서지 않는다. 예전에는 기지가 자라며 돌림판과 문을 뚫고 지어졌다.
+static func _stands(t: RefCounted) -> void:
+	t.suite("scenery — 돌림판과 별길 문의 자리를 비워 둔다")
+	for seed: int in [360, 77, 5]:
+		var game: RefCounted = t.session(seed)
+		for place: String in Scenery.PLANS.keys():
+			if not game.state()["colonies"].has(place):
+				t.teleport(game, place)
+			if not game.state()["colonies"].has(place):
+				continue
+			var land: Dictionary = game.state()["colonies"][place]
+			var made: Dictionary = Scenery.of(place, land["seed"], land["generator_version"], game.balance.native_count(place), land["deposits"])
+			var held: Array = made["stands"]["cells"].keys()
+			var tag := "%s/%d " % [place, seed]
+			t.ok(made["stands"]["wheel"] != Vector2.INF and made["stands"]["road"] != Vector2.INF and held.size() == 3, tag + "돌림판 한 칸, 별길 문과 계단 두 칸")
+			t.ok(held.all(func(cell: int) -> bool: return not made["cells"].has(cell)), tag + "산과 강을 비켜 있다")
+			t.ok(land["deposits"].all(func(pile: Dictionary) -> bool: return not held.has(int(pile["grid_y"]) * Terrain.GRID + int(pile["grid_x"]))), tag + "광물을 비켜 있다")
+			var free: Vector2i = game.advisor.free_cell(land)
+			t.ok(not held.has(free.y * Terrain.GRID + free.x), tag + "길잡이가 그 자리를 고르지 않는다")
+			if held.is_empty():
+				continue
+			t.code(game.dispatch({"type": "BUILD", "colony_id": place, "building_type": "solar", "grid_x": held[0] % Terrain.GRID, "grid_y": held[0] / Terrain.GRID}),
+					"INVALID_PLACEMENT", tag + "그 자리에는 지을 수 없다")
 
 
 ## 물은 거꾸로 흐르지 않고, 높이는 어디서나 이어진다

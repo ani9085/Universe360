@@ -4,6 +4,9 @@ extends RefCounted
 const Walker := preload("res://scenes/surface/walker.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Route := preload("res://scenes/surface/route.gd")
+const WorldScene := preload("res://scenes/surface/world_scene.gd")
+const WorldLooks := preload("res://scenes/surface/world_looks.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
 
@@ -13,6 +16,48 @@ static func run(t: RefCounted) -> void:
 	_clicks(t)
 	_sight(t)
 	_lakes(t)
+	_far_side(t)
+	_elbow_room(t)
+
+
+## 행성 뒤쪽의 섬은 둥글게 솟는다. 평면으로 편 좌표로 재면 뒤쪽에서 가늘게 눌려, 섬이 칼날처럼 서서 타이탄의 뗏목을 뚫고 올라왔다.
+static func _far_side(t: RefCounted) -> void:
+	t.suite("surface — 행성 뒤쪽의 섬과 언덕")
+	for id: String in WorldLooks.LOOKS:
+		var look: Dictionary = WorldLooks.LOOKS[id]
+		var world: Node3D = WorldScene.new()
+		world.look = look
+		var steep := 0.0
+		for ring: int in range(9):
+			var down := deg_to_rad(95.0 + ring * 9.0)
+			for turn: int in range(48):
+				var way := Vector3(sin(down) * cos(turn * TAU / 48.0), cos(down), sin(down) * sin(turn * TAU / 48.0))
+				var flat := PlanetMap.from_sphere(way * PlanetMap.RADIUS)
+				var here: float = world._ground_height(flat.x, flat.y)
+				var aside := way.cross(Vector3.UP).normalized()
+				for side: Vector3 in [aside, aside.cross(way)]:
+					var near := PlanetMap.from_sphere((way * PlanetMap.RADIUS + side * 1.5).normalized() * PlanetMap.RADIUS)
+					steep = maxf(steep, absf(world._ground_height(near.x, near.y) - here) / 1.5)
+		world.free()
+		t.ok(steep < 1.4, "%s 뒤쪽의 비탈은 완만하다(가장 가파른 곳 %.1f)" % [id, steep])
+
+
+## 모형의 진짜 꼭짓점으로 셈한 막는 자리가 모형을 덮는다. 눈대중 반지름을 쓰면 집배원이 집의 모서리로 들어갔다.
+static func _elbow_room(t: RefCounted) -> void:
+	t.suite("surface — 막는 자리가 모형을 다 덮는다")
+	for name: String in ["igloo", "mailhouse", "thatchhouse", "postoffice", "planetwheel", "tree", "lamp"]:
+		var spots: Array = Footprint.circles(name, 3.0)
+		var out := 0
+		var all := 0
+		for spot: Vector3 in Footprint.points(name):
+			var high := spot.y * 3.0
+			if high < Footprint.STEP_OVER or high > 1.0:
+				continue
+			all += 1
+			var at := Vector2(spot.x, spot.z) * 3.0
+			if not spots.any(func(one: Array) -> bool: return at.distance_to(one[0]) < float(one[1]) + Footprint.FEET):
+				out += 1
+		t.ok(not spots.is_empty() and out <= all * 0.03, "%s: 발치의 꼭짓점 %d개 가운데 막는 자리 밖은 %d개" % [name, all, out])
 
 
 ## 화면을 눌렀을 때 산과 언덕까지 셈한 땅을 맞히는가. 매끈한 공으로 셈하면 산비탈을 눌러도 산 너머로 걸어갔다.

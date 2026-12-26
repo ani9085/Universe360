@@ -227,6 +227,29 @@ def t_clock():
     return thing(f)
 
 
+def t_dance():
+    """항공 줄무늬 테를 두른 탬버린과 금빛 음표"""
+    f = Field(0.004)
+    f.add(minus(cyl((-0.12, -0.10, 0), 0.92, 0.24, 0.06, axis='z'), cyl((-0.12, -0.10, 0), 0.76, 0.6, 0.02, axis='z')), WHITE, 0)
+    for k in range(12):
+        a = 2 * np.pi * k / 12
+        c = (-0.12 + 0.92 * np.cos(a), -0.10 + 0.92 * np.sin(a), 0)
+        f.paint(move(rot(box((0, 0, 0), (0.20, 0.13, 0.5), 0.02), (0, 0, np.degrees(a))), c), RED if k % 2 else BLUE, 0.006)
+    f.add(cyl((-0.12, -0.10, -0.14), 0.78, 0.045, 0.03, axis='z'), CREAM, 0.0, 0.004)
+    for k in range(4):
+        a = 2 * np.pi * (k + 0.5) / 4
+        c = (-0.12 + 1.0 * np.cos(a), -0.10 + 1.0 * np.sin(a), 0)
+        for z in (-0.10, 0.10):
+            f.add(cyl((c[0], c[1], z), 0.17, 0.035, 0.02, axis='z'), BRASS, 0.0, 0.004)
+    # 두 음을 이은 음표
+    f.add(move(rot(ell((0, 0, 0), (0.21, 0.15, 0.10)), (0, 0, 24)), (-0.36, -0.42, -0.30)), GOLD, 0.0, 0.006)
+    f.add(move(rot(ell((0, 0, 0), (0.21, 0.15, 0.10)), (0, 0, 24)), (0.30, -0.28, -0.30)), GOLD, 0.0, 0.006)
+    f.add(cap((-0.18, -0.36, -0.30), (-0.18, 0.40, -0.30), 0.055), GOLD, 0.02, 0.006)
+    f.add(cap((0.48, -0.22, -0.30), (0.48, 0.54, -0.30), 0.055), GOLD, 0.02, 0.006)
+    f.add(cap((-0.18, 0.38, -0.30), (0.48, 0.52, -0.30), 0.10), GOLD, 0.02, 0.006)
+    return thing(f)
+
+
 def t_lock():
     f = Field(0.004)
     f.add(inter(torus((0, 0.18, 0), 0.40, 0.105, axis='z'), above(0.0)), '#9fb0bf', 0, 0)
@@ -262,4 +285,4 @@ def t_tail():
 
 
 MODELS = {name: globals()[name] for name in
-          ['t_map', 't_starbook', 't_planet', 't_album', 't_note', 't_home', 't_bag', 't_letter', 't_heart', 't_star', 't_fuel', 't_clock', 't_crate', 't_lock', 't_nose', 't_tail']}
+          ['t_map', 't_starbook', 't_planet', 't_album', 't_note', 't_home', 't_bag', 't_letter', 't_heart', 't_star', 't_fuel', 't_clock', 't_crate', 't_lock', 't_nose', 't_tail', 't_dance']}

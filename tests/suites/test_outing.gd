@@ -126,8 +126,8 @@ static func _stamps(t: RefCounted) -> void:
 			state["discovered"].append(MOON)
 	)
 	t.fuel(game, 0)
-	t.eq(game.bond.kinds(MOON).size(), 9, "달에는 아홉 칸")
-	t.eq(game.bond.kinds(Exo.id_of("51 Peg b")).size(), 8, "외계행성 마을에는 여덟 칸(부탁이 없다)")
+	t.eq(game.bond.kinds(MOON).size(), 10, "달에는 열 칸")
+	t.eq(game.bond.kinds(Exo.id_of("51 Peg b")).size(), 9, "외계행성 마을에는 아홉 칸(부탁이 없다)")
 	t.eq(game.bond.kinds("cygx1").size(), 3, "중계소에는 세 칸")
 	t.code(game.dispatch({"type": "STAMP", "place_id": MOON, "kind": "greet"}), "LOCKED", "아직 해내지 못한 일")
 	t.code(game.dispatch({"type": "STAMP", "place_id": MOON, "kind": "sling"}), "INVALID_TARGET", "그곳에 없는 도장")
@@ -144,17 +144,17 @@ static func _stamps(t: RefCounted) -> void:
 	t.code(game.dispatch({"type": "STAMP", "place_id": MOON, "kind": "arrive"}), "INVALID_TARGET", "같은 도장은 한 번만")
 	t.patch(game, func(state: Dictionary) -> void:
 		var bond := Schema.new_bond()
-		bond.merge({"points": 60, "greeted": range(game.balance.native_count(MOON)), "found": range(game.balance.found_count(MOON)), "best": 2, "plays": 1, "gift": true, "gazed": true, "dug": true, "spins": 1}, true)
+		bond.merge({"points": 60, "greeted": range(game.balance.native_count(MOON)), "found": range(game.balance.found_count(MOON)), "best": 2, "plays": 1, "gift": true, "gazed": true, "dug": true, "spins": 1, "danced": true}, true)
 		state["bonds"][MOON] = bond
 	)
-	t.eq(game.bond.waiting(game.state(), MOON).size(), 8, "나머지 여덟 개를 모두 찍을 수 있다")
+	t.eq(game.bond.waiting(game.state(), MOON).size(), 9, "나머지 아홉 개를 모두 찍을 수 있다")
 	t.fuel(game, 0)
 	var last: Dictionary = {}
 	for kind: String in game.bond.waiting(game.state(), MOON):
 		last = game.dispatch({"type": "STAMP", "place_id": MOON, "kind": kind})
 	t.ok(str(last["message"]).contains("모두 모았어요"), "한 쪽을 다 채우면 알려 준다")
-	t.eq(game.state()["ship"]["fuel"], 8 * int(game.balance.stamps()["fuel"]) + int(game.balance.stamps()["page_fuel"]), "한 쪽을 다 채우면 연료를 더 받는다")
-	t.eq(game.bond.stamp_count(game.state()), 9, "모은 도장 아홉 개")
+	t.eq(game.state()["ship"]["fuel"], 9 * int(game.balance.stamps()["fuel"]) + int(game.balance.stamps()["page_fuel"]), "한 쪽을 다 채우면 연료를 더 받는다")
+	t.eq(game.bond.stamp_count(game.state()), 10, "모은 도장 열 개")
 	t.eq(game.bond.rank(game.state())["name"], "별빛 산책가", "도장 다섯 개부터 새 이름")
 	t.eq(game.bond.rank(game.state())["next"], 15, "다음 이름까지의 수")
 	var most := 0

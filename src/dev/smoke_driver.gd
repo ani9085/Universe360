@@ -10,10 +10,13 @@ const WindowSize := preload("res://src/dev/window_size.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Say := preload("res://src/core/say.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Dances := preload("res://src/content/dances.gd")
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
+
+const SLOWEST := 8.0 / 60.0      ## 엔진이 한 장에 나아가게 하는 가장 긴 시간(초)
 
 var _main: Node
 var _mode := "smoke"
@@ -27,6 +30,7 @@ var _frames: PackedFloat32Array = []
 var _measuring := false
 var _strangers := 0              ## 검사 중에 끼어든 진짜 마우스의 수
 var _lines: PackedStringArray = []
+var _slow := 0                   ## 기다리는 동안 한 장이 SLOWEST 보다 오래 걸린 수
 
 
 func setup(main: Node, argument: String) -> void:
@@ -58,6 +62,8 @@ func _ready() -> void:
 		_note("실패: " + failure)
 	if _strangers > 0:
 		_note("검사 중에 끼어든 진짜 마우스: %d번(듣지 않음)" % _strangers)
+	if _slow > 0:
+		_note("컴퓨터가 바빠 0.13초보다 오래 걸린 장면: %d장" % _slow)
 	var report := FileAccess.open(_output.path_join("result.txt"), FileAccess.WRITE)
 	if report != null:
 		report.store_string("\n".join(_lines) + "\n")
@@ -98,13 +104,25 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, true, false, true).timeout
 
 
+## 제한 시간은 게임 속 시간으로 잰다. 엔진은 한 장이 0.13초보다 오래 걸리면 게임을 그만큼만 나아가게 하므로,
+## 컴퓨터가 바빠 화면이 느려질 때 시계로 재면 걷는 도중에 시간이 끝나 버린다. 느린 장면의 수는 끝에 적는다.
 func _until(done: Callable, seconds: float) -> bool:
-	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
-	while Time.get_ticks_msec() < end:
+	var left := seconds
+	while left > 0.0:
 		if done.call():
 			return true
-		await get_tree().process_frame
+		left -= await _frame()
 	return done.call()
+
+
+## 한 장을 기다리고, 게임이 나아간 시간(초)을 돌려준다
+func _frame() -> float:
+	var before := Time.get_ticks_usec()
+	await get_tree().process_frame
+	var took := (Time.get_ticks_usec() - before) * 0.000001
+	if took > SLOWEST:
+		_slow += 1
+	return minf(took, SLOWEST)
 
 
 func _shot(name_: String) -> void:
@@ -336,7 +354,7 @@ func _run_smoke() -> void:
 		await _press("English")
 		return
 	await _begin()
-	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "hidden": _hidden, "outing": _outing, "base": _base,
+	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "land": _land, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in OS.get_cmdline_user_args():
@@ -526,8 +544,8 @@ func _fly_to_moon() -> void:
 ## 편지 쪽으로 글쇠를 눌러 가며 따라간다.
 func _catch_letters(flight: Node) -> void:
 	var down := {KEY_A: false, KEY_D: false, KEY_W: false, KEY_S: false}
-	var end := Time.get_ticks_msec() + 26000
-	while is_instance_valid(flight) and flight.is_inside_tree() and Time.get_ticks_msec() < end:
+	var left := 26.0
+	while is_instance_valid(flight) and flight.is_inside_tree() and left > 0.0:
 		var target := Vector2.INF
 		for letter: Dictionary in flight._letters:
 			if letter["state"] == 0:
@@ -541,7 +559,7 @@ func _catch_letters(flight: Node) -> void:
 			if want[code] != down[code]:
 				down[code] = want[code]
 				_send_key(code, down[code])
-		await get_tree().process_frame
+		left -= await _frame()
 	for code: Key in down:
 		if down[code]:
 			_send_key(code, false)
@@ -604,6 +622,37 @@ func _gaze() -> void:
 	_check(await _until(func() -> bool: return view.gazing == null, 3.0), "별 보기를 마친다")
 	await _wait(0.7)
 	_check(get_viewport().get_camera_3d() == view.walker.camera and view.walker.visible and _main.sheet() == null, "걷던 자리로 돌아온다")
+
+
+## 이웃 곁에서 춤추기: 이웃이 보여 주는 춤을 배우고, 박자를 치고, 표정을 짓고, 걸으면 그친다.
+func _dance() -> void:
+	_note("■ 춤과 표정")
+	var view: Node = _main.view
+	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
+	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "이웃 앞까지 걸어간다")
+	await _wait(0.3)
+	var before: Dictionary = Schema.bond_of(_state(), "sol.earth.moon")
+	var here: String = Dances.of_place("sol.earth.moon")
+	await _key(KEY_G)
+	await _wait(0.6)
+	if not _check(view.floor_.id == _session().hero_id() and view.walker.hero.dancing() == view.floor_.id, "G 로 내 춤을 춘다"):
+		return
+	await _key(KEY_SPACE)
+	_check(view.floor_._hit_at >= 0, "Space 로 탬버린을 친다")
+	_check(await _until(func() -> bool: return view.floor_.lesson == "follow", 9.0), "이웃이 이곳의 춤을 보여 준다")
+	await _shot("dance")
+	_check(await _until(func() -> bool: return Schema.bond_of(_state(), "sol.earth.moon")["danced"], 12.0), "따라 추면 배운다")
+	_check(int(Schema.bond_of(_state(), "sol.earth.moon")["points"]) == int(before["points"]) + (0 if before["danced"] else 10), "함께 춘 만큼 친밀도가 오른다")
+	_check(view.floor_.known().has(here) and view.walker.hero.dancing() == here, "배운 춤을 이어서 춘다")
+	await _key(KEY_2)
+	await _wait(1.2)
+	_check(view.walker.hero.feeling() == "love", "숫자 글쇠로 표정을 짓는다")
+	await _shot("dance_face")
+	await _key(KEY_G)
+	_check(view.walker.hero.dancing() == _session().hero_id(), "G 로 다음 춤을 춘다")
+	await _hold(KEY_W, 0.4)
+	_check(view.floor_.id.is_empty() and _main.sheet() == null and view.walker.hero.dancing().is_empty(), "걸으면 춤을 그친다")
+	await _wait(0.6)
 
 
 func _hidden() -> void:

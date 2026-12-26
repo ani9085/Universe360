@@ -13,6 +13,7 @@ const BaseYard := preload("res://scenes/surface/base_yard.gd")
 const Pins := preload("res://scenes/ui/pins.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const CallsView := preload("res://scenes/surface/calls_view.gd")
+const Dances := preload("res://src/content/dances.gd")
 const Calls := preload("res://src/content/calls.gd")
 const Wire := preload("res://src/link/wire.gd")
 const SeeThrough := preload("res://scenes/surface/see_through.gd")
@@ -33,6 +34,8 @@ const BodyStyle := preload("res://scenes/space/body_style.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const DanceFloor := preload("res://scenes/surface/dance_floor.gd")
+const DanceSheet := preload("res://scenes/ui/dance_sheet.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
@@ -46,11 +49,11 @@ const WARMTH: Array = [160.0, 80.0, 35.0, DIG_REACH]      ## 이보다 가까우
 const CHEST_SCALE := 2.7
 const LID_OPEN := 1.9
 const WHEEL_REACH := 8.5
-const WHEEL_SCALE := 2.5
 const ROAD_REACH := 9.5
 const RoadGame := preload("res://scenes/games/starroad_game.gd")
 const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
 const POSE_EVERY := 0.08       ## 걷는 동안 내 자리를 친구들에게 알리는 사이(초)
+const QUIET: Array = ["teary", "calm", "sleep"]             ## 이런 얼굴로 하는 말에는 폴짝이지 않는다
 const EARSHOT := 90.0          ## 이만큼 안에 있는 친구의 말만 소리가 들린다(m)
 const COMPANY: Array = [Vector2(7.5, 4.5), Vector2(-7.5, 4.5), Vector2(12.5, 10.0)]   ## 길동무가 걷는 자리(옆, 뒤)
 
@@ -60,6 +63,7 @@ var folk: Node3D
 var yard: Node3D
 var stage: Node3D             ## 놀이하는 동안의 무대
 var gazing: Node3D            ## 이웃과 별을 보는 동안의 자리
+var floor_: Node              ## 춤판: 주인공의 춤과 표정, 따라 추는 이웃들
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
 
 var _session: RefCounted
@@ -93,6 +97,7 @@ var _boxed := false           ## 외계행성에 우체통이 서 있는지
 var _time := 0.0
 var _walls_key := ""
 var _title: Control
+var _level := 0               ## 지금까지 본 친밀도 단계. 오르면 이웃들이 하트 눈을 한다
 var _calls: Control           ## 외계어 카드와 말풍선
 var _tell_in := 0.0
 var _told_doing := -1
@@ -113,7 +118,8 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	world = WorldScene.new()
 	add_child(world)
 	world.build(_place, {"catalog": session.catalog, "ephemeris": session.ephemeris, "jd": session.current_jd()},
-			{"seed": land.get("seed", 1), "version": land.get("generator_version", Terrain.GENERATOR_VERSION), "deposits": land.get("deposits", [])})
+			{"seed": land.get("seed", 1), "version": land.get("generator_version", Terrain.GENERATOR_VERSION), "deposits": land.get("deposits", []),
+			"buildings": land.get("buildings", []).map(BaseYard._center)})
 	_boxed = session.balance.has_box(_place, Schema.bond_of(state, _place))
 	if _boxed:
 		world.change_symbol("starbox")
@@ -141,6 +147,11 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		add_child(yard)
 		yard.setup(session, world, _place)
 		yard.go_see = _go_see
+	folk.find_way = walker.find_way
+	floor_ = DanceFloor.new()
+	add_child(floor_)
+	floor_.setup(self, main, _place)
+	_level = session.bond.level(state, _place)
 	_hide_things(land)
 	_stand_wheel()
 	_stand_road_door()
@@ -152,7 +163,10 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		_see.add(world.symbol)
 	_see.add(_ship.body)
 	_see.add(_wheel)
-	_see.add(_road_door)
+	for piece: Node3D in _road_door.get_children():
+		_see.add(piece, _road_door.transform)          # 봉투 계단은 문 뒤로 길게 떠 있어서 한 칸씩 따로 본다
+		if piece.position.z < -2.0:
+			walker.shades.append((_road_door.transform * piece.position).normalized())
 	_refresh_walls()
 	if Schema.bond_of(state, _place)["dug"]:
 		_put_chest(_buried, true)
@@ -168,21 +182,54 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 
 func on_state(_state: Dictionary) -> void:
 	_dirty = true
+	var level: int = _session.bond.level(_state, _place)
+	if level > _level:
+		_all_feel("love", 3.2)
+	_level = level
 	var sheet: Control = _main.sheet()
 	if sheet != null and sheet.has_method("on_state"):
 		sheet.call("on_state", _state)
 
 
 func on_sheet_closed() -> void:
+	floor_.stop()
 	_leave_stage()
 	if gazing != null:
 		_main.blink(_leave_gaze)
 	if _talking >= 0:
 		_talking = -1
+		folk.lens = Vector3.INF
 		walker.end_talk()
 	if yard != null and not yard.build_type.is_empty():
 		yard.choose("")
 	walker.frozen = _landing
+
+
+## 가까이 있는 이웃들과 주인공이 함께 짓는 표정
+func _all_feel(face: String, seconds: float) -> void:
+	if stage != null or gazing != null:
+		return
+	walker.hero.feel(face, seconds)
+	for person: Dictionary in folk.people:
+		if walker.distance_to(folk.way_of(person["index"])) < EARSHOT:
+			person["node"].feel(face, seconds)
+
+
+## 춤판 종이에 붙일 주인공 [모형, 모습]
+func hero_look() -> Array:
+	return [_session.hero_id(), {}]
+
+
+func friends() -> Array:
+	return _friends
+
+
+## G: 춤추기. 이미 추고 있으면 다음 춤
+func toggle_dance(with: int = -1) -> void:
+	if _landing or _digging or stage != null or gazing != null or walker.is_leaping():
+		return
+	_hide_title()
+	floor_.open(with)
 
 
 func _exit_tree() -> void:
@@ -228,7 +275,7 @@ func _doing() -> int:
 func _tell_friends(doing: int) -> void:
 	if walker.hero.is_inside_tree():
 		var here: Vector2 = walker.flat()
-		_lift = maxf(walker.hero.global_position.length() - RADIUS - world.foot_at(here.x, here.y), 0.0)
+		_lift = maxf(walker.hero.global_position.length() - RADIUS - float(world.foothold(here)[1]), 0.0)
 	_main.link.pose(_place, Wire.pack_pose(walker.normal, walker.heading, walker.hero.walk_speed, _lift, doing | (Crew.HOP if walker.hero.is_hopping() else 0)))
 
 
@@ -247,7 +294,7 @@ func _keep_crew(delta: float) -> void:
 		_told_doing = doing
 		_tell_in = POSE_EVERY if walker.hero.walk_speed > 0.05 or walker.hero.is_hopping() else 0.5
 		_tell_friends(doing)
-	_calls.show_tray(doing == Crew.WALK and yard_idle())
+	_calls.show_tray(doing == Crew.WALK and yard_idle() and floor_.id.is_empty())
 	_calls.visible = stage == null and gazing == null
 	var heads := {_main.link.seat: walker.head() + walker.normal * 2.4}
 	for seat: int in crew.people:
@@ -270,6 +317,7 @@ func show_call(seat: int, number: int) -> bool:
 		"cheer": node.cheer(1.4)
 		"talk": node.talk(1.2)
 		"hop": node.hop(0.7)
+	node.feel(Calls.face(number), 2.4)
 	_calls.call_out(seat, number, _main.link.crew[seat], Crew.INKS[seat], mine or walker.distance_to(crew.people[seat]["way"]) < EARSHOT)
 	return true
 
@@ -333,9 +381,11 @@ func _step_out() -> void:
 	_landing = false
 	walker.hero.visible = true
 	walker.hero.skip()
+	walker.hero.feel("happy", 1.8)
 	walker.raise = 0.0
 	for person: Dictionary in folk.people:
 		person["node"].wave(2.2)
+		person["node"].feel("happy", 2.4)
 	walker.reach = 50.0
 	walker.tilt = 0.27
 	walker.frozen = _main.overlay_open()
@@ -445,7 +495,7 @@ func _hide_things(land: Dictionary) -> void:
 		glint.position.y = 2.2
 		node.add_child(glint)
 		add_child(node)
-		_hidden.append({"id": index, "way": PlanetMap.normal_at(flat.x, flat.y), "node": node, "flat": flat})
+		_hidden.append({"id": index, "way": PlanetMap.normal_at(flat.x, flat.y), "node": node, "flat": flat, "at": world.seat("giftbox", flat, 1.0, Vector2.ZERO, 0.0, 2.3)[0]})
 
 
 func _look_for_things() -> void:
@@ -453,12 +503,15 @@ func _look_for_things() -> void:
 		var thing: Dictionary = _hidden[index]
 		var node: Node3D = thing["node"]
 		var bounce := 0.0 if Settings.value("calm") else absf(sin(_time * 1.6 + index)) * 0.5
-		node.transform = world.stand(thing["flat"], bounce, Vector2.ZERO, _time * 0.5)
+		var at: Transform3D = thing["at"]
+		var stood := at.basis.orthonormalized()
+		node.transform = Transform3D(stood * Basis(Vector3.UP, _time * 0.5), at.origin + stood.y * bounce)
 		if walker.distance_to(thing["way"]) > PICK_REACH or walker.frozen:
 			continue
 		if _session.dispatch({"type": "COLLECT", "place_id": _place, "item_id": thing["id"]})["ok"]:
 			var items: Array = _session.worlds.found(_place)["items"]
 			_main.toast(str(items[thing["id"]][1]), "info")
+			walker.hero.feel("wow", 1.8)
 			walker.hero.cheer(1.2)
 			_pop_gift(node)
 			if _asked == thing["id"]:
@@ -496,13 +549,13 @@ func _bury() -> Vector2:
 		limit = int(float(world.look["water"]["start"])) - 30
 	var count: int = _session.balance.found_count(_place)
 	var spots: Array = Terrain.treasure_spots(_place, int(land.get("seed", 1)), int(land.get("generator_version", Terrain.GENERATOR_VERSION)), count + 12, 60, limit)
-	var walls: Array = world.clear_spots.duplicate()
+	var walls: Array = world.walls()
 	if yard != null:
 		walls.append_array(yard.walls)
 	var flat := Vector2.INF
 	for index: int in range(count, spots.size()):
 		flat = Vector2.from_angle(deg_to_rad(spots[index].y * 0.1)) * float(spots[index].x)
-		if not world.is_wet(flat) and world.open_at(flat, 4.0) and walls.all(func(wall: Dictionary) -> bool: return flat.distance_to(wall["flat"]) > float(wall["radius"]) + 9.0):
+		if not world.is_wet(flat) and world.open_at(flat, 4.0) and walls.all(func(wall: Dictionary) -> bool: return WorldScene.gap(flat, wall["flat"]) > float(wall["radius"]) + (4.0 if wall.get("small", false) else 9.0)):
 			return flat
 	return flat
 
@@ -560,6 +613,7 @@ func dig() -> void:
 	tween.tween_callback(func() -> void:
 		_digging = false
 		if _session.dispatch({"type": "DIG", "place_id": _place})["ok"]:
+			walker.hero.feel("wow", 2.6)
 			walker.hero.cheer(1.6)
 			_main.open_treasure(_place, true)
 	)
@@ -596,18 +650,17 @@ func _put_chest(spot: Vector2, opened: bool) -> void:
 
 ## 로켓에서 내려선 자리를 바라보게 세운다.
 func _stand_wheel() -> void:
-	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
 	_wheel_flat = world.wheel
 	_wheel = Clay.prop("planetwheel")
 	add_child(_wheel)
-	_wheel.transform = world.stand(_wheel_flat, 0.0, toward.orthogonal() * WorldScene.STEP_OUT - _wheel_flat, 0.0, WHEEL_SCALE)
+	_wheel.transform = world.wheel_at
 
 
 ## 별길 문은 착륙장을 바라본다. 문 너머로 봉투 계단이 하늘로 오른다.
 func _stand_road_door() -> void:
 	_road_door = RoadGame.door()
 	add_child(_road_door)
-	_road_door.transform = world.stand(world.road_door, 0.0, world.road_door)
+	_road_door.transform = world.stand(world.road_door, 0.0, world.road_way)
 
 
 ## 가까이 있는 이웃과 함께 별길을 달린다.
@@ -624,6 +677,10 @@ func open_wheel() -> void:
 	var sheet := WheelSheet.new()
 	sheet.setup_wheel(_main, _place)
 	sheet.turned.connect(func(angle: float) -> void: (_wheel.get_node("disc") as Node3D).rotation.z = angle)
+	sheet.won.connect(func() -> void:
+		walker.hero.feel("wow", 5.0)
+		walker.hero.cheer(1.8)
+	)
 	_main.open_sheet(sheet)
 
 
@@ -657,17 +714,22 @@ func _walk_friends(delta: float) -> void:
 			if close < 6.5:
 				spot = (spot + walker.tangent(spot - other, spot) * (6.5 - close) / RADIUS).normalized()
 		var way: Vector3 = friend["way"]
+		# 집과 나무도 비켜 간다. 멀리 뒤처졌으면 그냥 질러 온다.
+		spot = walker.beside_walls(spot)
 		var gap := RADIUS * way.angle_to(spot)
 		var node: Node3D = friend["node"]
 		if gap > 2.0:
-			friend["way"] = way.slerp(spot, minf(27.0 * delta / gap, 1.0)).normalized()
+			way = way.slerp(spot, minf(27.0 * delta / gap, 1.0)).normalized()
+			friend["way"] = way if gap > 40.0 else walker.beside_walls(way)
 		node.walk_speed = 1.0 if gap > 2.0 else 0.0
 		if walker.hero.is_hopping() and not node.is_hopping():
 			node.hop(0.5)
 		var flat := PlanetMap.from_sphere(friend["way"])
 		var toward: Vector3 = walker.tangent(spot - way if gap > 2.0 else walker.normal - way, way)
 		var basis := PlanetMap.basis_for(friend["way"], toward)
-		node.transform = Transform3D(basis * Basis.from_scale(node.scale), friend["way"] * (RADIUS + world.height_at(flat.x, flat.y)))
+		var ground: Array = world.foothold(flat)
+		friend["up"] = (friend.get("up", ground[0]) as Vector3).lerp(ground[0], 1.0 - exp(-10.0 * delta)).normalized()
+		node.transform = Transform3D(Basis(Quaternion(friend["way"], friend["up"])) * basis * Basis.from_scale(node.scale), friend["way"] * (RADIUS + float(ground[1])))
 		node.visible = walker.hero.visible
 
 
@@ -678,6 +740,7 @@ func _reach_top() -> void:
 	if _topped or _landing or world.scenery.climb(walker.normal) < 0.8:
 		return
 	_topped = true
+	walker.hero.feel("wow", 2.4)
 	walker.hero.cheer()
 	Sfx.play("found")
 	_main.toast(Say.t("꼭대기예요!") + " " + (Land.top(_place) if Land.has(_place) else Say.t("마을이 한눈에 내려다보여요.")), "info")
@@ -704,6 +767,7 @@ func _process(delta: float) -> void:
 		gazing.update(delta)
 		return
 	walker.company = folk.ways()
+	walker.elbows = folk.rooms()
 	walker.shake = _ship.shake
 	if _ship.busy():
 		# 카메라가 로켓을 따라 고개를 든다.
@@ -712,12 +776,24 @@ func _process(delta: float) -> void:
 	_reach_top()
 	folk.update(delta, walker.normal, _talking)
 	_walk_friends(delta)
+	floor_.update(delta)
 	_chat(delta)
 	_look_for_things()
 	world.follow(walker.camera.global_transform, walker.normal, walker.hero.global_position, delta)
+	var feet: Array = [Vector4(walker.hero.global_position.x, walker.hero.global_position.y, walker.hero.global_position.z, 2.5)]
+	for one: Dictionary in folk.people + _friends:
+		var at: Vector3 = one["node"].global_position
+		if at.distance_to(walker.hero.global_position) < 60.0:
+			feet.append(Vector4(at.x, at.y, at.z, 2.5))
+	Clay.tread(feet)
 	var seen: Array = [walker.head()]
+	if walker.dancing:
+		seen.append(walker.hero.global_position + walker.normal * walker.SIZE * 0.35)      # 구르는 발과 누워 추는 몸도 보이게
 	if _talking >= 0:
 		seen.append(folk.people[_talking]["node"].global_position + folk.way_of(_talking) * float(folk.people[_talking]["node"].scale.x) * 1.4)
+	for person: Dictionary in folk.people:
+		if person["called"]:
+			seen.append(person["node"].global_position + folk.way_of(person["index"]) * float(person["node"].scale.x))
 	world.part_view(walker.camera.global_position, seen, delta)
 	_see.update(walker.camera.global_position, seen, delta)
 	if yard != null and Engine.get_process_frames() % 15 == 0:
@@ -752,13 +828,13 @@ func _chat(delta: float) -> void:
 	var node: Node3D = folk.people[_talking]["node"]
 	match randi() % 4:
 		0:
-			node.hop(0.22)
+			node.bob()
 		1:
 			node.wave(1.1)
 		2:
-			walker.hero.hop(0.18)
+			walker.hero.bob(0.18)
 		_:
-			node.hop(0.16)
+			node.bob(0.16)
 			walker.hero.wave(0.9)
 
 
@@ -768,6 +844,7 @@ func _raise_box() -> void:
 	world.change_symbol("starbox")
 	_see.add(world.symbol)
 	Sfx.play("build")
+	_all_feel("wow", 3.0)
 	for person: Dictionary in folk.people:
 		person["node"].cheer(2.4)
 	walker.hero.cheer(2.0)
@@ -779,14 +856,17 @@ func _raise_box() -> void:
 
 
 func _refresh_walls() -> void:
-	var spots: Array = world.clear_spots.duplicate()
+	var spots: Array = world.walls()
 	spots.append({"flat": Vector2.ZERO, "radius": 4.2})
 	if yard != null:
 		spots.append_array(yard.walls)
+	if _chest != null:
+		spots.append({"flat": _buried, "radius": 1.6})
 	var key := str(spots.size())
 	if key != _walls_key:
 		_walls_key = key
 		walker.set_walls(spots)
+		folk.mind(walker.walls)
 		_buried = _bury()
 
 
@@ -844,7 +924,7 @@ func _wanted() -> int:
 
 func _show_pins() -> void:
 	var pins: Array = []
-	if not _landing and _talking < 0 and not _main.overlay_open():
+	if not _landing and _talking < 0 and floor_.id.is_empty() and not _main.overlay_open():
 		var state: Dictionary = _session.state()
 		var target := _wanted()
 		var greeted: Array = Schema.bond_of(state, _place)["greeted"]
@@ -890,10 +970,19 @@ func talk_to(index: int) -> void:
 	_talking = index
 	walker.stop()
 	walker.begin_talk(folk.way_of(index))
+	folk.lens = walker.talk_lens()
 	var sheet := TalkSheet.new()
 	var node: Node3D = folk.people[index]["node"]
 	sheet.spoke.connect(func(seconds: float) -> void: node.talk(seconds))
-	sheet.cheered.connect(func() -> void:
+	sheet.cheered.connect(func(face: String) -> void:
+		if face in QUIET:
+			# 뭉클하거나 졸린 말에는 폴짝이지 않고 가만히 듣는다
+			node.feel(face, 10.0)
+			walker.hero.feel("calm", 7.0)
+			_chat_wait = 9.0
+			return
+		node.feel(face, 3.0)
+		walker.hero.feel("happy", 2.4)
 		node.cheer(1.6)
 		walker.hero.cheer(1.2)
 	)
@@ -906,17 +995,29 @@ func talk_to(index: int) -> void:
 		elif kind == "give":
 			# 편지를 건네고 받아 든다
 			walker.hero.wave(1.2)
+			node.feel("wow", 2.0)
 			node.skip()
 		elif kind == "echo":
 			walker.hero.talk(1.0)
-			node.hop(0.6)
+			node.feel("surprise", 1.2)
+			node.bob(0.6)
+		elif kind == "dance":
+			_chat_wait = 6.0
+			walker.hero.dance(_session.hero_id(), 5.0)
+			walker.hero.feel("hum", 5.0)
+			node.dance(Dances.of_place(_place), 5.0)
+			node.feel("wow", 5.0)
 		else:
-			walker.hero.hop(0.4)
+			walker.hero.bob(0.4)
 			node.cheer(1.6)
 	)
 	sheet.wants_game.connect(func(id: String) -> void: play_game(index, -1, id))
 	sheet.wants_sky.connect(func() -> void: _main.blink(gaze.bind(index)))
 	sheet.wants_map.connect(open_map_sheet)
+	sheet.wants_dance.connect(func() -> void:
+		_main.close_sheet()
+		toggle_dance(index)
+	)
 	sheet.asked_hint.connect(func() -> void: sheet.tell_hint(_give_hint()))
 	sheet.setup_talk(_main, _place, index)
 	_main.open_sheet(sheet, false)
@@ -1088,9 +1189,20 @@ func _finish_game(stars: int, index: int) -> void:
 	if stars < 0:
 		return
 	_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
-	if stars > 0:
-		folk.people[index]["node"].cheer(1.8)
-		walker.hero.cheer(1.4)
+	var guest: Node3D = folk.people[index]["node"]
+	if stars == 0:
+		walker.hero.feel("oops", 2.2)
+		guest.feel("happy", 2.2)
+		return
+	if stars >= 3:
+		# 별 셋을 따면 둘이 이곳의 춤으로 기뻐한다
+		guest.dance(Dances.of_place(_place), 4.6)
+		walker.hero.dance(Dances.of_place(_place), 4.6)
+		guest.feel("happy", 4.6)
+		walker.hero.feel("wow", 2.4)
+		return
+	guest.cheer(1.8)
+	walker.hero.cheer(1.4)
 
 
 # ───────────────────────── 입력 ─────────────────────────
@@ -1142,7 +1254,9 @@ func _on_button(event: InputEventMouseButton) -> void:
 				elif event.button_index == MOUSE_BUTTON_LEFT:
 					var cell := _cell_under(event.position)
 					if cell.x >= 0:
-						yard.build_at(cell)
+						if yard.build_at(cell):
+							_all_feel("wow", 2.6)
+							walker.hero.cheer()
 						yard.show_hover(cell)
 			elif event.button_index == MOUSE_BUTTON_LEFT:
 				_walk_to_click(event.position)

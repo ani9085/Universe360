@@ -6,6 +6,7 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
 const TOP := PlanetMap.RADIUS + 0.55
 const PAD := 10.2
 
@@ -64,10 +65,11 @@ func _pick_way() -> Vector2:
 	var way := Vector2(0, -1)
 	if world.landmark != Vector2.INF:
 		way = world.landmark.normalized()
+	var walls: Array = world.big_spots()
 	for turn: float in [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 120.0, -120.0, 180.0]:
 		var tried := way.rotated(deg_to_rad(turn))
 		var free := true
-		for spot: Dictionary in world.clear_spots:
+		for spot: Dictionary in walls:
 			var flat: Vector2 = spot["flat"]
 			if flat.length() < 4.0:
 				continue
@@ -83,12 +85,13 @@ func _pick_way() -> Vector2:
 func pick_lap(room: float = 16.0) -> Vector3:
 	var best := Vector3.FORWARD
 	var least := INF
-	for step: int in range(24):
-		var flat := ahead.rotated(deg_to_rad(30.0 + step * 15.0))
+	var walls: Array = world.big_spots()
+	for step: int in range(90):
+		var flat := ahead.rotated(deg_to_rad(30.0 + step * 4.0))
 		var way := Vector3(flat.x, 0, flat.y)
 		var side := way.cross(Vector3.UP)
-		var cost := absf(step - 1.0) * 0.02
-		for spot: Dictionary in world.clear_spots:
+		var cost := absf(step - 4.0) * 0.005
+		for spot: Dictionary in walls:
 			var at: Vector2 = spot["flat"]
 			if at.length() < 14.0:
 				continue
@@ -113,7 +116,7 @@ func pick_run(long: float, room: float, eye: float = 28.0) -> Array:
 	const ASIDE := 12.0   # 지붕과 장식은 막는 자리보다 넓다
 	var cells := int((TAU * PlanetMap.RADIUS - 40.0) / GAP)
 	var many := int(ceil(long / GAP)) + 1
-	var walls: Array = world.clear_spots.map(func(spot: Dictionary) -> Array:
+	var walls: Array = world.big_spots().map(func(spot: Dictionary) -> Array:
 		return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"]), cos((float(spot["radius"]) + maxf(room, ASIDE)) / PlanetMap.RADIUS)])
 	var tries: Array = []    # [집과 햇빛만 따진 값, 방향 번호, 시작 칸]
 	for step: int in range(WAYS):
@@ -195,7 +198,13 @@ func to_flat(x: float, z: float) -> Vector2:
 
 ## 인형을 세우고 (look_x, look_z) 쪽을 바라보게 한다.
 func put(node: Node3D, x: float, z: float, look_x: float, look_z: float) -> void:
-	node.position = Vector3(x, floor_at(x, z), z)
+	# 착륙장 턱에 걸쳐 서면 한 발은 묻히고 한 발은 뜨므로, 턱 앞뒤로 조금씩 나누어 오르내린다
+	var edge := smoothstep(PAD - 0.2, PAD + 2.0, Vector2(x, z).length())
+	var high := floor_at(x, z)
+	if edge > 0.0 and edge < 1.0:
+		var out := Vector2(x, z).normalized() * (PAD + 2.0)
+		high = lerpf(floor_at(0.0, 0.0), floor_at(out.x, out.y), edge)
+	node.position = Vector3(x, high, z)
 	node.rotation = Vector3(0, atan2(-(look_x - x), -(look_z - z)), 0)
 
 
@@ -206,12 +215,29 @@ func gather(back: float = -13.0, wide: float = 22.0) -> void:
 	for index: int in range(people.size()):
 		if index != int(_info.get("index", 0)):
 			others.append(index)
-	for slot: int in range(others.size()):
-		var node := _figure(Neighbours.figure_of(_info["place"], others[slot], people[others[slot]]))
-		var x := lerpf(-wide * 0.5, wide * 0.5, (slot + 0.5) / others.size())
-		put(node, x, back + absf(x) * 0.22, x * 0.25, 6.0)
-		node.set_meta("hero", str(people[others[slot]].get("hero", "")))
-		crowd.append(node)
+	var made: Array = others.map(func(index: int) -> Array: return Neighbours.figure_of(_info["place"], index, people[index]))
+	# 솜사탕 볼이나 연 날개처럼 옆으로 넓은 이웃은 그만큼 자리를 더 주고, 한 줄에 다 못 서면 둘째 줄에 엇갈려 선다
+	var girths: Array = made.map(func(one: Array) -> float: return Footprint.girth(one[0]) * float(one[1]["size"]))
+	var rows: Array = [range(others.size())]
+	if girths.reduce(func(sum: float, girth: float) -> float: return sum + girth * 2.0 + 0.8, 0.0) > wide * 1.2 and others.size() > 2:
+		rows = [range(0, others.size(), 2), range(1, others.size(), 2)]
+	for row: int in range(rows.size()):
+		var line: Array = rows[row]
+		var full := 0.0
+		for slot: int in line:
+			full += girths[slot] * 2.0
+		var gap := maxf((wide - full) / line.size(), 0.8)
+		var x := -(full + gap * (line.size() - 1)) * 0.5 + row * 2.6
+		for slot: int in line:
+			x += girths[slot]
+			var node := _figure(made[slot])
+			var z := back - row * 8.5 + absf(x) * 0.22 - maxf(girths[slot] - 2.6, 0.0)
+			while Vector2(x, z).length() < PAD + girths[slot] and Vector2(x, z).length() > PAD - 3.0:
+				z -= 0.4        # 착륙장 턱에 발이 걸치지 않게
+			put(node, x, z, x * 0.25, 6.0)
+			node.set_meta("hero", str(people[others[slot]].get("hero", "")))
+			crowd.append(node)
+			x += girths[slot] + gap
 
 
 ## 둘이 할 때: 이웃이 서던 오른쪽 자리에 다른 집배원을 세우고, 이웃은 at 으로 물러나 구경한다. at 이 INF 면 잠깐 자리를 비운다.

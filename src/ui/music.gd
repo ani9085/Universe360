@@ -5,6 +5,7 @@ extends Node
 const Settings := preload("res://src/ui/settings.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
+const Beat := preload("res://src/ui/beat.gd")
 
 const RATE := 22050
 const PLAYERS := 14
@@ -93,21 +94,23 @@ func _compose(seed: int) -> void:
 func _process(delta: float) -> void:
 	var goal := _wanted if int(Settings.value("music")) > 0 else 0.0
 	_volume = move_toward(_volume, goal, delta * 0.8)
-	if _tune.is_empty() or _volume <= 0.001:
+	if _tune.is_empty():
 		return
+	# 소리를 꺼도 박자는 흐른다. 춤추는 이웃들이 이 박에 맞춘다.
 	_clock += delta
 	var beat := 30.0 / float(_tune["tempo"])
+	Beat.set_now((_loops * _melody.size() + _step - 1 + _clock / beat) * 0.5, float(_tune["tempo"]))
 	if _clock < beat:
 		return
 	_clock = minf(_clock - beat, beat * 0.5)
 	# 네 번 되풀이한 뒤에는 한 바퀴 쉰다. 오래 들어도 지치지 않게.
 	var resting := _loops % 5 == 4
-	if not resting:
+	if not resting and _volume > 0.001:
 		var tune: Array = _melody[_step]
 		if not tune.is_empty() and not (_loops % 5 == 2 and _step % 8 > 4):
 			_sound(_tune["voice"], _pitch(tune[0]) + (12 if _loops % 5 == 3 and _step >= 16 else 0), float(tune[1]) * 0.34)
 	var low: Array = _bass[_step]
-	if not low.is_empty():
+	if not low.is_empty() and _volume > 0.001:
 		_sound("bass", _pitch(low[0]) - 12, float(low[1]) * (0.30 if not resting else 0.2))
 	_step += 1
 	if _step >= _melody.size():

@@ -10,7 +10,7 @@ one moves moves games &
 one link link duel together &
 one world starroad surface scenery &
 one rules catalog navigation drift colony autonomy bond outing &
-one words alien content exo &
+one words alien content exo dances &
 one tongue tongue &
 one sound sound &
 wait

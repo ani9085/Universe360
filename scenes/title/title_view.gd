@@ -299,14 +299,19 @@ func _choose(index: int) -> void:
 	_card_before.text = Ui.keep(hero["before"])
 	_go.text = Say.t("%s 함께 떠나기") % Korean.josa(hero["name"], "와")
 	var figure: Node3D = _heroes[_index]["node"]
+	for other: Dictionary in _heroes:
+		other["node"].stop_dance()
+		other["node"].relax()
 	figure.hop(0.6)
-	figure.wave(1.8)
+	figure.dance(_heroes[_index]["id"], 4.5)
+	figure.feel("happy", 4.5)
 	Sfx.play("hop")
 
 
 func _depart() -> void:
 	_go.disabled = true
 	_heroes[_index]["node"].cheer(1.4)
+	_heroes[_index]["node"].dance(_heroes[_index]["id"], 6.0)
 	Sfx.play("mission")
 	var chosen: String = _heroes[_index]["id"]
 	await get_tree().create_timer(0.75).timeout

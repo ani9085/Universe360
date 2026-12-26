@@ -90,8 +90,59 @@ def gear():
     open_.paint(ell((0, -0.44, -0.1), (0.36, 0.26, 0.4)), '#ee8d83', 0.03)
     sad = Field(0).add(arc(0.62, 30, 150, 0.085, -0.5), line, 0)
 
+    # 표정: 눈을 통째로 갈아 끼운다. 크기는 눈(가로 0.8, 세로 1)에 맞춘 것이고, 앞면은 -Z.
+    ink = '#1c1a22'
+    front = lambda shape, z=-0.30: move(shape, (0, 0, z))
+    joy = Field(0).add(front(arc(0.92, 22, 158, 0.25, -0.46)), ink, 0)                        # ^ 웃는 눈
+    shut = Field(0).add(front(arc(0.92, 202, 338, 0.22, 0.50)), ink, 0)                       # 스르르 감은 눈
+    tight = Field(0).add(front(chain([(0.78, 0.62, 0), (0.1, 0.32, 0), (-0.66, 0.0, 0), (0.1, -0.32, 0), (0.78, -0.62, 0)], [0.23] * 5)), ink, 0)      # > 질끈 감은 눈
+    star_ = Field(0)
+    star_.add(slab(star2(1.98, 1.08), (0, 0.02, -0.12), 0.22, 0.14), '#7a4a16', 0)          # 살빛이 비슷한 얼굴에서도 보이게 짙은 테
+    star_.add(slab(star2(1.62, 0.86), (0, 0.02, -0.36), 0.26, 0.16), '#f9bd22', 0)
+    star_.paint(sphere((-0.36, 0.42, -0.66), 0.28), '#fff6d2', 0.08)
+    heart = Field(0)
+    heart.add(slab(heart2(1.86), (0, -0.06, -0.12), 0.22, 0.14), '#8f2440', 0)
+    heart.add(slab(heart2(1.54), (0, -0.04, -0.36), 0.28, 0.18), '#e9536f', 0)
+    heart.paint(ell((-0.66, 0.58, -0.68), (0.26, 0.20, 0.3)), '#ffd9dc', 0.08)
+    teary = Field(0)
+    teary.add(ell((0, 0.04, 0), (0.92, 1.12, 0.55)), ink, 0)
+    teary.paint(sphere((0.28, 0.52, -0.42), 0.34), '#ffffff', 0.05)
+    teary.paint(sphere((-0.34, -0.06, -0.48), 0.17), '#ffffff', 0.05)
+    teary.paint(ell((0.0, -0.72, -0.36), (0.66, 0.30, 0.4)), '#8fc7ea', 0.10)
+    teary.add(ell((0.52, -1.02, -0.30), (0.26, 0.34, 0.22)), '#a9dbf5', 0.03, 0.04)
+    blush = Field(0).add(ell((0, 0, 0), (1.0, 0.62, 0.20)), BLUSH, 0)
+
+    # 머리 위에 뜨는 표시. 크기는 1 안팎
+    note = Field(0)
+    note.add(rot(ell((-0.36, -0.52, 0), (0.34, 0.25, 0.20)), (0, 0, 22), (-0.36, -0.52, 0)), BLUE, 0)
+    note.add(cap((-0.07, -0.46, 0), (-0.07, 0.62, 0), 0.085), BLUE, 0.02)
+    note.add(chain([(-0.07, 0.62, 0), (0.22, 0.42, 0), (0.42, 0.14, 0), (0.34, -0.10, 0)], [0.10, 0.13, 0.10, 0.05]), BLUE, 0.03)
+    love = Field(0).add(slab(heart2(0.74), (0, 0, 0), 0.20, 0.14), '#e0506a', 0)
+    love.paint(ell((-0.32, 0.30, -0.22), (0.15, 0.10, 0.2)), '#ffd9dc', 0.05)
+    bang = Field(0)
+    bang.add(cone((0, -0.10, 0), (0, 0.66, 0), 0.12, 0.22), RED, 0)
+    bang.add(sphere((0, -0.58, 0), 0.19), RED, 0)
+    ask = Field(0)
+    ask.add(chain([(-0.36, 0.40, 0), (-0.22, 0.66, 0), (0.08, 0.72, 0), (0.33, 0.50, 0), (0.28, 0.20, 0), (0.04, 0.02, 0), (0.0, -0.20, 0)], [0.13] * 7), BLUE, 0)
+    ask.add(sphere((0, -0.60, 0), 0.17), BLUE, 0)
+    drop = Field(0)
+    drop.add(ell((0, -0.20, 0), (0.36, 0.38, 0.28)), '#7fc4ea', 0)
+    drop.add(cone((0, 0.02, 0), (0.05, 0.60, 0), 0.28, 0.03), '#7fc4ea', 0.10)
+    drop.paint(ell((-0.15, -0.16, -0.26), (0.09, 0.16, 0.12)), '#ffffff', 0.04)
+    zzz = Field(0)
+    for x, y, r in ((-0.30, -0.42, 0.27), (0.30, 0.34, 0.40)):
+        zzz.add(chain([(x - r, y + r, 0), (x + r, y + r, 0), (x - r, y - r, 0), (x + r, y - r, 0)], [0.075 + r * 0.06] * 4), '#6f9fd6', 0)
+    spark = Field(0)
+    spark.add(slab(star2(0.78, 0.26, 4), (0, 0, 0), 0.17, 0.10), '#f6b81f', 0)
+
     c = 0.026
     return dict(parts=dict(
+        eye_joy=part(joy, cell=0.075, ext=1.5, mat='gloss'), eye_shut=part(shut, cell=0.075, ext=1.5, mat='gloss'), eye_tight=part(tight, cell=0.075, ext=1.5, mat='gloss'),
+        eye_star=part(star_, cell=0.085, ext=2.3, mat='gloss'), eye_heart=part(heart, cell=0.085, ext=2.3, mat='gloss'), eye_teary=part(teary, cell=0.075, ext=1.7, mat='gloss'),
+        blush=part(blush, cell=0.09, ext=1.3, ao=0.02),
+        mark_note=part(note, cell=0.06, ext=1.2, ao=0.05), mark_heart=part(love, cell=0.06, ext=1.2, ao=0.05), mark_bang=part(bang, cell=0.06, ext=1.2, ao=0.05),
+        mark_ask=part(ask, cell=0.06, ext=1.2, ao=0.05), mark_drop=part(drop, cell=0.06, ext=1.1, ao=0.03), mark_zzz=part(zzz, cell=0.055, ext=1.2, ao=0.03),
+        mark_spark=part(spark, cell=0.06, ext=1.2, ao=0.05),
         cap=part(cap_, cell=0.02, ext=0.8, ao=0.12), bag=part(bag, cell=0.016, ext=0.6, ao=0.09),
         letter=part(letter, cell=0.02, ext=0.8, ao=0.08), scarf=part(scarf, cell=0.02, ext=0.7, ao=0.1), scarf_tail=part(tail, cell=0.016, ext=0.6, ao=0.06),
         bubble=part(bubble, cell=0.09, ext=1.4, mat='glass'), collar=part(collar, cell=0.05, ext=1.5, ao=0.1),

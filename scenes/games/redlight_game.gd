@@ -50,13 +50,13 @@ func prepare() -> void:
 	_long = 46.0
 	if stage.world.landmark != Vector2.INF:
 		_long = clampf(stage.world.landmark.length() - 17.0 + START, 38.0, 56.0)
-	stage.world.clear_band(Vector2.ZERO, stage.ahead * (_long - START + 8.0), 13.0)
+	stage.world.clear_band(Vector2.ZERO, stage.ahead * (_long - START + 8.0), 15.5)
 	stage.put(stage.guest, 0.0, START - _long - 4.0, 0.0, -90.0)
 	if stage.crowd.is_empty():
 		stage.gather(START, 20.0)
 	_others = []
 	for slot: int in range(stage.crowd.size()):
-		var lane: float = [-8.0, -4.5, 4.5, 8.0][slot % 4]
+		var lane: float = [-5.6, 5.6, -11.0, 11.0][slot % 4]
 		_others.append({"node": stage.crowd[slot], "x": lane, "went": 0.0, "speed": rng.randf_range(3.6, 5.2), "delay": rng.randf_range(0.0, 0.45), "back": 0.0})
 	_went = 0.0
 	_sun = -11.0

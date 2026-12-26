@@ -1,12 +1,15 @@
 extends Node3D
 ## 주인공의 걸음과 카메라. 작은 공 위에서는 '위'가 서 있는 자리마다 다르므로 방향을 모두 접평면에서 셈한다.
 
+const DANCE_GAP := 8.0            ## 나란히 춤출 때 옆 사람과의 거리(m)
+const SHADE := 3.6                ## 하늘에 뜬 봉투 계단 한 칸이 가리는 반지름(m)
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Route := preload("res://scenes/surface/route.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Puffs := preload("res://scenes/common/puffs.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
 
 const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.6                 ## 인형 키는 2 × SIZE m
@@ -32,9 +35,11 @@ var raise := 0.0                  ## 바라보는 곳을 이만큼(m) 위로 든
 var shake := 0.0                  ## 카메라 흔들림(m)
 var walked := 0.0
 var walls: Array = []             ## [{normal, radius}] 밀려나는 둥근 자리
+var shades: Array = []            ## 밑으로 걸어 다닐 수는 있지만 카메라를 가리는, 하늘에 뜬 것의 자리
 var facing_point := Vector3.INF   ## 이야기하는 상대 자리. 있으면 둘을 함께 비춘다
 var keep_prints := false          ## 발자국이 지워지지 않는 곳
 var company: Array = []           ## 이웃들이 서 있는 자리(단위 벡터)
+var elbows: Array = []            ## 저마다 비켜 갈 거리(m). 비었으면 모두 ELBOW
 
 var _world: Node3D
 var _distance := 50.0
@@ -49,7 +54,10 @@ var _left_foot := false
 var _jump := 0.7
 var _pad_lift := 0.55
 var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
-var _talk_side := 1.0
+var _talk_turn := -PI * 0.5      ## 상대 쪽에서 카메라 쪽까지 돌린 각도
+var dancing := false              ## 춤추는 동안: 카메라가 앞으로 돌아와 얼굴을 비추고, 뛰기 글쇠는 탬버린이 된다
+var troupe: Array = []            ## 함께 추는 이웃들의 자리(단위 벡터). 카메라가 모두 담는다
+var _front := Vector3.FORWARD
 var _raised := 0.0
 var _peek := Vector3.INF          ## 방금 지은 시설처럼, 카메라만 잠깐 가서 보고 올 자리
 var _peek_left := 0.0
@@ -151,6 +159,11 @@ func turn_toward(way: Vector3) -> void:
 	heading = tangent(way - normal, normal)
 
 
+## 용암이나 메탄 위를 훌쩍 넘는 중인가
+func is_leaping() -> bool:
+	return not _leap.is_empty()
+
+
 func jump() -> void:
 	if hero.is_hopping():
 		return
@@ -214,11 +227,16 @@ func update(delta: float) -> void:
 							stop()
 							if given_up.is_valid():
 								given_up.call()
-		if Input.is_action_just_pressed("u360_jump"):
+		if Input.is_action_just_pressed("u360_jump") and not dancing:
 			jump()
 	elif facing_point != Vector3.INF and distance_to(facing_point) < TALK_GAP:
 		walking = _step_back(minf(SPEED * 0.6 * delta, TALK_GAP - distance_to(facing_point)))
 	ahead = tangent(ahead, normal)
+	if facing_point != Vector3.INF and not walking:
+		# 연극 무대처럼 몸을 카메라 쪽으로 조금 돌려야 얼굴이 보인다
+		var line := tangent(facing_point - normal, normal)
+		var goal := line.rotated(normal, stage_turn(line.signed_angle_to(tangent(talk_lens() - normal, normal), normal)))
+		heading = heading.slerp(goal, 1.0 - exp(-7.0 * delta)) if heading.angle_to(goal) < 3.0 else heading.rotated(normal, delta * 4.0)
 	heading = tangent(heading, normal)
 	if walking:
 		_peek_left = 0.0
@@ -235,10 +253,12 @@ func _way_around(target: Vector3) -> Vector3:
 	var straight := tangent(target - normal, normal)
 	var far := normal.angle_to(target)
 	var things: Array = []           ## [가운데, 벌어진 각, 떨어진 각, 곧은 길에서 벗어난 각, 가려진 반쪽 각]
+	var sight := cos(minf(far, PI))
 	for wall: Dictionary in walls:
-		_add_thing(things, wall["normal"], float(wall["angle"]), 0.8, straight, target, far)
-	for other: Vector3 in company:
-		_add_thing(things, other, ELBOW / RADIUS, 0.8, straight, target, far)
+		if normal.dot(wall["normal"]) >= sight:
+			_add_thing(things, wall["normal"], float(wall["angle"]), 0.8, straight, target, far)
+	for index: int in range(company.size()):
+		_add_thing(things, company[index], _elbow(index), 0.8, straight, target, far)
 	var group: Array = []
 	var way := straight
 	for _again: int in range(6):
@@ -333,12 +353,17 @@ func _step_back(length: float) -> bool:
 	return true
 
 
-## 해가 지평선 아래로 내려간 쪽에서는 등불이 둘레를 비춘다.
+## 해가 지평선 아래로 내려간 쪽에서는 등불이 둘레를 비춘다. 춤출 때는 앞에서 얼굴을 비추는데, 해를 등질수록 밝다.
 func _light_lamp(delta: float) -> void:
 	var dark := smoothstep(0.08, -0.14, normal.dot(_world.sun_way))
-	_lamp.light_energy = lerpf(_lamp.light_energy, 5.2 * dark, 1.0 - exp(-3.0 * delta))
+	var glow := 5.2 * dark
+	var behind := -tangent(ahead, normal)
+	if dancing:
+		behind = dance_front()
+		glow = lerpf(1.5, 4.6, maxf(smoothstep(0.5, -0.5, behind.dot(_world.sun_way)), dark))
+	_lamp.light_energy = lerpf(_lamp.light_energy, glow, 1.0 - exp(-3.0 * delta))
 	_lamp.visible = _lamp.light_energy > 0.02 and hero.visible
-	_lamp.global_position = hero.global_position + normal * SIZE * 3.0 - tangent(ahead, normal) * SIZE * 1.6
+	_lamp.global_position = hero.global_position + normal * SIZE * (2.2 if dancing else 3.0) + behind * SIZE * (3.4 if dancing else 1.6)
 
 
 func _step(way: Vector3, length: float) -> void:
@@ -427,16 +452,34 @@ func _wade(delta: float, walking: bool) -> void:
 
 ## 집·바위·건물의 둥근 자리에서 밀려난다. 부드럽게 미끄러져 돌아간다.
 func _push_out(way: Vector3) -> Vector3:
-	for wall: Dictionary in walls:
-		var center: Vector3 = wall["normal"]
-		var angle: float = wall["angle"]
-		if way.dot(center) > cos(angle):
-			var away := tangent(way - center, center)
-			way = (center * cos(angle) + away * sin(angle)).normalized()
-	for other: Vector3 in company:
-		if way.dot(other) > cos(ELBOW / RADIUS):
+	way = beside_walls(way)
+	for index: int in range(company.size()):
+		var other: Vector3 = company[index]
+		var room := _elbow(index)
+		if way.dot(other) > cos(room):
 			var beside := tangent(way - other, other)
-			way = (other * cos(ELBOW / RADIUS) + beside * sin(ELBOW / RADIUS)).normalized()
+			way = (other * cos(room) + beside * sin(room)).normalized()
+	return way
+
+
+## 이웃 하나를 비켜 가는 각. 몸집이 큰 이웃은 더 멀리 돈다.
+func _elbow(index: int) -> float:
+	return (float(elbows[index]) if index < elbows.size() else ELBOW) / RADIUS
+
+
+## 집, 나무, 바위 밖으로 밀어낸 자리. 붙어 있는 원 둘 사이에 끼지 않게 두 번 본다.
+func beside_walls(way: Vector3) -> Vector3:
+	for _pass: int in range(2):
+		var moved := false
+		for wall: Dictionary in walls:
+			var center: Vector3 = wall["normal"]
+			if way.dot(center) > float(wall["near"]):
+				var angle: float = wall["angle"]
+				var away := tangent(way - center, center)
+				way = (center * cos(angle) + away * sin(angle)).normalized()
+				moved = true
+		if not moved:
+			break
 	return way
 
 
@@ -445,21 +488,23 @@ func set_walls(spots: Array) -> void:
 	walls = []
 	for spot: Dictionary in spots:
 		var at: Vector2 = spot["flat"]
-		walls.append({"normal": PlanetMap.normal_at(at.x, at.y), "angle": (float(spot["radius"]) + 1.2) / RADIUS})
+		var angle := (float(spot["radius"]) + Footprint.FEET) / RADIUS
+		walls.append({"normal": PlanetMap.normal_at(at.x, at.y), "angle": angle, "near": cos(angle)})
 
 
 func _stand(delta: float = 0.0) -> void:
 	var here := flat()
-	var floor_: float = _world.foot_at(here.x, here.y)
+	var ground: Array = _world.foothold(here)
+	var floor_: float = ground[1]
 	# 다리 옆이나 바위턱처럼 높이가 뚝 끊긴 곳은 훌쩍 올라선 듯 부드럽게 잇는다
 	if _snap or delta <= 0.0:
 		_lag = 0.0
 	elif absf(floor_ - _floor) > 1.3:
 		_lag += _floor - floor_
-	_lag *= exp(-13.0 * delta)
+	_lag = maxf(_lag, -1.0) * exp(-13.0 * delta)        # 한꺼번에 높이 올라서도 발이 1 m 넘게 묻히지는 않는다
 	_floor = floor_
 	var lift := _pad_lift if here.length() < 10.9 else 0.0
-	var basis := PlanetMap.basis_for(normal, heading)
+	var basis := Basis(Quaternion(normal, ground[0])) * PlanetMap.basis_for(normal, heading)
 	var turned := hero.global_basis.orthonormalized().slerp(basis, 0.25).orthonormalized() if not _snap else basis
 	hero.global_transform = Transform3D(turned * Basis.from_scale(Vector3.ONE * SIZE), normal * (RADIUS + floor_ + _lag + lift))
 
@@ -487,26 +532,119 @@ func drag(by: Vector2) -> void:
 func begin_talk(way: Vector3) -> void:
 	facing_point = way
 	turn_toward(way)
-	# 지금 보던 쪽에서 가까운 옆자리로 카메라를 옮긴다. 그쪽이 집에 막혔으면 반대쪽으로 간다.
-	var side := tangent(way - normal, normal).cross(normal)
-	_talk_side = -1.0 if side.dot(ahead) > 0.0 else 1.0
-	var room := _room_beside(way, _talk_side)
-	if room < 4.0 and _room_beside(way, -_talk_side) > room + 3.0:
-		_talk_side = -_talk_side
+	# 지금 보던 쪽에서 가까운 옆자리로 카메라를 옮긴다. 그쪽이 집이나 바위에 막혔으면 조금 비켜서거나 반대쪽으로 간다.
+	var here := tangent(way - normal, normal).cross(normal).dot(ahead) <= 0.0
+	var most := -INF
+	for side: float in ([-1.0, 1.0] if here else [1.0, -1.0]):
+		for aside: float in [0.0, 0.35, -0.35, 0.7, -0.7]:
+			var turn := side * PI * 0.5 + aside
+			var worth := minf(_room_beside(way, turn), 3.0) - absf(aside) * 2.4 - (0.0 if (side < 0.0) == here else 1.0)
+			if worth > most:
+				most = worth
+				_talk_turn = turn
 
 
-## 둘을 옆에서 비출 카메라 자리에서 가장 가까운 벽까지의 거리
-func _room_beside(way: Vector3, side: float) -> float:
+## 상대를 보던 몸을 카메라 쪽으로 얼마나 돌릴지. to_eye 는 상대 쪽에서 카메라 쪽까지의 각도.
+## 카메라가 등 뒤쪽에 있으면 더 돌려서 적어도 옆얼굴은 보이게 한다.
+static func stage_turn(to_eye: float) -> float:
+	return signf(to_eye) * maxf(absf(to_eye) * 0.45, absf(to_eye) - 0.95)
+
+
+## 이야기할 때 카메라가 있는 쪽의 자리. 이웃도 이쪽으로 몸을 조금 돌린다
+func talk_lens() -> Vector3:
+	var middle := (normal + facing_point).normalized()
+	return (middle + tangent(facing_point - normal, middle).rotated(middle, _talk_turn) * 25.0 / RADIUS).normalized()
+
+
+## 이야기하는 둘과 카메라 사이가 가장 가까운 벽에서 얼마나 떨어졌는가
+func _room_beside(way: Vector3, turn: float) -> float:
 	var middle := (normal + way).normalized()
-	var out := tangent(way - normal, middle).cross(middle).normalized() * side
+	var eye := (middle + tangent(way - normal, middle).rotated(middle, turn) * 25.0 / RADIUS).normalized()
 	var room := 99.0
-	for step: float in [13.0, 25.0]:
-		var eye := (middle + out * step / RADIUS).normalized()
-		for wall: Dictionary in walls:
-			room = minf(room, RADIUS * (eye.angle_to(wall["normal"]) - float(wall["angle"])))
-		for hill: Dictionary in _world.scenery.hills:
-			room = minf(room, RADIUS * eye.angle_to(hill["way"]) - float(hill["radius"]) * 0.8)
+	for from: Vector3 in [normal, middle, way]:
+		for part: float in [0.16, 0.3, 0.5, 0.7, 0.85, 1.0]:
+			var spot := from.slerp(eye, part)
+			for wall: Dictionary in walls:
+				room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
+			for shade: Vector3 in shades:
+				room = minf(room, RADIUS * spot.angle_to(shade) - SHADE)
+	for hill: Dictionary in _world.scenery.hills:
+		room = minf(room, RADIUS * eye.angle_to(hill["way"]) - float(hill["radius"]) * 0.8)
 	return room
+
+
+## 춤출 때 카메라를 둘 쪽을 고른다. 나무와 집에 가리지 않는 쪽 가운데, 지금 보던 쪽에서 가깝고
+## 가장 가까운 이웃(way)이 옆에 서게 되는 쪽이다.
+func begin_dance(way: Vector3 = Vector3.INF, crowd: Array = []) -> void:
+	dancing = true
+	troupe = []
+	var beside := tangent(way - normal, normal) if way != Vector3.INF else Vector3.ZERO
+	var most := -INF
+	for step: int in range(16):
+		var turn := step * TAU / 16.0
+		var out := (-tangent(ahead, normal)).rotated(normal, turn)
+		var worth := minf(_sight(out, crowd), 4.0) - 1.6 * absf(out.dot(beside)) - 0.9 * absf(wrapf(turn, -PI, PI)) / PI - (1.8 if _rail_before(out) else 0.0)
+		if worth > most:
+			most = worth
+			_front = out
+
+
+## out 쪽에 둔 카메라와 춤추는 자리 사이가 가장 가까운 벽에서 얼마나 떨어졌는가
+func _sight(out: Vector3, crowd: Array = []) -> float:
+	var right := out.cross(normal)
+	var eye := (normal + out * 27.0 / RADIUS).normalized()
+	var room := 99.0
+	for beside: float in [0.0, DANCE_GAP, -DANCE_GAP]:
+		var there := (normal + right * beside / RADIUS).normalized()
+		for step: int in range(6):
+			var spot := there.slerp(eye, step / 5.0)
+			if beside == 0.0:
+				for friend: Vector3 in crowd:
+					# 카메라 앞에 선 친구는 가까울수록 크게 가린다
+					room = minf(room, RADIUS * spot.angle_to(friend) - 2.0 - 5.0 * step / 5.0)
+			for wall: Dictionary in walls:
+				room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])) + (0.0 if beside == 0.0 else 1.5))
+			for shade: Vector3 in shades:
+				room = minf(room, RADIUS * spot.angle_to(shade) - SHADE)
+			for hill: Dictionary in _world.scenery.hills:
+				room = minf(room, RADIUS * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.9)
+	return room
+
+
+## out 쪽 카메라 앞에 다리가 놓였는가. 난간은 낮아도 구르는 발을 가린다. 다리 위에서 추면 어느 쪽이든 같다.
+func _rail_before(out: Vector3) -> bool:
+	if _world.scenery.on_bridge(PlanetMap.from_sphere(normal)) > -999.0:
+		return false
+	var right := out.cross(normal)
+	var eye := (normal + out * 27.0 / RADIUS).normalized()
+	for beside: float in [0.0, DANCE_GAP, -DANCE_GAP]:
+		var there := (normal + right * beside / RADIUS).normalized()
+		for step: int in range(1, 9):
+			if _world.scenery.on_bridge(PlanetMap.from_sphere(there.slerp(eye, step / 9.0))) > -999.0:
+				return true
+	return false
+
+
+func end_dance() -> void:
+	dancing = false
+	troupe = []
+
+
+## 춤추는 이들이 볼 쪽(카메라가 있는 쪽)
+func dance_front() -> Vector3:
+	return tangent(_front, normal)
+
+
+## 걸어갈 수 있는 자리인가. 물, 집, 바위를 피한다.
+func can_stand(way: Vector3) -> bool:
+	return not _world.is_wet(PlanetMap.from_sphere(way)) and walls.all(func(wall: Dictionary) -> bool: return way.angle_to(wall["normal"]) > float(wall["angle"]))
+
+
+## 두 자리 사이의 길목들. 길이 없으면 빈 배열
+func find_way(from: Vector3, to: Vector3) -> Array:
+	if _finder == null:
+		_finder = Route.new().setup(_world)
+	return [to] if _finder.is_open(from, to, walls, true) else _finder.find(from, to, walls, true)
 
 
 func end_talk() -> void:
@@ -562,11 +700,27 @@ func _follow(delta: float) -> void:
 		var other: Vector3 = facing_point * (RADIUS + other_high)
 		var middle: Vector3 = (hero.global_position + other) * 0.5
 		var line := tangent(other - hero.global_position, up)
-		var side := line.cross(up).normalized() * _talk_side
+		var side := line.rotated(up, _talk_turn).normalized()
 		# 아래쪽에 종이가 펼쳐지므로 두 인형이 화면 위쪽에 오도록 낮은 곳을 바라본다.
-		eye = middle + side * 25.0 - line * 7.0 + up * (SIZE * 1.9)
+		eye = middle + side * 25.5 + up * (SIZE * 1.9)
 		at = middle + up * (SIZE * 0.05)
 		quick = 4.5
+	elif dancing:
+		var front := dance_front()
+		var right := front.cross(up)
+		var low := 0.0
+		var high := 0.0
+		for other: Vector3 in troupe:
+			var off := (other - normal).dot(right) * RADIUS
+			low = minf(low, off)
+			high = maxf(high, off)
+		at = hero.global_position + right * (low + high) * 0.5
+		# 아래쪽에 춤판 종이가 있으므로 발이 화면 가운데쯤 오게 한다
+		# 몸이 가벼운 곳에서는 높이 떠오르므로, 머리가 위쪽 알림에 닿지 않게 조금 올려다보고 물러난다
+		var floaty := clampf(1.0 - hero.gravity_scale, 0.0, 1.0)
+		eye = at + front * (22.0 + (high - low) * 0.62 + 3.0 * floaty) + up * SIZE * (1.6 + 0.3 * floaty)
+		at += up * SIZE * (0.72 + 0.42 * floaty)
+		quick = 4.0
 	elif _peek_left > 0.0:
 		_peek_left -= delta
 		up = _peek

@@ -9,9 +9,11 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Clay := preload("res://scenes/common/clay.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
 const StarField := preload("res://scenes/common/star_field.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
+const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const LandingPad := preload("res://scenes/surface/landing_pad.gd")
 const Cover := preload("res://scenes/surface/ground_cover.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
@@ -33,6 +35,8 @@ const RINGS := 126
 const SECTORS := 252
 const HOUSE_SCALE := 3.0
 const LANDMARK_SCALE := 3.15
+const WHEEL_SCALE := 2.5
+const DOORSTEP := 0.5           ## 집은 이보다 깊이 내려앉히지 않는다(문이 묻히지 않게, m)
 const LIP_REACH := 1.4          ## 강 가장자리에서 이만큼까지는 얕은 여울이다
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
 const SKY_REACH := 6000.0
@@ -49,10 +53,12 @@ var landmark := Vector2.INF    ## 상징물의 평면 좌표
 var landmark_radius := 0.0
 var symbol: Node3D             ## 상징물 모형
 var wheel := Vector2.INF       ## 행성 돌림판을 세울 자리
+var wheel_at := Transform3D.IDENTITY
 var road_door := Vector2.INF   ## 별길 문을 세울 자리
+var road_way := Vector2(0, -1) ## 문을 지나 봉투 계단이 뻗는 쪽
 var scenery: Node3D               ## 산과 강(scenery_view)
 var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}]
-var clear_spots: Array = []    ## [{flat, radius}] 걸어 들어갈 수 없는 곳
+var clear_spots: Array = []    ## [{flat, radius, small}] 걸어 들어갈 수 없는 곳. small 은 치워도 되는 작은 것
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
 var _shore := 0.0               ## 바다가 시작되는 거리. 0이면 look 에 적힌 대로
@@ -70,7 +76,8 @@ var _raised := false             ## 산을 얹었는가
 var _carved := false             ## 강을 팠는가
 var _heights := PackedFloat32Array()
 var _mask := PackedByteArray()
-var _flats: Array = []         ## 평평하게 다진 자리 [{flat, radius, high}]
+var _flats: Array = []         ## 평평하게 다진 자리 [{flat, way, radius, high}]
+var _drawn := PackedFloat32Array()      ## 그려진 땅 그물의 높이(m). 고리마다 SECTORS + 1 개
 var _sky: Node3D
 var _dome: ShaderMaterial
 var _stars: ShaderMaterial
@@ -108,14 +115,15 @@ func build(world_id: String, setup: Dictionary, land: Dictionary) -> void:
 	_mask = Terrain.buildable_mask(id, seed, version)
 	_read_heights(seed, version)
 	_choose_places(seed, version, deposits)
-	_lay_scenery(Scenery.of(id, seed, version, _village(), deposits))
+	var plan_: Dictionary = Scenery.of(id, seed, version, _village(), deposits)
+	_lay_scenery(plan_)
 	if look.has("water") and int(look["water"].get("ponds", 0)) > 0:
 		_dig_ponds(int(look["water"]["ponds"]), seed, version)
 	_build_ground()
-	scenery.build()
+	scenery.build(height_at)
 	_build_sky(float(setup.get("jd", 2461406.5)))
 	_build_village()
-	_find_wheel(deposits)
+	_find_wheel(plan_["stands"], deposits, land.get("buildings", []))
 	_scatter(seed, deposits)
 	_build_ambience()
 
@@ -140,16 +148,17 @@ func _village() -> int:
 
 
 func _choose_places(seed: int, version: int, deposits: Array) -> void:
-	_flats = [{"flat": Vector2.ZERO, "radius": 13.0, "high": 0.0}]
+	_flats = []
+	_flatten(Vector2.ZERO, 13.0, 0.0)
 	var spot: Vector2i = Terrain.landmark_spot(id, seed, version, _village(), deposits)
 	if spot.x >= 0:
 		landmark = PlanetMap.cell_center(spot.x, spot.y) + Vector2(CELL, CELL) * 0.5
-		_flats.append({"flat": landmark, "radius": 14.0, "high": maxf(_ground_height(landmark.x, landmark.y), -1.0)})
+		_flatten(landmark, 14.0, maxf(_ground_height(landmark.x, landmark.y), -1.0))
 	for home: Vector2i in Terrain.native_spots(id, seed, version, _village(), deposits):
 		var at := PlanetMap.cell_center(home.x, home.y)
 		homes.append({"flat": at, "door": -at.normalized(), "node": null})
 		_farthest = maxf(_farthest, at.length())
-		_flats.append({"flat": at, "radius": 8.0, "high": maxf(_ground_height(at.x, at.y), -1.6)})
+		_flatten(at, 8.0, maxf(_ground_height(at.x, at.y), -1.6))
 	if look.has("water") and int(look["water"].get("ponds", 0)) > 0:
 		# 바다가 집으로 가는 길을 끊지 않게, 가장 먼 집 너머에서 시작한다.
 		_shore = maxf(float(look["water"]["start"]), _farthest + 40.0)
@@ -166,7 +175,7 @@ func _lay_scenery(plan: Dictionary) -> void:
 	cottages = plan["cottages"]
 	for house: Dictionary in cottages:
 		var at: Vector2 = house["flat"]
-		_flats.append({"flat": at, "radius": float(house["size"]) * 2.4, "high": _ground_height(at.x, at.y)})
+		_flatten(at, float(house["size"]) * 2.4, _ground_height(at.x, at.y))
 	scenery.settle(func(x: float, z: float) -> float: return height_at(x, z), float(look["water"]["level"]) if look.has("water") else -1000.0)
 	_carved = true
 	scenery.rest_bridges(func(x: float, z: float) -> float: return height_at(x, z))
@@ -206,20 +215,68 @@ func _dig_ponds(count: int, seed: int, version: int) -> void:
 
 
 ## 화면용 높이(m).
+## 땅을 그린 다음에는 그려진 그물의 높이를 준다. 그래야 발과 밑동이 눈에 보이는 땅에 꼭 닿는다.
 func height_at(x: float, z: float) -> float:
+	if not _drawn.is_empty():
+		return _drawn_height(x, z)
 	var high := _ground_height(x, z)
+	var way := PlanetMap.normal_at(x, z)
 	for spot: Dictionary in _flats:
-		var flat: Vector2 = spot["flat"]
 		var radius: float = spot["radius"]
-		var away := Vector2(x, z).distance_to(flat)
+		var away := RADIUS * way.distance_to(spot["way"])
 		if away < radius * 1.7:
 			high = lerpf(spot["high"], high, smoothstep(radius * 0.85, radius * 1.7, away))
-	return scenery.carve(PlanetMap.normal_at(x, z), high) if _carved else high
+	return scenery.carve(way, high) if _carved else high
+
+
+## 그려진 땅의 높이. 그물의 칸을 가르는 두 세모를 그대로 따른다.
+func _drawn_height(x: float, z: float) -> float:
+	var ring := minf(sqrt(x * x + z * z) / (PI * RADIUS) * RINGS, RINGS - 0.0001)
+	var sector := fposmod(atan2(z, x) / TAU, 1.0) * SECTORS
+	var row := int(ring)
+	var column := int(sector) % SECTORS
+	var down := ring - row
+	var side := sector - int(sector)
+	var a := row * (SECTORS + 1) + column
+	var c := a + SECTORS + 2
+	if down >= side:
+		var b := a + SECTORS + 1
+		return _drawn[a] + down * (_drawn[b] - _drawn[a]) + side * (_drawn[c] - _drawn[b])
+	return _drawn[a] + side * (_drawn[a + 1] - _drawn[a]) + down * (_drawn[c] - _drawn[a + 1])
+
+
+## 땅에 다진 자리 하나. 거리는 구면에서 잰다(착륙장에서 먼 곳은 평면으로 펴면 옆으로 늘어난다).
+func _flatten(flat: Vector2, radius: float, high: float) -> void:
+	_flats.append({"flat": flat, "way": PlanetMap.normal_at(flat.x, flat.y), "radius": radius, "high": high})
 
 
 ## 발이 닿는 높이. 다리와 빙하 위, 강물에 잠긴 만큼까지 셈한다.
 func foot_at(x: float, z: float) -> float:
 	return scenery.footing(PlanetMap.normal_at(x, z), Vector2(x, z), height_at(x, z))
+
+
+## 서 있는 이의 발밑 [위쪽(단위 벡터), 높이]. 비탈에서는 몸을 조금 눕히고, 산 쪽 발이 땅에 묻히지 않게 조금 든다.
+func foothold(flat: Vector2) -> Array:
+	const SPREAD := 1.4        # 두 발이 벌어진 만큼(m)
+	const LEAN := 0.6
+	const STEEPEST := 1.7
+	var way := PlanetMap.normal_at(flat.x, flat.y)
+	var high := foot_at(flat.x, flat.y)
+	if scenery.on_bridge(flat) > -500.0:
+		return [way, high]
+	var east := way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).normalized()
+	var sides: Array = [east, way.cross(east), -east, east.cross(way)]
+	var rises: Array = []
+	var slope := Vector3.ZERO
+	for side: Vector3 in sides:
+		var spot := PlanetMap.from_sphere((way + side * SPREAD / RADIUS).normalized())
+		var rise := clampf(foot_at(spot.x, spot.y) - high, -STEEPEST, STEEPEST)
+		rises.append(rise)
+		slope += side * rise * LEAN / (2.0 * SPREAD)
+	var most := 0.0
+	for index: int in range(4):
+		most = maxf(most, float(rises[index]) - slope.dot(sides[index]) * SPREAD)
+	return [(way - slope).normalized(), high + most * 0.7]
 
 
 ## 산과 강에서 room m 넘게 떨어진 자리인가
@@ -230,8 +287,10 @@ func open_at(flat: Vector2, room: float) -> bool:
 func _ground_height(x: float, z: float) -> float:
 	var outside := maxf(maxf(absf(x) - HALF, absf(z) - HALF), 0.0)
 	var high := 0.0
+	# 먼 곳의 굴곡과 섬은 구면에서 잰다. 평면 좌표로 재면 행성 뒤쪽에서 가늘게 눌려 뾰족한 날이 솟는다.
+	var round_ := PlanetMap.normal_at(x, z) * RADIUS if outside > 0.0 or look.has("water") else Vector3.ZERO
 	if outside > 0.0 or _heights.is_empty():
-		high = 2.4 * sin(x * 0.031) * cos(z * 0.027) * clampf(outside / 40.0, 0.0, 1.0)
+		high = 2.4 * sin(round_.x * 0.040 + round_.y * 0.021) * cos(round_.z * 0.036) * clampf(outside / 40.0, 0.0, 1.0)
 	else:
 		var step := SIZE / RESOLUTION
 		var column := (x + HALF) / step
@@ -248,7 +307,7 @@ func _ground_height(x: float, z: float) -> float:
 		var turn := atan2(z, x)
 		var start: float = (_shore if _shore > 0.0 else float(look["water"]["start"])) + sin(turn * 3.0 + 1.0) * 16.0 + sin(turn * 7.0) * 7.0
 		var sink := smoothstep(start, start + 34.0, reach)
-		var island := maxf(sin(x * 0.043 + 2.0) * cos(z * 0.039 - 1.0) - 0.55, 0.0) * 26.0
+		var island := maxf(sin(round_.x * 0.052 + 2.0) * cos(round_.z * 0.047 + round_.y * 0.024 - 1.0) - 0.55, 0.0) * 26.0
 		high = lerpf(high, -float(look["water"]["drop"]) + island, sink)
 		for pond: Dictionary in _ponds:
 			var off: Vector2 = Vector2(x, z) - pond["flat"]
@@ -288,7 +347,7 @@ func dry_near(flat: Vector2) -> Vector2:
 	for ring: int in range(0, 30):
 		for turn: int in range(maxi(ring * 5, 1)):
 			var spot := flat + Vector2.from_angle(TAU * turn / maxf(ring * 5.0, 1.0) + ring) * ring * 3.0
-			if not is_wet(spot) and clear_spots.all(func(wall: Dictionary) -> bool: return spot.distance_to(wall["flat"]) > float(wall["radius"]) + 2.5):
+			if not is_wet(spot) and clear_spots.all(func(wall: Dictionary) -> bool: return gap(spot, wall["flat"]) > float(wall["radius"]) + 2.5):
 				return spot
 	return flat
 
@@ -312,15 +371,90 @@ func stand(flat: Vector2, lift: float = 0.0, toward: Vector2 = Vector2.ZERO, spi
 	return Transform3D(basis, normal * (RADIUS + height_at(flat.x, flat.y) + lift))
 
 
+## 모형을 땅에 앉힌다. 밑동 둘레의 땅을 여덟 곳 재서, 비탈이면 lean 만큼 기울이고 가장 낮은 쪽에 맞춰 내린다.
+## 그래서 한쪽이 들뜨지 않는다. [놓을 자리, 높은 쪽이 땅에 묻히는 깊이(m)]
+func seat(model: String, flat: Vector2, lean: float, toward: Vector2 = Vector2.ZERO, spin: float = 0.0, size: float = 1.0) -> Array:
+	const AROUND := 8
+	var way := PlanetMap.normal_at(flat.x, flat.y)
+	var reach := Footprint.foot(model) * size
+	var high := height_at(flat.x, flat.y)
+	var east := way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).normalized()
+	var north := way.cross(east)
+	var slope := Vector3.ZERO
+	var sides: Array = []
+	for index: int in range(AROUND):
+		var side := east.rotated(way, TAU * index / AROUND)
+		var spot := PlanetMap.from_sphere((way + side * reach / RADIUS).normalized())
+		# 둥근 땅이라 옆으로 갈수록 처지는 만큼도 넣는다
+		var rise := height_at(spot.x, spot.y) - high - reach * reach / (2.0 * RADIUS)
+		sides.append([side, rise])
+		slope += side * rise * 2.0 / (AROUND * maxf(reach, 0.01))
+	slope *= lean
+	var lowest := 0.0
+	var highest := 0.0
+	for one: Array in sides:
+		var off: float = float(one[1]) - slope.dot(one[0]) * reach
+		lowest = minf(lowest, off)
+		highest = maxf(highest, off)
+	if lean <= 0.0:
+		lowest = maxf(lowest, -DOORSTEP)
+	var stood := stand(flat, lowest, toward, spin, size)
+	var up := (way - slope).normalized()
+	if up.angle_to(way) > 0.001:
+		stood.basis = Basis(Quaternion(way, up)) * stood.basis
+	return [stood, highest - lowest]
+
+
+## 풀포기나 조약돌처럼 작은 것을 비탈에 붙여 깐다.
+func _lay(flat: Vector2, spin: float, size: float) -> Transform3D:
+	const NEAR := 0.8
+	var way := PlanetMap.normal_at(flat.x, flat.y)
+	var high := height_at(flat.x, flat.y)
+	var up := way
+	for side: Vector3 in [way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).normalized(), way.cross(way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP)).normalized()]:
+		var spot := PlanetMap.from_sphere((way + side * NEAR / RADIUS).normalized())
+		up -= side * (height_at(spot.x, spot.y) - high) / NEAR
+	up = up.normalized()
+	return Transform3D(PlanetMap.basis_for(up).rotated(up, spin).scaled(Vector3.ONE * size), way * (RADIUS + high - 0.05))
+
+
+## 두 자리 사이의 거리(m). 구면에서 잰다.
+static func gap(one: Vector2, other: Vector2) -> float:
+	return RADIUS * PlanetMap.normal_at(one.x, one.y).angle_to(PlanetMap.normal_at(other.x, other.y))
+
+
+## 집, 상징물, 큰 나무와 바위만. 놀이 무대가 자리를 고를 때 본다.
+func big_spots() -> Array:
+	return walls().filter(func(spot: Dictionary) -> bool: return not spot.get("small", false))
+
+
+## 지금 지나갈 수 없는 자리. 시설이나 놀이 자리를 만드느라 치운 나무와 바위는 막지 않는다.
+func walls() -> Array:
+	return clear_spots.filter(func(spot: Dictionary) -> bool: return not (spot.get("item", {}) as Dictionary).get("gone", false))
+
+
+## 세워 둔 모형을 지나갈 수 없게 막는다. small 은 놀이 무대가 자리를 고를 때 따지지 않아도 되는 것
+func _block(model: String, at: Transform3D, size: float, small: bool = false, item: Dictionary = {}) -> void:
+	var bare := Transform3D(at.basis.orthonormalized(), at.origin)
+	for circle: Array in Footprint.circles(model, size):
+		var flat := PlanetMap.from_sphere(bare * Vector3(circle[0].x, 0.0, circle[0].y))
+		clear_spots.append({"flat": flat, "way": PlanetMap.normal_at(flat.x, flat.y), "radius": float(circle[1]), "small": small, "item": item})
+
+
 func _build_ground() -> void:
 	var stride := SECTORS + 1
 	var positions := PackedVector3Array()
 	positions.resize((RINGS + 1) * stride)
+	var highs := PackedFloat32Array()
+	highs.resize(positions.size())
+	var high := height_at(0.0, 0.0)
 	for ring: int in range(RINGS + 1):
 		var reach := PI * RADIUS * ring / RINGS
 		for sector: int in range(stride):
 			var turn := TAU * (sector % SECTORS) / SECTORS
-			positions[ring * stride + sector] = point(cos(turn) * reach, sin(turn) * reach)
+			var flat := Vector2(cos(turn), sin(turn)) * reach
+			highs[ring * stride + sector] = height_at(flat.x, flat.y) if ring > 0 else high
+			positions[ring * stride + sector] = PlanetMap.to_sphere(flat.x, flat.y, highs[ring * stride + sector])
 	var normals := PackedVector3Array()
 	normals.resize(positions.size())
 	for ring: int in range(RINGS + 1):
@@ -407,6 +541,7 @@ func _build_ground() -> void:
 	ground.mesh = mesh
 	ground.material_override = paint
 	add_child(ground)
+	_drawn = highs
 
 
 # ───────────────────────── 하늘 ─────────────────────────
@@ -755,10 +890,10 @@ func _build_village() -> void:
 	place(pad, Vector2.ZERO)
 	if landmark != Vector2.INF:
 		symbol = Clay.prop(str(look["landmark"]))
-		place(symbol, landmark, 0.0, -landmark, 0.0, LANDMARK_SCALE)
+		symbol.transform = seat(str(look["landmark"]), landmark, 0.0, -landmark, 0.0, LANDMARK_SCALE)[0]
 		add_child(symbol)
 		landmark_radius = 9.5
-		clear_spots.append({"flat": landmark, "radius": landmark_radius})
+		_block(str(look["landmark"]), symbol.transform, LANDMARK_SCALE)
 		var moves: Dictionary = Clay.bundle(str(look["landmark"]))["rig"]
 		for part: String in moves.get("turn", []):
 			_spinners.append([symbol.get_node(part), float(moves["turn_speed"])])
@@ -767,12 +902,12 @@ func _build_village() -> void:
 	for index: int in range(homes.size()):
 		var home: Dictionary = homes[index]
 		var house := Clay.prop(str(look["house"]))
-		place(house, home["flat"], 0.0, home["door"], (index % 3 - 1) * 0.3, HOUSE_SCALE)
+		house.transform = seat(str(look["house"]), home["flat"], 0.0, home["door"], (index % 3 - 1) * 0.3, HOUSE_SCALE)[0]
 		add_child(house)
 		if look.has("house_tint"):
 			_tint(house, Color(str(look["house_tint"])).lerp(Color.WHITE, [0.0, 0.35, 0.15][index % 3]))
 		home["node"] = house
-		clear_spots.append({"flat": home["flat"], "radius": 5.4})
+		_block(str(look["house"]), house.transform, HOUSE_SCALE)
 		if look.get("lamps", false):
 			var lamp := OmniLight3D.new()
 			lamp.light_color = Color("#ffcf8a")
@@ -807,25 +942,43 @@ const FACETS: Array = [Vector3(0, 1, 0), Vector3(0.894, 0.447, 0), Vector3(0.276
 		Vector3(-0.894, -0.447, 0), Vector3(-0.276, -0.447, -0.851), Vector3(0.724, -0.447, -0.526), Vector3(0, -1, 0)]
 
 
-## 행성 돌림판과 별길 문의 자리: 로켓에서 내려서면 왼쪽 앞과 오른쪽 앞. 길, 집, 광물 더미, 물을 피해 옆으로 옮긴다.
-func _find_wheel(deposits: Array) -> void:
+## 행성 돌림판과 별길 문을 세운다. 자리는 건설 규칙과 함께 쓰는 Scenery 의 stands 를 따른다.
+## 그 자리에 이미 시설이 있거나(전에 저장한 기지) 비어 있는 칸이 없던 곳에서는 길, 집, 광물 더미, 시설, 물을 피해 옆에서 찾는다.
+func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 	var toward := landmark.normalized() if landmark != Vector2.INF else Vector2(0, -1)
 	var busy: Array = homes.map(func(home: Dictionary) -> Dictionary: return {"flat": home["flat"], "radius": 13.0})
 	if landmark != Vector2.INF:
 		busy.append({"flat": landmark, "radius": landmark_radius + 7.0})
 	for deposit: Dictionary in deposits:
 		busy.append({"flat": PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"])), "radius": 9.0})
-	for degrees: float in [-64.0, -56.0, -72.0, -48.0, -80.0, 64.0, 56.0, 72.0, 48.0, 80.0, 100.0, 120.0, -120.0, 150.0]:
-		wheel = toward.rotated(deg_to_rad(degrees)) * 25.0
-		if not is_wet(wheel) and open_at(wheel, 5.0) and not _near(wheel, busy, 0.0) and not _on_trail(wheel, 2.4):
-			break
-	clear_spots.append({"flat": wheel, "radius": 2.6})
+	var plants: Array = buildings.map(func(flat: Vector2) -> Dictionary: return {"flat": flat, "radius": 7.0})
+	wheel = stands.get("wheel", Vector2.INF)
+	if wheel == Vector2.INF or _near(wheel, plants, 4.0):
+		wheel = _free_way(toward, [-64.0, -56.0, -72.0, -48.0, -80.0, 64.0, 56.0, 72.0, 48.0, 80.0, 100.0, 120.0, -120.0, 150.0], [25.0, 34.0, 44.0],
+				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 4.0) and not _on_trail(flat, 2.4))
 	busy.append({"flat": wheel, "radius": 12.0})
-	for degrees: float in [64.0, 72.0, 56.0, 80.0, 48.0, 100.0, 120.0, 140.0, -100.0, -120.0, -140.0, 180.0, 160.0, -160.0]:
-		road_door = toward.rotated(deg_to_rad(degrees)) * 31.0
-		if not is_wet(road_door) and open_at(road_door, 6.0) and not _near(road_door, busy, 0.0) and not _on_trail(road_door, 5.0):
-			break
+	road_door = stands.get("road", Vector2.INF)
+	road_way = stands.get("road_way", Vector2.ZERO)
+	var blocked := func(flat: Vector2, way: Vector2) -> bool:
+		return _near(flat, plants, 5.4) or _near(flat + way * 6.0, plants, 3.0) or _near(flat + way * 12.0, plants, 3.0)
+	if road_door == Vector2.INF or blocked.call(road_door, road_way):
+		road_door = _free_way(toward, [64.0, 72.0, 56.0, 80.0, 48.0, 100.0, 120.0, 140.0, -100.0, -120.0, -140.0, 180.0, 160.0, -160.0], [31.0, 41.0, 51.0],
+				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 6.0) and not _near(flat, busy, 0.0) and not blocked.call(flat, flat.normalized()) and not _on_trail(flat, 5.0))
+		road_way = road_door.normalized()
+	# 막 내려선 이의 어깨너머(카메라)에서 앞면이 보이게 세운다. 주인공 쪽만 보게 하면 지구에서는 옆날만 보였다.
+	wheel_at = seat("planetwheel", wheel, 0.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - wheel, 0.0, WHEEL_SCALE)[0]
+	_block("planetwheel", wheel_at, WHEEL_SCALE)
 	clear_spots.append({"flat": road_door, "radius": 4.6})
+
+
+## 가까운 고리부터, 그 고리에서는 앞에 적은 쪽부터 빈 자리를 찾는다. 없으면 첫 자리
+static func _free_way(toward: Vector2, turns: Array, rings: Array, free: Callable) -> Vector2:
+	for far: float in rings:
+		for degrees: float in turns:
+			var flat := toward.rotated(deg_to_rad(degrees)) * far
+			if free.call(flat):
+				return flat
+	return toward.rotated(deg_to_rad(turns[0])) * float(rings[0])
 
 
 func _scatter(seed: int, deposits: Array) -> void:
@@ -867,23 +1020,34 @@ func _scatter(seed: int, deposits: Array) -> void:
 				flat = (grove[0] as Vector2) + Vector2(random.randfn(), random.randfn()) * float(grove[1])
 				if flat.length() > 480.0:
 					continue
-			if is_wet(flat) or _near(flat, keep_out, size * 0.6) or _near(flat, taken, size * 0.9) or _on_trail(flat, size):
+			var room := size * 0.9
+			var solid: bool = model not in SOFT
+			if solid:
+				# 둘 사이로 지나갈 수 있을 만큼 띄운다
+				for circle: Array in Footprint.circles(model, size):
+					room = maxf(room, (circle[0] as Vector2).length() + float(circle[1]) + 1.4)
+			if is_wet(flat) or _near(flat, keep_out, maxf(size * 0.6, room - 1.4)) or _near(flat, taken, room) or _on_trail(flat, size):
 				continue
 			if size > 1.4 and landmark != Vector2.INF and flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, -landmark.normalized() * 24.0, landmark)) < 11.0 + size:
 				continue        # 내린 자리에서 상징물을 가리지 않는다
 			var way := PlanetMap.normal_at(flat.x, flat.y)
 			if not scenery.clear_of(way, size * 0.45 + 0.6, 0.0) or scenery.climb(way) > 0.50 or scenery.on_bridge(flat) > -500.0:
 				continue
+			var lean := random.randf() * TAU
+			# 나무와 기둥은 조금만 기울고, 바위와 꽃은 비탈에 붙는다. 깊이 묻혀야 하는 가파른 자리는 버린다.
+			var tall := Footprint.tall(model) * size
+			var seated := seat(model, flat, 1.0 if tall < size * 1.15 else 0.3, Vector2.ZERO, lean, size)
+			if seated[1] > minf(tall * 0.16, 0.75):
+				continue
 			made += 1
-			taken.append({"flat": flat, "radius": size * 0.9})
+			taken.append({"flat": flat, "way": way, "radius": room})
 			var facet := _facet_of(way)
 			var key := "%s|%d" % [model, facet]
 			if not groups.has(key):
 				groups[key] = []
-			var lean := random.randf() * TAU
 			if size > 1.4 and _before_camera(flat):
 				continue
-			groups[key].append({"transform": stand(flat, 0.0, Vector2.ZERO, lean, size), "flat": flat, "size": size, "refs": [], "shown": 1.0, "hidden": false, "gone": false})
+			groups[key].append({"transform": seated[0], "flat": flat, "size": size, "refs": [], "shown": 1.0, "hidden": false, "gone": false})
 	_add_cottages(groups)
 	_cover_ground(random, keep_out)
 	for key: String in groups:
@@ -912,17 +1076,23 @@ func _scatter(seed: int, deposits: Array) -> void:
 					items[index]["refs"].append([many, index])
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
-			node.material_override = Clay.material(bundle["materials"][part])
+			var kind: String = bundle["materials"][part]
+			node.material_override = Clay.material("soft" if model in SOFT and kind == "clay" else kind)
 			if tints.has(model) and bundle["materials"][part] == "clay":
 				node.set_instance_shader_parameter("tint", tints[model])
 			if hut and look.has("house_tint") and part == "main":
 				node.set_instance_shader_parameter("tint", Color(str(look["house_tint"])).lerp(Color.WHITE, 0.3))
 			add_child(node)
 			_batches.append({"node": node, "way": FACETS[facet]})
+		if model in SOFT or model == str(look["house"]):
+			continue
 		for item: Dictionary in items:
-			if float(item["size"]) > 2.6 and model in ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk",
-					"stonearch", "giantcap", "bigcoral", "icespire", "cloudtower", "lavaspout", "silvertree", "snowfir", "stonecairn", "balloontree", "mulberry", "haystack", "persimmon", "trumpetflower"]:
-				clear_spots.append({"flat": item["flat"], "radius": float(item["size"]) * 0.42})
+			_block(model, item["transform"], item["size"], float(item["size"]) <= 2.6 or model not in BIG, item)
+
+
+const SOFT: Array = ["flowers", "glowgrass", "reed"]        ## 막지 않는다. 지나가면 옆으로 눕는다
+const BIG: Array = ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk",
+		"stonearch", "giantcap", "bigcoral", "icespire", "cloudtower", "lavaspout", "silvertree", "snowfir", "stonecairn", "balloontree", "mulberry", "haystack", "persimmon", "trumpetflower"]
 
 
 ## 숲이 되는 자리 [가운데, 퍼진 정도]: 산자락과 강가, 그리고 빈 들 몇 곳
@@ -948,8 +1118,9 @@ func _add_cottages(groups: Dictionary) -> void:
 		var key := "%s|%d" % [look["house"], _facet_of(PlanetMap.normal_at(flat.x, flat.y))]
 		if not groups.has(key):
 			groups[key] = []
-		groups[key].append({"transform": stand(flat, 0.0, house["door"], 0.0, house["size"]), "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false})
-		clear_spots.append({"flat": flat, "radius": float(house["size"]) * 1.85})
+		var at: Transform3D = seat(str(look["house"]), flat, 0.0, house["door"], 0.0, house["size"])[0]
+		groups[key].append({"transform": at, "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false})
+		_block(str(look["house"]), at, float(house["size"]))
 
 
 ## 발치의 풀포기·조약돌·얼음 조각. 몇 개씩 모여 난다.
@@ -976,8 +1147,7 @@ func _cover_ground(random: RandomNumberGenerator, keep_out: Array) -> void:
 				var facet := _facet_of(way)
 				if not groups.has(facet):
 					groups[facet] = []
-				groups[facet].append(stand(flat, -0.05, Vector2.ZERO, random.randf() * TAU,
-						random.randf_range(float(setting[2]), float(setting[3]))))
+				groups[facet].append(_lay(flat, random.randf() * TAU, random.randf_range(float(setting[2]), float(setting[3]))))
 		var mesh: ArrayMesh = Cover.mesh(kind, Color(str(setting[4])), Color(str(setting[5])))
 		for facet: int in groups:
 			var many := MultiMesh.new()
@@ -1000,9 +1170,13 @@ func _before_camera(flat: Vector2) -> bool:
 	return flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, side - toward * 8.0, side - toward * 54.0)) < 14.0
 
 
+## 거리는 구면에서 잰다. 착륙장 반대편은 평면으로 펴면 옆으로 몇 배나 늘어나, 겹친 것도 떨어져 보인다.
 static func _near(flat: Vector2, spots: Array, extra: float) -> bool:
+	var way := PlanetMap.normal_at(flat.x, flat.y)
 	for spot: Dictionary in spots:
-		if flat.distance_to(spot["flat"]) < float(spot["radius"]) + extra:
+		if not spot.has("way"):
+			spot["way"] = PlanetMap.normal_at(spot["flat"].x, spot["flat"].y)
+		if RADIUS * way.distance_to(spot["way"]) < float(spot["radius"]) + extra:
 			return true
 	return false
 
@@ -1059,20 +1233,34 @@ func clear_cell(number: int) -> void:
 
 
 ## from 에서 to 까지 폭 radius 안의 나무와 돌을 치운다(첫 화면에서 카메라 앞을 비울 때).
+## 거리는 구면에서 잰다. 평면으로 재면 행성 뒤쪽에서는 길 위의 바위도 멀리 있는 것으로 보여 치우지 못했다.
 func clear_band(from: Vector2, to: Vector2, radius: float) -> void:
+	var a := PlanetMap.normal_at(from.x, from.y)
+	var b := PlanetMap.normal_at(to.x, to.y)
+	var axis := a.cross(b).normalized()
 	for item: Dictionary in _props:
-		var flat: Vector2 = item["flat"]
-		if not item["gone"] and flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, from, to)) < radius:
-			item["gone"] = true
-			_resize(item, 0.0)
+		var way := PlanetMap.normal_at(item["flat"].x, item["flat"].y)
+		var off := minf(way.angle_to(a), way.angle_to(b))
+		if a.cross(way).dot(axis) > 0.0 and way.cross(b).dot(axis) > 0.0:
+			off = absf(asin(clampf(way.dot(axis), -1.0, 1.0)))
+		if off * RADIUS < radius:
+			_clear(item)
+
+
+func _clear(item: Dictionary) -> void:
+	if not item["gone"]:
+		item["gone"] = true
+		_resize(item, 0.0)
 
 
 ## 행성을 한 바퀴 도는 길을 땅에 그리고 그 위의 것들을 치운다. axis 는 길이 도는 축, by 는 길을 빌린 놀이.
-func show_lap(axis: Vector3, heading: Vector3, by: Object) -> void:
+func show_lap(axis: Vector3, by: Object) -> void:
 	_lap_by = by
 	_soil.set_shader_parameter("lap", axis)
-	var way := Vector2(heading.x, heading.z).normalized() * PI * RADIUS
-	clear_band(-way, way, 11.0)
+	for item: Dictionary in _props:
+		var way := PlanetMap.normal_at(item["flat"].x, item["flat"].y)
+		if absf(asin(clampf(way.dot(axis), -1.0, 1.0))) * RADIUS < 11.0 + minf(float(item["wide"]), 5.0):
+			_clear(item)
 
 
 ## 빌린 놀이가 끝나면 길을 지운다. 그사이 다른 놀이가 빌렸으면 그대로 둔다.
@@ -1092,9 +1280,7 @@ func part_view(eye: Vector3, ends: Array, delta: float) -> void:
 			var foot: Vector3 = item["foot"]
 			if not item["gone"] and foot.distance_squared_to(eye) < 8100.0:
 				for end: Vector3 in ends:
-					var pair := Geometry3D.get_closest_points_between_segments(foot, item["top"], eye, end)
-					# 인형보다 뒤에 있는 것은 그대로 둔다.
-					if pair[0].distance_to(pair[1]) < float(item["wide"]) + 1.0 and pair[1].distance_to(end) > float(item["wide"]) * 0.7 + 1.5:
+					if SeeThrough.between(foot, item["top"], eye, end, float(item["wide"]) + 1.0):
 						hides = true
 						break
 			if hides != bool(item["hidden"]):

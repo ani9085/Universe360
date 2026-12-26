@@ -10,6 +10,7 @@ signal stopped                                   ## 선장이 방으로 돌아�
 signal shared_ready                              ## 선장의 여행을 받았다(손님)
 signal posed(seat: int, place: String, pose: Dictionary)
 signal carded(seat: int, number: int)
+signal moved(seat: int, dance: int, face: int)   ## 춤 번호(-1 이면 그만), 표정 번호(-1 이면 평소 얼굴)
 signal lifting                                   ## 선장이 이륙을 시작했다
 signal called(seat: int, game: Dictionary)
 signal replied(seat: int, yes: bool)
@@ -270,6 +271,9 @@ func _hear_guest(from: int, got: Array) -> void:
 		"card":
 			_pass_on(who, "card", [who, got[2]])
 			carded.emit(who, got[2])
+		"move":
+			_pass_on(who, "move", [who, got[2], got[3]])
+			moved.emit(who, got[2], got[3])
 		"call":
 			if got[2] == 0:
 				called.emit(who, got[3])
@@ -408,6 +412,7 @@ func _hear_host(got: Array) -> void:
 			if not pose.is_empty():
 				_seen(got[1], got[2], pose)
 		"card": carded.emit(got[1], got[2])
+		"move": moved.emit(got[1], got[2], got[3])
 		"lift": lifting.emit()
 		"call": called.emit(got[1], got[3])
 		"reply": replied.emit(got[1], got[3])
@@ -549,6 +554,12 @@ func pose(place: String, packed: PackedByteArray) -> void:
 func card(number: int) -> void:
 	_post(0 if leading() else 1, "card", [seat, number])
 	carded.emit(seat, number)
+
+
+## 내가 추는 춤과 짓는 표정을 알린다. 번호만 오간다.
+func move(dance: int, face: int) -> void:
+	if others().size() > 0:
+		_post(0 if leading() else 1, "move", [seat, dance, face])
 
 
 func lift() -> void:

@@ -79,12 +79,12 @@ static func plan(place: String) -> Dictionary:
 
 
 ## {hills: [{flat, radius, high, kind}], streams: [{kind, points, wide, lake}], bridges: [{flat, way, long, stream}],
-##  cottages: [{flat, door, size}], cells: {칸 번호: true}}
+##  cottages: [{flat, door, size}], cells: {칸 번호: true}, stands: {wheel: 평면 좌표, road: 평면 좌표, road_way: 문 뒤쪽, cells: {칸 번호: true}}}
 static func of(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
 	var key := "%s|%d|%d|%d" % [place, seed, version, count]
 	if _cache.has(key):
 		return _cache[key]
-	var made := {"hills": [], "streams": [], "bridges": [], "cottages": [], "cells": {}}
+	var made := {"hills": [], "streams": [], "bridges": [], "cottages": [], "cells": {}, "stands": {"wheel": Vector2.INF, "road": Vector2.INF, "road_way": Vector2.ZERO, "cells": {}}}
 	var wish := plan(place)
 	if wish.is_empty():
 		_cache[key] = made
@@ -100,6 +100,7 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 		_lead_stream(made, here, str(wish["streams"][index]), index, random)
 	_settle(made, here, random, 2 if Exo.has(place) else 3)
 	made["cells"] = _cells(made)
+	_reserve_stands(made, here, Terrain.buildable_mask(place, seed, version))
 	_cache[key] = made
 	return made
 
@@ -107,6 +108,48 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 ## 시설을 지을 수 없는 칸(산, 강, 이웃 마을) {칸 번호: true}
 static func cells(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
 	return of(place, seed, version, count, deposits)["cells"]
+
+
+## 행성 돌림판과 별길 문이 서 있어서 시설을 지을 수 없는 칸 {칸 번호: true}
+static func stand_cells(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
+	return of(place, seed, version, count, deposits)["stands"]["cells"]
+
+
+## 착륙장을 둘러싼 열두 칸 가운데 돌림판 한 칸과, 별길 문과 그 뒤로 떠 있는 봉투 계단 두 칸을 맡아 둔다.
+## 내려서면 돌림판은 왼쪽 앞, 문은 오른쪽 앞에 보이는 칸부터 본다. 마을로 가는 길을 막지 않는 칸을 먼저 고른다.
+static func _reserve_stands(made: Dictionary, here: Dictionary, mask: PackedByteArray) -> void:
+	const ASIDE := 64.0
+	var stands: Dictionary = made["stands"]
+	var taken: Dictionary = made["cells"].duplicate()
+	for pile: Vector2 in here["piles"]:
+		taken[_cell_at(pile)] = true
+	for what: String in ["wheel", "road"]:
+		var toward: Vector2 = (here["front"] as Vector2).rotated(deg_to_rad(-ASIDE if what == "wheel" else ASIDE))
+		var best: Array = []
+		var least := INF
+		for x: int in range(Terrain.PAD_MIN - 1, Terrain.PAD_MAX + 2):
+			for y: int in range(Terrain.PAD_MIN - 1, Terrain.PAD_MAX + 2):
+				if Terrain.is_pad(x, y):
+					continue
+				var step := Vector2i(signi(x - Terrain.PAD_MIN) if x < Terrain.PAD_MIN or x > Terrain.PAD_MAX else 0, signi(y - Terrain.PAD_MIN) if y < Terrain.PAD_MIN or y > Terrain.PAD_MAX else 0)
+				var used: Array = [Vector2i(x, y)] if what == "wheel" else [Vector2i(x, y), Vector2i(x, y) + step]
+				if used.any(func(cell: Vector2i) -> bool: return taken.has(cell.y * GRID + cell.x) or mask[cell.y * GRID + cell.x] != 1):
+					continue
+				var flat := _center(x, y)
+				var cost := absf(flat.angle_to(toward)) + (10.0 if _off_trail(flat, here["ends"]) < (5.0 if what == "wheel" else 6.2) else 0.0)
+				if cost < least - 0.0001:
+					least = cost
+					best = used
+					stands[what] = flat
+					if what == "road":
+						stands["road_way"] = Vector2(step).normalized()
+		for cell: Vector2i in best:
+			taken[cell.y * GRID + cell.x] = true
+			stands["cells"][cell.y * GRID + cell.x] = true
+
+
+static func _cell_at(flat: Vector2) -> int:
+	return int((flat.y + HALF) / CELL) * GRID + int((flat.x + HALF) / CELL)
 
 
 static func normal(flat: Vector2) -> Vector3:

@@ -159,7 +159,7 @@ func neighbours(id: String, hero_id: String = "") -> Array:
 			if other != hero_id and result.size() < 5:
 				var hero_data: Dictionary = _heroes[other]
 				result.append({"name": hero_data["name"], "word": hero_data["word"], "meaning": hero_data["meaning"],
-						"hello": hero_data["hello"], "talk": hero_data["talk"], "hero": other})
+						"hello": hero_data["hello"], "talk": hero_data["talk"], "mood": hero_data.get("mood", "happy"), "hero": other})
 	return result
 
 

@@ -95,6 +95,8 @@ class Village extends Node3D:
 	var sun_way := Vector3.UP
 	func open_at(_flat: Vector2, _room: float) -> bool:
 		return true
+	func big_spots() -> Array:
+		return clear_spots
 
 
 ## 옆에서 따라가며 보는 놀이라, 길과 카메라 사이에 집이 서면 내려앉을 자리가 안 보인다.

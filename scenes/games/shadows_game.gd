@@ -35,8 +35,8 @@ func info() -> Dictionary:
 
 
 func prepare() -> void:
-	stage.put(stage.hero, 8.8, -5.4, 3.0, 6.0)
-	stage.put(stage.guest, -9.2, 3.9, 0.0, 6.0)
+	stage.put(stage.hero, 10.2, -6.4, 3.0, 6.0)
+	stage.put(stage.guest, -11.0, 4.4, 0.0, 6.0)
 	stage.view(Vector3(13.6, 15.6, 18.2), Vector3(-0.3, 3.0, -0.8))
 	_walls = Node3D.new()
 	stage.props.add_child(_walls)

@@ -44,10 +44,16 @@ func setup(session: RefCounted, world: Node3D, place: String) -> void:
 	var colony := land()
 	for deposit: Dictionary in colony.get("deposits", []):
 		var pile := Models.deposit(deposit["resource"], hash(deposit["id"]))
-		_world.place(pile, _center(deposit), 0.0, Vector2.ZERO, 0.0, 1.0)
+		_seat(pile, deposit["resource"], _center(deposit), 0.8, Vector2.ZERO, Models.PILE_SIZE)
 		add_child(pile)
 	_build_grid(colony)
 	sync(session.state(), true)
+
+
+## 비탈에서 한쪽이 들뜨지 않게 앉힌다. 모형의 크기(size)는 마디 안에서 이미 곱해져 있다.
+func _seat(node: Node3D, model: String, flat: Vector2, lean: float, toward: Vector2, size: float) -> void:
+	var at: Transform3D = _world.seat(model, flat, lean, toward, 0.0, size)[0]
+	node.transform = Transform3D(at.basis.orthonormalized(), at.origin)
 
 
 func land() -> Dictionary:
@@ -73,6 +79,7 @@ func _build_grid(colony: Dictionary) -> void:
 	var mask: PackedByteArray = Terrain.buildable_mask(_place, seed, version)
 	var closed: Dictionary = Terrain.native_cells(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", [])).duplicate()
 	closed.merge(Scenery.cells(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", [])))
+	closed.merge(Scenery.stand_cells(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", [])))
 	var spot: Vector2i = Terrain.landmark_spot(_place, seed, version, _session.balance.native_count(_place), colony.get("deposits", []))
 	if spot.x >= 0:
 		for x: int in range(2):
@@ -142,7 +149,7 @@ func sync(state: Dictionary, at_once: bool = false) -> void:
 		if not _nodes.has(id):
 			var node := Models.create(building["type"])
 			add_child(node)
-			_world.place(node, _center(building), 0.0, -_center(building))
+			_seat(node, building["type"], _center(building), 0.0, -_center(building), Models.SIZE)
 			_world.clear_cell(int(building["grid_y"]) * GRID + int(building["grid_x"]))
 			_nodes[id] = node
 			node.set_meta("flat", _center(building))

@@ -51,7 +51,7 @@ func prepare() -> void:
 	stage.props.add_child(_friend)
 	var made: Array = Neighbours.figure_of("vega.isle", 0, {})
 	_friend.setup(made[0], made[1])
-	stage.put(_friend, HALF + 4.6, 0.4, 0.0, 6.0)
+	stage.put(_friend, HALF + 6.2, -0.8, 0.0, 6.0)
 	_glow = _milky_way()
 	stage.props.add_child(_glow)
 	stage.view(Vector3(0, 19.0, 32), Vector3(0, 4.0, 0))

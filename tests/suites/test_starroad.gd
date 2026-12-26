@@ -102,9 +102,44 @@ static func _together(t: RefCounted) -> void:
 	one.bump(1, 0.0, 400.0, 0.0)
 	t.ok(one.runners[0]["vx"] < 0.0 and one.runners[1]["vx"] > 0.0, "똑같은 자리에 겹쳐도 서로 반대쪽으로 갈라진다")
 	_side_by_side(t)
+	_apart(t)
 	one = Road.new().setup(5, 0, 9.8)
 	one.runners[1]["s"] = 262.0
 	t.ok(one.bump(1, one.runners[1]["x"] - 1.0, one.runners[1]["s"], 0.0) and one.runners[1]["vx"] > 0.0, "부딪히면 옆으로 살짝 밀린다")
+
+
+## 몸이 서로 통과하지 않는다. 예전에는 혼자 달릴 때 이웃이 주인공을 그대로 뚫고 지나갔다.
+static func _apart(t: RefCounted) -> void:
+	const REACH := 5.2
+	var pushed := false
+	var long := 0
+	var falls := 0
+	var near := 0
+	var all := 0
+	for seed: int in range(18):
+		var one: RefCounted = Road.new().setup(seed * 7 + 2, seed % 3, [1.624, 9.8, 24.79][seed % 3])
+		var stuck := 0
+		while one.runners[0]["done"] < 0.0 and one.time < 200.0:
+			one.advance(STEP)
+			for who: int in range(2):
+				if one.think(who):
+					one.want_jump(who)
+				one.run(who, STEP)
+			var me: Dictionary = one.runners[0]
+			var other: Dictionary = one.runners[1]
+			var before: float = me["x"]
+			one.part(1, me["x"], me["s"], me["y"], REACH, STEP)
+			pushed = pushed or me["x"] != before
+			if me["state"] == "run" and other["state"] == "run" and absf(me["y"] - other["y"]) < 4.0:
+				var deep := REACH - Vector2(me["x"] - other["x"], me["s"] - other["s"]).length()
+				stuck = stuck + 1 if deep > 1.2 else 0
+				long = maxi(long, stuck)
+				near += 1 if deep > 1.2 else 0
+			all += 1
+		falls = maxi(falls, one.runners[1]["falls"])
+	t.ok(long * STEP < 1.0 and near < all * 0.02, "달리는 동안 겹쳐 있는 때는 잠깐뿐이다(가장 길게 %.2f초, 모두 합쳐 %.1f%%)" % [long * STEP, near * 100.0 / all])
+	t.ok(not pushed, "혼자 할 때 비켜 주는 쪽은 이웃이고, 주인공은 밀리지 않는다")
+	t.ok(falls < 12, "비켜 주다가 끝없이 떨어지지 않는다(많아야 %d번)" % falls)
 
 
 ## 둘이 나란히 달리며 서로 부딪히고 가끔 때를 놓쳐도, 같은 자리에서 끝없이 떨어지지 않는다.

@@ -4,7 +4,7 @@ GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}
 cd "$(dirname "$0")/.." || exit 1
 OUT="$(pwd -W)/docs/evidence/_tmp/$1"
 mkdir -p "$OUT"; rm -f "$OUT"/*.png
-timeout "${LIMIT:-240}" "$GODOT" --path . --resolution "${SIZE:-1920x1080}" --disable-vsync --max-fps 60 -- "--shots=$OUT:$2" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" > "$OUT.log" 2>&1
+timeout "${LIMIT:-240}" "$GODOT" --path . --resolution "${SIZE:-1920x1080}" --disable-vsync --max-fps 60 -- "--shots=$OUT:$2" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" "--seed=${SEED:-360}" > "$OUT.log" 2>&1
 echo "끝남 $?"
 grep -E "찍음" "$OUT.log"
 grep -E "ERROR|WARNING|   at:" "$OUT.log" | grep -v "backtrace" | sort | uniq -c | sort -rn | head -14

@@ -114,6 +114,9 @@ func free_cell(colony: Dictionary) -> Vector2i:
 	for wild: int in Scenery.cells(colony["body_id"], colony["seed"], colony["generator_version"],
 			_balance.native_count(colony["body_id"]), colony["deposits"]):
 		occupied[wild] = true
+	for stand: int in Scenery.stand_cells(colony["body_id"], colony["seed"], colony["generator_version"],
+			_balance.native_count(colony["body_id"]), colony["deposits"]):
+		occupied[stand] = true
 	var landmark: Vector2i = Terrain.landmark_spot(colony["body_id"], colony["seed"], colony["generator_version"],
 			_balance.native_count(colony["body_id"]), colony["deposits"])
 	if landmark.x >= 0:

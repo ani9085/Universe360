@@ -8,6 +8,9 @@ uniform float print_scale = 9.0;
 uniform float rough : hint_range(0.0, 1.0) = 0.66;
 instance uniform vec4 tint : source_color = vec4(1.0);
 instance uniform float warm_glow : hint_range(0.0, 4.0) = 0.0;
+// 꽃과 갈대: 곁에 선 이들의 자리(xyz)와 몸 너비(w). 0 이면 그대로 서 있다. 행성의 가운데가 원점이다.
+uniform int tread_count = 0;
+uniform vec4 treads[8];
 
 varying vec3 local;
 
@@ -32,6 +35,34 @@ float noise(vec3 x) {
 void vertex() {
 	COLOR.rgb = to_linear(COLOR.rgb);
 	local = VERTEX;
+	if (tread_count > 0) {
+		vec3 root = MODEL_MATRIX[3].xyz;
+		vec3 up = normalize(root);
+		// 한 포기가 뿌리를 축으로 통째로 눕는다. 바로 밟고 서면 제 옆쪽으로 눕는다.
+		vec3 lean = vec3(0.0);
+		for (int i = 0; i < tread_count; i++) {
+			vec3 gap = root - treads[i].xyz;
+			gap -= up * dot(gap, up);
+			float far = length(gap);
+			vec3 aside = far > 0.3 ? gap / far : normalize(MODEL_MATRIX[0].xyz);
+			lean += aside * (1.0 - smoothstep(treads[i].w * 0.45, treads[i].w * 1.3, far));
+		}
+		float much = min(length(lean), 1.0);
+		if (much > 0.001) {
+			mat3 turn = mat3(MODEL_MATRIX);
+			float size = length(turn[0]);
+			vec3 off = turn * VERTEX;
+			vec3 axis = cross(up, normalize(lean));
+			float angle = much * 1.25 * smoothstep(0.0, 0.7, dot(off, up));
+			float c = cos(angle);
+			float s = sin(angle);
+			off = off * c + cross(axis, off) * s + axis * dot(axis, off) * (1.0 - c);
+			vec3 facing = turn * NORMAL;
+			facing = facing * c + cross(axis, facing) * s + axis * dot(axis, facing) * (1.0 - c);
+			VERTEX = (transpose(turn) * off) / (size * size);
+			NORMAL = normalize(transpose(turn) * facing);
+		}
+	}
 }
 
 void fragment() {

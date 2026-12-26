@@ -3,6 +3,7 @@ extends "res://scenes/ui/sheet.gd"
 ## 멈출 칸은 규칙(outing.gd)이 이미 정해 두었고, 판이 멈춘 다음에 명령을 보내 받은 것을 알린다.
 
 signal turned(angle: float)
+signal won                       ## 판이 멈춰 무엇인가 받았다
 
 const Korean := preload("res://src/core/korean.gd")
 const Schema := preload("res://src/contracts/schema.gd")
@@ -161,6 +162,7 @@ func _stopped() -> void:
 	Sfx.play("star" if slot["kind"] != "again" else "good")
 	_won = received(slot, before, session.state(), _where)
 	_won["index"] = _slots.find(slot)
+	won.emit()
 	_show = 1.0
 	if not Ui.Settings.value("calm"):
 		var leap := create_tween()

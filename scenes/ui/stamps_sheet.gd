@@ -6,7 +6,8 @@ const Gauge := preload("res://scenes/ui/gauge.gd")
 const Treasures := preload("res://src/content/treasures.gd")
 const Stamp := preload("res://scenes/ui/stamp.gd")
 
-const CELL := Vector2(204, 172)
+const CELL := Vector2(178, 166)
+const ACROSS := 4
 const SIDE := 420.0
 ## [칸의 이름, 그림, 어떻게 하면 찍을 수 있는지]
 const KINDS := {
@@ -17,6 +18,7 @@ const KINDS := {
 	"wish": ["부탁", "bond_full", "이웃의 부탁을 들어주면 찍을 수 있어요."],
 	"found": ["숨은 물건", "search", "숨은 물건을 모두 찾으면 찍을 수 있어요."],
 	"sky": ["별 보기", "constellation", "친해진 이웃과 나란히 앉아 별을 보면 찍을 수 있어요."],
+	"dance": ["춤", "note", "이웃 곁에서 춤추면(G) 이곳의 춤을 배우고 찍을 수 있어요."],
 	"treasure": ["보물", "gift", "보물 지도를 받아 보물을 파내면 찍을 수 있어요."],
 	"wheel": ["돌림판", "wheel", "착륙장 옆의 행성 돌림판을 돌리면 찍을 수 있어요."],
 	"sling": ["새총", "launch", "이곳에서 편지 새총을 쏘면 찍을 수 있어요."],
@@ -42,11 +44,11 @@ func setup_stamps(main: Node, place: String = "") -> void:
 	var session: RefCounted = main.session
 	var state: Dictionary = session.state()
 	_pages = state["discovered"].filter(func(id: String) -> bool: return session.worlds.has_world(id) or session.worlds.is_relay(id))
-	setup(Say.t("탐험 수첩"), CELL.x * 3 + 28.0 + 52.0 + SIDE + 80.0, {"cover": "note", "subtitle": Say.t("가 본 곳마다 한 쪽씩 있어요. 해낸 일의 칸을 눌러 도장을 찍어요.")})
+	setup(Say.t("탐험 수첩"), CELL.x * ACROSS + 14.0 * (ACROSS - 1) + 52.0 + SIDE + 80.0, {"cover": "note", "subtitle": Say.t("가 본 곳마다 한 쪽씩 있어요. 해낸 일의 칸을 눌러 도장을 찍어요.")})
 	var line := Ui.row(52)
 	body.add_child(line)
 	var left := Ui.column(14)
-	left.custom_minimum_size.x = CELL.x * 3 + 28.0
+	left.custom_minimum_size.x = CELL.x * ACROSS + 14.0 * (ACROSS - 1)
 	line.add_child(left)
 	var head := Ui.row(14)
 	left.add_child(head)
@@ -67,7 +69,7 @@ func setup_stamps(main: Node, place: String = "") -> void:
 		arrow.visible = _pages.size() > 1
 		arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_grid = GridContainer.new()
-	_grid.columns = 3
+	_grid.columns = ACROSS
 	_grid.add_theme_constant_override("h_separation", 14)
 	_grid.add_theme_constant_override("v_separation", 14)
 	_grid.custom_minimum_size.y = CELL.y * 3 + 28.0

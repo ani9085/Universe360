@@ -63,6 +63,11 @@ func stop_motion(rate: float) -> void:
 	add_child(beat)
 
 
+## 지금 모습을 한 장만 그린다. 움직이게 하려면 그때그때 다시 부른다.
+func once() -> void:
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func show_figure(model: String, look: Dictionary = {}, yaw: float = 0.0) -> Node3D:
 	if figure != null:
 		figure.queue_free()

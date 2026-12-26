@@ -6,8 +6,8 @@ const Alien := preload("res://src/content/alien.gd")
 const Say := preload("res://src/core/say.gd")
 
 const LIST: Array = [
-	["안녕!", "wave"], ["이리 와!", "hop"], ["고마워!", "cheer"], ["같이 놀자!", "cheer"],
-	["대단해!", "cheer"], ["미안해", "talk"], ["여기 봐!", "hop"], ["출발하자!", "wave"],
+	["안녕!", "wave", "happy"], ["이리 와!", "hop", "curious"], ["고마워!", "cheer", "love"], ["같이 놀자!", "cheer", "happy"],
+	["대단해!", "cheer", "wow"], ["미안해", "talk", "teary"], ["여기 봐!", "hop", "surprise"], ["출발하자!", "wave", "wink"],
 ]
 
 
@@ -21,6 +21,11 @@ static func words(number: int) -> String:
 
 static func gesture(number: int) -> String:
 	return LIST[number][1]
+
+
+## 카드를 건넬 때 짓는 표정(figure.gd 의 FACES)
+static func face(number: int) -> String:
+	return LIST[number][2]
 
 
 ## 그 별의 말로 옮긴 것. 지구에서는 빈 말이다(우리말로 바로 통한다).

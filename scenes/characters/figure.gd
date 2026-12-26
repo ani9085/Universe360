@@ -3,8 +3,29 @@ extends Node3D
 ## 앞은 -Z, 발은 y=0, 키는 약 2. 크기는 바깥에서 scale 로 정한다.
 
 const Clay := preload("res://scenes/common/clay.gd")
+const Moves := preload("res://scenes/characters/dance_moves.gd")
+const Beat := preload("res://src/ui/beat.gd")
+const Settings := preload("res://src/ui/settings.gd")
 
 const BLINK_SECONDS := 0.13
+## 표정: eyes 갈아 끼울 눈, mouth 입, blush 볼, mark 머리 위 표시, grow 눈 크기, one 한쪽 눈만
+const FACES := {
+	"happy": {"eyes": "eye_joy", "mouth": "open", "blush": true},
+	"love": {"eyes": "eye_heart", "mouth": "open", "blush": true, "mark": "heart"},
+	"wow": {"eyes": "eye_star", "mouth": "open", "mark": "spark"},
+	"wink": {"eyes": "eye_joy", "mouth": "cat", "one": true, "blush": true, "mark": "spark"},
+	"oops": {"eyes": "eye_tight", "mouth": "sad", "mark": "drop"},
+	"teary": {"eyes": "eye_teary", "mouth": "sad"},
+	"calm": {"eyes": "eye_shut", "mouth": "smile", "blush": true},
+	"hum": {"eyes": "eye_shut", "mouth": "smile", "blush": true, "mark": "note"},
+	"sleep": {"eyes": "eye_shut", "mouth": "oh", "mark": "zzz"},
+	"surprise": {"grow": 1.28, "mouth": "oh", "mark": "bang"},
+	"curious": {"grow": 1.12, "mouth": "cat", "mark": "ask"},
+}
+## 입만 바꾸던 기분(set_mood)에 어울리는 눈
+const MOOD_EYES := {"sad": {"eyes": "eye_teary"}, "oh": {"grow": 1.18}}
+const FLOWING: Array = ["note", "heart", "zzz"]      ## 하나씩 이어서 떠오르는 표시. 나머지는 하나만 톡 뜬다
+const MARK_SIZE := 0.26
 
 var model: String = ""
 var rig: Dictionary = {}
@@ -21,8 +42,10 @@ var stride_foot := 0         ## 멀리 뛸 때 앞으로 뻗는 발
 var seated := 0.0            ## 1 = 다리를 앞으로 뻗고 바닥에 앉기
 var tugging := 0.0           ## 1 = 두 손을 앞으로 모으고 몸을 뒤로 젖혀 줄 당기기
 var north := Vector3.ZERO    ## 나침이의 코가 가리킬 쪽(월드 방향). 0 이면 살랑거리기만 한다
+var beat_shift := 0.0        ## 춤이 음악보다 앞서거나 늦은 박(줄지어 추는 춤, 그림 검사)
 var swell := 0.0             ## 부풀이가 숨을 더 들이마신 만큼(0 = 평소)
 
+var _all := Node3D.new()              ## 몸과 다리를 함께 담는 곳. 춤출 때 통째로 돌고 기운다
 var _body := Node3D.new()
 var _head := Node3D.new()
 var _arms: Array[Node3D] = []
@@ -54,6 +77,25 @@ var _ring: Node3D                    ## 허리에서 빙빙 도는 고리
 var _ears: Array[Node3D] = []        ## 저마다 쫑긋거리는 귀
 var _needle: Node3D                  ## 나침이의 코
 
+var _feel := ""                      ## 지금 짓고 있는 표정(FACES). 비었으면 평소 얼굴
+var _feel_left := 0.0
+var _eye_grow := 1.0
+var _eye_kind := ""                  ## 갈아 끼운 눈. 비었으면 제 눈
+var _blush: Array[Node3D] = []
+var _marks: Array = []               ## 머리 위에 떠 있는 표시 [{node, age, long, side, turn}]
+var _mark := ""                      ## 이어서 떠오를 표시
+var _mark_in := 0.0
+var _marked := 0
+var _dance := ""
+var _dance_left := 0.0
+var _dance_on := 0.0                 ## 0 = 평소, 1 = 춤. 그 사이는 부드럽게 섞는다
+var _pose := Moves.Pose.new()
+var _steady := false                 ## 움직임 줄이기: 박마다 한 자세씩만 바꾼다
+var _turned := 0.0                   ## 춤이 시작될 때까지 이미 돌아가 있던 바퀴(라디안)
+var _corners: Array = []             ## 조각마다 바깥으로 나온 점들 [조각, 점들]. 춤추며 기울 때 땅에 묻히지 않게 본다
+static var _corner_kept: Dictionary = {}
+static var _cheeks: Dictionary = {}  ## 모형 → 볼 자리 [{at, out}]
+
 
 ## look 의 키: tint(Color), size(float), accessory(조각 이름), helmet(bool), seed(float)
 func setup(name_: String, look: Dictionary = {}) -> Node3D:
@@ -70,7 +112,8 @@ func setup(name_: String, look: Dictionary = {}) -> Node3D:
 	var parts: Dictionary = found["parts"]
 	var hip := _pivot(pivots, "body")
 	_body.position = hip
-	add_child(_body)
+	add_child(_all)
+	_all.add_child(_body)
 	_body.add_child(Clay.part(name_, "body"))
 	if parts.has("head"):
 		_head.position = _pivot(pivots, "head") - hip
@@ -101,7 +144,7 @@ func setup(name_: String, look: Dictionary = {}) -> Node3D:
 				_arms.append(holder)
 			else:
 				holder.position = at
-				add_child(holder)
+				_all.add_child(holder)
 				_legs.append(holder)
 	if parts.has("ear"):
 		for sign_: float in [1.0, -1.0]:
@@ -161,6 +204,9 @@ func _add_face(hip: Vector3) -> void:
 			holder.position = Vector3(eye[0] * sign_, eye[1], eye[2]) - origin
 			holder.scale = Vector3.ONE * float(eye[3])
 			holder.set_meta("size", float(eye[3]))
+			holder.set_meta("own", eye[4])
+			holder.set_meta("side", sign_ if absf(eye[0]) > 0.001 else 1.0)
+			holder.set_meta("shut", false)
 			# 옆으로 갈수록 얼굴을 따라 살짝 돌려 붙인다
 			holder.rotation.y = -sign_ * atan2(absf(eye[0]), absf(eye[2])) * 0.55
 			if rig.get("eyes_flip", false):
@@ -265,6 +311,8 @@ func wave(seconds: float = 1.6) -> void:
 
 func cheer(seconds: float = 1.6) -> void:
 	_cheer = seconds
+	if _feel.is_empty():
+		feel("happy", seconds + 0.5)
 	skip()
 
 
@@ -285,21 +333,306 @@ func hop(height: float = 0.7) -> void:
 	_hop_seconds = 0.62 / sqrt(maxf(gravity_scale, 0.12))
 
 
+## 얼굴을 가까이 비출 때의 작은 뜀. 중력이 약한 곳에서도 화면 밖으로 날아가지 않는다.
+func bob(height: float = 0.22) -> void:
+	hop(minf(height, 0.5 * maxf(gravity_scale, 0.12)))
+
+
 func is_hopping() -> bool:
 	return _hop >= 0.0
 
 
-## 표정: smile, open, oh, sad, cat
+## 기분: smile, open, oh, sad, cat. 바꿀 때까지 이어진다. 잠깐 짓는 표정은 feel() 이다.
 func set_mood(mood: String) -> void:
-	if _mouth == null or mood == _mood:
+	if mood == _mood and _feel.is_empty():
 		return
 	_mood = mood
-	_mouth.mesh = Clay.bundle("gear")["parts"][mood]
+	_feel = ""
+	_mark = ""
+	_show_face()
 
 
 func mood_home() -> void:
-	if rig.get("mouth") != null:
-		set_mood(rig["mouth"][4])
+	set_mood(_own_mouth())
+
+
+func _own_mouth() -> String:
+	return str(rig["mouth"][4]) if rig.get("mouth") != null else "smile"
+
+
+# ── 표정 ──
+
+## 잠깐 짓는 표정(FACES). seconds 가 지나면 평소 얼굴로 돌아온다.
+func feel(face: String, seconds: float = 2.0) -> void:
+	if not FACES.has(face):
+		return
+	_feel_left = seconds
+	if _feel == face:
+		return
+	_feel = face
+	_mark = FACES[face].get("mark", "")
+	_mark_in = 0.0
+	_marked = 0
+	_show_face()
+
+
+func feeling() -> String:
+	return _feel
+
+
+func relax() -> void:
+	if not _feel.is_empty():
+		_feel = ""
+		_mark = ""
+		_show_face()
+
+
+func _show_face() -> void:
+	var face: Dictionary = FACES[_feel] if not _feel.is_empty() else MOOD_EYES.get(_mood, {})
+	var mouth: String = face.get("mouth", _mood) if not _feel.is_empty() else _mood
+	if _mouth != null:
+		_mouth.mesh = Clay.bundle("gear")["parts"][mouth]
+	_eye_kind = face.get("eyes", "")
+	_eye_grow = face.get("grow", 1.0)
+	for index: int in range(_eyes.size()):
+		var eye := _eyes[index]
+		var node := eye.get_child(0) as MeshInstance3D
+		var other: bool = not _eye_kind.is_empty() and not (face.get("one", false) and index > 0)
+		var part: String = _eye_kind if other else eye.get_meta("own")
+		var gear := Clay.bundle("gear")
+		node.mesh = gear["parts"][part]
+		node.material_override = Clay.material(gear["materials"][part])
+		eye.set_meta("shut", other)
+		if other and eye.get_meta("own") == "eye_lamp":
+			node.material_override = _lamp_ink()       # 등불 눈의 로봇은 표정도 불빛으로 짓는다
+		# 질끈 감은 눈은 양쪽이 서로를 가리킨다
+		node.scale.x = float(eye.get_meta("side")) if other and _eye_kind == "eye_tight" else 1.0
+	var warm: bool = face.get("blush", false)
+	if warm and _blush.is_empty():
+		_add_blush()
+	for cheek: Node3D in _blush:
+		cheek.visible = warm
+
+
+static var _lamp_lit: StandardMaterial3D
+
+static func _lamp_ink() -> Material:
+	if _lamp_lit == null:
+		_lamp_lit = StandardMaterial3D.new()
+		_lamp_lit.albedo_color = Color("#ffe08a")
+		_lamp_lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _lamp_lit
+
+
+## 눈 아래 바깥쪽 살갗을 찾아 발그레한 볼을 붙인다. 자리는 모형마다 한 번만 찾는다.
+func _add_blush() -> void:
+	if not _cheeks.has(model):
+		_cheeks[model] = _find_cheeks()
+	for cheek: Dictionary in _cheeks[model]:
+		var node := Clay.part("gear", "blush")
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.position = cheek["at"]
+		node.basis = cheek["basis"]
+		node.scale = Vector3.ONE * float(cheek["size"])
+		_face.add_child(node)
+		_blush.append(node)
+
+
+func _find_cheeks() -> Array:
+	var out: Array = []
+	var skin := (_body if _whole else _head).get_child(0) as MeshInstance3D
+	if skin == null or skin.mesh == null:
+		return out
+	var solid := skin.mesh.generate_triangle_mesh()
+	var drop: float = -1.0 if not rig.get("eyes_flip", false) else 1.0
+	for eye: Node3D in _eyes:
+		var size: float = eye.get_meta("size")
+		var side: float = eye.get_meta("side") * drop * -1.0
+		if absf(eye.position.x) < 0.001:
+			continue
+		for out_far: float in [2.1, 1.6, 1.1]:
+			var spot := _face.transform * Vector3(eye.position.x + side * size * out_far, eye.position.y + drop * size * 2.3, -4.0)
+			var hit := solid.intersect_ray(spot, Vector3(0, 0, 1))
+			if hit.is_empty() or (hit["normal"] as Vector3).z > -0.30:
+				continue
+			var normal: Vector3 = _face.basis.inverse() * (hit["normal"] as Vector3)
+			var up := Vector3.UP - normal * normal.y
+			out.append({"at": _face.transform.affine_inverse() * (hit["position"] as Vector3), "size": size * 1.25,
+					"basis": Basis(up.cross(-normal).normalized(), up.normalized(), -normal).orthonormalized()})
+			break
+	return out
+
+
+## 머리 위에 표시 하나를 띄운다: note, heart, zzz, spark, bang, ask, drop
+func pop_mark(kind: String, seconds: float = 1.4) -> void:
+	if not is_inside_tree():
+		return
+	var node := Clay.part("gear", "mark_" + kind)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.scale = Vector3.ONE * 0.001
+	add_child(node)
+	_marked += 1
+	var flowing := kind in FLOWING
+	_marks.append({"node": node, "age": 0.0, "long": seconds, "flow": flowing, "side": (1.0 if _marked % 2 == 0 else -1.0) if flowing else 0.55, "turn": randf() * TAU})
+
+
+func _run_marks(delta: float, up: float) -> void:
+	if not _mark.is_empty() and (_marked == 0 or _mark in FLOWING):
+		_mark_in -= delta
+		if _mark_in <= 0.0:
+			_mark_in = 0.75 if _mark != "zzz" else 1.5
+			pop_mark(_mark, 1.7 if _mark != "zzz" else 2.6)
+	if _marks.is_empty():
+		return
+	var camera := get_viewport().get_camera_3d()
+	var top := float(rig.get("height", 1.9)) + up
+	for index: int in range(_marks.size() - 1, -1, -1):
+		var mark: Dictionary = _marks[index]
+		var node: Node3D = mark["node"]
+		mark["age"] = float(mark["age"]) + delta
+		var age: float = mark["age"]
+		var left: float = float(mark["long"]) - age
+		if left <= 0.0:
+			node.queue_free()
+			_marks.remove_at(index)
+			continue
+		var grown := minf(age / 0.16, 1.0)
+		var big := MARK_SIZE * (grown + 0.35 * sin(grown * PI)) * minf(left / 0.22, 1.0)
+		var sway := sin(age * 3.0 + float(mark["turn"])) if lively else 0.0
+		var rise := age * 0.34 if mark["flow"] else 0.06 * minf(age * 6.0, 1.0)
+		node.position = Vector3(0, top + 0.18 + rise, 0)
+		if camera == null:
+			continue
+		# 카메라에서 보아 머리의 오른쪽·왼쪽 위에, 늘 앞얼굴로
+		var here := camera.global_basis.orthonormalized()
+		var wide := global_basis.get_scale().x
+		node.global_position += here.x * (float(mark["side"]) * (0.36 if mark["flow"] else 0.62) + (sway * 0.07 if mark["flow"] else 0.0)) * wide
+		node.global_basis = (here * Basis(Vector3.UP, PI) * Basis(Vector3.BACK, sway * 0.14)).scaled(Vector3.ONE * maxf(big, 0.001) * wide)
+
+
+# ── 춤 ──
+
+## 춤을 춘다(dance_moves.gd). 이미 추고 있으면 그 춤으로 넘어간다.
+func dance(id: String, seconds: float = 1.0e9) -> void:
+	if _dance.is_empty():
+		Moves.strike(id, Beat.now() + beat_shift, _pose)
+		_turned = snappedf(_pose.yaw, TAU)
+	_dance = id
+	_dance_left = seconds
+	_steady = not lively or bool(Settings.value("calm"))
+
+
+func dancing() -> String:
+	return _dance
+
+
+func stop_dance() -> void:
+	if _dance.is_empty():
+		return
+	_dance = ""
+	_pose.yaw = wrapf(_pose.yaw - _turned, -PI, PI)
+	_pose.twist = wrapf(_pose.twist, -PI, PI)
+	_turned = 0.0
+
+
+## 춤의 자세를 온몸에 섞는다. 멈춘 뒤에는 마지막 자세에서 스르르 돌아온다.
+func _move_to_beat(delta: float) -> void:
+	if not _dance.is_empty():
+		_dance_left -= delta
+		if _dance_left <= 0.0:
+			stop_dance()
+	_dance_on = move_toward(_dance_on, 0.0 if _dance.is_empty() else 1.0, delta * 4.0)
+	if _dance_on <= 0.0:
+		if _all.transform != Transform3D.IDENTITY:
+			_all.transform = Transform3D.IDENTITY
+		if seated > 0.0 or tugging > 0.0 or swell > 0.0:
+			_keep_above()
+		return
+	if not _dance.is_empty():
+		var beat := Beat.now() + beat_shift
+		Moves.strike(_dance, beat if not _steady else snappedf(beat, 1.0), _pose)
+	var on := smoothstep(0.0, 1.0, _dance_on)
+	var p := _pose
+	# 본디 침대에 누워 있는 이웃은 넘어지거나 뒤집히지 않고 요람처럼 흔들린다
+	var lying: bool = rig.has("face_turn")
+	var roll := p.roll if not lying else clampf(p.roll, -0.16, 0.16)
+	var turn := Basis(Vector3.UP, (p.yaw - _turned) * on) * Basis(Vector3.BACK, roll * on) * Basis(Vector3.RIGHT, p.pitch * on)
+	if lying:
+		turn *= Basis(Vector3.RIGHT, sin(p.twist) * 0.34 * on)
+	elif p.twist != 0.0:
+		turn *= Basis(Vector3.UP, (p.twist if _dance.is_empty() else wrapf(p.twist, -PI, PI)) * on)
+	var size := lerpf(1.0, p.size, on)
+	var tall := p.tall * on
+	_all.transform = Transform3D(turn * Basis.from_scale(Vector3(1.0 - tall * 0.5, 1.0 + tall, 1.0 - tall * 0.5) * size),
+			Vector3(p.side, minf(p.lift, 0.12) if lying else p.lift, p.ahead) * on)
+	var wings: bool = rig.get("wings", false)
+	for index: int in range(_arms.size()):
+		var sign_ := 1.0 if index == 0 else -1.0
+		var out := p.out_r if index == 0 else p.out_l
+		var fwd := p.fwd_r if index == 0 else p.fwd_l
+		if wings:
+			out = maxf(out, fwd * 0.6) * 0.42
+			fwd = 0.0
+		_arms[index].rotation = _arms[index].rotation.lerp(Vector3(-fwd, 0, sign_ * out), on)
+	if rig.get("walk", "") != "roll":
+		for index: int in range(_legs.size()):
+			_legs[index].rotation.x = lerpf(_legs[index].rotation.x, p.leg_r if index == 0 else p.leg_l, on)
+	if _whole:
+		_body.rotation += Vector3(p.head.x, clampf(p.head.y, -0.5, 0.5), p.head.z * 0.6) * on
+	else:
+		_head.rotation = _head.rotation.lerp(p.head, on * 0.85)
+	_keep_above()
+
+
+## 눕거나 기울거나 팔을 늘어뜨린 자세에서 손발이 땅에 묻히지 않게, 가장 낮은 곳이 땅에 닿을 만큼 온몸을 든다.
+## 데굴데굴 구를 때는 팔꿈치와 배가 번갈아 땅을 짚는 것처럼 보인다.
+func _keep_above() -> void:
+	if _corners.is_empty():
+		for skin: MeshInstance3D in _all.find_children("*", "MeshInstance3D", true, false):
+			if skin.mesh is ArrayMesh and skin.material_override != Clay.material("glass"):
+				_corners.append([skin, _corners_of(skin.mesh)])
+	var low := 0.0
+	for one: Array in _corners:
+		var skin: Node3D = one[0]
+		if not is_instance_valid(skin) or not skin.visible:
+			continue
+		var at := skin.transform
+		var above := skin.get_parent()
+		while above != self:
+			at = (above as Node3D).transform * at
+			above = above.get_parent()
+		# 높이만 셈한다
+		var row := Vector3(at.basis.x.y, at.basis.y.y, at.basis.z.y)
+		for spot: Vector3 in one[1]:
+			low = minf(low, row.dot(spot) + at.origin.y)
+	_all.position.y -= low
+
+
+## 모형에서 바깥으로 가장 멀리 나온 점들
+static func _corners_of(mesh: ArrayMesh) -> PackedVector3Array:
+	if _corner_kept.has(mesh):
+		return _corner_kept[mesh]
+	var spots: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var ways: Array = []
+	for x: int in [-1, 0, 1]:
+		for y: int in [-1, 0, 1]:
+			for z: int in [-1, 0, 1]:
+				if x != 0 or y != 0 or z != 0:
+					ways.append(Vector3(x, y, z))
+	var best := PackedVector3Array()
+	best.resize(ways.size())
+	var far := PackedFloat32Array()
+	far.resize(ways.size())
+	far.fill(-INF)
+	for index: int in range(0, spots.size(), maxi(spots.size() / 700, 1)):
+		var spot := spots[index]
+		for number: int in range(ways.size()):
+			var reach := spot.dot(ways[number])
+			if reach > far[number]:
+				far[number] = reach
+				best[number] = spot
+	_corner_kept[mesh] = best
+	return best
 
 
 ## 고개를 돌려 바라본다(왼쪽/오른쪽, 위/아래, 라디안)
@@ -485,8 +818,16 @@ func _process(delta: float) -> void:
 			_next_blink = 2.2 + fmod(_time * 7.3 + _seed, 2.6)
 	var open := 1.0 - 0.9 * sin(clampf(_blink / BLINK_SECONDS, 0.0, 1.0) * PI)
 	for eye: Node3D in _eyes:
-		var size: float = eye.get_meta("size")
-		eye.scale = Vector3(size, size * open, size)
+		var size: float = eye.get_meta("size") * _eye_grow
+		eye.scale = Vector3(size, size * (1.0 if eye.get_meta("shut") else open), size)
+
+	if not _feel.is_empty():
+		_feel_left -= delta
+		if _feel_left <= 0.0:
+			relax()
+	_move_to_beat(delta)
+	if not _mark.is_empty() or not _marks.is_empty():
+		_run_marks(delta, _body.position.y - hip.y + _all.position.y)
 
 
 ## 날개 달린 이웃(백조, 날개콩)의 팔은 걸을 때 흔들지 않고 퍼덕인다.

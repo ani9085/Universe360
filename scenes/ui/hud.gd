@@ -44,6 +44,7 @@ var _album_badge: Label
 var _album_tool: Button
 var _stamps_tool: Button
 var _base_tool: Button
+var _dance_tool: Button
 var _map_tool: Button
 var _trips_tool: Button
 var _planets_tool: Button
@@ -225,6 +226,7 @@ func _build_tools() -> void:
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
 	_stamps_tool = _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
 	_base_tool = _tool("base", Say.t("기지"), "C", func() -> void: _main.view.call("toggle_base"))
+	_dance_tool = _tool("dance", Say.t("춤추기"), "G", func() -> void: _main.view.call("toggle_dance"))
 	_tool("menu", Say.t("메뉴"), "Esc", func() -> void: _main.open_pause())
 	_album_badge = _badge(_album_tool)
 	_stamp_badge = _badge(_stamps_tool)
@@ -264,6 +266,7 @@ func set_place(kind: String) -> void:
 	_place.visible = on_ground
 	_base_tool.visible = on_ground and not _dueling and _session.worlds.allows_base(kind.trim_prefix("surface:"))
 	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
+	_dance_tool.visible = on_ground
 	_trips_tool.visible = not on_ground
 	_planets_tool.visible = not on_ground
 	if on_ground:

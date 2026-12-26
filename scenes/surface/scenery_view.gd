@@ -32,6 +32,7 @@ var look: Dictionary = {}
 var _buckets: Dictionary = {}     ## 땅을 주사위 모양으로 나눈 칸 → 가까운 강 마디 [강 번호, 마디 번호]
 var _lava_lights := 0
 var _sea := -1000.0
+var _ground := Callable()
 var _vents: Array = []            ## 연기가 피어오르는 분화구 [자리, 다음 연기까지]
 var _smoke: Node3D
 
@@ -449,7 +450,9 @@ static func _ball(tool: SurfaceTool, at: Vector3, size: float, color: Color) -> 
 
 # ───────────────────────── 강의 띠 ─────────────────────────
 
-func build() -> void:
+## ground(x, z): 그려진 땅의 높이. 강둑과 분화구 테두리의 바깥 자락을 땅까지 내리는 데 쓴다
+func build(ground: Callable = Callable()) -> void:
+	_ground = ground
 	for number: int in range(streams.size()):
 		_build_stream(number)
 	for hill: Dictionary in hills:
@@ -508,6 +511,15 @@ func _bank_paint(kind: String) -> ShaderMaterial:
 	return paint
 
 
+## 둑의 바깥 자락이 땅 위에 떠 있으면 땅속까지 끌어내린다. 산꼭대기에서는 땅이 가팔라 테두리가 모자처럼 떠 있었다.
+func _root(at: Vector3, step: int) -> Vector3:
+	if step < CURB.size() - 1 or not _ground.is_valid():
+		return at
+	var flat := PlanetMap.from_sphere(at)
+	var low: float = RADIUS + float(_ground.call(flat.x, flat.y)) - 0.7
+	return at.normalized() * low if at.length() > low else at
+
+
 func _build_stream(number: int) -> void:
 	var stream: Dictionary = streams[number]
 	var kind: String = stream["kind"]
@@ -554,7 +566,7 @@ func _build_stream(number: int) -> void:
 		var bank: Array = []
 		for step: int in range(CURB.size() - 1, -1, -1):
 			var jag := 0.22 * sin(along * 0.9 + step) + 0.16 * sin(along * 0.37 + 2.0)
-			bank.append([at.call(-half - CURB[step][0] - jag, CURB[step][1] - sunk), Vector2(-half - CURB[step][0], along), 1.0])
+			bank.append([_root(at.call(-half - CURB[step][0] - jag, CURB[step][1] - sunk), step), Vector2(-half - CURB[step][0], along), 1.0])
 		if kind == "dry":
 			for step: int in range(-4, 5):
 				var across := step / 4.0
@@ -563,7 +575,7 @@ func _build_stream(number: int) -> void:
 			bank.append([at.call(0.0, -1.6), Vector2(0.0, along), 1.0])
 		for step: int in range(CURB.size()):
 			var jag := 0.22 * sin(along * 0.83 + step + 1.0) + 0.16 * sin(along * 0.41)
-			bank.append([at.call(half + CURB[step][0] + jag, CURB[step][1] - sunk), Vector2(half + CURB[step][0], along), 1.0])
+			bank.append([_root(at.call(half + CURB[step][0] + jag, CURB[step][1] - sunk), step), Vector2(half + CURB[step][0], along), 1.0])
 		curb.add(bank)
 	_show(top, _paint(kind, stream["wide"]), "Stream")
 	_show(curb, _bank_paint(kind), "Bank")
@@ -591,7 +603,6 @@ func _build_pool(lake: Dictionary, kind: String, number: int, curb_size: float) 
 		for step: int in range(5):
 			var share := step / 4.0
 			row.append([spot.call(share * (edge + 0.3), -0.03), Vector2(cos(turn), sin(turn)) * share * edge, 1.0 - share])
-		face.add(row)
 		var bank: Array = []
 		var mouth := 0.0
 		for index: int in ([number] if number >= 0 else range(streams.size())):
@@ -599,9 +610,13 @@ func _build_pool(lake: Dictionary, kind: String, number: int, curb_size: float) 
 				var far: float = (up * cos(edge / RADIUS) + out * sin(edge / RADIUS)).distance_to(streams[index]["ways"][step]) * RADIUS
 				if far < float(streams[index]["wide"]) * 0.5 * float(streams[index]["wides"][step]) + 1.6:
 					mouth = 2.0
+		# 흘러 나가는 어귀에서는 아래로 넘쳐흐르는 자락을 단다. 물낯이 강보다 높은 분화구에서는 그 사이가 벌어져 보였다.
+		row.append([spot.call(edge + 0.7, -0.10 - mouth * 0.10), Vector2(cos(turn), sin(turn)) * (edge + 0.7), 0.0])
+		row.append([spot.call(edge + 1.2, -0.30 - mouth * 1.30), Vector2(cos(turn), sin(turn)) * (edge + 2.6), 0.0])
+		face.add(row)
 		for step: int in range(CURB.size()):
 			var jag := 0.2 * sin(turn * 11.0 + step)
-			bank.append([spot.call(edge + (CURB[step][0] + jag) * curb_size, CURB[step][1] - mouth), Vector2(CURB[step][0], turn * edge), 1.0])
+			bank.append([_root(spot.call(edge + (CURB[step][0] + jag) * curb_size, CURB[step][1] - mouth), step), Vector2(CURB[step][0], turn * edge), 1.0])
 		curb.add(bank)
 	var paint := _paint(kind, 30.0)
 	paint.set_shader_parameter("still", 1.0)
