@@ -217,7 +217,7 @@ tools/hands.sh start                   # 한 번에 몇 초씩 눌러 보며 직
 | `scenes/cosmos/`, `scenes/space/` | 여덟 넓이 우주 지도, 비행, 블랙홀·웜홀, 천체 셰이더 |
 | `scenes/ui/` | 종이 한 장씩 펼치는 화면(이야기, 우표첩, 편지, 장소, 행성 카드, 보물, 돌림판, 놀이 보따리, 탐험 수첩, 기지, 메뉴) |
 | `data/` | 천체·은하 지도·행성 이야기·편지·규칙 수치, 옮긴 글(`lang/`) |
-| `assets/models/`, `tools/models/` | 점토 모형과 그것을 빚는 파이썬 스크립트 |
+| `assets/models/`, `tools/models/` | 점토 모형과 그것을 빚고, 삼각형을 줄이고, 앞뒤를 견주는 스크립트 |
 | `tests/` | 헤드리스 테스트와 JPL Horizons 기준값 |
 | `docs/` | [설계](docs/design.md), [데이터 출처](docs/data-sources.md), [검증 기록](docs/verification.md), 원본 명세(`spec/`) |
 
