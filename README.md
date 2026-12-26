@@ -202,6 +202,7 @@ ONLY=halfway,far tools/smoke.sh        # 고른 단계만
 tools/games_check.sh                   # 놀이 38가지 × 어려움 3단계, 둘이 하는 놀이, 시범을 끝까지 자동으로
 tools/games_check.sh jegi              # 하나만. duo_jegi 는 둘이, demo_jegi 는 시범, demo1…demo6 과 duo1…duo4 는 나눠서
 tools/link_check.sh                    # 창 없는 게임 셋을 이어 함께 여행·대결·시합을 끝까지
+godot --headless --max-fps 120 --path . -- --link=wait   # 방을 열고 기다리는 선장. 휴대폰 앱에서 이 컴퓨터의 주소로 들어와 본다
 TONGUE=en tools/smoke.sh               # 영어로 해 보며 남은 우리말과 잘린 글도 찾기
 TOUCH=phone SIZE=2400x1080 tools/smoke.sh   # 휴대폰 화면에서 모든 단추를 손가락으로 눌러 보기(태블릿은 TOUCH=pad SIZE=1920x1200)
 SOUND=1 tools/smoke.sh                 # 창을 띄우는 검사는 소리 없이 돕니다. 들으면서 볼 때만
