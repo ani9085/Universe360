@@ -273,7 +273,7 @@ func _right() -> void:
 			_known.append(number)
 	_marks_now.append(2 if _slips == 0 else 1)
 	pips(8, _marks_now)
-	pop(Say.t("통했어요!") if _slips == 0 else Say.t("그거예요!"), board.position + Vector2(540, 300))
+	pop(Say.t("통했어요!") if _slips == 0 else Say.t("그거예요!"), on_board(Vector2(540, 300)))
 	Sfx.play("friend")
 	stage.guest.cheer(1.0)
 
@@ -294,7 +294,7 @@ func _wrong() -> void:
 			_seen.append([tone, false])
 		_head.text = Say.t("답은 '%s'. 다음에 또 들려줄게요.") % _meaning(_ask) if _kind in ["mean", "line"] else Say.t("이렇게 불러요: %s") % " ".join(_song().map(func(tone: String) -> String: return Say.t(tone)))
 	else:
-		pop(Say.t("다시 한번!"), board.position + Vector2(540, 300), Ui.PAPER, 44)
+		pop(Say.t("다시 한번!"), on_board(Vector2(540, 300)), Ui.PAPER, 44)
 
 
 # ── 그림 ──

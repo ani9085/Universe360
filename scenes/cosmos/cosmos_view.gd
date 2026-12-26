@@ -10,6 +10,7 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Flame := preload("res://scenes/common/flame.gd")
@@ -367,6 +368,13 @@ func zoom_by(notch: float) -> void:
 	_focus_id = body_pick() if _reach_to < family_reach() * 0.5 and system.bodies.has(body_pick()) else system.root_id
 
 
+## 두 손가락을 벌리고 오므리기
+func pinch(times: float) -> void:
+	if flight == null:
+		_moved = 100.0                    # 손가락을 뗄 때 별을 누른 것으로 치지 않는다
+		zoom_by(log(times) / log(1.16))
+
+
 func _closest() -> float:
 	return 9.0 if system.kind == "blackhole" else system.own_radius(_focus_id) * 2.6
 
@@ -543,10 +551,14 @@ func _process(delta: float) -> void:
 		papers.append_array([ruler.get_rect(), card.get_rect()])
 		labels.show_marks(_marks(), camera, papers)
 	labels.visible = not _main.time_held()
+	_ui.visible = not (_main.sheet() != null and _main.sheet().has_method("start_play"))        # 놀이 뒤에는 지도의 종이를 치운다
 	ruler.show_level(level(), stop_now(), _notes.about(STOPS[stop_now()]["id"], system.root_id if system != null else "sol", body_pick()))
 	card.set_top(_main.hud.task_bottom() + 16.0)
 	# 막 닿은 곳에서 할 일은 땅에서처럼 아래 가운데에도 적어 준다
-	_main.hud.prompt(_land_words if card.visible and not _main.overlay_open() else "")
+	if not Touch.on:                      # 손가락으로 노는 기기에서는 종이의 빨간 단추가 바로 옆에 있다
+		_main.hud.prompt(_land_words if card.visible and not _main.overlay_open() else "")
+	else:
+		card.fit(size_y() - 28.0)
 	_keep_pace(delta)
 
 
@@ -857,8 +869,11 @@ func _refresh_help() -> void:
 		return
 	_help_key = key
 	var lines: Array = [[["←", "→"], Say.t("목적지")], [["↑", "↓"], Say.t("넓이")], [["F"], Say.t("빨간 단추")]]
+	if Touch.on:
+		lines = [[["tap"], Say.t("별 고르기")], [["drag"], Say.t("둘러보기")], [["pinch"], Say.t("넓이")]]
 	if near:
-		lines.push_front([["W", "A", "S", "D"], Say.t("둘레 날기")])
+		if not Touch.on:
+			lines.push_front([["W", "A", "S", "D"], Say.t("둘레 날기")])
 	_main.hud.show_help(lines)
 
 

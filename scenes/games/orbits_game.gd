@@ -123,7 +123,7 @@ func _mark(planet: Dictionary, points: float) -> void:
 	planet["judged"] += 1
 	_all += 1
 	_score += points
-	var at := board.position + STAR_AT + Vector2(planet["radius"], -46)
+	var at := on_board(STAR_AT + Vector2(planet["radius"], -46))
 	if points >= 1.0:
 		pop(Say.t("딱!"), at, Ui.STAR, 40)
 	elif points > 0.0:

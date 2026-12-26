@@ -55,7 +55,8 @@ func slip(c: Control, lines: Array) -> void:
 	for words: String in told:
 		Say.drawn(words)
 		wide = maxf(wide, font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x)
-	var area := Rect2(28, c.size.y - 40.0 - told.size() * 30.0, wide + 36.0, told.size() * 30.0 + 14.0)
+	var left := maxf(28.0, _thumbs.left_room() + 24.0 if _thumbs != null and _thumbs.visible else Touch.side + 28.0)
+	var area := Rect2(left, c.size.y - 40.0 - told.size() * 30.0, wide + 36.0, told.size() * 30.0 + 14.0)
 	c.draw_style_box(_pip_paper(), area)
 	for row: int in range(told.size()):
 		c.draw_string(font, area.position + Vector2(18, 30.0 + row * 30.0), told[row], HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)

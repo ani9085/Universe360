@@ -39,6 +39,8 @@ const Clay := preload("res://scenes/common/clay.gd")
 const Registry := preload("res://scenes/games/registry.gd")
 const Alien := preload("res://src/content/alien.gd")
 const Utter := preload("res://scenes/ui/utter.gd")
+const Touch := preload("res://src/ui/touch.gd")
+const Thumbs := preload("res://scenes/games/thumbs.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Dances := preload("res://src/content/dances.gd")
@@ -108,6 +110,7 @@ var _tag_goal: Label
 var _guide: PanelContainer
 var _earned := 0
 var _winner := -1
+var _thumbs: Control           ## 손가락으로 노는 기기에서 놓는 엄지 단추들(thumbs.gd)
 var _duo_only := false         ## 이웃과 하기로 바꿀 수 없다('같이 놀기'에서 골라 왔을 때)
 var _sticks_held: Dictionary = {}
 var _inbox: Array = []         ## 다른 컴퓨터에서 온 일 [[자리, 한 일], …]
@@ -217,6 +220,10 @@ func _ready() -> void:
 		_info.merge(ExoWorlds.game_words(place, _id()), true)
 	_name = Registry.name_of(_id(), abroad)
 	_style = _info.get("style", "board")
+	if Touch.on:
+		_thumbs = Thumbs.new()
+		_thumbs.named.connect(_on_name)
+		Touch.bells = "act" in _thumb_plan()
 	_canvas = Control.new()
 	Ui.full(_canvas)
 	_canvas.draw.connect(_draw_canvas)
@@ -229,6 +236,9 @@ func _ready() -> void:
 		board.clip_contents = true
 		board.draw.connect(func() -> void: paint(board))
 		add_child(board)
+	if _thumbs != null:
+		_thumbs.visible = false
+		add_child(_thumbs)
 	_papers = Ui.full(Control.new())
 	add_child(_papers)
 	_build_tags()
@@ -248,8 +258,56 @@ func _ready() -> void:
 
 func _layout() -> void:
 	if board != null:
-		board.position = ((size - board_size) * 0.5 + Vector2(0, 14)).round()
+		if Touch.on:
+			_fit_board()
+		else:
+			board.position = ((size - board_size) * 0.5 + Vector2(0, 14)).round()
+	if _thumbs != null and not _thumbs.get_children().is_empty():
+		_set_thumbs()
 	_canvas.queue_redraw()
+
+
+# ───────────────────────── 손가락으로 노는 기기 ─────────────────────────
+
+const PIPS := 92.0                  ## 위 가운데 진행 칸이 차지하는 높이
+
+## 판을 화면에 들어가는 만큼 키운다. 위에는 진행 칸이, 왼쪽에는 이름과 할 일이 놓인다.
+func _fit_board() -> void:
+	var room := Vector2(size.x - 2.0 * _beside_board(), size.y - PIPS - 12.0)
+	var times := clampf(minf(room.x / (board_size.x + 60.0), room.y / (board_size.y + 60.0)), 0.8, 1.6)
+	board.scale = Vector2.ONE * times
+	board.position = Vector2((size.x - board_size.x * times) * 0.5, PIPS + (size.y - PIPS - 12.0 - board_size.y * times) * 0.5).round()
+
+
+## 판 양옆에 비워 두는 폭
+func _beside_board() -> float:
+	return clampf((size.x - (board_size.x + 60.0) * clampf((size.y - PIPS - 12.0) / (board_size.y + 60.0), 0.8, 1.6)) * 0.5, 250.0, 420.0)
+
+
+func _thumb_plan() -> Array:
+	return Thumbs.plan(_id(), duo and both_here(), duo)
+
+
+func _set_thumbs() -> void:
+	var moves: Array = []
+	if duo:
+		moves = _info["duo"]["moves"]
+	else:
+		for entry: Array in _info.get("keys", []):
+			moves.append([(entry[0] as Array).map(func(key_: String) -> String: return Thumbs.NAMES.get(key_, key_)), entry[1]])
+	_thumbs.faces = thumb_faces()
+	_thumbs.set_out(_id(), duo and both_here(), duo, moves)
+
+
+## 고르는 놀이가 엄지 단추에 붙일 그림들
+func thumb_faces() -> Array:
+	return []
+
+
+## 방법을 적은 줄들. 손가락으로 노는 기기에서는 글쇠 대신 손가락 표시와 단추 그림을 보인다.
+func _how_rows() -> Array:
+	var how: Array = (_info["duo"] if duo else _info).get("how", [])
+	return Thumbs.told(_id(), how, _thumb_plan()) if Touch.on else how
 
 
 func _build_tags() -> void:
@@ -289,7 +347,26 @@ func _build_tags() -> void:
 	_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_guide.offset_top = -26
 	_guide.offset_bottom = -26
-	_guide.add_child(_key_line(_info.get("keys", [])))
+	var keys: Array = _info.get("keys", [])
+	if Touch.on:
+		keys = Thumbs.guide(_id(), keys, _thumb_plan())
+	_guide.set_meta("bare", keys.is_empty())
+	_guide.add_child(_key_line(keys))
+	if Touch.on:
+		for part: Array in [[tag, Vector2.ZERO], [corner, Vector2(1, 0)], [_guide, Vector2(0.5, 1)]]:
+			Ui.enlarge(part[0], part[1])
+		_pips.scale = Vector2.ONE * Touch.grow
+		_pips.offset_top = 34.0 - 34.0 * Touch.grow - 12.0
+		if _style == "board":              # 판을 가리지 않게 왼쪽 아래 구석에 붙인다
+			_guide.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+			_guide.grow_horizontal = Control.GROW_DIRECTION_END
+			_guide.pivot_offset_ratio = Vector2(0, 1)
+			_guide.offset_left = 20 + Touch.side
+			_guide.offset_right = _guide.offset_left
+		tag.position = Vector2(20 + Touch.side, 20)
+		corner.offset_left = -20 - Touch.side
+		corner.offset_right = -20 - Touch.side
+		corner.offset_top = 20
 	_guide.visible = false
 	_papers.add_child(_guide)
 	# 이웃의 말풍선
@@ -323,8 +400,11 @@ func goal(words: String) -> void:
 	_tag_goal.text = Ui.keep(Say.tight(words))
 	# 길면 두 줄로 나누되, 아랫줄에 한 낱말만 남지 않게 폭을 고른다
 	var wide := Ui.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 2.0
-	_tag_goal.autowrap_mode = TextServer.AUTOWRAP_OFF if wide <= GOAL_WIDTH else TextServer.AUTOWRAP_WORD_SMART
-	_tag_goal.custom_minimum_size.x = 0.0 if wide <= GOAL_WIDTH else minf(wide * 0.62, GOAL_WIDTH)
+	var most := GOAL_WIDTH
+	if Touch.on:                       # 판 옆의 좁은 자리에 세로로 길게 적는다
+		most = (_beside_board() - 20.0 - Touch.side) / Touch.grow - 60.0 if _style == "board" else GOAL_WIDTH / Touch.grow
+	_tag_goal.autowrap_mode = TextServer.AUTOWRAP_OFF if wide <= most else TextServer.AUTOWRAP_WORD_SMART
+	_tag_goal.custom_minimum_size.x = 0.0 if wide <= most else (most if _style == "board" and Touch.on else minf(wide * 0.62, most))
 	_tag.reset_size()
 
 
@@ -361,7 +441,7 @@ func _show_intro() -> void:
 	if duo:
 		body.add_child(_seat_cards())
 	var rows := Ui.column(14)
-	for entry: Variant in told.get("how", []):
+	for entry: Variant in _how_rows():
 		var line := Ui.row(14)
 		if entry is Array:
 			for key_: String in entry[0]:
@@ -387,6 +467,7 @@ func _show_intro() -> void:
 	Ui.focus(go)
 
 
+var _grown := 1.0              ## 작은 화면에서 방법 종이를 키운 곱
 const CARD := 660.0
 const CARD_DUO := 760.0
 
@@ -395,7 +476,7 @@ const CARD_DUO := 760.0
 func _aside() -> float:
 	if stage == null or _style != "stage" or phase != "intro":
 		return 0.0
-	return (CARD_DUO if duo else CARD) + SIDE_GAP
+	return ((CARD_DUO if duo else CARD) + SIDE_GAP) * _grown
 
 
 # ───────────────────────── 시범 ─────────────────────────
@@ -420,8 +501,7 @@ func show_how() -> void:
 	_demo_paper.add_child(body)
 	body.add_child(Ui.text(Say.t("시범을 보고 있어요"), Ui.HEAD, Ui.INK, true))
 	_caps = []
-	var told: Dictionary = _info["duo"] if duo else _info
-	for entry: Variant in told.get("how", []):
+	for entry: Variant in _how_rows():
 		if entry is Array:
 			var line := Ui.row(10)
 			for name_: String in entry[0]:
@@ -433,20 +513,30 @@ func show_how() -> void:
 			for move: Array in _info["duo"]["moves"]:
 				var line := Ui.row(8)
 				line.add_child(Ui.text(seat_name(who), Ui.SMALL, Seats.INKS[who], true))
-				for name_: String in move[0]:
-					line.add_child(_demo_cap(cap(who, name_), "%d%s" % [who, name_]))
+				if not Touch.on:
+					for name_: String in move[0]:
+						line.add_child(_demo_cap(cap(who, name_), "%d%s" % [who, name_]))
 				line.add_child(Ui.text(move[1], Ui.SMALL))
 				body.add_child(line)
 	body.add_child(Ui.para(Say.t("아무 글쇠나 누르면 돌아가요."), wide, Ui.SMALL, Ui.INK_SOFT))
 	_papers.add_child(_demo_paper)
+	if Touch.on:
+		_demo_paper.offset_left = 20 + Touch.side
+		Ui.enlarge(_demo_paper, Vector2(0, 1))
 	Ui.enter(_demo_paper)
 
 
 const CAP_NAMES := {"Space": "act", "←": "left", "→": "right", "↑": "up", "↓": "down", "Z": "undo"}
 
 
-func _demo_cap(words: String, name_: String = "") -> PanelContainer:
-	var made := Ui.key(words)
+func _demo_cap(words: String, name_: String = "") -> Control:
+	var made: Control = Ui.key(words)
+	if Touch.on:                       # 불이 들어올 바탕을 댄다
+		var seat := PanelContainer.new()
+		seat.add_theme_stylebox_override("panel", Ui.outline(Ui.INK, 5, 1, 2, Ui.STAMP_PAPER))
+		seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		seat.add_child(made)
+		made = seat
 	_caps.append([made, name_ if not name_.is_empty() else str(CAP_NAMES.get(words, words)), false])
 	return made
 
@@ -678,14 +768,15 @@ func _seat_cards() -> Control:
 		var top := Ui.row(6)
 		top.add_child(Ui.title(seat_name(who), 32))
 		if who == 1 and not _duo_only:
-			top.add_child(Ui.icon_button("back", Say.t("앞 집배원"), _change_friend.bind(-1), 20))
-			top.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), _change_friend.bind(1), 20))
+			top.add_child(Ui.icon_button("back", Say.t("앞 집배원"), _change_friend.bind(-1), 28 if Touch.on else 20))
+			top.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), _change_friend.bind(1), 28 if Touch.on else 20))
 		words.add_child(top)
 		if here[who]:
 			for move: Array in _info["duo"]["moves"]:
 				var one := Ui.row(6)
-				for name_: String in move[0]:
-					one.add_child(Ui.key(cap(who, name_)))
+				var keys: Array = move[0].map(func(name_: String) -> String: return cap(who, name_))
+				for name_: String in Thumbs.marks(_id(), keys, _thumb_plan()) if Touch.on else keys:
+					one.add_child(Ui.key(name_))
 				one.add_child(Ui.text(move[1], Ui.SMALL))
 				words.add_child(one)
 		else:
@@ -697,6 +788,8 @@ func _seat_cards() -> Control:
 
 ## 그 자리의 글쇠 이름. 자리를 하나만 맡았으면 화살표와 Space 를 쓴다.
 func cap(who: int, name_: String) -> String:
+	if Touch.on:
+		return "Space" if name_ == "act" else Seats.cap(1, name_)
 	if here[0] and here[1]:
 		return Seats.cap(who, name_)
 	return "Space" if name_ == "act" else Seats.cap(1, name_)
@@ -740,6 +833,7 @@ func _open_inbox() -> void:
 
 ## 놀이하던 종이가 갑자기 치워져도 친구가 기다리지 않게 알린다.
 func _exit_tree() -> void:
+	Touch.bells = false
 	_drop_pal(true)
 
 
@@ -818,8 +912,31 @@ func _panel(width: float, low: bool = false, beside: bool = false) -> Control:
 	margin.add_child(body)
 	holder.set_meta("body", body)
 	_papers.add_child(holder)
+	if Touch.on:
+		holder.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		panel.minimum_size_changed.connect(func() -> void: _fit_panel.call_deferred(holder, panel, low))
+		_fit_panel(holder, panel, low)
 	Ui.enter(holder)
 	return holder
+
+
+## 종이를 화면에 들어가는 만큼 키운다. 무대가 옆이나 위로 보여야 하는 종이는 덜 키운다.
+func _fit_panel(holder: Control, panel: Control, low: bool) -> void:
+	if not is_instance_valid(holder) or not holder.is_inside_tree():
+		return
+	var own := panel.get_combined_minimum_size()
+	var most := minf(Touch.dots / 9.0, 1.42)
+	if low:
+		most = minf(most, size.y * 0.62 / own.y)
+	elif _style == "stage" and stage != null:
+		most = minf(most, size.x * 0.56 / own.x)
+	var times := minf(minf(most, (size.x - 2.0 * Touch.side - 40.0) / own.x), (size.y - 20.0) / own.y)
+	holder.scale = Vector2.ONE * times
+	holder.size = size / times
+	if holder == _intro or phase == "intro":
+		_grown = times
+		if stage != null:
+			stage.lean(_aside())
 
 
 func start_play() -> void:
@@ -839,7 +956,9 @@ func start_play() -> void:
 	held_by = [{}, {}]
 	_sticks_held = {}
 	_ready_left = 0.9
-	_guide.visible = not duo and not _info.get("keys", []).is_empty()
+	_guide.visible = not duo and not _info.get("keys", []).is_empty() and not _guide.get_meta("bare")
+	if _thumbs != null:
+		_set_thumbs()
 	begin()
 
 
@@ -847,6 +966,8 @@ func start_play() -> void:
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
+	if _thumbs != null:
+		_thumbs.visible = phase in ["ready", "play"] and not demo and Touch.fingers()
 	if _staged and not (is_instance_valid(stage) and stage.is_inside_tree()):
 		# 화면이 걷히는 동안에는 무대가 먼저 사라진다.
 		set_process(false)
@@ -879,11 +1000,11 @@ func _process(delta: float) -> void:
 
 func _draw_canvas() -> void:
 	if _style == "board":
-		var area := Rect2(board.position - Vector2(30, 30), board_size + Vector2(60, 60))
+		var area := Rect2(board.position - Vector2(30, 30), board_size * board.scale + Vector2(60, 60))
 		var points := _stamp_edge(area)
 		_canvas.draw_colored_polygon(_moved(points, Vector2(0, 7)), Color(Ui.NIGHT, 0.3))
 		_canvas.draw_colored_polygon(points, Ui.STAMP_PAPER)
-		_canvas.draw_rect(Rect2(board.position, board_size), tint)
+		_canvas.draw_rect(Rect2(board.position, board_size * board.scale), tint)
 	else:
 		paint(_canvas)
 	# 판 놀이는 그림이 이 글자 위에 얹히므로 무대 놀이에서만 외친다
@@ -1005,6 +1126,9 @@ func _babble(words: String) -> void:
 func _place_balloon() -> void:
 	var own := _balloon.get_combined_minimum_size()
 	_balloon.size = own
+	if Touch.on:
+		_balloon.scale = Vector2.ONE * Touch.grow
+		own *= Touch.grow
 	var at := Vector2(size.x - 60.0, 190.0)
 	if stage != null:
 		at = stage.head_of(stage.speaker()) + Vector2(0, -18)
@@ -1070,7 +1194,8 @@ func choices(list: Array, wide: float = 210.0) -> void:
 		var line := Ui.row(12)
 		Ui.full(line)
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
-		line.add_child(Ui.key(name_ if name_.length() < 3 else str(entry.get("cap", ""))))
+		if not Touch.on:
+			line.add_child(Ui.key(name_ if name_.length() < 3 else str(entry.get("cap", ""))))
 		if entry.has("icon"):
 			var picture := TextureRect.new()
 			picture.texture = entry["icon"]
@@ -1084,6 +1209,8 @@ func choices(list: Array, wide: float = 210.0) -> void:
 		_choices.add_child(made)
 	_guide.visible = false
 	_papers.add_child(_choices)
+	if Touch.on:
+		Ui.enlarge(_choices, Vector2(0.5, 1))
 	for made: Button in _choices.get_children():
 		made.custom_minimum_size.x = maxf(wide, (made.get_child(0) as Control).get_combined_minimum_size().x + 40.0)
 
@@ -1319,14 +1446,20 @@ func _gui_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			kind = "right" if event.pressed else ""
 		if not kind.is_empty():
-			touch(_local(event.position), kind)
+			_touch(event.position, kind)
 		accept_event()
 	elif event is InputEventMouseMotion:
-		touch(_local(event.position), "move")
+		_touch(event.position, "move")
+
+
+## 방향 단추가 놓인 놀이에서는 화면을 만져도 움직이지 않는다. 단추를 비켜 누른 것이 조종이 되면 헷갈린다.
+func _touch(at: Vector2, kind: String) -> void:
+	if _thumbs == null or not _thumbs.steers or Touch.pad:
+		touch(_local(at), kind)
 
 
 func _local(at: Vector2) -> Vector2:
-	return at - board.position if board != null else at
+	return (at - board.position) / board.scale if board != null else at
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1453,10 +1586,29 @@ func ink(number: int) -> Color:
 
 ## 글쇠 모양을 그림으로.
 func key_at(c: CanvasItem, name_: String, at: Vector2, on: bool = false) -> void:
+	if Touch.on:
+		_mark_at(c, Thumbs.NAMES.get(name_, ""), at, on)
+		return
 	var font := Ui.font("bold")
 	var wide := maxf(font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 20.0, 34.0)
 	c.draw_style_box(Ui.raised(Ui.STAR if on else Ui.STAMP_PAPER, Ui.INK, 0, 0, on, 2), Rect2(at - Vector2(wide * 0.5, 17), Vector2(wide, 36)))
 	words_at(c, name_, at + Vector2(0, 2 if on else -1), Ui.SMALL)
+
+
+## 손가락으로 노는 기기에서 글쇠 대신 그리는 동그란 표시: 누르는 손가락, 종, 화살표
+func _mark_at(c: CanvasItem, name_: String, at: Vector2, on: bool) -> void:
+	if name_.is_empty():
+		return                          # 1, 2, 3 … 은 그림을 바로 누르면 되므로 적지 않는다
+	var wide := 27.0 * Touch.grow
+	c.draw_circle(at + Vector2(0, 0 if on else 3), wide, Ui.INK, true, -1.0, true)
+	c.draw_circle(at, wide - 2.5, Ui.STAR if on else Ui.STAMP_PAPER, true, -1.0, true)
+	if name_ == "act" and Touch.bells:
+		thing_at(c, "bell", at, wide * 1.6)
+		return
+	var turn: float = {"left": -PI * 0.5, "right": PI * 0.5, "down": PI}.get(name_, 0.0)
+	c.draw_set_transform(at, turn, Vector2.ONE)
+	c.draw_texture_rect(Ui.Icons.texture("tap" if name_ == "act" else ("undo" if name_ == "undo" else "arrow"), 48.0, Ui.INK), Rect2(-Vector2.ONE * wide * 0.62, Vector2.ONE * wide * 1.24), false)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # ───────────────────────── 그리는 도우미 ─────────────────────────
@@ -1528,3 +1680,8 @@ func wood(c: CanvasItem, area: Rect2) -> void:
 			var t := step / 24.0
 			grain.append(Vector2(area.position.x + 5.0 + (area.size.x - 10.0) * t, y + sin(t * 9.0 + line * 2.1) * 1.6))
 		c.draw_polyline(grain, Color(Ui.WOOD_DEEP, 0.22), 1.6, true)
+
+
+## 판 위의 자리를 화면의 자리로
+func on_board(at: Vector2) -> Vector2:
+	return board.position + at * board.scale

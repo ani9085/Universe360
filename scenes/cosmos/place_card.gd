@@ -6,6 +6,7 @@ signal browsed(step: int)
 
 const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const PlanetRow := preload("res://scenes/cosmos/planet_row.gd")
 const WIDE := 380.0
 
@@ -18,7 +19,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_right = -36
+	offset_right = -36 - Touch.side
+	pivot_offset_ratio = Vector2(1, 0)
 	visible = false
 
 
@@ -26,6 +28,11 @@ func _init() -> void:
 func set_top(top: float) -> void:
 	offset_top = top
 	offset_bottom = top
+
+
+## 작은 화면에서는 아랫변(floor_)에 닿을 때까지 키운다
+func fit(floor_: float) -> void:
+	scale = Vector2.ONE * clampf((floor_ - offset_top) / maxf(size.y, 1.0), 0.8, Touch.grow)
 
 
 func hide_card() -> void:

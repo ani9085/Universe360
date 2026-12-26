@@ -177,7 +177,7 @@ func _choose(beat: int) -> void:
 		_state = "show"
 		_clock = 0.0
 		_finish_ask(2 if _slips == 0 else 1)
-		pop(Say.t("찾았다!"), board.position + _beat_at(beat) + Vector2(0, -90))
+		pop(Say.t("찾았다!"), on_board(_beat_at(beat) + Vector2(0, -90)))
 		write(_foot, Say.t("맞아요. %d번째가 조금 %s 왔어요.") % [beat + 1, Say.t("늦게") if _shift > 0.0 else Say.t("일찍")])
 		Sfx.play("friend")
 		stage.guest.cheer(0.9)
@@ -204,7 +204,7 @@ func _choose_wave() -> void:
 		_finish_ask(2 if off <= 0.03 * roomy and _slips == 0 else 1)
 		_period = _true
 		_solve()
-		pop(Say.t("행성이에요!"), board.position + Vector2(540, 180))
+		pop(Say.t("행성이에요!"), on_board(Vector2(540, 180)))
 		var name_: String = _main.session.catalog.short_name("psr1257." + _letter)
 		write(_foot, Say.fit(Say.t("실제로는 %.1f일에 한 바퀴예요. 보이지 않던 행성 %s 찾았어요.%s") % [_true, Korean.josa(name_, "을"), Say.t(" 바로 지금 서 있는 이곳이에요!") if _letter == "c" else ""]))
 		Sfx.play("mission")

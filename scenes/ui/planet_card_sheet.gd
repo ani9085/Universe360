@@ -123,9 +123,10 @@ func _right(session: RefCounted, id: String, leaving: bool, short: bool) -> Cont
 		var go := Ui.action(Say.t("%s 떠나기") % Korean.josa(session.catalog.short_name(id), "으로"), _go, 24)
 		var line := Ui.row(14)
 		line.add_child(go)
-		var key := Ui.key("F")
-		key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(key)
+		if not Touch.on:
+			var key := Ui.key("F")
+			key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(key)
 		half.add_child(line)
 		Ui.focus(go)
 	return half

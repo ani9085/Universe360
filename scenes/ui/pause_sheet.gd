@@ -13,6 +13,7 @@ const KEYS: Array = [
 	[["M"], "지도"], [["B"], "우표첩"], [["C"], "기지"], [["Esc"], "메뉴"],
 	[["K"], "별자리 책"], [["P"], "행성 도감"], [["T"], "탐험 수첩"], [["R"], "보물 지도"],
 ]
+const FINGERS: Array = [["stick", "걷기"], ["tap", "그리로 가기"], ["drag", "둘러보기"], ["pinch", "가까이, 멀리"]]
 const CREDITS: Array = [
 	["글꼴", "배달의민족 을지로체와 연성체(우아한형제들), 노토 산스 KR(Adobe와 Google). 모두 SIL 오픈 폰트 라이선스 1.1로 쓰고 있어요."],
 	["태양계", "행성과 달의 자리·크기: NASA JPL Horizons, NASA 행성 정보표."],
@@ -86,6 +87,8 @@ func _options() -> Control:
 	for level: Array in LEVELS:
 		options.add_child(_loudness(level[0], Say.t(level[1])))
 	for option: Array in OPTIONS:
+		if Touch.on and option[0] == "fullscreen":
+			continue
 		options.add_child(Ui.toggle(Say.t(option[1]), Settings.value(option[0]), func(on: bool) -> void: Settings.set_value(option[0], on)))
 	options.add_child(_tongues())
 	return options
@@ -97,7 +100,12 @@ func _show_keys() -> void:
 	keys.columns = 4
 	keys.add_theme_constant_override("h_separation", 34)
 	keys.add_theme_constant_override("v_separation", 14)
-	for entry: Array in KEYS:
+	for entry: Array in FINGERS if Touch.on else []:
+		var group := Ui.row(8)
+		group.add_child(Ui.finger(entry[0], Ui.HEAD))
+		group.add_child(Ui.text(Say.t(entry[1]), Ui.SMALL))
+		keys.add_child(group)
+	for entry: Array in KEYS if not Touch.on else []:
 		var group := Ui.row(5)
 		for key: String in entry[0]:
 			group.add_child(Ui.key(Say.t(key), 16))
@@ -105,7 +113,8 @@ func _show_keys() -> void:
 		group.add_child(Ui.text(Say.t(entry[1]), Ui.SMALL))
 		keys.add_child(group)
 	body.add_child(keys)
-	body.add_child(Ui.text(Say.t("마우스를 끌면 둘러보고, 휠을 굴리면 가까이 또는 멀리 봐요."), Ui.SMALL, Ui.INK_SOFT))
+	if not Touch.on:
+		body.add_child(Ui.text(Say.t("마우스를 끌면 둘러보고, 휠을 굴리면 가까이 또는 멀리 봐요."), Ui.SMALL, Ui.INK_SOFT))
 	var source := Ui.link(Say.t("글꼴과 자료를 만든 곳 보기"), _show_credits, Ui.SMALL)
 	source.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	body.add_child(source)

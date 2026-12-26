@@ -7,6 +7,8 @@ const Session := preload("res://src/core/session.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Touch := preload("res://src/ui/touch.gd")
+const Fingers := preload("res://scenes/ui/fingers.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Music := preload("res://src/ui/music.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
@@ -107,15 +109,24 @@ var _in_game := false
 
 func _ready() -> void:
 	Settings.apply()
+	Touch.setup(get_window())
+	if Touch.on:
+		var fingers := Fingers.new()
+		add_child(fingers)
+		fingers.roots = func() -> Array: return [_sheet, _slip_layer] if _sheet != null and _sheet.get("stops_walk") != false else [_sheet, _view_ui, hud, _slip_layer]
+		fingers.pinched.connect(func(times: float) -> void:
+			if view != null and view.has_method("pinch") and not overlay_open():
+				view.call("pinch", times)
+		)
 	_register_actions()
 	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다. 말도 따로 고르지 않으면 우리말로 본다.
 	var save_path := SAVE_PATH
 	var tongue := Settings.tongue()
-	for argument: String in OS.get_cmdline_user_args():
+	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots") or argument.begins_with("--games"):
 			save_path = DEV_SAVE_PATH
 			tongue = "ko"
-	for argument: String in OS.get_cmdline_user_args():
+	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--tongue="):
 			tongue = argument.trim_prefix("--tongue=")
 		elif argument.begins_with("--hands="):
@@ -762,8 +773,23 @@ func _enter_game() -> void:
 
 ## 창의 X 를 눌러 닫아도, 하던 여행은 그 자리에서 저장하고 끝낸다.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and _in_game and not _loading and session != null and not session.visiting() and not session.just_for_fun:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_go_back()
+	# 휴대폰은 다른 앱으로 넘어간 게임을 말없이 닫기도 하므로 넘어갈 때마다 저장한다
+	elif what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and _in_game and not _loading and session != null and not session.visiting() and not session.just_for_fun:
 		save_now()
+
+
+## 안드로이드의 뒤로 가기. 컴퓨터의 Esc 와 같고, 첫 화면에서는 게임을 닫는다.
+func _go_back() -> void:
+	if not _in_game and _sheet == null and view is TitleView and not view.get("_picking"):
+		get_tree().quit()
+		return
+	for down: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = "ui_cancel"
+		event.pressed = down
+		Input.parse_input_event(event)
 
 
 func save_now() -> Dictionary:
@@ -991,7 +1017,7 @@ func change_tongue(wanted: String) -> void:
 
 
 func _handle_arguments() -> void:
-	for argument: String in OS.get_cmdline_user_args():
+	for argument: String in preload("res://src/dev/args.gd").list():
 		var script := ""
 		if argument.begins_with("--smoke") or argument.begins_with("--perf"):
 			script = "res://src/dev/smoke_driver.gd"

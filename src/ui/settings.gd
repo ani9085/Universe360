@@ -35,6 +35,9 @@ static func apply() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	apply_sound()
+	if OS.has_feature("mobile"):
+		_apply_light(_values["light"])          # 휴대폰과 태블릿의 창은 늘 화면 전체이고, 화면 갱신에 맞추는 것도 기기가 정한다
+		return
 	var wanted := DisplayServer.WINDOW_MODE_FULLSCREEN if _values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
 	var current := DisplayServer.window_get_mode()
 	if _values["fullscreen"] != (current in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]):

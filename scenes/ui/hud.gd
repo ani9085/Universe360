@@ -13,11 +13,18 @@ const ToolThing := preload("res://scenes/ui/tool_thing.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const Treasures := preload("res://src/content/treasures.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Touch := preload("res://src/ui/touch.gd")
+const WalkPad := preload("res://scenes/ui/walk_pad.gd")
+const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
 
 const HUNT: Array = ["차가워요", "미지근해요", "따뜻해요", "뜨거워요", "바로 여기예요!"]      ## 보물까지의 거리를 온도로
 
-const HOME := Vector2(36, 32)
+const JUMP := 13.5                  ## 뛰기 도장의 지름(mm)
 
+var home := Vector2(36, 32)        ## 왼쪽 위 이름표의 자리
+var _pad: Control                  ## 걷는 막대
+var _jump: Control                 ## 뛰기 도장
+var _level := 0                    ## set_quiet 의 마지막 값
 var _session: RefCounted
 var _main: Node
 var _place: PanelContainer
@@ -60,17 +67,86 @@ func setup(session: RefCounted, main: Node) -> void:
 	_session = session
 	_main = main
 	Ui.full(self)
+	home.x += Touch.side
+	if Touch.on:
+		_build_thumbs()
 	_build_place()
 	_build_task()
 	_build_prompt()
 	_build_tools()
 	_build_hunt()
+	if Touch.on:
+		_grow()
+		get_window().size_changed.connect(_grow, CONNECT_DEFERRED)
+
+
+# ───────────────────────── 손가락 ─────────────────────────
+
+## 왼손 엄지는 걷는 막대, 오른손 엄지는 뛰기 도장과 '지금 할 일'
+func _build_thumbs() -> void:
+	_pad = WalkPad.new()
+	_pad.blocked = _covered
+	_pad.tapped.connect(func(at: Vector2) -> void:
+		if _main.view.has_method("tap"):
+			_main.view.call("tap", at)
+	)
+	add_child(_pad)
+	_jump = ThumbButton.new().setup("puck", "up", Say.t("뛰기"), Touch.mm(JUMP))
+	_jump.pushed.connect(func() -> void: Input.action_press("u360_jump"))
+	_jump.freed.connect(func() -> void: Input.action_release("u360_jump"))
+	add_child(_jump)
+
+
+## 그 자리에 이름표가 있는가. 걷는 막대가 그 위에서 시작되지 않게 한다
+func _covered(at: Vector2) -> bool:
+	for tag: Control in [_place, _hunt, _help, _prompt]:
+		if tag.is_visible_in_tree() and tag.mouse_filter != Control.MOUSE_FILTER_IGNORE and tag.get_rect().has_point(at):
+			return true
+	return _main.view.has_method("covered") and _main.view.call("covered", at)
+
+
+## 화면이 작을수록 이름표를 키우고, 카메라 구멍과 둥근 모서리를 피한다
+func _grow() -> void:
+	home.x = 36.0 + Touch.side
+	_place.position = home
+	_task.offset_right = -36.0 - Touch.side
+	Ui.enlarge(_place, Vector2.ZERO)
+	Ui.enlarge(_hunt, Vector2.ZERO)
+	Ui.enlarge(_task, Vector2(1, 0))
+	_seat_tools()
+	Ui.enlarge(_prompt, Vector2(1, 0.5))
+	Ui.enlarge(_help, Vector2(0.5, 1), minf(Touch.grow, 1.15))
+	_jump.position = Vector2(get_viewport_rect().size.x - Touch.side - Touch.mm(JUMP + 4.5), get_viewport_rect().size.y - 40.0 - 100.0 * Touch.grow - Touch.mm(JUMP) * 1.22)
+	_hunt.position = Vector2(home.x, _place.position.y + (_place.size.y + 14.0) * Touch.grow)
+
+
+## 땅에서는 물건 단추가 오른쪽 아래에 있다. 지도에서는 오른쪽에 목적지 종이가 길게 펼쳐지므로 왼쪽 아래로 옮긴다
+func _seat_tools() -> void:
+	var left := not _kind.begins_with("surface")
+	_tools.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if left else Control.PRESET_BOTTOM_RIGHT)
+	_tools.grow_horizontal = Control.GROW_DIRECTION_END if left else Control.GROW_DIRECTION_BEGIN
+	_tools.offset_left = 30.0 + Touch.side if left else -30.0 - Touch.side
+	_tools.offset_right = _tools.offset_left
+	_tools.offset_top = -26.0
+	_tools.offset_bottom = -26.0
+	Ui.enlarge(_tools, Vector2(0 if left else 1, 1), Touch.grow if not left else minf(Touch.grow, 1.18))
+	Ui.enlarge(_task, Vector2(1, 0), minf(Touch.grow, 1.12) if left else Touch.grow)
+
+
+func _process(_delta: float) -> void:
+	if not Touch.on:
+		return
+	var afoot: bool = visible and Touch.fingers() and _kind.begins_with("surface") and not _main.overlay_open() and _main.view.has_method("on_foot") and _main.view.call("on_foot")
+	_pad.visible = afoot
+	_jump.visible = afoot and _level == 0
+	if afoot and _help.visible and _help.get_child_count() > 0:
+		_centre(_help)
 
 
 ## 여기가 어디인지, 그리고 얼마나 친한지: 이웃의 얼굴 우표와 차오르는 하트
 func _build_place() -> void:
 	_place = Ui.paper(20, 16)
-	_place.position = HOME
+	_place.position = home
 	_place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_place)
 	var line := Ui.row(18)
@@ -140,7 +216,7 @@ func _build_prompt() -> void:
 	add_child(_prompt)
 	var line := Ui.row(14)
 	_prompt.add_child(line)
-	line.add_child(Ui.key("F", Ui.BODY))
+	line.add_child(Ui.key("F", Ui.BODY) if not Touch.on else Ui.finger("tap", Ui.HEAD))
 	_prompt_text = Ui.text("", Ui.HEAD, Ui.INK, true)
 	line.add_child(_prompt_text)
 	_prompt.visible = false
@@ -162,7 +238,7 @@ func _build_hunt() -> void:
 	_hunt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hunt.visible = false
 	add_child(_hunt)
-	_place.resized.connect(func() -> void: _hunt.position.y = _place.position.y + _place.size.y + 14.0)
+	_place.resized.connect(func() -> void: _hunt.position.y = _place.position.y + (_place.size.y + 14.0) * Touch.grow)
 	var line := Ui.row(16)
 	_hunt.add_child(line)
 	_hunt_tube = Control.new()
@@ -263,6 +339,8 @@ func set_place(kind: String) -> void:
 	_help.visible = false
 	show_hunt(-1)
 	var on_ground := kind.begins_with("surface")
+	if Touch.on:
+		_seat_tools()
 	_place.visible = on_ground
 	_base_tool.visible = on_ground and not _dueling and _session.worlds.allows_base(kind.trim_prefix("surface:"))
 	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
@@ -270,14 +348,14 @@ func set_place(kind: String) -> void:
 	_trips_tool.visible = not on_ground
 	_planets_tool.visible = not on_ground
 	if on_ground:
-		_place.position = HOME          # 앞서 들어오던 움직임이 끝나지 않았어도 제자리에서 다시 시작한다
+		_place.position = home          # 앞서 들어오던 움직임이 끝나지 않았어도 제자리에서 다시 시작한다
 		if _coming != null:
 			_coming.kill()
 		_place.modulate.a = 0.0
 		_coming = _place.create_tween().set_parallel()
 		_coming.tween_property(_place, "modulate:a", 1.0, 0.3).set_delay(0.4)
 		if not Settings.value("calm"):
-			_coming.tween_property(_place, "position:x", HOME.x, 0.3).from(HOME.x - 16.0).set_delay(0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			_coming.tween_property(_place, "position:x", home.x, 0.3).from(home.x - 16.0).set_delay(0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
 func refresh(state: Dictionary) -> void:
@@ -373,7 +451,7 @@ func set_duel(on: bool) -> void:
 
 ## 오른쪽 위 이름표의 아랫변. 지도의 목적지 종이가 그 밑에 붙는다.
 func task_bottom() -> float:
-	return _task.position.y + _task.size.y
+	return _task.offset_top + _task.size.y * _task.scale.y
 
 
 ## 화면을 덮고 있는 종이들. 지도의 이름표가 그 밑으로 들어가지 않게 알려 준다.
@@ -391,10 +469,22 @@ func prompt(words: String) -> void:
 		return
 	_prompt_text.text = words
 	_prompt.visible = not words.is_empty()
-	_centre(_prompt, 44.0 + (_help.get_combined_minimum_size().y + 14.0 if _help.visible else 0.0))
+	if Touch.on:
+		_beside_jump.call_deferred()
+	else:
+		_centre(_prompt, 44.0 + (_help.get_combined_minimum_size().y + 14.0 if _help.visible else 0.0))
 	if _prompt.visible:
 		_prompt.modulate.a = 0.0
 		_prompt.create_tween().tween_property(_prompt, "modulate:a", 1.0, 0.12)
+
+
+## 손가락으로 노는 기기에서는 '지금 할 일'이 뛰기 도장 왼쪽에 붙는다. 오른손 엄지가 닿는 자리다.
+func _beside_jump() -> void:
+	_prompt.reset_size()
+	var middle := _jump.position + Vector2(0, _jump.size.y * 0.5)
+	if not _kind.begins_with("surface"):
+		middle.x = get_viewport_rect().size.x - Touch.side - 36.0
+	_prompt.position = middle - Vector2(_prompt.size.x + Touch.mm(2.4), _prompt.size.y * 0.5)
 
 
 ## 처음 온 사람에게 걷는 법을 알려 준다. keys: [["W", "A", "S", "D"], "걷기"] …
@@ -416,7 +506,14 @@ func show_help(entries: Array) -> void:
 ## 글이 바뀌어도 늘 화면 가운데에 오도록 폭을 다시 잰다. lift: 화면 아랫변에서 떨어진 높이
 func _centre(tag: Control, lift: float = 44.0) -> void:
 	# 오른쪽 아래 단추 줄과 겹칠 만큼 길면 그만큼 왼쪽으로 비킨다
-	var over: float = (size.x + tag.get_combined_minimum_size().x) * 0.5 + 24.0 - (size.x - 36.0 - _tools.get_combined_minimum_size().x)
+	if Touch.on and not _kind.begins_with("surface"):
+		var from: float = 30.0 + Touch.side + _tools.get_combined_minimum_size().x * _tools.scale.x + 30.0
+		tag.offset_left = from + tag.get_combined_minimum_size().x * tag.scale.x * 0.5 - size.x * 0.5
+		tag.offset_right = tag.offset_left
+		tag.offset_top = -lift
+		tag.offset_bottom = -lift
+		return
+	var over: float = (size.x + tag.get_combined_minimum_size().x * tag.scale.x) * 0.5 + 24.0 - (size.x - 36.0 - Touch.side - _tools.get_combined_minimum_size().x * _tools.scale.x)
 	var aside: float = -maxf(over, 0.0) if lift < 60.0 else 0.0
 	tag.offset_left = aside
 	tag.offset_right = aside
@@ -428,7 +525,7 @@ func _centre(tag: Control, lift: float = 44.0) -> void:
 func _make_room() -> void:
 	if _help != null and _help.visible:
 		_centre(_help)
-	if _prompt != null and _prompt.visible:
+	if _prompt != null and _prompt.visible and not Touch.on:
 		_centre(_prompt, -_prompt.offset_bottom)
 
 
@@ -439,7 +536,8 @@ func help_shown() -> bool:
 func hide_help() -> void:
 	if _help.visible:
 		_help.visible = false
-		_centre(_prompt)
+		if not Touch.on:
+			_centre(_prompt)
 
 
 func letter_arrived(words: String) -> void:
@@ -454,6 +552,7 @@ func letter_arrived(words: String) -> void:
 
 ## 종이를 읽는 동안 이름표를 물린다. 0 모두 보임, 1 아래쪽만 감춤(이야기), 2 모두 감춤(놀이·편지), 3 오른쪽만 비움(기지)
 func set_quiet(level: int) -> void:
+	_level = level
 	var tween := create_tween().set_parallel()
 	tween.tween_property(self, "modulate:a", 0.0 if level == 2 else 1.0, 0.15)
 	tween.tween_property(_tools, "modulate:a", 0.0 if level > 0 else 1.0, 0.15)

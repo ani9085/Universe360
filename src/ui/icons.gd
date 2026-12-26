@@ -41,6 +41,11 @@ const SHAPES := {
 	"pause": [LINE, '<path d="M8.500 5.500v13M15.500 5.500v13"/>'],
 	"play": [FILL, '<path d="M7.500 4.500v15l12-7.500z"/>'],
 	"hole": [LINE, '<circle cx="12" cy="12" r="4" fill="#INK#"/><path d="M2.500 13.500c3.500 3 15.500 3 19-1.500"/><path d="M6 7.500a8 8 0 0 1 12 0"/>'],
+	"tap": [LINE, '<path d="M9.200 14V7.600a1.700 1.700 0 0 1 3.400 0v5.200l4.800 1.100a2.300 2.300 0 0 1 1.700 2.700l-.700 3.600a2 2 0 0 1-2 1.600h-4.700a2 2 0 0 1-1.500-.700L6 16.200a1.500 1.500 0 0 1 2.200-2z" fill="#f7fbfd" stroke-width="2.200"/><path d="M5.800 7.600a5.100 5.100 0 0 1 10.200 0" stroke-width="2.200"/>'],
+	"arrow": ['<g fill="#INK#" stroke="#INK#" stroke-width="2.600" stroke-linejoin="round">%s</g>', '<path d="M12 4.500 19 12.200h-3.900V19H8.900v-6.800H5z"/>'],
+	"drag": [LINE, '<path d="M9.700 15.200V9.400a1.500 1.500 0 0 1 3 0v4.600l4.200 1a2.100 2.100 0 0 1 1.500 2.400l-.600 2.900a1.800 1.800 0 0 1-1.800 1.500h-4a1.800 1.800 0 0 1-1.300-.600l-3.900-4.200a1.300 1.300 0 0 1 1.900-1.800z" fill="#f7fbfd" stroke-width="2.200"/><path d="M6.500 2.800 3.500 5.300l3 2.500M17.500 2.800l3 2.500-3 2.500M4 5.300h16" stroke-width="2.200"/>'],
+	"pinch": [LINE, '<path d="M14 10 20 4M15.500 4H20v4.500M10 14l-6 6M8.500 20H4v-4.500"/>'],
+	"undo": [LINE, '<path d="M8.500 5 4 9.500l4.500 4.500"/><path d="M4.500 9.500h9a5.200 5.200 0 0 1 0 10.400H9"/>'],
 	"knob": [FILL, '<circle cx="12" cy="12" r="10"/>'],
 	"notch": [FILL, '<rect x="10.500" y="6" width="3" height="12"/>'],
 	"switch_on": ["", '<rect x="1" y="1" width="54" height="28" rx="14" fill="#285b9a"/><circle cx="41" cy="15" r="10" fill="#f7fbfd"/><path d="M36.500 15.200l3 3 5.500-6" fill="none" stroke="#285b9a" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>'],
@@ -50,7 +55,8 @@ const SHAPES := {
 ## 모형을 찍은 물건 그림이 있는 이름. 뜻이 같은 이름은 같은 물건을 쓴다.
 const THINGS := {"map": "map", "constellation": "constellation", "planet": "planet", "album": "album", "book": "book", "base": "base", "menu": "menu",
 		"letter": "letter", "bond": "bond", "bond_full": "bond", "star": "star", "fuel": "fuel", "clock": "clock", "lock": "lock", "gift": "gift", "rocket": "rocket", "box": "box", "wheel": "wheel", "dance": "dance",
-		"jegi": "jegi", "tops": "tops", "gonggi": "gonggi", "ddakji": "ddakji", "bisa": "bisa", "tuho": "tuho", "neol": "neol", "geune": "geune", "bundle": "bundle"}
+		"jegi": "jegi", "tops": "tops", "gonggi": "gonggi", "ddakji": "ddakji", "bisa": "bisa", "tuho": "tuho", "neol": "neol", "geune": "geune", "bundle": "bundle",
+		"bell": "bell", "knob_wood": "knob", "inkpad": "inkpad", "puck": "puck"}
 
 static var _cache: Dictionary = {}
 

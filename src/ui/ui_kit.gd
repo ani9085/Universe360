@@ -6,6 +6,7 @@ const Say := preload("res://src/core/say.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Touch := preload("res://src/ui/touch.gd")
 
 const PAPER := Color("#e6f2f9")
 const PAPER_SHADE := Color("#d3e6f2")
@@ -44,6 +45,7 @@ const AIRBLUE_DEEP := Color("#173c69")
 
 static var _theme: Theme
 static var _fonts: Dictionary = {}
+static var _papers: Dictionary = {}
 
 
 # ── 글꼴 ──
@@ -159,7 +161,9 @@ static func box(color: Color, side: int = 0, top: int = 0, corner: int = 3) -> S
 ## 결이 있는 진짜 종이. 그림자와 종이 두께까지 그림에 들어 있다(tools/ui_paper.py). kind: paper | stamp_paper
 static func paper_style(kind: String = "paper", side: int = 0, top: int = 0) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
-	style.texture = load("res://assets/things/%s.png" % kind)
+	if not _papers.has(kind):
+		_papers[kind] = load("res://assets/things/%s.png" % kind)      # 그리는 동안 사라지지 않게 쥐고 있는다
+	style.texture = _papers[kind]
 	style.set_texture_margin_all(PAPER_PAD + 12)
 	style.set_expand_margin_all(PAPER_PAD)
 	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
@@ -444,8 +448,40 @@ static func stars(got: int, all: int = 3, size: float = 44.0) -> HBoxContainer:
 	return line
 
 
-## 글쇠 그림.
-static func key(name: String, size: int = SMALL) -> PanelContainer:
+const TURNS := {"↑": 0.0, "→": 90.0, "↓": 180.0, "←": -90.0}
+
+
+## 손가락으로 노는 기기에서 글쇠 그림 대신 놓는 표시. tap | drag | pinch | stick | 화살표. 그 밖의 글쇠는 '누르기'로 보인다.
+static func finger(name: String, size: int = SMALL) -> Control:
+	var made: TextureRect
+	if TURNS.has(name):
+		made = icon("arrow", size * 1.5, AIRBLUE)
+		made.pivot_offset_ratio = Vector2(0.5, 0.5)
+		made.rotation_degrees = TURNS[name]
+		var seat := Control.new()            # 줄 세우는 상자는 돌린 것을 되돌려 놓으므로 한 겹 싼다
+		seat.custom_minimum_size = made.custom_minimum_size
+		seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		seat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		made.size = made.custom_minimum_size
+		seat.add_child(made)
+		return seat
+	if name == "stick":
+		return icon("knob_wood", size * 1.5)
+	if name == "Space" and Touch.bells:
+		return icon("bell", size * 1.5)
+	return icon(name if name in ["drag", "pinch", "undo"] else "tap", size * 1.75, INK)
+
+
+## 작은 화면에서는 이름표를 붙은 모서리 쪽으로 키운다. corner: 왼쪽 위 (0,0) … 오른쪽 아래 (1,1)
+static func enlarge(tag: Control, corner: Vector2, times: float = 0.0) -> void:
+	tag.pivot_offset_ratio = corner
+	tag.scale = Vector2.ONE * (times if times > 0.0 else Touch.grow)
+
+
+## 글쇠 그림. 손가락으로 노는 기기에서는 손가락 표시가 된다.
+static func key(name: String, size: int = SMALL) -> Control:
+	if Touch.on:
+		return finger(name, size)
 	var cap := PanelContainer.new()
 	var style := outline(INK, 9, 1, 2, STAMP_PAPER)
 	style.border_width_bottom = 4

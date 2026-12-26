@@ -5,13 +5,14 @@ const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const ART := 72.0
 const LINE := 28.0
 
 var words := "":
 	set(value):
 		words = Say.tight(value)
-		tooltip_text = "%s (%s)" % [words, _key]
+		tooltip_text = "" if Touch.on else "%s (%s)" % [words, _key]
 		_fit()
 
 var _thing: Texture2D
@@ -77,6 +78,8 @@ func _draw() -> void:
 	else:
 		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, 9, Ui.INK)
 		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.PAPER)
+	if Touch.on:
+		return
 	# 글쇠
 	var high := 15
 	var cap := maxf(font.get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x + 12.0, 24.0)

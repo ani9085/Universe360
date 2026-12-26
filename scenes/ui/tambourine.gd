@@ -18,7 +18,7 @@ func setup(words: String, key: String, callback: Callable) -> Button:
 	_words = words
 	_key = key
 	focus_mode = Control.FOCUS_NONE
-	tooltip_text = "%s (%s)" % [words, key]
+	tooltip_text = words if key.is_empty() else "%s (%s)" % [words, key]
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -31,6 +31,8 @@ func setup(words: String, key: String, callback: Callable) -> Button:
 
 
 func _key_wide() -> float:
+	if _key.is_empty():
+		return 0.0
 	return Ui.font("bold").get_string_size(_key, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL - 2).x + 14.0
 
 
@@ -65,8 +67,10 @@ func _draw() -> void:
 	var font := Ui.font("bold")
 	var wide := font.get_string_size(_words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
 	var cap := _key_wide()
-	var left := (size.x - wide - 8.0 - cap) * 0.5
+	var left := (size.x - wide - (8.0 + cap if cap > 0.0 else 0.0)) * 0.5
 	draw_string(font, Vector2(left, ART + 23.0), _words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Ui.INK)
+	if _key.is_empty():
+		return
 	var box := Rect2(left + wide + 8.0, ART + 4.0, cap, 24.0)
 	draw_rect(box, Ui.STAMP_PAPER)
 	draw_rect(box, Ui.AIRBLUE, false, 2.0)

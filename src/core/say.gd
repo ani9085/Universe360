@@ -31,6 +31,8 @@ const COUNTS := {
 const BOTH := {"ko": "%s %s", "en": "%s and %s", "ja": "%sと%s", "zh": "%s和%s", "es": "%s y %s", "fr": "%s et %s", "de": "%s und %s", "pt": "%s e %s"}
 
 static var tongue := "ko"
+static var swaps: Dictionary = {}         ## 손가락으로 노는 기기에서 바꾸어 보여 줄 문장(src/content/finger_words.gd). 컴퓨터에서는 비어 있다
+static var _capped := RegEx.create_from_string("\\s*[(（](?:Esc|Space|[A-Z←→])[)）]$")
 static var missed: Dictionary = {}        ## 옮긴 글이 없어 우리말 그대로 나간 것(검사할 때 본다)
 static var _book: Dictionary = {}
 static var _back: Dictionary = {}         ## 옮긴 글 → 우리말 원문(쓸 때 한 번 만든다)
@@ -64,7 +66,13 @@ static func use(wanted: String) -> void:
 
 
 static func t(words: String) -> String:
-	if tongue == "ko":
+	if not swaps.is_empty():
+		return _capped.sub(_look(swaps.get(words, words)), "")      # "닫기 (Esc)" 에 붙은 글쇠 이름도 뗀다
+	return _look(words)
+
+
+static func _look(words: String) -> String:
+	if tongue == "ko" or words.is_empty():
 		return words
 	if not _book.has(words):
 		if missed.size() < 4000:
@@ -134,10 +142,11 @@ static func both(first: String, second: String) -> String:
 
 ## 표나 자료에 든 글을 모두 바꾼 사본. 우리말이면 그대로 돌려준다.
 static func over(value: Variant) -> Variant:
-	if tongue == "ko":
+	if tongue == "ko" and swaps.is_empty():
 		return value.duplicate(true) if value is Dictionary or value is Array else value
 	if value is String:
-		return str(_book.get(value, value))
+		var words := str(swaps.get(value, value))
+		return str(_book.get(words, words))
 	if value is Array:
 		return (value as Array).map(over)
 	if value is Dictionary:

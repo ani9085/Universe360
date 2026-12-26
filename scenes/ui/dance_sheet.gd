@@ -35,7 +35,7 @@ func setup_dance(main: Node, look: Array) -> void:
 	setup("", 1500, {"side": "bottom", "shade": false, "head": false})
 	var line := Ui.row(32)
 	body.add_child(line)
-	_drum = Tambourine.new().setup(Say.t("박자 치기"), "Space", func() -> void: wants_beat.emit())
+	_drum = Tambourine.new().setup(Say.t("박자 치기"), "" if Touch.on else "Space", func() -> void: wants_beat.emit())
 	line.add_child(_drum)
 	var left := Ui.column(6)
 	left.custom_minimum_size.x = WORDS
@@ -82,7 +82,7 @@ func setup_dance(main: Node, look: Array) -> void:
 	var row := Ui.row(10)
 	right.add_child(row)
 	for number: int in range(Dances.FACES.size()):
-		var made: Button = FaceButton.new().setup(look[0], Dances.FACES[number], Say.t(Dances.FACE_NAMES[number]), str(number + 1), func() -> void: wants_face.emit(number))
+		var made: Button = FaceButton.new().setup(look[0], Dances.FACES[number], Say.t(Dances.FACE_NAMES[number]), "" if Touch.on else str(number + 1), func() -> void: wants_face.emit(number))
 		_faces.append(made)
 		row.add_child(made)
 

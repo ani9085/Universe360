@@ -284,5 +284,50 @@ def t_tail():
     return thing(f, ext=2.2, cell=0.034)
 
 
+# 손가락으로 노는 기기에서 화면에 놓이는 단추 넷(scenes/ui/thumb*.gd). 위에서 내려다보게 찍는다.
+
+def t_bell():
+    """접수대의 놋쇠 종. 꼭지를 누르면 땡"""
+    f = Field(0.004)
+    f.add(cyl((0, -0.34, 0), 1.12, 0.13, 0.08), NAVY, 0)
+    f.add(torus((0, -0.21, 0), 1.03, 0.045), BRASS, 0.0, 0.006)
+    f.add(inter(ell((0, -0.24, 0), (0.92, 0.72, 0.92)), above(-0.20), k=0.03), GOLD, 0.0, 0.008)
+    f.add(torus((0, -0.17, 0), 0.90, 0.055), BRASS, 0.03, 0.004)
+    f.add(cyl((0, 0.50, 0), 0.15, 0.09, 0.03), BRASS, 0.03, 0.004)
+    f.add(ell((0, 0.68, 0), (0.30, 0.17, 0.30)), RED, 0.0, 0.006)
+    return thing(f)
+
+
+def t_knob():
+    """도장의 둥근 나무 손잡이. 꼭대기에 빨간 별 우표 무늬를 박아 넣었다"""
+    f = Field(0.004)
+    f.add(cyl((0, -0.30, 0), 0.90, 0.16, 0.10), '#a9703a', 0)
+    f.add(ell((0, -0.06, 0), (0.94, 0.42, 0.94)), '#e0a565', 0.06, 0.004)
+    f.paint(lambda p: np.abs(np.sin(np.hypot(p[:, 0] - 0.10, p[:, 2] + 0.06) * 13.0 + 0.7 * np.sin(p[:, 0] * 3.0))) * 0.055 - 0.008, '#cf9150', 0.030)
+    f.add(cyl((0, 0.31, 0), 0.52, 0.045, 0.03), CREAM, 0.0, 0.010)
+    f.paint(minus(cyl((0, 0.31, 0), 0.47, 0.2, 0), cyl((0, 0.31, 0), 0.42, 0.3, 0)), RED, 0.006)
+    f.paint(rot(slab(star2(0.31, 0.155, 5, 0.0), (0, 0, 0.31), 0.3, 0.0), (-90, 0, 0)), RED, 0.006)
+    return thing(f)
+
+
+def t_inkpad():
+    """동그란 잉크판. 양철 테 안에 파란 솜"""
+    f = Field(0.004)
+    f.add(minus(cyl((0, 0, 0), 1.30, 0.16, 0.07), cyl((0, 0.22, 0), 1.12, 0.20, 0.03)), '#dfe8ee', 0)
+    f.paint(minus(cyl((0, 0, 0), 1.6, 0.09, 0), cyl((0, 0, 0), 1.20, 0.4, 0)), RED, 0.006)
+    f.add(cyl((0, -0.02, 0), 1.10, 0.11, 0.05), '#5f93c4', 0.0, 0.010)
+    return thing(f)
+
+
+def t_puck():
+    """방향이 새겨진 동그란 나무 도장. 화살표는 화면에서 얹는다"""
+    f = Field(0.004)
+    f.add(cyl((0, -0.10, 0), 1.05, 0.20, 0.10), '#c98a4b', 0)
+    f.paint(lambda p: np.abs(np.sin(p[:, 2] * 9.0 + 0.8 * np.sin(p[:, 0] * 2.2))) * 0.06 - 0.010, '#b87a3e', 0.03)
+    f.add(cyl((0, 0.10, 0), 0.86, 0.05, 0.04), CREAM, 0.0, 0.010)
+    return thing(f)
+
+
 MODELS = {name: globals()[name] for name in
-          ['t_map', 't_starbook', 't_planet', 't_album', 't_note', 't_home', 't_bag', 't_letter', 't_heart', 't_star', 't_fuel', 't_clock', 't_crate', 't_lock', 't_nose', 't_tail', 't_dance']}
+          ['t_map', 't_starbook', 't_planet', 't_album', 't_note', 't_home', 't_bag', 't_letter', 't_heart', 't_star', 't_fuel', 't_clock', 't_crate', 't_lock', 't_nose', 't_tail', 't_dance',
+           't_bell', 't_knob', 't_inkpad', 't_puck']}

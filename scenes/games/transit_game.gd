@@ -179,13 +179,13 @@ func press(name_: String) -> void:
 			_stamps.append({"at": time, "good": false})
 			_score = maxf(_score - 0.4, 0.0)
 			Sfx.play("tick")
-			pop(Say.t("아직이에요"), board.position + Vector2(_x(time), CHART.position.y - 14.0), Ui.PAPER, 28)
+			pop(Say.t("아직이에요"), on_board(Vector2(_x(time), CHART.position.y - 14.0)), Ui.PAPER, 28)
 		return
 	_stamps.append({"at": time, "good": true})
 	Sfx.play("stamp")
 	if good["demo"]:
 		good["done"] = true
-		pop(Say.t("이때예요"), board.position + Vector2(_x(time), CHART.position.y - 14.0), Ui.STAR, 32)
+		pop(Say.t("이때예요"), on_board(Vector2(_x(time), CHART.position.y - 14.0)), Ui.STAR, 32)
 		return
 	var off := absf(time - float(good["at"])) / (0.5 if _lens else 0.2)
 	_judge(good, 1.0 if off <= 1.0 else 0.7)
@@ -197,7 +197,7 @@ func _judge(event: Dictionary, points: float) -> void:
 	_score += points
 	_marks_now.append(2 if points >= 1.0 else (1 if points > 0.0 else -1))
 	pips(_scored(), _marks_now)
-	var at := board.position + Vector2(_x(minf(time, float(event["at"]) + 0.2)), CHART.position.y - 14.0)
+	var at := on_board(Vector2(_x(minf(time, float(event["at"]) + 0.2)), CHART.position.y - 14.0))
 	if points >= 1.0:
 		Sfx.note(659.0, 0.5, 0.4)
 		pop(Say.t("딱!"), at, Ui.STAR, 40)

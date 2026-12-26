@@ -293,6 +293,9 @@ func _seat(who: int) -> Control:
 	top.add_child(Ui.icon_button("back", Say.t("앞 집배원"), _change.bind(who, -1), 20))
 	top.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), _change.bind(who, 1), 20))
 	words.add_child(top)
+	if Touch.on:                       # 글쇠 대신 어느 쪽 단추를 맡는지 적는다
+		words.add_child(Ui.text(Say.t("왼쪽 단추") if who == 0 else Say.t("오른쪽 단추"), Ui.SMALL, Seats.INKS[who], true))
+		return card
 	var keys := Ui.row(6)
 	for name__: String in ["left", "right", "up", "down"]:
 		keys.add_child(Ui.key(Seats.cap(who, name__)))

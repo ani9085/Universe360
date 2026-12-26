@@ -7,6 +7,7 @@ signal closed
 
 const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const Stripes := preload("res://scenes/ui/stripes.gd")
 const Cover := preload("res://scenes/ui/cover.gd")
 
@@ -23,6 +24,12 @@ var _floor := -1.0
 var _rise := 0.0
 var _cover: Control
 var _badge_art: Control
+const FINE := 1.25                 ## 휴대폰에서 넘치는 종이는 이만큼 키우고 안에서 굴린다
+const ONE_LOOK := 1.12                ## 이만큼만 키워도 다 들어가는 종이는 굴리지 않고 한눈에 보인다
+var _grown := 1.0              ## 작은 화면에서 종이를 키운 곱
+var _cap := 9.0                ## 자리가 잡힌 뒤의 곱. 쪽을 넘겨도 종이가 다시 커지지는 않는다
+var _news := 0
+var _growing := false
 
 
 ## options: side, shade(bool), closable(bool), scroll(내용이 이 높이를 넘으면 안에서 굴림), subtitle, cover(cover.gd 의 물건 이름)
@@ -82,11 +89,13 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 	body = Ui.column(16)
 	body.custom_minimum_size.x = width - 80.0
 	_scroll_limit = float(options.get("scroll", 0.0))
+	if Touch.on and _side == "center" and options.get("roll", true):
+		_scroll_limit = maxf(_scroll_limit, 1.0)
 	if _scroll_limit > 0.0:
 		_scroll = ScrollContainer.new()
 		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_scroll.custom_minimum_size = Vector2(width - 64.0, 0)
-		_scroll.follow_focus = true
+		_scroll.follow_focus = not Touch.on          # 손가락으로 노는 기기에서는 늘 맨 위부터 펼친다
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_scroll.add_child(body)
 		inside.add_child(_scroll)
@@ -94,8 +103,19 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 		_fit_scroll.call_deferred()
 	else:
 		inside.add_child(body)
-	panel.minimum_size_changed.connect(func() -> void: _place.call_deferred())
-	resized.connect(_place)
+	panel.minimum_size_changed.connect(func() -> void:
+		_settle()
+		_place.call_deferred()
+	)
+	if Touch.on:
+		set_anchors_preset(Control.PRESET_TOP_LEFT)
+		tree_entered.connect(func() -> void: get_parent_control().resized.connect(func() -> void:
+			_cap = 9.0
+			_settle()
+			_place()
+		))
+	else:
+		resized.connect(_place)
 	return self
 
 
@@ -127,21 +147,68 @@ func close() -> void:
 
 
 func _fit_scroll() -> void:
-	if is_instance_valid(_scroll):
+	if Touch.on:
+		_place()
+	elif is_instance_valid(_scroll):
 		_scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, _scroll_limit)
+
+
+## 손가락으로 노는 기기: 종이를 화면에 들어가는 만큼 키운다. 안에서 굴리는 종이는 폭에 맞추고 굴리는 칸을 줄인다.
+func _grow() -> void:
+	if _growing or not is_inside_tree():
+		return
+	_growing = true
+	var room := get_parent_area_size()
+	var own := panel.get_combined_minimum_size()
+	var rim := Vector2(32, 44) if _cover != null else Vector2(20, 20)
+	var free := Vector2(room.x - Touch.side * 2.0, room.y) - Vector2(16, 12)
+	if _side == "bottom" or _floor >= 0.0 or _top >= 0.0:
+		free.y -= maxf(maxf(_floor, _top), 40.0)
+	var want := minf(clampf(Touch.dots / Touch.PAPER, 1.0, 1.42), free.x / (own.x + rim.x))
+	if is_instance_valid(_scroll):
+		var inside := body.get_combined_minimum_size().y
+		var chrome := own.y - _scroll.get_combined_minimum_size().y + rim.y
+		var whole := free.y / (chrome + inside)
+		if Touch.grow > 1.1:
+			want = minf(want, whole if whole >= ONE_LOOK else FINE)
+		else:
+			want = minf(want, maxf(whole, 1.0))
+		_grown = minf(want, _cap)
+		_scroll.custom_minimum_size.y = minf(inside, free.y / _grown - chrome)
+	else:
+		_grown = minf(minf(want, free.y / (own.y + rim.y)), _cap)
+	scale = Vector2.ONE * _grown
+	position = Vector2.ZERO
+	size = room / _grown
+	_growing = false
+
+
+## 글이 줄을 다시 나누는 동안에는 키가 들쭉날쭉하다. 잠잠해지면 그때의 곱을 붙든다.
+func _settle() -> void:
+	if not Touch.on or not is_inside_tree():
+		return
+	_news += 1
+	var mine := _news
+	await get_tree().create_timer(0.25).timeout
+	if mine == _news:
+		_cap = _grown
 
 
 func _place() -> void:
 	if panel == null:
 		return
+	var edge := 28.0
+	if Touch.on:
+		_grow()
+		edge = 20.0 + Touch.side / scale.x
 	var area := size
 	var own := panel.get_combined_minimum_size()
 	panel.size = own
 	match _side:
 		"left":
-			panel.position = Vector2(28, (area.y - own.y) * 0.5)
+			panel.position = Vector2(edge, (area.y - own.y) * 0.5)
 		"right":
-			panel.position = Vector2(area.x - own.x - 28, (area.y - own.y) * 0.5)
+			panel.position = Vector2(area.x - own.x - edge, (area.y - own.y) * 0.5)
 		"bottom":
 			panel.position = Vector2((area.x - own.x) * 0.5, area.y - own.y - 40)
 		_:

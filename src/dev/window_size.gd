@@ -5,7 +5,7 @@ extends RefCounted
 
 
 static func hold(window: Window) -> void:
-	for word: String in OS.get_cmdline_user_args():
+	for word: String in preload("res://src/dev/args.gd").list():
 		if word.begins_with("--size="):
 			_make(window, Vector2i(int(word.get_slice("=", 1).get_slice("x", 0)), int(word.get_slice("x", 1))))
 

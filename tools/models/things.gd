@@ -7,7 +7,7 @@ const OUT := "res://assets/things"
 const SIDE := 512                 ## 크게 찍어 줄인다
 const LAST := 176
 const GONGGI := ["miranda", "ariel", "umbriel", "titania", "oberon"]
-## 이름: [모형, 돌린 각(위아래, 좌우), 담는 너비(0 이면 모형에 맞춘다), 흰 테, 눕히는 각]
+## 이름: [모형, 돌린 각(위아래, 좌우), 담는 너비(0 이면 모형에 맞춘다), 흰 테, 눕히는 각, 테가 없는 것의 높이(픽셀)]
 const LIST := {
 	"map": ["t_map", Vector2(16, -20), 2.7, true], "constellation": ["t_starbook", Vector2(10, -24), 2.6, true], "planet": ["t_planet", Vector2(8, 0), 2.8, true],
 	"album": ["t_album", Vector2(10, -24), 2.6, true], "book": ["t_note", Vector2(10, -20), 2.7, true], "base": ["t_home", Vector2(14, -26), 3.0, true],
@@ -19,6 +19,8 @@ const LIST := {
 	"dance": ["t_dance", Vector2(8, -14), 2.6, true],
 	"jegi": ["jegi", Vector2(14, -20), 0.0, true], "tops": ["+tops", Vector2(18, -20), 0.0, true], "gonggi": ["+gonggi", Vector2(34, -10), 0.0, true],
 	"ddakji": ["+ddakji", Vector2(40, -14), 0.0, true], "bisa": ["+bisa", Vector2(14, -28), 0.0, true], "tuho": ["+tuho", Vector2(8, -10), 0.0, true],
+	"bell": ["t_bell", Vector2(56, 0), 2.9, true], "knob": ["t_knob", Vector2(74, 0), 2.6, false], "inkpad": ["t_inkpad", Vector2(86, 0), 3.0, false, 0.0, 400],
+	"puck": ["t_puck", Vector2(70, 0), 2.7, true],
 	"neol": ["+neol", Vector2(12, -24), 0.0, true], "geune": ["+geune", Vector2(6, -24), 0.0, true], "bundle": ["yardmat", Vector2(24, -18), 0.0, true],
 }
 
@@ -132,7 +134,7 @@ func _run() -> void:
 		if spec[3]:
 			image = _sticker(image)
 		else:
-			image = _crop(image)
+			image = _crop(image, int(spec[5]) if spec.size() > 5 else 200)
 			image.flip_x()              # 카메라가 앞(-Z)에서 보아서 오른쪽(+X)이 왼쪽에 찍힌다
 		image.save_png("%s/%s.png" % [ProjectSettings.globalize_path(OUT), name_])
 		if name_ in HOLLOW:
@@ -199,10 +201,9 @@ func _hollow(full: Image) -> Image:
 	return out
 
 
-func _crop(big: Image) -> Image:
+func _crop(big: Image, high: int) -> Image:
 	var used := big.get_used_rect()
 	var part := big.get_region(used)
-	var high := 200
 	part.premultiply_alpha()
 	part.resize(int(high * float(used.size.x) / used.size.y), high, Image.INTERPOLATE_LANCZOS)
 	for y: int in range(part.get_height()):

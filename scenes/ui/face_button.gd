@@ -31,7 +31,7 @@ func setup(hero: String, face: String, words: String, key: String, callback: Cal
 	var name_wide := Ui.font("bold").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
 	custom_minimum_size = Vector2(maxf(WIDE, ceilf(name_wide) + 8.0), TALL + NAME)
 	focus_mode = Control.FOCUS_NONE
-	tooltip_text = "%s (%s)" % [words, key]
+	tooltip_text = words if key.is_empty() else "%s (%s)" % [words, key]
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -87,6 +87,8 @@ func _draw() -> void:
 
 ## 모서리의 소인에 숫자 글쇠. 고르면 진하게 찍힌다.
 func _draw_mark() -> void:
+	if _key.is_empty() and not chosen:
+		return
 	var at := Vector2(_left() + WIDE - 12.0, TALL - 12.0 - _rise())
 	_mark.draw_circle(at, 14.0, Ui.AIRBLUE if chosen else Ui.STAMP_PAPER, true, -1.0, true)
 	_mark.draw_arc(at, 14.0, 0, TAU, 40, Ui.AIRBLUE, 2.0, true)

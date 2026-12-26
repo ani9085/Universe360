@@ -69,7 +69,7 @@ func press(action: String) -> void:
 
 ## 규칙을 건너뛰고 그 자리의 상태를 만든다(찍기 전용).
 static func _seed() -> int:
-	for word: String in OS.get_cmdline_user_args():
+	for word: String in preload("res://src/dev/args.gd").list():
 		if word.begins_with("--seed="):
 			return int(word.trim_prefix("--seed="))
 	return 360
@@ -658,6 +658,8 @@ func _game(value: String, parts: PackedStringArray) -> void:
 	if "how" in acts:
 		game.show_how()              # 시범 보기
 	elif not "intro" in acts:
+		if "duo" in acts:
+			game.set_duo(true)
 		game.start_play()
 	for act: String in acts:
 		if act == "auto":

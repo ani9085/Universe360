@@ -41,6 +41,7 @@ const DanceSheet := preload("res://scenes/ui/dance_sheet.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
+const Touch := preload("res://src/ui/touch.gd")
 
 const RADIUS := PlanetMap.RADIUS
 const TALK_REACH := 13.0
@@ -102,6 +103,7 @@ var _time := 0.0
 var _walls_key := ""
 var _title: Control
 var _level := 0               ## 지금까지 본 친밀도 단계. 오르면 이웃들이 하트 눈을 한다
+var _aimed := Vector2i(-1, -1)     ## 손가락으로 지을 때 먼저 골라 둔 칸
 var _calls: Control           ## 외계어 카드와 말풍선
 var _tell_in := 0.0
 var _told_doing := -1
@@ -475,6 +477,9 @@ func _show_title(first: bool) -> void:
 
 func _show_help() -> void:
 	if not Settings.value("show_help") or _session.state()["ship"]["body_id"] != Schema.EARTH or int(_session.state()["mail"]) > 0:
+		return
+	if Touch.on:
+		_main.hud.show_help([[["stick"], Say.t("걷기")], [["tap"], Say.t("그리로 가기")], [["drag"], Say.t("둘러보기")], [["pinch"], Say.t("가까이, 멀리")]])
 		return
 	_main.hud.show_help([[["W", "A", "S", "D"], Say.t("걷기")], [["Space"], Say.t("뛰기")], [["F"], Say.t("말 걸기")], [["M"], Say.t("지도")]])
 
@@ -1290,7 +1295,12 @@ func _on_button(event: InputEventMouseButton) -> void:
 					_choose_build("")
 				elif event.button_index == MOUSE_BUTTON_LEFT:
 					var cell := _cell_under(event.position)
-					if cell.x >= 0:
+					if Touch.on and Touch.fingers() and cell != _aimed:
+						_aimed = cell                 # 손끝이 자리를 가리므로 한 번은 보여 주고, 한 번 더 누르면 짓는다
+						yard.show_hover(cell)
+						Sfx.play("tick")
+					elif cell.x >= 0:
+						_aimed = Vector2i(-1, -1)
 						if yard.build_at(cell):
 							_all_feel("wow", 2.6)
 							walker.hero.cheer()
@@ -1299,9 +1309,27 @@ func _on_button(event: InputEventMouseButton) -> void:
 				_walk_to_click(event.position)
 
 
+## 두 손가락을 벌리고 오므려 가까이 또는 멀리 본다
+func pinch(times: float) -> void:
+	if not _landing and gazing == null:
+		_dragging = true                  # 손가락을 뗄 때 땅을 누른 것으로 치지 않는다
+		walker.zoom(times)
+
+
+## 걸어 다닐 수 있는 때인가. 화면의 걷는 막대와 뛰기 도장을 이때만 놓는다
+func on_foot() -> bool:
+	return not _landing and gazing == null
+
+
+## 걷는 막대 쪽에서 톡 누른 것
+func tap(at: Vector2) -> void:
+	if not _landing and gazing == null and not _main.overlay_open():
+		_walk_to_click(at)
+
+
 func _on_motion(event: InputEventMouseMotion) -> void:
 	if _press != Vector2.INF:
-		if not _dragging and event.position.distance_to(_press) > 8.0:
+		if not _dragging and event.position.distance_to(_press) > (Touch.mm(1.6) if Touch.on else 8.0):
 			_dragging = true
 		if _dragging:
 			walker.drag(event.relative)
@@ -1312,6 +1340,7 @@ func _on_motion(event: InputEventMouseMotion) -> void:
 
 
 func _choose_build(type: String) -> void:
+	_aimed = Vector2i(-1, -1)
 	yard.choose(type)
 	var sheet: Control = _main.sheet()
 	if sheet != null and sheet.has_method("on_state"):

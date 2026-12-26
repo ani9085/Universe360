@@ -228,7 +228,7 @@ func _settle(gain: float, hit: bool) -> void:
 	pips(3, _marks_now)
 	_shown = maxf(gain, 0.0)
 	if mark > 0:
-		pop(Say.t("쌩!"), board.position + Vector2(540, 250))
+		pop(Say.t("쌩!"), on_board(Vector2(540, 250)))
 		Sfx.play("good" if mark == 2 else "friend")
 		write(_foot, Say.fit(Say.t("빠르기가 %.1f배가 됐어요. 연료는 한 방울도 쓰지 않았어요.") % gain))
 	else:

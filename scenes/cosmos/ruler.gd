@@ -6,6 +6,7 @@ signal chosen(stop: int)
 
 const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const ROW := 42.0
 const WIDE := 320.0               ## 이름과 거리가 겹칠 만큼 길면 더 넓어진다(_widen)
 const LINE_AT := 20.0
@@ -21,7 +22,8 @@ var _stop := -1
 func setup(count: int) -> Control:
 	add_theme_stylebox_override("panel", Ui.paper_style("paper", 22, 16))
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	position = Vector2(36, 32)
+	position = Vector2(36 + Touch.side, 32)
+	Ui.enlarge(self, Vector2.ZERO, minf(Touch.grow, 1.18))
 	var column := Ui.column(6)
 	add_child(column)
 	var head := Ui.row(8)

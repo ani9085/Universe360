@@ -245,7 +245,7 @@ func _arrive() -> void:
 	_clock = 0.0
 	_marks_now.append(2 if _tries == 0 else 1)
 	pips(3, _marks_now)
-	pop(Say.t("쏙!"), board.position + _box + Vector2(0, -50))
+	pop(Say.t("쏙!"), on_board(_box + Vector2(0, -50)))
 	Sfx.play("stamp")
 	Sfx.play("friend")
 	write(_foot, Say.fit(Say.t("도착했어요! 우리 시계로 %.2f초 걸렸는데, 편지에 붙인 시계는 %.2f초만 흘렀어요. 블랙홀 곁에서는 시간이 느리게 가요.") % [_far_clock, _own_clock]))

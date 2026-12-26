@@ -369,14 +369,14 @@ func _run_smoke() -> void:
 	await _wait(1.6)
 	await _shot("title")
 	# 말을 바꾸면 게임이 꺼졌다 다시 켜져서 이 검사도 끝난다. 그래서 따로 시킬 때만 한다: --only=tongue
-	if "--only=tongue" in OS.get_cmdline_user_args():
+	if "--only=tongue" in preload("res://src/dev/args.gd").list():
 		await _press("English")
 		return
 	await _begin()
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "land": _land, "tour": _tour}
 	var only := PackedStringArray()
-	for argument: String in OS.get_cmdline_user_args():
+	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
 			only = argument.trim_prefix("--only=").split(",")
 	for step: String in steps:
@@ -1322,7 +1322,7 @@ func _run_perf() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var size := get_viewport().get_visible_rect().size
-	var light := "--light" in OS.get_cmdline_user_args()
+	var light := "--light" in preload("res://src/dev/args.gd").list()
 	Settings.preview_light(light)
 	_note("화면 %d×%d, 그래픽 카드 %s, 수직 동기 끔, %s" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y,
 			RenderingServer.get_video_adapter_name(), "가볍게 그리기" if light else "보통 그리기"])
@@ -1331,7 +1331,7 @@ func _run_perf() -> void:
 	await _wait(4.0)
 	var each := maxf(_seconds / 13.0, 2.0)
 	var only: PackedStringArray = []
-	for argument: String in OS.get_cmdline_user_args():
+	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
 			only = argument.trim_prefix("--only=").split(",")
 	for place: String in ["sol.earth", "sol.mars", "sol.jupiter.europa", "trappist1.e", "andromeda.library"]:
@@ -1511,9 +1511,9 @@ func _measure(words: String, seconds: float) -> void:
 		looks += 1
 	_measuring = false
 	process_priority = order
-	if "--parts" in OS.get_cmdline_user_args():
+	if "--parts" in preload("res://src/dev/args.gd").list():
 		await _note_parts()
-	if "--costs" in OS.get_cmdline_user_args():
+	if "--costs" in preload("res://src/dev/args.gd").list():
 		await _note_costs()
 	var sorted := Array(_frames)
 	sorted.sort()

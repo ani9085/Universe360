@@ -7,6 +7,7 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
@@ -146,15 +147,17 @@ func _build_menu() -> void:
 	Ui.clear(_ui)
 	_card = null
 	_menu = Ui.column(0)
-	_menu.position = Vector2(112, 150)
+	var tall := get_viewport().get_visible_rect().size.y
+	var low := tall < 1000.0            # 휴대폰은 화면이 낮고 옆으로 길다
+	_menu.position = Vector2(112 + Touch.side, 64 if low else 150 + (tall - 1080.0) * 0.3)
 	_ui.add_child(_menu)
-	var name_ := Ui.title("Dear\nUniverse", 148)
+	var name_ := Ui.title("Dear\nUniverse", 132 if low else 148)
 	name_.add_theme_font_override("font", Ui.font("logo"))
 	name_.add_theme_constant_override("line_spacing", -34)
 	_menu.add_child(name_)
 	_menu.add_child(Ui.gap(10))
 	_menu.add_child(Ui.text(Say.t("별과 별 사이에 편지를 나르는 별빛 우체국"), Ui.HEAD, Ui.INK, true))
-	_menu.add_child(Ui.gap(54))
+	_menu.add_child(Ui.gap(44 if low else 54))
 	var list := Ui.column(14)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	list.custom_minimum_size.x = 360
@@ -170,7 +173,8 @@ func _build_menu() -> void:
 		list.add_child(first)
 	list.add_child(Ui.button(Say.t("같이 놀기"), func() -> void: _main.open_together()))
 	list.add_child(Ui.button(Say.t("설정"), func() -> void: _main.open_pause()))
-	list.add_child(Ui.button(Say.t("끝내기"), func() -> void: get_tree().quit()))
+	if not Touch.on:                    # 휴대폰의 게임은 뒤로 가기로 닫는다
+		list.add_child(Ui.button(Say.t("끝내기"), func() -> void: get_tree().quit()))
 	for index: int in range(list.get_child_count()):
 		Plank.dress(list.get_child(index), list.get_child(index) == first, index)
 	_tongues = _tongue_row()
@@ -184,8 +188,9 @@ func _tongue_row() -> Control:
 	var row := Ui.row(24)
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	row.offset_right = -56
+	row.offset_right = -56 - Touch.side
 	row.offset_top = 40
+	Ui.enlarge(row, Vector2(1, 0))
 	Ui.tongues(row, _main.change_tongue)
 	return row
 
@@ -193,7 +198,7 @@ func _tongue_row() -> Control:
 ## 차림표는 우체국 앞 이정표다. 판자들을 꿰는 기둥이 풀밭에 박혀 있다.
 func _draw_post(list: Control) -> void:
 	var x := 58.0
-	var foot := maxf(GROUND - list.global_position.y, list.size.y + 60.0)
+	var foot := maxf(GROUND * get_viewport().get_visible_rect().size.y / 1080.0 - list.global_position.y, list.size.y + 60.0)
 	list.draw_set_transform(Vector2(x, foot), 0.0, Vector2(1.0, 0.24))
 	list.draw_circle(Vector2(10, 0), 44.0, Color(Ui.NIGHT, 0.20), true, -1.0, true)
 	list.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

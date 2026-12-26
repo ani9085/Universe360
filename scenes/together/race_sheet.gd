@@ -11,6 +11,7 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Race := preload("res://src/content/race.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Board := preload("res://scenes/together/race_board.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
@@ -78,6 +79,10 @@ func _ready() -> void:
 	for who: int in range(2):
 		_faces.append(_face(who))
 	resized.connect(_layout)
+	if Touch.on:
+		set_anchors_preset(Control.PRESET_TOP_LEFT)
+		get_parent_control().resized.connect(_fit)
+		_fit()
 	_layout()
 	Ui.enter(self)
 	if hold:
@@ -90,6 +95,15 @@ func _ready() -> void:
 func _paper_area() -> Rect2:
 	var big := Vector2(MAP.x + 56.0, MAP.y + STRIP + 56.0)
 	return Rect2(((size - big) * 0.5).round(), big)
+
+
+## 손가락으로 노는 기기에서는 지도가 화면에 들어가는 만큼 통째로 줄이거나 키운다
+func _fit() -> void:
+	var room := get_parent_area_size()
+	var big := Vector2(MAP.x + 56.0 + 2.0 * (268.0 + 48.0), MAP.y + STRIP + 56.0)
+	var times := minf((room.y - 12.0) / big.y, (room.x - 2.0 * Touch.side) / big.x)
+	scale = Vector2.ONE * times
+	size = (room / times).floor()
 
 
 func _layout() -> void:
@@ -254,7 +268,7 @@ func _draw_cards(row: Control) -> void:
 		var ink: Color = Seats.INKS[_picker] if on else Ui.INK
 		row.draw_polyline(PackedVector2Array([area.position, area.position + Vector2(area.size.x * 0.5, area.size.y * 0.58), area.position + Vector2(area.size.x, 0)]), ink, 3.0, true)
 		row.draw_texture_rect(Icons.thing("star"), Rect2(area.get_center() + Vector2(-24, -12), Vector2(48, 48)), false)
-	if here[_picker]:
+	if here[_picker] and not Touch.on:
 		var note := cap(_picker, "act")
 		var font := Ui.font("bold")
 		var at := _card_area(_cursor).get_center() + Vector2(0, 40)

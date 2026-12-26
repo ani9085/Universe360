@@ -10,9 +10,13 @@ const Alien := preload("res://src/content/alien.gd")
 const Utter := preload("res://scenes/ui/utter.gd")
 const Script_ := preload("res://scenes/ui/alien_script.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
+const Touch := preload("res://src/ui/touch.gd")
+const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
+const WalkPad := preload("res://scenes/ui/walk_pad.gd")
 const STAY := 3.6                      ## 말풍선이 떠 있는 시간(초)
 
 var _tray: PanelContainer
+var _open: Control                     ## 손가락으로 노는 기기에서 카드를 펴는 단추. 걷는 막대 위에 있다
 var _bubbles: Dictionary = {}          ## 자리 → {paper, left}
 var _utter: Node
 var _place := ""
@@ -35,25 +39,52 @@ func setup(place: String) -> Control:
 	grid.add_theme_constant_override("v_separation", 4)
 	_tray.add_child(grid)
 	for number: int in range(Calls.LIST.size()):
-		var one := Ui.button("", func() -> void: chosen.emit(number), Ui.SMALL)
+		var one := Ui.button("", _choose.bind(number), Ui.SMALL)
 		one.focus_mode = Control.FOCUS_NONE
 		for state: String in ["normal", "hover", "pressed"]:
 			one.add_theme_stylebox_override(state, Ui.box({"normal": Ui.CLEAR, "hover": Ui.PAPER_SHADE, "pressed": Ui.PAPER_EDGE}[state], 8, 5))
 		var line := Ui.row(8)
 		Ui.full(line)
 		line.add_child(Ui.gap(0))
-		line.add_child(Ui.key(str(number + 1), 15))
+		if not Touch.on:
+			line.add_child(Ui.key(str(number + 1), 15))
 		line.add_child(Ui.text(Calls.words(number), Ui.SMALL))
 		one.add_child(line)
 		var fit := func() -> void: one.custom_minimum_size = line.get_combined_minimum_size() + Vector2(18, 6)
 		line.minimum_size_changed.connect(fit)
 		fit.call()
 		grid.add_child(one)
+	if Touch.on:
+		_tray.visible = false
+		_open = ThumbButton.new().setup("puck", "talk", Say.t("말 건네기"), Touch.mm(11.0))
+		_open.pushed.connect(func() -> void: _tray.visible = not _tray.visible)
+		add_child(_open)
+		Ui.enlarge(_tray, Vector2(0, 1))
+		resized.connect(_seat)
+		_seat()
 	return self
 
 
+## 걷는 막대 바로 위에 단추를, 그 오른쪽에 펼친 카드를 놓는다
+func _seat() -> void:
+	var foot := Touch.mm(WalkPad.PAD + 11.0)
+	_open.position = Vector2(Touch.side + Touch.mm(5.0), size.y - foot - Touch.mm(11.0))
+	_tray.offset_left = _open.position.x + Touch.mm(14.0)
+	_tray.offset_bottom = -foot + Touch.mm(3.0)
+
+
+func _choose(number: int) -> void:
+	if Touch.on:
+		_tray.visible = false
+	chosen.emit(number)
+
+
 func show_tray(on: bool) -> void:
-	_tray.visible = on
+	if Touch.on:
+		_open.visible = on and Touch.fingers()
+		_tray.visible = _tray.visible and on
+	else:
+		_tray.visible = on
 
 
 ## 말풍선을 띄우고 그 별의 말로 소리 낸다. near: 소리를 내도 될 만큼 가까운지

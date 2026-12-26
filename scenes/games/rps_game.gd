@@ -211,10 +211,19 @@ func _reveal_both() -> void:
 	Sfx.play("friend")
 
 
+func thumb_faces() -> Array:
+	return _pictures
+
+
 ## 자리마다 손 셋과 글쇠를 늘어놓는다. 고르고 나면 무엇을 골랐는지 가린다.
 func _draw_seat(c: Control, who: int) -> void:
 	var step := 124.0
 	var area := Rect2(40.0 if who == 0 else size.x - 40.0 - step * 3.0, size.y - 172.0, step * 3.0, 132.0)
+	if Touch.on:                       # 손은 엄지 단추에 그려져 있다. 고른 다음에만 그 위에 알려 준다
+		if _picks[who] < 0 and is_mine(who):
+			return
+		area.size.y = 74.0
+		area.position = Vector2(Touch.side + Touch.mm(4.0) if who == 0 else size.x - Touch.side - Touch.mm(4.0) - area.size.x, size.y - Touch.mm(21.0) - area.size.y)
 	c.draw_style_box(_pip_paper(), area)
 	c.draw_rect(Rect2(area.position, Vector2(area.size.x, 8)), Seats.INKS[who])
 	if _picks[who] >= 0:
