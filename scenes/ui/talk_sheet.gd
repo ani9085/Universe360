@@ -121,7 +121,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 		_main.read_quietly.call_deferred(true)      # 종이가 펼쳐진 다음에 둘레를 비운다
 	var greeted: bool = index in Schema.bond_of(session.state(), place)["greeted"]
 	if greeted:
-		_say(_person["talk"])
+		_say(Say.t("첫 편지가 아직 여기 있어요. 가방에 넣어 갈래요?") if _gives_first() else _person["talk"])
 		_show_choices()
 		if not remembered.is_empty():
 			_extra.add_child(Ui.para(Say.t(Greetings.again(remembered)) % Korean.josa(_person["name"], "이"), LEFT, Ui.BODY, Ui.INK_SOFT))
@@ -156,7 +156,7 @@ func _greet() -> void:
 	_say(_person["hello"])
 	cheered.emit.call_deferred(_person.get("mood", "happy"))
 	_show_word()
-	if _leaves_first():
+	if _gives_first():
 		Ui.clear(_acts)
 		var take := Ui.action(Say.t("첫 편지 받기"), _hand_over)
 		_acts.add_child(take)
@@ -166,6 +166,11 @@ func _greet() -> void:
 
 
 # ── 첫 편지 ──
+
+## 국장님과 이야기하고 있고, 첫 편지가 아직 국장님에게 있다. 인사만 하고 돌아섰어도 다음에 다시 건넨다
+func _gives_first() -> bool:
+	return _where == Schema.EARTH and _index == 0 and not _main.session.state()["first_letter"]
+
 
 ## 국장님과 이야기하고 있고, 아직 첫 편지를 전하지 않았다
 func _leaves_first() -> bool:
@@ -181,19 +186,10 @@ func _hand_over() -> void:
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
 	_say(Say.t("이 편지부터 부탁해요. 일곱 살 서윤이가 할머니 일로 달토끼에게 묻고 싶은 게 있대요."))
-	var line := Ui.row(28)
-	line.add_child(FirstEnvelope.new())
-	var words := Ui.column(6)
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var title := Ui.para(post["title"], LEFT - 390.0, Ui.HEAD)
-	title.add_theme_font_override("font", Ui.font("bold"))
-	words.add_child(title)
-	words.add_child(Ui.para(Say.t("%s 보냄") % post["from"], LEFT - 390.0, Ui.SMALL, Ui.INK_SOFT))
-	words.add_child(Ui.para(Say.t("받는 이는 %s에 사는 %s예요.") % [Say.named(_main.session.catalog.short_name(post["to"])), post["to_name"]], LEFT - 390.0, Ui.SMALL, Ui.INK_SOFT))
-	line.add_child(words)
-	_extra.add_child(line)
+	_extra.add_child(FirstEnvelope.beside(post, _main.session.catalog.short_name(post["to"]), LEFT))
 	Ui.clear(_acts)
 	var keep := Ui.action(Say.t("가방에 넣기"), func() -> void:
+		_main.session.dispatch({"type": "TAKE_LETTER"})
 		Ui.clear(_extra)
 		_say(Say.t("달까지는 금방이에요. 떠나기 전에 놀이판에서 몸을 풀어도 좋고, 바로 떠나도 좋아요."))
 		_show_choices()
@@ -339,11 +335,15 @@ func _show_choices() -> void:
 	var state: Dictionary = session.state()
 	var bond := Schema.bond_of(state, _where)
 	var post: Dictionary = session.bond.delivery(state)
-	var mine: bool = not post.is_empty() and post["to"] == _where and post["to_name"] == _person["name"]
+	var mine: bool = not post.is_empty() and state["first_letter"] and post["to"] == _where and post["to_name"] == _person["name"]
 	var first: Button
 	if mine:
 		first = Ui.action(Say.t("편지 건네기"), _show_letter)
 		_acts.add_child(first)
+	elif _gives_first():
+		first = Ui.action(Say.t("첫 편지 받기"), _hand_over)
+		_acts.add_child(first)
+		mine = true
 	elif _leaves_first():
 		first = Ui.action(Say.t("지도 펴고 떠나기"), func() -> void: wants_chart.emit())
 		_acts.add_child(first)

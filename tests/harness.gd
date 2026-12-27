@@ -60,13 +60,14 @@ func summary() -> int:
 
 # ── 공통 준비 ──
 
-## 임시 저장 경로를 쓰는 새 세션(자동 저장 끔).
+## 임시 저장 경로를 쓰는 새 세션(자동 저장 끔). 첫 편지는 가방에 넣어 둔다.
 ## full_tank 이면 연료를 100 으로 채워 준다(연료 규칙과 무관한 검사용). 실제 새 게임의 연료는 20 이다.
 func session(world_seed: int = 360, full_tank: bool = true) -> RefCounted:
 	var created: RefCounted = Session.new(TEST_SAVE)
 	created.autosave_enabled = false
 	created.new_game(world_seed)
 	created.dispatch({"type": "CHOOSE_HERO", "hero_id": "haru"})
+	created.dispatch({"type": "TAKE_LETTER"})
 	if full_tank:
 		fuel(created, 100)
 	return created

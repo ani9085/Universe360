@@ -155,6 +155,8 @@ static func _missions(t: RefCounted) -> void:
 	t.eq(fresh.state()["ship"]["mode"], "SURFACE", "고르면 지구 우체국 앞마당에 선다")
 	t.eq(fresh.missions.current(fresh.state())["id"], "greet_chief", "다음 할 일: 국장님께 첫 편지 받기")
 	fresh.dispatch({"type": "GREET", "place_id": "sol.earth", "neighbour_id": 0})
+	t.eq(fresh.missions.current(fresh.state())["id"], "greet_chief", "인사만 하고 편지를 받지 않았으면 아직 그대로다")
+	fresh.dispatch({"type": "TAKE_LETTER"})
 	t.eq(fresh.missions.current(fresh.state())["id"], "go:d01", "다음 할 일: 첫 편지를 들고 달로. 지구의 가위바위보는 하고 싶을 때만 한다")
 	t.ok(str(fresh.missions.current(fresh.state())["hint"]).contains("연료가 5"), "도움말에 우표값이 나온다")
 	t.arrive(fresh, MOON)
@@ -179,14 +181,15 @@ static func _missions(t: RefCounted) -> void:
 	var early: RefCounted = t.Session.new(t.TEST_SAVE)
 	early.autosave_enabled = false
 	early.begin(360, "bori")
-	t.eq(early.missions.current(early.state())["id"], "greet_chief", "지구에서는 국장님께 인사하는 것이 먼저다")
+	t.eq(early.missions.current(early.state())["id"], "greet_chief", "지구에서는 국장님께 첫 편지를 받는 것이 먼저다")
+	early.dispatch({"type": "TAKE_LETTER"})
 	t.arrive(early, MOON)
 	t.eq(early.missions.current(early.state())["id"], "deliver:d01", "인사하지 않고 떠나면 지구로 돌려보내지 않고 첫 편지를 전하게 한다")
 	early.dispatch({"type": "LAND", "body_id": MOON})
 	t.eq(early.missions.current(early.state())["id"], "deliver:d01", "내린 뒤에도 그대로다")
 	var back: Dictionary = early.state().duplicate(true)
 	back["ship"]["body_id"] = "sol.earth"
-	t.eq(early.missions.current(back)["id"], "greet_chief", "편지를 전하지 않고 지구로 돌아오면 다시 인사가 먼저다")
+	t.eq(early.missions.current(back)["id"], "go:d01", "편지를 전하지 않고 지구로 돌아와도 편지는 가방에 있으니 다시 달로 간다")
 
 	t.suite("autonomy — 할 일 안내: 기지 짓기")
 	var game: RefCounted = t.landed(360, MOON, false)

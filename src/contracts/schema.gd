@@ -25,13 +25,14 @@ const CELL_M := 16.0
 const LOG_LIMIT := 40
 const HELLOS: Array = ["wave", "echo", "draw", "dance"]      ## 말이 통하지 않을 때의 첫인사 몸짓
 const CAPSULE_LENGTH := 60
+const SLIPS: Array = ["neighbour"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
 
 const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
 const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD"]
-const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP"]
+const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP", "TAKE_LETTER", "READ_SLIP"]
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
 
@@ -53,12 +54,20 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
 		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null,
+		"first_letter": body_id != EARTH, "slips": [],
 		"cards": [], "stamps": {},
 		"voyage": new_voyage(),
 		"letters": {"received": [], "read": [], "right": []},
 		"colonies": {}, "research": 0, "next_entity_id": 1,
 		"discovered": [body_id], "log": [], "log_seq": 0,
 	}
+
+
+## 첫 편지의 봉투를 이미 들고 있어야 하는 여행인가. first_letter 가 생기기 전의 저장을 이어서 할 때 이것으로 정한다:
+## 한 통이라도 전했거나 지구를 떠나 있으면 가방에 든 것으로 본다. 지구에 있으면 국장님이 새로 건넨다.
+static func left_with_letter(state: Dictionary) -> bool:
+	var ship: Variant = state.get("ship")
+	return (typeof(state.get("mail")) == TYPE_INT and state["mail"] > 0) or (ship is Dictionary and (ship.get("body_id") != EARTH or ship.get("mode") == FLIGHT))
 
 
 ## 연료가 떨어졌던 횟수와 그때 고른 방법들. helpers 는 구하러 와 준 이웃이 사는 곳(처음에는 연료를 더 많이 나눠 준다).
@@ -136,7 +145,8 @@ static func normalize(state: Dictionary) -> Dictionary:
 		state["voyage"] = new_voyage()
 	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
 	if state.get("schema_version") == VERSION:
-		state.merge({"cards": [], "stamps": {}})
+		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전
+		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": []})
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
@@ -167,6 +177,8 @@ static func validate_state(value: Variant) -> String:
 		return Say.t("tick/research/log_seq/next_entity_id 가 올바르지 않습니다.")
 	if not state.get("hero") is String or not _ints(state, ["mail"]):
 		return Say.t("hero/mail 이 올바르지 않습니다.")
+	if typeof(state.get("first_letter")) != TYPE_BOOL or not _strings(state.get("slips")):
+		return Say.t("first_letter/slips 가 올바르지 않습니다.")
 	var voyage: Variant = state.get("voyage")
 	if not voyage is Dictionary or not _ints(voyage, ["drifts", "swingby", "sail", "friend"]) or not _strings(voyage.get("helpers")):
 		return Say.t("voyage 가 올바르지 않습니다.")
@@ -301,6 +313,8 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 	state["cards"] = []
 	state["stamps"] = {}
 	state["letters"] = {"received": [], "read": [], "right": []}
+	state["first_letter"] = left_with_letter(state)
+	state["slips"] = []
 	var bonds := {}
 	var colonies: Variant = state.get("colonies")
 	if colonies is Dictionary:

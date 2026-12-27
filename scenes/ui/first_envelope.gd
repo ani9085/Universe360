@@ -18,6 +18,22 @@ const BLACK := Color("#3b3230")
 const GRASS := Color("#5c9a55")
 
 
+## 봉투와 그 옆의 글: 제목, 보낸 이, 받는 이. post 는 첫 편지, wide 는 이 줄 전체의 폭
+static func beside(post: Dictionary, place_name: String, wide: float) -> Control:
+	var line := Ui.row(28)
+	line.add_child(new())
+	var words := Ui.column(6)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var room := wide - WIDE.x - 42.0
+	var title := Ui.para(post["title"], room, Ui.HEAD)
+	title.add_theme_font_override("font", Ui.font("bold"))
+	words.add_child(title)
+	words.add_child(Ui.para(Say.t("%s 보냄") % post["from"], room, Ui.SMALL, Ui.INK_SOFT))
+	words.add_child(Ui.para(Say.t("받는 이는 %s에 사는 %s예요.") % [Say.named(place_name), post["to_name"]], room, Ui.SMALL, Ui.INK_SOFT))
+	line.add_child(words)
+	return line
+
+
 func _init() -> void:
 	custom_minimum_size = WIDE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

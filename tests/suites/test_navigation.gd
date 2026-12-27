@@ -222,6 +222,75 @@ static func _postage(t: RefCounted) -> void:
 		t.ok(again.navigation.quote(again.state(), Schema.MARS)["ok"], "다른 일이 %s 이어도 된다" % way[0])
 		t.fuel(again, 100)
 		t.eq(again.navigation.quote(again.state(), Schema.MARS)["help"], 0, "연료가 넉넉하면 내 연료만 쓴다")
+	_postage_of_letter(t)
+	_slip(t)
+
+
+## 도움은 지금 든 편지를 맡긴 마을에서 한 일로만 정해진다. 로켓이 서 있는 마을이 아니다.
+static func _postage_of_letter(t: RefCounted) -> void:
+	t.suite("navigation — 우표 도움은 편지를 맡긴 마을을 본다")
+	var game: RefCounted = t.session(360, false)
+	t.eq(game.navigation.postage.giver(game.state()), Schema.EARTH, "첫 편지는 지구의 국장님이 맡긴다")
+	var givers := {}
+	for index: int in range(game.worlds.delivery_count()):
+		t.patch(game, func(state: Dictionary) -> void: state["mail"] = index)
+		givers[game.navigation.postage.giver(game.state())] = true
+	t.eq(givers.size(), game.worlds.delivery_count(), "편지를 두 번 맡기는 마을은 없다. 그래서 예전 편지 때 한 일이 섞이지 않는다")
+	# 지구에서 할 일을 다 해 둔 사람이 달에서는 편지만 전하고 지구로 돌아왔다
+	t.patch(game, func(state: Dictionary) -> void:
+		state["mail"] = 1
+		state["bonds"][Schema.EARTH] = Schema.new_bond().merged({"greeted": [0, 1, 2], "plays": 4, "danced": true, "found": [0]}, true)
+		state["bonds"][Schema.MOON] = Schema.new_bond().merged({"greeted": [0]}, true))
+	t.fuel(game, 3)
+	var quote: Dictionary = game.navigation.quote(game.state(), Schema.MARS)
+	t.ok(not quote["ok"] and quote["help"] == 0, "지구에서 한 일로는 달에서 맡은 편지의 우표값을 돕지 않는다")
+	t.ok(str(quote["tip"]).contains("편지를 맡긴 달에서 놀이 한 판과"), "어느 마을에서 해야 하는지 이름을 댄다: %s" % quote["tip"])
+	t.eq(game.navigation.postage.played(game.state()), false, "할 일 종이의 그림도 달에서 한 일을 보여 준다")
+	t.eq(game.missions.current(game.state())["hint"], quote["tip"], "할 일 종이에도 같은 말이 적힌다")
+	t.patch(game, func(state: Dictionary) -> void: state["bonds"][Schema.MOON]["plays"] = 1)
+	t.ok(str(game.navigation.quote(game.state(), Schema.MARS)["tip"]).contains("편지를 맡긴 달에서 다른 일을 하나만 더"), "놀이를 했으면 하나만 더 하라고 한다")
+	t.patch(game, func(state: Dictionary) -> void: state["bonds"][Schema.MOON]["greeted"] = [0, 3])
+	quote = game.navigation.quote(game.state(), Schema.MARS)
+	t.ok(quote["ok"] and quote["fuel"] == 3 and quote["help"] == int(game.balance.route(Schema.EARTH, Schema.MARS)["fuel"]) - 3, "달에서 다 해냈으면 지구에 들렀다 가도 도움은 그대로다")
+	# 편지를 받기 전에 미리 들러 놀아 둔 것도 그 마을에서 한 일이다
+	var early: RefCounted = t.session(360, false)
+	t.teleport(early, Schema.MARS)
+	early.dispatch({"type": "GREET", "place_id": Schema.MARS, "neighbour_id": 0})
+	early.dispatch({"type": "GREET", "place_id": Schema.MARS, "neighbour_id": 1})
+	early.dispatch({"type": "PLAY", "place_id": Schema.MARS, "stars": 1})
+	t.patch(early, func(state: Dictionary) -> void: state["mail"] = 1)
+	early.dispatch({"type": "DELIVER", "place_id": Schema.MARS})
+	t.fuel(early, 3)
+	t.ok(early.navigation.quote(early.state(), "sol.venus")["help"] > 0, "편지를 전하기 전에 그 마을에서 한 일도 친다")
+
+
+## 같은 놀이만 되풀이하는 사람에게 국장님이 쪽지를 한 번 보낸다.
+static func _slip(t: RefCounted) -> void:
+	t.suite("navigation — 같은 놀이를 또 하지 않아도 된다는 쪽지")
+	var game: RefCounted = t.session(360, false)
+	t.teleport(game, Schema.MOON)
+	t.patch(game, func(state: Dictionary) -> void: state["mail"] = 1)
+	game.dispatch({"type": "GREET", "place_id": Schema.MOON, "neighbour_id": 0})
+	var postage: RefCounted = game.navigation.postage
+	for count: int in range(1, 4):
+		game.router.step_ticks(game.bond.game_wait(game.state(), Schema.MOON))
+		t.ok(game.dispatch({"type": "PLAY", "place_id": Schema.MOON, "stars": 1})["ok"], "%d번째 판" % count)
+		t.fuel(game, 3)
+		t.eq(postage.stuck(game.state()), count == 3, "%d판째에는 쪽지가 %s" % [count, "온다" if count == 3 else "오지 않는다"])
+	t.fuel(game, 40)
+	t.ok(not postage.stuck(game.state()), "연료가 모자라지 않으면 오지 않는다")
+	t.fuel(game, 3)
+	t.patch(game, func(state: Dictionary) -> void: state["bonds"][Schema.MOON]["greeted"] = [0, 2])
+	t.ok(not postage.stuck(game.state()), "이미 도움을 받을 수 있으면 오지 않는다")
+	t.patch(game, func(state: Dictionary) -> void: state["bonds"][Schema.MOON]["greeted"] = [0])
+	t.ok(postage.stuck(game.state()), "아직이면 다시 온다")
+	t.ok(game.dispatch({"type": "READ_SLIP", "slip": "neighbour"})["ok"] and game.dispatch({"type": "READ_SLIP", "slip": "neighbour"})["ok"], "쪽지를 받았다고 적는다")
+	t.eq(game.state()["slips"], ["neighbour"], "두 번 적히지 않는다")
+	t.ok(not postage.stuck(game.state()), "쪽지는 여행 내내 한 번만 온다")
+	t.ok(not game.dispatch({"type": "READ_SLIP", "slip": "x"})["ok"], "모르는 쪽지는 받지 않는다")
+	for index: int in range(game.worlds.delivery_count()):
+		var place: String = game.worlds.delivery(index)["to"]
+		t.ok(game.balance.native_count(place) > 1, "%s: 새로 인사할 이웃이 있다" % place)
 
 
 static func _restore(t: RefCounted) -> void:
