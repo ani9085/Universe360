@@ -205,14 +205,14 @@ func _build_space() -> void:
 	_stars.set_shader_parameter("twinkle", 0.4)
 	_far.add_child(field)
 
-	_star = Clay.prop("t_star")
+	_star = Clay.prop("starface")
 	_star.position = STAR
 	add_child(_star)
 	_give_face()
 	_halo = _glow(9.0, Color("#ffd87a"), 0.5)
 	_halo.position = STAR + Vector3(0, 0, -0.6)
 	add_child(_halo)
-	_letter = Clay.prop("t_letter")
+	_letter = Clay.prop("skyletter")
 	_letter.visible = false
 	for part: Node in _letter.find_children("*", "GeometryInstance3D", true, false) + ([_letter] if _letter is GeometryInstance3D else []):
 		(part as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # 별의 얼굴에 그늘을 지우지 않는다
@@ -338,7 +338,7 @@ func _build_worlds() -> void:
 			var figure := _figure(kind[0], look)
 			ball.stand(figure, spot[0], FRONT, spot[1])
 			people.append(figure)
-		var mail := Clay.prop("t_letter")
+		var mail := Clay.prop("skyletter")
 		mail.visible = false
 		add_child(mail)
 		var first: Vector3 = world["people"][0][0].normalized()

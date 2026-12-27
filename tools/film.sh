@@ -4,7 +4,7 @@
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
 NAME_="${1:-play}"; SIZE="${SIZE:-1600x900}"
-OUT="$(pwd -W)/build/film"; mkdir -p "$OUT"
+OUT="$(pwd -W)/build/film"; mkdir -p "$OUT"; touch "$OUT/.gdignore"
 timeout "${LIMIT:-1500}" "$GODOT" --path . --resolution "$SIZE" --write-movie "$OUT/$NAME_.avi" --fixed-fps 30 --disable-vsync -- "--film=$OUT" "--size=$SIZE" "--tongue=${TONGUE:-ko}" ${PART:+"--only=$PART"} > "$OUT/$NAME_.log" 2>&1
 echo "끝남 $?"
 grep -E "통과|실패|SCRIPT ERROR|^ERROR" "$OUT/$NAME_.log" | sort | uniq -c

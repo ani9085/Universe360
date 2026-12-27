@@ -11,8 +11,8 @@ const GONGGI := ["miranda", "ariel", "umbriel", "titania", "oberon"]
 const LIST := {
 	"map": ["t_map", Vector2(16, -20), 2.7, true], "constellation": ["t_starbook", Vector2(10, -24), 2.6, true], "planet": ["t_planet", Vector2(8, 0), 2.8, true],
 	"album": ["t_album", Vector2(10, -24), 2.6, true], "book": ["t_note", Vector2(10, -20), 2.7, true], "base": ["t_home", Vector2(14, -26), 3.0, true],
-	"menu": ["t_bag", Vector2(10, -20), 2.55, true], "letter": ["t_letter", Vector2(8, -14), 2.5, true], "bond": ["t_heart", Vector2(4, -10), 2.35, true],
-	"star": ["t_star", Vector2(4, -10), 2.45, true], "fuel": ["t_fuel", Vector2(8, -8), 2.35, true], "clock": ["t_clock", Vector2(8, -16), 2.4, true],
+	"menu": ["t_bag", Vector2(10, -20), 2.55, true], "letter": ["skyletter", Vector2(8, -14), 2.5, true], "bond": ["t_heart", Vector2(4, -10), 2.35, true],
+	"star": ["starface", Vector2(4, -10), 2.45, true], "fuel": ["t_fuel", Vector2(8, -8), 2.35, true], "clock": ["t_clock", Vector2(8, -16), 2.4, true],
 	"lock": ["t_lock", Vector2(8, -16), 2.2, true], "nose": ["t_nose", Vector2(6, 0), 4.4, false], "tail": ["t_tail", Vector2(6, 0), 3.2, false],
 	"gift": ["giftbox", Vector2(10, -20), 0.0, true], "rocket": ["ship", Vector2(8, 0), 0.0, true, 90.0],
 	"box": ["t_crate", Vector2(16, -28), 2.8, true], "wheel": ["planetwheel", Vector2(4, 0), 0.0, true],

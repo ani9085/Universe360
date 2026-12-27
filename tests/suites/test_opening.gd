@@ -28,6 +28,7 @@ class Player extends RefCounted:
 static func run(t: RefCounted) -> void:
 	_tune(t)
 	_sounds(t)
+	_packed(t)
 	_captions(t)
 	_scene(t)
 
@@ -139,3 +140,31 @@ static func _clear(paper: Control) -> void:
 	for child: Node in paper.get_children():
 		paper.remove_child(child)
 		child.queue_free()
+
+
+## 앱에 담지 않는 자산(export_presets.cfg 의 exclude_filter)을 게임이 부르지 않는지. 별과 편지 모형이 빠져 내보낸 앱의 오프닝에 표정만 떠 있던 적이 있다.
+static func _packed(t: RefCounted) -> void:
+	t.suite("내보낸 앱 — 빠지는 자산을 부르지 않는다")
+	var code := ""
+	var folders: Array = ["res://scenes", "res://src"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for inner: String in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(inner))
+		for file: String in DirAccess.get_files_at(folder):
+			if file.ends_with(".gd"):
+				code += FileAccess.get_file_as_string(folder.path_join(file))
+	var presets := ConfigFile.new()
+	presets.load("res://export_presets.cfg")
+	var left_out := 0
+	for section: String in presets.get_sections():
+		for pattern: String in str(presets.get_value(section, "exclude_filter", "")).split(",", false):
+			if not pattern.begins_with("assets/"):
+				continue
+			for file: String in DirAccess.get_files_at("res://" + pattern.get_base_dir()):
+				if not (pattern.get_base_dir().path_join(file)).match(pattern):
+					continue
+				left_out += 1
+				var name := file.get_basename()
+				t.ok(not code.contains("\"%s\"" % name) and not code.contains(pattern.get_base_dir().path_join(file)), "%s 은 앱에 없으므로 부르지 않는다" % name)
+	t.ok(left_out > 20 and code.length() > 100000, "빠지는 자산과 코드를 모두 훑었다")

@@ -143,7 +143,7 @@ def t_bag():
     return thing(f)
 
 
-def t_letter():
+def skyletter():
     """밀랍으로 봉한 항공 봉투"""
     f = Field(0.004)
     f.add(box((0, 0, 0), (1.02, 0.70, 0.085), 0.05), WHITE, 0)
@@ -171,7 +171,7 @@ def t_heart():
     return thing(f)
 
 
-def t_star():
+def starface():
     f = Field(0.004)
     outline_ = star2(1.02, 0.56)
 
@@ -329,5 +329,5 @@ def t_puck():
 
 
 MODELS = {name: globals()[name] for name in
-          ['t_map', 't_starbook', 't_planet', 't_album', 't_note', 't_home', 't_bag', 't_letter', 't_heart', 't_star', 't_fuel', 't_clock', 't_crate', 't_lock', 't_nose', 't_tail', 't_dance',
+          ['t_map', 't_starbook', 't_planet', 't_album', 't_note', 't_home', 't_bag', 'skyletter', 't_heart', 'starface', 't_fuel', 't_clock', 't_crate', 't_lock', 't_nose', 't_tail', 't_dance',
            't_bell', 't_knob', 't_inkpad', 't_puck']}
