@@ -2,6 +2,7 @@ extends "res://scenes/ui/sheet.gd"
 ## 쉬어 가는 종이. 저장·나가기와 설정, 조작법, 글꼴과 자료의 출처.
 
 const Settings := preload("res://src/ui/settings.gd")
+const Wire := preload("res://src/link/wire.gd")
 
 const OPTIONS: Array = [
 	["fullscreen", "전체 화면으로 보기"],
@@ -71,6 +72,8 @@ func _show_main() -> void:
 			line.add_child(_options())
 			_show_keys()
 			return
+		if _main.link.leading() and _main.link.kind == "net" and _main.link.crew.size() < Wire.CROWD:
+			acts.add_child(Ui.text(Say.t("방 번호 %s") % _main.net.spaced(_main.net.number), Ui.SMALL, Ui.INK_SOFT))
 		acts.add_child(Ui.button(Say.t("저장하고 끝내기"), func() -> void:
 			_main.save_now()
 			get_tree().quit()

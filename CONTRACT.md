@@ -21,7 +21,7 @@ src/dev/            자동 검사와 화면 찍기 (게임 규칙에는 쓰이�
 scenes/title, main  시작 화면, 화면 전환
 scenes/surface      걸어 다니는 꼬마 행성, 이웃, 기지
 scenes/characters   캐릭터 움직임
-src/link/           친구와 잇기: 글 검사(wire), 방(link), 같은 와이파이 찾기(nearby), 함께하는 여행(shared_trip), 둘이 하는 놀이(pal), 스팀(steam_friends)
+src/link/           친구와 잇기: 글 검사(wire), 방(link), 같은 와이파이 찾기(nearby), 함께하는 여행(shared_trip), 둘이 하는 놀이(pal), 인터넷 방 번호(epic_rooms), 스팀(steam_friends)
 scenes/together     같이 놀기 종이, 방, 멀리 가기 시합, 행성 깃발 대결
 scenes/games        놀이 33가지 (registry.gd 가 이름을 잇는다)
 scenes/cosmos       여덟 넓이 우주 지도, 비행
@@ -152,7 +152,9 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 - 오가는 것은 사전 하나이고 `Wire`가 크기·종류·범위를 검사합니다. 모르는 모양은 조용히 버리므로, 놀이에서 보내는 `deed`의 값은 두 겹을 넘지 않는 수와 짧은 글이어야 합니다(어기면 보내는 쪽에서 오류가 납니다).
 - 춤과 표정은 `move`로 자리, 춤 번호, 표정 번호 셋만 보냅니다. 번호는 `src/content/dances.gd`의 `LIST`와 `FACES`의 차례이므로 새 춤은 끝에 더합니다. 추는 동안 4초마다 다시 알리고, 받는 쪽은 9초 동안 소식이 없으면 그친 것으로 봅니다.
 - 친구가 할 수 없는 명령: 떠나기·착륙·이륙·속도·시간 우체통·집배원 바꾸기. 친구가 할 수 있는 명령은 `src/link/wire.gd`의 `GUEST_COMMANDS`에 있습니다.
-- 잇는 길은 `MultiplayerPeer` 하나로 갈아 끼웁니다. 지금은 ENet(같은 와이파이), 스팀 플러그인이 있으면 `SteamMultiplayerPeer`입니다.
+- 잇는 길은 `MultiplayerPeer` 하나로 갈아 끼웁니다. 같은 와이파이는 ENet, 인터넷은 에픽 플러그인의 `EOSGMultiplayerPeer`, 스팀 플러그인이 있으면 `SteamMultiplayerPeer`입니다.
+- 인터넷 방(`src/link/epic_rooms.gd`)은 플러그인과 `epic_keys.txt`가 있을 때만 깨어납니다. 방을 열거나 들어가기 전에는 에픽을 부르지 않습니다. 방 번호가 에픽의 방 이름(`DU` + 여덟 자리)이고, 방에는 선장의 번호를 적은 이름표(`CAPTAIN`) 하나만 붙입니다. 플러그인의 클래스를 이름으로만 부르므로 플러그인이 없어도 게임이 열립니다.
+- 검사에서는 `src/dev/epic_double.gd`(가짜 에픽)와 `src/dev/late_peer.gd`(늦게 닿는 길)를 끼웁니다.
 - 스팀을 켜려면 GodotSteam GDExtension을 `addons/`에 넣고 `src/link/steam_friends.gd`의 `APP`에 게임 번호를 적습니다. 시험할 때는 환경 변수 `DEAR_UNIVERSE_STEAM_APP`에 번호를 줍니다.
 
 ## 지형

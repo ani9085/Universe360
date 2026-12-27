@@ -34,6 +34,10 @@ window/stretch/aspect="expand"
 window/handheld/orientation=4
 window/frame_pacing/android/enable_frame_pacing.emulator=false
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/dear_epic/plugin.cfg")
+
 [gui]
 
 theme/default_font_multichannel_signed_distance_field=false

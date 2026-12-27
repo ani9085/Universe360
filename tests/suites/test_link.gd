@@ -7,6 +7,8 @@ const Shared := preload("res://src/link/shared_trip.gd")
 const Link := preload("res://src/link/link.gd")
 const Nearby := preload("res://src/link/nearby.gd")
 const SteamFriends := preload("res://src/link/steam_friends.gd")
+const EpicRooms := preload("res://src/link/epic_rooms.gd")
+const EpicDouble := preload("res://src/dev/epic_double.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 
 
@@ -22,6 +24,10 @@ static func run(t: RefCounted) -> void:
 	_lost(t)
 	_captain(t)
 	_steam(t)
+	_number(t)
+	_epic(t)
+	_epic_trouble(t)
+	_epic_away(t)
 
 
 ## 진짜 스팀 대신 끼워 넣는 것. 부른 일을 적어 두고, 방 하나를 여럿이 나눠 쓴다.
@@ -381,3 +387,175 @@ static func _captain(t: RefCounted) -> void:
 	t.eq(guest.state()["ship"]["mode"], post.sessions[0].state()["ship"]["mode"], "손님도 함께 떠오른다")
 	post.close()
 	t.eq(Shared.refusal("x") == Shared.refusal("CAPTAIN_ONLY"), false, "까닭마다 말이 다르다")
+
+
+# ───────────────────────── 인터넷으로(에픽) ─────────────────────────
+
+static func _number(t: RefCounted) -> void:
+	var words := "# 에픽 개발자 화면에서 옮겨 적은 값\nproduct_id = abc\r\nSANDBOX_ID=\"def\"\ndeployment_id = 1=2\nclient_id= x \nclient_secret = s/+==\nother = 1\n"
+	t.eq(EpicRooms.keys_in(words), {"product_id": "abc", "sandbox_id": "def", "deployment_id": "1=2", "client_id": "x", "client_secret": "s/+=="}, "열쇠 파일에서 다섯 값을 읽는다")
+	t.eq(EpicRooms.keys_in(words.replace("client_id= x", "client_id=")), {}, "하나라도 비었으면 쓰지 않는다")
+	t.eq(EpicRooms.tidy("방 번호는 4827-1093 이야!"), "48271093", "붙여 넣은 글에서 숫자만 고른다")
+	t.eq(EpicRooms.tidy("４８２７ １０９３ 55"), "48271093", "넓은 숫자도 읽고 여덟 자리에서 멈춘다")
+	t.eq(EpicRooms.spaced("48271093"), "4827 1093", "네 자리씩 띄어 보여 준다")
+	var seen := {}
+	for _turn: int in range(300):
+		var drawn := EpicRooms._draw_number()
+		seen[drawn] = true
+		if EpicRooms.tidy(drawn) != drawn or drawn.length() != EpicRooms.DIGITS:
+			t.ok(false, "방 번호는 늘 숫자 여덟 자리다: %s" % drawn)
+	t.ok(seen.size() > 290, "번호를 고루 뽑는다")
+
+
+## 같은 서버를 쓰는 기기 여럿: [이음, 방, 가짜 에픽]
+static func _devices(t: RefCounted, count: int) -> Array:
+	var world := EpicDouble.World.new()
+	var session: RefCounted = t.session(3)
+	var out: Array = []
+	for who: int in range(count):
+		var link: Node = Link.new().setup(session)
+		var api := EpicDouble.Epic.new().setup(world, "device%d" % who)
+		var net: Node = EpicRooms.new()
+		t.ok(net.setup(link, api, func() -> MultiplayerPeer: return EpicDouble.Road.new(), {"product_id": "p"}), "에픽이 있으면 깨어난다")
+		net.set_meta("told", [])
+		net.failed.connect(func(message: String) -> void: net.get_meta("told").append(message))
+		out.append([link, net, api])
+	return out
+
+
+static func _run(devices: Array, until: Callable, tries: int = 400) -> bool:
+	for _step: int in range(tries):
+		if until.call():
+			return true
+		for one: Array in devices:
+			one[0]._process(0.01)
+			one[1]._process(0.01)
+		OS.delay_msec(2)
+	return until.call()
+
+
+static func _put_away(devices: Array) -> void:
+	for one: Array in devices:
+		one[0].leave()
+		one[1].leave()
+		one[2].mute = false
+	_run(devices, func() -> bool: return false, 5)
+	for one: Array in devices:
+		one[1].free()
+		one[0].free()
+
+
+static func _epic(t: RefCounted) -> void:
+	if not FileAccess.file_exists(EpicRooms.KEYS):
+		var asleep := EpicRooms.new()
+		t.ok(not asleep.setup(null) and not asleep.awake(), "열쇠가 없으면 깨어나지 않는다")
+		asleep.free()
+	var all := _devices(t, 2)
+	var host: Node = all[0][1]
+	var guest: Node = all[1][1]
+	var epic: EpicDouble.Epic = all[0][2]
+	var other: EpicDouble.Epic = all[1][2]
+	epic.known = false
+	_run(all, func() -> bool: return false, 5)
+	t.ok(epic.did.is_empty() and other.did.is_empty(), "방을 열거나 찾기 전에는 에픽에 아무것도 보내지 않는다")
+	epic.bad["hang"] = [9002]                  # 처음 뽑은 번호는 누가 쓰고 있다
+	host.open("nabi")
+	t.ok(host.busy(), "여는 동안에는 기다린다")
+	t.ok(_run(all, func() -> bool: return not host.busy()), "방이 열렸다")
+	t.eq(epic.names(), ["initialize", "create", "relay", "device", "login", "user", "hang", "hang", "label"], "처음 온 기기는 이름 없는 표를 받고, 쓰는 번호면 다시 뽑는다")
+	t.ok(all[0][0].leading() and all[0][0].kind == "net" and host.number.length() == 8, "방을 연 사람이 선장이 된다")
+	var hung: RefCounted = epic.did[7][1]
+	t.ok(hung.get("permission_level") == 2 and hung.get("enable_join_by_id") and hung.get("max_lobby_members") == Wire.CROWD and not hung.get("presence_enabled") and not hung.get("enable_rtc_room"), "번호를 아는 사람만 들어오는 방이다")
+	t.eq(epic.did[2][1].get("relay_control"), 2, "중계소를 거쳐 친구끼리 인터넷 주소를 모른다")
+	t.eq(epic.did[3][1].get("device_model"), "Dear Universe", "기기 이름을 보내지 않는다")
+	guest.join(host.number, "nabi")
+	t.ok(_run(all, func() -> bool: return all[1][0].on() and all[0][0].crew.size() == 2), "번호를 적은 친구가 들어왔다")
+	t.eq(EpicDouble.Road.asked, "device0", "방의 이름표를 보고 선장을 찾는다")
+	t.ok(all[1][0].kind == "net" and guest.number == host.number and other.names() == ["initialize", "create", "relay", "device", "login", "enter"], "온 적이 있는 기기는 바로 들어간다")
+	other.connect_interface_auth_expiration.emit({})
+	t.eq(other.names()[-1], "login", "표의 기한이 다가오면 다시 받는다")
+	all[1][0].leave()
+	_run(all, func() -> bool: return other.names()[-1] == "leave", 40)
+	t.eq(other.names()[-1], "leave", "방에서 나오면 에픽의 방에서도 나온다")
+	all[0][0].leave()
+	_run(all, func() -> bool: return epic.world.rooms.is_empty(), 40)
+	t.ok(epic.world.rooms.is_empty() and host.number.is_empty(), "방을 닫으면 번호도 거둔다")
+	_put_away(all)
+
+
+static func _epic_trouble(t: RefCounted) -> void:
+	var all := _devices(t, 2)
+	var host: Node = all[0][1]
+	var guest: Node = all[1][1]
+	var said: Array = guest.get_meta("told")
+	all[0][2].bad["device"] = [1]
+	host.open("haru")
+	_run(all, func() -> bool: return not host.busy(), 40)
+	t.ok(host.get_meta("told").size() == 1 and "인터넷에 이어지지" in host.get_meta("told")[0] and not all[0][0].on(), "인터넷이 없으면 까닭을 알려 준다")
+	guest.join("12345678", "bori")
+	_run(all, func() -> bool: return not guest.busy(), 40)
+	t.ok(said.size() == 1 and "그 번호로 열린 방이 없어요" in said[0], "없는 번호면 알려 준다")
+	guest.join("1234", "bori")
+	t.ok(not guest.busy(), "자리가 모자라면 찾지 않는다")
+	host.open("haru")
+	_run(all, func() -> bool: return not host.busy(), 40)
+	all[0][2].world.rooms["DU" + host.number]["crowd"] = ["a", "b", "c", "d"]
+	guest.join(host.number, "bori")
+	_run(all, func() -> bool: return not guest.busy(), 40)
+	t.ok(said.size() == 2 and "꽉 찼어요" in said[1], "자리가 없으면 알려 준다")
+	all[0][2].world.rooms["DU" + host.number]["crowd"] = ["device0"]
+	all[1][2].me = "device0"
+	guest._me = ""
+	guest.join(host.number, "bori")
+	_run(all, func() -> bool: return not guest.busy(), 40)
+	t.ok(said.size() == 3 and "이 기기에서 연 방" in said[2], "같은 기기에서 연 방에는 들어가지 않는다")
+	all[1][2].me = "device1"
+	guest._me = ""
+	# 대답을 기다리다 그만두면, 늦게 열린 방은 도로 거둔다
+	all[0][0].leave()
+	_run(all, func() -> bool: return all[0][2].world.rooms.is_empty(), 40)
+	all[0][2].mute = true
+	host.open("haru")
+	host.leave()
+	all[0][2].mute = false
+	_run(all, func() -> bool: return false, 10)
+	t.ok(all[0][2].world.rooms.is_empty() and not all[0][0].on() and not host.busy(), "여는 중에 그만두면 방이 남지 않는다")
+	all[0][2].mute = true
+	host.open("haru")
+	host._process(EpicRooms.WAIT + 1.0)
+	t.ok(not host.busy() and "대답이 없어요" in host.get_meta("told")[-1], "대답이 없으면 기다리기를 그만둔다")
+	all[0][2].mute = false
+	_run(all, func() -> bool: return false, 10)
+	t.ok(all[0][2].world.rooms.is_empty() and not all[0][0].on(), "늦게 온 대답에 방이 열리지 않는다")
+	_put_away(all)
+
+
+## 선장이 다른 앱(번호를 보낼 메신저)에 다녀오는 동안 에픽이 방을 거두거나 주인을 바꿨다.
+static func _epic_away(t: RefCounted) -> void:
+	var all := _devices(t, 2)
+	var host: Node = all[0][1]
+	var guest: Node = all[1][1]
+	var epic: EpicDouble.Epic = all[0][2]
+	host.open("haru")
+	_run(all, func() -> bool: return not host.busy(), 40)
+	var room: String = "DU" + host.number
+	epic.world.rooms.clear()
+	epic.lobby_interface_lobby_member_status_received.emit({"lobby_id": room, "target_user_id": "device0", "current_status": 2})
+	_run(all, func() -> bool: return epic.world.rooms.has(room), 60)
+	t.ok(epic.world.rooms.has(room) and all[0][0].on(), "방 번호가 사라지면 같은 번호로 다시 건다")
+	# 친구가 먼저 들어와 방의 주인이 되어도 이름표로 선장을 찾는다
+	epic.world.rooms[room]["owner"] = ""
+	epic.world.rooms[room]["crowd"] = []
+	guest.join(host.number, "bori")
+	t.ok(_run(all, func() -> bool: return all[1][0].on()), "선장이 자리를 비운 사이에 온 친구도 선장에게 이어진다")
+	epic.lobby_interface_lobby_member_status_received.emit({"lobby_id": room, "target_user_id": "device0", "current_status": 2})
+	_run(all, func() -> bool: return epic.names()[-1] == "enter" and not host._lost, 60)
+	t.ok(epic.names()[-1] == "enter" and not host._lost, "친구가 지키고 있는 방이면 선장도 다시 들어간다")
+	all[1][0].leave()
+	_run(all, func() -> bool: return not guest.busy() and guest.number.is_empty(), 40)
+	# 이름표를 붙이지 못했고 주인도 없으면, 잠깐 뒤에 오라고 한다
+	epic.world.rooms[room] = {"owner": "", "crowd": [], "notes": []}
+	guest.join(host.number, "bori")
+	_run(all, func() -> bool: return not guest.busy(), 40)
+	t.ok(guest.get_meta("told").size() == 1 and "잠깐 자리를 비웠어요" in guest.get_meta("told")[0], "선장을 찾지 못하면 조금 뒤에 오라고 한다")
+	_put_away(all)

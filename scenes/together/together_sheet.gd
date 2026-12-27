@@ -1,5 +1,6 @@
 extends "res://scenes/ui/sheet.gd"
 ## 같이 놀기. 한 컴퓨터에서는 나란히 앉을 두 집배원과 놀이를 고르고, 같은 와이파이에서는 방을 열거나 찾아 들어간다.
+## 인터넷에서는 방 번호로 만난다(에픽 플러그인과 열쇠가 있을 때만 나온다).
 
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -9,6 +10,7 @@ const Seats := preload("res://scenes/games/seats.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
 const Korean := preload("res://src/core/korean.gd")
+const NumberBoxes := preload("res://scenes/together/number_boxes.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
@@ -52,6 +54,8 @@ static func my_hero() -> String:
 
 func _tab_names() -> Array:
 	var out: Array = [["here", Say.t("한 화면에서")], ["wifi", Say.t("같은 와이파이에서")]]
+	if _main.net.awake():
+		out.append(["net", Say.t("인터넷으로")])
 	if _main.steam.awake():
 		out.append(["steam", Say.t("스팀 친구와")])
 	return out
@@ -65,8 +69,11 @@ func show_tab(tab: String) -> void:
 	_rooms = null
 	if tab != "wifi":
 		_main.nearby.stop()
+	if tab != "net" and _main.net.busy():
+		_main.net.leave()
 	match tab:
 		"wifi": _show_wifi()
+		"net": _show_net()
 		"steam": _show_steam()
 		_: _show_here()
 
@@ -74,6 +81,8 @@ func show_tab(tab: String) -> void:
 func close() -> void:
 	if _main.link.knocking():
 		_main.link.leave()
+	if _main.net.busy():
+		_main.net.leave()
 	_main.nearby.stop()
 	super()
 
@@ -210,6 +219,43 @@ func _host_side(both: HBoxContainer, act: Callable, note: String) -> Button:
 	if not note.is_empty():
 		left.add_child(Ui.para(note, 400.0, Ui.SMALL, Ui.INK_SOFT))
 	return open
+
+
+# ───────────────────────── 인터넷으로 ─────────────────────────
+
+## 한 사람이 방을 열어 번호를 받고, 친구가 그 번호를 적는다.
+func _show_net() -> void:
+	_page.add_child(Ui.para(Say.t("멀리 있는 친구와 방 번호로 만나요. 컴퓨터와 휴대폰, 태블릿이 서로 이어져요. 네 사람까지 모여 같은 별을 걷거나 겨룰 수 있어요."), 1000.0))
+	var both := Ui.row(40)
+	_page.add_child(both)
+	var open := _host_side(both, func() -> void:
+		if _main.net.busy() or _main.link.knocking():
+			return
+		_main.net.open(_mine)
+		_main.toast(Say.t("방을 열고 있어요…"))
+	, Say.t("가입하지 않아도 돼요. 친구에게는 집배원만 보여요."))
+	var right := Ui.column(16)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	both.add_child(right)
+	right.add_child(Ui.text(Say.t("친구 방에 들어가기"), Ui.HEAD, Ui.INK, true))
+	right.add_child(Ui.para(Say.t("친구의 화면에 적힌 방 번호 여덟 자리를 적어 주세요."), 560.0))
+	var boxes: Control = NumberBoxes.new().setup(56.0, "", true)
+	boxes.sent.connect(func() -> void: _follow_number(boxes.digits))
+	right.add_child(boxes)
+	var go := Ui.button(Say.t("이 번호로 들어가기"), func() -> void: _follow_number(boxes.digits), 24)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	right.add_child(go)
+	Ui.focus(open)
+
+
+func _follow_number(digits: String) -> void:
+	if digits.length() < _main.net.DIGITS:
+		_main.toast(Say.t("방 번호는 숫자 여덟 자리예요. 빈칸을 마저 채워 주세요."), "error")
+		return
+	if _main.net.busy() or _main.link.knocking():
+		return
+	_main.net.join(digits, _mine)
+	_main.toast(Say.t("방에 들어가고 있어요…"))
 
 
 ## 스팀 친구 목록으로 초대한다. 멀리 떨어져 있어도 된다.

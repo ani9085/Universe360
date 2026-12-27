@@ -42,6 +42,7 @@ const CallSlip := preload("res://scenes/together/call_slip.gd")
 const Link := preload("res://src/link/link.gd")
 const Nearby := preload("res://src/link/nearby.gd")
 const SteamFriends := preload("res://src/link/steam_friends.gd")
+const EpicRooms := preload("res://src/link/epic_rooms.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
 const Calls := preload("res://src/content/calls.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -78,6 +79,7 @@ var music: Node
 var ambience: Node
 var link: Node                     ## 다른 컴퓨터와 이어진 길(src/link/link.gd)
 var nearby: Node                   ## 같은 와이파이에 내 방을 알리거나 남의 방을 찾는다
+var net: Node                      ## 방 번호로 인터넷에서 만나는 길. 에픽 플러그인과 열쇠가 있을 때만 깨어난다
 var steam: Node                    ## 스팀 친구를 부르는 길. 플러그인과 게임 번호가 있을 때만 깨어난다
 var trip: Node3D                   ## 별자리 편지 길을 나는 동안의 무대. 그동안 view 는 잠깐 떼어 둔다.
 var _world: Node3D
@@ -128,6 +130,8 @@ func _ready() -> void:
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots") or argument.begins_with("--games"):
 			save_path = DEV_SAVE_PATH
+			if argument.begins_with("--smoke="):         # 검사를 나란히 돌려도 서로의 저장을 덮지 않는다
+				save_path = DEV_SAVE_PATH.replace(".json", "_%s.json" % argument.get_file().validate_filename())
 			tongue = "ko"
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--tongue="):
@@ -135,7 +139,7 @@ func _ready() -> void:
 		elif argument.begins_with("--hands="):
 			save_path = "user://dev_hands/save.json"
 			tongue = "ko"
-		elif argument.begins_with("--link="):
+		elif argument.begins_with("--link=") or argument.begins_with("--epic="):
 			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
 			tongue = "ko"
 	Say.use(tongue)
@@ -206,6 +210,9 @@ func _ready() -> void:
 	steam = SteamFriends.new()
 	add_child(steam)
 	wake_steam()
+	net = EpicRooms.new()
+	add_child(net)
+	wake_net()
 
 	show_title()
 	_handle_arguments()
@@ -357,7 +364,7 @@ func open_stamps(place: String = "") -> void:
 	open_sheet(made)
 
 
-## 같이 놀기. 첫 화면에서만 연다. tab: here(한 컴퓨터에서) | wifi | steam
+## 같이 놀기. 첫 화면에서만 연다. tab: here(한 컴퓨터에서) | wifi | net | steam
 func open_together(tab: String = "") -> void:
 	var made := TogetherSheet.new()
 	made.setup_together(self, tab)
@@ -400,6 +407,13 @@ func wake_steam(api: Object = null, make: Callable = Callable()) -> void:
 		steam.opened.connect(open_room)
 		steam.failed.connect(func(message: String) -> void: toast(message, "error"))
 		steam.asked.connect(_follow)
+
+
+## api 와 make 는 검사와 사진 찍기에서 진짜 에픽 대신 끼워 넣는 것
+func wake_net(api: Object = null, make: Callable = Callable()) -> void:
+	if net.setup(link, api, make):
+		net.opened.connect(open_room)
+		net.failed.connect(func(message: String) -> void: toast(message, "error"))
 
 
 ## 스팀 친구의 방으로 간다. 혼자 하던 여행은 저장하고 떠난다.
@@ -1045,6 +1059,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/link_check.gd"
 		elif argument.begins_with("--overlap="):
 			script = "res://src/dev/overlap_check.gd"
+		elif argument == "--epic=check":
+			script = "res://src/dev/epic_check.gd"
 		if script.is_empty() or not ResourceLoader.exists(script):
 			continue
 		var driver: Node = load(script).new()

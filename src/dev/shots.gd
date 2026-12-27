@@ -3,6 +3,7 @@ extends Node
 ## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
 const Touch := preload("res://src/ui/touch.gd")
+const EpicDouble := preload("res://src/dev/epic_double.gd")
 const WindowSize := preload("res://src/dev/window_size.gd")
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
@@ -208,10 +209,16 @@ func _go(name_: String) -> void:
 		"together":
 			if value == "steam" and not _main.steam.awake():
 				_main.wake_steam(StandIn.new())
+			if (value == "net" or "net" in parts) and not _main.net.awake():
+				_main.wake_net(EpicDouble.Epic.new().setup(EpicDouble.World.new(), "me"))
 			_main.show_title()
 			await wait(0.8)
 			_main.open_together(value if not value.is_empty() else "here")
 			await wait(1.0)
+			if value == "net" and "typed" in parts:
+				var boxes: Array = _main.find_children("*", "LineEdit", true, false)
+				(boxes[0] as LineEdit).get_parent().call("write_down", "4827 10")
+				(boxes[0] as LineEdit).grab_focus()
 			if "keys" in parts:         # 휴대폰의 글자판이 올라왔을 때
 				var fields := _main.find_children("*", "LineEdit", true, false)
 				(fields[0] as LineEdit).grab_focus()
@@ -223,8 +230,9 @@ func _go(name_: String) -> void:
 			await wait(0.4)
 			_open_lobby()
 			if not value.is_empty():
-				_main.link.kind = "steam"
-				_main.link.crew = {0: "haru"} if value == "alone" else _main.link.crew
+				_main.link.kind = "net" if value.begins_with("net") else "steam"
+				_main.net.number = "48271093"
+				_main.link.crew = {0: "haru"} if value.ends_with("alone") else _main.link.crew
 			_main.open_room()
 			await wait(1.4)
 		"friends":

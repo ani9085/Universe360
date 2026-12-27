@@ -9,6 +9,7 @@ const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Duel := preload("res://src/content/duel.gd")
+const NumberBoxes := preload("res://scenes/together/number_boxes.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
@@ -40,7 +41,9 @@ func setup_room(main: Node) -> void:
 
 
 func _about() -> String:
-	if _link.kind != "wifi":
+	if _link.kind == "net" and _link.leading():
+		return Say.t("친구가 '같이 놀기'의 '인터넷으로'에서 이 방 번호를 적으면 들어와요. 한 방에는 네 사람까지 모여요.")
+	if _link.kind == "steam":
 		return Say.t("친구가 들어오면 자리에 앉아요. 한 방에는 네 사람까지 모여요.")
 	if not _link.leading():
 		return Say.t("방을 연 선장이 무엇을 할지 고르면 함께 시작해요.")
@@ -117,6 +120,8 @@ func _change(step: int) -> void:
 
 func _captain_acts() -> void:
 	if _link.others().is_empty():
+		if _link.kind == "net":
+			_acts.add_child(_number_line())
 		_acts.add_child(Ui.text(Say.t("친구를 기다려요. 들어오면 함께 떠날 수 있어요."), Ui.HEAD, Ui.INK, true))
 		_acts.add_child(_last_line())
 		return
@@ -176,6 +181,24 @@ func _captain_acts() -> void:
 	Ui.focus(go)
 
 
+## 친구에게 불러 줄 방 번호
+func _number_line() -> Control:
+	var line := Ui.row(24)
+	var told := Ui.text(Say.t("방 번호"), Ui.HEAD, Ui.INK, true)
+	line.add_child(told)
+	line.add_child(NumberBoxes.new().setup(66.0, _main.net.number))
+	var copy := Ui.action(Say.t("번호 복사하기"), _copy_number, 24)
+	copy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(copy)
+	Ui.focus(copy)
+	return line
+
+
+func _copy_number() -> void:
+	DisplayServer.clipboard_set(_main.net.spaced(_main.net.number))
+	_main.toast(Say.t("방 번호를 복사했어요. 친구에게 보내 주세요."), "good")
+
+
 func _line(head: String, words: String) -> HBoxContainer:
 	var line := Ui.row(14)
 	var about := Ui.column(2)
@@ -194,7 +217,7 @@ func _guest_acts() -> void:
 	_acts.add_child(_leave_button())
 
 
-## 맨 아래 줄. 스팀으로 연 방에서는 친구를 부르는 단추가 앞에 온다.
+## 맨 아래 줄. 스팀으로 연 방에서는 친구를 부르는 단추가 앞에 오고, 인터넷으로 연 방에서는 자리가 남은 동안 번호가 보인다.
 func _last_line() -> Control:
 	var out := Ui.row(12)
 	if _link.kind == "steam":
@@ -205,6 +228,10 @@ func _last_line() -> Control:
 		elif _link.crew.size() < Wire.CROWD:
 			out.add_child(Ui.button(Say.t("스팀 친구 부르기"), _main.steam.invite))
 	out.add_child(_leave_button())
+	if _link.kind == "net" and not _link.others().is_empty() and _link.crew.size() < Wire.CROWD:
+		out.add_child(Ui.spring())
+		out.add_child(Ui.text(Say.t("방 번호 %s") % _main.net.spaced(_main.net.number), Ui.BODY, Ui.INK, true))
+		out.add_child(Ui.button(Say.t("번호 복사하기"), _copy_number))
 	return out
 
 

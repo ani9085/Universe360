@@ -1,6 +1,6 @@
 extends Node
 ## 같이 놀기의 연결. 한 사람(선장)이 방을 열고 나머지가 들어온다. 손님끼리의 말도 선장을 거쳐 간다.
-## 길은 MultiplayerPeer 하나만 알면 된다. 같은 와이파이에서는 ENet, 스팀에서는 스팀의 길을 넣는다.
+## 길은 MultiplayerPeer 하나만 알면 된다. 같은 와이파이에서는 ENet, 인터넷에서는 에픽의 길, 스팀에서는 스팀의 길을 넣는다.
 
 signal crew_changed                              ## 누가 들어오거나 나가거나 집배원을 바꿨다
 signal opened                                    ## 방에 들어왔다(손님)
@@ -24,6 +24,7 @@ const Pal := preload("res://src/link/pal.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
 const PATIENCE := 12.0                           ## 들어오겠다는 인사나 대답을 기다리는 시간(초)
+const FAR := 25.0                                ## 인터넷에서는 중계소를 찾는 동안 더 기다린다
 const STALL := 30000                             ## 친구의 컴퓨터가 행성을 불러오느라 이만큼(밀리초) 멈춰도 떠난 것으로 보지 않는다. ENet 은 본디 6초쯤이면 끊는다
 const FAREWELL := 60                             ## 방을 닫을 때 작별 인사가 먼저 닿도록 기다리는 시간(밀리초)
 const TALK_LIMIT := 150                          ## 한 사람이 1초에 보낼 수 있는 말(걷는 모습 빼고)
@@ -31,7 +32,7 @@ const TALK_LIMIT := 150                          ## 한 사람이 1초에 보낼
 var seat := -1                                   ## 내 자리. 선장은 0, 이어지지 않았으면 -1
 var crew: Dictionary = {}                        ## 자리 → 집배원
 var port := Wire.PORT                            ## 방의 문. 검사가 방 여럿을 나란히 열 때만 바꾼다
-var kind := "wifi"                               ## 이어진 길: wifi | steam
+var kind := "wifi"                               ## 이어진 길: wifi | net | steam
 var mode := ""                                   ## 방에서 기다리는 중이면 빈 글자, 아니면 trip | race | game
 var options: Dictionary = {}
 var shared: RefCounted                           ## 함께하는 여행(mode 가 trip 일 때)
@@ -48,6 +49,7 @@ var _waited := 0.0
 var _talked: Dictionary = {}
 var _second := 0.0
 var _hailed := false
+var nudge: Callable                              ## 끊기 전에 마지막 말을 내보내는 일(에픽의 길은 따로 불러 줘야 나간다)
 var losses := 0                                  ## 상태가 어긋나 다시 보낸 횟수(검증용)
 
 
@@ -140,8 +142,11 @@ func leave() -> void:
 		if _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 			_post(0 if leading() else 1, "bye")
 			_peer.poll()
-			if not _seats.is_empty():
-				OS.delay_msec(FAREWELL)      # 인사와 끊는 신호가 한꺼번에 닿으면 친구 쪽에서 인사가 버려진다
+			if not _seats.is_empty() or kind == "net":
+				for _step: int in range(4):      # 인사와 끊는 신호가 한꺼번에 닿으면 친구 쪽에서 인사가 버려진다
+					if kind == "net" and nudge.is_valid():
+						nudge.call()
+					OS.delay_msec(FAREWELL / 4)
 		_peer.close()
 	_peer = null
 	seat = -1
@@ -178,7 +183,7 @@ func _process(delta: float) -> void:
 		_second = 0.0
 		_talked = {}
 	if _peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
-		var unmet := Say.t("친구의 방에 이어지지 못했어요. 친구가 방을 닫지 않았는지 살펴보세요.") if kind == "steam" else Say.t("방에 이어지지 못했어요. 방을 연 기기가 켜져 있는지, 같은 와이파이인지 살펴보세요.")
+		var unmet := Say.t("친구의 방에 이어지지 못했어요. 친구가 방을 닫지 않았는지 살펴보세요.") if kind != "wifi" else Say.t("방에 이어지지 못했어요. 방을 연 기기가 켜져 있는지, 같은 와이파이인지 살펴보세요.")
 		_end(unmet if seat < 0 else Say.t("친구와 이어진 길이 끊겼어요."))
 		return
 	if seat < 0:
@@ -188,8 +193,11 @@ func _process(delta: float) -> void:
 			_waited = 0.0
 			_be_patient(1)
 			_post(1, "hello", [Wire.NUMBER, version(), _wish])
-		elif _waited > PATIENCE:
-			_end(Say.t("친구의 방에서 대답이 없어요. 초대를 다시 받아 보세요.") if kind == "steam" else Say.t("방에서 대답이 없어요. 주소가 맞는지 다시 살펴보세요."))
+		elif _waited > (FAR if kind == "net" else PATIENCE):
+			_end({
+				"net": Say.t("친구의 방에서 대답이 없어요. 친구가 게임 화면을 켜 두었는지 물어보고 다시 들어가 보세요."),
+				"steam": Say.t("친구의 방에서 대답이 없어요. 초대를 다시 받아 보세요."),
+			}.get(kind, Say.t("방에서 대답이 없어요. 주소가 맞는지 다시 살펴보세요.")))
 			return
 	for id: int in _strangers.keys():
 		_strangers[id] += delta

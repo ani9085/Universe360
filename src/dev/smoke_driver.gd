@@ -8,6 +8,8 @@ extends Node
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
 
 const Touch := preload("res://src/ui/touch.gd")
+const EpicDouble := preload("res://src/dev/epic_double.gd")
+const RoomSheet := preload("res://scenes/together/room_sheet.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const WindowSize := preload("res://src/dev/window_size.gd")
 const Schema := preload("res://src/contracts/schema.gd")
@@ -410,16 +412,68 @@ func _run_smoke() -> void:
 	if "--only=tongue" in preload("res://src/dev/args.gd").list():
 		await _press("English")
 		return
-	await _begin()
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "land": _land, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
 			only = argument.trim_prefix("--only=").split(",")
+	if only.is_empty() or "net" in only:
+		await _net()
+	await _begin()
 	for step: String in steps:
 		if only.is_empty() or step in only:
 			await (steps[step] as Callable).call()
+
+
+## 방 번호로 하는 인터넷 같이 놀기. 진짜 에픽 대신 가짜를 끼워서 이 컴퓨터 밖으로는 아무것도 나가지 않는다.
+func _net() -> void:
+	_note("■ 인터넷으로 같이 놀기(가짜 에픽)")
+	if _main.net.awake():
+		_note("  에픽 열쇠가 있어 건너뛴다")
+		return
+	var world := EpicDouble.World.new()
+	_main.open_together("here")
+	await _wait(0.6)
+	_check(_find("인터넷으로") == null, "열쇠가 없으면 인터넷 자리가 보이지 않는다")
+	_main.close_sheet()
+	await _wait(0.4)
+	_main.wake_net(EpicDouble.Epic.new().setup(world, "me"), func() -> MultiplayerPeer: return EpicDouble.Road.new())
+	await _press("같이 놀기")
+	await _wait(0.6)
+	await _press("인터넷으로")
+	await _wait(0.4)
+	await _press("방 열기")
+	_check(await _until(func() -> bool: return _main.link.leading() and _main.sheet() is RoomSheet, 6.0), "방이 열린다")
+	await _wait(0.8)
+	var number: String = _main.net.number
+	_check(number.length() == 8 and world.rooms.has("DU" + number), "방 번호 여덟 자리를 받는다")
+	await _shot("net_room")
+	await _press("방 닫기")
+	_check(await _until(func() -> bool: return not _main.link.on() and world.rooms.is_empty(), 4.0), "방을 닫으면 번호도 거둔다")
+	await _wait(0.6)
+	if _main.sheet() == null:
+		await _press("같이 놀기")
+		await _wait(0.6)
+	if _find("이 번호로 들어가기") == null:
+		await _press("인터넷으로")
+		await _wait(0.4)
+	var boxes: Control = _main.find_children("*", "LineEdit", true, false)[0].get_parent()
+	await _tap_cell(boxes)
+	await _type("4827 1")
+	_check(boxes.digits == "48271", "칸을 누르고 숫자를 적는다: %s" % boxes.digits)
+	await _press("이 번호로 들어가기")
+	_check(not _main.net.busy(), "빈칸이 남았으면 들어가지 않는다")
+	await _tap_cell(boxes)
+	await _type("0935")
+	_check(boxes.digits == "48271093", "여덟 자리에서 멈춘다: %s" % boxes.digits)
+	await _shot("net_number")
+	await _key(KEY_ENTER)
+	_check(await _until(func() -> bool: return _main.net.last_code == _main.net.NOT_FOUND and not _main.net.busy(), 6.0), "엔터로 찾고, 없는 번호면 알려 준다")
+	await _wait(0.4)
+	await _shot("net_nobody")
+	_main.close_sheet()
+	await _wait(0.6)
 
 
 func _begin() -> void:
@@ -720,6 +774,7 @@ func _dance() -> void:
 
 func _hidden() -> void:
 	_note("■ 숨은 물건")
+	await _on_moon()
 	var view: Node = _main.view
 	var best := Vector3.INF
 	for thing: Dictionary in view._hidden:
