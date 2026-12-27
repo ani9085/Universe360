@@ -1,0 +1,7 @@
+# 에픽 개발자 화면(https://dev.epicgames.com/portal)의 제품 설정(Product Settings)에서 옮겨 적는다.
+# 이 파일을 저장소 맨 위에 epic_keys.txt 라는 이름으로 복사해서 = 뒤를 채운다. epic_keys.txt 는 GitHub 에 올라가지 않는다.
+product_id =
+sandbox_id =
+deployment_id =
+client_id =
+client_secret =

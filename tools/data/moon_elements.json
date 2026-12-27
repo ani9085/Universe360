@@ -1,0 +1,187 @@
+{
+ "source": "NASA/JPL Horizons API (https://ssd.jpl.nasa.gov/api/horizons.api)",
+ "retrieved_at": "2026-12-24T10:09Z",
+ "note": "2027-01-01 00:00 TDB(JD 2461406.5)의 접촉 궤도 요소, J2000 평균 황도 기준. P_fit 은 182.5일 뒤 위치에 맞춘 항성 주기(일).",
+ "moons": {
+  "sol.mars.phobos": {
+   "a_km": 9378.9,
+   "e": 0.015365,
+   "i_deg": 25.7697,
+   "node_deg": 84.0504,
+   "arg_peri_deg": 316.5809,
+   "mean_anomaly_deg": 40.1938,
+   "period_days": 0.3189097
+  },
+  "sol.mars.deimos": {
+   "a_km": 23458.2,
+   "e": 0.000382,
+   "i_deg": 24.0938,
+   "node_deg": 81.6816,
+   "arg_peri_deg": 34.141,
+   "mean_anomaly_deg": 348.6844,
+   "period_days": 1.2624401
+  },
+  "sol.jupiter.io": {
+   "a_km": 422021.6,
+   "e": 0.00382,
+   "i_deg": 2.2337,
+   "node_deg": 338.3267,
+   "arg_peri_deg": 343.811,
+   "mean_anomaly_deg": 122.4043,
+   "period_days": 1.7691525
+  },
+  "sol.jupiter.europa": {
+   "a_km": 671223.7,
+   "e": 0.009327,
+   "i_deg": 2.0545,
+   "node_deg": 326.2971,
+   "arg_peri_deg": 170.0096,
+   "mean_anomaly_deg": 63.2873,
+   "period_days": 3.5511646
+  },
+  "sol.jupiter.ganymede": {
+   "a_km": 1070489.7,
+   "e": 0.002528,
+   "i_deg": 2.3448,
+   "node_deg": 339.0272,
+   "arg_peri_deg": 0.1663,
+   "mean_anomaly_deg": 7.8983,
+   "period_days": 7.1545663
+  },
+  "sol.jupiter.callisto": {
+   "a_km": 1883592.4,
+   "e": 0.007604,
+   "i_deg": 1.9524,
+   "node_deg": 336.7692,
+   "arg_peri_deg": 34.7139,
+   "mean_anomaly_deg": 30.8192,
+   "period_days": 16.6889443
+  },
+  "sol.saturn.mimas": {
+   "a_km": 186002.4,
+   "e": 0.01687,
+   "i_deg": 29.6238,
+   "node_deg": 169.344,
+   "arg_peri_deg": 256.0435,
+   "mean_anomaly_deg": 180.8553,
+   "period_days": 0.9424607
+  },
+  "sol.saturn.enceladus": {
+   "a_km": 238412.0,
+   "e": 0.005403,
+   "i_deg": 28.0455,
+   "node_deg": 169.5403,
+   "arg_peri_deg": 207.2874,
+   "mean_anomaly_deg": 305.2345,
+   "period_days": 1.3702336
+  },
+  "sol.saturn.tethys": {
+   "a_km": 294973.7,
+   "e": 0.001078,
+   "i_deg": 28.4625,
+   "node_deg": 171.6613,
+   "arg_peri_deg": 76.2206,
+   "mean_anomaly_deg": 359.8236,
+   "period_days": 1.8877982
+  },
+  "sol.saturn.dione": {
+   "a_km": 377647.0,
+   "e": 0.002214,
+   "i_deg": 28.0266,
+   "node_deg": 169.5559,
+   "arg_peri_deg": 267.828,
+   "mean_anomaly_deg": 280.841,
+   "period_days": 2.7369026
+  },
+  "sol.saturn.rhea": {
+   "a_km": 527227.2,
+   "e": 0.000715,
+   "i_deg": 28.2823,
+   "node_deg": 169.9471,
+   "arg_peri_deg": 177.8324,
+   "mean_anomaly_deg": 177.3944,
+   "period_days": 4.5175045
+  },
+  "sol.saturn.titan": {
+   "a_km": 1221943.7,
+   "e": 0.02877,
+   "i_deg": 27.7043,
+   "node_deg": 169.0813,
+   "arg_peri_deg": 178.438,
+   "mean_anomaly_deg": 312.4045,
+   "period_days": 15.9454433
+  },
+  "sol.saturn.iapetus": {
+   "a_km": 3564743.0,
+   "e": 0.029513,
+   "i_deg": 16.9712,
+   "node_deg": 138.8572,
+   "arg_peri_deg": 230.9642,
+   "mean_anomaly_deg": 318.5402,
+   "period_days": 79.3392729
+  },
+  "sol.uranus.ariel": {
+   "a_km": 190955.5,
+   "e": 0.000418,
+   "i_deg": 97.7189,
+   "node_deg": 167.6661,
+   "arg_peri_deg": 241.8287,
+   "mean_anomaly_deg": 209.9778,
+   "period_days": 2.520383
+  },
+  "sol.uranus.umbriel": {
+   "a_km": 265991.7,
+   "e": 0.003389,
+   "i_deg": 97.7153,
+   "node_deg": 167.7256,
+   "arg_peri_deg": 60.1677,
+   "mean_anomaly_deg": 43.4417,
+   "period_days": 4.144183
+  },
+  "sol.uranus.titania": {
+   "a_km": 436331.5,
+   "e": 0.000823,
+   "i_deg": 97.7617,
+   "node_deg": 167.6443,
+   "arg_peri_deg": 238.5654,
+   "mean_anomaly_deg": 304.8624,
+   "period_days": 8.7058703
+  },
+  "sol.uranus.oberon": {
+   "a_km": 583597.0,
+   "e": 0.002009,
+   "i_deg": 97.9058,
+   "node_deg": 167.7077,
+   "arg_peri_deg": 213.6687,
+   "mean_anomaly_deg": 305.2709,
+   "period_days": 13.4635034
+  },
+  "sol.uranus.miranda": {
+   "a_km": 129872.6,
+   "e": 0.001226,
+   "i_deg": 97.6502,
+   "node_deg": 163.1811,
+   "arg_peri_deg": 78.8028,
+   "mean_anomaly_deg": 156.5638,
+   "period_days": 1.4134669
+  },
+  "sol.neptune.triton": {
+   "a_km": 354765.0,
+   "e": 0.000143,
+   "i_deg": 129.1208,
+   "node_deg": 222.9254,
+   "arg_peri_deg": 107.744,
+   "mean_anomaly_deg": 341.0109,
+   "period_days": 5.8768437
+  },
+  "sol.pluto.charon": {
+   "a_km": 19595.8,
+   "e": 0.000161,
+   "i_deg": 112.8878,
+   "node_deg": 227.3931,
+   "arg_peri_deg": 172.3869,
+   "mean_anomaly_deg": 127.9594,
+   "period_days": 6.3872221
+  }
+ }
+}

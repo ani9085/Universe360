@@ -1,0 +1,106 @@
+{
+ "notes": "행성마다 진짜 산과 강 이야기. words 는 '이곳은' 종이에, top 은 산꼭대기에 처음 올랐을 때 보여 준다. 나머지 곳의 산과 강은 상상이라 싣지 않는다.",
+ "places": {
+  "sol.earth": {
+   "words": "지구에서 가장 긴 산맥은 바닷속에 있어요. 거의 다 물에 잠긴 채 지구를 휘감는데, 길이가 6만 5천 km쯤 돼요.",
+   "top": "지구에서 가장 긴 산맥은 바닷속에 있어요.",
+   "sources": [
+    "https://oceanexplorer.noaa.gov/ (중앙 해령)",
+    "https://oceanservice.noaa.gov/facts/midoceanridge.html"
+   ]
+  },
+  "sol.earth.moon": {
+   "words": "달의 해들리 골짜기는 물이 아니라 용암이 지나간 길로 보고 있어요. 1971년에 아폴로 15호 우주인들이 깊이 370 m쯤 되는 그 가장자리에 섰어요.",
+   "top": "달의 구불구불한 골짜기는 옛날에 용암이 지나간 길이에요.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Rima_Hadley",
+    "https://www.dlr.de/en/images/moon-special/hadley-rille-on-the-moon"
+   ]
+  },
+  "sol.mercury": {
+   "words": "수성은 속이 식으면서 조금씩 쪼그라들어요. 그때 땅이 접히면서 높이가 1.6 km를 넘는 절벽도 생겼어요. 햇빛이 닿지 않는 북극 구덩이 속에는 얼음이 있어요.",
+   "top": "진짜 수성에는 높이가 1.6 km를 넘는 절벽도 있어요.",
+   "sources": [
+    "https://www.nasa.gov/solar-system/the-incredible-shrinking-mercury-is-active-after-all/",
+    "https://www.jpl.nasa.gov/news/nasa-spacecraft-finds-new-mercury-water-ice-evidence/"
+   ]
+  },
+  "sol.venus": {
+   "words": "금성에는 용암이 지나간 길이 남아 있어요. 그 가운데 발티스 계곡은 길이가 6,800 km쯤이라 나일강보다도 길어요.",
+   "top": "진짜 금성에는 나일강보다 긴 용암 길이 있어요.",
+   "sources": [
+    "https://www.jpl.nasa.gov/news/longest-channel-in-the-solar-system-discovered",
+    "https://en.wikipedia.org/wiki/Baltis_Vallis"
+   ]
+  },
+  "sol.mars": {
+   "words": "올림푸스몬스는 둘레 벌판에서 26 km쯤 솟아 있어요. 예제로 크레이터에는 35억 년도 더 전에 강물이 호수로 흘러든 자국이 남아 있어요.",
+   "top": "진짜 화성의 올림푸스몬스는 둘레 벌판에서 26 km쯤 솟아 있어요.",
+   "sources": [
+    "https://science.nasa.gov/photojournal/pj-olympus-mons-26/",
+    "https://science.nasa.gov/mission/mars-2020-perseverance/science-highlights/"
+   ]
+  },
+  "sol.jupiter": {
+   "words": "진짜 목성에는 산도 강도 없어요. 빠른 바람이 구름을 갈라 밝은 띠와 어두운 띠를 만들어요.",
+   "top": "진짜 목성에는 산이 없어요. 이 산은 구름을 뭉쳐 쌓았어요.",
+   "sources": [
+    "https://science.nasa.gov/jupiter/jupiter-facts/"
+   ]
+  },
+  "sol.jupiter.io": {
+   "words": "이오에는 화산이 400개 넘게 있어요. 로키 파테라라는 용암 호수는 너비가 200 km쯤 돼요.",
+   "top": "이오에는 화산이 400개 넘게 있어요.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Volcanism_on_Io",
+    "https://en.wikipedia.org/wiki/Loki_Patera"
+   ]
+  },
+  "sol.jupiter.europa": {
+   "words": "유로파의 얼음에는 갈라진 금이 수없이 나 있어요. 나란히 솟은 얼음 등성이 한 쌍은 높이가 300 m를 넘고, 그 사이 골짜기는 너비가 1.5 km쯤이에요.",
+   "top": "유로파에는 높이가 300 m를 넘는 얼음 등성이가 나란히 솟아 있어요.",
+   "sources": [
+    "https://www.jpl.nasa.gov/images/pia01664-three-dimensional-view-of-double-ridges-on-europa"
+   ]
+  },
+  "sol.saturn": {
+   "words": "토성 고리에서도 솟은 곳이 있어요. 2009년에 카시니 탐사선은 B 고리 가장자리에서 얼음 알갱이가 2.5 km나 솟은 모습과 긴 그림자를 찍었어요.",
+   "top": "진짜 토성 고리에도 얼음 알갱이가 2.5 km나 솟은 곳이 있어요.",
+   "sources": [
+    "https://www.nasa.gov/image-article/tallest-peaks/",
+    "https://www.jpl.nasa.gov/images/pia12796-long-spiky-shadows/"
+   ]
+  },
+  "sol.saturn.titan": {
+   "words": "타이탄의 비드 강은 400 km 넘게 흘러 바다로 들어가요. 양쪽 절벽은 높은 곳이 570 m쯤 돼요. 지금까지 알려진 가장 높은 산은 3,337 m예요.",
+   "top": "타이탄에서 지금까지 알려진 가장 높은 산은 3,337 m예요.",
+   "sources": [
+    "https://www.jpl.nasa.gov/news/cassini-finds-flooded-canyons-on-titan/",
+    "https://www.nature.com/articles/536253a",
+    "https://en.wikipedia.org/wiki/Mithrim_Montes"
+   ]
+  },
+  "sol.uranus": {
+   "words": "진짜 천왕성에는 산도 강도 없어요. 무게의 80%가 넘는 부분이 물과 메탄과 암모니아가 섞인 뜨겁고 진한 유체예요.",
+   "top": "진짜 천왕성에는 산이 없어요. 이 산은 구름 이불을 쌓았어요.",
+   "sources": [
+    "https://science.nasa.gov/uranus/facts/"
+   ]
+  },
+  "sol.neptune": {
+   "words": "진짜 해왕성에는 산도 강도 없어요. 두꺼운 공기가 깊어질수록 뜨거운 물과 녹은 얼음으로 이어져요.",
+   "top": "진짜 해왕성에는 산이 없어요. 이 산은 종이를 접었어요.",
+   "sources": [
+    "https://science.nasa.gov/neptune/facts"
+   ]
+  },
+  "sol.pluto": {
+   "words": "명왕성의 텐징산은 단단한 물얼음으로 된 산이고, 6.2 km쯤 솟아 있어요. 그 곁의 벌판에서는 무른 질소 얼음이 빙하처럼 흘러요.",
+   "top": "진짜 명왕성에는 6.2 km쯤 솟은 얼음산이 있어요.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Tenzing_Montes",
+    "https://en.wikipedia.org/wiki/Geology_of_Pluto"
+   ]
+  }
+ }
+}
