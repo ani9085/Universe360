@@ -588,6 +588,9 @@ func _act(word: String) -> void:
 		"key":
 			# 글쇠를 누른 것처럼. key=album 이면 우표첩(B)
 			await press("u360_" + value)
+		"calm":
+			# 움직임 줄이기. calm=1 켜기, calm=0 끄기(설정 파일에 남으므로 끝에 꺼 둔다)
+			preload("res://src/ui/settings.gd").set_value("calm", value == "1")
 		"met":
 			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>
 			_change(func(state: Dictionary) -> void:

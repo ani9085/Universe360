@@ -3,6 +3,11 @@ extends RefCounted
 
 const Main := preload("res://scenes/main/main.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
+const Walker := preload("res://scenes/surface/walker.gd")
+const Neighbours := preload("res://scenes/surface/neighbours.gd")
+const Figure := preload("res://scenes/characters/figure.gd")
+
+const LENS := 44.0            ## 카메라의 화각(walker.gd)
 
 
 ## 이름표가 하는 일 가운데 종이를 펼치고 접을 때 부르는 것만
@@ -25,6 +30,7 @@ static func run(t: RefCounted) -> void:
 	_while_reading(t)
 	_crowded(t)
 	_outside(t)
+	_faces(t)
 
 
 ## 창을 띄우지 않고 종이와 쪽지만 세운 게임
@@ -152,3 +158,41 @@ static func _outside(t: RefCounted) -> void:
 	main.news("친구가 왔어요!", "good")
 	t.ok("친구가 왔어요!" in _shown(main), "방에서는 소식이 곧 방의 일이라 바로 알린다")
 	_clear(main)
+
+
+## 긴 편지가 화면을 많이 덮어도 둘의 얼굴이 종이 위에 다 보이는가. 모든 별의 이웃과 주인공을 짝지어 잰다.
+static func _faces(t: RefCounted) -> void:
+	t.suite("screens — 긴 편지 위로 두 얼굴이 보인다")
+	var game: RefCounted = t.session(360, false)
+	var measure := func(made: Array) -> Vector2:
+		var doll: Node3D = Figure.new().setup(made[0], made[1])
+		var both := Vector2(doll.chin(), doll.crown()) * doll.scale.x
+		doll.free()
+		return both
+	var heroes: Array = game.worlds.hero_ids().map(func(id: String) -> Vector2: return measure.call([id, {"size": Walker.SIZE, "helmet": id not in ["dalgrak", "kkomul"]}]))
+	var odd: Array = []
+	var hidden: Array = []
+	var cut: Array = []
+	var farthest := 0.0
+	for place: String in game.worlds.world_ids():
+		var people: Array = game.worlds.neighbours(place, "haru")
+		for index: int in range(people.size()):
+			var guest: Vector2 = measure.call(Neighbours.figure_of(place, index, people[index]))
+			if guest.x < 0.4 or guest.y - guest.x < 1.0 or guest.y > 13.0:
+				odd.append("%s %s %s" % [place, people[index]["name"], guest])
+			for hero: Vector2 in heroes:
+				var low := minf(hero.x, guest.x)
+				var high := maxf(hero.y, guest.y)
+				for edge: float in [0.24, 0.28, 0.36, 0.45, 0.55]:
+					var seen := Walker.talk_view(edge, low, high, LENS)
+					farthest = maxf(farthest, seen.x)
+					if Walker.talk_row(low, seen.x, seen.y, LENS) > edge - Walker.TALK_HEM + 0.002:
+						hidden.append([place, index, edge])
+					if edge >= 0.28 and Walker.talk_row(high, seen.x, seen.y, LENS) < 0.0:
+						cut.append([place, index, edge])
+	t.eq(odd, [], "턱과 정수리의 높이를 모형에서 바르게 잰다")
+	t.eq(hidden, [], "종이가 화면의 4분의 3을 덮어도 턱이 종이에 가리지 않는다")
+	t.eq(cut, [], "가장 긴 편지(위에 28%%가 남는다)에서도 정수리가 화면 안에 있다")
+	t.ok(farthest <= Walker.TALK_FAR, "카메라는 %.0f m 까지만 물러난다(가장 멀리 %.1f m)" % [Walker.TALK_FAR, farthest])
+	t.eq(Walker.talk_view(0.62, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 짧으면 늘 보던 자리 그대로다")
+	t.eq(Walker.talk_view(1.0, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 없을 때도 그대로다")

@@ -820,6 +820,8 @@ func _process(delta: float) -> void:
 	walker.company = folk.ways()
 	walker.elbows = folk.rooms()
 	walker.shake = _ship.shake
+	if _talking >= 0:
+		walker.show_above(_paper_edge())
 	if _ship.busy():
 		# 카메라가 로켓을 따라 고개를 든다.
 		walker.raise = minf(_ship.height * 0.62, 88.0)
@@ -1025,7 +1027,7 @@ func talk_to(index: int) -> void:
 	_hide_title()
 	_talking = index
 	walker.stop()
-	walker.begin_talk(folk.way_of(index))
+	walker.begin_talk(folk.way_of(index), folk.people[index]["node"])
 	folk.lens = walker.talk_lens()
 	var sheet := TalkSheet.new()
 	var node: Node3D = folk.people[index]["node"]
@@ -1086,6 +1088,14 @@ func talk_to(index: int) -> void:
 	sheet.asked_hint.connect(func() -> void: sheet.tell_hint(_give_hint()))
 	sheet.setup_talk(_main, _place, index)
 	_main.open_sheet(sheet, false)
+
+
+## 이야기 종이의 윗변이 화면 어디쯤인가(0 맨 위, 1 맨 아래)
+func _paper_edge() -> float:
+	var sheet: Control = _main.sheet()
+	if not (sheet is TalkSheet) or sheet.panel.size.y < 1.0:
+		return walker.paper
+	return sheet.panel.global_position.y / maxf(sheet.get_viewport_rect().size.y, 1.0)
 
 
 ## 첫인사의 몸짓을 둘이 해 보인다. 땅에 그린 그림은 이야기가 끝나면 지운다.
