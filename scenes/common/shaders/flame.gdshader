@@ -49,7 +49,7 @@ void fragment() {
 	float lick = noise(vec2(spot.x * 4.2 - seed, spot.y * 7.0 - t * 1.7)) - 0.5;
 	float body = mix(0.42, 0.86, smoothstep(0.0, 0.22, y)) * pow(max(1.0 - y, 0.0), 0.72);
 	float d = abs(spot.x + wave * 0.42 * y) / max(body, 0.001) + lick * 0.55 * smoothstep(0.05, 0.7, y);
-	float soft = fwidth(d) * 1.2 + 0.02;
+	float soft = min(fwidth(d) * 1.2 + 0.02, 0.3);       // 불꽃 끝에서는 d 가 갑자기 커져 가는 선이 남는다
 	float shown = (1.0 - smoothstep(1.0 - soft, 1.0 + soft, d)) * step(0.0, 1.0 - y);
 	vec3 paint = rim_color;
 	paint = mix(paint, outer_color, 1.0 - smoothstep(0.84 - soft, 0.84 + soft, d + y * 0.12));

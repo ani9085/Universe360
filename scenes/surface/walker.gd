@@ -20,6 +20,8 @@ const FARTHEST := 760.0
 const TALK_GAP := 11.5            ## 이야기할 때 둘 사이(m). 이보다 가까우면 한 걸음 물러선다
 const WALK_ON: Array = ["ice", "frozen", "dry"]
 const ELBOW := 5.2                ## 이웃을 뚫고 지나가지 않게 두는 틈
+const SLIM := 0.6                 ## 사방이 막혔을 때만 이웃 곁의 틈을 이만큼으로 줄여 비집고 나온다
+const JAM := 6.0                  ## 이만큼(m) 걸으려 했는데 그 절반도 못 벗어났으면 끼인 것으로 본다
 
 var hero: Node3D
 var camera: Camera3D
@@ -70,9 +72,17 @@ var _route: Array = []           ## 물을 돌아가는 길목(단위 벡터). �
 var _finder: RefCounted
 var _look_wait := 0.0
 var _planned := false            ## 걸려서 길을 새로 찾아 본 적이 있는가
-var _stuck := 0
+var _stuck := 0.0                ## 걸린 채로 걸으려 한 길이(m)
 var _stuck_at := INF
 var _side := 0                   ## 막힌 것을 어느 쪽으로 돌아가는 중인가. 1 왼쪽, -1 오른쪽, 0 막힌 것이 없음
+var _back := 0                   ## 막다른 틈에서 되돌아 나올 때 고집할 쪽. 0 이면 가까운 쪽을 고른다
+var _back_left := 0.0            ## 그 고집을 이만큼(m) 더 걸을 때까지 지킨다
+var _mark := Vector3.INF         ## 나아가고 있는지 견주어 볼 자리
+var _tried := 0.0                ## 그 자리를 지난 뒤 걸으려 한 길이(m)
+var _exit := Vector3.ZERO        ## 사방이 빽빽할 때 더듬어 찾은 빠져나갈 쪽
+var _exit_left := 0.0
+var _slim := false               ## 어깨를 움츠리고 이웃 사이를 비집고 나오는 중
+var _look_after := 0.0           ## 이만큼(m) 더 걸으려 한 뒤에야 사방이 막혔는지 다시 살핀다
 var _floor := 0.0
 var _lag := 0.0                   ## 턱을 넘을 때 아직 따라잡지 못한 높이
 
@@ -144,8 +154,11 @@ func walk_to(way: Vector3, done: Callable = Callable()) -> void:
 	goal = way
 	goal_done = done
 	_side = 0
+	_back = 0
+	_exit_left = 0.0
+	_mark = Vector3.INF
 	_planned = false
-	_stuck = 0
+	_stuck = 0.0
 	_stuck_at = INF
 	_plan(false)
 
@@ -190,7 +203,10 @@ func update(delta: float) -> void:
 			steer = steer.limit_length(1.0)
 			var forward := tangent(ahead, normal)
 			var right := forward.cross(normal).normalized()
-			_step((forward * steer.y + right * steer.x).normalized(), SPEED * steer.length() * delta)
+			var pace := SPEED * steer.length() * delta
+			_step((forward * steer.y + right * steer.x).normalized(), pace)
+			if _is_jammed(pace):
+				_feel_around()
 			# 옆으로 걸으면 카메라가 천천히 따라 돈다.
 			ahead = ahead.rotated(normal, -steer.x * 0.75 * delta)
 			walking = true
@@ -203,11 +219,15 @@ func update(delta: float) -> void:
 					done.call()
 			else:
 				var before := normal
-				_step(_way_around(_next_stop(delta)), minf(SPEED * delta, left))
+				var length := minf(SPEED * delta, left)
+				_step(_way_around(_next_stop(delta)), length)
+				var jammed := _is_jammed(length)
 				walking = true
 				var turn_to := ahead.signed_angle_to(heading, normal)
 				ahead = ahead.rotated(normal, clampf(turn_to, -1.0, 1.0) * delta * 0.9)
-				if _leap.is_empty() and RADIUS * before.angle_to(normal) < SPEED * delta * 0.12:
+				if jammed and _turn_back():
+					pass
+				elif _leap.is_empty() and RADIUS * before.angle_to(normal) < SPEED * delta * 0.12:
 					# 걸렸다. 한 번은 길을 새로 찾아 보고, 그래도 안 되면 그 자리에서 멈춘다.
 					if not _planned:
 						_planned = true
@@ -219,10 +239,10 @@ func update(delta: float) -> void:
 							blocked_done.call()
 					elif distance_to(goal) < _stuck_at - 2.0:
 						_stuck_at = distance_to(goal)
-						_stuck = 0
+						_stuck = 0.0
 					else:
-						_stuck += 1
-						if _stuck > 20:
+						_stuck += length
+						if _stuck > JAM * 2.0:
 							var given_up := goal_done
 							stop()
 							if given_up.is_valid():
@@ -250,6 +270,8 @@ func update(delta: float) -> void:
 ## 눌러서 걸을 때 나아갈 방향. 둥근 것(집, 바위, 시설, 서 있는 이웃)이 길을 막으면 그 곁을 스치는 쪽으로 튼다.
 ## 둘 사이가 좁아 지나갈 수 없으면 한 덩어리로 보고 통째로 돌아간다. 한번 고른 쪽은 길이 트일 때까지 바꾸지 않는다.
 func _way_around(target: Vector3) -> Vector3:
+	if _exit_left > 0.0:
+		return tangent(_exit, normal)
 	var straight := tangent(target - normal, normal)
 	var far := normal.angle_to(target)
 	var things: Array = []           ## [가운데, 벌어진 각, 떨어진 각, 곧은 길에서 벗어난 각, 가려진 반쪽 각]
@@ -277,11 +299,80 @@ func _way_around(target: Vector3) -> Vector3:
 		if high - low >= TAU:
 			break
 		if _side == 0:
-			_side = 1 if high < -low else -1
+			_side = _back if _back != 0 else (1 if high < -low else -1)
 		way = straight.rotated(normal, high if _side > 0 else low)
 	if group.is_empty():
 		_side = 0
 	return way
+
+
+## 걷는데도 나아가지 못하고 있는가. 집과 이웃 사이의 막다른 틈에 들어가면 멈춰 서거나 앞뒤로 떤다.
+func _is_jammed(length: float) -> bool:
+	_tried += length
+	_look_after -= length
+	_exit_left -= length
+	if _slim and not _beside_folk():
+		_slim = false
+	if _back != 0:
+		_back_left -= length
+		if _back_left <= 0.0:
+			_back = 0
+	if _mark == Vector3.INF or RADIUS * _mark.angle_to(normal) > JAM * 0.5:
+		_mark = normal
+		_tried = 0.0
+	return _tried > JAM
+
+
+## 끼었을 때 빠져나올 궁리를 한다. 먼저 여태 돌던 쪽을 버리고 반대쪽으로 돌아 나오고, 그래도 끼면 둘레를 더듬는다. 더 해 볼 것이 없으면 false.
+func _turn_back() -> bool:
+	if distance_to(goal) < 14.0 and _push_out(goal).angle_to(goal) * RADIUS > 0.1:
+		return false                  # 이웃 곁이나 집 안을 눌러 다 온 것이다. 더 다가갈 수 없는 것이지 끼인 것이 아니다
+	if _side == 0 or _back != 0:
+		return _feel_around()
+	_side = -_side
+	_back = _side                 # 한동안은 그쪽을 고집해야 같은 틈으로 다시 들어가지 않는다
+	_back_left = 60.0
+	_mark = Vector3.INF
+	return true
+
+
+## 열두 쪽으로 몇 걸음씩 가 본 셈을 해서, 멀리 나갈 수 있는 쪽 가운데 갈 곳에 가까운 쪽을 고른다.
+## 모두 막혔으면 어깨를 움츠려 이웃 곁을 비집고 나온다. 춤추러 모인 이웃들은 주인공이 멀어져야 흩어지므로, 이것이 없으면 갇힌다.
+func _feel_around() -> bool:
+	if _look_after > 0.0 or not _beside_folk():
+		return false
+	_look_after = 24.0
+	_mark = Vector3.INF
+	var all := walls
+	walls = all.filter(func(wall: Dictionary) -> bool: return RADIUS * (normal.angle_to(wall["normal"]) - float(wall["angle"])) < 18.0)
+	var best := INF
+	for turn: int in range(12):
+		var way := tangent(ahead, normal).rotated(normal, TAU * turn / 12.0)
+		var spot := normal
+		for _pace: int in range(28):
+			spot = _push_out((spot + tangent(way, spot) * 0.5 / RADIUS).normalized())
+		if RADIUS * spot.angle_to(normal) < 8.0:
+			continue
+		var left := spot.angle_to(goal) if goal != Vector3.INF else 0.0
+		if left < best:
+			best = left
+			_exit = way
+			_exit_left = 12.0
+	walls = all
+	if best == INF:
+		if _slim:
+			return false
+		_slim = true
+		_look_after = JAM * 0.5          # 움츠린 채로 나갈 쪽을 곧 다시 더듬는다
+	return true
+
+
+## 이웃과 어깨가 닿아 있는가
+func _beside_folk() -> bool:
+	for index: int in range(company.size()):
+		if normal.angle_to(company[index]) < (float(elbows[index]) if index < elbows.size() else ELBOW) / RADIUS + 0.4 / RADIUS:
+			return true
+	return false
 
 
 ## 지금 바라보고 걸을 곳. 물을 돌아가는 길이 있으면 다음 길목이고, 앞의 길목이 곧장 보이면 하나씩 건너뛴다.
@@ -453,18 +544,21 @@ func _wade(delta: float, walking: bool) -> void:
 ## 집·바위·건물의 둥근 자리에서 밀려난다. 부드럽게 미끄러져 돌아간다.
 func _push_out(way: Vector3) -> Vector3:
 	way = beside_walls(way)
+	var nudged := false
 	for index: int in range(company.size()):
 		var other: Vector3 = company[index]
 		var room := _elbow(index)
 		if way.dot(other) > cos(room):
 			var beside := tangent(way - other, other)
 			way = (other * cos(room) + beside * sin(room)).normalized()
-	return way
+			nudged = true
+	# 이웃에게 밀려 벽 속으로 들어가지는 않는다. 이웃 곁에는 여유가 있지만 벽에는 없다.
+	return beside_walls(way) if nudged else way
 
 
 ## 이웃 하나를 비켜 가는 각. 몸집이 큰 이웃은 더 멀리 돈다.
 func _elbow(index: int) -> float:
-	return (float(elbows[index]) if index < elbows.size() else ELBOW) / RADIUS
+	return (float(elbows[index]) if index < elbows.size() else ELBOW) * (SLIM if _slim else 1.0) / RADIUS
 
 
 ## 집, 나무, 바위 밖으로 밀어낸 자리. 붙어 있는 원 둘 사이에 끼지 않게 두 번 본다.

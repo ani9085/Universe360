@@ -23,6 +23,7 @@ const MARS := "sol.mars"
 const GRID_SIZE := 32
 const CELL_M := 16.0
 const LOG_LIMIT := 40
+const HELLOS: Array = ["wave", "echo", "draw", "dance"]      ## 말이 통하지 않을 때의 첫인사 몸짓
 const CAPSULE_LENGTH := 60
 
 const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
@@ -75,10 +76,10 @@ static func new_colony(body_id: String, seed: int, generator_version: int, capac
 
 ## 한 곳의 이웃과 쌓은 사이. greeted·found 는 번호 목록, best 는 놀이 최고 별.
 ## danced 는 그곳의 춤을 배웠는지, dug 는 보물을 팠는지, spins 는 돌림판을 돌린 횟수, last_spin 은 다음에 쉬어야 할 때를 셀 마지막 돌린 때(-1 이면 바로 돌릴 수 있다).
-## yard 는 놀이 보따리의 놀이마다 그곳에서 딴 별 {놀이: 1~3}.
+## yard 는 놀이 보따리의 놀이마다 그곳에서 딴 별 {놀이: 1~3}. hello 는 첫인사 때의 몸짓과 그때 만난 이웃 {kind, who}.
 static func new_bond() -> Dictionary:
 	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0, "gazed": false, "danced": false,
-			"dug": false, "spins": 0, "last_spin": -1, "yard": {}}
+			"dug": false, "spins": 0, "last_spin": -1, "yard": {}, "hello": {}}
 
 
 ## 그곳의 사이. 아직 없으면 빈 값(상태에 넣지는 않는다).
@@ -139,7 +140,7 @@ static func normalize(state: Dictionary) -> Dictionary:
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
-					bond.merge({"dug": false, "spins": 0, "last_spin": -1, "danced": false, "yard": {}})
+					bond.merge({"dug": false, "spins": 0, "last_spin": -1, "danced": false, "yard": {}, "hello": {}})
 	if ship is Dictionary:
 		ship.merge({"drift_at": 0, "way": "", "helper": null, "slow": null})
 	return state
@@ -253,6 +254,9 @@ static func _validate_bonds(state: Dictionary) -> String:
 		if not bond.get("yard") is Dictionary or not bond["yard"].keys().all(func(game: Variant) -> bool: return game is String) or not _ints(bond["yard"], bond["yard"].keys(), 1) \
 				or bond["yard"].values().any(func(stars: int) -> bool: return stars > 3):
 			return Say.t("%s 의 놀이 보따리가 올바르지 않습니다.") % place_id
+		var hello: Variant = bond.get("hello")
+		if not hello is Dictionary or (not hello.is_empty() and (not hello.get("kind") in HELLOS or not _ints(hello, ["who"]) or hello.size() != 2)):
+			return Say.t("%s 의 첫인사가 올바르지 않습니다.") % place_id
 		for list_key: String in ["greeted", "found"]:
 			if not _unique_indices(bond.get(list_key)):
 				return Say.t("%s 의 %s 가 올바르지 않습니다.") % [place_id, list_key]

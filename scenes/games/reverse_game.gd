@@ -18,6 +18,7 @@ var _state := "ask"
 var _clock := 0.0
 var _limit := 5.0
 var _last := -1
+var _missed: Array = []                    ## 마지막에 틀린 것 [시킨 말, 이웃의 손]
 
 
 func info() -> Dictionary:
@@ -27,7 +28,7 @@ func info() -> Dictionary:
 		"how": [[["1", "2", "3"], Say.t("가위, 바위, 보")], Say.t("'져라!'라고 하면 일부러 져야 해요. 이기면 틀린 거예요."), Say.t("시간이 다 되기 전에 골라요. 모두 열 번이에요.")],
 		"why_title": Say.t("금성은 왜 거꾸로일까요?"),
 		"why": Say.t("태양계 행성은 대부분 같은 쪽으로 돌지만, 금성은 반대로 돌아요. 그래서 금성에서는 해가 서쪽에서 떠서 동쪽으로 져요. 까닭은 아직 연구하고 있어요."),
-		"lines": {3: Say.t("거꿀이보다 더 거꾸로 생각했어요!"), 2: Say.t("머리가 빙글빙글하지만 잘 해냈어요."), 1: Say.t("거꾸로 생각하기는 어려워요. 그래도 재미있었죠?")},
+		"lines": {3: Say.t("거꿀이보다 더 거꾸로 생각했어요!"), 2: Say.t("머리가 빙글빙글하지만 잘 해냈어요."), 1: Say.t("거꾸로 생각하기는 어려워요. 낼 손을 소리 내어 말해 보면 쉬워져요.")},
 	}
 
 
@@ -53,6 +54,7 @@ func begin() -> void:
 	_marks_now = []
 	_number = 0
 	_last = -1
+	_missed = []
 	pips(PROMPTS, _marks_now)
 	choices([{"words": Say.t("가위"), "icon": _pictures[0]}, {"words": Say.t("바위"), "icon": _pictures[1]}, {"words": Say.t("보"), "icon": _pictures[2]}])
 	_ask()
@@ -105,10 +107,21 @@ func _answer(picked: int) -> void:
 		stage.cheer_crowd()
 	else:
 		_marks_now.append(-1)
+		_missed = [_order, _hand.shape]
 		pop(Say.t("시간이 다 됐어요") if picked < 0 else Say.t("앗, 거꾸로!"), at, Ui.PAPER, 44)
 		Sfx.play("miss")
 		stage.guest.cheer(0.8)
 	pips(PROMPTS, _marks_now)
+
+
+func result_tip() -> String:
+	if _missed.is_empty():
+		return ""
+	for own: int in range(3):
+		if Hands.judge(own, int(_missed[1])) == ORDERS[_missed[0]][1]:
+			var names := [Say.t("가위"), Say.t("바위"), Say.t("보")]
+			return Say.t("이웃의 손이 %s, 시킨 말이 '%s'이면 낼 손은 %s예요.") % [names[int(_missed[1])], Say.t(ORDERS[_missed[0]][0]), names[own]]
+	return ""
 
 
 func play(delta: float) -> void:

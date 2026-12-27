@@ -1,0 +1,301 @@
+extends "res://src/dev/smoke_driver.gd"
+## 플레이 영상 찍기: 처음 켠 사람이 하듯이 오프닝을 보고, 집배원을 고르고, 지구에서 달까지 가서 첫 놀이를 한다.
+##   tools/film.sh <이름>        소리까지 담아 build/film/<이름>.mp4 로 만든다(스피커로는 나지 않는다)
+## 자동 검사와 같은 손을 쓰지만 사람의 빠르기로 움직이고, 마우스가 화면에 보이고, 글을 읽을 만큼 멈춘다. 상태는 손대지 않는다.
+
+const READ := 0.075              ## 글자 하나를 읽는 데 쓰는 시간(초)
+
+var _hand: Control
+var _spot := Vector2(1240, 820)
+var _ring := 1.0                 ## 누른 자리에 번지는 고리. 1 이면 없다
+var _idle := 9.0
+var _dice := RandomNumberGenerator.new()
+
+
+func setup(main: Node, argument: String) -> void:
+	super(main, argument)
+	_mode = "film"
+
+
+func _ready() -> void:
+	WindowSize.hold(get_window())
+	_dice.seed = 12
+	_main._slow_told = true          # 녹화는 천천히 그려지므로 느린 컴퓨터로 여기고 안내를 띄운다. 영상에는 필요 없다
+	_draw_hand()
+	await _play()
+	_note("통과 %d, 실패 %d" % [_passed, _failures.size()])
+	for failure: String in _failures:
+		_note("실패: " + failure)
+	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+## 녹화는 한 장에 정해진 시간만 흐르므로 진짜 시계로 재지 않는다.
+func _frame() -> float:
+	await get_tree().process_frame
+	return get_process_delta_time()
+
+
+func _process(delta: float) -> void:
+	_idle += delta
+	_ring = minf(_ring + delta * 2.6, 1.0)
+	if _hand != null:
+		_hand.modulate.a = move_toward(_hand.modulate.a, 1.0 if _idle < 2.2 else 0.0, delta * 4.0)
+		_hand.queue_redraw()
+
+
+func _shot(_name: String) -> void:
+	pass
+
+
+# ───────────────────────── 보이는 손 ─────────────────────────
+
+## 녹화에는 운영체제의 마우스가 담기지 않아서 따로 그린다.
+func _draw_hand() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	add_child(layer)
+	_hand = Control.new()
+	_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Ui.full(_hand)
+	_hand.modulate.a = 0.0
+	layer.add_child(_hand)
+	_hand.draw.connect(func() -> void:
+		if _ring < 1.0:
+			_hand.draw_arc(_spot, lerpf(8.0, 44.0, _ring), 0.0, TAU, 40, Color(Ui.STAR, 1.0 - _ring), 5.0, true)
+		var arrow := PackedVector2Array()
+		for point: Vector2 in [Vector2(0, 0), Vector2(0, 33), Vector2(8, 26), Vector2(13.5, 38), Vector2(19.5, 35), Vector2(14, 24), Vector2(24.5, 24)]:
+			arrow.append(_spot + point)
+		_hand.draw_colored_polygon(arrow, Ui.STAMP_PAPER)
+		arrow.append(arrow[0])
+		_hand.draw_polyline(arrow, Ui.INK, 2.5, true)
+	)
+
+
+func _glide(at: Vector2) -> void:
+	var from := _spot
+	var seconds := clampf(from.distance_to(at) / 1500.0, 0.22, 0.75)
+	var spent := 0.0
+	while spent < seconds:
+		_idle = 0.0
+		var part := smoothstep(0.0, 1.0, spent / seconds)
+		var next := from.lerp(at, part) + Vector2(0, -sin(part * PI) * from.distance_to(at) * 0.05)
+		_mouse(next, MOUSE_BUTTON_NONE, false, next - _spot)
+		_spot = next
+		spent += await _frame()
+	_spot = at
+	_mouse(at)
+
+
+func _click(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	await _glide(at)
+	await _wait(0.18)
+	_ring = 0.0
+	_idle = 0.0
+	await super(at, button)
+
+
+func _drag(from: Vector2, by: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	await _glide(from)
+	_mouse(from, button, true)
+	var spent := 0.0
+	var seconds := clampf(by.length() / 420.0, 0.5, 1.8)
+	while spent < seconds:
+		var next := from + by * smoothstep(0.0, 1.0, minf(spent / seconds, 1.0))
+		_mouse(next, MOUSE_BUTTON_NONE, false, next - _spot, 1 << (button - 1))
+		_spot = next
+		_idle = 0.0
+		spent += await _frame()
+	_mouse(from + by, button, false)
+	_spot = from + by
+	await get_tree().process_frame
+
+
+## 펼쳐진 종이의 글을 읽을 만큼 기다린다.
+func _read_page(least: float = 1.6, most: float = 7.0) -> void:
+	var sheet: Node = _main.sheet()
+	var letters := 0
+	if sheet != null:
+		for label: Node in sheet.find_children("*", "Label", true, false):
+			if (label as Label).is_visible_in_tree():
+				letters += (label as Label).text.length()
+	await _wait(clampf(letters * READ, least, most))
+
+
+# ───────────────────────── 이야기 ─────────────────────────
+
+func _play() -> void:
+	_session().save_store.delete_all()
+	_main.show_opening()
+	if "--only=play" in preload("res://src/dev/args.gd").list():       # 놀이 쪽만 고칠 때는 오프닝을 건너뛴다
+		_main.view.jump(37.0)
+	await _until(func() -> bool: return not _main.view.has_method("jump"), 60.0)
+	await _wait(3.2)
+	await _pick_hero()
+	await _look_around()
+	await _meet_chief()
+	await _open_map()
+	await _to_moon()
+	await _on_the_moon()
+
+
+func _pick_hero() -> void:
+	await _press("집배원 고르기")
+	await _wait(2.6)
+	for _turn: int in range(4):
+		await _key(KEY_RIGHT)
+		await _wait(1.5)
+	await _key(KEY_RIGHT)
+	await _wait(2.0)
+	var hero: String = _main.view._heroes[_main.view._index]["id"]
+	await _press(Say.t("%s 함께 떠나기") % Korean.josa(_session().worlds.hero(hero)["name"], "와"))
+	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 8.0), "지구에 내려선다")
+
+
+func _look_around() -> void:
+	var view: Node = _main.view
+	await _until(func() -> bool: return not view._landing, 8.0)
+	await _wait(3.6)
+	await _hold(KEY_W, 1.3)
+	await _key(KEY_SPACE)
+	await _wait(1.0)
+	await _drag(Vector2(980, 430), Vector2(330, 20), MOUSE_BUTTON_RIGHT)
+	await _wait(0.6)
+	await _drag(Vector2(1240, 440), Vector2(-330, -20), MOUSE_BUTTON_RIGHT)
+	await _wait(0.6)
+	await _click(_bare_ground(view))
+	await _wait(1.6)
+
+
+func _meet_chief() -> void:
+	var view: Node = _main.view
+	_check(await _walk_to(view.folk.way_of(0), 11.0, 24.0), "국장님 앞까지 간다")
+	await _wait(1.4)
+	await _key(KEY_F)
+	await _wait(1.0)
+	await _read_page(3.0, 6.0)
+	# 국장님이 첫 편지를 건넨다. 지구의 놀이는 하지 않고 바로 떠난다
+	await _press("첫 편지 받기")
+	await _wait(1.4)
+	await _read_page(5.0, 8.0)
+	await _press("가방에 넣기")
+	await _wait(1.2)
+	await _read_page(2.4, 4.5)
+	await _press("지도 펴고 떠나기")
+	await _wait(2.8)
+
+
+func _open_game() -> void:
+	for child: Node in _main.sheet()._acts.get_children():
+		if child is Button and child.has_meta("wait"):
+			await _press((child as Button).text)
+			await _wait(1.2)
+			break
+	if _check(_main.sheet() != null and _main.sheet().has_method("start_play"), "놀이가 열린다"):
+		await _read_page(4.0, 6.5)
+		await _press("시작하기")
+		var game: Control = _main.sheet()
+		_check(await _until(func() -> bool: return game.phase == "play", 5.0), "놀이가 시작된다")
+
+
+## 떡방아: 고리가 겹치는 때에 Space. 사람처럼 조금씩 어긋난다.
+func _mill_game() -> void:
+	var game: Control = _main.sheet()
+	var number := -1
+	var off := 0.0
+	while is_instance_valid(game) and game.phase == "play":
+		if game._number != number:
+			number = game._number
+			off = absf(_dice.randfn(0.0, 0.035)) + (0.10 if number == 1 else 0.0)
+		if game._hit == 0 and ((game._state == "fall" and game._fall - game._clock <= off) or game._state == "rest"):
+			await _key(KEY_SPACE)
+			continue
+		await _frame()
+	_check(is_instance_valid(game) and game._earned >= 1, "떡방아를 마친다")
+
+
+func _after_game() -> void:
+	var game: Control = _main.sheet()
+	_check(await _until(func() -> bool: return game.phase == "result" and _find(game._home_words()) != null, 12.0), "결과가 나온다")
+	await _wait(1.8)
+	await _read_page(4.0, 6.5)
+	await _press(game._home_words())
+	await _wait(2.2)
+
+
+## 지도를 펴고 우주 끝까지 멀어졌다가 돌아온다.
+func _open_map() -> void:
+	var view: Node = _main.view
+	if not _check(_main._view_kind == "cosmos", "지도를 편다"):
+		return
+	for stop: int in range(1, 8):
+		await _click(view.ruler._rows[stop].get_global_rect().get_center())
+		await _wait(2.4)
+	await _click(view.ruler._rows[0].get_global_rect().get_center())
+	await _wait(2.6)
+
+
+func _to_moon() -> void:
+	const MOON := "sol.earth.moon"
+	if _main.view.pick != MOON:
+		await _click(_main.view.labels.screen_of(MOON))
+		await _wait(1.0)
+	await _press(_go_to(MOON))
+	await _wait(1.0)
+	var card: Control = _main.sheet()
+	if _check(card != null and card.has_method("setup_card"), "행성 카드가 펼쳐진다"):
+		await _read_page(5.0, 7.0)
+		await _press(_go_to(MOON), card)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.FLIGHT, 6.0), "달로 떠난다")
+	await _wait(2.4)
+	var flight: Node = _main.view.flight
+	if flight != null:
+		await _catch_letters(flight)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 90.0), "달에 닿는다")
+	await _wait(2.4)
+	await _hold(KEY_D, 1.0)
+	await _wait(0.8)
+	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name(MOON)))
+
+
+func _on_the_moon() -> void:
+	_check(await _until(func() -> bool: return _main._view_kind == "surface:sol.earth.moon", 6.0), "달에 내린다")
+	var view: Node = _main.view
+	await _until(func() -> bool: return not view._landing, 8.0)
+	await _wait(3.0)
+	await _hold(KEY_W, 0.8)
+	await _key(KEY_SPACE)
+	await _wait(1.8)
+	var post: Dictionary = _session().bond.delivery(_state())
+	var who: int = view.folk.find(post["to_name"])
+	_check(await _walk_to(view.folk.way_of(who), 11.0, 30.0), "받는 이 앞까지 걸어간다")
+	await _wait(1.4)
+	await _key(KEY_F)
+	await _wait(1.2)
+	var talk: Control = _main.sheet()
+	await _read_page(3.4, 5.0)
+	await _press("그림 그려 보이기", talk)
+	await _wait(1.0)
+	await _read_page(5.0, 7.5)
+	await _press("이야기 나누기", talk)
+	await _wait(1.0)
+	await _read_page(3.0, 5.5)
+	await _press("편지 건네기")
+	await _wait(1.0)
+	await _read_page(3.6, 7.0)
+	await _press("답장 받기")
+	await _wait(1.0)
+	await _read_page(3.6, 7.0)
+	await _press("답장 챙기기")
+	await _wait(1.2)
+	await _read_page(2.4, 4.5)
+	await _open_game()
+	await _mill_game()
+	await _after_game()
+	# 마을로 돌아와 이웃과 춤춘다
+	await _walk_to(view.folk.way_of(who), 11.0, 12.0)
+	await _wait(0.6)
+	await _key(KEY_G)
+	_check(await _until(func() -> bool: return view.floor_.lesson == "follow", 12.0), "이웃이 이곳의 춤을 보여 준다")
+	await _wait(9.0)
+	await _hold(KEY_S, 0.5)
+	await _wait(3.0)

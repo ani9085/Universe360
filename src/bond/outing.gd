@@ -81,6 +81,12 @@ func hunting(state: Dictionary, place_id: String) -> bool:
 	return not bond["dug"] and map_keeper(place_id) in bond["greeted"]
 
 
+## 여럿을 해야 찍는 도장(인사, 숨은 물건)은 지금까지 몇이나 했는지. Vector2i(한 것, 모두)
+func stamp_part(state: Dictionary, place_id: String, kind: String) -> Vector2i:
+	var bond := Schema.bond_of(state, place_id)
+	return Vector2i(bond["greeted"].size(), _balance.native_count(place_id)) if kind == "greet" else Vector2i(bond["found"].size(), _balance.found_count(place_id))
+
+
 func stamped(state: Dictionary, place_id: String) -> Array:
 	return state["stamps"].get(place_id, [])
 

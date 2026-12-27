@@ -10,6 +10,7 @@ signal wants_game(id: String)
 signal asked_hint
 signal wants_sky
 signal wants_map
+signal wants_chart
 signal gestured(kind: String)
 
 const Schema := preload("res://src/contracts/schema.gd")
@@ -20,28 +21,33 @@ const Speech := preload("res://scenes/ui/speech.gd")
 const Alien := preload("res://src/content/alien.gd")
 const Line := preload("res://scenes/ui/alien_line.gd")
 const TongueSheet := preload("res://scenes/ui/tongue_sheet.gd")
+const Greetings := preload("res://src/content/greetings.gd")
+const FirstEnvelope := preload("res://scenes/ui/first_envelope.gd")
 
 const WIDE := 760.0
 const NARROW := 600.0          ## 휴대폰에서는 할 일을 두 줄로 나란히 놓아 종이를 낮춘다
 const ACTS := 470.0
 const MOST := 5              ## 한 번에 보여 주는 단추 수
-## 말이 통하지 않을 때 마음을 전하는 몸짓 [단추, 그다음에 일어난 일]
-const GESTURES := {
-	"wave": ["손 흔들기", "손을 크게 흔들었어요. %s 똑같이 흔들어요."],
-	"echo": ["들은 말 따라 하기", "들은 소리를 따라 했어요. %s 깜짝 놀라 다시 말해 줘요."],
-	"draw": ["그림 그려 보이기", "땅에 지구와 우체통을 그렸어요. %s 그 옆에 자기 집을 그려요."],
-	"dance": ["춤춰 보이기", "내가 좋아하는 춤을 췄어요. %s 신이 나서 자기 춤을 보여 줘요."],
-}
 ## 이곳 말로 말했을 때 이웃이 하는 말
 const DELIGHT: Array = ["와, 방금 우리말로 한 거야? 한 번만 더 해 줘!", "소리가 조금 웃기지만 다 알아들었어.", "우리 할머니가 들으면 깜짝 놀라실 거야.",
 		"너희 말로는 뭐라고 해? 나도 따라 해 볼게.", "발음이 나보다 좋은데? 언제 연습했어?"]
 
 var stops_walk := true
+## 첫 만남과 편지, 답장을 읽는 동안에는 쪽지를 미룬다. 편지를 전한 이야기에서는 종이를 덮을 때까지,
+## 화면이 작은 기기에서는 이야기하는 내내 미룬다. 종이 위로 둘의 얼굴만 남기기 위해서다.
+var quiet_toasts: bool:
+	get:
+		return _small or _handed or _page in ["first", "understood", "hand", "letter"]
+var remembered := ""           ## 처음 만난 날의 몸짓. 다시 찾아온 자리에서 이 이웃이 그 인사를 먼저 건넨다
 
 var _main: Node
 var _where := ""
 var _index := 0
 var _person: Dictionary = {}
+var _small := false            ## 화면이 작은 기기
+var _handed := false           ## 이번 이야기에서 편지를 전했다
+var _left: VBoxContainer
+var _names: HBoxContainer
 var _speech: Label
 var _extra: VBoxContainer
 var _acts: Container
@@ -53,6 +59,7 @@ var _line: HFlowContainer
 var _links: HBoxContainer
 var _last: Dictionary = {}
 var _praise := 0
+var _hello := ""               ## 방금 첫인사로 고른 몸짓
 
 
 func setup_talk(main: Node, place: String, index: int) -> void:
@@ -61,13 +68,14 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	_index = index
 	var session: RefCounted = main.session
 	_person = session.worlds.neighbour(place, index, session.captain_id())
-	var small := Touch.on and Touch.grow > 1.1
-	LEFT = NARROW if small else WIDE
+	_small = Touch.on and Touch.grow > 1.1
+	LEFT = NARROW if _small else WIDE
 	setup(_person["name"], 1280, {"side": "bottom", "shade": false, "head": false})
 	var line := Ui.row(40)
 	body.add_child(line)
 	var left := Ui.column(12)
-	left.custom_minimum_size = Vector2(LEFT, 176 if small else 232)
+	left.custom_minimum_size = Vector2(LEFT, 176 if _small else 232)
+	_left = left
 	line.add_child(left)
 	var names := Ui.row(14)
 	names.add_child(Ui.title(_person["name"]))
@@ -75,6 +83,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	kind.size_flags_vertical = Control.SIZE_SHRINK_END
 	names.add_child(kind)
 	left.add_child(names)
+	_names = names
 	_how = Alien.tongue(place)
 	if not _how.is_empty():
 		_links = Ui.row(24)
@@ -96,7 +105,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 		_speech.utterer().over.connect(_line.light.bind(-1))
 	_extra = Ui.column(8)
 	left.add_child(_extra)
-	if small:
+	if _small:
 		_acts = GridContainer.new()
 		_acts.add_theme_constant_override("h_separation", 10)
 		_acts.add_theme_constant_override("v_separation", 10)
@@ -108,10 +117,15 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	var shut := Ui.icon_button("close", Say.t("그만 이야기하기 (Esc)"), close)
 	shut.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	line.add_child(shut)
+	if _small:
+		_main.read_quietly.call_deferred(true)      # 종이가 펼쳐진 다음에 둘레를 비운다
 	var greeted: bool = index in Schema.bond_of(session.state(), place)["greeted"]
 	if greeted:
 		_say(_person["talk"])
 		_show_choices()
+		if not remembered.is_empty():
+			_extra.add_child(Ui.para(Say.t(Greetings.again(remembered)) % Korean.josa(_person["name"], "이"), LEFT, Ui.BODY, Ui.INK_SOFT))
+			gestured.emit.call_deferred("again:" + remembered)
 	elif not _how.is_empty() and Schema.bond_of(session.state(), place)["greeted"].is_empty():
 		_first_contact()
 	else:
@@ -135,11 +149,57 @@ func _fold() -> void:
 
 
 func _greet() -> void:
-	_main.session.dispatch({"type": "GREET", "place_id": _where, "neighbour_id": _index})
+	var hello := {"type": "GREET", "place_id": _where, "neighbour_id": _index}
+	if not _hello.is_empty():
+		hello["hello"] = _hello
+	_main.session.dispatch(hello)
 	_say(_person["hello"])
 	cheered.emit.call_deferred(_person.get("mood", "happy"))
 	_show_word()
+	if _leaves_first():
+		Ui.clear(_acts)
+		var take := Ui.action(Say.t("첫 편지 받기"), _hand_over)
+		_acts.add_child(take)
+		Ui.focus(take)
+		return
 	_show_choices()
+
+
+# ── 첫 편지 ──
+
+## 국장님과 이야기하고 있고, 아직 첫 편지를 전하지 않았다
+func _leaves_first() -> bool:
+	return _where == Schema.EARTH and _index == 0 and int(_main.session.state()["mail"]) == 0
+
+
+## 국장님이 첫 편지를 건넨다. 누가 누구에게 왜 보내는지는 봉투의 그림이 말해 준다.
+func _hand_over() -> void:
+	_page = "hand"
+	_main.read_quietly(true)
+	gestured.emit("hand")
+	Sfx.play("letter")
+	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
+	Ui.clear(_extra)
+	_say(Say.t("이 편지부터 부탁해요. 일곱 살 서윤이가 할머니 일로 달토끼에게 묻고 싶은 게 있대요."))
+	var line := Ui.row(28)
+	line.add_child(FirstEnvelope.new())
+	var words := Ui.column(6)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var title := Ui.para(post["title"], LEFT - 390.0, Ui.HEAD)
+	title.add_theme_font_override("font", Ui.font("bold"))
+	words.add_child(title)
+	words.add_child(Ui.para(Say.t("%s 보냄") % post["from"], LEFT - 390.0, Ui.SMALL, Ui.INK_SOFT))
+	words.add_child(Ui.para(Say.t("받는 이는 %s에 사는 %s예요.") % [Say.named(_main.session.catalog.short_name(post["to"])), post["to_name"]], LEFT - 390.0, Ui.SMALL, Ui.INK_SOFT))
+	line.add_child(words)
+	_extra.add_child(line)
+	Ui.clear(_acts)
+	var keep := Ui.action(Say.t("가방에 넣기"), func() -> void:
+		Ui.clear(_extra)
+		_say(Say.t("달까지는 금방이에요. 떠나기 전에 놀이판에서 몸을 풀어도 좋고, 바로 떠나도 좋아요."))
+		_show_choices()
+	)
+	_acts.add_child(keep)
+	Ui.focus(keep)
 
 
 # ── 첫 만남 ──
@@ -147,6 +207,7 @@ func _greet() -> void:
 ## 이곳에 처음 왔다. 번역기도 아직 말을 몰라서 자막이 비어 있다. 어떤 몸짓이든 통한다.
 func _first_contact() -> void:
 	_page = "first"
+	_main.read_quietly.call_deferred(true)      # 종이가 펼쳐진 다음에 둘레를 비운다
 	_links.visible = false
 	var said: String = Say.source(_person["hello"])
 	_last = Alien.speak(_where, said, TongueSheet.lexicon(_main.session, _where))
@@ -155,29 +216,44 @@ func _first_contact() -> void:
 	_extra.add_child(Ui.para(Say.t("번역기도 처음 듣는 말이에요. 말 대신 마음을 전해 볼까요?"), LEFT, Ui.BODY, Ui.INK_SOFT))
 	Ui.clear(_acts)
 	var first: Button
-	for kind: String in GESTURES:
-		var one := Ui.button(Say.t(GESTURES[kind][0]), _gesture.bind(kind))
+	for kind: String in Greetings.KINDS:
+		var one := Ui.button(Say.t(Greetings.button(kind)), _gesture.bind(kind))
 		_acts.add_child(one)
 		if first == null:
 			first = one
 	Ui.focus(first)
 
 
+## 작은 화면에서는 몸짓을 주고받는 동안 종이를 한 줄로 낮춰서, 둘의 모습과 땅그림이 보이게 한다.
+func _lower(on: bool) -> void:
+	if not _small:
+		return
+	_names.visible = not on
+	_line.visible = not on
+	_left.custom_minimum_size = Vector2(LEFT + 190.0, 0) if on else Vector2(LEFT, 176)
+	_speech.custom_minimum_size.x = _left.custom_minimum_size.x
+	_acts.size_flags_vertical = Control.SIZE_SHRINK_CENTER if on else Control.SIZE_FILL
+
+
 func _gesture(kind: String) -> void:
 	_page = "understood"
-	gestured.emit(kind)
+	_hello = kind
+	gestured.emit("hello:" + kind)
 	Sfx.play("found")
 	Ui.clear(_extra)
 	_speech.hush()
-	_speech.say(Say.t(GESTURES[kind][1]) % Korean.josa(_person["name"], "이"))
+	_speech.say(Say.t(Greetings.answer(_where, kind)) % Korean.josa(_person["name"], "이"))
 	var word := {"raw": _person.get("song", _person["word"]), "text": _person["word"], "gloss": _person["meaning"], "known": true}
 	_last = Alien.phrase(_where, [word])
 	_line.write(_last, _how, 44.0)
 	_sound(_last)
-	_extra.add_child(Ui.para(Say.t("번역기가 첫 낱말을 알아들었어요. '%s'에는 '%s'라는 뜻이 있대요. 말이 달라도 마음은 통해요.") % [_person["word"], _person["meaning"]], LEFT, Ui.BODY, Ui.INK))
+	_lower(true)
+	if not _small:
+		_extra.add_child(Ui.para(Say.t("번역기가 첫 낱말을 알아들었어요. '%s'에는 '%s'라는 뜻이 있대요. 말이 달라도 마음은 통해요.") % [_person["word"], _person["meaning"]], LEFT, Ui.BODY, Ui.INK))
 	Ui.clear(_acts)
 	var next := Ui.action(Say.t("이야기 나누기"), func() -> void:
 		Ui.clear(_extra)
+		_lower(false)
 		_links.visible = true
 		_greet()
 	)
@@ -257,6 +333,7 @@ func _show_word() -> void:
 
 func _show_choices() -> void:
 	_page = "talk"
+	_main.read_quietly(quiet_toasts)
 	Ui.clear(_acts)
 	var session: RefCounted = _main.session
 	var state: Dictionary = session.state()
@@ -267,6 +344,10 @@ func _show_choices() -> void:
 	if mine:
 		first = Ui.action(Say.t("편지 건네기"), _show_letter)
 		_acts.add_child(first)
+	elif _leaves_first():
+		first = Ui.action(Say.t("지도 펴고 떠나기"), func() -> void: wants_chart.emit())
+		_acts.add_child(first)
+		mine = true
 	var wait: int = session.bond.game_wait(state, _where)
 	for id: String in session.worlds.games(_where):
 		var main_one: bool = id == session.worlds.game(_where)
@@ -306,6 +387,7 @@ func _game_words(id: String, wait: int) -> String:
 
 func _show_letter() -> void:
 	_page = "letter"
+	_main.read_quietly(true)
 	gestured.emit("give")
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
@@ -322,8 +404,10 @@ func _show_letter() -> void:
 
 func _show_reply(post: Dictionary) -> void:
 	_page = "reply"
+	_handed = true
 	var result: Dictionary = _main.session.dispatch({"type": "DELIVER", "place_id": _where})
 	if not result["ok"]:
+		_handed = false
 		_show_choices()
 		return
 	cheered.emit(post.get("mood", "happy"))
@@ -332,18 +416,30 @@ func _show_reply(post: Dictionary) -> void:
 	_extra.add_child(Ui.text(Say.t("%s에게 보내는 답장") % post["from"], Ui.BODY, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["reply"], LEFT, 30))
 	var next: Dictionary = _main.session.bond.delivery(_main.session.state())
+	# 아직 함께 놀아 본 적이 없으면 답장만 읽고, 이웃이 먼저 놀자고 한다. 다음 편지는 놀이가 끝난 뒤에 알린다
+	var asks: bool = not next.is_empty() and int(Schema.bond_of(_main.session.state(), _where)["plays"]) == 0 and not _main.session.worlds.games(_where).is_empty()
 	if next.is_empty():
 		_extra.add_child(Ui.para(Say.t("맡은 편지를 모두 전했어요. 이제 가고 싶은 별로 마음껏 다녀요."), LEFT, Ui.BODY, Ui.INK))
-	else:
+	elif not asks:
 		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_main.session.catalog.short_name(next["to"])), next["to_name"], next["title"]], LEFT, Ui.BODY, Ui.INK))
 	Ui.clear(_acts)
-	var done := Ui.action(Say.t("다음 편지 받기") if not next.is_empty() else Say.t("가방 닫기"), func() -> void:
+	var words := Say.t("가방 닫기") if next.is_empty() else (Say.t("답장 챙기기") if asks else Say.t("다음 편지 받기"))
+	var done := Ui.action(words, func() -> void:
 		Ui.clear(_extra)
-		_say(_person["talk"])
+		_say(_invite(post) if asks else _person["talk"])
 		_show_choices()
 	)
 	_acts.add_child(done)
 	Ui.focus(done)
+
+
+## 답장을 건넨 이웃이 놀자고 하는 말
+func _invite(post: Dictionary) -> String:
+	if post.has("invite"):
+		return post["invite"]
+	var hello: String = Say.source(str(_person["hello"])).rstrip(" .!?…~'")
+	var polite := hello.ends_with("요") or hello.ends_with("니다")
+	return Say.t("먼 길 와 줬으니 한 판 놀고 가요. 답장은 가방에 넣어 두면 돼요.") if polite else Say.t("먼 길 와 줬는데 한 판 놀고 가! 답장은 가방에 잘 넣었지?")
 
 
 func _show_wish() -> void:

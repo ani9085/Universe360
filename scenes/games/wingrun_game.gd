@@ -15,6 +15,8 @@ var _mast: Node3D
 var _drop: MeshInstance3D                 ## 이대로 내려앉을 자리
 var _trail: Array = []                    ## 그 자리까지 이어지는 점선
 var _ripple: MeshInstance3D
+var _buoy: Node3D                         ## 지난번에 퐁당한 자리에 꽂는 작은 깃발
+var _fell := 0.0
 var _sock: Node3D
 var _beat := 0.0
 var _spread := 0.0
@@ -66,8 +68,7 @@ func prepare() -> void:
 	stage.hero.global_transform = Transform3D((_frame(s, 1.5) * Basis(Vector3.UP, PI - 0.5)).scaled(Vector3.ONE * 3.5), _spot(s, 1.5, _deck(s)))
 	_stand(stage.guest, s - 1.0, -WIDE * 0.5 - 4.5, PI - 0.2)
 	for number: int in range(stage.crowd.size()):
-		_stand(stage.crowd[number], s + 22.0 + number * 15.0, (WIDE * 0.5 + 9.0) * (1.0 if number % 2 == 0 else -1.0), (1.0 if number % 2 == 0 else -1.0) * PI * 0.5)
-		(stage.crowd[number] as Node3D).visible = _ground(s + 22.0 + number * 15.0, (WIDE * 0.5 + 9.0) * (1.0 if number % 2 == 0 else -1.0)) > stage.world.level + 0.2
+		_seat(stage.crowd[number], s + 22.0 + number * 15.0, 1.0 if number % 2 == 0 else -1.0)
 	_look(_spot(s + 25.0, 5.0, _deck(s) + 9.0), _spot(s - 2.0, -1.5, _deck(s) + 4.5), _spot(s, 0.0, _deck(s)), 44.0)
 
 
@@ -80,6 +81,24 @@ func begin() -> void:
 
 
 # ───────────────────────── 차리기 ─────────────────────────
+
+## 구경하는 이웃을 나루 곁에 세운다. 물이거나 집과 바위가 있는 자리면 건너편이나 조금 옆으로 옮기고, 마땅한 데가 없으면 부르지 않는다.
+func _seat(node: Node3D, s: float, hand: float) -> void:
+	node.visible = false
+	for tried: Array in [[0.0, 1.0], [0.0, -1.0], [6.0, 1.0], [6.0, -1.0], [-6.0, 1.0], [-6.0, -1.0]]:
+		var side: float = (WIDE * 0.5 + 9.0) * hand * tried[1]
+		if _ground(s + tried[0], side) > stage.world.level + 0.2 and _roomy(_out(s + tried[0], side), 3.0):
+			_stand(node, s + tried[0], side, signf(side) * PI * 0.5)
+			node.visible = true
+			return
+
+
+## 집과 바위에서 room m 넘게 떨어진 자리인가
+func _roomy(way: Vector3, room: float) -> bool:
+	return not stage.world.big_spots().any(func(spot: Dictionary) -> bool:
+		var flat: Vector2 = spot["flat"]
+		return way.angle_to(PlanetMap.normal_at(flat.x, flat.y)) * PlanetMap.RADIUS < float(spot["radius"]) + room)
+
 
 func _water(s: float, side: float) -> bool:
 	return _ground(s, side) < stage.world.level - 0.25
@@ -107,6 +126,7 @@ func _find_shore() -> void:
 			var at := PlanetMap.from_sphere(out)
 			for room: float in [10.0, 18.0, 28.0]:
 				cost += 0.0 if stage.world.open_at(at, room) else 40.0 / room
+			cost += 0.0 if _roomy(out, WIDE * 0.5 + 5.0) else 30.0      # 나루와 날아가는 길에 집이 걸리지 않게 한다
 			cost += 20.0 * (1.0 - smoothstep(-0.3, 0.45, stage.world.sun_way.dot(out)))      # 어두운 쪽은 물도 뗏목도 잘 안 보인다
 		# 산이 아니어도 물 위로 솟은 바위섬이 있으면 피한다. 카메라가 지나는 오른쪽까지 본다
 		for number: int in range(int(far / 11.0)):
@@ -177,6 +197,9 @@ func _build() -> void:
 	_ripple = _flat_ring(Color("#d9b98a"), 0.06)
 	_ripple.visible = false
 	stage.props.add_child(_ripple)
+	_buoy = _make_buoy()
+	_buoy.visible = false
+	stage.props.add_child(_buoy)
 	_place_raft()
 
 
@@ -254,6 +277,21 @@ func _make_sock() -> Node3D:
 	return root
 
 
+## 물에 뜬 작은 깃발
+func _make_buoy() -> Node3D:
+	var root := Node3D.new()
+	root.add_child(_ball(1.1, Ui.STAMP_PAPER))
+	var pole := _rod(0.2, 6.4, Ui.STAMP_PAPER, 0.25)
+	pole.position.y = 3.6
+	root.add_child(pole)
+	var flag := _clay(PrismMesh.new(), Ui.POSTBOX, 0.4)
+	(flag.mesh as PrismMesh).size = Vector3(2.4, 3.2, 0.2)
+	flag.rotation.z = -PI * 0.5
+	flag.position = Vector3(1.7, 5.6, 0)
+	root.add_child(flag)
+	return root
+
+
 func _place_raft() -> void:
 	var s: float = _end + run.target * Run.SHOW
 	_raft.global_transform = Transform3D(_frame(s), _spot(s, 0.0, stage.world.level + 0.5))
@@ -265,12 +303,17 @@ func _place_raft() -> void:
 # ───────────────────────── 놀이 ─────────────────────────
 
 func _next(turn: int) -> void:
-	run.ready(turn)
+	var before: float = run.target
+	run.ready(turn, Run.reach_after(_marks_got, tier))
 	_rest = 0.0
 	_spread = 0.0
 	_drop.visible = false
 	_hide_trail()
 	_place_raft()
+	_buoy.visible = turn > 0 and not _marks_got.is_empty() and _marks_got[-1] < 0
+	if _buoy.visible:
+		var there := _end + _fell * Run.SHOW
+		_buoy.global_transform = Transform3D(_frame(there), _spot(there, 0.0, stage.world.level + 0.5))
 	stage.hero.mood_home()
 	_eye_s = run.s * Run.SHOW
 	_eye_high = 0.0
@@ -279,8 +322,10 @@ func _next(turn: int) -> void:
 			say(Say.t("뒤에서 바람이 밀어. 더 멀리 날아가!"), 2.6)
 		elif run.wind < -0.1:
 			say(Say.t("앞바람이야. 날갯짓을 조금 더 해!"), 2.6)
-		else:
+		elif run.target > before:
 			say(Say.t("이번에는 뗏목이 더 멀리 있어."), 2.2)
+		elif not _marks_got.is_empty() and _marks_got[-1] < 0:
+			say(Say.t("깃발이 아까 내린 자리야. 뗏목은 그대로 있으니 한 번 더!"), 2.6)
 
 
 func press(name_: String) -> void:
@@ -357,6 +402,7 @@ func _come_down() -> void:
 		stage.hero.set_mood("oh")
 		pop(Say.t("퐁당!"), at, Ui.PAPER)
 		_ripple_age = 0.0
+		_fell = run.s
 		var gap: float = run.s - run.target
 		say(Say.t("조금 짧았어. 날갯짓을 조금만 더!") if gap < 0.0 else Say.t("조금 멀리 갔어. 일찍 놓아 봐."), 2.0)
 

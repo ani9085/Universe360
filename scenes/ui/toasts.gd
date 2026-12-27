@@ -26,7 +26,8 @@ func _ready() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
-func show_message(words: String, kind: String = "info") -> void:
+## late: 놀이나 편지가 끝나기를 기다렸다가 보여 주는 쪽지
+func show_message(words: String, kind: String = "info", late: bool = false) -> void:
 	if words.is_empty():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -55,6 +56,8 @@ func show_message(words: String, kind: String = "info") -> void:
 	line.add_child(label)
 	slip.add_child(line)
 	slip.set_meta("since", now)
+	slip.set_meta("told", [words, kind])
+	slip.set_meta("late", late)
 	add_child(slip)
 	while get_child_count() > LIMIT:
 		var oldest := get_child(0)
@@ -69,9 +72,20 @@ func show_message(words: String, kind: String = "info") -> void:
 	tween.tween_callback(slip.queue_free)
 
 
-## 읽을 종이를 펼치면 앞서 뜬 쪽지를 거둔다(제목을 가리지 않게). 방금 뜬 것은 둔다.
-func sweep() -> void:
+## 읽을 종이를 펼치면 앞서 뜬 쪽지를 거둔다(제목을 가리지 않게). 종이를 펼친 일 때문에 방금 뜬 것은 둔다.
+## 미뤄 두었던 쪽지는 방금 뜬 것도 거두고, 아직 못 읽었을 것을 돌려준다 [[말, 종류], …]
+## all: 방금 뜬 것까지 모두 거두고 돌려준다. 이웃과 편지만 남겨야 할 때 쓴다.
+func sweep(all: bool = false) -> Array:
 	var now := Time.get_ticks_msec() / 1000.0
+	var unread: Array = []
 	for slip: Control in get_children():
-		if now - float(slip.get_meta("since", 0.0)) > 0.6:
-			slip.create_tween().tween_property(slip, "modulate:a", 0.0, 0.15).finished.connect(slip.queue_free)
+		var age := now - float(slip.get_meta("since", 0.0))
+		var late: bool = all or slip.get_meta("late", false)
+		if slip.get_meta("leaving", false) or (not late and age <= 0.6):
+			continue
+		if late and age < 1.5:
+			unread.append(slip.get_meta("told"))
+			_last_text = ""
+		slip.set_meta("leaving", true)
+		slip.create_tween().tween_property(slip, "modulate:a", 0.0, 0.15).finished.connect(slip.queue_free)
+	return unread

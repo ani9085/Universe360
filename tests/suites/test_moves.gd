@@ -222,6 +222,10 @@ static func _wingrun(t: RefCounted) -> void:
 	var kept := [run_.s, run_.y, run_.v, run_.power]
 	run_.landing()
 	t.eq([run_.s, run_.y, run_.v, run_.power], kept, "날아오르기: 내려앉을 자리를 미리 보아도 나는 사람은 그대로다")
+	t.eq([Run.reach_after([], 0), Run.reach_after([-1], 0), Run.reach_after([-1, -1], 0), Run.reach_after([1, -1], 0)], [0, 0, 0, 1], "날아오르기: 쉬운 단계에서는 못 닿으면 뗏목이 멀어지지 않는다")
+	t.eq([Run.reach_after([-1], 1), Run.reach_after([-1, -1], 2)], [1, 2], "날아오르기: 어려운 단계에서는 차례마다 멀어진다")
+	run_.ready(2, 0)
+	t.eq([run_.turn, run_.target], [2, Run.TARGETS[0][0]], "날아오르기: 셋째 차례에도 첫 거리일 수 있다")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
 	for tier: int in range(3):

@@ -278,6 +278,9 @@ func _draw_cell(cell: Button, id: String, kind: String) -> void:
 	_word(cell, Say.t(KINDS[kind][0]), middle + Vector2(0, 28), Ui.BODY, soft)
 	if ready:
 		_word(cell, Say.t("눌러서 찍기"), middle + Vector2(0, 58), Ui.SMALL, soft)
+	elif kind in ["greet", "found"]:
+		var part: Vector2i = _main.session.bond.stamp_part(state, id, kind)
+		_word(cell, "%d / %d" % [part.x, part.y], middle + Vector2(0, 58), Ui.SMALL, soft)
 	if _landing.has(kind):
 		_postmark(cell, middle, id, kind, 1.0 + float(_landing[kind]) * 0.9, 1.0 - float(_landing[kind]) * 0.8)
 

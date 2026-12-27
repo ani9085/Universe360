@@ -11,6 +11,7 @@ const Touch := preload("res://src/ui/touch.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
+const TongueStamp := preload("res://scenes/ui/tongue_stamp.gd")
 const Plank := preload("res://scenes/title/plank.gd")
 const GROUND := 962.0              ## 이정표가 박힌 자리의 화면 높이
 const Stripes := preload("res://scenes/ui/stripes.gd")
@@ -44,6 +45,7 @@ var _view_from := Vector3.ZERO
 var _view_at := Vector3.ZERO
 var _time := 0.0
 var _greet_in := 1.4
+var arriving := false         ## 오프닝에서 막 이어진 첫 화면. 차림표가 새로 떠오르지 않는다
 
 
 func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
@@ -158,13 +160,10 @@ func _build_menu() -> void:
 	_card = null
 	_menu = Ui.column(0)
 	var tall := get_viewport().get_visible_rect().size.y
-	var low := tall < 1000.0            # 휴대폰은 화면이 낮고 옆으로 길다
-	_menu.position = Vector2(112 + Touch.side, 64 if low else 150 + (tall - 1080.0) * 0.3)
+	var low := _is_low(tall)
+	_menu.position = sign_spot(tall)
 	_ui.add_child(_menu)
-	var name_ := Ui.title("Dear\nUniverse", 132 if low else 148)
-	name_.add_theme_font_override("font", Ui.font("logo"))
-	name_.add_theme_constant_override("line_spacing", -34)
-	_menu.add_child(name_)
+	_menu.add_child(name_sign(tall))
 	_menu.add_child(Ui.gap(10))
 	_menu.add_child(Ui.text(Say.t("별과 별 사이에 편지를 나르는 별빛 우체국"), Ui.HEAD, Ui.INK, true))
 	_menu.add_child(Ui.gap(44 if low else 54))
@@ -190,18 +189,37 @@ func _build_menu() -> void:
 	_tongues = _tongue_row()
 	_ui.add_child(_tongues)
 	Ui.focus(first)
-	Ui.enter(_menu, 0.15)
+	if arriving:
+		arriving = false                  # 오프닝의 봉투에 적힌 제목이 그대로 남는다
+	else:
+		Ui.enter(_menu, 0.15)
 
 
-## 오른쪽 위에 화면 말을 저마다 제 말로 적어 둔다. 지금 말을 못 읽는 사람도 제 말을 찾을 수 있어야 한다.
+static func _is_low(tall: float) -> bool:
+	return tall < 1000.0            # 휴대폰은 화면이 낮고 옆으로 길다
+
+
+## 게임 이름을 적는 자리와 글씨. 오프닝의 봉투도 같은 자리에 같은 글씨로 적는다.
+static func sign_spot(tall: float) -> Vector2:
+	return Vector2(112 + Touch.side, 64 if _is_low(tall) else 150 + (tall - 1080.0) * 0.3)
+
+
+static func name_sign(tall: float) -> Label:
+	var name_ := Ui.title("Dear\nUniverse", 132 if _is_low(tall) else 148)
+	name_.add_theme_font_override("font", Ui.font("logo"))
+	name_.add_theme_constant_override("line_spacing", -34)
+	return name_
+
+
+## 오른쪽 위에 지금 화면 말의 우표 한 장. 누르면 열두 말이 저마다 제 말로 적힌 우표책이 펼쳐진다.
+## 지금 말을 못 읽는 사람도 찾을 수 있게, 우표 뒤로 다른 말의 우표 두 장이 비어져 나와 있다.
 func _tongue_row() -> Control:
-	var row := Ui.row(24)
+	var row := TongueStamp.pile(_main.open_tongues)
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	row.offset_right = -56 - Touch.side
-	row.offset_top = 40
+	row.offset_right = -52 - Touch.side
+	row.offset_top = 36
 	Ui.enlarge(row, Vector2(1, 0))
-	Ui.tongues(row, _main.change_tongue)
 	return row
 
 

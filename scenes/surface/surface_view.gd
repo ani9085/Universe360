@@ -37,6 +37,7 @@ const Figure := preload("res://scenes/characters/figure.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const DanceFloor := preload("res://scenes/surface/dance_floor.gd")
+const HelloAct := preload("res://scenes/surface/hello_act.gd")
 const DanceSheet := preload("res://scenes/ui/dance_sheet.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -71,6 +72,7 @@ var yard: Node3D
 var stage: Node3D             ## 놀이하는 동안의 무대
 var gazing: Node3D            ## 이웃과 별을 보는 동안의 자리
 var floor_: Node              ## 춤판: 주인공의 춤과 표정, 따라 추는 이웃들
+var _drawing: Node3D          ## 첫인사 때 땅에 그린 그림
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
 
 var _session: RefCounted
@@ -205,6 +207,7 @@ func on_state(_state: Dictionary) -> void:
 
 func on_sheet_closed() -> void:
 	floor_.stop()
+	_rub_out()
 	_leave_stage()
 	if gazing != null:
 		_main.blink(_leave_gaze)
@@ -1040,11 +1043,22 @@ func talk_to(index: int) -> void:
 		walker.hero.cheer(1.2)
 	)
 	_chat_wait = 3.0
+	var hello: Dictionary = Schema.bond_of(_session.state(), _place)["hello"]
+	if not hello.is_empty() and int(hello["who"]) == index and not _main.greeted_again.has(_place):
+		_main.greeted_again.append(_place)
+		sheet.remembered = hello["kind"]
 	sheet.gestured.connect(func(kind: String) -> void:
 		_chat_wait = 4.0
-		if kind == "wave":
-			walker.hero.wave(2.0)
-			node.wave(2.4)
+		if kind.begins_with("hello:") or kind.begins_with("again:"):
+			_chat_wait = 6.0
+			_main.greeted_again.append(_place)
+			_act_hello(kind.get_slice(":", 1), index, kind.begins_with("again:"))
+		elif kind == "hand":
+			# 국장님이 첫 편지를 건넨다
+			node.wave(1.2)
+			node.feel("happy", 2.4)
+			walker.hero.feel("wow", 2.4)
+			walker.hero.bob(0.3)
 		elif kind == "give":
 			# 편지를 건네고 받아 든다
 			walker.hero.wave(1.2)
@@ -1054,12 +1068,6 @@ func talk_to(index: int) -> void:
 			walker.hero.talk(1.0)
 			node.feel("surprise", 1.2)
 			node.bob(0.6)
-		elif kind == "dance":
-			_chat_wait = 6.0
-			walker.hero.dance(_session.hero_id(), 5.0)
-			walker.hero.feel("hum", 5.0)
-			node.dance(Dances.of_place(_place), 5.0)
-			node.feel("wow", 5.0)
 		else:
 			walker.hero.bob(0.4)
 			node.cheer(1.6)
@@ -1067,6 +1075,10 @@ func talk_to(index: int) -> void:
 	sheet.wants_game.connect(func(id: String) -> void: play_game(index, -1, id))
 	sheet.wants_sky.connect(func() -> void: _main.blink(gaze.bind(index)))
 	sheet.wants_map.connect(open_map_sheet)
+	sheet.wants_chart.connect(func() -> void:
+		_main.close_sheet()
+		_main.open_map()
+	)
 	sheet.wants_dance.connect(func() -> void:
 		_main.close_sheet()
 		toggle_dance(index)
@@ -1074,6 +1086,23 @@ func talk_to(index: int) -> void:
 	sheet.asked_hint.connect(func() -> void: sheet.tell_hint(_give_hint()))
 	sheet.setup_talk(_main, _place, index)
 	_main.open_sheet(sheet, false)
+
+
+## 첫인사의 몸짓을 둘이 해 보인다. 땅에 그린 그림은 이야기가 끝나면 지운다.
+func _act_hello(kind: String, index: int, again: bool) -> void:
+	var ground := Color(str(world.look["ground"][3]))
+	_rub_out()
+	_drawing = HelloAct.play(kind, {"place": _place, "hero": walker.hero, "node": folk.people[index]["node"], "hero_id": _session.hero_id(), "world": world,
+			"lens": walker.talk_lens(), "hero_way": walker.normal, "node_way": folk.way_of(index),
+			"ink": ground.darkened(0.62) if ground.get_luminance() > 0.35 else ground.lightened(0.72)}, again)
+	if _drawing != null:
+		add_child(_drawing)
+
+
+func _rub_out() -> void:
+	if is_instance_valid(_drawing):
+		_drawing.fade()
+	_drawing = null
 
 
 func open_place() -> void:
@@ -1102,6 +1131,14 @@ func _polite() -> bool:
 		return false
 	var hello: String = Say.source(str(_session.worlds.neighbour(_place, _talking, _session.captain_id()).get("hello", ""))).rstrip(" .!?…~'")
 	return hello.ends_with("요") or hello.ends_with("니다")
+
+
+## 방금 이곳에 편지를 전하고 처음 놀았다. 답장을 읽을 때 미뤄 둔 다음 편지 이야기를 이제 꺼낸다.
+func _tell_next_letter() -> void:
+	var mail: int = int(_session.state()["mail"])
+	var next: Dictionary = _session.worlds.delivery(mail)
+	if mail > 0 and _session.worlds.delivery(mail - 1)["to"] == _place and not next.is_empty():
+		_main.toast(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_session.catalog.short_name(next["to"])), next["to_name"], next["title"]], "letter")
 
 
 ## 가장 가까운 숨은 물건 쪽을 알려 주고 표시를 켠다.
@@ -1244,7 +1281,10 @@ func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 	if stars < 0:
 		return
 	if bundle.is_empty():
+		var fresh: bool = int(Schema.bond_of(_session.state(), _place)["plays"]) == 0
 		_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
+		if fresh:
+			_tell_next_letter()
 	else:
 		_session.dispatch({"type": "YARD", "place_id": _place, "game": bundle, "stars": stars})
 	var guest: Node3D = folk.people[index]["node"]

@@ -1,6 +1,7 @@
 extends RefCounted
 ## 놀이의 규칙: 윷놀이의 길과 잡기·업기, 놀이마다 화면 설명이 갖추어졌는지.
 
+const Say := preload("res://src/core/say.gd")
 const Yut := preload("res://src/content/yut_rules.gd")
 const Registry := preload("res://scenes/games/registry.gd")
 const Worlds := preload("res://src/content/worlds.gd")
@@ -11,6 +12,7 @@ static func run(t: RefCounted) -> void:
 	t.suite("games")
 	_yut(t)
 	_registry(t)
+	_pressed(t)
 	_odds(t)
 
 
@@ -167,3 +169,27 @@ static func _registry(t: RefCounted) -> void:
 			whole = whole and info.has(key)
 		t.ok(whole and info["lines"].size() == 3, "%s: 설명과 맺음말이 있다" % id)
 		game.free()
+
+
+## 그려진 번호를 누르면 그 번호가 골라져야 한다(번호 동그라미가 눌리는 자리 밖에 있던 적이 있다).
+static func _pressed(t: RefCounted) -> void:
+	t.suite("games — 보이는 자리를 누르면 그것이 골라진다")
+	var pulse: Control = Registry.create("pulse")
+	pulse._moments = []
+	for beat: int in range(pulse.BEATS):
+		pulse._moments.append((beat + 0.5) / pulse.BEATS)
+	var picked: Array = []
+	var under: Array = []
+	for beat: int in range(pulse.BEATS):
+		picked.append(pulse.beat_under(pulse._dot_at(beat)))
+		under.append(pulse.beat_under(pulse._dot_at(beat) + Vector2(0, 19)))
+	t.eq(picked, range(pulse.BEATS), "등대 박자 듣기: 번호 동그라미의 한가운데")
+	t.eq(under, range(pulse.BEATS), "등대 박자 듣기: 번호 동그라미의 아래 끝")
+	t.eq([pulse.beat_under(pulse._beat_at(3)), pulse.beat_under(Vector2(-200, 300)), pulse.beat_under(pulse._dot_at(3) + Vector2(0, 120))], [3, -1, -1], "등대 박자 듣기: 물결을 눌러도 되고, 멀리 벗어나면 고르지 않는다")
+	pulse.free()
+	var upside: Control = Registry.create("reverse")
+	upside._missed = ["lose", 1]
+	t.ok(upside.result_tip().contains(Say.t("가위")) and upside.result_tip().contains(Say.t("바위")), "금성 거꾸로 놀이: 바위에 지려면 가위라고 알려 준다")
+	upside._missed = []
+	t.eq(upside.result_tip(), "", "금성 거꾸로 놀이: 모두 맞히면 덧붙이는 말이 없다")
+	upside.free()

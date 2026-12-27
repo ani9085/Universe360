@@ -8,6 +8,7 @@ static func run(t: RefCounted) -> void:
 	_travel(t)
 	_landing(t)
 	_fuel(t)
+	_postage(t)
 	_restore(t)
 
 
@@ -178,6 +179,49 @@ static func _fuel(t: RefCounted) -> void:
 	var landed: Dictionary = game.dispatch({"type": "LAND", "body_id": Schema.EARTH})
 	t.ok(landed["ok"] and game.state()["ship"]["fuel"] == 20 and game.state()["ship"]["cargo"]["parts"] == 20, "연료 20, 부품 20 으로 채운다")
 	t.ok(str(landed["message"]).contains("부품 +20"), "무엇을 채웠는지 말해 준다")
+
+
+static func _postage(t: RefCounted) -> void:
+	t.suite("navigation — 우체국의 우표 도움")
+	var game: RefCounted = t.session(360, false)
+	t.teleport(game, Schema.MOON)
+	t.patch(game, func(state: Dictionary) -> void: state["mail"] = 1)          # 다음 편지는 화성으로 간다
+	t.fuel(game, 3)
+	var full: int = game.balance.route(Schema.MOON, Schema.MARS)["fuel"]
+	var quote: Dictionary = game.navigation.quote(game.state(), Schema.MARS)
+	t.ok(not quote["ok"] and str(quote["tip"]).contains("놀이 한 판과 다른 일 하나"), "아무것도 안 했으면 놀이와 다른 일 하나를 권한다")
+	game.dispatch({"type": "GREET", "place_id": Schema.MOON, "neighbour_id": 0})
+	game.dispatch({"type": "PLAY", "place_id": Schema.MOON, "stars": 0})
+	t.fuel(game, 3)
+	quote = game.navigation.quote(game.state(), Schema.MARS)
+	t.ok(not quote["ok"] and str(quote["tip"]).contains("하나만 더"), "별을 하나도 못 딴 놀이도 놀이다. 이제 하나만 더 하면 된다")
+	t.eq(game.missions.current(game.state())["hint"], quote["tip"], "할 일 종이에도 같은 말이 적힌다")
+	var other: Dictionary = game.navigation.quote(game.state(), "sol.jupiter")
+	t.ok(not other["ok"] and other["tip"] == "" and other["help"] == 0, "편지와 상관없는 목적지는 돕지 않는다")
+	game.dispatch({"type": "GREET", "place_id": Schema.MOON, "neighbour_id": 1})
+	t.fuel(game, 3)
+	quote = game.navigation.quote(game.state(), Schema.MARS)
+	t.ok(quote["ok"] and quote["fuel"] == 3 and quote["help"] == full - 3, "다른 이웃과도 인사하면 모자란 %d은 우체국이 낸다" % (full - 3))
+	t.ok(not game.navigation.quote(game.state(), "sol.jupiter")["ok"], "그래도 다른 곳은 그대로다")
+	var result: Dictionary = game.dispatch({"type": "TRAVEL", "body_id": Schema.MARS})
+	t.ok(result["ok"] and str(result["message"]).contains("우체국이 냈어요"), "떠날 때 우체국이 냈다고 알린다")
+	t.eq(game.state()["ship"]["fuel"], 0, "가진 연료는 다 쓴다. 남거나 모자라지 않는다")
+	t.eq(game.state()["ship"]["drift_at"], 0, "가는 길에 연료가 떨어지지 않는다")
+
+	for way: Array in [["gazed", true], ["danced", true], ["gift", true], ["found", [1]]]:
+		var again: RefCounted = t.session(360, false)
+		t.teleport(again, Schema.MOON)
+		t.patch(again, func(state: Dictionary) -> void:
+			state["mail"] = 1
+			var bond: Dictionary = Schema.new_bond()
+			bond["plays"] = 1
+			bond["greeted"] = [0]
+			bond[way[0]] = way[1]
+			state["bonds"][Schema.MOON] = bond)
+		t.fuel(again, 0)
+		t.ok(again.navigation.quote(again.state(), Schema.MARS)["ok"], "다른 일이 %s 이어도 된다" % way[0])
+		t.fuel(again, 100)
+		t.eq(again.navigation.quote(again.state(), Schema.MARS)["help"], 0, "연료가 넉넉하면 내 연료만 쓴다")
 
 
 static func _restore(t: RefCounted) -> void:

@@ -184,12 +184,31 @@ static func _paths(t: RefCounted) -> void:
 	_walk(t, "집 곁에 이웃이 서 있을 때", [home], Vector2(10, 0), Vector2(10, -120), 1.35, [Vector2(16, -58)])
 	_walk(t, "집과 이웃 사이에 끼어 있을 때", [home], Vector2(10.6, -52), Vector2(12, -120), 1.8, [Vector2(16.5, -58)])
 	_walk(t, "이웃 셋이 나란히 서 있을 때", [], Vector2(0, 0), Vector2(0, -90), 1.4, [Vector2(-8, -40), Vector2(0, -41), Vector2(8, -40)])
+	# 예전에는 이 두 자리에서 멈춰 서거나 앞뒤로 떨며 빠져나오지 못했다(달에서 춤춘 이웃이 집 곁에 남았을 때).
+	var door := {"flat": Vector2(0, -60), "radius": 9.0}
+	_walk(t, "집과 이웃 사이가 막다른 틈일 때", [door, {"flat": Vector2(17, -76), "radius": 8.0}], Vector2(11.5, -64), Vector2(53, -133), 1.8, [Vector2(14, -60)])
+	_walk(t, "이웃과 둘째 집 사이가 막혔을 때", [door, {"flat": Vector2(20, -46), "radius": 8.0}], Vector2(13.5, -58), Vector2(-90, -69), 1.8, [Vector2(18, -60)])
+	_walk(t, "집과 이웃 셋 사이의 좁은 자리에서", [{"flat": Vector2(5.9, -76), "radius": 6.0}, {"flat": Vector2(-8.7, -83), "radius": 5.2}], Vector2(4.9, -67.2), Vector2(25, -1), 1.8,
+			[Vector2(1, -63), Vector2(3, -53), Vector2(9, -64)])
+	_walk(t, "집과 이웃 셋에게 사방이 막혔을 때 비집고 나온다", [door], Vector2(12, -60), Vector2(90, -60), 1.8, [Vector2(13.4, -65.3), Vector2(17.5, -60), Vector2(13.4, -54.7)])
 	# 집 안을 누르면 담장 앞에서 멈춘다.
 	var walker := _walker([home], Vector2(0, 0))
 	var goal := PlanetMap.normal_at(0, -60)
 	for _index: int in range(400):
 		_step(walker, goal)
 	t.near(walker.distance_to(goal), 12.2, 0.6, "집을 누르면 집 앞에서 멈춘다")
+	# 이웃이 서 있는 자리를 누르면 그 곁에서 멈추고, 끼인 줄 알고 돌아 나가지 않는다.
+	walker.normal = PlanetMap.normal_at(20, 0)
+	walker.company = [PlanetMap.normal_at(20, -60)]
+	goal = walker.company[0]
+	walker.goal = goal
+	var last := INF
+	var farther := false
+	for _index: int in range(400):
+		_step(walker, goal)
+		farther = farther or walker.distance_to(goal) > last + 0.5
+		last = walker.distance_to(goal)
+	t.ok(last < Walker.ELBOW + 0.6 and not farther, "이웃을 누르면 그 곁에서 멈춘다")
 	walker.free()
 
 
@@ -197,6 +216,7 @@ static func _walk(t: RefCounted, words: String, spots: Array, from: Vector2, to:
 	var walker := _walker(spots, from)
 	walker.company = folk.map(func(at: Vector2) -> Vector3: return PlanetMap.normal_at(at.x, at.y))
 	var goal := PlanetMap.normal_at(to.x, to.y)
+	walker.goal = goal
 	var straight: float = walker.distance_to(goal)
 	var walked := 0.0
 	var inside := false
@@ -220,3 +240,5 @@ static func _walker(spots: Array, from: Vector2) -> Node3D:
 static func _step(walker: Node3D, goal: Vector3) -> void:
 	var way: Vector3 = walker._way_around(goal)
 	walker.normal = walker._push_out((walker.normal + way * STEP / PlanetMap.RADIUS).normalized())
+	if walker._is_jammed(STEP):
+		walker._turn_back()

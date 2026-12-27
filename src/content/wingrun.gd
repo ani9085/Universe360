@@ -41,9 +41,10 @@ func setup(tier_: int, easy_: bool) -> RefCounted:
 	return ready(0)
 
 
-func ready(turn_: int) -> RefCounted:
+## reach: 몇 번째 거리의 뗏목인지. 적지 않으면 차례와 같다
+func ready(turn_: int, reach: int = -1) -> RefCounted:
 	turn = turn_
-	target = TARGETS[tier][turn]
+	target = TARGETS[tier][turn if reach < 0 else reach]
 	wind = float(WIND[tier][turn]) * (0.6 if easy else 1.0)
 	state = "run"
 	s = -PIER
@@ -130,6 +131,11 @@ func path() -> PackedVector2Array:
 func judge() -> int:
 	var gap := absf(s - target)
 	return 2 if gap <= INNER * (1.3 if easy else 1.0) else (1 if gap <= RAFT else -1)
+
+
+## 다음 뗏목의 거리. 쉬운 단계에서는 닿아야 멀어진다. 못 닿았는데 더 멀어지면 배울 틈이 없다.
+static func reach_after(marks: Array, tier_: int) -> int:
+	return marks.filter(func(mark: int) -> bool: return mark > 0).size() if tier_ == 0 else marks.size()
 
 
 static func stars(marks: Array) -> int:

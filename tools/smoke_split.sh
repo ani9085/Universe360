@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 NAME_="${1:-pc}"; TMP_=docs/evidence/_tmp
 n=0
-for part in net,earth,chart,fly,deliver,gaze,dance,hidden,outing,yard,base,album,save halfway,drift,trip exo,relay,far land tour; do
+for part in net,earth,chart,fly,deliver,gaze,dance,hidden,outing,yard,base,album,save halfway,drift,trip exo,relay,far land,opening tour; do
 	n=$((n + 1))
 	home="$TMP_/home/${NAME_}_$n"; mkdir -p "$home"          # 창마다 저장을 따로 둔다. 함께 쓰면 서로 덮어쓴다
 	( APPDATA="$(cygpath -aw "$home")" NAME="sm_${NAME_}_$n" ONLY="$part" LIMIT="${LIMIT:-600}" tools/smoke.sh > "$TMP_/sm_${NAME_}_$n.out" 2>&1 ) &

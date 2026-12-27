@@ -17,11 +17,13 @@ const Hud := preload("res://scenes/ui/hud.gd")
 const Finish := preload("res://src/ui/finish.gd")
 const Pace := preload("res://scenes/main/pace.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
+const TongueBook := preload("res://scenes/ui/tongue_book.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
 const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
+const OpeningView := preload("res://scenes/title/opening_view.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const CosmosView := preload("res://scenes/cosmos/cosmos_view.gd")
 const PlanetsSheet := preload("res://scenes/ui/planets_sheet.gd")
@@ -100,6 +102,7 @@ var _map_open := false
 var _back_at := -1000             # 뒤로 가기를 마지막으로 들은 때(ms)
 var _was_on_ground := false
 var _last_log_seq := 0
+var greeted_again: Array = []      ## 이번에 들른 곳 중 첫인사를 이미 나눈 곳. 로켓이 떠나면 비운다
 var _away_told := -AWAY_NEWS_TICKS   ## 떠나 있는 기지의 소식을 마지막으로 띄운 때(tick)
 var _capsule_told := -1           ## 도착을 알린 시간 우체통 편지(보낸 때)
 var _loading := false
@@ -144,6 +147,9 @@ func _ready() -> void:
 			tongue = argument.trim_prefix("--tongue=")
 		elif argument.begins_with("--hands="):
 			save_path = "user://dev_hands/save.json"
+			tongue = "ko"
+		elif argument.begins_with("--film="):
+			save_path = "user://dev_film/save.json"
 			tongue = "ko"
 		elif argument.begins_with("--link=") or argument.begins_with("--epic="):
 			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
@@ -224,9 +230,13 @@ func _ready() -> void:
 	add_child(net)
 	wake_net()
 
-	show_title()
-	_handle_arguments()
 	var called := SteamFriends.lobby_in(OS.get_cmdline_args())
+	# 처음 켰을 때만 오프닝부터. 친구의 초대를 받고 온 사람과 자동 검사는 바로 첫 화면으로 간다.
+	if save_path == SAVE_PATH and called <= 0 and not Settings.value("opened"):
+		show_opening()
+	else:
+		show_title()
+	_handle_arguments()
 	if called > 0:
 		_follow(called)           # 친구의 초대를 받아 게임이 켜졌다
 
@@ -235,9 +245,9 @@ func _process(delta: float) -> void:
 	_watch_pace(delta)
 	if _in_game and (session.shared != null or duel != null or not time_held()):        # 여럿이 함께면 누가 종이를 읽어도 시간은 흐른다
 		session.advance(delta)
-	if not _late_toasts.is_empty() and not _hush() and _toasts.get_child_count() < Toasts.LIMIT:
+	if not _late_toasts.is_empty() and not _hush() and not _sheet_holds and _toasts.get_child_count() < Toasts.LIMIT:        # 미뤄 둔 쪽지가 다음 종이의 제목을 덮지 않게 한다
 		var late: Array = _late_toasts.pop_front()
-		_toasts.show_message(late[0], late[1])
+		_toasts.show_message(late[0], late[1], true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -290,9 +300,21 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 	if sheet.has_signal("closed"):
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
 	if holds:
-		_toasts.sweep()
+		_late_toasts = _toasts.sweep() + _late_toasts
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 	Sfx.play("open", 0.5)
+
+
+## 편지와 답장을 읽는 동안에는 이름표, 할 일, 연료, 쪽지를 모두 물리고 이웃과 편지만 남긴다.
+func read_quietly(on: bool) -> void:
+	if hud.reading == on or _sheet == null:
+		return
+	hud.reading = on
+	hud.set_quiet(2 if on else 1)
+	if on:
+		_late_toasts = _toasts.sweep(true) + _late_toasts
+	else:
+		hud.refresh(session.state())
 
 
 func close_sheet() -> void:
@@ -301,6 +323,7 @@ func close_sheet() -> void:
 	var old := _sheet
 	_sheet = null
 	_sheet_holds = false
+	hud.reading = false
 	Ui.leave(old)
 	Sfx.play("close", 0.45)
 	hud.set_quiet(0)
@@ -315,6 +338,7 @@ func _drop_sheet() -> void:
 		_sheet.queue_free()
 	_sheet = null
 	_sheet_holds = false
+	hud.reading = false
 
 
 func sheet() -> Control:
@@ -358,6 +382,13 @@ func _hush() -> bool:
 func open_pause() -> void:
 	var made := PauseSheet.new()
 	made.setup_menu(self, _in_game)
+	open_sheet(made)
+
+
+## 화면 말을 고르는 우표책
+func open_tongues() -> void:
+	var made := TongueBook.new()
+	made.setup_tongues(self)
 	open_sheet(made)
 
 
@@ -763,6 +794,38 @@ func open_letter(letter_id: String, back_to_album: bool = false) -> void:
 # ───────────────────────── 시작과 끝 ─────────────────────────
 
 ## keep_link: 친구들과 이어진 채로 방으로 돌아올 때
+## 오프닝을 튼다. 끝나거나 건너뛰면 end_opening() 이 첫 화면으로 데려간다.
+func show_opening() -> void:
+	_drop_sheet()
+	_free_view()
+	hud.visible = false
+	view = OpeningView.new()
+	_world.add_child(view)
+	view.call("setup", session, _view_ui, self)
+	_curtain()
+	ambience.play_place("space")
+	Sfx.set_air(true)
+
+
+## 오프닝의 마지막 그림 밑에서 첫 화면을 세우고, 그림을 천천히 걷는다. 세우는 동안 화면이 멈춘 듯 보이지 않는다.
+func end_opening() -> void:
+	if not Settings.value("opened"):
+		Settings.set_value("opened", true)
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	var last := TextureRect.new()
+	Ui.full(last)
+	last.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	if DisplayServer.get_name() != "headless":
+		last.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	_ui.add_child(last)
+	show_title(true)
+	_fade.color.a = 0.0
+	var tween := last.create_tween()
+	tween.tween_property(last, "modulate:a", 0.0, 0.9).set_delay(0.15).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(last.queue_free)
+
+
 func show_title(keep_link: bool = false) -> void:
 	if not keep_link:
 		link.leave()
@@ -773,9 +836,11 @@ func show_title(keep_link: bool = false) -> void:
 	_map_open = false
 	session.active = false
 	_drop_sheet()
+	var arriving := view is OpeningView
 	_free_view()
 	hud.visible = false
 	view = TitleView.new()
+	view.set("arriving", arriving)
 	_world.add_child(view)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
@@ -943,6 +1008,8 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	elif not _was_on_ground:
 		_map_open = false
 	_was_on_ground = on_ground
+	if ship["mode"] == Schema.FLIGHT:
+		greeted_again.clear()
 	var kind := "surface:%s" % ship["body_id"] if on_ground and not _map_open else "cosmos"
 	if kind == _view_kind and view != null:
 		view.call("on_state", state)
@@ -1082,6 +1149,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/shots.gd"
 		elif argument.begins_with("--games"):
 			script = "res://src/dev/games_check.gd"
+		elif argument.begins_with("--film="):
+			script = "res://src/dev/film_driver.gd"
 		elif argument.begins_with("--hands="):
 			script = "res://src/dev/hands.gd"
 		elif argument.begins_with("--link="):

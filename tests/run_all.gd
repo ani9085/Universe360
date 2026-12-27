@@ -14,6 +14,7 @@ const SUITES := {
 	"bond": preload("res://tests/suites/test_bond.gd"),
 	"outing": preload("res://tests/suites/test_outing.gd"),
 	"dances": preload("res://tests/suites/test_dances.gd"),
+	"opening": preload("res://tests/suites/test_opening.gd"),
 	"yard": preload("res://tests/suites/test_yard.gd"),
 	"alien": preload("res://tests/suites/test_alien.gd"),
 	"content": preload("res://tests/suites/test_content.gd"),
@@ -34,7 +35,12 @@ const SUITES := {
 }
 
 
+## 장면을 세워 보는 묶음이 있어, 나무가 다 선 첫 프레임에 시작한다.
 func _init() -> void:
+	process_frame.connect(_run, CONNECT_ONE_SHOT)
+
+
+func _run() -> void:
 	var filters: PackedStringArray = OS.get_cmdline_user_args()
 	var harness := Harness.new()
 	for name: String in SUITES:

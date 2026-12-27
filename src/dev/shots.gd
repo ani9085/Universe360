@@ -7,6 +7,7 @@ const EpicDouble := preload("res://src/dev/epic_double.gd")
 const WindowSize := preload("res://src/dev/window_size.gd")
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
@@ -118,6 +119,14 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 		_main.session.dispatch({"type": "LAND", "body_id": place})
 
 
+## 지금 상태를 고쳐 그대로 이어 간다.
+func _change(change: Callable) -> void:
+	var state: Dictionary = _main.session.router.snapshot()
+	change.call(state)
+	if not _main.session.router.restore(state):
+		push_error("찍기용 상태가 올바르지 않습니다: %s" % _main.session.game.last_error)
+
+
 func _go(name_: String) -> void:
 	_main.link.leave()
 	if _main.trip != null:
@@ -139,6 +148,24 @@ func _go(name_: String) -> void:
 		"title":
 			_main.show_title()
 			await wait(1.6)
+		"tongues":
+			_main.show_title()
+			await wait(0.8)
+			_main.open_tongues()
+			await wait(0.8)
+		"opening":
+			# opening=12.5 는 그때의 모습, opening=0-41 은 그동안을 통째로. 끝(38초)을 넘기면 첫 화면으로 이어지는 모습까지 찍는다
+			# opening=12.5/calm 은 '움직임 줄이기'를 켜고 본다
+			if "calm" in parts:
+				preload("res://src/ui/settings.gd").set_value("calm", true)
+			var ends := value.split("-")
+			var goal := float(ends[-1])
+			_main.show_opening()
+			await wait(0.2)
+			_main.view.jump(float(ends[0]) if ends.size() > 1 else maxf(goal - 1.4, 0.0))
+			while _main.view.has_method("at") and _main.view.at() < minf(goal, 37.9):
+				await wait(0.02)
+			await wait(maxf(goal - 37.9, 0.0))
 		"pick":
 			_main.show_title()
 			await wait(0.6)
@@ -525,10 +552,30 @@ func _act(word: String) -> void:
 			await wait(2.6)
 		"press":
 			var sheet: Control = _main.sheet()
-			var buttons: Array = sheet.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return value in button.text)
+			var buttons: Array = sheet.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return value in button.text or Say.t(value) in button.text)
 			if not buttons.is_empty():
 				buttons[0].pressed.emit()
 			await wait(1.0)
+		"wait":
+			await wait(float(value))
+		"met":
+			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>
+			_change(func(state: Dictionary) -> void:
+				var bond := Schema.new_bond()
+				bond.merge({"greeted": [0], "hello": {"kind": value, "who": 0}}, true)
+				state["bonds"][_main.session.state()["ship"]["body_id"]] = bond)
+		"short":
+			# 편지를 전하러 가는데 연료가 모자란 때. short=<한 일 수>  0 아무것도, 1 놀이 한 판, 2 놀이와 다른 이웃과의 인사
+			_change(func(state: Dictionary) -> void:
+				var bond := Schema.new_bond()
+				bond.merge({"greeted": [0, 1] if value == "2" else [0], "plays": mini(int(value), 1), "best": mini(int(value), 1)}, true)
+				state["bonds"][state["ship"]["body_id"]] = bond
+				state["mail"] = 2 if state["ship"]["body_id"] == "sol.mars" else 1
+				state["ship"]["fuel"] = 3)
+			await wait(1.0)
+		"map":
+			_main.open_map()
+			await wait(2.4)
 		"tongue":
 			_main.open_tongue(value)
 			await wait(0.8)
@@ -746,6 +793,12 @@ func _game(value: String, parts: PackedStringArray) -> void:
 			game.stop_how()
 		elif act == "duo":
 			game.set_duo(true)
+		elif act == "missed":
+			game._missed = ["lose", 1]      # 금성: 바위에 져야 하는데 틀린 판
+		elif act == "splash":
+			game._marks_got = [-1]              # 타이탄: 한 번 퐁당한 다음 판
+			game._fell = 17.0
+			game._next(1)
 		elif act.begins_with("result"):
 			game.finish_play(int(act.get_slice("=", 1)))
 	if skip > 0.0:

@@ -61,7 +61,7 @@ func _print_mark(place_name: String) -> void:
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var sheet := Control.new()
 	sheet.size = Vector2(PIXELS, PIXELS)
-	sheet.draw.connect(_draw_mark.bind(sheet, place_name))
+	sheet.draw.connect(draw_mark.bind(sheet, place_name))
 	view.add_child(sheet)
 	add_child(view)
 	await RenderingServer.frame_post_draw
@@ -74,7 +74,7 @@ func _print_mark(place_name: String) -> void:
 	view.queue_free()
 
 
-static func _draw_mark(sheet: Control, place_name: String) -> void:
+static func draw_mark(sheet: Control, place_name: String) -> void:
 	var middle := Vector2.ONE * PIXELS * 0.5
 	var ink := Color.WHITE
 	sheet.draw_arc(middle, 468.0, 0, TAU, 160, ink, 15.0, true)

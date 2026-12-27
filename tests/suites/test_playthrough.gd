@@ -11,10 +11,12 @@ const BUILD_MISSIONS := {"solar": "solar", "miner": "miner", "refiner": "refiner
 
 
 static func run(t: RefCounted) -> void:
-	_post_road(t, "보통 실력 (늘 별 2개, 이웃과 다 인사하고 부탁도 들어줌)", 2, true, 8)
-	_post_road(t, "잘하는 사람 (늘 별 3개, 이웃과 다 인사하고 부탁도 들어줌)", 3, true, 2)
-	_post_road(t, "서툰 사람 (늘 별 1개, 이웃과 다 인사하고 부탁도 들어줌)", 1, true, 40)
-	_post_road(t, "급한 사람 (늘 별 2개, 편지 받는 이만 만남)", 2, false, 75)
+	_post_road(t, "보통 실력 (늘 별 2개, 이웃과 다 인사하고 부탁도 들어줌)", 2, true, 0)
+	_post_road(t, "잘하는 사람 (늘 별 3개, 이웃과 다 인사하고 부탁도 들어줌)", 3, true, 0)
+	_post_road(t, "서툰 사람 (늘 별 1개, 이웃과 다 인사하고 부탁도 들어줌)", 1, true, 0)
+	# 편지 받는 이만 만나는 급한 사람. 연료가 모자라면 할 일 안내대로 그 마을에서 다른 일을 하나 한다. 별을 몇 개 따든 같은 놀이를 되풀이하지 않는다
+	for stars: int in [1, 2, 3]:
+		_post_road(t, "급한 사람 (늘 별 %d개, 편지 받는 이만 만남)" % stars, stars, false, 0)
 	_base_road(t)
 
 
@@ -24,7 +26,7 @@ static func _post_road(t: RefCounted, who: String, stars: int, friendly: bool, m
 	var game: RefCounted = t.Session.new(t.TEST_SAVE)
 	game.autosave_enabled = false
 	game.begin(2027, "haru")
-	var log := {"extra": 0, "where": []}
+	var log := {"extra": 0, "where": [], "helped": 0}
 	var stuck := ""
 	var guard := 0
 	while guard < 2000 and stuck.is_empty():
@@ -42,7 +44,7 @@ static func _post_road(t: RefCounted, who: String, stars: int, friendly: bool, m
 	t.eq(Schema.validate_state(game.router.snapshot()), "", "끝난 뒤에도 상태가 올바르다")
 	t.ok(int(log["extra"]) <= max_extra, "연료를 모으려고 다시 논 횟수 %d번 (%d번까지 허용)" % [log["extra"], max_extra])
 	t.ok(int(state["tick"]) < 20000, "날아가고 기다린 시간 %d초 (1배속)" % int(state["tick"]))
-	print("  다시 논 곳: %s · 받은 편지 %d통 · 연료 탱크 %d" % [str(log["where"]), state["letters"]["received"].size(),
+	print("  다시 논 곳: %s · 우체국이 우표값을 낸 길 %d번 · 받은 편지 %d통 · 연료 탱크 %d" % [str(log["where"]), log["helped"], state["letters"]["received"].size(),
 			game.balance.fuel_capacity_for(state)])
 
 
@@ -50,12 +52,16 @@ static func _post_step(game: RefCounted, mission: Dictionary, stars: int, friend
 	var id: String = mission["id"]
 	var here: String = game.state()["ship"]["body_id"]
 	if id == "greet_chief":
-		return game.dispatch({"type": "GREET", "place_id": EARTH, "neighbour_id": 0})["ok"]
-	if id == "play_earth":
-		return _visit(game, stars, friendly) and game.state()["bonds"][EARTH]["plays"] > 0
+		# 여유 있는 사람만 떠나기 전에 우체국 식구와 다 인사하고 한 판 논다
+		return _visit(game, stars, true) if friendly else game.dispatch({"type": "GREET", "place_id": EARTH, "neighbour_id": 0})["ok"]
+	if id.begins_with("play:"):
+		return _play(game, here, stars)
 	if id.begins_with("go:"):
 		var target: String = mission["place_id"]
 		var quote: Dictionary = game.navigation.quote(game.state(), target)
+		if quote["code"] == "INSUFFICIENT_FUEL" and not str(quote["tip"]).is_empty() and mission["hint"] == quote["tip"]:
+			# 안내가 시키는 대로 이곳에서 다른 일을 하나 한다. 여기서는 다른 이웃과 인사한다
+			return _play(game, here, stars) if not game.navigation.postage.played(game.state()) else _meet_another(game, here)
 		if quote["code"] == "INSUFFICIENT_FUEL":
 			# 여기 이웃과 다시 놀아 연료를 채운다(안내 문구가 시키는 대로).
 			if not game.worlds.has_world(here):
@@ -66,6 +72,7 @@ static func _post_step(game: RefCounted, mission: Dictionary, stars: int, friend
 			log["extra"] += 1
 			log["where"].append(here)
 			return int(game.state()["ship"]["fuel"]) > before
+		log["helped"] += int(quote["help"] > 0)
 		if not game.dispatch({"type": "TRAVEL", "body_id": target})["ok"]:
 			return false
 		game.router.step_ticks(int(game.state()["ship"]["travel_ticks_remaining"]))
@@ -74,12 +81,21 @@ static func _post_step(game: RefCounted, mission: Dictionary, stars: int, friend
 		if game.state()["ship"]["mode"] != Schema.SURFACE:
 			if not game.dispatch({"type": "LAND", "body_id": here})["ok"]:
 				return false
-		return _visit(game, stars, friendly) and game.dispatch({"type": "DELIVER", "place_id": here})["ok"]
+		return _visit(game, stars, friendly, not mission["id"].ends_with("d01")) and game.dispatch({"type": "DELIVER", "place_id": here})["ok"]
+	return false
+
+
+static func _meet_another(game: RefCounted, here: String) -> bool:
+	if game.state()["ship"]["mode"] == Schema.ORBIT and not game.dispatch({"type": "LAND", "body_id": here})["ok"]:
+		return false
+	for index: int in range(game.balance.native_count(here)):
+		if index not in Schema.bond_of(game.state(), here)["greeted"]:
+			return game.dispatch({"type": "GREET", "place_id": here, "neighbour_id": index})["ok"]
 	return false
 
 
 ## 한 곳에 들러 하는 일: 인사 → 부탁 → 놀이 한 판 → 물건 둘 줍기.
-static func _visit(game: RefCounted, stars: int, friendly: bool) -> bool:
+static func _visit(game: RefCounted, stars: int, friendly: bool, plays: bool = true) -> bool:
 	var here: String = game.state()["ship"]["body_id"]
 	var bond: Dictionary = Schema.bond_of(game.state(), here)
 	for index: int in range(5 if friendly else 1):
@@ -92,7 +108,7 @@ static func _visit(game: RefCounted, stars: int, friendly: bool) -> bool:
 		for item: int in range(2):
 			if item not in bond["found"] and not game.dispatch({"type": "COLLECT", "place_id": here, "item_id": item})["ok"]:
 				return false
-	return bond["plays"] > 0 or _play(game, here, stars)
+	return not plays or bond["plays"] > 0 or _play(game, here, stars)
 
 
 static func _play(game: RefCounted, body_id: String, stars: int) -> bool:

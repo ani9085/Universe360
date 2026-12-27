@@ -846,10 +846,10 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		data["action"] = {"words": Say.t("%s에 내리기") % Say.named(_short(pick)), "call": func() -> void: _session.dispatch({"type": "LAND", "body_id": pick})}
 	elif not here:
 		var quote: Dictionary = _session.navigation.quote(state, pick)
-		var fare: int = int(quote["fuel"])
+		var fare: int = int(quote["fuel"]) + int(quote["help"])
 		data["rows"].append([Say.t("우표값"), Say.t("연료 %d. 지금 %d 있어요.") % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else Say.t("받지 않아요.")])
 		if not str(quote["message"]).is_empty():
-			data["note"] = quote["message"]
+			data["note"] = quote["message"] if str(quote["tip"]).is_empty() else quote["tip"]
 		data["action"] = {"words": Say.t("%s 떠나기") % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
 		if quote["short"]:
 			data["second"] = {"words": Say.t("그래도 떠나기"), "call": func() -> void: _main.depart(pick, true)}
