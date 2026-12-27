@@ -12,7 +12,9 @@ const WORLDS_PATH := "res://data/worlds/worlds.json"
 const STARGAZING_PATH := "res://data/worlds/stargazing.json"
 const HEROES_PATH := "res://data/heroes.json"
 const HEROES_ABROAD := {"ja": {"haru": "ハル", "bori": "ボリ", "nabi": "ナビ", "dalgrak": "ダルグラク", "kkomul": "コムル"},
-		"zh": {"haru": "哈鲁", "bori": "波莉", "nabi": "娜比", "dalgrak": "当啷", "kkomul": "咕咕"}}      ## 로마자를 쓰지 않는 말
+		"zh": {"haru": "哈鲁", "bori": "波莉", "nabi": "娜比", "dalgrak": "当啷", "kkomul": "咕咕"},
+		"tw": {"haru": "哈魯", "bori": "波莉", "nabi": "娜比", "dalgrak": "噹啷", "kkomul": "咕咕"},
+		"ru": {"haru": "Хару", "bori": "Бори", "nabi": "Наби", "dalgrak": "Дальграк", "kkomul": "Комуль"}}      ## 로마자를 쓰지 않는 말
 const POST_PATH := "res://data/post/deliveries.json"
 const EARTH := "sol.earth"
 

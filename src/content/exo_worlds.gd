@@ -329,7 +329,7 @@ static func facts_of(made: Dictionary) -> Array:
 
 
 static func _add(out: Array, rank: float, key: String, item: String, line: String, talk: String) -> void:
-	out.append({"rank": rank, "key": key, "item": Say.t(item), "line": line, "talk": talk})
+	out.append({"rank": rank, "key": key, "item": Say.t(item), "line": Say.counted(line), "talk": Say.counted(talk)})
 
 
 static func _add_year(out: Array, made: Dictionary) -> void:

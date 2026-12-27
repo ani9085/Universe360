@@ -105,9 +105,13 @@ def sure(english):
         english.setdefault(body["name"], body["name_en"])
 
 
-LATIN = {"es", "fr", "de", "pt"}
+LATIN = {"es", "fr", "de", "pt", "it", "pl"}
 # 유럽 말에서 값 앞에 오면 뒤에 오는 이름의 관사와 붙어 버리거나 이름의 꼴을 바꾸는 말: "de el Sol" → "del Sol"
-CLASH = {"es": r"\b(?:de|a) %s", "fr": r"\b(?:de|à) %s|d'%s|l'%s", "pt": r"\b(?:de|a|em|por) %s", "de": r"\b(?:zu|von|bei|mit|nach|aus) %s"}
+CLASH = {"es": r"\b(?:de|a) %s", "fr": r"\b(?:de|à) %s|d'%s|l'%s", "pt": r"\b(?:de|a|em|por) %s", "de": r"\b(?:zu|von|bei|mit|nach|aus) %s",
+         "it": r"\b(?:di|a|da|in|su) %s|\b(?:l|dell|all|nell|dall|sull|d)'%s",
+         # 이름의 꼴이 자리마다 바뀌는 말에서는 전치사 바로 뒤에 이름을 두지 못한다: "на Луна" → "Куда: %s"
+         "pl": r"\b(?:do|na|w|we|z|ze|od|dla|o|po|przez|przy|ku|nad|pod|przed|za|u|bez|między|obok|koło|około) %s",
+         "ru": r"\b(?:в|во|на|к|ко|из|с|со|у|о|об|от|до|для|за|по|под|над|при|про|через|без|между|около|возле|перед) %s"}
 # 값이 이름이 아니라 수나 횟수라서 괜찮은 문장은 원문에 이런 글이 있다
 COUNTED = re.compile(r"%s ?(?:광년|년|배|도|개|일|시간|km|kg|킬로|퍼센트|곳|번|까지 커지|걸려|뒤에 닿|떨어져)|해가 %s인|%s 형제가|한 해가 %s인|행성이 %s이야|%s 형제|우리는 %s마다|조금 더 %s|가장 가까운 %s까지는|%d|%\.\d?f")
 
@@ -117,20 +121,36 @@ JOINED = re.compile(r"^(?:%s 곁|%s 기지|%s의 달|%s의 밤하늘|%s에서 %s
 
 # 별이 아니라 집배원 이름이나 걸린 시간이 들어가는 문장. 집배원 이름에는 관사가 붙지 않는다
 PERSON = {"%s 겨루기", "%s 기다려요", "%s 연 방", "이번에는 %s 차례!", "%s %s 만에 깃발에 닿았어요."}
+# 이름이 아니라 '몇 배'나 별의 빛깔이 들어가는 문장, 수가 아니라 '셋째'나 별의 빛깔이 들어가는 문장
+NOT_NAME = {"%s 태양 %s만큼 무거워요. 검은 부분은 %s예요.", "%s 별 곁의"}
+NOT_COUNT = re.compile("%s 별(?:이|빛| 곁)|%s 안쪽에서 %s 행성")
+
+
+TIGHT = {"es", "fr", "pt", "de", "it"}      # Say.tight 가 관사를 합쳐 주거나, 이름의 꼴이 바뀌지 않는 말
+MIXED = re.compile("[А-Яа-яЁё][A-Za-z]|[A-Za-z][А-Яа-яЁё]")
+# 수 바로 뒤의 이름은 '다섯일 때의 꼴'로 적는다. Say.counted 가 수를 보고 고친다. 아래는 그 꼴이 아닌 것들
+ONE_OR_TWO = {"ru": re.compile(r"%(?:d|s|\.\df) (?:год|года|день|дня|час|часа|минута|минуту|минуты|секунда|секунду|секунды|раза|планета|планеты|звезда|звезды|письмо|письма|балл|балла|очко|очка|метра|километра|градуса|процента|световой|световых года)\b"),
+              "pl": re.compile(r"%(?:d|s|\.\df) (?:rok|roku|lata|dzień|dni[ea]|godzin[aęy]|minut[aęy]|sekund[aęy]|raz|planet[aęy]|gwiazd[aęy]|list|listy|punkty|metry|kilometry|stopnie|procenty)\b")}
 
 
 def faults(source, target, where, tongue, english):
     out = []
-    if tongue in LATIN and re.search(CLASH[tongue], target) and not COUNTED.search(source) and not JOINED.search(source) and source not in PERSON:
+    if tongue in CLASH and re.search(CLASH[tongue], target, re.I if tongue in ("pl", "ru", "it") else 0) and not COUNTED.search(source) and not (JOINED.search(source) and tongue in TIGHT) and not (source in PERSON and tongue not in ("pl", "ru")) and source not in NOT_NAME:
         out.append("이름 앞의 전치사")
     if tongue in LATIN and target == english and len(re.findall("[a-z]{3,}", target)) > 3:
         out.append("영어 그대로")
-    if tongue in ("ja", "zh") and re.search("[a-z]{3,} [a-z]{3,} [a-z]{3,}", target.replace("gung hwa", "")):
+    if tongue in ("ja", "zh", "tw", "ru") and re.search("[a-z]{3,} [a-z]{3,} [a-z]{3,}", target.replace("gung hwa", "")):
         out.append("영어가 남음")
-    if tongue in ("ja", "zh") and re.search(r"(?<=[\u3040-\u30ff\u4e00-\u9fff])[,.!?](?=[\u3040-\u30ff\u4e00-\u9fff]|$)", target):
+    if tongue in ("ja", "zh", "tw") and re.search(r"(?<=[\u3040-\u30ff\u4e00-\u9fff])[,.!?](?=[\u3040-\u30ff\u4e00-\u9fff]|$)", target):
         out.append("반각 부호")
-    if tongue == "zh" and re.search("[\u3040-\u30ff]", target):
+    if tongue in ("zh", "tw") and re.search("[\u3040-\u30ff]", target):
         out.append("가나가 섞임")
+    if tongue == "tw" and re.search("[“”]", target):
+        out.append("번체의 따옴표는 「」")
+    if tongue == "ru" and MIXED.search(target):
+        out.append("키릴 글자와 로마자가 한 낱말에 섞임")
+    if tongue in ONE_OR_TWO and ONE_OR_TWO[tongue].search(target) and not NOT_COUNT.search(source):
+        out.append("수 뒤의 이름이 다섯일 때의 꼴이 아님")
     if FORMAT.findall(source) != FORMAT.findall(target):
         out.append("값 자리가 다름 %s → %s" % (FORMAT.findall(source), FORMAT.findall(target)))
     if KOREAN.search(target):
@@ -141,7 +161,7 @@ def faults(source, target, where, tongue, english):
         out.append("앞뒤 빈칸")
     if "—" in target or "–" in target:
         out.append("긴 줄표")
-    if re.search("[‘’…]" if tongue == "zh" else "[‘’“”…]", target) and not re.search("[‘’“”…]", source):
+    if re.search("[‘’…]" if tongue in ("zh", "tw") else "[‘’“”…]", target) and not re.search("[‘’“”…]", source):
         out.append("둥근 따옴표나 줄임표")
     return out
 

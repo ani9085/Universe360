@@ -274,7 +274,7 @@ static func _shape_name(key: String) -> String:
 
 
 static func _km(km: float) -> String:
-	return Say.fit(Say.t("%s km") % (Ui.thousands(snappedf(km, 100.0)) if km < 1.0e6 else Ui.korean_number(km)))
+	return Say.kilometres(Ui.thousands(snappedf(km, 100.0)) if km < 1.0e6 else Ui.korean_number(km))
 
 
 static func _round(value: float) -> float:

@@ -150,7 +150,7 @@ func _ready() -> void:
 		Settings.set_aside()
 		Records.use(save_path.replace(".json", "_records.cfg"))
 	Say.use(tongue)
-	TranslationServer.set_locale("zh_CN" if Say.tongue == "zh" else Say.tongue)      # 줄을 바꾸는 자리와 한자의 모양이 말마다 다르다
+	TranslationServer.set_locale({"zh": "zh_CN", "tw": "zh_TW"}.get(Say.tongue, Say.tongue))      # 줄을 바꾸는 자리와 한자의 모양이 말마다 다르다
 	session = Session.new(save_path)
 	session.state_changed.connect(_on_state_changed)
 	session.notice.connect(_on_notice)

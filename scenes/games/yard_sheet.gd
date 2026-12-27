@@ -31,7 +31,7 @@ static func times_of(share: float) -> String:
 
 
 static func meters_of(far: float) -> String:
-	return Say.fit("%.1f m" % far)
+	return Say.metres("%.1f" % far)
 
 
 ## 시간을 몇 배로 보여 주는지. 진짜 빠르기면 빈 글

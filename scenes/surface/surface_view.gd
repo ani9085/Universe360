@@ -981,7 +981,7 @@ func _show_pins() -> void:
 			var at: Vector3 = person["node"].global_position + way * float(person["node"].scale.x) * 2.75
 			if index == target:
 				pins.append({"key": "post", "at": at, "icon": "letter", "ink": Ui.POSTBOX, "filled": true, "edge": gap > 20.0, "up": way,
-						"words": person["name"] if gap < 20.0 else "%s %d m" % [person["name"], int(gap)]})
+						"words": person["name"] if gap < 20.0 else "%s %s" % [person["name"], Say.metres(str(int(gap)))]})
 			elif gap < 90.0 and index not in greeted:
 				pins.append({"key": "n%d" % index, "at": at, "icon": "talk", "ink": Ui.AIRBLUE, "up": way, "words": person["name"]})
 			elif gap < 34.0:
@@ -992,12 +992,12 @@ func _show_pins() -> void:
 			var known: bool = thing["id"] == _asked
 			if far < reach or known:
 				pins.append({"key": "t%d" % thing["id"], "at": thing["node"].global_position + thing["way"] * 7.0, "icon": "gift", "ink": Ui.STAR_DEEP,
-						"edge": known, "up": thing["way"], "words": "%d m" % int(far)})
+						"edge": known, "up": thing["way"], "words": Say.metres(str(int(far)))})
 		if yard != null:
 			for pile: Dictionary in yard.open_piles():
 				var near: float = walker.distance_to(pile["way"])
 				pins.append({"key": "d%s" % pile["id"], "at": pile["way"] * (RADIUS + 13.0), "ink": Ui.STAR_DEEP, "edge": pile["first"], "up": pile["way"],
-						"words": pile["name"] if near < 40.0 else "%s %d m" % [pile["name"], int(near)]})
+						"words": pile["name"] if near < 40.0 else "%s %s" % [pile["name"], Say.metres(str(int(near)))]})
 		if walker.flat().distance_to(_wheel_flat) < 34.0:
 			pins.append({"key": "wheel", "at": PlanetMap.to_sphere(_wheel_flat.x, _wheel_flat.y, 12.6), "up": PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "words": Say.t("행성 돌림판")})
 		if walker.flat().distance_to(world.road_door) < 38.0:

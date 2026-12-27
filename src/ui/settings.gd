@@ -77,7 +77,17 @@ static func apply() -> void:
 ## 화면에 쓸 말. 고른 적이 없으면 그 컴퓨터의 말로, 옮긴 글이 없는 말이면 영어로 시작한다.
 static func tongue() -> String:
 	var chosen: String = value("tongue")
-	return chosen if not chosen.is_empty() else (OS.get_locale_language() if Say.TONGUES.has(OS.get_locale_language()) else "en")
+	return chosen if not chosen.is_empty() else tongue_of(OS.get_locale())
+
+
+## 기기에 정해 둔 말("zh_Hant_TW", "pt_BR")에서 화면 말을 고른다. 한자말은 번체를 쓰는 곳을 가린다. 모르는 말이면 영어로 연다.
+static func tongue_of(locale: String) -> String:
+	var parts := locale.replace("-", "_").get_slice("@", 0).get_slice(".", 0).split("_")
+	if parts[0] == "zh":
+		if "Hans" in parts:
+			return "zh"
+		return "tw" if ["Hant", "TW", "HK", "MO"].any(func(mark: String) -> bool: return mark in parts) else "zh"
+	return parts[0] if Say.TONGUES.has(parts[0]) and parts[0] != "tw" else "en"
 
 
 ## 소리 길이 생긴 뒤에도 한 번 더 불러 크기를 맞춘다.

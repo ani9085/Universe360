@@ -424,7 +424,7 @@ func _draw_pieces(c: Control) -> void:
 		var line := Rect2(LOG.position.x, y - 30.0, LOG.size.x, 60.0)
 		if side == _turn:
 			c.draw_rect(line, Color(Ui.STAR, 0.22))
-		words_at(c, seat_name(side), Vector2(line.get_center().x, y), Ui.SMALL)
+		words_at(c, seat_name(side), Vector2(line.get_center().x, y), Ui.SMALL, Ui.INK, "bold", Ui.CLEAR, 0, 110.0)          # 양옆의 말 사이
 		for index: int in range(_board[side].size()):
 			var at := _piece_spot(side, index)
 			if _state == "walk" and side == _turn and index in _walk["moved"]:

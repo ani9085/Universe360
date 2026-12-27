@@ -52,6 +52,11 @@ const GENITIVE := {"And": "Andromedae", "Aqr": "Aquarii", "Aql": "Aquilae", "Ari
 		"Dra": "Draconis", "Eri": "Eridani", "Gem": "Geminorum", "Her": "Herculis", "Ind": "Indi", "Leo": "Leonis", "Lib": "Librae", "Lyn": "Lyncis", "Oct": "Octantis",
 		"Oph": "Ophiuchi", "Peg": "Pegasi", "Pic": "Pictoris", "Psc": "Piscium", "Sco": "Scorpii", "Ser": "Serpentis", "Sex": "Sextantis", "Tau": "Tauri",
 		"UMa": "Ursae Majoris", "UMi": "Ursae Minoris", "Vir": "Virginis"}
+const GENITIVE_RU := {"And": "Андромеды", "Aqr": "Водолея", "Aql": "Орла", "Ari": "Овна", "Aur": "Возничего", "Boo": "Волопаса", "Cnc": "Рака", "CMa": "Большого Пса",
+		"Cas": "Кассиопеи", "Cen": "Центавра", "Cep": "Цефея", "Cet": "Кита", "Com": "Волос Вероники", "CrB": "Северной Короны", "Cyg": "Лебедя", "Del": "Дельфина",
+		"Dra": "Дракона", "Eri": "Эридана", "Gem": "Близнецов", "Her": "Геркулеса", "Ind": "Индейца", "Leo": "Льва", "Lib": "Весов", "Lyn": "Рыси", "Oct": "Октанта",
+		"Oph": "Змееносца", "Peg": "Пегаса", "Pic": "Живописца", "Psc": "Рыб", "Sco": "Скорпиона", "Ser": "Змеи", "Sex": "Секстанта", "Tau": "Тельца",
+		"UMa": "Большой Медведицы", "UMi": "Малой Медведицы", "Vir": "Девы"}
 ## 우리말로 부르는 이름이 있는 별과, 자료에 다른 이름으로 실린 별
 const CALLED := {"Proxima Cen": "프록시마", "Barnard's star": "바너드별", "Teegarden's Star": "티가든별", "Kapteyn": "캅테인별", "KOI-351": "케플러-90",
 		"alf Tau": "알데바란", "HD 62509": "폴룩스", "alf Ari": "하말", "bet UMi": "코카브", "gam1 Leo": "알기에바", "eps Tau": "아인", "8 UMi": "백두",
@@ -220,7 +225,7 @@ static func star_name(raw: String) -> String:
 		# 별자리 이름이 들어 있는 별은 별자리부터 부른다: bet Pic → 화가자리 베타
 		var first := Say.t(GREEK.get(words[0], words[0]))
 		if Say.tongue != "ko" and Say.tongue not in Say.SQUARE:
-			return " ".join([first, GENITIVE[words[1]]] + Array(words.slice(2)))      # 51 Pegasi, Beta Pictoris
+			return " ".join([first, (GENITIVE_RU if Say.tongue == "ru" else GENITIVE)[words[1]]] + Array(words.slice(2)))      # 51 Pegasi, Beta Pictoris
 		return " ".join([Say.t("%s자리 %s") % [Say.t(SKY[words[1]]), first]] + Array(words.slice(2)))
 	for pair: Array in [["Kepler-", Say.t("케플러-")], ["TRAPPIST-", Say.t("트라피스트-")], ["GJ ", Say.t("글리제 ")], ["Gl ", Say.t("글리제 ")], ["Wolf ", Say.t("볼프 ")], ["Ross ", Say.t("로스 ")], ["Qatar-", Say.t("카타르-")]]:
 		if raw.begins_with(pair[0]):

@@ -54,8 +54,10 @@ static var _papers: Dictionary = {}
 const LOCAL_FACES := {
 	"ja": ["Yu Gothic UI", "Yu Gothic", "Meiryo", "BIZ UDPGothic", "MS PGothic", "Hiragino Sans", "Noto Sans CJK JP"],
 	"zh": ["Microsoft YaHei UI", "Microsoft YaHei", "DengXian", "SimHei", "PingFang SC", "Noto Sans CJK SC"],
+	"tw": ["Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "PingFang HK", "Noto Sans CJK TC", "Noto Sans CJK HK"],
 }
-const LOCAL_LETTER := {"ja": ["UD Digi Kyokasho NP-R", "UD Digi Kyokasho N-R", "Yu Gothic UI", "Yu Gothic", "Meiryo"], "zh": ["KaiTi", "Microsoft YaHei UI", "Microsoft YaHei"]}
+const LOCAL_LETTER := {"ja": ["UD Digi Kyokasho NP-R", "UD Digi Kyokasho N-R", "Yu Gothic UI", "Yu Gothic", "Meiryo"], "zh": ["KaiTi", "Microsoft YaHei UI", "Microsoft YaHei"],
+		"tw": ["DFKai-SB", "BiauKai", "Microsoft JhengHei UI", "Microsoft JhengHei"]}
 
 
 ## text 화면 글, bold 굵은 글, title 제목, letter 편지, logo 게임 이름(말이 바뀌어도 그대로)
@@ -90,7 +92,13 @@ static func _noto(weight: int) -> FontVariation:
 	var made := FontVariation.new()
 	made.base_font = load("res://assets/fonts/NotoSansKR-VF.ttf")
 	made.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
-	return made
+	if Say.tongue != "pl":
+		return made
+	# 이 글꼴에는 폴란드 글자가 없어서, 같은 획으로 폴란드 글자를 만들어 더한 로마자 글꼴을 먼저 쓴다(tools/build_accents.py)
+	var polish := FontVariation.new()
+	polish.base_font = load("res://assets/fonts/U360Text%d.ttf" % weight)
+	polish.fallbacks = [made]
+	return polish
 
 
 static func theme() -> Theme:
@@ -214,6 +222,11 @@ static func fitted(words: String, kind: String, size: int, width: float) -> int:
 	return size if wide <= width else int(size * width / wide)
 
 
+## 나란히 설 단추들이 한 줄에 다 들어가는 글자 크기. 모두 같은 크기를 쓴다. pad: 단추 하나의 여백과 사이
+static func even(words: Array, size: int, width: float, pad: float = 62.0) -> int:
+	return maxi(17, fitted("".join(PackedStringArray(words)), "bold", size, width - words.size() * pad))
+
+
 static func title(words: String, size: int = TITLE, color: Color = INK) -> Label:
 	var label := text(words, size, color)
 	label.add_theme_font_override("font", font("title"))
@@ -323,7 +336,7 @@ static func _plain(target: Button) -> void:
 
 
 ## 밑줄 있는 글 단추.
-## 화면 말을 저마다 제 말로 적은 여덟 낱말. 글꼴이 섞여도 글자의 밑선이 나란하게 놓는다.
+## 화면 말을 저마다 제 말로 적은 열두 낱말. 글꼴이 섞여도 글자의 밑선이 나란하게 놓는다.
 static func tongues(into: Container, callback: Callable) -> void:
 	var rises := {}
 	for tongue: String in Say.TONGUES:

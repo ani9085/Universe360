@@ -464,8 +464,13 @@ func task_bottom() -> float:
 ## 위쪽 두 종이(이름표와 할 일) 사이의 빈 하늘 [왼쪽 끝, 오른쪽 끝]
 func sky() -> Vector2:
 	var to: float = size.x + _task.offset_right - _task.get_combined_minimum_size().x * _task.scale.x if _task.visible else size.x
-	# 지도에는 이름표 대신 눈금자가 있다. 오른쪽과 같은 만큼 비운다
-	var from: float = _place.position.x + _place.get_combined_minimum_size().x * _place.scale.x if _place.visible else size.x - to
+	# 지도에는 이름표 대신 눈금자가 있다
+	var from: float = size.x - to
+	var ruler: Variant = _main.view.get("ruler") if _main.view != null and is_instance_valid(_main.view) else null
+	if _place.visible:
+		from = _place.position.x + _place.get_combined_minimum_size().x * _place.scale.x
+	elif ruler is Control and ruler.visible:
+		from = ruler.position.x + ruler.size.x * ruler.scale.x
 	return Vector2(from, to)
 
 

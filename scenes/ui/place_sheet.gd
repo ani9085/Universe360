@@ -138,7 +138,7 @@ static func facts(session: RefCounted, place: String) -> Array:
 				else Say.t("받는 별빛으로 셈하면 %s도쯤이에요.") % Ui.thousands(warm))])
 	if body_.get("discovery_year") != null:
 		out.append([Say.t("찾은 해"), Say.t("%d년에 찾았어요.") % int(body_["discovery_year"])])
-	return out
+	return out.map(func(row: Array) -> Array: return [row[0], Say.counted(row[1])])
 
 
 ## 자료에서 온 외계행성. 재지 못한 것은 재지 못했다고 적는다.
@@ -158,7 +158,7 @@ static func _exo_facts(session: RefCounted, place: String) -> Array:
 		out.append([Say.t("찾은 해"), Say.t("%d년에 발표됐어요. 정말 있는지는 과학자들이 아직 다투고 있어요.") % int(made["year"])])
 	else:
 		out.append([Say.t("찾은 해"), Say.t("%d년에 찾았어요.") % int(made["year"])])
-	return out
+	return out.map(func(row: Array) -> Array: return [row[0], Say.counted(row[1])])
 
 
 static func _times(value: float) -> String:

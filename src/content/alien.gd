@@ -33,7 +33,8 @@ const EASY: Array = [
 const PLAIN: Array = ["나", "너", "저", "해", "달", "별", "빛", "땅", "물", "불", "산", "강", "돌", "눈", "비", "손", "발", "소", "개", "집", "문", "다", "늘", "낮", "밤", "안", "못", "네", "넌", "난"]
 ## 우연히 점잖지 못한 말이 되면 다시 짓는다(온 가족이 듣는 말이다)
 const RUDE: Array = ["똥", "씨", "시바", "시발", "시파", "시팔", "시팍", "보지", "자지", "좆", "좃", "존나", "졸라", "지랄", "니미", "미친", "새끼", "년", "놈", "섹", "젖", "바보", "빠구", "또라", "죽", "망할", "애미", "애비", "간나", "후장", "자위", "염병", "등신"]
-const RUDE_ABROAD: Array = ["fuck", "fuk", "shit", "sex", "kok", "cock", "dik", "dick", "cum", "kum", "tit", "puta", "puto", "kut", "nig", "nazi", "nasi", "pis", "caca", "kaka", "cul", "pipi", "popo", "poo", "musch", "fick", "arsch", "merd", "porn", "anal", "anus", "suck", "suk", "kik", "negr", "rap", "kill", "bunda", "hure", "chup", "chin", "manko", "baka", "shin", "unko"]
+const RUDE_ABROAD: Array = ["fuck", "fuk", "shit", "sex", "kok", "cock", "dik", "dick", "cum", "kum", "tit", "puta", "puto", "kut", "nig", "nazi", "nasi", "pis", "caca", "kaka", "cul", "pipi", "popo", "poo", "musch", "fick", "arsch", "merd", "porn", "anal", "anus", "suck", "suk", "kik", "negr", "rap", "kill", "bunda", "hure", "chup", "chin", "manko", "baka", "shin", "unko",
+	"kakk", "tett", "cazz", "kulo", "minch", "pizd", "kurw", "huj", "hui", "mud", "jeb", "duppa", "pipa", "srat"]
 const RUDE_WHOLE: Array = ["ass", "die", "con", "cu", "pau", "pd", "tot", "cona", "ano", "bite", "rabo", "teta", "mona"]
 
 static var _all: Dictionary = {}

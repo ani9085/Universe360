@@ -303,7 +303,7 @@ func _measure() -> void:
 
 
 static func meters_of(far: float) -> String:
-	return Say.fit("%.1f m" % far)
+	return Say.metres("%.1f" % far)
 
 
 func _next() -> void:
@@ -417,7 +417,7 @@ func _draw_marks(c: Control) -> void:
 			continue
 		var at: Vector2 = stage.camera.unproject_position(spot)
 		if at.x > 40.0 and at.x < size.x - 40.0 and at.y > 180.0 and at.y < size.y - 60.0:
-			words_at(c, "%d m" % meters, at, 26, Ui.PAPER, "bold", Ui.INK, 10)
+			words_at(c, Say.metres("%d" % meters), at, 26, Ui.PAPER, "bold", Ui.INK, 10)
 
 
 ## 위 가운데: 두 사람의 가장 먼 기록과 남은 차례

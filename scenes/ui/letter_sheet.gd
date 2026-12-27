@@ -57,7 +57,8 @@ func setup_letter(main: Node, letter_id: String, back_to_album: bool) -> void:
 	right.add_child(_stamp_place)
 	_set_stamp(solved)
 	right.add_child(Ui.gap(14))
-	right.add_child(Ui.text(main.session.letters.status_name(_letter["status"]), Ui.BODY, Ui.INK, true))
+	var status: String = main.session.letters.status_name(_letter["status"])
+	right.add_child(Ui.text(status, Ui.fitted(status, "bold", Ui.BODY, 244), Ui.INK, true))
 	right.add_child(Ui.para(Say.t(STATUS_NOTES.get(_letter["status"], "")), 250, Ui.SMALL, Ui.INK_SOFT))
 
 	_acts = Ui.row(24)

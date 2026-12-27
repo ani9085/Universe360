@@ -4,6 +4,7 @@ extends "res://scenes/games/game_sheet.gd"
 
 const CHANT := ["무", "궁", "화", " ", "꽃", "이", " ", "피", "었", "습", "니", "다"]
 const CHANT_ABROAD := ["Mu", "gung", "hwa", " ", "kko", "chi", " ", "pi", "eot", "seum", "ni", "da"]      ## 다른 말로 볼 때도 우리 놀이의 노래를 소리대로 적는다
+const CHANT_CYRILLIC := ["Му", "гун", "хва", " ", "ко", "чи", " ", "пи", "от", "сым", "ни", "да"]
 const CHANT_KANA := ["ム", "グン", "ファ", " ", "ッコ", "チ", " ", "ピ", "オッ", "スム", "ニ", "ダ"]
 const START := 17.0                       ## 출발선의 z
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
@@ -215,7 +216,7 @@ func paint(c: Control) -> void:
 		words_at(c, Say.t("멈춰요!"), area.get_center(), 50, Ui.PAPER, "title")
 	else:
 		var font := Ui.font("title")
-		var song: Array = CHANT if Say.tongue == "ko" else (CHANT_KANA if Say.tongue == "ja" else CHANT_ABROAD)
+		var song: Array = CHANT if Say.tongue == "ko" else {"ja": CHANT_KANA, "ru": CHANT_CYRILLIC}.get(Say.tongue, CHANT_ABROAD)
 		var high := 46 if Say.tongue == "ko" else Ui.fitted("".join(PackedStringArray(song)), "title", 40, area.size.x - 130.0)
 		var x := area.position.x + 48.0
 		for slot: int in range(CHANT.size()):

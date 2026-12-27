@@ -1,4 +1,4 @@
-UNIVERSE 360 이 함께 담아 배포하는 글꼴과 사용 허락
+Dear Universe 가 함께 담아 배포하는 글꼴과 사용 허락
 
 1. BMEULJIRO.ttf — 배달의민족 을지로체 (제목)
    Copyright (c) 2019, Woowa Brothers Corporation (http://www.woowahan.com), with Reserved Font Name BM EULJIRO, BM EULJIRO TTF.
@@ -12,6 +12,10 @@ UNIVERSE 360 이 함께 담아 배포하는 글꼴과 사용 허락
 4. U360SignboardAccents.ttf — "Universe360 Signboard Accents", 5. U360LetterAccents.ttf — "Universe360 Letter Accents"
    1번과 2번 글꼴에 없는 유럽 글자(é, ñ, ü 등)를 그 글꼴의 글자와 부호를 겹쳐 만든 것이다(tools/build_accents.py).
    Modified Versions of fonts 1 and 2 (Copyright (c) 2019 and 2016, Woowa Brothers Corporation), renamed as the license requires. They do not use the Reserved Font Names.
+
+6. U360Text480.ttf, 7. U360Text700.ttf — "Universe360 Text" 두 굵기
+   3번 글꼴에 없는 폴란드 글자(ą, ł, ż 등)를 그 글꼴의 글자와 부호를 겹쳐 만들고 로마자를 함께 담은 것이다(tools/build_accents.py).
+   Modified Versions of font 3 (Copyright 2014-2021 Adobe), renamed as the license requires. They do not use the Reserved Font Name.
 
 일본어와 중국어는 글꼴을 싣지 않고, 컴퓨터에 깔려 있는 글꼴을 빌려 그린다.
 

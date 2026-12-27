@@ -2,6 +2,7 @@ extends Node3D
 ## 다른 컴퓨터에서 함께 여행하는 친구들. 같은 별에 있는 사람만 세운다.
 ## 자리는 1초에 열두 번쯤 띄엄띄엄 오므로 그사이를 부드럽게 잇는다.
 
+const Say := preload("res://src/core/say.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
@@ -126,7 +127,7 @@ func pins(walker: Node3D) -> Array:
 		var gap: float = walker.distance_to(way)
 		var name_: String = _link.seat_name(seat)
 		var pin := {"key": "crew%d-%d" % [seat, person["doing"]], "at": head(seat), "up": way, "ink": INKS[seat], "filled": true, "edge": gap > 18.0,
-				"words": name_ if gap < 40.0 else "%s %d m" % [name_, int(gap)]}
+				"words": name_ if gap < 40.0 else "%s %s" % [name_, Say.metres(str(int(gap)))]}
 		if ICONS.has(person["doing"]):
 			pin["icon"] = ICONS[person["doing"]]
 		out.append(pin)

@@ -107,6 +107,7 @@ var _choices: HBoxContainer
 var _ready_left := 0.0
 var _staged := false
 var _tag: PanelContainer
+var _tag_name: Label
 var _tag_goal: Label
 var _guide: PanelContainer
 var _earned := 0
@@ -319,7 +320,8 @@ func _build_tags() -> void:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.visible = false
 	var words := Ui.column(2)
-	words.add_child(Ui.title(_name, 32))
+	_tag_name = Ui.title(_name, 32)
+	words.add_child(_tag_name)
 	_tag_goal = Ui.para("", 0.0, Ui.SMALL, Ui.INK_SOFT)
 	words.add_child(_tag_goal)
 	goal(str(_info.get("goal", "")))
@@ -420,6 +422,13 @@ func goal(words: String) -> void:
 		most = (_beside_board() - 20.0 - Touch.side) / Touch.grow - 60.0 if _style == "board" else GOAL_WIDTH / Touch.grow
 	_tag_goal.autowrap_mode = TextServer.AUTOWRAP_OFF if wide <= most else TextServer.AUTOWRAP_WORD_SMART
 	_tag_goal.custom_minimum_size.x = 0.0 if wide <= most else (most if _style == "board" and Touch.on else minf(wide * 0.62, most))
+	# 놀이 이름도 같은 폭 안에 선다. 많이 길면 두 줄로 쓴다
+	var room := most if _style == "board" and Touch.on else (GOAL_WIDTH - 30.0) / (Touch.grow if Touch.on else 1.0)
+	var high: int = maxi(24, Ui.fitted(_name, "title", 32, room))
+	_tag_name.add_theme_font_size_override("font_size", high)
+	var folded: bool = Ui.font("title").get_string_size(_name, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x > room
+	_tag_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if folded else TextServer.AUTOWRAP_OFF
+	_tag_name.custom_minimum_size.x = room if folded else 0.0
 	_tag.reset_size()
 
 
@@ -1640,6 +1649,22 @@ func words_at(c: CanvasItem, words: String, at: Vector2, high: int = 26, color: 
 	if thick > 0:
 		c.draw_string_outline(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, thick, outline)
 	c.draw_string(font, base, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, color)
+
+
+## 좁은 칸에 드는 이름. 한 줄로 쓰면 least 보다 작아질 때는 두 줄로 나눈다.
+func words_folded(c: CanvasItem, words: String, at: Vector2, high: int, most: float, least: int = 15, color: Color = Ui.INK) -> void:
+	var cut := -1
+	if Ui.fitted(words, "bold", high, most) < least:
+		for index: int in range(words.length()):          # 가운데에 가장 가까운 빈칸
+			if words[index] == " " and (cut < 0 or absf(index - words.length() * 0.5) < absf(cut - words.length() * 0.5)):
+				cut = index
+	if cut < 0:
+		words_at(c, words, at, high, color, "bold", Ui.CLEAR, 0, most)
+		return
+	var pair: Array = [words.left(cut), words.substr(cut + 1)]
+	var size_: int = mini(least + 1, mini(Ui.fitted(pair[0], "bold", high, most), Ui.fitted(pair[1], "bold", high, most)))
+	for row: int in range(2):
+		words_at(c, pair[row], at + Vector2(0, (row - 0.5) * size_ * 1.1), size_, color)
 
 
 ## 눈금이나 표 옆에 붙는 글. side 가 1 이면 at 에서 시작하고, -1 이면 at 에서 끝난다.

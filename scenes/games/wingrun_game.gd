@@ -490,7 +490,7 @@ func paint(c: Control) -> void:
 	var seen: bool = not stage.camera.is_position_behind(spot) and (hit == Vector3.INF or hit.distance_to(eye) > spot.distance_to(eye))
 	if gap > 6.0 and seen:
 		var at: Vector2 = stage.camera.unproject_position(spot)
-		words_at(c, "%d m" % roundi(gap), Vector2(at.x, maxf(at.y, 238.0)), 28, Ui.PAPER, "bold", Ui.INK, 10)
+		words_at(c, Say.metres("%d" % roundi(gap)), Vector2(at.x, maxf(at.y, 238.0)), 28, Ui.PAPER, "bold", Ui.INK, 10)
 	elif gap > 6.0:
 		# 아직 둥근 땅 너머에 숨어 있다
 		var words := Say.t("뗏목까지 %d m") % roundi(gap)

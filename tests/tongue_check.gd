@@ -19,6 +19,9 @@ var _clash := {
 	"fr": RegEx.create_from_string("\\b(?:de|à) le Soleil\\b|\\bde (?:Io|Europe|Uranus|Encelade|Orion|Altaïr)\\b|millions? (?!de |d'|et |en )\\p{L}|\\d\\.\\d \\p{L}{3,}"),
 	"pt": RegEx.create_from_string("\\b(?:de|em|por) (?:o Sol|a Lua|a Terra)\\b|milh(?:ão|ões) (?!de |e |em )\\p{L}|\\d\\.\\d \\p{L}{3,}"),
 	"de": RegEx.create_from_string("\\d\\.\\d (?!Uhr)\\p{L}{3,}"),
+	"it": RegEx.create_from_string("\\b(?:di|a|da|su|in) (?:il Sole|la Luna|la Terra)\\b|(?:milion[ei]|miliard[oi]) (?!di |e |in )\\p{L}|\\d\\.\\d \\p{L}{3,}"),
+	"pl": RegEx.create_from_string("\\d\\.\\d \\p{L}{3,}"),
+	"ru": RegEx.create_from_string("\\d\\.\\d \\p{L}{3,}|[А-Яа-яЁё][A-Za-z]|[A-Za-z][А-Яа-яЁё]"),
 }
 
 
@@ -103,6 +106,8 @@ func _fault(words: String) -> String:
 		return "우리말 남음"
 	if _hole.search(words) != null:
 		return "빈자리"
+	if Say.counted(words) != words:          # 수 뒤의 이름이 수에 맞지 않는다: "3 лет"
+		return "수 뒤의 꼴"
 	return "말본" if _clash.has(Say.tongue) and _clash[Say.tongue].search(words) != null else ""
 
 

@@ -246,7 +246,8 @@ func _card(c: Control, item: String, area: Rect2, chosen: bool, shining: bool) -
 	paper_box(c, area, Ui.STAMP_PAPER, Ui.AIRBLUE if chosen else ink_a, 5 if chosen else 2)
 	var side := minf(area.size.x - 22.0, area.size.y - 44.0)
 	_item(c, item, Rect2(area.position + Vector2((area.size.x - side) * 0.5, 9), Vector2(side, side)), 1.0)
-	words_at(c, Say.t(Items.NAMES[item]), Vector2(area.get_center().x, area.end.y - 18), 20 if Say.t(Items.NAMES[item]).length() < 5 else 18, Ui.INK, "bold", Ui.CLEAR, 0, area.size.x - 14.0)
+	var called := Say.t(Items.NAMES[item])
+	words_folded(c, called, Vector2(area.get_center().x, area.end.y - 18), 20 if called.length() < 5 else 18, area.size.x - 14.0)
 	if shining:
 		c.draw_colored_polygon(Stamp.star_points(area.position + Vector2(area.size.x - 4, 4), 15.0), Ui.STAR)
 

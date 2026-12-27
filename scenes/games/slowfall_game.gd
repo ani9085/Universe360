@@ -600,7 +600,7 @@ func paint(c: Control) -> void:
 func _draw_facts(c: Control) -> void:
 	var real: float = fall.real_time() * fall.share()
 	var cells: Array = [
-		[Say.t("높이"), Say.fit("%.1f km" % (fall.height() / 1000.0))],
+		[Say.t("높이"), Say.kilometres("%.1f" % (fall.height() / 1000.0))],
 		[Say.t("빠르기"), Say.fit(Say.t("시속 %d km") % roundi(fall.speed()))],
 		[Say.t("진짜 시간"), Say.t("%d분 %02d초") % [int(real) / 60, int(real) % 60]],
 		[Say.t("편지"), "%d / %d" % [fall.got(), fall.letters.size()]],
