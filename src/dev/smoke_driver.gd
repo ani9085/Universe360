@@ -976,8 +976,8 @@ func _outing() -> void:
 		await _press("이 쪽의 도장 모두 찍기")
 	elif left.size() == 1:
 		await _tap_cell(book._cells[left[0]])
-	await _wait(1.4)
-	_check(_session().bond.waiting(_state(), MOON).is_empty(), "해낸 일의 도장을 모두 찍는다(%d개)" % _session().bond.stamped(_state(), MOON).size())
+	await _wait(0.6)
+	_check(await _until(func() -> bool: return _session().bond.waiting(_state(), MOON).is_empty(), 6.0), "해낸 일의 도장을 모두 찍는다(%d개)" % _session().bond.stamped(_state(), MOON).size())
 	await _shot("stamps")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
