@@ -8,6 +8,8 @@ const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
+const Greetings := preload("res://src/content/greetings.gd")
+const Alien := preload("res://src/content/alien.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const BaseYard := preload("res://scenes/surface/base_yard.gd")
 const Pins := preload("res://scenes/ui/pins.gd")
@@ -1045,10 +1047,14 @@ func talk_to(index: int) -> void:
 		walker.hero.cheer(1.2)
 	)
 	_chat_wait = 3.0
-	var hello: Dictionary = Schema.bond_of(_session.state(), _place)["hello"]
-	if not hello.is_empty() and int(hello["who"]) == index and not _main.greeted_again.has(_place):
-		_main.greeted_again.append(_place)
-		sheet.remembered = hello["kind"]
+	var bond: Dictionary = Schema.bond_of(_session.state(), _place)
+	var just_met := "%s:%d" % [_place, index]        # 방금 처음 만난 이웃이 곧바로 '다시 만난 듯' 반기지는 않는다
+	if index not in bond["greeted"]:
+		_main.greeted_again.append(just_met)
+	elif not _main.greeted_again.has(just_met) and not _main.greeted_again.has(_place):
+		sheet.remembered = Greetings.on_return(bond, index, not Alien.tongue(_place).is_empty())
+		if not sheet.remembered.is_empty():
+			_main.greeted_again.append(_place)
 	sheet.gestured.connect(func(kind: String) -> void:
 		_chat_wait = 4.0
 		if kind.begins_with("hello:") or kind.begins_with("again:"):

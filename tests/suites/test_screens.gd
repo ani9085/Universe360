@@ -6,6 +6,9 @@ const Toasts := preload("res://scenes/ui/toasts.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
+const Greetings := preload("res://src/content/greetings.gd")
+const HelloAct := preload("res://scenes/surface/hello_act.gd")
+const Schema := preload("res://src/contracts/schema.gd")
 
 const LENS := 44.0            ## 카메라의 화각(walker.gd)
 
@@ -31,6 +34,7 @@ static func run(t: RefCounted) -> void:
 	_crowded(t)
 	_outside(t)
 	_faces(t)
+	_welcome(t)
 
 
 ## 창을 띄우지 않고 종이와 쪽지만 세운 게임
@@ -196,3 +200,28 @@ static func _faces(t: RefCounted) -> void:
 	t.ok(farthest <= Walker.TALK_FAR, "카메라는 %.0f m 까지만 물러난다(가장 멀리 %.1f m)" % [Walker.TALK_FAR, farthest])
 	t.eq(Walker.talk_view(0.62, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 짧으면 늘 보던 자리 그대로다")
 	t.eq(Walker.talk_view(1.0, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 없을 때도 그대로다")
+
+
+static func _welcome(t: RefCounted) -> void:
+	t.suite("screens — 첫인사 기록이 없는 옛 저장의 이웃도 반겨 준다")
+	var bond := Schema.new_bond()
+	t.eq(Greetings.on_return(bond, 0, true), "", "처음 만나는 이웃은 첫인사부터 한다")
+	bond["greeted"] = [0, 2]
+	t.eq(Greetings.on_return(bond, 0, true), Greetings.WELCOME, "기록이 없으면 함께 쓰는 반김")
+	t.eq(Greetings.on_return(bond, 2, true), Greetings.WELCOME, "만난 이웃이면 누구라도")
+	t.eq(Greetings.on_return(bond, 1, true), "", "아직 못 만난 이웃은 반기지 않는다")
+	t.eq(Greetings.on_return(bond, 0, false), "", "말이 통하는 지구에서는 하지 않는다")
+	bond["hello"] = {"kind": "draw", "who": 2}
+	t.eq(Greetings.on_return(bond, 2, true), "draw", "기록이 있으면 그날의 몸짓")
+	t.eq(Greetings.on_return(bond, 0, true), "", "그때 곁에 없던 이웃은 따라 하지 않는다")
+	t.eq(Greetings.again(Greetings.WELCOME).count("%s"), 1, "글에 이웃 이름이 한 번 들어간다")
+	t.ok(Greetings.WELCOME not in Greetings.KINDS and Greetings.WELCOME not in Schema.HELLOS, "고르는 몸짓에는 끼지 않는다")
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	var hero: Node3D = Figure.new().setup("haru", {"size": 3.6})
+	var node: Node3D = Figure.new().setup("rabbit", {"size": 3.6})
+	for one: Node3D in [hero, node]:
+		root.add_child(one)
+	t.eq(HelloAct.play(Greetings.WELCOME, {"place": Schema.MOON, "hero": hero, "node": node}, true), null, "땅에 그림을 남기지 않는다")
+	t.eq(node.feeling(), "surprise", "이웃이 먼저 알아본다")
+	hero.free()
+	node.free()

@@ -592,10 +592,10 @@ func _act(word: String) -> void:
 			# 움직임 줄이기. calm=1 켜기, calm=0 끄기(설정 파일에 남으므로 끝에 꺼 둔다)
 			preload("res://src/ui/settings.gd").set_value("calm", value == "1")
 		"met":
-			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>
+			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>, met=old 는 첫인사를 적어 두기 전의 저장
 			_change(func(state: Dictionary) -> void:
 				var bond := Schema.new_bond()
-				bond.merge({"greeted": [0], "hello": {"kind": value, "who": 0}}, true)
+				bond.merge({"greeted": [0], "hello": {} if value == "old" else {"kind": value, "who": 0}}, true)
 				state["bonds"][_main.session.state()["ship"]["body_id"]] = bond)
 		"short":
 			# 편지를 전하러 가는데 연료가 모자란 때. short=<한 일 수>  0 아무것도, 1 놀이 한 판, 2 놀이와 다른 이웃과의 인사
