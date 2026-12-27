@@ -841,7 +841,7 @@ func _go_back() -> void:
 func save_now() -> Dictionary:
 	if view != null and view.has_method("prepare_save"):
 		view.call("prepare_save")
-	_note_boxes(session.state)
+	_note_boxes(session.state())
 	return session.save_game()
 
 
