@@ -967,10 +967,10 @@ func use() -> void:
 		"bundle": open_bundle()
 
 
-## 지금 만나야 할 이웃. 처음에는 국장님이고, 그다음부터는 편지를 받을 이웃이다. 없으면 -1
+## 지금 만나야 할 이웃. 첫 편지를 받을 때까지는 국장님이고, 그다음부터는 편지를 받을 이웃이다. 없으면 -1
 func _wanted() -> int:
 	var state: Dictionary = _session.state()
-	if _place == Schema.EARTH and int(state["mail"]) == 0 and 0 not in Schema.bond_of(state, _place)["greeted"]:
+	if _place == Schema.EARTH and not state["first_letter"]:
 		return 0
 	var post: Dictionary = _session.bond.delivery(state)
 	return folk.find(post["to_name"]) if not post.is_empty() and post["to"] == _place else -1

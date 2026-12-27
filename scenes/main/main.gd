@@ -49,6 +49,7 @@ const Nearby := preload("res://src/link/nearby.gd")
 const SteamFriends := preload("res://src/link/steam_friends.gd")
 const EpicRooms := preload("res://src/link/epic_rooms.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
+const FirstLetterSheet := preload("res://scenes/ui/first_letter_sheet.gd")
 const Calls := preload("res://src/content/calls.gd")
 const Korean := preload("res://src/core/korean.gd")
 
@@ -932,6 +933,7 @@ func open_map() -> void:
 
 
 ## 지도에서 고른 곳으로 떠난다. 처음 가는 곳이면 행성 카드를 먼저 읽는다(read: 이미 읽고 떠나기를 눌렀는지).
+## 첫 편지를 아직 받지 않았으면 떠나기 바로 앞에 국장님이 건넨다.
 ## 땅에 있으면 이륙하는 모습을 먼저 보여 준다.
 func depart(target: String, short: bool = false, read: bool = false) -> void:
 	if session.visiting():
@@ -945,6 +947,9 @@ func depart(target: String, short: bool = false, read: bool = false) -> void:
 		return
 	if not read and target not in session.state()["discovered"] and PlanetCardSheet.Card.has(target):
 		open_card(target, true, short)
+		return
+	if not session.state()["first_letter"] and session.state()["ship"]["body_id"] == Schema.EARTH:
+		open_sheet(FirstLetterSheet.new().setup_first(self, func() -> void: depart(target, short, true)))
 		return
 	if session.shared != null and not _friends_ready():
 		return
