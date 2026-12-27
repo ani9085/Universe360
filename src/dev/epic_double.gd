@@ -6,6 +6,22 @@ extends RefCounted
 ## 에픽의 서버를 흉내 낸 것. 방의 목록을 여럿이 나눠 쓴다.
 class World:
 	var rooms: Dictionary = {}                 ## 방 이름 → {owner, crowd, notes, given}
+	var boards: Dictionary = {}                ## 순위표 이름 → {사람: 기록}
+	var people: Dictionary = {}                ## 사람 → 마지막으로 들어올 때 적은 이름
+
+
+## 순위표에 지어낸 사람들이 있는 서버(화면 찍기와 검사)
+static func sample(empty: bool = false) -> World:
+	var world := World.new()
+	if empty:
+		return world
+	var lands: Array = ["KR", "JP", "BR", "KR", "DE", "FR", "US", "ZZ", "TW", "PL", "IT", "KR", "RU", "ES", "PT", "IN", "MX", "CA", "KR", "GB"]
+	for number: int in range(34):
+		var who := "p%02d" % number
+		world.people[who] = "%s%05d" % [lands[number % lands.size()], ((number * 7) % 24) * 100 + (number * 11) % 24 + 1]
+		world.boards.get_or_add("jump_cm", {})[who] = 3712 - number * 43 - (number % 3) * 7
+		world.boards.get_or_add("mailboxes", {})[who] = maxi(214 - number * 9, 3)
+	return world
 
 
 class Answer:
@@ -50,6 +66,7 @@ class Epic:
 	var mute := false                          ## 대답을 하지 않는다
 	var labels := true
 	var _late: Array = []
+	var _asked := ""
 
 	func setup(world_: World, me_: String) -> Epic:
 		world = world_
@@ -103,6 +120,8 @@ class Epic:
 
 	func connect_interface_login(given: RefCounted) -> Answer:
 		return _answer("login", given, func() -> Dictionary:
+			if known:
+				world.people[me] = given.get("user_login_info").get("display_name")
 			return {"result_code": 0, "local_user_id": me} if known else {"result_code": 3, "local_user_id": "", "continuance_token": RefCounted.new()}
 		)
 
@@ -111,6 +130,28 @@ class Epic:
 			known = true
 			return {"result_code": 0, "local_user_id": me}
 		)
+
+	func stats_interface_ingest_stat(given: RefCounted) -> Answer:
+		return _answer("ingest", given, func() -> Dictionary:
+			for one: Dictionary in given.get("stats"):
+				var board: Dictionary = world.boards.get_or_add(one["stat_name"], {})
+				board[me] = maxi(int(board.get(me, 0)), one["ingest_amount"])
+			return {"result_code": 0}
+		)
+
+	func leaderboards_interface_query_leaderboard_ranks(given: RefCounted) -> Answer:
+		return _answer("ranks", given, func() -> Dictionary:
+			_asked = given.get("leaderboard_id")
+			return {"result_code": 0 if world.boards.has(_asked) else 18}
+		)
+
+	func leaderboards_interface_copy_all_leaderboard_records(_given: RefCounted) -> Array:
+		var out: Array = []
+		var board: Dictionary = world.boards.get(_asked, {})
+		for who: String in board:
+			out.append({"user_id": who, "rank": 0, "score": board[who], "user_display_name": world.people.get(who, "")})
+		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["score"] > b["score"])
+		return out
 
 	func lobby_interface_create_lobby(given: RefCounted) -> Answer:
 		return _answer("hang", given, func() -> Dictionary:

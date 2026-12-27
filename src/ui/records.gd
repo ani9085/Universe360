@@ -1,0 +1,63 @@
+extends RefCounted
+## 이 기기에서 세운 가장 좋은 기록. 여행의 저장과 따로 두어, 새로 시작해도 남는다.
+## 순위표에 올릴 때만 쓰고, 올리기 전에는 이 기기 밖으로 나가지 않는다.
+
+const BOARDS: Array = ["jump", "boxes"]          ## jump 달에서 세 걸음 멀리뛰기(cm), boxes 우체통을 세운 곳의 수
+
+static var path := "user://records.cfg"          ## 검사할 때는 다른 파일로 바꾼다
+static var _best: Dictionary = {}
+static var _sent: Dictionary = {}
+static var _loaded := false
+
+
+static func best(board: String) -> int:
+	_ensure()
+	return int(_best.get(board, 0))
+
+
+## 순위표에 올린 기록
+static func sent(board: String) -> int:
+	_ensure()
+	return int(_sent.get(board, 0))
+
+
+## 기록을 견준다. 더 좋으면 적어 두고 true
+static func keep(board: String, value: int) -> bool:
+	if value <= best(board) or board not in BOARDS:
+		return false
+	_best[board] = value
+	_save()
+	return true
+
+
+static func mark_sent(board: String, value: int) -> void:
+	_ensure()
+	_sent[board] = maxi(value, sent(board))
+	_save()
+
+
+static func use(other: String) -> void:
+	path = other
+	_loaded = false
+
+
+static func _ensure() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	_best = {}
+	_sent = {}
+	var file := ConfigFile.new()
+	if file.load(path) == OK:
+		for board: String in BOARDS:
+			_best[board] = maxi(int(file.get_value("best", board, 0)), 0)
+			_sent[board] = maxi(int(file.get_value("sent", board, 0)), 0)
+
+
+static func _save() -> void:
+	var file := ConfigFile.new()
+	for board: String in _best:
+		file.set_value("best", board, _best[board])
+	for board: String in _sent:
+		file.set_value("sent", board, _sent[board])
+	file.save(path)

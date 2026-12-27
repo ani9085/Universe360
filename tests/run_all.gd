@@ -21,6 +21,7 @@ const SUITES := {
 	"moves": preload("res://tests/suites/test_moves.gd"),
 	"together": preload("res://tests/suites/test_together.gd"),
 	"link": preload("res://tests/suites/test_link.gd"),
+	"ranks": preload("res://tests/suites/test_ranks.gd"),
 	"duel": preload("res://tests/suites/test_duel.gd"),
 	"starroad": preload("res://tests/suites/test_starroad.gd"),
 	"exo": preload("res://tests/suites/test_exo.gd"),

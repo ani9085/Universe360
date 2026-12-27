@@ -1,6 +1,6 @@
 extends Node
 ## 같은 와이파이에 열린 방 찾기. 방을 연 컴퓨터가 1초마다 "여기 방이 있어요"를 뿌리고, 찾는 컴퓨터가 듣는다.
-## 뿌리는 것은 집배원과 사람 수뿐이다. 이름이나 컴퓨터 이름은 넣지 않는다.
+## 뿌리는 것은 집배원과 사람 수, 이름표의 낱말 번호뿐이다. 컴퓨터 이름은 넣지 않는다.
 
 signal changed
 
@@ -10,11 +10,11 @@ const MARK := "DearUniverse"
 const MADE_UP: Array = ["vethernet", "hyper-v", "wsl", "virtualbox", "vmware", "docker", "vpn", "tailscale", "zerotier", "hamachi", "radmin", "bluetooth", "loopback", "tap-", "wintun"]
 const FORGET := 4.0                       ## 이만큼 소식이 없으면 닫힌 방으로 본다(초)
 
-var rooms: Dictionary = {}                ## 주소 → {hero, count, seen}
+var rooms: Dictionary = {}                ## 주소 → {hero, count, badge, seen}
 var _out: PacketPeerUDP
 var _in: PacketPeerUDP
 var _wait := 0.0
-var _hello: Callable                      ## () → [집배원, 사람 수]
+var _hello: Callable                      ## () → [집배원, 사람 수, 이름표 번호]
 
 
 ## 내 방을 알린다.
@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 		var got := read(bytes)
 		if got.is_empty() or (rooms.size() >= 12 and not rooms.has(from)):
 			continue
-		fresh = fresh or not rooms.has(from) or rooms[from]["count"] != got["count"] or rooms[from]["hero"] != got["hero"]
+		fresh = fresh or not rooms.has(from) or rooms[from]["count"] != got["count"] or rooms[from]["hero"] != got["hero"] or rooms[from]["badge"] != got["badge"]
 		got["seen"] = 0.0
 		rooms[from] = got
 	for address: String in rooms.keys():
@@ -84,9 +84,9 @@ static func read(bytes: PackedByteArray) -> Dictionary:
 	if bytes.is_empty() or bytes.size() > 256:
 		return {}
 	var got: Variant = bytes_to_var(bytes)
-	if not got is Array or got.size() != 4 or not got[0] is String or got[0] != MARK or not got[1] is int or not got[2] is String or not got[3] is int:
+	if not got is Array or got.size() != 5 or not got[0] is String or got[0] != MARK or not got[1] is int or not got[2] is String or not got[3] is int or not got[4] is int:
 		return {}
-	return {"hero": (got[2] as String).left(20), "count": clampi(got[3], 1, Wire.CROWD), "same": got[1] == Wire.NUMBER}
+	return {"hero": (got[2] as String).left(20), "count": clampi(got[3], 1, Wire.CROWD), "badge": got[4], "same": got[1] == Wire.NUMBER}
 
 
 ## 이 컴퓨터의 와이파이·랜 주소들. 친구가 들어올 수 있을 만한 것이 앞에 온다.

@@ -10,6 +10,7 @@ const Nearby := preload("res://src/link/nearby.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Duel := preload("res://src/content/duel.gd")
 const NumberBoxes := preload("res://scenes/together/number_boxes.gd")
+const NamePlate := preload("res://scenes/together/name_plate.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
@@ -55,9 +56,10 @@ func _about() -> String:
 func _refresh() -> void:
 	if not _link.on():
 		return
-	if str(_link.crew) + str(_link.mode) == str(_shown.get("key", "")):
+	var key := str(_link.crew) + str(_link.badges) + str(_link.mode)
+	if key == str(_shown.get("key", "")):
 		return
-	_shown["key"] = str(_link.crew) + str(_link.mode)
+	_shown["key"] = key
 	Ui.clear(_seats)
 	for who: int in range(Wire.CROWD):
 		_seats.add_child(_seat(who))
@@ -97,13 +99,21 @@ func _seat(who: int) -> Control:
 	var mine: bool = who == _link.seat
 	if mine:
 		line.add_child(Ui.icon_button("back", Say.t("앞 집배원"), _change.bind(-1), 20))
-	line.add_child(Ui.title(_link.seat_name(who), 34))
+	line.add_child(Ui.title(_link.hero_name(who), 34))
 	if mine:
 		line.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), _change.bind(1), 20))
 	words.add_child(line)
-	var role := Ui.text(Say.t("선장") if who == 0 else (Say.t("나") if mine else " "), Ui.SMALL, Ui.INK_SOFT)
-	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.add_child(role)
+	if _link.badges.has(who):
+		var plate: Control = NamePlate.new().setup(_link.seat_name(who), 226.0, 24, Crew.INKS[who])
+		plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		words.add_child(plate)
+	var foot := Ui.row(14)
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	if who == 0 or mine:
+		foot.add_child(Ui.text(Say.t("선장") if who == 0 else Say.t("나"), Ui.SMALL, Ui.INK_SOFT))
+	if mine:
+		foot.add_child(Ui.link(Say.t("이름표 바꾸기") if _link.badges.has(who) else Say.t("이름표 만들기"), func() -> void: _main.open_names(_link.crew[_link.seat], _main.open_room), Ui.SMALL))
+	words.add_child(foot)
 	return card
 
 

@@ -122,13 +122,13 @@ static func _steam(t: RefCounted) -> void:
 
 
 static func _words(t: RefCounted) -> void:
-	t.eq(Wire.read(Wire.pack("hello", [1, "0.2.0", "haru"]), false), ["hello", 1, "0.2.0", "haru"], "인사를 묶고 푼다")
-	t.eq(Wire.read(Wire.pack("hello", [1, "0.2.0", "haru"]), true), [], "손님만 하는 말을 선장이 한 것처럼 보내면 버린다")
+	t.eq(Wire.read(Wire.pack("hello", [1, "0.2.0", "haru", -1]), false), ["hello", 1, "0.2.0", "haru", -1], "인사를 묶고 푼다")
+	t.eq(Wire.read(Wire.pack("hello", [1, "0.2.0", "haru", -1]), true), [], "손님만 하는 말을 선장이 한 것처럼 보내면 버린다")
 	t.eq(Wire.read(Wire.pack("state", [3, PackedByteArray([1, 2, 3])]), false), [], "손님이 상태를 덮어쓰려 하면 버린다")
 	t.eq(Wire.read(PackedByteArray(), true), [], "빈 말은 버린다")
 	t.eq(Wire.read(PackedByteArray([9, 9, 9, 9, 200, 1, 0, 0]), true), [], "깨진 말은 버린다")
 	t.eq(Wire.read(var_to_bytes("hello"), false), [], "모양이 다른 말은 버린다")
-	t.eq(Wire.read(var_to_bytes(["hello", "1", "0.2.0", "haru"]), false), [], "종류가 다른 값은 버린다")
+	t.eq(Wire.read(var_to_bytes(["hello", "1", "0.2.0", "haru", -1]), false), [], "종류가 다른 값은 버린다")
 	t.eq(Wire.read(var_to_bytes(["모르는 말"]), false), [], "모르는 말은 버린다")
 	t.eq(Wire.read(Wire.pack("move", [1, 6, 2]), false), ["move", 1, 6, 2], "춤과 표정은 번호로만 오간다")
 	t.eq(Wire.read(Wire.pack("move", [1, "둥실 방아춤", 2]), false), [], "번호가 아닌 춤은 버린다")
@@ -185,9 +185,9 @@ static func _rooms(t: RefCounted) -> void:
 		t.ok(not Nearby.is_home(address), "%s 는 집 안 주소가 아니다" % address)
 	t.eq(Nearby.tidy(" 192.168.0. 12 "), "192.168.0.12", "빈칸은 지운다")
 	t.eq(Nearby.tidy("example.com"), "", "바깥 주소로는 가지 않는다")
-	t.eq(Nearby.read(var_to_bytes(["DearUniverse", Wire.NUMBER, "haru", 2])), {"hero": "haru", "count": 2, "same": true}, "방 소식을 읽는다")
+	t.eq(Nearby.read(var_to_bytes(["DearUniverse", Wire.NUMBER, "haru", 2, 1801])), {"hero": "haru", "count": 2, "badge": 1801, "same": true}, "방 소식을 읽는다")
 	t.eq(Nearby.read(var_to_bytes(["DearUniverse", Wire.NUMBER, "haru"])), {}, "모자란 소식은 버린다")
-	t.eq(Nearby.read(var_to_bytes([1, 2, 3, 4])), {}, "남의 소식은 버린다")
+	t.eq(Nearby.read(var_to_bytes([1, 2, 3, 4, 5])), {}, "남의 소식은 버린다")
 	var faces: Array = [
 		{"friendly": "vEthernet (Default Switch)", "name": "{1}", "addresses": ["192.168.160.1"]},
 		{"friendly": "Wi-Fi 2", "name": "{2}", "addresses": ["fe80::1", "10.0.0.7"]},
@@ -468,8 +468,15 @@ static func _epic(t: RefCounted) -> void:
 	t.ok(hung.get("permission_level") == 2 and hung.get("enable_join_by_id") and hung.get("max_lobby_members") == Wire.CROWD and not hung.get("presence_enabled") and not hung.get("enable_rtc_room"), "번호를 아는 사람만 들어오는 방이다")
 	t.eq(epic.did[2][1].get("relay_control"), 2, "중계소를 거쳐 친구끼리 인터넷 주소를 모른다")
 	t.eq(epic.did[3][1].get("device_model"), "Dear Universe", "기기 이름을 보내지 않는다")
+	all[0][0].choose_badge(1801)
+	all[1][0].badge = 512
 	guest.join(host.number, "nabi")
 	t.ok(_run(all, func() -> bool: return all[1][0].on() and all[0][0].crew.size() == 2), "번호를 적은 친구가 들어왔다")
+	t.eq([all[0][0].badges, all[1][0].badges], [{0: 1801, 1: 512}, {0: 1801, 1: 512}], "서로의 이름표를 안다")
+	all[1][0].choose_badge(3)
+	t.ok(_run(all, func() -> bool: return all[0][0].badges.get(1) == 3 and all[1][0].badges.get(1) == 3), "방에서 이름표를 바꿔 달면 모두에게 보인다")
+	all[1][0].choose_badge(-1)
+	t.ok(_run(all, func() -> bool: return not all[0][0].badges.has(1) and not all[1][0].badges.has(1)), "이름표를 떼면 모두에게서 사라진다")
 	t.eq(EpicDouble.Road.asked, "device0", "방의 이름표를 보고 선장을 찾는다")
 	t.ok(all[1][0].kind == "net" and guest.number == host.number and other.names() == ["initialize", "create", "relay", "device", "login", "enter"], "온 적이 있는 기기는 바로 들어간다")
 	other.connect_interface_auth_expiration.emit({})

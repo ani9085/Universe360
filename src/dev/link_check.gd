@@ -178,6 +178,7 @@ func _host_trip() -> void:
 	_main.view.floor_.feel(1)
 	_ok(not _main.view.floor_.id.is_empty(), "친구들 앞에서 춤을 춘다: %s" % _main.view.floor_.id)
 	await _until(func() -> bool: return _moving(1) == [_main.view.crew.people[1]["hero"], "wink"], "첫째 친구가 자기 춤을 추며 찡긋하는 것이 보인다", 60.0)
+	await _wait(4.0)                   # 늦게 내린 둘째 친구도 볼 때까지 조금 더 춘다
 	_main.close_sheet()
 	_ok(_main.view.floor_.id.is_empty(), "춤을 그친다")
 	await _until(func() -> bool: return not Schema.bond_of(_state(), Schema.MOON)["found"].is_empty(), "둘째 친구가 숨은 물건을 찾았다", 60.0)

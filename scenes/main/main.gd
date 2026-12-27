@@ -36,6 +36,9 @@ const TripSheet := preload("res://scenes/cosmos/trip_sheet.gd")
 const TogetherSheet := preload("res://scenes/together/together_sheet.gd")
 const RoomView := preload("res://scenes/together/room_view.gd")
 const RoomSheet := preload("res://scenes/together/room_sheet.gd")
+const NamesSheet := preload("res://scenes/together/names_sheet.gd")
+const EpicRanks := preload("res://src/link/epic_ranks.gd")
+const Records := preload("res://src/ui/records.gd")
 const DuelRun := preload("res://scenes/together/duel_run.gd")
 const Duel := preload("res://src/content/duel.gd")
 const CallSlip := preload("res://scenes/together/call_slip.gd")
@@ -80,6 +83,7 @@ var ambience: Node
 var link: Node                     ## 다른 컴퓨터와 이어진 길(src/link/link.gd)
 var nearby: Node                   ## 같은 와이파이에 내 방을 알리거나 남의 방을 찾는다
 var net: Node                      ## 방 번호로 인터넷에서 만나는 길. 에픽 플러그인과 열쇠가 있을 때만 깨어난다
+var ranks: RefCounted              ## 온 세상 순위표. net 이 깨어났을 때만 쓴다
 var steam: Node                    ## 스팀 친구를 부르는 길. 플러그인과 게임 번호가 있을 때만 깨어난다
 var trip: Node3D                   ## 별자리 편지 길을 나는 동안의 무대. 그동안 view 는 잠깐 떼어 둔다.
 var _world: Node3D
@@ -142,6 +146,9 @@ func _ready() -> void:
 		elif argument.begins_with("--link=") or argument.begins_with("--epic="):
 			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
 			tongue = "ko"
+	if save_path != SAVE_PATH:
+		Settings.set_aside()
+		Records.use(save_path.replace(".json", "_records.cfg"))
 	Say.use(tongue)
 	TranslationServer.set_locale("zh_CN" if Say.tongue == "zh" else Say.tongue)      # 줄을 바꾸는 자리와 한자의 모양이 말마다 다르다
 	session = Session.new(save_path)
@@ -191,6 +198,7 @@ func _ready() -> void:
 	link = Link.new()
 	add_child(link)
 	link.setup(session)
+	link.badge = Settings.value("badge")
 	link.closed.connect(_on_link_closed)
 	link.opened.connect(open_room)
 	link.started.connect(_on_link_started)
@@ -371,6 +379,13 @@ func open_together(tab: String = "") -> void:
 	open_sheet(made)
 
 
+## 이름표를 만드는 종이. 접으면 back 으로 돌아간다.
+func open_names(hero: String, back: Callable) -> void:
+	var made := NamesSheet.new()
+	made.setup_names(self, hero, back)
+	open_sheet(made)
+
+
 ## 친구들이 모인 방. 첫 화면 위에 펼친다.
 func open_room() -> void:
 	var made := RoomSheet.new()
@@ -412,6 +427,9 @@ func wake_steam(api: Object = null, make: Callable = Callable()) -> void:
 ## api 와 make 는 검사와 사진 찍기에서 진짜 에픽 대신 끼워 넣는 것
 func wake_net(api: Object = null, make: Callable = Callable()) -> void:
 	if net.setup(link, api, make):
+		ranks = EpicRanks.new().setup(net)
+		if not str(Settings.value("ranked")).is_empty():
+			net.signature = Settings.value("ranked")          # 방을 열 때 순위표의 이름을 덮어쓰지 않는다
 		net.opened.connect(open_room)
 		net.failed.connect(func(message: String) -> void: toast(message, "error"))
 
@@ -823,7 +841,14 @@ func _go_back() -> void:
 func save_now() -> Dictionary:
 	if view != null and view.has_method("prepare_save"):
 		view.call("prepare_save")
+	_note_boxes(session.state)
 	return session.save_game()
+
+
+## 우체통을 세운 곳의 수를 내 기록에 적어 둔다. 친구의 여행에서 세운 것은 넣지 않는다.
+func _note_boxes(state: Dictionary) -> void:
+	if not session.visiting() and not session.just_for_fun:
+		Records.keep("boxes", session.balance.boxes(state).size())
 
 
 # ───────────────────────── 상태 → 화면 ─────────────────────────
@@ -897,6 +922,8 @@ func _on_state_changed(state: Dictionary) -> void:
 				toast(str(entry["text"]), TOAST_LOG_KINDS[entry["kind"]])
 				if entry["kind"] == "LEVEL":
 					Sfx.play("mission")
+			if entry["kind"] == "BOX":
+				_note_boxes(state)
 	_last_log_seq = int(state["log_seq"])
 	if capsule_due() and _capsule_told != int(state["capsule"]["written"]):
 		_capsule_told = int(state["capsule"]["written"])

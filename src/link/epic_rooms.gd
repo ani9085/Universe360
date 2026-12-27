@@ -3,7 +3,7 @@ extends Node
 ## 이어진 다음에는 와이파이와 똑같이 link.gd 가 이끈다. 놀이 기록은 두 기기 사이로만 오가고 어디에도 쌓이지 않는다.
 ##
 ## 놀이하는 사람은 에픽에 가입하지 않는다. 기기마다 받는 이름 없는 표(Device ID)로 들어간다. 기기 이름도 보내지 않는다.
-## 방을 열거나 번호를 적기 전에는 에픽에 아무것도 보내지 않는다.
+## 방을 열거나 번호를 적기 전, 순위표를 펼치기 전에는 에픽에 아무것도 보내지 않는다.
 ## 플러그인(tools/epic/fetch.sh)과 열쇠(epic_keys.txt)가 있을 때만 깨어난다. 없으면 '인터넷으로' 자리가 화면에 나오지 않는다.
 
 signal opened                                    ## 내 방이 열렸다
@@ -49,6 +49,7 @@ const FULL := 9004
 const NOT_ALLOWED := 9005
 const GONE := 9006
 
+var signature := "Dear Universe"                 ## 에픽에 적어 두는 이름. 순위표에 기록을 올린 뒤에는 나라와 이름표 번호(epic_ranks.gd)
 var number := ""                                 ## 지금 들어와 있는 방 번호(숫자만)
 var last_code := GOOD                            ## 마지막으로 받은 나쁜 대답(점검용)
 var _api: Object
@@ -244,6 +245,31 @@ static func _why(code: int) -> String:
 
 # ───────────────────────── 에픽에 하는 부탁 ─────────────────────────
 
+## 순위표도 같은 표로 들어간다. called 를 주면 에픽에 적힌 이름을 그것으로 바꾼다.
+func come_in(called: String = "") -> int:
+	if called.is_empty() or called == signature:
+		return await _sign_in()
+	signature = called
+	return await _sign_in() if _me.is_empty() else await _log_in()
+
+
+func me() -> String:
+	return _me
+
+
+func ask(what: String, given: Dictionary) -> Dictionary:
+	return await _ask(what, given)
+
+
+## 기다리지 않아도 바로 대답하는 부탁
+func tell(what: String, given: Dictionary) -> Variant:
+	return _api.call(what, Ask.new(given))
+
+
+func code_of(got: Dictionary) -> int:
+	return _code(got)
+
+
 func _ask(what: String, given: Dictionary) -> Dictionary:
 	var request: Object = _api.call(what, Ask.new(given))
 	return await Signal(request, "completed")
@@ -298,7 +324,7 @@ func _sign_in() -> int:
 func _log_in() -> int:
 	var got := await _ask("connect_interface_login", {
 		"credentials": Ask.new({"token": null, "type": DEVICE}),
-		"user_login_info": Ask.new({"display_name": "Dear Universe", "nsa_id_token": ""}),
+		"user_login_info": Ask.new({"display_name": signature, "nsa_id_token": ""}),
 	})
 	if _code(got) == NO_USER and got.get("continuance_token") != null:         # 처음 온 기기
 		got = await _ask("connect_interface_create_user", {"continuance_token": got["continuance_token"]})

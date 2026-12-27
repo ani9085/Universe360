@@ -29,7 +29,7 @@ func setup(link: Node, seat: int, their_side: int) -> RefCounted:
 
 
 func name() -> String:
-	return _link.seat_name(partner)
+	return _link.hero_name(partner)          # 놀이 화면의 이름 칸은 좁다
 
 
 ## 놀이가 끝났다. 더 듣지 않는다.

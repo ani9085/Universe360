@@ -1,0 +1,50 @@
+{
+"ko": {
+	"moods": ["졸린", "씩씩한", "반짝이는", "수줍은", "배고픈", "신난", "느긋한", "궁금한", "부지런한", "포근한", "엉뚱한", "조용한", "날쌘", "통통한", "조그만", "커다란", "춤추는", "노래하는", "꿈꾸는", "웃는", "재채기하는", "떠다니는", "길잃은", "장난스러운"],
+	"things": ["별사탕", "달토끼", "우체통", "봉투", "소행성", "혜성", "별똥별", "로켓", "망원경", "우표", "고래", "물곰", "감자", "만두", "구름", "눈사람", "단추", "양말", "주전자", "우산", "부엉이", "문어", "펭귄", "은하"]
+},
+"en": {
+	"moods": ["Sleepy", "Brave", "Sparkling", "Shy", "Hungry", "Excited", "Easygoing", "Curious", "Busy", "Cozy", "Quirky", "Quiet", "Swift", "Plump", "Tiny", "Giant", "Dancing", "Singing", "Dreaming", "Smiling", "Sneezing", "Floating", "Lost", "Playful"],
+	"things": ["Star Candy", "Moon Rabbit", "Mailbox", "Envelope", "Asteroid", "Comet", "Shooting Star", "Rocket", "Telescope", "Stamp", "Whale", "Water Bear", "Potato", "Dumpling", "Cloud", "Snowman", "Button", "Sock", "Teapot", "Umbrella", "Owl", "Octopus", "Penguin", "Galaxy"]
+},
+"ja": {
+	"moods": ["ねむい", "ゆうかんな", "きらきらの", "はずかしがりの", "はらぺこの", "うきうきの", "のんびり", "しりたがりの", "はたらきものの", "ふかふかの", "ふしぎな", "しずかな", "すばやい", "まんまるの", "ちいさな", "おおきな", "おどる", "うたう", "ゆめみる", "わらう", "くしゃみする", "ただよう", "まいごの", "いたずら"],
+	"things": ["こんぺいとう", "月うさぎ", "ポスト", "封筒", "小惑星", "彗星", "流れ星", "ロケット", "望遠鏡", "切手", "くじら", "クマムシ", "じゃがいも", "ぎょうざ", "雲", "雪だるま", "ボタン", "くつ下", "やかん", "かさ", "ふくろう", "たこ", "ペンギン", "銀河"]
+},
+"zh": {
+	"moods": ["犯困的", "勇敢的", "闪亮的", "害羞的", "肚子饿的", "开心的", "悠闲的", "好奇的", "勤劳的", "暖呼呼的", "古灵精怪的", "安静的", "飞快的", "圆滚滚的", "小小的", "大大的", "跳舞的", "唱歌的", "做梦的", "微笑的", "打喷嚏的", "飘来飘去的", "迷路的", "调皮的"],
+	"things": ["星星糖", "月兔", "邮筒", "信封", "小行星", "彗星", "流星", "火箭", "望远镜", "邮票", "鲸鱼", "水熊虫", "土豆", "饺子", "云朵", "雪人", "纽扣", "袜子", "水壶", "雨伞", "猫头鹰", "章鱼", "企鹅", "银河"]
+},
+"tw": {
+	"moods": ["想睡的", "勇敢的", "閃亮的", "害羞的", "肚子餓的", "開心的", "悠閒的", "好奇的", "勤勞的", "暖呼呼的", "古靈精怪的", "安靜的", "飛快的", "圓滾滾的", "小小的", "大大的", "跳舞的", "唱歌的", "做夢的", "微笑的", "打噴嚏的", "飄來飄去的", "迷路的", "調皮的"],
+	"things": ["星星糖", "月兔", "郵筒", "信封", "小行星", "彗星", "流星", "火箭", "望遠鏡", "郵票", "鯨魚", "水熊蟲", "馬鈴薯", "餃子", "雲朵", "雪人", "鈕扣", "襪子", "水壺", "雨傘", "貓頭鷹", "章魚", "企鵝", "銀河"]
+},
+"es": {
+	"moods": ["dormilón/dormilona", "valiente", "brillante", "tímido/tímida", "hambriento/hambrienta", "contento/contenta", "tranquilo/tranquila", "curioso/curiosa", "trabajador/trabajadora", "calentito/calentita", "ocurrente", "silencioso/silenciosa", "veloz", "regordete/regordeta", "diminuto/diminuta", "gigante", "bailarín/bailarina", "cantarín/cantarina", "soñador/soñadora", "sonriente", "que estornuda", "flotante", "perdido/perdida", "travieso/traviesa"],
+	"things": ["m caramelo", "m conejo lunar", "m buzón", "m sobre", "m asteroide", "m cometa", "f estrella fugaz", "m cohete", "m telescopio", "m sello", "f ballena", "m tardígrado", "f patata", "f empanadilla", "f nube", "m muñeco de nieve", "m botón", "m calcetín", "f tetera", "m paraguas", "m búho", "m pulpo", "m pingüino", "f galaxia"]
+},
+"fr": {
+	"moods": ["endormi/endormie", "courageux/courageuse", "étincelant/étincelante", "timide", "affamé/affamée", "ravi/ravie", "tranquille", "curieux/curieuse", "travailleur/travailleuse", "douillet/douillette", "farfelu/farfelue", "silencieux/silencieuse", "rapide", "dodu/dodue", "minuscule", "géant/géante", "danseur/danseuse", "chanteur/chanteuse", "rêveur/rêveuse", "souriant/souriante", "qui éternue", "flottant/flottante", "perdu/perdue", "espiègle"],
+	"things": ["m bonbon", "m lapin lunaire", "f boîte aux lettres", "f enveloppe", "m astéroïde", "f comète", "f étoile filante", "f fusée", "m télescope", "m timbre", "f baleine", "m tardigrade", "f patate", "m ravioli", "m nuage", "m bonhomme de neige", "m bouton", "f chaussette", "f théière", "m parapluie", "m hibou", "f pieuvre", "m manchot", "f galaxie"]
+},
+"pt": {
+	"moods": ["dorminhoco/dorminhoca", "corajoso/corajosa", "brilhante", "tímido/tímida", "faminto/faminta", "contente", "tranquilo/tranquila", "curioso/curiosa", "trabalhador/trabalhadora", "quentinho/quentinha", "engraçado/engraçada", "silencioso/silenciosa", "veloz", "rechonchudo/rechonchuda", "pequenino/pequenina", "gigante", "dançarino/dançarina", "cantor/cantora", "sonhador/sonhadora", "sorridente", "que espirra", "flutuante", "perdido/perdida", "travesso/travessa"],
+	"things": ["m docinho", "m coelho lunar", "f caixa de correio", "m envelope", "m asteroide", "m cometa", "f estrela cadente", "m foguete", "m telescópio", "m selo", "f baleia", "m tardígrado", "f batata", "m pastelzinho", "f nuvem", "m boneco de neve", "m botão", "f meia", "m bule", "m guarda-chuva", "f coruja", "m polvo", "m pinguim", "f galáxia"]
+},
+"it": {
+	"moods": ["assonnato/assonnata", "coraggioso/coraggiosa", "scintillante", "timido/timida", "affamato/affamata", "contento/contenta", "tranquillo/tranquilla", "curioso/curiosa", "laborioso/laboriosa", "morbido/morbida", "strambo/stramba", "silenzioso/silenziosa", "veloce", "paffuto/paffuta", "minuscolo/minuscola", "gigante", "ballerino/ballerina", "canterino/canterina", "sognatore/sognatrice", "sorridente", "che starnutisce", "fluttuante", "smarrito/smarrita", "birichino/birichina"],
+	"things": ["f caramella", "m coniglio lunare", "f cassetta postale", "f busta", "m asteroide", "f cometa", "f stella cadente", "m razzo", "m telescopio", "m francobollo", "f balena", "m tardigrado", "f patata", "m raviolo", "f nuvola", "m pupazzo di neve", "m bottone", "m calzino", "f teiera", "m ombrello", "m gufo", "m polpo", "m pinguino", "f galassia"]
+},
+"de": {
+	"moods": ["schläfriger/schläfrige/schläfriges", "mutiger/mutige/mutiges", "funkelnder/funkelnde/funkelndes", "schüchterner/schüchterne/schüchternes", "hungriger/hungrige/hungriges", "fröhlicher/fröhliche/fröhliches", "gemütlicher/gemütliche/gemütliches", "neugieriger/neugierige/neugieriges", "fleißiger/fleißige/fleißiges", "kuscheliger/kuschelige/kuscheliges", "schrulliger/schrullige/schrulliges", "leiser/leise/leises", "flinker/flinke/flinkes", "rundlicher/rundliche/rundliches", "winziger/winzige/winziges", "riesiger/riesige/riesiges", "tanzender/tanzende/tanzendes", "singender/singende/singendes", "träumender/träumende/träumendes", "lächelnder/lächelnde/lächelndes", "niesender/niesende/niesendes", "schwebender/schwebende/schwebendes", "verirrter/verirrte/verirrtes", "verspielter/verspielte/verspieltes"],
+	"things": ["m Sternbonbon", "m Mondhase", "m Briefkasten", "m Umschlag", "m Asteroid", "m Komet", "f Sternschnuppe", "f Rakete", "n Teleskop", "f Briefmarke", "m Wal", "n Bärtierchen", "f Kartoffel", "f Teigtasche", "f Wolke", "m Schneemann", "m Knopf", "f Socke", "f Teekanne", "m Regenschirm", "f Eule", "m Oktopus", "m Pinguin", "f Galaxie"]
+},
+"ru": {
+	"moods": ["сонный/сонная/сонное", "смелый/смелая/смелое", "сверкающий/сверкающая/сверкающее", "застенчивый/застенчивая/застенчивое", "голодный/голодная/голодное", "весёлый/весёлая/весёлое", "спокойный/спокойная/спокойное", "любопытный/любопытная/любопытное", "трудолюбивый/трудолюбивая/трудолюбивое", "уютный/уютная/уютное", "чудаковатый/чудаковатая/чудаковатое", "тихий/тихая/тихое", "быстрый/быстрая/быстрое", "пухлый/пухлая/пухлое", "крошечный/крошечная/крошечное", "огромный/огромная/огромное", "танцующий/танцующая/танцующее", "поющий/поющая/поющее", "мечтательный/мечтательная/мечтательное", "улыбчивый/улыбчивая/улыбчивое", "чихающий/чихающая/чихающее", "парящий/парящая/парящее", "заблудившийся/заблудившаяся/заблудившееся", "озорной/озорная/озорное"],
+	"things": ["f конфета", "m лунный заяц", "m почтовый ящик", "m конверт", "m астероид", "f комета", "f падающая звезда", "f ракета", "m телескоп", "f марка", "m кит", "f тихоходка", "f картошка", "m пельмень", "n облако", "m снеговик", "f пуговица", "m носок", "m чайник", "m зонтик", "f сова", "m осьминог", "m пингвин", "f галактика"]
+},
+"pl": {
+	"moods": ["śpiący/śpiąca/śpiące", "odważny/odważna/odważne", "błyszczący/błyszcząca/błyszczące", "nieśmiały/nieśmiała/nieśmiałe", "głodny/głodna/głodne", "wesoły/wesoła/wesołe", "spokojny/spokojna/spokojne", "ciekawski/ciekawska/ciekawskie", "pracowity/pracowita/pracowite", "przytulny/przytulna/przytulne", "dziwaczny/dziwaczna/dziwaczne", "cichy/cicha/ciche", "szybki/szybka/szybkie", "pulchny/pulchna/pulchne", "malutki/malutka/malutkie", "ogromny/ogromna/ogromne", "tańczący/tańcząca/tańczące", "śpiewający/śpiewająca/śpiewające", "rozmarzony/rozmarzona/rozmarzone", "uśmiechnięty/uśmiechnięta/uśmiechnięte", "kichający/kichająca/kichające", "latający/latająca/latające", "zagubiony/zagubiona/zagubione", "psotny/psotna/psotne"],
+	"things": ["m cukierek", "m księżycowy królik", "f skrzynka pocztowa", "f koperta", "f asteroida", "f kometa", "f spadająca gwiazda", "f rakieta", "m teleskop", "m znaczek", "m wieloryb", "m niesporczak", "m ziemniak", "m pieróg", "f chmurka", "m bałwanek", "m guzik", "f skarpetka", "m czajnik", "m parasol", "f sowa", "f ośmiornica", "m pingwin", "f galaktyka"]
+}
+}

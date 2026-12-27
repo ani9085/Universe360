@@ -8,9 +8,11 @@ const PATH := "user://settings.cfg"
 ## calm: 움직임 줄이기, easy: 놀이를 느긋하게, light: 느린 컴퓨터에서 3D 그림을 가볍게
 ## tongue: 화면에 쓰는 말. 비어 있으면 컴퓨터의 말을 따른다
 ## step, step_best: 휴대폰과 태블릿이 스스로 찾은 그리기 단계와, 버겁지 않다고 알려진 가장 고운 단계(scenes/main/pace.gd)
+## badge: 이름표 번호(src/content/nicknames.gd), land: 순위표에 적을 나라, ranked: 순위표에 마지막으로 올린 나라와 이름표(src/link/epic_ranks.gd 의 seal). 올린 적이 없으면 빈 글자
 ## sound, music: 소리와 음악의 크기. 0(끔)부터 4(크게)까지
-const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false, "tongue": "", "step": Finish.START, "step_best": 0}
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false, "tongue": "", "step": Finish.START, "step_best": 0, "badge": -1, "land": "", "ranked": ""}
 
+static var saving := true                 ## 자동 검사는 사용자의 설정 파일을 바꾸지 않는다
 static var _values: Dictionary = {}
 static var _loaded := false
 
@@ -27,6 +29,14 @@ static func set_value(key: String, new_value: Variant) -> void:
 	apply()
 
 
+## 자동 검사가 쓰는 설정: 저장하지 않고, 이름표와 나라는 고르지 않은 채로 시작한다.
+static func set_aside() -> void:
+	_ensure()
+	saving = false
+	for key: String in ["badge", "land", "ranked"]:
+		_values[key] = DEFAULTS[key]
+
+
 ## 휴대폰이 스스로 찾은 그리기 단계. 컴퓨터에서 흉내 낼 때는 설정 파일에 남기지 않는다.
 static func found_step(step: int, best: int) -> void:
 	_ensure()
@@ -38,6 +48,8 @@ static func found_step(step: int, best: int) -> void:
 
 
 static func _save() -> void:
+	if not saving:
+		return
 	var config := ConfigFile.new()
 	for name: String in _values:
 		config.set_value("options", name, _values[name])

@@ -2,7 +2,7 @@ extends Node
 ## 같이 놀기의 연결. 한 사람(선장)이 방을 열고 나머지가 들어온다. 손님끼리의 말도 선장을 거쳐 간다.
 ## 길은 MultiplayerPeer 하나만 알면 된다. 같은 와이파이에서는 ENet, 인터넷에서는 에픽의 길, 스팀에서는 스팀의 길을 넣는다.
 
-signal crew_changed                              ## 누가 들어오거나 나가거나 집배원을 바꿨다
+signal crew_changed                              ## 누가 들어오거나 나가거나 집배원이나 이름표를 바꿨다
 signal opened                                    ## 방에 들어왔다(손님)
 signal closed(message: String)                   ## 연결이 끝났다
 signal started(kind: String, options: Dictionary)
@@ -21,6 +21,7 @@ const Say := preload("res://src/core/say.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Pal := preload("res://src/link/pal.gd")
+const Nicknames := preload("res://src/content/nicknames.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
 const PATIENCE := 12.0                           ## 들어오겠다는 인사나 대답을 기다리는 시간(초)
@@ -31,6 +32,8 @@ const TALK_LIMIT := 150                          ## 한 사람이 1초에 보낼
 
 var seat := -1                                   ## 내 자리. 선장은 0, 이어지지 않았으면 -1
 var crew: Dictionary = {}                        ## 자리 → 집배원
+var badges: Dictionary = {}                      ## 자리 → 이름표 번호. 이름표가 없는 사람은 들어 있지 않다
+var badge := Nicknames.NONE                      ## 내 이름표
 var port := Wire.PORT                            ## 방의 문. 검사가 방 여럿을 나란히 열 때만 바꾼다
 var kind := "wifi"                               ## 이어진 길: wifi | net | steam
 var mode := ""                                   ## 방에서 기다리는 중이면 빈 글자, 아니면 trip | race | game
@@ -72,12 +75,17 @@ func leading() -> bool:
 	return seat == 0
 
 
-## 같은 와이파이에 방을 알릴 때 뿌리는 것: 방을 연 집배원과 사람 수
+## 같은 와이파이에 방을 알릴 때 뿌리는 것: 방을 연 집배원과 사람 수, 이름표 번호
 func hello() -> Array:
-	return [str(crew.get(0, "")), crew.size()]
+	return [str(crew.get(0, "")), crew.size(), int(badges.get(0, Nicknames.NONE))]
 
 
+## 친구를 부르는 이름: 이름표가 있으면 이름표, 없으면 집배원 이름
 func seat_name(who: int) -> String:
+	return Nicknames.read(badges[who]) if badges.has(who) else hero_name(who)
+
+
+func hero_name(who: int) -> String:
 	return str(_session.worlds.hero(str(crew.get(who, heroes[0])))["name"])
 
 
@@ -114,6 +122,8 @@ func host_on(peer: MultiplayerPeer, hero: String) -> void:
 	_peer = peer
 	seat = 0
 	crew = {0: hero}
+	badges = {}
+	_pin(0, badge)
 	_peer.peer_connected.connect(func(id: int) -> void:
 		_strangers[id] = 0.0
 		_be_patient(id)
@@ -151,6 +161,7 @@ func leave() -> void:
 	_peer = null
 	seat = -1
 	crew = {}
+	badges = {}
 	mode = ""
 	options = {}
 	_drop_shared()
@@ -192,7 +203,7 @@ func _process(delta: float) -> void:
 			_hailed = true
 			_waited = 0.0
 			_be_patient(1)
-			_post(1, "hello", [Wire.NUMBER, version(), _wish])
+			_post(1, "hello", [Wire.NUMBER, version(), _wish, badge])
 		elif _waited > (FAR if kind == "net" else PATIENCE):
 			_end({
 				"net": Say.t("친구의 방에서 대답이 없어요. 친구가 게임 화면을 켜 두었는지 물어보고 다시 들어가 보세요."),
@@ -247,7 +258,7 @@ func _hear_guest(from: int, got: Array) -> void:
 		return
 	if not _seats.has(from):
 		if got[0] == "hello":
-			_welcome(from, got[1], got[2], got[3])
+			_welcome(from, got[1], got[2], got[3], got[4])
 		return
 	var who: int = _seats[from]
 	if got[0] != "pose":
@@ -260,6 +271,9 @@ func _hear_guest(from: int, got: Array) -> void:
 			if mode.is_empty():
 				crew[who] = _free_hero(got[1], who)
 				_tell_crew()
+		"badge":
+			_pin(who, got[1])
+			_tell_crew()
 		"ask":
 			if shared != null:
 				var done: Array = shared.asked(who, got[1], got[2])
@@ -303,7 +317,15 @@ func _hear_guest(from: int, got: Array) -> void:
 			_gone(from)
 
 
-func _welcome(from: int, number: int, theirs: String, hero: String) -> void:
+## 이름표를 적어 둔다. 모르는 번호는 이름표가 없는 것으로 본다.
+func _pin(who: int, number: int) -> void:
+	if Nicknames.known(number):
+		badges[who] = number
+	else:
+		badges.erase(who)
+
+
+func _welcome(from: int, number: int, theirs: String, hero: String, theirs_badge: int) -> void:
 	_strangers.erase(from)
 	var reason := ""
 	if number != Wire.NUMBER or theirs != version():
@@ -321,6 +343,7 @@ func _welcome(from: int, number: int, theirs: String, hero: String) -> void:
 		place += 1
 	_seats[from] = place
 	crew[place] = _free_hero(hero, place)
+	_pin(place, theirs_badge)
 	_tell_crew()
 	told.emit(Say.t("%s 왔어요!") % _subject(place), "good")
 	if mode == "trip":
@@ -352,6 +375,7 @@ func _gone(from: int) -> void:
 	var words := Say.t("%s 돌아갔어요.") % _subject(who)
 	_seats.erase(from)
 	crew.erase(who)
+	badges.erase(who)
 	where.erase(who)
 	_tell_crew()
 	told.emit(words, "info")
@@ -364,7 +388,7 @@ func _subject(who: int) -> String:
 func _tell_crew() -> void:
 	var list: Array = []
 	for who: int in crew:
-		list.append([who, crew[who]])
+		list.append([who, crew[who], int(badges.get(who, Nicknames.NONE))])
 	for id: int in _seats:
 		_post(id, "crew", [_seats[id], list])
 	crew_changed.emit()
@@ -430,9 +454,12 @@ func _hear_host(got: Array) -> void:
 
 func _take_crew(mine: int, list: Array) -> void:
 	var next := {}
+	var pinned := {}
 	for one: Variant in list:
-		if one is Array and one.size() == 2 and one[0] is int and one[1] in heroes and one[0] >= 0 and one[0] < Wire.CROWD:
+		if one is Array and one.size() == 3 and one[0] is int and one[2] is int and one[1] in heroes and one[0] >= 0 and one[0] < Wire.CROWD:
 			next[one[0]] = one[1]
+			if Nicknames.known(one[2]):
+				pinned[one[0]] = one[2]
 	if not next.has(mine):
 		return
 	var fresh := seat < 0
@@ -440,11 +467,13 @@ func _take_crew(mine: int, list: Array) -> void:
 		for who: int in next:
 			if not crew.has(who):
 				crew = next
+				badges = pinned
 				told.emit(Say.t("%s 왔어요!") % _subject(who), "good")
 		for who: int in crew:
 			if not next.has(who):
 				told.emit(Say.t("%s 돌아갔어요.") % _subject(who), "info")
 	crew = next
+	badges = pinned
 	seat = mine
 	for who: int in where.keys():
 		if not crew.has(who):
@@ -465,6 +494,16 @@ func choose_hero(hero: String) -> void:
 		_tell_crew()
 	elif on():
 		_post(1, "hero", [hero])
+
+
+## 이름표를 바꿔 단다. 방에 있으면 모두에게 알린다.
+func choose_badge(number: int) -> void:
+	badge = number
+	if leading():
+		_pin(0, number)
+		_tell_crew()
+	elif on():
+		_post(1, "badge", [number])
 
 
 ## 선장이 시작한다. what: trip | race | game | duel

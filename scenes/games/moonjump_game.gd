@@ -3,6 +3,8 @@ extends "res://scenes/games/lap_sheet.gd"
 ## 떠 있는 시간은 달의 진짜 중력(1.62 m/s²)에서 나온다. 규칙은 src/content/moonjump.gd
 
 const Jump := preload("res://src/content/moonjump.gd")
+const Records := preload("res://src/ui/records.gd")
+const MOON := "sol.earth.moon"            ## 순위표에는 진짜 달에서 혼자, 느긋하게 하기 없이 뛴 것만 적는다
 const FAR := 46                           ## 줄을 그어 두는 데까지(m, 진짜 크기)
 const LANE := 6.5
 
@@ -310,6 +312,8 @@ func _next() -> void:
 			var gap: float = _best[0] - _best[1]
 			finish_duo(-1 if absf(gap) < 0.05 else (0 if gap > 0.0 else 1), absf(gap) <= maxf(_best[0], _best[1]) * 0.12)
 		else:
+			if place == MOON and not easy and not auto:
+				Records.keep("jump", roundi(_best[0] * 100.0))
 			finish_play(Jump.stars(_best[0], _goal))
 		return
 	if duo:

@@ -11,6 +11,9 @@ const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
 const Korean := preload("res://src/core/korean.gd")
 const NumberBoxes := preload("res://scenes/together/number_boxes.gd")
+const NamePlate := preload("res://scenes/together/name_plate.gd")
+const Nicknames := preload("res://src/content/nicknames.gd")
+const RanksPage := preload("res://scenes/together/ranks_page.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
@@ -58,6 +61,8 @@ func _tab_names() -> Array:
 		out.append(["net", Say.t("인터넷으로")])
 	if _main.steam.awake():
 		out.append(["steam", Say.t("스팀 친구와")])
+	if _main.net.awake():
+		out.append(["ranks", Say.t("순위표")])
 	return out
 
 
@@ -75,6 +80,7 @@ func show_tab(tab: String) -> void:
 		"wifi": _show_wifi()
 		"net": _show_net()
 		"steam": _show_steam()
+		"ranks": _page.add_child(RanksPage.new().setup(_main, _mine))
 		_: _show_here()
 
 
@@ -216,9 +222,22 @@ func _host_side(both: HBoxContainer, act: Callable, note: String) -> Button:
 	words.add_child(open)
 	line.add_child(words)
 	left.add_child(line)
+	left.add_child(_plate_line())
 	if not note.is_empty():
 		left.add_child(Ui.para(note, 400.0, Ui.SMALL, Ui.INK_SOFT))
 	return open
+
+
+## 친구에게 보일 이름표와, 만들거나 바꾸는 단추
+func _plate_line() -> Control:
+	var out := Ui.row(16)
+	var badge: int = Settings.value("badge")
+	if Nicknames.known(badge):
+		out.add_child(NamePlate.new().setup(Nicknames.read(badge), 260.0, 26))
+	var make := Ui.link(Say.t("이름표 바꾸기") if Nicknames.known(badge) else Say.t("이름표 만들기"), func() -> void: _main.open_names(_mine, _main.open_together.bind(_tab)))
+	make.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	out.add_child(make)
+	return out
 
 
 # ───────────────────────── 인터넷으로 ─────────────────────────
@@ -233,7 +252,7 @@ func _show_net() -> void:
 			return
 		_main.net.open(_mine)
 		_main.toast(Say.t("방을 열고 있어요…"))
-	, Say.t("가입하지 않아도 돼요. 친구에게는 집배원만 보여요."))
+	, Say.t("가입하지 않아도 돼요. 친구에게는 집배원과 이름표만 보여요."))
 	var right := Ui.column(16)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	both.add_child(right)
@@ -266,7 +285,7 @@ func _show_steam() -> void:
 	var open := _host_side(both, func() -> void:
 		_main.steam.open(_mine)
 		_main.toast(Say.t("방을 열고 있어요…"))
-	, Say.t("친구에게는 집배원만 보여요. 스팀 이름은 게임에 나오지 않아요."))
+	, Say.t("친구에게는 집배원과 이름표만 보여요. 스팀 이름은 게임에 나오지 않아요."))
 	var right := Ui.column(14)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	both.add_child(right)
@@ -307,7 +326,8 @@ func _list_rooms() -> void:
 		if hero.is_empty():
 			continue
 		var line := Ui.row(16)
-		var told := Ui.text(Say.t("%s 연 방") % Korean.josa(str(hero["name"]), "이"), Ui.BODY, Ui.INK, true)
+		var called := Nicknames.read(room["badge"])
+		var told := Ui.text(Say.t("%s 연 방") % Korean.josa(called if not called.is_empty() else str(hero["name"]), "이"), Ui.BODY, Ui.INK, true)
 		told.custom_minimum_size.x = 220.0
 		line.add_child(told)
 		line.add_child(Ui.text(Say.t("%d명") % int(room["count"]), Ui.BODY, Ui.INK_SOFT))

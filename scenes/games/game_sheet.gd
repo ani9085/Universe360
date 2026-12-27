@@ -450,7 +450,7 @@ func _show_intro() -> void:
 		who.add_child(Ui.choice(Say.t("옆 친구와 둘이 하기"), duo and _pal == null, set_duo.bind(true)))
 		if _main.link != null:
 			for seat: int in _main.link.friends_at(place):
-				who.add_child(Ui.choice(Say.t("%s 겨루기") % Korean.josa(_main.link.seat_name(seat), "와"), _pal != null and _pal.partner == seat, _ask_friend.bind(seat)))
+				who.add_child(Ui.choice(Say.t("%s 겨루기") % Korean.josa(_main.link.hero_name(seat), "와"), _pal != null and _pal.partner == seat, _ask_friend.bind(seat)))
 		body.add_child(who)
 	body.add_child(Ui.gap(2))
 	if duo:

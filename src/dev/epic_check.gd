@@ -1,8 +1,9 @@
 extends Node
-## 에픽 등록이 제대로 됐는지 진짜 에픽에 물어보는 점검. 방을 하나 열어 번호를 받고, 이름표를 읽어 본 다음 닫는다.
+## 에픽 등록이 제대로 됐는지 진짜 에픽에 물어보는 점검. 방을 하나 열어 번호를 받고, 이름표를 읽어 본 다음 닫는다. 순위표 둘은 읽기만 하고 올리지 않는다.
 ##   tools/epic/check.sh        열쇠 파일(epic_keys.txt)을 채운 다음에 돌린다
 
 const EpicRooms := preload("res://src/link/epic_rooms.gd")
+const EpicRanks := preload("res://src/link/epic_ranks.gd")
 
 var _main: Node
 var _bad := 0
@@ -14,7 +15,7 @@ func setup(main: Node, _argument: String) -> void:
 
 func _ready() -> void:
 	await _check()
-	print("점검 끝: %s" % ("모두 됐어요. 이제 '같이 놀기'의 '인터넷으로'를 쓸 수 있어요." if _bad == 0 else "아직 고칠 곳이 있어요."))
+	print("점검 끝: %s" % ("모두 됐어요. 이제 '같이 놀기'의 '인터넷으로'와 '순위표'를 쓸 수 있어요." if _bad == 0 else "아직 고칠 곳이 있어요."))
 	get_tree().quit(1 if _bad > 0 else 0)
 
 
@@ -49,6 +50,12 @@ func _check() -> void:
 	_main.link.leave()
 	await get_tree().create_timer(3.0).timeout
 	_tell(net.number.is_empty(), "방을 닫았다")
+	for board: String in EpicRanks.IDS:
+		var got: Dictionary = await _main.ranks.top(board)
+		_tell(got["code"] == EpicRanks.GOOD, "순위표 '%s'를 읽었다(기록 %d개)" % [EpicRanks.IDS[board], got["rows"].size()],
+				"클라이언트 정책에서 Stats, Leaderboards 를 켰는지, 통계와 순위표의 이름이 똑같이 '%s'인지 봐 주세요 (에픽의 대답 %d)" % [EpicRanks.IDS[board], got["code"]])
+		if got["code"] == EpicRanks.GOOD and got["rows"].is_empty():
+			print("       아직 기록이 없어요. 게임에서 하나 올린 뒤에도 0개이면 통계와 순위표의 이름을 다시 봐 주세요.")
 
 
 ## 그 이름만 진짜 파일의 값을 쓰고 나머지는 채워 넣은 글. 어느 값이 비었는지 하나씩 가려낸다.

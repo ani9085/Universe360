@@ -209,12 +209,30 @@ func _go(name_: String) -> void:
 		"together":
 			if value == "steam" and not _main.steam.awake():
 				_main.wake_steam(StandIn.new())
-			if (value == "net" or "net" in parts) and not _main.net.awake():
-				_main.wake_net(EpicDouble.Epic.new().setup(EpicDouble.World.new(), "me"))
+			if (value in ["net", "ranks"] or "net" in parts) and not _main.net.awake():
+				_main.wake_net(EpicDouble.Epic.new().setup(EpicDouble.sample("empty" in parts), "me"))
+			for part: String in parts:
+				if part.begins_with("badge="):
+					_wear(int(part.get_slice("=", 1)))
+				elif part.begins_with("land="):
+					preload("res://src/ui/settings.gd").set_value("land", part.get_slice("=", 1))
+			if value == "ranks" and "none" not in parts:
+				preload("res://src/ui/records.gd").keep("jump", 2874)
+				preload("res://src/ui/records.gd").keep("boxes", 23)
 			_main.show_title()
 			await wait(0.8)
 			_main.open_together(value if not value.is_empty() else "here")
 			await wait(1.0)
+			if value == "ranks":
+				var page: Node = _main.find_children("*", "VBoxContainer", true, false).filter(func(one: Node) -> bool: return one.has_method("fetch"))[0]
+				if "sent" in parts:
+					page.call("_send")
+					await wait(1.2)
+				if "ours" in parts:
+					page.call("_choose_scope", false)
+				if "boxes" in parts:
+					page.call("_choose_board", "boxes")
+					await wait(1.0)
 			if value == "net" and "typed" in parts:
 				var boxes: Array = _main.find_children("*", "LineEdit", true, false)
 				(boxes[0] as LineEdit).get_parent().call("write_down", "4827 10")
@@ -224,6 +242,23 @@ func _go(name_: String) -> void:
 				(fields[0] as LineEdit).grab_focus()
 				preload("res://src/ui/touch.gd").played_keys = 0.55
 				await wait(0.4)
+		"names":
+			_wear(int(value) if not value.is_empty() else -1)
+			_main.show_title()
+			await wait(0.8)
+			_main.open_names("haru", _main.close_sheet)
+			await wait(1.0)
+			for part: String in parts:
+				if part == "spin":
+					_main.sheet()._shuffle()
+					await wait(0.12)
+		"lands":
+			_main.show_title()
+			await wait(0.8)
+			var lands: Control = preload("res://scenes/together/land_sheet.gd").new()
+			lands.setup_lands(value if not value.is_empty() else "KR", func(_code: String) -> void: pass, _main.close_sheet)
+			_main.open_sheet(lands)
+			await wait(1.0)
 		"lobby":
 			# 방에 친구 둘이 들어온 모습. 연결은 이 컴퓨터 안에서만 연다
 			_main.show_title()
@@ -233,6 +268,8 @@ func _go(name_: String) -> void:
 				_main.link.kind = "net" if value.begins_with("net") else "steam"
 				_main.net.number = "48271093"
 				_main.link.crew = {0: "haru"} if value.ends_with("alone") else _main.link.crew
+			if "badges" in parts:
+				_main.link.badges = {0: 1801, 1: 512, 2: 1016}
 			_main.open_room()
 			await wait(1.4)
 		"friends":
@@ -336,6 +373,11 @@ func _duel(value: String, parts: PackedStringArray) -> void:
 				run._turn = 1
 				run._end_turn()
 				await wait(1.4)
+
+
+func _wear(badge: int) -> void:
+	preload("res://src/ui/settings.gd").set_value("badge", badge)
+	_main.link.badge = badge
 
 
 ## 스팀이 없는 컴퓨터에서 스팀 화면을 찍을 때 끼워 넣는 것

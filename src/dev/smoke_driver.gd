@@ -242,17 +242,17 @@ func _wheel(at: Vector2, down: bool, notches: int = 1) -> void:
 
 
 ## 화면에 보이는 단추 가운데 그 글이 들어 있는 것
-func _find(words: String, under: Node = null) -> Button:
+func _find(words: String, under: Node = null) -> BaseButton:
 	words = Say.tight(Say.t(words))              # 화면의 단추처럼 관사를 합친다: "em a Lua" → "na Lua"
-	for node: Node in (under if under != null else _main).find_children("*", "Button", true, false):
-		var button := node as Button
+	for node: Node in (under if under != null else _main).find_children("*", "BaseButton", true, false):
+		var button := node as BaseButton
 		if button.is_visible_in_tree() and not button.is_queued_for_deletion() and words in _text_of(button):
 			return button
 	return null
 
 
-func _text_of(button: Button) -> String:
-	var all := button.text + " " + button.tooltip_text
+func _text_of(button: BaseButton) -> String:
+	var all := (str(button.get("text")) if "text" in button else "") + " " + button.tooltip_text
 	for child: Node in button.find_children("*", "Label", true, false):
 		all += " " + (child as Label).text
 	return all
@@ -427,6 +427,40 @@ func _run_smoke() -> void:
 
 
 ## 방 번호로 하는 인터넷 같이 놀기. 진짜 에픽 대신 가짜를 끼워서 이 컴퓨터 밖으로는 아무것도 나가지 않는다.
+## 이름표를 만들어 달고, 기록을 순위표에 올린다. 인터넷 자리가 펼쳐진 채로 시작한다.
+func _names(world: RefCounted) -> void:
+	await _press("이름표 만들기")
+	await _wait(0.6)
+	var bands: Array = _main.find_children("*", "Control", true, false).filter(func(one: Node) -> bool: return one.has_method("roll_to"))
+	_check(bands.size() == 2, "낱말 띠가 둘 있다")
+	var from: int = bands[1].index
+	await _click(bands[1].get_global_rect().position + bands[1].get_global_rect().size * Vector2(0.5, 0.85))
+	_check(bands[1].index == posmod(from + 1, 24), "아래 낱말을 누르면 띠가 한 칸 돈다: %d → %d" % [from, bands[1].index])
+	var wanted: int = bands[0].index * 100 + bands[1].index
+	await _shot("names")
+	await _press("이 이름표 달기")
+	await _wait(0.6)
+	_check(_main.link.badge == wanted and _find("이름표 바꾸기") != null, "고른 이름표를 달고 돌아온다: %d" % wanted)
+	_check(not world.boards.has("jump_cm"), "순위표를 펼치기 전에는 기록이 나가지 않는다")
+	preload("res://src/ui/records.gd").keep("jump", 2874)
+	await _press("순위표")
+	await _wait(1.0)
+	_check(_find("순위표에 올리기") != null, "순위표가 펼쳐지고 올릴 기록이 있다")
+	await _press("나라나 지역 바꾸기")
+	await _wait(0.8)
+	if not Touch.on:                            # 내 나라가 보이도록 굴려 펼치므로, 맨 앞의 지구는 위로 굴려야 보인다
+		(_main.sheet()._scroll as ScrollContainer).scroll_vertical = 0
+		await _wait(0.3)
+	await _press("지구")
+	await _wait(1.0)
+	await _press("순위표에 올리기")
+	_check(await _until(func() -> bool: return world.boards.get("jump_cm", {}).get("me", 0) == 2874, 4.0), "눌러야 기록이 올라간다")
+	await _wait(0.6)
+	_check(world.people["me"] == "ZZ%05d" % (wanted + 1), "나라와 낱말 번호만 적힌다: %s" % world.people["me"])
+	_check(_find("순위표에 올리기") == null, "올린 다음에는 단추가 사라진다")
+	await _shot("ranks")
+
+
 func _net() -> void:
 	_note("■ 인터넷으로 같이 놀기(가짜 에픽)")
 	if _main.net.awake():
@@ -472,6 +506,7 @@ func _net() -> void:
 	_check(await _until(func() -> bool: return _main.net.last_code == _main.net.NOT_FOUND and not _main.net.busy(), 6.0), "엔터로 찾고, 없는 번호면 알려 준다")
 	await _wait(0.4)
 	await _shot("net_nobody")
+	await _names(world)
 	_main.close_sheet()
 	await _wait(0.6)
 
