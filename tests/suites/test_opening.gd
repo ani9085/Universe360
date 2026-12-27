@@ -48,7 +48,7 @@ static func _sounds(t: RefCounted) -> void:
 	var call_ := RegEx.create_from_string("_sound(?:\\.bind)?\\(\"([a-z]+)\"")
 	for found: RegExMatch in call_.search_all(FileAccess.get_file_as_string("res://scenes/title/opening_view.gd")):
 		many += 1
-		if not Sfx.SOUNDS.has(found.get_string(1)):
+		if not Sfx.has(found.get_string(1)):
 			lost.append(found.get_string(1))
 	t.eq(lost, [], "부르는 소리 %d가지가 모두 있다" % many)
 

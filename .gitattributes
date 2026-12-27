@@ -7,3 +7,4 @@
 *.res binary
 *.ttf binary
 *.otf binary
+*.wav binary

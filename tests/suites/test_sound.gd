@@ -37,7 +37,7 @@ static func _names(t: RefCounted) -> void:
 					if name.is_empty():
 						continue
 					called[name] = true
-					if not Sfx.SOUNDS.has(name):
+					if not Sfx.has(name):
 						lost.append("%s: %s" % [file, name])
 	t.eq(lost, [], "부르는 이름이 모두 소리 목록에 있다")
 	t.ok(called.size() > 35, "여러 소리를 쓴다(%d가지)" % called.size())
@@ -45,13 +45,32 @@ static func _names(t: RefCounted) -> void:
 
 static func _short(t: RefCounted) -> void:
 	t.suite("sound — 짧은 소리")
-	for group: Array in [["효과음", Sfx.SOUNDS], ["발소리", Sfx.FEET], ["발밑", Sfx.GROUNDS], ["곳마다의 소리", Ambience.CALLS]]:
+	for group: Array in [["효과음", Sfx.SOUNDS], ["발밑", Sfx.GROUNDS], ["곳마다의 소리", Ambience.CALLS]]:
 		var bad: Array = []
 		for name: String in group[1]:
 			var why := _fault(Synth.render(group[1][name]))
 			if not why.is_empty():
 				bad.append("%s %s" % [name, why])
 		t.eq(bad, [], "%s %d개가 모두 나고, 찢어지지 않고, 끝이 뚝 끊기지 않는다" % [group[0], group[1].size()])
+	t.suite("sound — 진짜 악기로 구운 짧은 소리")
+	var files: Array = Sfx.PLAYED.duplicate()
+	for who: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/heroes.json"))["heroes"]:
+		t.ok(who["id"] in Sfx.FEET, "%s의 발소리가 있다" % who["name"])
+	for who: String in Sfx.FEET:
+		for step: int in Sfx.STEPS:
+			files.append(Sfx.foot_name(who, step))
+	var odd: Array = []
+	for name: String in files:
+		var sound: AudioStreamWAV = load(Sfx.FOLDER + name + ".wav") if ResourceLoader.exists(Sfx.FOLDER + name + ".wav") else null
+		if sound == null:
+			odd.append("%s 없음" % name)
+		elif sound.get_length() < 0.08 or sound.get_length() > 1.6 or sound.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+			odd.append("%s %.2f초" % [name, sound.get_length()])
+	t.eq(odd, [], "%d개가 모두 담겨 있고 길이가 알맞다" % files.size())
+	var far := 0
+	for pitch: int in range(62, 90):
+		far = maxi(far, absi(Sfx.step_near(pitch) - pitch))
+	t.ok(far <= 3, "걸음의 음은 구워 둔 높이에서 세 반음 안쪽만 옮긴다(%d)" % far)
 
 
 static func _places(t: RefCounted) -> void:

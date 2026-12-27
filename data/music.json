@@ -4,7 +4,7 @@
   "sol.earth": {
    "file": "sol_earth.ogg",
    "root": 60,
-   "tempo": 88,
+   "tempo": 96,
    "scale": [
     0,
     2,
@@ -15,7 +15,7 @@
     11
    ],
    "beats": 136,
-   "seconds": 92.727,
+   "seconds": 85.0,
    "loop": true
   },
   "sol.earth.moon": {

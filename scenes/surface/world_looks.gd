@@ -28,7 +28,7 @@ const LOOKS := {
 		"scatter": [["tree", 74, 2.2, 4.4], ["flowers", 96, 1.5, 2.4], ["postbox", 7, 2.6, 3.0], ["lamp", 12, 2.8, 3.2]],
 		"motes": {"color": "#fff6e2", "size": 0.5, "count": 60, "rise": 0.5, "drift": 1.8, "kind": "petal"},
 		"clouds": ["#f7fbfd", 16], "helmet": false, "sky": [["sol.earth.moon", [-32, 34], 7.0]],
-		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 88},
+		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 96},
 	},
 	"sol.earth.moon": {
 		"inks": ["#3f5a78", "#d99a2b"], "board": "#eef1f4",
