@@ -99,20 +99,21 @@ static func _make_hoop() -> MeshInstance3D:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var around := 72
 	var ring := 8
-	for a: int in range(around + 1):
-		var turn := TAU * a / around
-		var out := Vector3(cos(turn), sin(turn), 0)
-		var stripe := posmod(a, 6)
-		var color := Ui.STAMP_PAPER if stripe in [2, 5] else (Ui.POSTBOX if stripe < 2 else Ui.AIRBLUE)
-		for b: int in range(ring + 1):
-			var twist := TAU * b / ring
-			var normal := out * cos(twist) + Vector3(0, 0, sin(twist))
-			tool.set_color(Color(color, 1.0))
-			tool.set_normal(normal)
-			tool.add_vertex(out + normal * 0.075)
+	# 색이 갈리는 곳에서 꼭짓점을 나눠 갖지 않아야 줄무늬의 경계가 번지지 않는다
 	for a: int in range(around):
+		var stripe := a % 6
+		var color := Ui.STAMP_PAPER if stripe in [2, 5] else (Ui.POSTBOX if stripe < 2 else Ui.AIRBLUE)
+		for end: int in range(2):
+			var turn := TAU * (a + end) / around
+			var out := Vector3(cos(turn), sin(turn), 0)
+			for b: int in range(ring + 1):
+				var twist := TAU * b / ring
+				var normal := out * cos(twist) + Vector3(0, 0, sin(twist))
+				tool.set_color(Color(color, 1.0))
+				tool.set_normal(normal)
+				tool.add_vertex(out + normal * 0.075)
 		for b: int in range(ring):
-			var from := a * (ring + 1) + b
+			var from := a * 2 * (ring + 1) + b
 			for corner: int in [from, from + ring + 1, from + 1, from + 1, from + ring + 1, from + ring + 2]:
 				tool.add_index(corner)
 	var node := MeshInstance3D.new()

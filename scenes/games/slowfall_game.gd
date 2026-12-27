@@ -142,37 +142,43 @@ func _cliff() -> ArrayMesh:
 	luck.fractal_octaves = 3
 	var cols := 40
 	var rows := 20
-	var spot := func(col: int, row: int) -> Vector3:
-		var x := lerpf(-84.0, 27.0, float(col) / cols)
-		var y := lerpf(-TILE * 0.5, TILE * 0.5, float(row) / rows)
+	var spot := func(col: float, row: float) -> Vector3:
+		var x := lerpf(-84.0, 27.0, col / cols)
+		var y := lerpf(-TILE * 0.5, TILE * 0.5, row / rows)
 		# 원통 위의 잡음이라 위와 아래가 매끄럽게 이어진다
-		var turn := TAU * float(row % rows) / rows
+		var turn := TAU * row / rows
 		var rough := luck.get_noise_3d(x, cos(turn) * TILE / TAU, sin(turn) * TILE / TAU)
-		var fold := absf(sin(x * 0.16 + rough * 2.2)) * 4.0
+		var fold := sqrt(pow(sin(x * 0.16 + rough * 2.2), 2.0) + 0.03) * 4.0      # 골의 바닥도 둥글게 이어진다
 		var back := pow(maxf(x - 15.0, 0.0) / 12.0, 2.0) * 34.0
-		var jag := 0.0 if col in [0, cols] else 0.9 * sin(col * 12.9 + (row % rows) * 78.2)
-		return Vector3(x + jag, y, -11.0 + rough * 9.0 + fold - back)
+		return Vector3(x, y, -11.0 + rough * 9.0 + fold - back)
+	var paint := func(at: Vector3) -> Color:
+		var band := luck.get_noise_2d(at.x * 0.35, 400.0 + 20.0 * cos(TAU * at.y / TILE))
+		var ink: Color = ICE[1].lerp(ICE[0], smoothstep(-0.25, 0.1, band)).lerp(ICE[2], smoothstep(0.12, 0.4, band))
+		return ink.lerp(ICE[3], smoothstep(-9.0, -17.0, at.z) * 0.7)
+	return _skin(spot, paint, cols, rows, 3, 1.0)
+
+
+## 얼음의 겉. spot(칸, 줄)은 자리, paint(자리)는 색. 한 칸을 fine 으로 나누고 빛이 이어지게 모서리마다 기울기를 재서, 세모가 드러나지 않는다.
+static func _skin(spot: Callable, paint: Callable, cols: int, rows: int, fine: int, facing: float) -> ArrayMesh:
+	const NEAR := 0.05
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for col: int in range(cols):
-		for row: int in range(rows):
-			var a: Vector3 = spot.call(col, row)
-			var b: Vector3 = spot.call(col + 1, row)
-			var c: Vector3 = spot.call(col + 1, row + 1)
-			var d: Vector3 = spot.call(col, row + 1)
-			if row == rows - 1:
-				c = spot.call(col + 1, 0) + Vector3(0, TILE, 0)
-				d = spot.call(col, 0) + Vector3(0, TILE, 0)
-			for three: Array in [[a, d, b], [b, d, c]]:
-				var middle: Vector3 = (three[0] + three[1] + three[2]) / 3.0
-				var band := luck.get_noise_2d(middle.x * 0.35 + middle.y * 0.0, 400.0 + 20.0 * cos(TAU * middle.y / TILE))
-				var ink: Color = ICE[1].lerp(ICE[0], smoothstep(-0.25, 0.1, band)).lerp(ICE[2], smoothstep(0.12, 0.4, band))
-				ink = ink.lerp(ICE[3], smoothstep(-9.0, -17.0, middle.z) * 0.7)
-				var normal: Vector3 = (three[2] - three[0]).cross(three[1] - three[0]).normalized()
-				for corner: Vector3 in three:
-					tool.set_color(Color(ink, 1.0))
-					tool.set_normal(normal)
-					tool.add_vertex(corner)
+	var tall := rows * fine + 1
+	for u: int in range(cols * fine + 1):
+		for v: int in range(tall):
+			var col := float(u) / fine
+			var row := float(v) / fine
+			var at: Vector3 = spot.call(col, row)
+			var across: Vector3 = spot.call(col + NEAR, row) - spot.call(col - NEAR, row)
+			var along: Vector3 = spot.call(col, row + NEAR) - spot.call(col, row - NEAR)
+			tool.set_color(Color(paint.call(at), 1.0))
+			tool.set_normal(across.cross(along).normalized() * facing)
+			tool.add_vertex(at)
+	for u: int in range(cols * fine):
+		for v: int in range(tall - 1):
+			var a := u * tall + v
+			for corner: int in ([a, a + 1, a + tall, a + tall, a + 1, a + tall + 1] if facing > 0.0 else [a, a + tall, a + 1, a + tall, a + tall + 1, a + 1]):
+				tool.add_index(corner)
 	return tool.commit()
 
 
@@ -184,32 +190,22 @@ func _brow() -> MeshInstance3D:
 	# 옆에서 본 모양(z, y). 뒤에서 앞으로 나와 밑으로 말려 들어간다
 	var side := [Vector2(-90, 1), Vector2(-52, 0.6), Vector2(-28, 0.2), Vector2(-12, 0), Vector2(-3, 0), Vector2(4, 0), Vector2(7.5, -0.7), Vector2(7.0, -4.0), Vector2(1.5, -8.5), Vector2(-6, -12.5), Vector2(-20, -17)]
 	var cols := 34
-	var spot := func(col: int, row: int) -> Vector3:
-		var x := lerpf(-92.0, 25.0, float(col) / cols)
+	var knot := func(col: float, row: int) -> Vector3:
+		var x := lerpf(-92.0, 25.0, col / cols)
 		var one: Vector2 = side[row]
 		var rough := luck.get_noise_2d(x, row * 23.0)
 		var stand := 1.0 - smoothstep(8.0, 22.0, absf(x))
 		var back := pow(maxf(x - 13.0, 0.0) / 12.0, 2.0) * 26.0
 		var bump := rough * (3.2 if row < 5 else 2.4) * (1.0 - stand if row in [3, 4, 5] else 1.0)
-		return Vector3(x + 1.2 * sin(col * 7.1 + row * 3.0), one.y - FEET + bump, one.x - back + rough * (4.0 if row > 4 else 0.0))
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for col: int in range(cols):
-		for row: int in range(side.size() - 1):
-			var a: Vector3 = spot.call(col, row)
-			var b: Vector3 = spot.call(col + 1, row)
-			var c: Vector3 = spot.call(col + 1, row + 1)
-			var d: Vector3 = spot.call(col, row + 1)
-			for three: Array in [[a, b, d], [b, c, d]]:
-				var normal: Vector3 = (three[2] - three[0]).cross(three[1] - three[0]).normalized()
-				var middle: Vector3 = (three[0] + three[1] + three[2]) / 3.0
-				var ink: Color = ICE[1].lerp(ICE[0], smoothstep(-0.3, 0.3, luck.get_noise_2d(middle.x, middle.z)))
-				for corner: Vector3 in three:
-					tool.set_color(Color(ink, 1.0))
-					tool.set_normal(normal)
-					tool.add_vertex(corner)
+		return Vector3(x, one.y - FEET + bump, one.x - back + rough * (4.0 if row > 4 else 0.0))
+	# 줄과 줄 사이는 둥글게 잇는다
+	var spot := func(col: float, row: float) -> Vector3:
+		var last := side.size() - 1
+		var from := clampi(floori(row), 0, last - 1)
+		return (knot.call(col, from) as Vector3).cubic_interpolate(knot.call(col, from + 1), knot.call(col, maxi(from - 1, 0)), knot.call(col, mini(from + 2, last)), row - from)
+	var paint := func(at: Vector3) -> Color: return ICE[1].lerp(ICE[0], smoothstep(-0.3, 0.3, luck.get_noise_2d(at.x, at.z)))
 	var node := MeshInstance3D.new()
-	node.mesh = tool.commit()
+	node.mesh = _skin(spot, paint, cols, side.size() - 1, 3, -1.0)
 	node.material_override = Clay.material("clay")
 	return node
 
@@ -242,30 +238,15 @@ func _make_floor() -> Node3D:
 	var luck := FastNoiseLite.new()
 	luck.seed = 3
 	luck.frequency = 0.03
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var spot := func(col: int, row: int) -> Vector3:
+	var spot := func(col: float, row: float) -> Vector3:
 		var x := -150.0 + col * 8.0
 		var z := 96.0 - row * 8.0
 		# 카메라가 서는 앞쪽은 낮고 고르게 둔다
 		var calm := smoothstep(12.0, 40.0, Vector2(x, z).length()) * (1.0 - 0.85 * smoothstep(-8.0, 16.0, z))
 		return Vector3(x, (luck.get_noise_2d(x, z) * 9.0 + 2.2 * sin((x + z) * 0.22)) * calm, z)
-	for col: int in range(44):
-		for row: int in range(41):
-			var a: Vector3 = spot.call(col, row)
-			var b: Vector3 = spot.call(col + 1, row)
-			var c: Vector3 = spot.call(col + 1, row + 1)
-			var d: Vector3 = spot.call(col, row + 1)
-			for three: Array in [[a, d, b], [b, d, c]]:
-				var normal: Vector3 = (three[2] - three[0]).cross(three[1] - three[0]).normalized()
-				var middle: Vector3 = (three[0] + three[1] + three[2]) / 3.0
-				var ink: Color = ICE[0].lerp(ICE[1], smoothstep(-0.3, 0.9, sin((middle.x + middle.z) * 0.22)))
-				for corner: Vector3 in three:
-					tool.set_color(Color(ink, 1.0))
-					tool.set_normal(normal)
-					tool.add_vertex(corner)
+	var paint := func(at: Vector3) -> Color: return ICE[0].lerp(ICE[1], smoothstep(-0.3, 0.9, sin((at.x + at.z) * 0.22)))
 	var ground := MeshInstance3D.new()
-	ground.mesh = tool.commit()
+	ground.mesh = _skin(spot, paint, 44, 41, 2, 1.0)
 	ground.material_override = Clay.material("clay")
 	root.add_child(ground)
 	for number: int in range(16):
