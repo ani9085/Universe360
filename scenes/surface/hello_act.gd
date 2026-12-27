@@ -59,6 +59,18 @@ static func play(kind: String, who: Dictionary, again: bool) -> Node3D:
 				node.feel("happy", 2.4)
 			)
 			return made
+		Greetings.WELCOME:
+			# 어느 별에서나 똑같다. 알아보고 눈이 동그래졌다가, 두 번 폴짝이며 반긴다
+			node.feel("surprise", 0.7)
+			_later(node, 0.6, func() -> void:
+				node.feel("love", 3.0)
+				node.cheer(1.8)
+			)
+			_later(node, 0.75 + 0.62 / sqrt(maxf(node.gravity_scale, 0.12)), func() -> void: node.skip())
+			_later(hero, 1.1, func() -> void:
+				hero.wave(1.8)
+				hero.feel("happy", 2.4)
+			)
 	return null
 
 

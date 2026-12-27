@@ -1,0 +1,247 @@
+extends RefCounted
+## 종이와 쪽지: 읽는 종이가 펼쳐져 있는 동안에는 소식이 위를 덮지 않고, 덮은 다음에 한 번씩만 나온다.
+
+const Main := preload("res://scenes/main/main.gd")
+const Toasts := preload("res://scenes/ui/toasts.gd")
+const Walker := preload("res://scenes/surface/walker.gd")
+const Neighbours := preload("res://scenes/surface/neighbours.gd")
+const Figure := preload("res://scenes/characters/figure.gd")
+const Greetings := preload("res://src/content/greetings.gd")
+const HelloAct := preload("res://scenes/surface/hello_act.gd")
+const Schema := preload("res://src/contracts/schema.gd")
+
+const LENS := 44.0            ## 카메라의 화각(walker.gd)
+
+
+## 이름표가 하는 일 가운데 종이를 펼치고 접을 때 부르는 것만
+class Tags extends Control:
+	var reading := false
+
+	func set_quiet(_level: int) -> void:
+		pass
+
+	func refresh(_state: Dictionary) -> void:
+		pass
+
+
+class Game extends Control:
+	var quiet_toasts := true
+
+
+static func run(t: RefCounted) -> void:
+	_fresh(t)
+	_while_reading(t)
+	_crowded(t)
+	_outside(t)
+	_faces(t)
+	_pointing(t)
+	_welcome(t)
+
+
+## 창을 띄우지 않고 종이와 쪽지만 세운 게임
+static func _desk(t: RefCounted) -> Node:
+	var main: Node = Main.new()
+	main.session = t.session(360, false)
+	main.hud = Tags.new()
+	main._slow_told = true
+	main._in_game = true
+	main._sheet_layer = Control.new()
+	main._toasts = Toasts.new()
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	for part: Node in [main.hud, main._sheet_layer, main._toasts]:
+		root.add_child(part)
+	return main
+
+
+static func _clear(main: Node) -> void:
+	for part: Node in [main.hud, main._sheet_layer, main._toasts]:
+		part.free()
+	main.free()
+
+
+static func _shown(main: Node) -> Array:
+	return main._toasts.get_children().filter(func(slip: Node) -> bool: return not slip.get_meta("leaving", false)).map(func(slip: Node) -> String: return slip.get_meta("told")[0])
+
+
+## 몇 초가 지난 것처럼. 다 읽을 만큼 뜬 쪽지는 사라진다
+static func _pass(main: Node, seconds: float) -> void:
+	main._toasts._process(seconds)
+	for slip: Node in main._toasts.get_children():
+		if slip.get_meta("leaving", false) or main._toasts._clock - float(slip.get_meta("since")) > Toasts.stay(slip.get_meta("told")[0]) + 0.35:
+			slip.free()
+	for _frame: int in range(4):
+		main._process(0.0)
+
+
+static func _fresh(t: RefCounted) -> void:
+	t.suite("screens — 놀이 직후에 종이를 펼치면 쪽지가 비킨다")
+	for after: float in [0.0, 0.4, 0.8, 1.2]:
+		var main := _desk(t)
+		var told: Array = ["별 3개! 친밀도 +30, 연료 +45.", "다음 편지는 화성에 사는 망치에게 가요."]
+		main.toast(told[0], "good")
+		main.toast(told[1], "letter")
+		main._toasts._process(after)
+		main.open_sheet(Control.new())
+		t.eq(_shown(main), [], "%.1f초 뒤에 펼쳐도 종이 위에 남지 않는다" % after)
+		_pass(main, 5.0)
+		t.eq(_shown(main), [], "읽는 동안에도 나오지 않는다")
+		main.close_sheet()
+		_pass(main, 0.1)
+		t.eq(_shown(main), told, "덮으면 못 읽은 쪽지가 차례대로 나온다")
+		_pass(main, 6.0)
+		_pass(main, 1.0)
+		t.eq(_shown(main) + main._late_toasts, [], "두 번 나오지는 않는다")
+		_clear(main)
+	var desk := _desk(t)
+	desk.toast("저장했어요.", "good")
+	desk._toasts._process(2.0)
+	desk.open_sheet(Control.new())
+	desk.close_sheet()
+	_pass(desk, 0.1)
+	t.eq(_shown(desk), [], "이미 읽은 쪽지는 다시 나오지 않는다")
+	_clear(desk)
+
+
+static func _while_reading(t: RefCounted) -> void:
+	t.suite("screens — 종이를 읽는 동안 온 쪽지")
+	var main := _desk(t)
+	main.open_sheet(Control.new())
+	main.news("'시간의 화살' 편지가 도착했어요.", "letter")
+	main.news("'시간의 화살' 편지가 도착했어요.", "letter")
+	main.news("친구가 왔어요!", "good")
+	t.eq(_shown(main), [], "저 혼자 온 소식은 기다린다")
+	main.toast("이제 '별빛 탐험가'라고 불러요.", "good")
+	main.toast("아직 찍을 수 없는 도장이에요.", "error")
+	t.eq(_shown(main), ["이제 '별빛 탐험가'라고 불러요.", "아직 찍을 수 없는 도장이에요."], "종이에서 누른 것의 대답은 바로 나온다")
+	main.news("방이 닫혔어요.", "error")
+	t.ok("방이 닫혔어요." in _shown(main), "고쳐야 할 일은 소식이라도 바로 알린다")
+	main.open_sheet(Control.new())
+	t.eq(_shown(main), [], "다음 종이로 넘어가면 그 대답도 비킨다")
+	main.close_sheet()
+	_pass(main, 0.1)
+	t.eq(_shown(main), ["이제 '별빛 탐험가'라고 불러요.", "아직 찍을 수 없는 도장이에요.", "방이 닫혔어요."], "먼저 뜬 것부터 세 장")
+	_pass(main, 6.0)
+	t.eq(_shown(main), ["'시간의 화살' 편지가 도착했어요.", "친구가 왔어요!"], "기다리던 소식이 한 번씩 이어진다")
+	_pass(main, 6.0)
+	main.news("친구가 돌아갔어요.")
+	t.eq(_shown(main), ["친구가 돌아갔어요."], "펼친 종이가 없으면 바로 알린다")
+	_clear(main)
+
+
+static func _crowded(t: RefCounted) -> void:
+	t.suite("screens — 쪽지가 한꺼번에 몰려도 잃지 않는다")
+	var main := _desk(t)
+	var all: Array = ["하나", "둘", "셋", "넷", "다섯"]
+	for words: String in all:
+		main.toast(words)
+	t.eq(_shown(main), all.slice(0, 3), "먼저 온 세 장이 보인다")
+	_pass(main, 3.2)
+	t.eq(_shown(main), all.slice(3), "나머지는 자리가 나면 나온다")
+	_pass(main, 3.2)
+	for words: String in all.slice(0, 3):
+		main.toast(words)
+	main.toast("화물칸이 가득해요.", "error")
+	t.eq(_shown(main), ["둘", "셋", "화물칸이 가득해요."], "고칠 일은 자리가 없어도 바로 나온다")
+	_pass(main, 3.2)
+	t.eq(_shown(main), ["하나"], "그때 밀려난 쪽지도 다시 나온다")
+	main.open_sheet(Game.new())
+	main.toast("별을 땄어요.")
+	t.eq(_shown(main), [], "놀이하는 동안에는 누른 대답도 기다린다")
+	main.close_sheet()
+	_pass(main, 0.1)
+	t.eq(_shown(main), ["하나", "별을 땄어요."], "놀이가 끝나면 모두 나온다")
+	_clear(main)
+
+
+static func _outside(t: RefCounted) -> void:
+	t.suite("screens — 첫 화면과 방")
+	var main := _desk(t)
+	main._in_game = false
+	main.toast("친구가 모두 돌아가서 대결을 마쳐요.")
+	main.open_sheet(Control.new())
+	t.eq(_shown(main), ["친구가 모두 돌아가서 대결을 마쳐요."], "이 종이가 펼쳐진 까닭은 남겨 둔다")
+	main.news("친구가 왔어요!", "good")
+	t.ok("친구가 왔어요!" in _shown(main), "방에서는 소식이 곧 방의 일이라 바로 알린다")
+	_clear(main)
+
+
+## 긴 편지가 화면을 많이 덮어도 둘의 얼굴이 종이 위에 다 보이는가. 모든 별의 이웃과 주인공을 짝지어 잰다.
+static func _faces(t: RefCounted) -> void:
+	t.suite("screens — 긴 편지 위로 두 얼굴이 보인다")
+	var game: RefCounted = t.session(360, false)
+	var measure := func(made: Array) -> Vector2:
+		var doll: Node3D = Figure.new().setup(made[0], made[1])
+		var both := Vector2(doll.chin(), doll.crown()) * doll.scale.x
+		doll.free()
+		return both
+	var heroes: Array = game.worlds.hero_ids().map(func(id: String) -> Vector2: return measure.call([id, {"size": Walker.SIZE, "helmet": id not in ["dalgrak", "kkomul"]}]))
+	var odd: Array = []
+	var hidden: Array = []
+	var cut: Array = []
+	var farthest := 0.0
+	for place: String in game.worlds.world_ids():
+		var people: Array = game.worlds.neighbours(place, "haru")
+		for index: int in range(people.size()):
+			var guest: Vector2 = measure.call(Neighbours.figure_of(place, index, people[index]))
+			if guest.x < 0.4 or guest.y - guest.x < 1.0 or guest.y > 13.0:
+				odd.append("%s %s %s" % [place, people[index]["name"], guest])
+			for hero: Vector2 in heroes:
+				var low := minf(hero.x, guest.x)
+				var high := maxf(hero.y, guest.y)
+				for edge: float in [0.24, 0.28, 0.36, 0.45, 0.55]:
+					var seen := Walker.talk_view(edge, low, high, LENS)
+					farthest = maxf(farthest, seen.x)
+					if Walker.talk_row(low, seen.x, seen.y, LENS) > edge - Walker.TALK_HEM + 0.002:
+						hidden.append([place, index, edge])
+					if edge >= 0.28 and Walker.talk_row(high, seen.x, seen.y, LENS) < 0.0:
+						cut.append([place, index, edge])
+	t.eq(odd, [], "턱과 정수리의 높이를 모형에서 바르게 잰다")
+	t.eq(hidden, [], "종이가 화면의 4분의 3을 덮어도 턱이 종이에 가리지 않는다")
+	t.eq(cut, [], "가장 긴 편지(위에 28%%가 남는다)에서도 정수리가 화면 안에 있다")
+	t.ok(farthest <= Walker.TALK_FAR, "카메라는 %.0f m 까지만 물러난다(가장 멀리 %.1f m)" % [Walker.TALK_FAR, farthest])
+	t.eq(Walker.talk_view(0.62, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 짧으면 늘 보던 자리 그대로다")
+	t.eq(Walker.talk_view(1.0, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 없을 때도 그대로다")
+
+
+static func _pointing(t: RefCounted) -> void:
+	t.suite("screens — 산이라는 말을 가르치며 진짜 산을 가리킨다")
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	var made: Array = Neighbours.figure_of("sol.mars", 4, {})
+	var doll: Node3D = Figure.new().setup(made[0], made[1])
+	root.add_child(doll)
+	doll.rotation.y = 0.7
+	for turn: int in range(12):
+		var way := Vector3(sin(turn * TAU / 12.0 + 0.1), 0, cos(turn * TAU / 12.0 + 0.1))
+		doll.point(way, 1.0)
+		var best := -1.0
+		for side: int in range(2):
+			best = maxf(best, (doll.global_basis.orthonormalized() * Basis.from_euler(doll.arm_pose[side]) * Vector3.DOWN).dot(way))
+		t.ok(best > 0.98, "%d도 쪽을 팔이 가리킨다(%.3f)" % [turn * 30, best])
+	doll.free()
+	var people: Array = t.session(360, false).worlds.neighbours("sol.mars", "haru")
+	t.eq(people.filter(func(one: Dictionary) -> bool: return one["means"] == "산").size(), 1, "화성에 '산'을 가르쳐 주는 이웃이 한 명 있다")
+
+
+static func _welcome(t: RefCounted) -> void:
+	t.suite("screens — 첫인사 기록이 없는 옛 저장의 이웃도 반겨 준다")
+	var bond := Schema.new_bond()
+	t.eq(Greetings.on_return(bond, 0, true), "", "처음 만나는 이웃은 첫인사부터 한다")
+	bond["greeted"] = [0, 2]
+	t.eq(Greetings.on_return(bond, 0, true), Greetings.WELCOME, "기록이 없으면 함께 쓰는 반김")
+	t.eq(Greetings.on_return(bond, 2, true), Greetings.WELCOME, "만난 이웃이면 누구라도")
+	t.eq(Greetings.on_return(bond, 1, true), "", "아직 못 만난 이웃은 반기지 않는다")
+	t.eq(Greetings.on_return(bond, 0, false), "", "말이 통하는 지구에서는 하지 않는다")
+	bond["hello"] = {"kind": "draw", "who": 2}
+	t.eq(Greetings.on_return(bond, 2, true), "draw", "기록이 있으면 그날의 몸짓")
+	t.eq(Greetings.on_return(bond, 0, true), "", "그때 곁에 없던 이웃은 따라 하지 않는다")
+	t.eq(Greetings.again(Greetings.WELCOME).count("%s"), 1, "글에 이웃 이름이 한 번 들어간다")
+	t.ok(Greetings.WELCOME not in Greetings.KINDS and Greetings.WELCOME not in Schema.HELLOS, "고르는 몸짓에는 끼지 않는다")
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	var hero: Node3D = Figure.new().setup("haru", {"size": 3.6})
+	var node: Node3D = Figure.new().setup("rabbit", {"size": 3.6})
+	for one: Node3D in [hero, node]:
+		root.add_child(one)
+	t.eq(HelloAct.play(Greetings.WELCOME, {"place": Schema.MOON, "hero": hero, "node": node}, true), null, "땅에 그림을 남기지 않는다")
+	t.eq(node.feeling(), "surprise", "이웃이 먼저 알아본다")
+	hero.free()
+	node.free()

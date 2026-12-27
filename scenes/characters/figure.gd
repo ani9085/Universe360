@@ -300,6 +300,24 @@ func set_helmet(on: bool) -> void:
 		node.visible = on
 
 
+## 턱 밑의 높이(발밑에서 잰 인형 좌표). 카메라가 두 얼굴을 종이 위에 담을 때 쓴다.
+func chin() -> float:
+	var low := INF
+	for part: Node3D in _eyes + ([_mouth] if _mouth != null else []):
+		low = minf(low, (_face.basis * part.position).y if _face != _head else part.position.y)
+	var hip := _pivot(rig.get("pivots", {}), "body")
+	return hip.y + _head.position.y + float(rig.get("hover", 0.0)) + low - 0.2 if low < INF else crown() * 0.4
+
+
+## 정수리의 높이. 유리 헬멧을 썼으면 헬멧의 꼭대기
+func crown() -> float:
+	var top := float(rig.get("height", 1.9)) + float(rig.get("hover", 0.0))
+	if not _bubble.is_empty() and _bubble[0].visible:
+		var glass := _bubble[0] as MeshInstance3D
+		top = maxf(top, _pivot(rig.get("pivots", {}), "body").y + _head.position.y + glass.position.y + glass.mesh.get_aabb().end.y * glass.scale.y)
+	return top
+
+
 func set_tint(color: Color) -> void:
 	for node: Node in find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
@@ -645,6 +663,24 @@ static func _corners_of(mesh: ArrayMesh) -> PackedVector3Array:
 				best[number] = spot
 	_corner_kept[mesh] = best
 	return best
+
+
+## 한 팔을 곧게 뻗어 way(월드 방향) 쪽을 가리키고 그쪽을 바라본다. 등 뒤라도 가까운 쪽 팔을 쓴다.
+func point(way: Vector3, seconds: float) -> void:
+	var to := (global_basis.orthonormalized().inverse() * way).normalized()
+	var right := to.x >= 0.0 or _arms.size() < 2
+	var turn := atan2(-to.z, to.x) if right else atan2(to.z, -to.x)
+	var rest := Vector3(0, 0, 0.12)
+	arm_pose = [Vector3(0, turn, 1.62), -rest] if right else [rest, Vector3(0, turn, -1.62)]
+	_wave = 0.0
+	_cheer = 0.0
+	look(atan2(-to.x, -to.z))
+	var tween := create_tween()
+	tween.tween_interval(seconds)
+	tween.tween_callback(func() -> void:
+		arm_pose = []
+		look(0.0)
+	)
 
 
 ## 고개를 돌려 바라본다(왼쪽/오른쪽, 위/아래, 라디안)

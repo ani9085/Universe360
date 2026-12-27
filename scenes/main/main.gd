@@ -221,7 +221,7 @@ func _ready() -> void:
 	)
 	link.played.connect(_on_friend_word)
 	link.carded.connect(_on_carded)
-	link.told.connect(toast)
+	link.told.connect(news)
 	nearby = Nearby.new()
 	add_child(nearby)
 	steam = SteamFriends.new()
@@ -301,7 +301,7 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 	if sheet.has_signal("closed"):
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
 	if holds:
-		_late_toasts = _toasts.sweep() + _late_toasts
+		_put_off(_toasts.sweep(_in_game))
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 	Sfx.play("open", 0.5)
 
@@ -313,7 +313,7 @@ func read_quietly(on: bool) -> void:
 	hud.reading = on
 	hud.set_quiet(2 if on else 1)
 	if on:
-		_late_toasts = _toasts.sweep(true) + _late_toasts
+		_put_off(_toasts.sweep(true))
 	else:
 		hud.refresh(session.state())
 
@@ -355,13 +355,34 @@ func time_held() -> bool:
 	return _sheet_holds or not _in_game
 
 
+## 방금 누른 것의 대답이나 고치는 법처럼 지금 읽어야 하는 쪽지. 저 혼자 생긴 소식은 news 로 알린다.
 func toast(message: String, kind: String = "info") -> void:
 	if message.is_empty():
 		return
-	if _hush() and kind != "error":
-		_late_toasts.append([message, kind])
+	if kind != "error" and (_hush() or _toasts.full()):
+		_wait_turn([message, kind])
 		return
-	_toasts.show_message(message, kind)
+	_put_off(_toasts.show_message(message, kind))
+
+
+## 편지가 왔다, 친구가 왔다 같은 소식. 우표첩이나 수첩, 카드를 읽는 동안에는 덮을 때까지 기다린다.
+func news(message: String, kind: String = "info") -> void:
+	if _in_game and _sheet_holds and kind != "error":
+		if not message.is_empty():
+			_wait_turn([message, kind])
+		return
+	toast(message, kind)
+
+
+## 똑같은 소식이 이미 기다리고 있으면 한 번만 알린다.
+func _wait_turn(slip: Array) -> void:
+	if slip not in _late_toasts:
+		_late_toasts.append(slip)
+
+
+## 떠 있다가 거둔 쪽지는 기다리던 것보다 먼저 온 것이라 앞에 선다.
+func _put_off(slips: Array) -> void:
+	_late_toasts = slips + _late_toasts.filter(func(slip: Array) -> bool: return slip not in slips)
 
 
 ## 화면이 오래 뚝뚝 끊기면 가볍게 그리는 길이 있다고 한 번만 알려 준다.
@@ -372,10 +393,10 @@ func _watch_pace(delta: float) -> void:
 	_slow_for = _slow_for + delta if Engine.get_frames_per_second() < SLOW_FPS else 0.0
 	if _slow_for > SLOW_SECONDS:
 		_slow_told = true
-		toast(Say.t("화면이 뚝뚝 끊기면 메뉴에서 '느린 컴퓨터에 맞춰 가볍게 그리기'를 켜 보세요."))
+		news(Say.t("화면이 뚝뚝 끊기면 메뉴에서 '느린 컴퓨터에 맞춰 가볍게 그리기'를 켜 보세요."))
 
 
-## 놀이하는 동안이나 도착한 곳의 이름이 떠 있는 동안에는 쪽지를 미룬다.
+## 놀이하는 동안이나 도착한 곳의 이름이 떠 있는 동안, 편지를 주고받는 동안에는 쪽지를 모두 미룬다.
 func _hush() -> bool:
 	return (_sheet != null and _sheet.get("quiet_toasts") == true) or (view != null and is_instance_valid(view) and view.get("announcing") == true)
 
@@ -635,7 +656,7 @@ func _on_carded(seat: int, number: int) -> void:
 	if view != null and view.has_method("show_call") and view.call("show_call", seat, number):
 		return
 	if seat != link.seat:
-		toast("%s: %s" % [link.seat_name(seat), Calls.words(number)])
+		news("%s: %s" % [link.seat_name(seat), Calls.words(number)])
 
 
 func _on_called(seat: int, game: Dictionary) -> void:
@@ -831,6 +852,8 @@ func show_title(keep_link: bool = false) -> void:
 	if not keep_link:
 		link.leave()
 		nearby.stop()
+	if duel == null:
+		_late_toasts.clear()          # 여행하며 온 소식은 첫 화면까지 따라오지 않는다
 	_close_duel()
 	_drop_slip()
 	_in_game = false
@@ -991,7 +1014,7 @@ func _on_state_changed(state: Dictionary) -> void:
 				hud.letter_arrived(str(entry["text"]))
 				Sfx.play("letter")
 			elif TOAST_LOG_KINDS.has(entry["kind"]) and _worth_telling(entry, state):
-				toast(str(entry["text"]), TOAST_LOG_KINDS[entry["kind"]])
+				news(str(entry["text"]), TOAST_LOG_KINDS[entry["kind"]])
 				if entry["kind"] == "LEVEL":
 					Sfx.play("mission")
 			if entry["kind"] == "BOX":

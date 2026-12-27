@@ -6,12 +6,14 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Touch := preload("res://src/ui/touch.gd")
 const LIMIT := 3
+const READ := 0.6                  ## 떠 있을 시간의 이만큼을 보였으면 읽은 쪽지로 친다
 const MARKS := {
 	"good": ["check", Ui.AIRBLUE], "warm": ["star", Ui.STAR], "letter": ["letter", Ui.AIRBLUE],
 	"error": ["close", Ui.POSTBOX],
 }
 
 var sky := Callable()              ## () → Vector2(왼쪽 끝, 오른쪽 끝). 작은 화면에서 이름표와 할 일 종이 사이의 빈 하늘
+var _clock := 0.0                  ## 게임 속 시간(초). 쪽지의 나이는 이것으로 잰다
 var _last_text := ""
 var _last_time := -10.0
 
@@ -26,15 +28,32 @@ func _ready() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
-## late: 놀이나 편지가 끝나기를 기다렸다가 보여 주는 쪽지
-func show_message(words: String, kind: String = "info", late: bool = false) -> void:
-	if words.is_empty():
-		return
-	var now := Time.get_ticks_msec() / 1000.0
-	if words == _last_text and now - _last_time < 1.5:
-		return
+func _process(delta: float) -> void:
+	_clock += delta
+
+
+## 쪽지 한 장을 떠 있게 하는 시간. 글자 하나에 0.07초, 적어도 2.6초
+static func stay(words: String) -> float:
+	return maxf(2.6, words.length() * 0.07 + 1.2)
+
+
+## 더 띄우면 가장 먼저 뜬 쪽지를 밀어내는가
+func full() -> bool:
+	return get_children().filter(func(slip: Node) -> bool: return not slip.get_meta("leaving", false)).size() >= LIMIT
+
+
+## 아직 다 읽지 못했을 쪽지인가
+func _unread(slip: Control) -> bool:
+	return not slip.get_meta("leaving", false) and _clock - float(slip.get_meta("since")) < stay(slip.get_meta("told")[0]) * READ
+
+
+## late: 놀이나 편지가 끝나기를 기다렸다가 보여 주는 쪽지. 자리가 없어 밀려난, 아직 못 읽은 쪽지를 돌려준다
+func show_message(words: String, kind: String = "info", late: bool = false) -> Array:
+	var pushed: Array = []
+	if words.is_empty() or (words == _last_text and _clock - _last_time < 1.5):
+		return pushed
 	_last_text = words
-	_last_time = now
+	_last_time = _clock
 	var slip := Ui.paper(20, 11)
 	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -55,35 +74,36 @@ func show_message(words: String, kind: String = "info", late: bool = false) -> v
 		label.custom_minimum_size.x = most
 	line.add_child(label)
 	slip.add_child(line)
-	slip.set_meta("since", now)
+	slip.set_meta("since", _clock)
 	slip.set_meta("told", [words, kind])
 	slip.set_meta("late", late)
 	add_child(slip)
 	while get_child_count() > LIMIT:
-		var oldest := get_child(0)
+		var oldest: Control = get_child(0)
+		if _unread(oldest):
+			pushed.append(oldest.get_meta("told"))
 		remove_child(oldest)
 		oldest.queue_free()
 	slip.modulate.a = 0.0
 	var tween := slip.create_tween()
 	tween.tween_property(slip, "modulate:a", 1.0, 0.2)
-	# 읽는 데 걸리는 시간만큼 둔다(글자 하나에 0.07초, 적어도 2.6초).
-	tween.tween_interval(maxf(2.6, words.length() * 0.07 + 1.2))
+	tween.tween_interval(stay(words))
 	tween.tween_property(slip, "modulate:a", 0.0, 0.15)
 	tween.tween_callback(slip.queue_free)
+	return pushed
 
 
-## 읽을 종이를 펼치면 앞서 뜬 쪽지를 거둔다(제목을 가리지 않게). 종이를 펼친 일 때문에 방금 뜬 것은 둔다.
-## 미뤄 두었던 쪽지는 방금 뜬 것도 거두고, 아직 못 읽었을 것을 돌려준다 [[말, 종류], …]
-## all: 방금 뜬 것까지 모두 거두고 돌려준다. 이웃과 편지만 남겨야 할 때 쓴다.
+## 종이를 펼치면 앞서 뜬 쪽지를 거둔다(제목을 가리지 않게). 거둔 것 가운데 아직 못 읽었을 것을 돌려준다 [[말, 종류], …]
+## all: 방금 뜬 것까지 모두 거둔다. 여행하는 동안 펼치는 종이는 늘 이렇게 한다.
+## 아니면 방금 뜬 것은 둔다. 여행 밖(첫 화면과 방)에서는 방금 뜬 쪽지가 곧 그 종이가 펼쳐진 까닭이다(친구가 돌아갔다, 방에 들어가고 있다).
 func sweep(all: bool = false) -> Array:
-	var now := Time.get_ticks_msec() / 1000.0
 	var unread: Array = []
 	for slip: Control in get_children():
-		var age := now - float(slip.get_meta("since", 0.0))
+		var age := _clock - float(slip.get_meta("since", 0.0))
 		var late: bool = all or slip.get_meta("late", false)
 		if slip.get_meta("leaving", false) or (not late and age <= 0.6):
 			continue
-		if late and age < 1.5:
+		if late and _unread(slip):
 			unread.append(slip.get_meta("told"))
 			_last_text = ""
 		slip.set_meta("leaving", true)

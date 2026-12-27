@@ -560,11 +560,44 @@ func _act(word: String) -> void:
 			await wait(1.0)
 		"wait":
 			await wait(float(value))
-		"met":
-			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>
+		"won":
+			# 이곳의 놀이를 별 셋으로 마치고 마을로 돌아온 지 몇 초째
+			view.play_game(0)
+			await wait(0.6)
+			_main.sheet().finished.emit(3)
+			await wait(float(value))
+		"shut":
+			# 펼친 종이를 접는다
+			_main.close_sheet()
+			await wait(0.1)
+		"post":
+			# 이곳으로 온 편지를 전한다. post=read 편지, post=reply 답장
+			var here: String = _main.session.state()["ship"]["body_id"]
+			var number := 0
+			while number < _main.session.worlds.delivery_count() and _main.session.worlds.delivery(number)["to"] != here:
+				number += 1
 			_change(func(state: Dictionary) -> void:
 				var bond := Schema.new_bond()
-				bond.merge({"greeted": [0], "hello": {"kind": value, "who": 0}}, true)
+				bond["greeted"] = range(_main.session.balance.native_count(here))
+				state["bonds"][here] = bond
+				state["mail"] = number)
+			await wait(0.3)
+			await _act("talk=%d" % view.folk.find(_main.session.worlds.delivery(number)["to_name"]))
+			await _act("press=편지 건네기")
+			if value == "reply":
+				await _act("press=답장 받기")
+			await wait(1.6)
+		"key":
+			# 글쇠를 누른 것처럼. key=album 이면 우표첩(B)
+			await press("u360_" + value)
+		"calm":
+			# 움직임 줄이기. calm=1 켜기, calm=0 끄기(설정 파일에 남으므로 끝에 꺼 둔다)
+			preload("res://src/ui/settings.gd").set_value("calm", value == "1")
+		"met":
+			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>, met=old 는 첫인사를 적어 두기 전의 저장
+			_change(func(state: Dictionary) -> void:
+				var bond := Schema.new_bond()
+				bond.merge({"greeted": [0], "hello": {} if value == "old" else {"kind": value, "who": 0}}, true)
 				state["bonds"][_main.session.state()["ship"]["body_id"]] = bond)
 		"short":
 			# 편지를 전하러 가는데 연료가 모자란 때. short=<한 일 수>  0 아무것도, 1 놀이 한 판, 2 놀이와 다른 이웃과의 인사

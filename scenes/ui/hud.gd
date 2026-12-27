@@ -610,7 +610,7 @@ func hide_help() -> void:
 
 
 func letter_arrived(words: String) -> void:
-	_main.toast(words, "letter")
+	_main.news(words, "letter")
 	if Settings.value("calm"):
 		return
 	_album_tool.pivot_offset = _album_tool.size * 0.5
