@@ -28,7 +28,7 @@ const LOOKS := {
 		"scatter": [["tree", 74, 2.2, 4.4], ["flowers", 96, 1.5, 2.4], ["postbox", 7, 2.6, 3.0], ["lamp", 12, 2.8, 3.2]],
 		"motes": {"color": "#fff6e2", "size": 0.5, "count": 60, "rise": 0.5, "drift": 1.8, "kind": "petal"},
 		"clouds": ["#f7fbfd", 16], "helmet": false, "sky": [["sol.earth.moon", [-32, 34], 7.0]],
-		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 88, "voice": "bell"},
+		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 88},
 	},
 	"sol.earth.moon": {
 		"inks": ["#3f5a78", "#d99a2b"], "board": "#eef1f4",
@@ -40,7 +40,7 @@ const LOOKS := {
 		"scatter": [["moonrock", 110, 1.6, 4.2], ["laurel", 18, 2.6, 3.6], ["ricecakes", 26, 1.8, 2.4]],
 		"motes": {"color": "#cfdcf0", "size": 0.22, "count": 40, "rise": 0.05, "drift": 0.2, "kind": "glint"},
 		"sky": [["sol.earth", [-24, 32], 7.0]],
-		"tune": {"root": 57, "scale": [0, 2, 5, 7, 9], "tempo": 66, "voice": "pluck"},
+		"tune": {"root": 57, "scale": [0, 2, 5, 7, 9], "tempo": 66},
 	},
 	"sol.mars": {
 		"inks": ["#a5431f", "#2f6f7e"], "board": "#f6ebe2",
@@ -53,7 +53,7 @@ const LOOKS := {
 		"scatter": [["redrock", 104, 1.7, 5.0], ["boltplant", 34, 2.0, 2.8], ["rover", 1, 2.4, 2.4]],
 		"motes": {"color": "#f0c39c", "size": 0.3, "count": 90, "rise": 0.1, "drift": 4.5, "kind": "dust"},
 		"sky": [["sol.mars.phobos", [-40, 50], 9.0]],
-		"tune": {"root": 55, "scale": [0, 3, 5, 7, 10], "tempo": 96, "voice": "anvil"},
+		"tune": {"root": 55, "scale": [0, 3, 5, 7, 10], "tempo": 96},
 	},
 	"sol.venus": {
 		"inks": ["#b06a12", "#2d6d72"], "board": "#fbf1d9",
@@ -66,7 +66,7 @@ const LOOKS := {
 		"scatter": [["uptree", 62, 2.2, 3.8], ["upsign", 30, 2.4, 3.0], ["cloudpuff", 40, 2.0, 4.0]],
 		"motes": {"color": "#fff1c7", "size": 0.35, "count": 50, "rise": 0.4, "drift": 2.2, "kind": "dust"},
 		"clouds": ["#fbe7bb", 26], "sky": [],
-		"tune": {"root": 62, "scale": [0, 2, 3, 7, 8], "tempo": 84, "voice": "reverse"},
+		"tune": {"root": 62, "scale": [0, 2, 3, 7, 8], "tempo": 84},
 	},
 	"sol.mercury": {
 		"inks": ["#8a3f1d", "#33566b"], "board": "#f4ede4",
@@ -78,7 +78,7 @@ const LOOKS := {
 		"scatter": [["crackrock", 96, 1.7, 4.6], ["lanternpole", 26, 2.8, 3.2], ["sundial", 14, 2.2, 2.8]],
 		"motes": {"color": "#ffdca8", "size": 0.22, "count": 40, "rise": 0.1, "drift": 0.6, "kind": "glint"},
 		"sky": [], "lamps": true,
-		"tune": {"root": 52, "scale": [0, 1, 4, 5, 7], "tempo": 72, "voice": "pluck"},
+		"tune": {"root": 52, "scale": [0, 1, 4, 5, 7], "tempo": 72},
 	},
 	"sol.jupiter": {
 		"inks": ["#a8452a", "#2f6a80"], "board": "#fbf0dd",
@@ -93,7 +93,7 @@ const LOOKS := {
 		"clouds": ["#fbe7c8", 22],
 		"sky": [["sol.jupiter.io", [-47, 25], 8.0], ["sol.jupiter.europa", [-31, 31], 8.0], ["sol.jupiter.ganymede", [-14, 36], 8.0],
 				["sol.jupiter.callisto", [5, 41], 8.0]],
-		"tune": {"root": 62, "scale": [0, 2, 4, 7, 9], "tempo": 112, "voice": "musicbox"},
+		"tune": {"root": 62, "scale": [0, 2, 4, 7, 9], "tempo": 112},
 	},
 	"sol.saturn": {
 		"inks": ["#8a5f1e", "#356a83"], "board": "#f7f1e2",
@@ -105,7 +105,7 @@ const LOOKS := {
 		"scatter": [["icechunk", 104, 1.8, 5.2], ["hoopstand", 16, 2.4, 2.9], ["moonsheep", 24, 1.8, 2.5]],
 		"motes": {"color": "#f4f7ff", "size": 0.24, "count": 70, "rise": 0.05, "drift": 0.5, "kind": "glint"},
 		"sky": [["sol.saturn.enceladus", [30, 34], 14.0], ["sol.saturn.titan", [58, 40], 7.0]],
-		"tune": {"root": 58, "scale": [0, 2, 4, 7, 11], "tempo": 86, "voice": "glass"},
+		"tune": {"root": 58, "scale": [0, 2, 4, 7, 11], "tempo": 86},
 	},
 	"sol.uranus": {
 		"inks": ["#2f7480", "#c0573a"], "board": "#f3f4ea",
@@ -120,7 +120,7 @@ const LOOKS := {
 		"clouds": ["#f1fbf7", 13],
 		"sky": [["sol.uranus.miranda", [-50, 26], 10.0], ["sol.uranus.ariel", [-37, 33], 10.0], ["sol.uranus.umbriel", [-23, 38], 10.0],
 				["sol.uranus.titania", [-8, 41], 10.0], ["sol.uranus.oberon", [8, 42], 10.0]],
-		"tune": {"root": 55, "scale": [0, 2, 4, 7, 9], "tempo": 52, "voice": "musicbox"},
+		"tune": {"root": 55, "scale": [0, 2, 4, 7, 9], "tempo": 52},
 	},
 	"sol.neptune": {
 		"inks": ["#2a5ea8", "#c8452f"], "board": "#eef3fa",
@@ -133,7 +133,7 @@ const LOOKS := {
 		"scatter": [["pinwheel", 50, 2.4, 3.6], ["pencilstub", 56, 2.2, 4.2], ["paperboat", 28, 2.0, 3.0]],
 		"motes": {"color": "#e9f4ff", "size": 0.36, "count": 150, "rise": 0.0, "drift": 17.0, "kind": "dust"},
 		"clouds": ["#f5faff", 24], "sky": [["sol.neptune.triton", [-26, 35], 8.0]],
-		"tune": {"root": 64, "scale": [0, 2, 5, 7, 9], "tempo": 100, "voice": "flute"},
+		"tune": {"root": 64, "scale": [0, 2, 5, 7, 9], "tempo": 100},
 	},
 	"sol.jupiter.io": {
 		"inks": ["#a34a10", "#5b6a16"], "board": "#fbf3d3",
@@ -147,7 +147,7 @@ const LOOKS := {
 		"scatter": [["lollipop", 44, 2.2, 3.8], ["sugarstone", 70, 1.6, 3.6], ["sulfur", 40, 1.6, 3.0]],
 		"motes": {"color": "#ffe27a", "size": 0.3, "count": 80, "rise": 2.6, "drift": 1.4, "kind": "ember"},
 		"sky": [["sol.jupiter", [-20, 30], 1.7], ["sol.jupiter.europa", [34, 40], 6.0]],
-		"tune": {"root": 59, "scale": [0, 2, 4, 6, 9], "tempo": 104, "voice": "bubble"},
+		"tune": {"root": 59, "scale": [0, 2, 4, 6, 9], "tempo": 104},
 	},
 	"sol.jupiter.europa": {
 		"inks": ["#235f86", "#b1552f"], "board": "#eaf4f8",
@@ -159,7 +159,7 @@ const LOOKS := {
 		"scatter": [["iceshard", 84, 1.6, 4.4], ["icebell", 24, 2.2, 3.0], ["coral", 44, 1.8, 3.0]],
 		"motes": {"color": "#e6f6ff", "size": 0.26, "count": 80, "rise": -0.5, "drift": 0.5, "kind": "glint"},
 		"sky": [["sol.jupiter", [-22, 31], 2.0], ["sol.jupiter.io", [30, 44], 6.0]],
-		"tune": {"root": 64, "scale": [0, 2, 4, 7, 11], "tempo": 60, "voice": "glass"},
+		"tune": {"root": 64, "scale": [0, 2, 4, 7, 11], "tempo": 60},
 	},
 	"sol.saturn.titan": {
 		"inks": ["#9a5510", "#2b5b63"], "board": "#faecd2",
@@ -173,7 +173,7 @@ const LOOKS := {
 		"scatter": [["reed", 100, 1.8, 3.4], ["pebble", 70, 1.6, 3.2], ["windvane", 22, 2.4, 3.2]],
 		"motes": {"color": "#f7d9a2", "size": 0.42, "count": 70, "rise": -1.6, "drift": 0.6, "kind": "drop"},
 		"clouds": ["#f0c98c", 12], "sky": [["sol.saturn", [-26, 34], 3.4]],
-		"tune": {"root": 53, "scale": [0, 2, 5, 7, 9], "tempo": 70, "voice": "flute"},
+		"tune": {"root": 53, "scale": [0, 2, 5, 7, 9], "tempo": 70},
 	},
 	"sol.pluto": {
 		"inks": ["#8c3a24", "#2f6488"], "board": "#f7f1ea",
@@ -186,7 +186,7 @@ const LOOKS := {
 		"scatter": [["snowman", 24, 1.8, 2.8], ["tholin", 74, 1.7, 4.2], ["ddakjipile", 18, 2.2, 2.8]],
 		"motes": {"color": "#f4fbff", "size": 0.34, "count": 110, "rise": -0.7, "drift": 0.7, "kind": "snow"},
 		"sky": [["sol.pluto.charon", [-24, 34], 4.5]],
-		"tune": {"root": 60, "scale": [0, 2, 4, 5, 9], "tempo": 92, "voice": "bell"},
+		"tune": {"root": 60, "scale": [0, 2, 4, 5, 9], "tempo": 92},
 	},
 	"proxima.b": {
 		"inks": ["#a23a2a", "#2d4f43"], "board": "#f6eae2",
@@ -198,7 +198,7 @@ const LOOKS := {
 		"cover": [["grass", 760, 0.9, 1.8, "#2c2433", "#7f4a5f"], ["pebble", 180, 0.5, 1.2, "#8f4b38", "#d08a68"]],
 		"scatter": [["blackplant", 120, 1.8, 3.8], ["parasolstand", 20, 2.2, 2.8]],
 		"motes": {"color": "#ffc9ab", "size": 0.26, "count": 60, "rise": 0.5, "drift": 1.0, "kind": "glint"},
-		"sky": [], "tune": {"root": 58, "scale": [0, 3, 5, 6, 10], "tempo": 78, "voice": "pluck"},
+		"sky": [], "tune": {"root": 58, "scale": [0, 3, 5, 6, 10], "tempo": 78},
 	},
 	"trappist1.e": {
 		"inks": ["#1f6a68", "#c0562f"], "board": "#eef4ec",
@@ -212,7 +212,7 @@ const LOOKS := {
 		"motes": {"color": "#ffe9c4", "size": 0.34, "count": 50, "rise": 0.8, "drift": 0.9, "kind": "glint"},
 		"sky": [["trappist1.d", [-46, 26], 9.0], ["trappist1.f", [-20, 40], 9.0], ["trappist1.c", [8, 22], 9.0],
 				["trappist1.g", [30, 44], 9.0], ["trappist1.b", [52, 28], 9.0], ["trappist1.h", [74, 46], 9.0]],
-		"tune": {"root": 62, "scale": [0, 2, 4, 7, 9], "tempo": 90, "voice": "bell"},
+		"tune": {"root": 62, "scale": [0, 2, 4, 7, 9], "tempo": 90},
 	},
 	"kepler16.moon": {
 		"inks": ["#1e5569", "#c1502e"], "board": "#f5ecdd",
@@ -226,7 +226,7 @@ const LOOKS := {
 		"scatter": [["papertree", 60, 2.0, 4.0], ["twopole", 26, 2.2, 3.0]],
 		"motes": {"color": "#fff0cf", "size": 0.24, "count": 50, "rise": 0.2, "drift": 0.5, "kind": "glint"},
 		"helmet": false, "sky": [["kepler16.b", [-34, 34], 2.2]],
-		"tune": {"root": 57, "scale": [0, 2, 3, 7, 10], "tempo": 76, "voice": "musicbox"},
+		"tune": {"root": 57, "scale": [0, 2, 3, 7, 10], "tempo": 76},
 	},
 	"sirius.isle": {
 		"inks": ["#1f5c7a", "#c5432e"], "board": "#eef5f3",
@@ -240,7 +240,7 @@ const LOOKS := {
 		"scatter": [["silvertree", 72, 2.2, 4.4], ["teamflag", 26, 2.4, 3.2], ["ropepost", 30, 2.0, 2.6]],
 		"motes": {"color": "#ffffff", "size": 0.34, "count": 60, "rise": 0.4, "drift": 1.6, "kind": "glint"},
 		"clouds": ["#fbfeff", 11], "sky": [],
-		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 116, "voice": "pluck"},
+		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 116},
 	},
 	"tauceti.isle": {
 		"inks": ["#2e6a52", "#b8622a"], "board": "#f5f0e2",
@@ -253,7 +253,7 @@ const LOOKS := {
 		"scatter": [["trumpetflower", 70, 2.0, 3.8], ["canphone", 28, 2.2, 2.8], ["tuningfork", 26, 2.2, 3.2]],
 		"motes": {"color": "#fff4da", "size": 0.32, "count": 50, "rise": 0.5, "drift": 0.8, "kind": "petal"},
 		"clouds": ["#fdf5e4", 9], "sky": [],
-		"tune": {"root": 57, "scale": [0, 2, 3, 7, 9], "tempo": 60, "voice": "flute"},
+		"tune": {"root": 57, "scale": [0, 2, 3, 7, 9], "tempo": 60},
 	},
 	"altair.isle": {
 		"inks": ["#a8521a", "#2f6b8a"], "board": "#fbf3da",
@@ -267,7 +267,7 @@ const LOOKS := {
 		"scatter": [["persimmon", 58, 2.4, 4.4], ["haystack", 40, 2.0, 3.0], ["scarecrow", 16, 2.4, 2.9]],
 		"motes": {"color": "#ffe9b0", "size": 0.34, "count": 60, "rise": 0.3, "drift": 2.4, "kind": "petal"},
 		"clouds": ["#fbfdff", 12], "sky": [],
-		"tune": {"root": 55, "scale": [0, 2, 5, 7, 9], "tempo": 82, "voice": "flute"},
+		"tune": {"root": 55, "scale": [0, 2, 5, 7, 9], "tempo": 82},
 	},
 	"vega.isle": {
 		"inks": ["#a23b52", "#2f6f66"], "board": "#f9f3ea",
@@ -281,7 +281,7 @@ const LOOKS := {
 		"scatter": [["mulberry", 62, 2.2, 4.0], ["pincushion", 34, 1.9, 2.8], ["spinwheel", 22, 2.2, 2.8]],
 		"motes": {"color": "#ffffff", "size": 0.40, "count": 60, "rise": 0.4, "drift": 1.2, "kind": "petal"},
 		"clouds": ["#fffaf2", 12], "sky": [],
-		"tune": {"root": 64, "scale": [0, 2, 4, 7, 9], "tempo": 76, "voice": "musicbox"},
+		"tune": {"root": 64, "scale": [0, 2, 4, 7, 9], "tempo": 76},
 	},
 	"pleiades.isle": {
 		"inks": ["#1f5a8a", "#b8781f"], "board": "#e9f3f5",
@@ -295,7 +295,7 @@ const LOOKS := {
 		"scatter": [["lampflower", 66, 2.0, 3.6], ["curlvine", 48, 2.0, 3.4], ["dewstone", 40, 1.8, 3.2]],
 		"motes": {"color": "#c9f2ff", "size": 0.32, "count": 100, "rise": 0.4, "drift": 0.7, "kind": "glint"},
 		"lamps": true, "sky": [],
-		"tune": {"root": 66, "scale": [0, 2, 4, 6, 9], "tempo": 72, "voice": "glass"},
+		"tune": {"root": 66, "scale": [0, 2, 4, 6, 9], "tempo": 72},
 	},
 	"polaris.isle": {
 		"inks": ["#27507f", "#b5702a"], "board": "#f1f3f4",
@@ -310,7 +310,7 @@ const LOOKS := {
 		"scatter": [["snowfir", 90, 2.4, 4.6], ["silklantern", 26, 2.4, 3.0], ["stonecairn", 22, 2.0, 2.8]],
 		"motes": {"color": "#ffffff", "size": 0.34, "count": 120, "rise": -0.8, "drift": 0.6, "kind": "snow"},
 		"lamps": true, "sky": [],
-		"tune": {"root": 58, "scale": [0, 2, 4, 7, 9], "tempo": 68, "voice": "bell"},
+		"tune": {"root": 58, "scale": [0, 2, 4, 7, 9], "tempo": 68},
 	},
 	"betelgeuse.isle": {
 		"inks": ["#a83a24", "#2f6470"], "board": "#fbeee2",
@@ -324,7 +324,7 @@ const LOOKS := {
 		"scatter": [["balloontree", 64, 2.4, 4.4], ["bubblestone", 52, 1.8, 3.4], ["matchstick", 22, 2.4, 3.2]],
 		"motes": {"color": "#ffd9b0", "size": 0.5, "count": 60, "rise": 1.4, "drift": 0.7, "kind": "glint"},
 		"clouds": ["#ffd9be", 10], "sky": [],
-		"tune": {"root": 53, "scale": [0, 2, 4, 5, 9], "tempo": 58, "voice": "bubble"},
+		"tune": {"root": 53, "scale": [0, 2, 4, 5, 9], "tempo": 58},
 	},
 	"psr1257.c": {
 		"inks": ["#1d4a52", "#b5771a"], "board": "#e9f0ee",
@@ -338,7 +338,7 @@ const LOOKS := {
 		"scatter": [["searock", 84, 1.6, 4.4], ["glowgrass", 64, 1.8, 3.0], ["buoy", 14, 2.2, 2.8]],
 		"motes": {"color": "#9ff0d4", "size": 0.3, "count": 70, "rise": 0.6, "drift": 0.6, "kind": "glint"},
 		"curtain": 1.0, "lamps": true, "sky": [["psr1257.d", [-40, 40], 40.0]],
-		"tune": {"root": 50, "scale": [0, 3, 5, 7, 10], "tempo": 64, "voice": "glass"},
+		"tune": {"root": 50, "scale": [0, 3, 5, 7, 10], "tempo": 64},
 	},
 	"andromeda.library": {
 		"inks": ["#6b3d17", "#1f5672"], "board": "#f8f0dc",
@@ -351,7 +351,7 @@ const LOOKS := {
 		"scatter": [["pagetree", 58, 2.0, 3.8], ["bookstack", 44, 1.8, 2.8], ["inkpot", 20, 2.0, 2.8], ["lamp", 12, 2.8, 3.2]],
 		"motes": {"color": "#fff6df", "size": 0.62, "count": 34, "rise": 0.4, "drift": 0.8, "kind": "page"},
 		"helmet": false, "lamps": true, "sky": [["milkyway", [-24, 30], 14.0]],
-		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 58, "voice": "musicbox"},
+		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 58},
 	},
 }
 

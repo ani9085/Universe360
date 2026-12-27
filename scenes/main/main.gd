@@ -844,7 +844,7 @@ func show_title(keep_link: bool = false) -> void:
 	_world.add_child(view)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
-	_play_place("sol.earth")
+	_play_place("sol.earth", "title")
 
 
 func start_new(hero_id: String) -> void:
@@ -1033,8 +1033,8 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 
 
 ## 그곳의 음악과 배경 소리로 바꾼다. 공기가 없는 곳에서는 바깥 소리가 먹먹해진다.
-func _play_place(place: String) -> void:
-	music.play_world(place)
+func _play_place(place: String, song: String = "") -> void:
+	music.play_world(place if song == "" else song)
 	ambience.play_place(place)
 	Sfx.set_air(place == "space" or float(Looks.of(place).get("air", 1.0)) > 0.05)
 

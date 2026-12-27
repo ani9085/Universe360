@@ -18,7 +18,7 @@ static func run(t: RefCounted) -> void:
 	_short(t)
 	_places(t)
 	_beds(t)
-	_voices(t)
+	_songs(t)
 
 
 ## 이름이 틀리면 오류 없이 조용하기만 하므로, 부르는 이름이 모두 있는지 본다.
@@ -90,21 +90,45 @@ static func _beds(t: RefCounted) -> void:
 		t.ok(top > FAINT and top < TOP and seam <= step, "%s: 크기 %.2f, 이음매 %.3f(소리 안의 가장 큰 걸음 %.3f)" % [name, top, seam, step])
 
 
-static func _voices(t: RefCounted) -> void:
-	t.suite("sound — 음악의 악기")
-	var voices := {"bass": true, Music.SPACE["voice"]: true}
-	for id: String in t.session().worlds.world_ids():
-		voices[Looks.of(id)["tune"]["voice"]] = true
-	for step: Array in preload("res://src/content/opening_tune.gd").score():
-		for sound: Array in step:
-			voices[sound[0]] = true
-	for voice: String in voices:
-		var bytes: PackedByteArray = Music.voice_bytes(voice)
-		var wave := PackedFloat32Array()
-		wave.resize(bytes.size() / 2)
-		for index: int in range(wave.size()):
-			wave[index] = bytes.decode_s16(index * 2) / 32768.0
-		t.eq(_fault(wave, 0.985), "", "%s 가 제대로 난다" % voice)
+## 곡은 미리 구워 두었으므로, 세계의 설정(으뜸음, 음계, 빠르기)과 어긋나면 발소리와 춤이 음악과 따로 논다.
+static func _songs(t: RefCounted) -> void:
+	t.suite("sound — 음악")
+	var table := Music.songs()
+	var bad: Array = []
+	for name: String in table:
+		var song: Dictionary = table[name]
+		var path := Music.FOLDER + str(song["file"])
+		if not ResourceLoader.exists(path):
+			bad.append("%s 파일이 없다" % name)
+			continue
+		var long := (load(path) as AudioStream).get_length()
+		if absf(float(song["beats"]) * 60.0 / float(song["tempo"]) - float(song["seconds"])) > 0.002:
+			bad.append("%s 박의 수와 길이가 다르다" % name)
+		# 길이가 박과 어긋나면 되풀이할 때마다 춤이 밀린다.
+		if bool(song["loop"]) and absf(long - float(song["seconds"])) > 0.002:
+			bad.append("%s 길이 %.3f초, 적힌 것 %.3f초" % [name, long, song["seconds"]])
+	t.eq(bad, [], "구워 둔 %d곡이 모두 있고 길이가 박과 맞는다" % table.size())
+	var used := {"opening": true}
+	var odd: Array = []
+	var places: Array = ["space", "title"] + t.session().worlds.world_ids() + Exo.ids()
+	for place: String in places:
+		var tune := Music.tune_of(place)
+		var name := str(tune.get("song", place))
+		used[name] = true
+		if not table.has(name):
+			odd.append("%s 의 곡 %s 이 없다" % [place, name])
+			continue
+		var song: Dictionary = table[name]
+		var lift := int(tune.get("lift", 0))
+		if int(tune["root"]) != int(song["root"]) + lift or absf(float(tune["tempo"]) - float(song["tempo"]) * pow(2.0, lift / 12.0)) > 0.01:
+			odd.append("%s 의 으뜸음이나 빠르기가 곡과 다르다" % place)
+		# 재즈의 파란 음(내린 5음) 하나는 음계 밖에서 온다.
+		for step: int in tune["scale"]:
+			if not (float(step) in (song["scale"] as Array)) and not (place == "proxima.b" and step == 6):
+				odd.append("%s 의 발소리 음 %d 이 곡에 없다" % [place, step])
+	t.eq(odd, [], "%d곳의 으뜸음, 음계, 빠르기가 곡과 맞는다" % places.size())
+	t.eq(table.keys().filter(func(name: String) -> bool: return not used.has(name)), [], "틀지 않는 곡이 없다")
+	t.ok(DirAccess.get_files_at(Music.FOLDER.trim_suffix("/")).size() > 0, "곡이 담겨 있다")
 
 
 static func _fault(wave: PackedFloat32Array, most: float = TOP) -> String:

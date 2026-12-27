@@ -151,12 +151,12 @@ static func _make_buses() -> void:
 			muffle.resonance = 0.4
 			AudioServer.add_bus_effect(at, muffle, MUFFLE)
 			AudioServer.set_bus_effect_enabled(at, MUFFLE, false)
-		if name != "Air":
+		if name in ["Paper", "Field"]:         # 음악은 연주회장의 울림까지 구워 두었다(tools/music)
 			var room := AudioEffectReverb.new()
-			room.room_size = {"Paper": 0.24, "Field": 0.42, "Music": 0.62}[name]
+			room.room_size = {"Paper": 0.24, "Field": 0.42}[name]
 			room.damping = 0.55
 			room.hipass = 0.12
-			room.wet = {"Paper": 0.07, "Field": 0.12, "Music": 0.2}[name]
+			room.wet = {"Paper": 0.07, "Field": 0.12}[name]
 			AudioServer.add_bus_effect(at, room)
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var guard := AudioEffectHardLimiter.new()

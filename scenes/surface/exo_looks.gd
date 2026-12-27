@@ -24,97 +24,97 @@ const CLIMATES := {
 	"lava": {
 		"styles": [10, 3], "trail": 2, "air": 0.42, "high": 0.7, "energy": 1.0, "water": {"kind": 2, "level": -3.0, "drop": 8.0, "start": 172.0, "ponds": 3}, "lamps": true,
 		"scatter": [["lavaspout", 30, 1.8, 3.6, 0.8], ["crackrock", 74, 1.6, 4.2, 0.9], ["stonearch", 7, 2.6, 4.0, 0.9]], "cover": [["pebble", 460, 0.5, 1.4]],
-		"motes": {"color": "#ffb060", "size": 0.32, "count": 90, "rise": 2.4, "drift": 0.8, "kind": "ember"}, "tune": [50, [0, 1, 4, 5, 8], 92, "anvil"], "papers": ["#a23a1f", "#5b4636", "#f8e9da"],
+		"motes": {"color": "#ffb060", "size": 0.32, "count": 90, "rise": 2.4, "drift": 0.8, "kind": "ember"}, "tune": [50, [0, 1, 4, 5, 8], 92], "papers": ["#a23a1f", "#5b4636", "#f8e9da"],
 	},
 	"scorched": {
 		"styles": [3, 1], "trail": 4, "air": 0.2, "high": 0.6, "energy": 1.2,
 		"scatter": [["crackrock", 78, 1.6, 4.6, 0.9], ["stonearch", 16, 2.4, 4.4, 0.95], ["lavaspout", 8, 1.6, 2.6, 0.8]], "cover": [["pebble", 540, 0.5, 1.5]],
-		"motes": {"color": "#ffd2a0", "size": 0.24, "count": 50, "rise": 0.8, "drift": 1.0, "kind": "glint"}, "tune": [52, [0, 1, 4, 5, 7], 80, "pluck"], "papers": ["#8a3f1d", "#33566b", "#f6ebdf"],
+		"motes": {"color": "#ffd2a0", "size": 0.24, "count": 50, "rise": 0.8, "drift": 1.0, "kind": "glint"}, "tune": [52, [0, 1, 4, 5, 7], 80], "papers": ["#8a3f1d", "#33566b", "#f6ebdf"],
 	},
 	"desert": {
 		"styles": [2, 21], "trail": 1, "air": 0.72, "high": 0.9, "energy": 1.12,
 		"scatter": [["stonearch", 26, 2.4, 5.0, 0.95], ["redrock", 44, 1.8, 4.2, 0.0], ["stonecairn", 14, 1.8, 2.6, 0.7]], "cover": [["pebble", 300, 0.5, 1.2], ["grass", 120, 0.8, 1.4]],
-		"motes": {"color": "#ffe6bd", "size": 0.34, "count": 90, "rise": 0.2, "drift": 6.0, "kind": "dust"}, "tune": [57, [0, 1, 4, 5, 8], 96, "pluck"], "papers": ["#9c4322", "#2f6470", "#fbf0dd"],
+		"motes": {"color": "#ffe6bd", "size": 0.34, "count": 90, "rise": 0.2, "drift": 6.0, "kind": "dust"}, "tune": [57, [0, 1, 4, 5, 8], 96], "papers": ["#9c4322", "#2f6470", "#fbf0dd"],
 	},
 	"dry": {
 		"styles": [8, 2], "trail": 0, "air": 0.88, "high": 1.0, "energy": 1.05,
 		"scatter": [["reed", 60, 1.8, 3.2, 0.5], ["stonearch", 10, 2.2, 3.8, 0.9], ["giantcap", 18, 1.8, 3.0, 0.8], ["crackrock", 26, 1.4, 3.0, 0.8]], "cover": [["grass", 560, 0.9, 1.7], ["pebble", 160, 0.5, 1.1]],
-		"motes": {"color": "#fff0cc", "size": 0.34, "count": 60, "rise": 0.4, "drift": 2.6, "kind": "petal"}, "tune": [55, [0, 2, 5, 7, 9], 90, "pluck"], "papers": ["#7d5a17", "#2f6470", "#f8f1de"],
+		"motes": {"color": "#fff0cc", "size": 0.34, "count": 60, "rise": 0.4, "drift": 2.6, "kind": "petal"}, "tune": [55, [0, 2, 5, 7, 9], 90], "papers": ["#7d5a17", "#2f6470", "#f8f1de"],
 	},
 	"meadow": {
 		"styles": [0, 8], "trail": 0, "air": 1.0, "high": 1.0, "energy": 1.02, "water": {"kind": 0, "level": -3.2, "drop": 9.0, "start": 196.0, "ponds": 2}, "clouds": 14,
 		"scatter": [["giantcap", 48, 1.8, 4.2, 0.0], ["tree", 34, 2.2, 4.2, 0.0], ["dewstone", 18, 1.6, 2.4, 0.4]], "cover": [["grass", 860, 0.9, 1.7], ["daisy", 150, 0.8, 1.3]],
-		"motes": {"color": "#fff6e2", "size": 0.46, "count": 60, "rise": 0.5, "drift": 1.8, "kind": "petal"}, "tune": [60, [0, 2, 4, 7, 9], 88, "bell"], "papers": ["#3c6b3a", "#a8452a", "#f3f5e4"],
+		"motes": {"color": "#fff6e2", "size": 0.46, "count": 60, "rise": 0.5, "drift": 1.8, "kind": "petal"}, "tune": [60, [0, 2, 4, 7, 9], 88], "papers": ["#3c6b3a", "#a8452a", "#f3f5e4"],
 	},
 	"eyeball": {
 		"styles": [7], "trail": 0, "air": 0.9, "high": 0.8, "energy": 1.05, "lamps": true,
 		"scatter": [["blackplant", 84, 1.8, 3.6, 0.0], ["giantcap", 30, 1.8, 3.6, 0.7]], "cover": [["grass", 640, 0.9, 1.7], ["pebble", 160, 0.5, 1.2]],
-		"motes": {"color": "#ffd2b0", "size": 0.26, "count": 60, "rise": 0.5, "drift": 1.0, "kind": "glint"}, "tune": [58, [0, 3, 5, 7, 10], 76, "musicbox"], "papers": ["#a23a2a", "#2d4f43", "#f6eae2"],
+		"motes": {"color": "#ffd2b0", "size": 0.26, "count": 60, "rise": 0.5, "drift": 1.0, "kind": "glint"}, "tune": [58, [0, 3, 5, 7, 10], 76], "papers": ["#a23a2a", "#2d4f43", "#f6eae2"],
 	},
 	"frost": {
 		"styles": [16, 5], "trail": 5, "air": 0.62, "high": 0.9, "energy": 1.0, "lamps": true,
 		"scatter": [["snowfir", 54, 2.0, 4.2, 0.0], ["icespire", 30, 1.6, 3.4, 0.35], ["snowman", 6, 2.0, 2.6, 0.0]], "cover": [["shard", 240, 0.5, 1.2], ["dot", 260, 0.7, 1.4]],
-		"motes": {"color": "#ffffff", "size": 0.34, "count": 130, "rise": -1.2, "drift": 1.4, "kind": "dust"}, "tune": [62, [0, 2, 4, 7, 11], 70, "glass"], "papers": ["#235f86", "#a8452a", "#eef5f8"],
+		"motes": {"color": "#ffffff", "size": 0.34, "count": 130, "rise": -1.2, "drift": 1.4, "kind": "dust"}, "tune": [62, [0, 2, 4, 7, 11], 70], "papers": ["#235f86", "#a8452a", "#eef5f8"],
 	},
 	"ice": {
 		"styles": [5], "trail": 5, "air": 0.0, "high": 0.7, "energy": 1.0,
 		"scatter": [["icespire", 50, 1.8, 4.4, 0.4], ["iceshard", 60, 1.6, 4.0, 0.0]], "cover": [["shard", 480, 0.6, 1.4]],
-		"motes": {"color": "#e6f6ff", "size": 0.26, "count": 80, "rise": -0.4, "drift": 0.5, "kind": "glint"}, "tune": [64, [0, 2, 4, 7, 11], 60, "glass"], "papers": ["#235f86", "#b1552f", "#eaf4f8"],
+		"motes": {"color": "#e6f6ff", "size": 0.26, "count": 80, "rise": -0.4, "drift": 0.5, "kind": "glint"}, "tune": [64, [0, 2, 4, 7, 11], 60], "papers": ["#235f86", "#b1552f", "#eaf4f8"],
 	},
 	"sea_ice": {
 		"styles": [5, 16], "trail": 6, "air": 1.1, "high": 0.9, "energy": 0.95, "water": {"kind": 0, "level": -3.0, "drop": 9.0, "start": 158.0, "ponds": 5}, "lamps": true, "clouds": 10,
 		"scatter": [["icespire", 40, 1.6, 3.8, 0.35], ["bigcoral", 26, 1.8, 3.2, 0.6]], "cover": [["shard", 260, 0.5, 1.2], ["dot", 220, 0.7, 1.4]],
-		"motes": {"color": "#f4fbff", "size": 0.5, "count": 70, "rise": 0.1, "drift": 1.6, "kind": "dust"}, "tune": [57, [0, 3, 5, 7, 10], 64, "glass"], "papers": ["#1f5672", "#a8452a", "#ebf3f5"],
+		"motes": {"color": "#f4fbff", "size": 0.5, "count": 70, "rise": 0.1, "drift": 1.6, "kind": "dust"}, "tune": [57, [0, 3, 5, 7, 10], 64], "papers": ["#1f5672", "#a8452a", "#ebf3f5"],
 	},
 	"sea_steam": {
 		"styles": [17, 2], "trail": 6, "air": 1.22, "high": 1.0, "energy": 0.95, "water": {"kind": 0, "level": -3.0, "drop": 9.0, "start": 156.0, "ponds": 5}, "clouds": 18,
 		"scatter": [["bigcoral", 62, 1.8, 4.0, 0.95], ["bubblestone", 30, 1.6, 2.8, 0.0]], "cover": [["puff", 320, 0.7, 1.8], ["pebble", 160, 0.5, 1.2]],
-		"motes": {"color": "#fffaf2", "size": 1.1, "count": 60, "rise": 1.8, "drift": 0.8, "kind": "dust"}, "tune": [55, [0, 2, 5, 7, 9], 66, "bubble"], "papers": ["#1f6b6a", "#a8452a", "#f7f0e6"],
+		"motes": {"color": "#fffaf2", "size": 1.1, "count": 60, "rise": 1.8, "drift": 0.8, "kind": "dust"}, "tune": [55, [0, 2, 5, 7, 9], 66], "papers": ["#1f6b6a", "#a8452a", "#f7f0e6"],
 	},
 	"sea_mist": {
 		"styles": [0, 17], "trail": 6, "air": 1.24, "high": 1.0, "energy": 0.95, "water": {"kind": 0, "level": -3.0, "drop": 9.0, "start": 154.0, "ponds": 5}, "clouds": 14,
 		"scatter": [["bigcoral", 52, 1.8, 3.8, 0.9], ["giantcap", 26, 1.8, 3.4, 0.8], ["glowgrass", 26, 1.6, 2.6, 0.0]], "cover": [["grass", 420, 0.8, 1.5], ["dot", 240, 0.7, 1.4]],
-		"motes": {"color": "#f2fbfa", "size": 0.8, "count": 60, "rise": 0.4, "drift": 1.2, "kind": "dust"}, "tune": [53, [0, 2, 4, 7, 9], 62, "bubble"], "papers": ["#1f6b6a", "#8a4a2a", "#eef4ee"],
+		"motes": {"color": "#f2fbfa", "size": 0.8, "count": 60, "rise": 0.4, "drift": 1.2, "kind": "dust"}, "tune": [53, [0, 2, 4, 7, 9], 62], "papers": ["#1f6b6a", "#8a4a2a", "#eef4ee"],
 	},
 	"cloud_fire": {
 		"styles": [12, 20], "trail": 2, "air": 0.9, "high": 1.0, "energy": 1.1, "clouds": 20,
 		"scatter": [["cloudtower", 66, 1.8, 4.4, 0.9], ["pinwheel", 14, 2.2, 3.0, 0.0]], "cover": [["puff", 640, 0.8, 2.1], ["curl", 160, 1.0, 1.8]],
-		"motes": {"color": "#ffcf8a", "size": 0.36, "count": 120, "rise": 0.8, "drift": 7.0, "kind": "ember"}, "tune": [55, [0, 1, 4, 7, 8], 104, "anvil"], "papers": ["#a23a1f", "#6b3d17", "#fbeedc"],
+		"motes": {"color": "#ffcf8a", "size": 0.36, "count": 120, "rise": 0.8, "drift": 7.0, "kind": "ember"}, "tune": [55, [0, 1, 4, 7, 8], 104], "papers": ["#a23a1f", "#6b3d17", "#fbeedc"],
 	},
 	"cloud_ember": {
 		"styles": [12, 20], "trail": 2, "air": 1.0, "high": 1.0, "energy": 1.08, "clouds": 20,
 		"scatter": [["cloudtower", 66, 1.8, 4.4, 0.8], ["pinwheel", 14, 2.2, 3.0, 0.0]], "cover": [["puff", 640, 0.8, 2.1], ["curl", 160, 1.0, 1.8]],
-		"motes": {"color": "#ffe6c0", "size": 0.4, "count": 110, "rise": 0.2, "drift": 6.0, "kind": "dust"}, "tune": [60, [0, 2, 4, 7, 9], 100, "flute"], "papers": ["#a8452a", "#2f6a80", "#fbf0dd"],
+		"motes": {"color": "#ffe6c0", "size": 0.4, "count": 110, "rise": 0.2, "drift": 6.0, "kind": "dust"}, "tune": [60, [0, 2, 4, 7, 9], 100], "papers": ["#a8452a", "#2f6a80", "#fbf0dd"],
 	},
 	"cloud_dusk": {
 		"styles": [20, 12], "trail": 2, "air": 1.0, "high": 1.0, "energy": 1.04, "clouds": 18,
 		"scatter": [["cloudtower", 64, 1.8, 4.2, 0.7], ["pinwheel", 14, 2.2, 3.0, 0.0]], "cover": [["puff", 600, 0.8, 2.0], ["curl", 160, 1.0, 1.8]],
-		"motes": {"color": "#fff4dc", "size": 0.4, "count": 90, "rise": 0.1, "drift": 4.0, "kind": "dust"}, "tune": [58, [0, 2, 5, 7, 10], 84, "flute"], "papers": ["#8a4a2a", "#2f6a80", "#f8f1e2"],
+		"motes": {"color": "#fff4dc", "size": 0.4, "count": 90, "rise": 0.1, "drift": 4.0, "kind": "dust"}, "tune": [58, [0, 2, 5, 7, 10], 84], "papers": ["#8a4a2a", "#2f6a80", "#f8f1e2"],
 	},
 	"cloud_white": {
 		"styles": [17, 20], "trail": 2, "air": 1.05, "high": 1.0, "energy": 1.05, "clouds": 24,
 		"scatter": [["cloudtower", 70, 1.8, 4.4, 0.3], ["pinwheel", 16, 2.2, 3.2, 0.0]], "cover": [["puff", 700, 0.8, 2.2], ["daisy", 80, 0.8, 1.2]],
-		"motes": {"color": "#ffffff", "size": 0.5, "count": 70, "rise": 0.2, "drift": 2.6, "kind": "petal"}, "tune": [62, [0, 2, 4, 7, 9], 92, "flute"], "papers": ["#2a5ea8", "#a8452a", "#eff5f8"],
+		"motes": {"color": "#ffffff", "size": 0.5, "count": 70, "rise": 0.2, "drift": 2.6, "kind": "petal"}, "tune": [62, [0, 2, 4, 7, 9], 92], "papers": ["#2a5ea8", "#a8452a", "#eff5f8"],
 	},
 	"cloud_cream": {
 		"styles": [12, 20], "trail": 2, "air": 1.02, "high": 1.0, "energy": 1.05, "clouds": 20,
 		"scatter": [["cloudtower", 66, 1.8, 4.2, 0.6], ["pinwheel", 14, 2.2, 3.0, 0.0]], "cover": [["puff", 640, 0.8, 2.0], ["curl", 180, 1.0, 1.8]],
-		"motes": {"color": "#fff2d8", "size": 0.42, "count": 90, "rise": 0.2, "drift": 5.0, "kind": "dust"}, "tune": [62, [0, 2, 4, 7, 9], 96, "musicbox"], "papers": ["#a8452a", "#2f6a80", "#fbf0dd"],
+		"motes": {"color": "#fff2d8", "size": 0.42, "count": 90, "rise": 0.2, "drift": 5.0, "kind": "dust"}, "tune": [62, [0, 2, 4, 7, 9], 96], "papers": ["#a8452a", "#2f6a80", "#fbf0dd"],
 	},
 	"cloud_blue": {
 		"styles": [20, 17], "trail": 2, "air": 1.1, "high": 1.0, "energy": 1.0, "clouds": 22,
 		"scatter": [["cloudtower", 64, 1.8, 4.2, 0.6], ["pinwheel", 16, 2.2, 3.2, 0.0]], "cover": [["puff", 560, 0.8, 2.0], ["shard", 120, 0.6, 1.2]],
-		"motes": {"color": "#f0f8ff", "size": 0.36, "count": 130, "rise": 0.0, "drift": 10.0, "kind": "dust"}, "tune": [64, [0, 2, 5, 7, 9], 84, "flute"], "papers": ["#2a5ea8", "#b1552f", "#eef3fa"],
+		"motes": {"color": "#f0f8ff", "size": 0.36, "count": 130, "rise": 0.0, "drift": 10.0, "kind": "dust"}, "tune": [64, [0, 2, 5, 7, 9], 84], "papers": ["#2a5ea8", "#b1552f", "#eef3fa"],
 	},
 	"pebble": {
 		"styles": [1], "trail": 1, "air": 0.0, "high": 0.5, "energy": 1.2, "lamps": true,
 		"scatter": [["moonrock", 80, 1.6, 4.0, 0.0], ["stonecairn", 22, 1.8, 3.0, 0.5], ["stonearch", 8, 2.0, 3.2, 0.9]], "cover": [["pebble", 620, 0.5, 1.5]],
-		"motes": {"color": "#fff4e0", "size": 0.2, "count": 30, "rise": 0.1, "drift": 0.4, "kind": "glint"}, "tune": [57, [0, 2, 4, 7, 9], 82, "pluck"], "papers": ["#6b4a2a", "#33566b", "#f4efe6"],
+		"motes": {"color": "#fff4e0", "size": 0.2, "count": 30, "rise": 0.1, "drift": 0.4, "kind": "glint"}, "tune": [57, [0, 2, 4, 7, 9], 82], "papers": ["#6b4a2a", "#33566b", "#f4efe6"],
 	},
 	"ash": {
 		"styles": [10], "trail": 2, "air": 0.3, "high": 0.7, "energy": 0.72, "lamps": true, "curtain": 1.0,
 		"scatter": [["searock", 78, 1.6, 4.2, 0.0], ["glowgrass", 56, 1.8, 3.0, 0.0]], "cover": [["dot", 420, 0.8, 1.6], ["pebble", 300, 0.6, 1.5]],
-		"motes": {"color": "#9ff0d4", "size": 0.3, "count": 70, "rise": 0.6, "drift": 0.6, "kind": "glint"}, "tune": [50, [0, 3, 5, 7, 10], 66, "glass"], "papers": ["#1f5f5a", "#5b4636", "#e9f1ee"],
+		"motes": {"color": "#9ff0d4", "size": 0.3, "count": 70, "rise": 0.6, "drift": 0.6, "kind": "glint"}, "tune": [50, [0, 3, 5, 7, 10], 66], "papers": ["#1f5f5a", "#5b4636", "#e9f1ee"],
 	},
 }
 ## 날씨마다 빛깔 몇 벌: [땅 a b c d], 길, [하늘 위, 하늘 아래], 노을, [물 깊은 데, 얕은 데], [풀 어두운, 풀 밝은]
@@ -341,7 +341,9 @@ static func _build(made: Dictionary) -> Dictionary:
 			mates.append({"way": [lerpf(-70.0, 60.0, _roll(made, 31 + index)), lerpf(34.0, 58.0, _roll(made, 41 + index))], "size": 0.5 - 0.14 * index, "color": ["#ffd2a0", "#ffb08a"][index]})
 		look["mates"] = mates
 	var tune: Array = climate["tune"]
-	look["tune"] = {"root": int(tune[0]) + int(_roll(made, 14) * 6.99) - 3, "scale": tune[1], "tempo": int(tune[2]) + int(_roll(made, 15) * 16.0) - 8, "voice": tune[3]}
+	# 같은 날씨의 행성은 같은 곡을 듣되, 행성마다 반음 몇 개쯤 높거나 낮다. 높이면 그만큼 빨라진다(music.gd).
+	var lift := int(_roll(made, 14) * 4.99) - 2
+	look["tune"] = {"song": "climate." + str(made["climate"]), "lift": lift, "root": int(tune[0]) + lift, "scale": tune[1], "tempo": float(tune[2]) * pow(2.0, lift / 12.0)}
 	return look
 
 
