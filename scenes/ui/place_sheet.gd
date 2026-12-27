@@ -68,6 +68,8 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	links.add_child(more)
 	if Alien.has(place):
 		links.add_child(Ui.link(Say.t("이곳의 말 보기"), func() -> void: main.open_tongue(place), Ui.BODY))
+	if session.worlds.allows_base(place) and main.view.has_method("toggle_base"):
+		links.add_child(Ui.link(Say.t("이곳에 기지 짓기"), func() -> void: main.view.toggle_base(), Ui.BODY))
 	if Schema.bond_of(session.state(), place)["dug"]:
 		links.add_child(Ui.link(Say.t("찾은 보물 다시 보기"), func() -> void: main.open_treasure(place), Ui.BODY))
 	body.add_child(links)

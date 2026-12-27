@@ -173,10 +173,15 @@ func _meet_chief() -> void:
 	await _key(KEY_F)
 	await _wait(1.0)
 	await _read_page(3.0, 6.0)
-	await _open_game()
-	await _wait(1.0)
-	await _hands_game()
-	await _after_game()
+	# 국장님이 첫 편지를 건넨다. 지구의 놀이는 하지 않고 바로 떠난다
+	await _press("첫 편지 받기")
+	await _wait(1.4)
+	await _read_page(5.0, 8.0)
+	await _press("가방에 넣기")
+	await _wait(1.2)
+	await _read_page(2.4, 4.5)
+	await _press("지도 펴고 떠나기")
+	await _wait(2.8)
 
 
 func _open_game() -> void:
@@ -190,25 +195,6 @@ func _open_game() -> void:
 		await _press("시작하기")
 		var game: Control = _main.sheet()
 		_check(await _until(func() -> bool: return game.phase == "play", 5.0), "놀이가 시작된다")
-
-
-## 가위바위보: 둘째 판은 지고, 이웃의 버릇을 눈치챈 다음부터 이긴다.
-func _hands_game() -> void:
-	var game: Control = _main.sheet()
-	var round_ := 0
-	while is_instance_valid(game) and game.phase == "play":
-		if game._state != "pick":
-			await _frame()
-			continue
-		await _wait(1.5 if round_ < 2 else 1.1)
-		if game.phase != "play" or game._state != "pick":
-			continue
-		var best: int = game.Hands.beats(game._next)
-		var picked: int = game.Hands.beats(best) if round_ == 1 else best       # 이기는 손을 이기는 손은 진다
-		await _key([KEY_1, KEY_2, KEY_3][picked])
-		round_ += 1
-		await _wait(0.4)
-	_check(is_instance_valid(game) and game._earned >= 1, "가위바위보를 마친다")
 
 
 ## 떡방아: 고리가 겹치는 때에 Space. 사람처럼 조금씩 어긋난다.
@@ -238,10 +224,8 @@ func _after_game() -> void:
 
 ## 지도를 펴고 우주 끝까지 멀어졌다가 돌아온다.
 func _open_map() -> void:
-	await _key(KEY_M)
-	await _wait(2.8)
 	var view: Node = _main.view
-	if not _check(_main._view_kind == "cosmos", "M 으로 지도를 편다"):
+	if not _check(_main._view_kind == "cosmos", "지도를 편다"):
 		return
 	for stop: int in range(1, 8):
 		await _click(view.ruler._rows[stop].get_global_rect().get_center())
@@ -289,9 +273,9 @@ func _on_the_moon() -> void:
 	await _wait(1.2)
 	var talk: Control = _main.sheet()
 	await _read_page(3.4, 5.0)
-	await _press("손 흔들기", talk)
+	await _press("그림 그려 보이기", talk)
 	await _wait(1.0)
-	await _read_page(3.6, 6.0)
+	await _read_page(5.0, 7.5)
 	await _press("이야기 나누기", talk)
 	await _wait(1.0)
 	await _read_page(3.0, 5.5)
@@ -301,7 +285,7 @@ func _on_the_moon() -> void:
 	await _press("답장 받기")
 	await _wait(1.0)
 	await _read_page(3.6, 7.0)
-	await _press("다음 편지 받기")
+	await _press("답장 챙기기")
 	await _wait(1.2)
 	await _read_page(2.4, 4.5)
 	await _open_game()

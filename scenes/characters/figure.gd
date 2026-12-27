@@ -91,6 +91,7 @@ var _mark_in := 0.0
 var _marked := 0
 var _dance := ""
 var _dance_left := 0.0
+var _away := 0.0                     ## 등을 돌린 만큼(0 앞, 1 뒤)
 var _dance_on := 0.0                 ## 0 = 평소, 1 = 춤. 그 사이는 부드럽게 섞는다
 var _pose := Moves.Pose.new()
 var _steady := false                 ## 움직임 줄이기: 박마다 한 자세씩만 바꾼다
@@ -339,6 +340,14 @@ func hop(height: float = 0.7) -> void:
 ## 얼굴을 가까이 비출 때의 작은 뜀. 중력이 약한 곳에서도 화면 밖으로 날아가지 않는다.
 func bob(height: float = 0.22) -> void:
 	hop(minf(height, 0.5 * maxf(gravity_scale, 0.12)))
+
+
+## 휙 돌아서서 등을 보였다가 돌아온다.
+func about_face(seconds: float = 2.4) -> void:
+	var tween := create_tween()
+	tween.tween_property(self, "_away", 1.0, 0.3).set_trans(Tween.TRANS_SINE)
+	tween.tween_interval(seconds)
+	tween.tween_property(self, "_away", 0.0, 0.3).set_trans(Tween.TRANS_SINE)
 
 
 func is_hopping() -> bool:
@@ -837,6 +846,8 @@ func _process(delta: float) -> void:
 		if _feel_left <= 0.0:
 			relax()
 	_move_to_beat(delta)
+	if _away > 0.0:
+		_all.transform = Transform3D(Basis(Vector3.UP, PI * _away) * _all.basis, _all.position)
 	if not _mark.is_empty() or not _marks.is_empty():
 		_run_marks(delta, _body.position.y - hip.y + _all.position.y)
 

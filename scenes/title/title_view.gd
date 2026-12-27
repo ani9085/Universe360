@@ -11,6 +11,7 @@ const Touch := preload("res://src/ui/touch.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
+const TongueStamp := preload("res://scenes/ui/tongue_stamp.gd")
 const Plank := preload("res://scenes/title/plank.gd")
 const GROUND := 962.0              ## 이정표가 박힌 자리의 화면 높이
 const Stripes := preload("res://scenes/ui/stripes.gd")
@@ -210,15 +211,15 @@ static func name_sign(tall: float) -> Label:
 	return name_
 
 
-## 오른쪽 위에 화면 말을 저마다 제 말로 적어 둔다. 지금 말을 못 읽는 사람도 제 말을 찾을 수 있어야 한다.
+## 오른쪽 위에 지금 화면 말의 우표 한 장. 누르면 열두 말이 저마다 제 말로 적힌 우표책이 펼쳐진다.
+## 지금 말을 못 읽는 사람도 찾을 수 있게, 우표 뒤로 다른 말의 우표 두 장이 비어져 나와 있다.
 func _tongue_row() -> Control:
-	var row := Ui.row(24)
+	var row := TongueStamp.pile(_main.open_tongues)
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	row.offset_right = -56 - Touch.side
-	row.offset_top = 40
+	row.offset_right = -52 - Touch.side
+	row.offset_top = 36
 	Ui.enlarge(row, Vector2(1, 0))
-	Ui.tongues(row, _main.change_tongue)
 	return row
 
 

@@ -7,6 +7,8 @@ extends RefCounted
 const FOLDER := "res://data/lang/"
 const TONGUES := {"ko": "한국어", "en": "English", "ja": "日本語", "zh": "简体中文", "tw": "繁體中文", "es": "Español",
 		"fr": "Français", "de": "Deutsch", "it": "Italiano", "pt": "Português", "pl": "Polski", "ru": "Русский"}      ## 저마다 제 말로 적는다. tw 는 대만과 홍콩, 마카오에서 쓰는 번체
+const HELLOS := {"ko": "안녕", "en": "Hello", "ja": "やあ", "zh": "你好", "tw": "哈囉", "es": "Hola", "fr": "Salut", "de": "Hallo", "it": "Ciao", "pt": "Olá",
+		"pl": "Cześć", "ru": "Привет"}               ## 말 우표에 적는 인사
 const SQUARE := ["ja", "zh", "tw"]                   ## 네모난 글자로 띄어 쓰지 않고 적는 말
 const AFTER := ["es", "fr", "it", "pt", "pl", "ru"]      ## 꾸미는 말이 이름 뒤에 오는 말
 const COMMA := ["es", "fr", "de", "it", "pt", "pl", "ru"]      ## 소수점을 쉼표로 찍고 천 단위는 띄어 쓰는 말

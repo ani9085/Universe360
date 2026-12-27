@@ -132,14 +132,7 @@ func _tongues() -> Control:
 	var name_ := Ui.text(Say.t("언어"))
 	name_.custom_minimum_size.x = 118
 	line.add_child(name_)
-	name_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var picks := HFlowContainer.new()
-	picks.add_theme_constant_override("h_separation", 18)
-	picks.add_theme_constant_override("v_separation", 8)
-	picks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Ui.tongues(picks, _main.change_tongue)
-	picks.add_child(Ui.text(Say.t("바꾸면 저장하고 다시 열어요."), Ui.SMALL, Ui.INK_SOFT))
-	line.add_child(picks)
+	line.add_child(Ui.button(Say.TONGUES[Say.tongue], func() -> void: _main.open_tongues()))
 	return line
 
 

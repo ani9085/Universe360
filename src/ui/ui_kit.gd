@@ -88,11 +88,18 @@ static func font(kind: String = "text") -> Font:
 	return made
 
 
-static func _noto(weight: int) -> FontVariation:
+## 다른 말로 하고 있을 때도 폴란드 글자를 제대로 적는 굵은 글꼴(말 우표)
+static func polish_font() -> Font:
+	if not _fonts.has("polish"):
+		_fonts["polish"] = _noto(700, true)
+	return _fonts["polish"]
+
+
+static func _noto(weight: int, polish_too := Say.tongue == "pl") -> FontVariation:
 	var made := FontVariation.new()
 	made.base_font = load("res://assets/fonts/NotoSansKR-VF.ttf")
 	made.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
-	if Say.tongue != "pl":
+	if not polish_too:
 		return made
 	# 이 글꼴에는 폴란드 글자가 없어서, 같은 획으로 폴란드 글자를 만들어 더한 로마자 글꼴을 먼저 쓴다(tools/build_accents.py)
 	var polish := FontVariation.new()
@@ -336,26 +343,6 @@ static func _plain(target: Button) -> void:
 
 
 ## 밑줄 있는 글 단추.
-## 화면 말을 저마다 제 말로 적은 열두 낱말. 글꼴이 섞여도 글자의 밑선이 나란하게 놓는다.
-static func tongues(into: Container, callback: Callable) -> void:
-	var rises := {}
-	for tongue: String in Say.TONGUES:
-		var line := TextLine.new()
-		line.add_string(Say.TONGUES[tongue], font("bold" if tongue == Say.tongue else "text"), SMALL)
-		rises[tongue] = line.get_line_ascent()
-	for tongue: String in Say.TONGUES:
-		var name_: Control
-		if tongue == Say.tongue:
-			name_ = text(Say.TONGUES[tongue], SMALL, INK, true)
-		else:
-			name_ = link(Say.TONGUES[tongue], callback.bind(tongue), SMALL, INK)
-		name_.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		var seat := MarginContainer.new()
-		seat.add_theme_constant_override("margin_top", roundi(rises.values().max() - rises[tongue]))
-		seat.add_child(name_)
-		into.add_child(seat)
-
-
 static func link(words: String, callback: Callable = Callable(), size: int = BODY, color: Color = AIRBLUE) -> LinkButton:
 	var made := LinkButton.new()
 	made.text = words

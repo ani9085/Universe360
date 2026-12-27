@@ -7,6 +7,7 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const FaceStamp := preload("res://scenes/ui/face_stamp.gd")
 const Hearts := preload("res://scenes/ui/hearts.gd")
+const PostageRow := preload("res://scenes/ui/postage_row.gd")
 const Envelope := preload("res://scenes/ui/envelope.gd")
 const FuelRocket := preload("res://scenes/ui/fuel_rocket.gd")
 const ToolThing := preload("res://scenes/ui/tool_thing.gd")
@@ -37,6 +38,7 @@ var _hearts: Control
 var _task: Control
 var _task_title: Label
 var _task_hint: Label
+var _task_ways: Control        ## 우표값이 모자랄 때 하면 되는 일의 그림
 var _rocket: Control
 var _prompt: PanelContainer
 var _prompt_text: Label
@@ -205,6 +207,8 @@ func _build_task() -> void:
 	words.add_child(_task_title)
 	_task_hint = Ui.para("", 354, Ui.SMALL, Ui.INK_SOFT)
 	words.add_child(_task_hint)
+	_task_ways = PostageRow.new()
+	column.add_child(_task_ways)
 	_rocket = FuelRocket.new().setup(492.0)
 	_rocket.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_task.add_child(_rocket)
@@ -365,7 +369,7 @@ func set_place(kind: String) -> void:
 	if Touch.on:
 		_seat_tools()
 	_place.visible = on_ground
-	_base_tool.visible = on_ground and not _dueling and _session.worlds.allows_base(kind.trim_prefix("surface:"))
+	_base_tool.visible = _base_shows(_session.state())
 	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_dance_tool.visible = on_ground
 	_trips_tool.visible = not on_ground
@@ -381,10 +385,16 @@ func set_place(kind: String) -> void:
 			_coming.tween_property(_place, "position:x", home.x, 0.3).from(home.x - 16.0).set_delay(0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 
+## 기지 단추는 배달 길에 익숙해진 다음에 나온다(글쇠 C 와 '이곳은' 종이에서는 언제나 열 수 있다)
+func _base_shows(state: Dictionary) -> bool:
+	return _kind.begins_with("surface") and not _dueling and _session.worlds.allows_base(_kind.trim_prefix("surface:")) and _session.missions.shows_base(state)
+
+
 func refresh(state: Dictionary) -> void:
 	if not visible or reading:
 		return
 	var ship: Dictionary = state["ship"]
+	_base_tool.visible = _base_shows(state)
 	_map_tool.visible = not _dueling and (_kind.begins_with("surface") or ship["mode"] == Schema.SURFACE)
 	for tool: Button in [_trips_tool, _planets_tool]:
 		tool.visible = not _kind.begins_with("surface") and ship["mode"] != Schema.FLIGHT
@@ -434,6 +444,9 @@ func _inks(place: String) -> Array:
 
 func _refresh_task(state: Dictionary) -> void:
 	var task: Dictionary = _session.missions.current(state)
+	var postage: RefCounted = _session.navigation.postage
+	var asks: bool = not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
+	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [])
 	var key := "%s|%s" % [task.get("id", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
 	if key == _task_key:
 		return

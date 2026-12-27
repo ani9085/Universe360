@@ -1,6 +1,6 @@
 extends RefCounted
 ## 다음 할 일 안내. 두 갈래로 나눈다.
-##   post — 배달 길(집배원의 본업): 인사 → 놀이 → 편지마다 '떠나기 · 전하기'
+##   post — 배달 길(집배원의 본업): 인사하고 첫 편지 받기 → 편지마다 '떠나기 · 전하기'. 첫 배달 뒤에는 이웃과 한 판 놀기도 권한다
 ##   base — 기지 짓기(하고 싶을 때): 짐 내리기 → 발전기 → … → 자율 운영
 ## 끝냈는지는 저장하지 않고 상태에서 바로 셈한다(되돌아가지 않는 조건만 쓴다).
 
@@ -49,8 +49,7 @@ func _post(state: Dictionary) -> Array:
 	var mail: int = int(state["mail"])
 	var gone: bool = mail > 0 or state["ship"]["body_id"] != Schema.EARTH or state["ship"]["mode"] == Schema.FLIGHT        # 편지를 들고 떠났으면 지구의 할 일은 접는다. 첫 배달이 먼저다
 	missions.append(_mission("hero", Say.t("집배원을 골라요"), Say.t("우체국 문 앞에서 누구와 떠날지 골라요."), not str(state["hero"]).is_empty()))
-	missions.append(_mission("greet_chief", Say.t("국장님께 인사해요"), Say.t("우체국 앞에 서 있는 국장님에게 걸어가요."), 0 in earth["greeted"] or gone, Schema.EARTH))
-	missions.append(_mission("play_earth", Say.t("가위바위보를 해요"), Say.t("놀이판 앞에서 동료와 한 판 해요. 친해진 만큼 연료가 차요."), int(earth["plays"]) > 0 or gone, Schema.EARTH))
+	missions.append(_mission("greet_chief", Say.t("첫 편지를 받아요"), Say.t("우체국 앞에 서 있는 국장님에게 걸어가요. 첫 편지가 기다려요."), 0 in earth["greeted"] or gone, Schema.EARTH))
 	for index: int in range(_worlds.delivery_count()):
 		var post: Dictionary = _worlds.delivery(index)
 		var place: String = post["to"]
@@ -64,6 +63,11 @@ func _post(state: Dictionary) -> Array:
 		if landed:
 			hint = Say.t("%s에게 걸어가서 '%s' 편지를 건네요.") % [post["to_name"], post["title"]]
 		missions.append(_mission("deliver:%s" % post["id"], Say.t("%s에게 편지를 전해요") % post["to_name"], hint, mail > index, place))
+		if index == 0:
+			# 첫 배달을 마친 다음에는 답장의 여운을 두고 놀이를 권한다. 놀지 않고 떠나도 된다
+			var free: bool = mail > 1 or (mail == 1 and (int(Schema.bond_of(state, place)["plays"]) > 0 or state["ship"]["body_id"] != place or state["ship"]["mode"] == Schema.FLIGHT))
+			missions.append(_mission("play:%s" % post["id"], Say.t("%s 한 판 놀아요") % Korean.josa(post["to_name"], "과"),
+					Say.t("마음에 드는 놀이를 골라요. 친해진 만큼 연료가 차요. 놀고 나면 다음 편지를 볼 수 있어요."), free, place))
 	return missions
 
 
@@ -73,7 +77,9 @@ func _travel_hint(state: Dictionary, place: String) -> String:
 		return Say.t("로켓이 날아가고 있어요.") if to == place else Say.t("지금은 %s 가는 길이에요.") % Korean.josa(_catalog.short_name(to), "으로")
 	var quote: Dictionary = _navigation.quote(state, place)
 	if quote["code"] == "INSUFFICIENT_FUEL":
-		return quote["message"]
+		return quote["message"] if quote["tip"].is_empty() else quote["tip"]
+	if quote["help"] > 0:
+		return Say.t("지도를 펴고 %s 골라요. 모자란 우표값은 우체국이 내요.") % Korean.josa(_catalog.short_name(place), "을")
 	return Say.t("지도를 펴고 %s 골라요. 연료가 %d 들어요.") % [Korean.josa(_catalog.short_name(place), "을"), int(quote["fuel"])]
 
 
@@ -107,6 +113,12 @@ func _base(state: Dictionary) -> Array:
 
 static func _mission(id: String, title: String, hint: String, done: bool, place_id: String = "") -> Dictionary:
 	return {"id": id, "title": title, "hint": hint, "done": done, "place_id": place_id}
+
+
+## 기지 이야기를 꺼내도 될 때. 처음 세 통을 전하는 동안에는 배달만 익힌다. 먼저 지어 본 사람에게는 바로 보인다.
+static func shows_base(state: Dictionary) -> bool:
+	return int(state["mail"]) >= 3 or state["colonies"].values().any(func(colony: Dictionary) -> bool:
+		return not colony["buildings"].is_empty() or not colony["inventory"].is_empty())
 
 
 static func _built(colonies: Dictionary, type: String) -> bool:

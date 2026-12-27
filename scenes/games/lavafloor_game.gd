@@ -114,11 +114,19 @@ func _build() -> void:
 		stone.add_child(star)
 		stage.props.add_child(stone)
 		_stones.append(stone)
+	# 뜨거운 노란빛 위에서도 각설탕이 도드라지게 어두운 테두리를 두른다
+	var rim := StandardMaterial3D.new()
+	rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rim.cull_mode = BaseMaterial3D.CULL_FRONT
+	rim.albedo_color = Ui.INK
+	rim.grow = true
+	rim.grow_amount = 0.075
 	_lumps = []
 	for _n: int in range(Lava.SHOWN):
 		var lump: Node3D = Clay.prop("cube")
 		for piece: Node in lump.find_children("*", "MeshInstance3D", true, false):
 			(piece as MeshInstance3D).set_instance_shader_parameter("warm_glow", 0.18)
+			(piece as MeshInstance3D).material_overlay = rim
 		lump.visible = false
 		stage.props.add_child(lump)
 		_lumps.append(lump)

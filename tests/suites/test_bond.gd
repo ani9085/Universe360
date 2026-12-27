@@ -3,6 +3,7 @@ extends RefCounted
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Greetings := preload("res://src/content/greetings.gd")
 const Talk := preload("res://scenes/ui/talk_sheet.gd")
 
 const EARTH := "sol.earth"
@@ -12,6 +13,7 @@ const MARS := "sol.mars"
 
 static func run(t: RefCounted) -> void:
 	_greet_and_levels(t)
+	_hello(t)
 	_play(t)
 	_rest(t)
 	_gaze(t)
@@ -62,6 +64,35 @@ static func _greet_and_levels(t: RefCounted) -> void:
 	t.eq(game.balance.bond_level(9999), 4, "가장 높은 단계는 식구")
 	t.eq(game.balance.next_level_points(24), 50, "다음 단계까지의 점수")
 	t.eq(game.balance.next_level_points(200), -1, "마지막 단계 다음은 없다")
+
+
+static func _hello(t: RefCounted) -> void:
+	t.suite("bond — 첫인사의 몸짓을 기억한다")
+	var game: RefCounted = t.session()
+	t.teleport(game, MARS)
+	t.eq(Schema.bond_of(game.state(), MARS)["hello"], {}, "만나기 전에는 비어 있다")
+	game.dispatch({"type": "GREET", "place_id": MARS, "neighbour_id": 2, "hello": "draw"})
+	t.eq(Schema.bond_of(game.state(), MARS)["hello"], {"kind": "draw", "who": 2}, "처음 만난 이웃과 그때의 몸짓이 남는다")
+	game.dispatch({"type": "GREET", "place_id": MARS, "neighbour_id": 0, "hello": "wave"})
+	t.eq(Schema.bond_of(game.state(), MARS)["hello"], {"kind": "draw", "who": 2}, "다음 이웃과 인사해도 바뀌지 않는다")
+	t.teleport(game, MOON)
+	t.ok(game.dispatch({"type": "GREET", "place_id": MOON, "neighbour_id": 0, "hello": "모르는 몸짓"})["ok"], "모르는 몸짓이어도 인사는 된다")
+	t.eq(Schema.bond_of(game.state(), MOON)["hello"], {}, "모르는 몸짓은 남기지 않는다")
+	var state: Dictionary = game.state().duplicate(true)
+	t.eq(Schema.validate_state(state), "", "올바른 상태")
+	state["bonds"][MARS].erase("hello")
+	t.ok(not Schema.validate_state(state).is_empty(), "첫인사 기록이 없으면 옛 저장이다")
+	t.eq(Schema.validate_state(Schema.normalize(state)), "", "옛 저장은 빈 기록을 채워 이어 한다")
+	for wrong: Variant in [[], {"kind": "draw"}, {"kind": "hug", "who": 1}, {"kind": "draw", "who": -1}, {"kind": "draw", "who": "0"}, {"kind": "draw", "who": 1, "more": 2}, null]:
+		state["bonds"][MARS]["hello"] = wrong
+		t.ok(not Schema.validate_state(state).is_empty(), "틀린 기록 %s 은 걸러진다" % str(wrong))
+	t.eq(Greetings.KINDS.keys(), Schema.HELLOS, "종이의 몸짓과 상태의 몸짓이 같다")
+	for place: String in Greetings.HERE:
+		t.ok(game.worlds.has_world(place), "%s 에 이웃이 산다" % place)
+		t.eq(Greetings.HERE[place].keys(), Schema.HELLOS, "%s 의 대답이 몸짓마다 있다" % place)
+		for kind: String in Schema.HELLOS:
+			t.eq(Greetings.answer(place, kind).count("%s"), 1, "%s · %s 대답에 이웃 이름이 한 번 들어간다" % [place, kind])
+	t.eq(Greetings.answer("sol.pluto", "wave"), Greetings.KINDS["wave"][1], "다른 곳에서는 어디서나 통하는 대답")
 
 
 static func _play(t: RefCounted) -> void:

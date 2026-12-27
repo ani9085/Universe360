@@ -7,8 +7,10 @@ const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Drift := preload("res://src/navigation/drift.gd")
+const Postage := preload("res://src/navigation/postage.gd")
 
 var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
+var postage: RefCounted                  ## 편지를 전하러 가는 길에 우체국이 우표값을 돕는 규칙
 
 var _catalog: RefCounted
 var _balance: RefCounted
@@ -20,10 +22,12 @@ func _init(catalog: RefCounted, balance: RefCounted, letters: RefCounted, worlds
 	_balance = balance
 	_letters = letters
 	drift = Drift.new(catalog, balance, worlds, letters)
+	postage = Postage.new(balance, worlds)
 
 
 ## 현재 위치에서 target_id 로 가는 우표값과 가능 여부. 표면에 있으면 이륙부터 함께 한다.
-## {ok, code, message, fuel, ticks, emergency, short}   short: 모자란 채로 떠나 볼 수 있다(TRAVEL 에 short 를 붙인다)
+## {ok, code, message, fuel, ticks, emergency, short, help, tip}   short: 모자란 채로 떠나 볼 수 있다(TRAVEL 에 short 를 붙인다)
+## help: 우체국이 내는 우표값(fuel 은 내가 낼 만큼만). tip: 우체국의 도움을 받으려면 무엇을 하면 되는지
 func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	var ship: Dictionary = state["ship"]
 	if not _catalog.has_body(target_id):
@@ -37,6 +41,11 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	if route.is_empty():
 		return _quote(false, "INVALID_TARGET", Say.t("%s에는 우체국 길이 없어요. 우표값이 적힌 곳으로 떠나요.") % target_name)
 	if ship["fuel"] < route["fuel"]:
+		if postage.ready(state, target_id):
+			var helped := _quote(true, "OK", "", int(ship["fuel"]), int(route["ticks"]))
+			helped["help"] = int(route["fuel"]) - int(ship["fuel"])
+			helped["message"] = Say.t("모자란 연료 %d만큼은 우체국이 내요.") % helped["help"]
+			return helped
 		if target_id == _balance.emergency_body():
 			return _quote(true, "OK", Say.t("연료가 모자라 천천히 떠서 돌아가요. 우표값은 받지 않아요."),
 					0, route["ticks"] * _balance.emergency_multiplier(), true)
@@ -45,6 +54,9 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 		if refusal.is_empty():
 			quoted["short"] = true
 			quoted["message"] = Say.t("연료가 %d 모자라요. 그래도 떠나면 가는 길에 연료가 떨어져요.") % (int(route["fuel"]) - int(ship["fuel"]))
+		if postage.covers(state, target_id):
+			quoted["tip"] = Say.t("이곳에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
+					else Say.t("이곳에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
 		return quoted
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
 
@@ -119,6 +131,8 @@ func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 		drift.depart(ship, quoted["fuel"], quoted["ticks"])
 	else:
 		ship["fuel"] -= quoted["fuel"]
+	if quoted["help"] > 0:
+		message = Say.t("%s 떠나요. 모자란 우표값은 우체국이 냈어요.") % Korean.josa(_catalog.short_name(target), "으로")
 	if quoted["emergency"]:
 		message = Say.t("천천히 떠서 %s 돌아가요.") % Korean.josa(_catalog.short_name(target), "으로")
 	Schema.add_log(next, "DEPARTURE", message, target)
@@ -236,7 +250,7 @@ func _set_pose(state: Dictionary, command: Dictionary) -> Dictionary:
 
 func _quote(ok: bool, code: String, message: String, fuel: int = 0, ticks: int = 0,
 		emergency: bool = false) -> Dictionary:
-	return {"ok": ok, "code": code, "message": message, "fuel": fuel, "ticks": ticks, "emergency": emergency, "short": false}
+	return {"ok": ok, "code": code, "message": message, "fuel": fuel, "ticks": ticks, "emergency": emergency, "short": false, "help": 0, "tip": ""}
 
 
 func _error(state: Dictionary, code: String, message: String) -> Dictionary:

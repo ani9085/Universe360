@@ -117,6 +117,8 @@ func _greet(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_TARGET", Say.t("이미 인사한 이웃이에요."))
 	var next := state.duplicate(true)
 	var bond := _open(next, place_id)
+	if bond["greeted"].is_empty() and command.get("hello") in Schema.HELLOS:
+		bond["hello"] = {"kind": command["hello"], "who": index}
 	bond["greeted"].append(index)
 	bond["greeted"].sort()
 	_study(next, place_id, _balance.bond_research("greet"))

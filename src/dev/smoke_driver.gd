@@ -166,9 +166,12 @@ func _key(code: Key) -> void:
 	await get_tree().process_frame
 
 
+## 누르고 있는 시간도 게임 속 시간으로 잰다. 걸어간 거리를 보는 검사가 바쁜 컴퓨터에서 헛실패하지 않게 한다.
 func _hold(code: Key, seconds: float) -> void:
 	_send_key(code, true)
-	await _wait(seconds)
+	var left := seconds
+	while left > 0.0:
+		left -= await _frame()
 	_send_key(code, false)
 	await get_tree().process_frame
 
@@ -343,10 +346,13 @@ func _meet(shot_name: String = "") -> void:
 	_check(talk.get("_line") != null and talk._line.is_visible_in_tree(), "처음에는 외계 글자만 보인다")
 	if not shot_name.is_empty():
 		await _shot(shot_name)
-	await _press("손 흔들기", talk)
+	var draws := not shot_name.is_empty()
+	await _press("그림 그려 보이기" if draws else "손 흔들기", talk)
 	await _wait(1.0)
 	_check(talk._page == "understood", "몸짓으로 마음이 통한다")
-	if not shot_name.is_empty():
+	if draws:
+		_check(is_instance_valid(_main.view._drawing), "땅에 우체통을 그린다")
+		await _wait(4.0)
 		await _shot(shot_name + "_word")
 	await _press("이야기 나누기", talk)
 	await _wait(0.8)
@@ -619,6 +625,13 @@ func _earth() -> void:
 	await _wait(1.6)
 	_check(_main.sheet() != null and 0 in Schema.bond_of(_state(), Schema.EARTH)["greeted"], "F 로 말을 걸고 인사한다")
 	await _shot("talk")
+	await _press("첫 편지 받기")
+	await _wait(1.2)
+	_check(_main.sheet()._page == "hand" and _main.hud.modulate.a < 0.05, "국장님이 서윤의 편지를 건네고, 그동안 이름표는 물러난다")
+	await _shot("first_letter")
+	await _press("가방에 넣기")
+	await _wait(0.6)
+	_check(_session().missions.current(_state())["id"] == "go:d01", "놀이를 하지 않아도 다음 할 일은 달로 떠나기다")
 	await _play_here("earth_game")
 	_check(int(Schema.bond_of(_state(), Schema.EARTH)["plays"]) == 1, "놀이가 기록된다")
 	_check(int(Schema.bond_of(_state(), Schema.EARTH)["points"]) > 6, "친밀도가 오른다")
@@ -799,10 +812,20 @@ func _deliver() -> void:
 	await _shot("reply")
 	var held: int = _main._late_toasts.size()
 	_check(_main._toasts.get_child_count() == 0 and _main.hud.modulate.a < 0.05 and held > 0, "답장을 읽는 동안에는 알림(%d장)과 이름표가 하늘을 가리지 않는다" % held)
-	await _press("다음 편지 받기")
+	await _press("답장 챙기기")
 	await _wait(0.4)
-	_check(_main._toasts.get_child_count() > 0 and _main.hud.modulate.a > 0.5, "다 읽으면 미뤄 둔 알림이 나온다")
+	_check(_main._toasts.get_child_count() == 0 and _main.hud.modulate.a < 0.05, "이웃이 놀자고 할 때도 둘의 얼굴이 가려지지 않는다")
+	_check(_session().missions.current(_state())["id"] == "play:d01", "답장을 챙기면 다음 편지보다 먼저 이웃이 놀자고 한다")
+	await _shot("invite")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main._toasts.get_child_count() > 0 and _main.hud.modulate.a > 0.5, "종이를 덮으면 미뤄 둔 알림이 나온다")
+	await _shot("after_reply")
+	await _meet()
 	await _play_here("moon_game")
+	_check(_session().missions.current(_state())["id"] == "go:d02", "놀이가 끝나면 화성으로 가는 다음 편지가 나온다")
+	await _wait(0.6)
+	await _shot("next_letter")
 
 
 ## 편지를 전해 아는 사이가 된 이웃과 나란히 앉아 별을 본다.

@@ -17,6 +17,7 @@ const Hud := preload("res://scenes/ui/hud.gd")
 const Finish := preload("res://src/ui/finish.gd")
 const Pace := preload("res://scenes/main/pace.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
+const TongueBook := preload("res://scenes/ui/tongue_book.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
@@ -101,6 +102,7 @@ var _map_open := false
 var _back_at := -1000             # 뒤로 가기를 마지막으로 들은 때(ms)
 var _was_on_ground := false
 var _last_log_seq := 0
+var greeted_again: Array = []      ## 이번에 들른 곳 중 첫인사를 이미 나눈 곳. 로켓이 떠나면 비운다
 var _away_told := -AWAY_NEWS_TICKS   ## 떠나 있는 기지의 소식을 마지막으로 띄운 때(tick)
 var _capsule_told := -1           ## 도착을 알린 시간 우체통 편지(보낸 때)
 var _loading := false
@@ -305,12 +307,12 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 
 ## 편지와 답장을 읽는 동안에는 이름표, 할 일, 연료, 쪽지를 모두 물리고 이웃과 편지만 남긴다.
 func read_quietly(on: bool) -> void:
-	if hud.reading == on:
+	if hud.reading == on or _sheet == null:
 		return
 	hud.reading = on
 	hud.set_quiet(2 if on else 1)
 	if on:
-		_late_toasts = _toasts.sweep() + _late_toasts
+		_late_toasts = _toasts.sweep(true) + _late_toasts
 	else:
 		hud.refresh(session.state())
 
@@ -380,6 +382,13 @@ func _hush() -> bool:
 func open_pause() -> void:
 	var made := PauseSheet.new()
 	made.setup_menu(self, _in_game)
+	open_sheet(made)
+
+
+## 화면 말을 고르는 우표책
+func open_tongues() -> void:
+	var made := TongueBook.new()
+	made.setup_tongues(self)
 	open_sheet(made)
 
 
@@ -999,6 +1008,8 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	elif not _was_on_ground:
 		_map_open = false
 	_was_on_ground = on_ground
+	if ship["mode"] == Schema.FLIGHT:
+		greeted_again.clear()
 	var kind := "surface:%s" % ship["body_id"] if on_ground and not _map_open else "cosmos"
 	if kind == _view_kind and view != null:
 		view.call("on_state", state)
