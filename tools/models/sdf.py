@@ -77,11 +77,30 @@ def cap(a, b, r):
     return cone(a, b, r, r * 0.9999)
 
 
-def chain(points, radii):
-    """점을 차례로 잇는 관(꼬리·손잡이·줄기)."""
+def chain(points, radii, k=None):
+    """점을 차례로 잇는 관(꼬리·손잡이·줄기). k 는 마디를 둥글리는 폭."""
     parts = [cone(points[i], points[i + 1], radii[i], radii[i + 1] * 0.9999 if radii[i] == radii[i + 1] else radii[i + 1])
              for i in range(len(points) - 1)]
-    return union(*parts, k=min(radii) * 0.4)
+    return union(*parts, k=min(radii) * 0.4 if k is None else k)
+
+
+def smooth(points, steps=5):
+    """점들을 모두 지나는 부드러운 곡선 위의 점(마디 사이를 steps 로 나눈다)."""
+    P = np.array(points, float)
+    out = []
+    for i in range(len(P) - 1):
+        a, b, c, d = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
+        for k in range(steps):
+            t = k / steps
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out + [tuple(P[-1])]
+
+
+def bend(points, radii, steps=5):
+    """점들을 부드럽게 이은 관. chain 은 마디가 각져 보이므로 일부러 꺾은 것(연 꼬리, 제기의 술)에만 쓴다."""
+    R = np.array(radii, float)
+    count = (len(points) - 1) * steps + 1
+    return chain(smooth(points, steps), [float(x) for x in np.interp(np.arange(count) / steps, np.arange(len(R)), R)], 0.0)      # 곧게 이어지는 마디를 둥글리면 구슬처럼 부푼다
 
 
 def box(c, h, r=0.05):
@@ -307,6 +326,7 @@ class Field:
     def __init__(self, hand=0.006):
         self.ops = []
         self.hand = hand
+        self.least = 1e-4               # 색이 섞이는 폭의 아래 한도. 메시를 뽑을 때 칸의 크기에 맞춘다
 
     def add(self, shape, color, k=0.06, kc=None, mir=False):
         """붙인다. k 는 이음매의 부드러움, kc 는 색이 섞이는 폭."""
@@ -341,6 +361,32 @@ class Field:
                 d = -smin(-d, shape(p), k)
         return d + self.hand * wobble(p, 2.7, 0.4) if self.hand else d
 
+    def marks(self, p, upto=None):
+        """칠이 갈리는 자리: 붙임·칠·얼룩마다 g. g = -1 까지는 옛 색, g = +1 부터는 새 색이고 그 사이에서 섞인다."""
+        d = None
+        out = []
+        for index, (op, shape, col, k, x) in enumerate(self.ops):
+            g = None
+            if op == 'add':
+                e = shape(p)
+                if d is not None:
+                    g = (d - e) / max(x, self.least)
+                d = e if d is None else smin(d, e, k)
+            elif op == 'cut':
+                e = shape(p)
+                if col is not None:
+                    g = -(e - 0.01) / 0.012
+                d = -smin(-d, e, k)
+            elif op == 'paint':
+                g = -shape(p) / max(k, self.least)
+            elif op == 'speck':
+                g = (wobble(p, k[0], k[2]) - k[1]) / 0.04 - 1.0
+            if upto is None:
+                out.append(g)
+            elif index == upto:
+                return g
+        return out
+
     def color(self, p):
         d = None
         c = np.zeros((len(p), 3), F)
@@ -351,7 +397,7 @@ class Field:
                 if d is None:
                     d, c = e, np.broadcast_to(paint, c.shape).copy()
                 else:
-                    h = np.clip(0.5 + 0.5 * (d - e) / max(x, 1e-4), 0, 1)[:, None]
+                    h = np.clip(0.5 + 0.5 * (d - e) / max(x, self.least), 0, 1)[:, None]
                     c = c * (1 - h) + paint * h
                     d = smin(d, e, k)
             elif op == 'cut':
@@ -361,7 +407,7 @@ class Field:
                     c = c * (1 - h) + col * h
                 d = -smin(-d, e, k)
             elif op == 'paint':
-                h = (np.clip(0.5 - 0.5 * shape(p) / k, 0, 1) * x)[:, None]
+                h = (np.clip(0.5 - 0.5 * shape(p) / max(k, self.least), 0, 1) * x)[:, None]
                 c = c * (1 - h) + col * h
             elif op == 'fade':
                 t = np.clip((p[:, 1] - k[0]) / (k[1] - k[0]), 0, 1)
@@ -426,13 +472,223 @@ def thin(cells, verts, nrm, col, tris, levels=3):
     return pos[used], nor[used], c4[used], inv.reshape(-1, 3)
 
 
+def _split(tris, count, eu, ev, mid):
+    """모서리(eu, ev)의 가운데 꼭짓점 mid 를 넣어 면을 나눈다. 이웃한 면이 같은 꼭짓점을 쓰므로 틈이 생기지 않는다."""
+    key = np.minimum(eu, ev).astype(np.int64) * count + np.maximum(eu, ev)
+    order = np.argsort(key)
+    key, mid = key[order], mid[order]
+
+    def find(a, b):
+        k = np.minimum(a, b).astype(np.int64) * count + np.maximum(a, b)
+        at = np.minimum(np.searchsorted(key, k), len(key) - 1)
+        return np.where(key[at] == k, mid[at], -1)
+
+    m = np.stack([find(tris[:, i], tris[:, (i + 1) % 3]) for i in range(3)], 1)
+    many = (m >= 0).sum(1)
+    out = [tris[many == 0]]
+    for i in range(3):                                      # 하나만 잘린 면
+        pick = (many == 1) & (m[:, i] >= 0)
+        a, b, c, x = tris[pick, i], tris[pick, (i + 1) % 3], tris[pick, (i + 2) % 3], m[pick, i]
+        out += [np.stack([a, x, c], 1), np.stack([x, b, c], 1)]
+    return out, tris, m, many
+
+
+def split(verts, tris, eu, ev, mid):
+    if len(eu) == 0:
+        return tris
+    out, t, m, many = _split(tris, len(verts) + 1, eu, ev, mid)
+    for i in range(3):                                      # 꼭짓점 b 의 양쪽 모서리가 잘린 면
+        pick = (many == 2) & (m[:, (i + 2) % 3] < 0)
+        a, b, c, x, y = t[pick, i], t[pick, (i + 1) % 3], t[pick, (i + 2) % 3], m[pick, i], m[pick, (i + 1) % 3]
+        out.append(np.stack([x, b, y], 1))
+        short = length(verts[a] - verts[y]) < length(verts[x] - verts[c])
+        out.append(np.where(short[:, None], np.stack([a, x, y], 1), np.stack([a, x, c], 1)))
+        out.append(np.where(short[:, None], np.stack([a, y, c], 1), np.stack([x, y, c], 1)))
+    all3 = many == 3
+    a, b, c = t[all3].T
+    x, y, z = m[all3].T
+    out += [np.stack([a, x, z], 1), np.stack([x, b, y], 1), np.stack([z, y, c], 1), np.stack([x, y, z], 1)]
+    return np.concatenate(out)
+
+
+def settle(verts, was, tris, first=0):
+    """꼭짓점을 was 에서 verts 로 옮길 때 뒤집히는 면이 있으면 그 꼭짓점만 제자리로 돌린다. 뒤집힌 면은 구멍처럼 보인다."""
+    verts = verts.copy()
+
+    def faces(p):
+        return np.cross(p[tris[:, 1]] - p[tris[:, 0]], p[tris[:, 2]] - p[tris[:, 0]])
+
+    before = faces(was)
+    size = length(before)
+    for _turn in range(4):
+        after = faces(verts)
+        bad = (before * after).sum(1) < 0.25 * size * length(after)
+        back = np.unique(tris[bad])
+        back = back[(back >= first) & (np.abs(verts[back] - was[back]).max(1) > 0)]
+        if len(back) == 0:
+            break
+        verts[back] = was[back]
+    return verts
+
+
+def _pairs(tris, count):
+    e = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]).astype(np.int64)
+    e.sort(1)
+    key = np.unique(e[:, 0] * count + e[:, 1])
+    return key // count, key % count
+
+
+def refine(field, verts, tris, cell, land, turns=2):
+    """면이 도형에서 뜨는 자리(좁은 모서리, 작은 손잡이)만 반으로 나눠 도형 위로 옮긴다."""
+    for _turn in range(turns):
+        u, v = _pairs(tris, len(verts))
+        long_ = length(verts[u] - verts[v])
+        far = long_ > cell * 0.45
+        u, v, long_ = u[far], v[far], long_[far]
+        mid = (verts[u] + verts[v]) * 0.5
+        off = np.abs(_dist(field, mid))
+        pick = off > np.maximum(cell * 0.05, long_ * 0.035)
+        if not pick.any():
+            break
+        fresh, flat = land(mid[pick]), mid[pick]
+        index = len(verts) + np.arange(len(fresh))
+        flat = np.concatenate([verts, flat]).astype(F)
+        verts = np.concatenate([verts, fresh]).astype(F)
+        tris = split(verts, tris, u[pick], v[pick], index)
+        verts = settle(verts, flat, tris, index[0])
+    return verts, tris
+
+
+def ridge(field, verts, tris, cell, land, turns=3, hold=None):
+    """양 끝의 색은 같은데 가운데만 다른 모서리는 칸보다 가는 줄을 건너뛴 것이다. 줄의 한가운데에 꼭짓점을 놓아 끊기지 않게 한다."""
+    again = hold is not None                                # 다시 볼 때는 선 위의 꼭짓점에 닿은 모서리만 보면 된다
+    hold = hold if again else np.zeros(len(verts), bool)
+    seen = 0                                                # 여기까지의 꼭짓점끼리 이은 모서리는 이미 보았다
+    tint = field.color(verts)
+    for turn in range(turns):
+        u, v = _pairs(tris, len(verts))
+        look = (length(verts[u] - verts[v]) > cell * 0.3) & (np.maximum(u, v) >= seen)
+        if again:
+            look &= hold[u] | hold[v]
+        u, v, seen = u[look], v[look], len(verts)
+        a, b, ca, cb = verts[u], verts[v], tint[u], tint[v]
+
+        def bump(t):                                        # 고른 섞임에서 얼마나 벗어나는가
+            t = t[:, None]
+            return np.abs(field.color((a + (b - a) * t).astype(F)) - (ca + (cb - ca) * t)).max(1)
+
+        steps = np.arange(1, 6) / 6.0
+        off = np.stack([bump(np.full(len(u), x)) for x in steps], 1)
+        top = off.max(1)
+        pick = (top > 0.06) & (np.abs(ca - cb).max(1) < top * 0.6)
+        if not pick.any():
+            break
+        u, v, a, b, ca, cb = u[pick], v[pick], a[pick], b[pick], ca[pick], cb[pick]
+        off, top = off[pick], top[pick]
+        t = (steps * (off > top[:, None] * 0.8)).sum(1) / (off > top[:, None] * 0.8).sum(1)
+        for wide in (1 / 9.0, 1 / 24.0):
+            near = np.stack([np.clip(t + x * wide, 0.05, 0.95) for x in (-1, -0.5, 0, 0.5, 1)], 1)
+            off = np.stack([bump(near[:, i]) for i in range(5)], 1)
+            best = off >= off.max(1)[:, None] * 0.97
+            t = (near * best).sum(1) / best.sum(1)
+        flat = (a + (b - a) * t[:, None]).astype(F)
+        fresh = land(flat, 1)
+        index = len(verts) + np.arange(len(fresh))
+        flat = np.concatenate([verts, flat])
+        verts = np.concatenate([verts, fresh]).astype(F)
+        hold = np.concatenate([hold, np.ones(len(fresh), bool)])
+        tris = split(verts, tris, u, v, index)
+        verts = settle(verts, flat, tris, index[0])
+        tint = np.concatenate([tint, field.color(verts[index])])
+    return verts, tris, hold
+
+
+def follow(field, verts, tris, cell, land, hold):
+    """색이 갈리는 선을 따라 면을 자른다. 선의 양쪽 끝(g = -1, +1)에 꼭짓점이 놓여 경계가 톱니가 되지 않는다."""
+    on = hold.copy()                                        # 선 위에 놓여 더 움직이지 않는 꼭짓점
+    marks = field.marks(verts)
+    for op, had in enumerate(marks):
+        if had is None:
+            continue
+        g = np.concatenate([had, field.marks(verts[len(had):], op)]) if len(verts) > len(had) else had
+        moved = np.flatnonzero(on[:len(had)])
+        if len(moved):
+            g[moved] = field.marks(verts[moved], op)
+        for level in (-1.0, 1.0):
+            u, v = _pairs(tris, len(verts))
+            side = g - level
+            side[np.abs(side) < 0.04] = 0.0
+            cross = side[u] * side[v] < 0
+            if not cross.any():
+                continue
+            u, v = u[cross], v[cross]
+            tone = np.abs(field.color(verts[u]) - field.color(verts[v])).max(1)
+            seen = tone > 0.02
+            if not seen.any():
+                continue
+            # 칸보다 넓게 번지는 색은 꼭짓점만으로도 곱다
+            slope = np.abs(g[u] - g[v]) / (length(verts[u] - verts[v]) + 1e-9)
+            if np.percentile(slope[seen], 60) * cell < 0.8:
+                continue
+            u, v = u[seen], v[seen]
+            a, b, ga, gb = verts[u], verts[v], side[u].astype(np.float64), side[v].astype(np.float64)
+            lo, hi, glo, ghi = np.zeros(len(u)), np.ones(len(u)), ga.copy(), gb.copy()
+            t = np.zeros(len(u))
+            for turn in range(6):
+                t = lo + (hi - lo) * (np.clip(glo / (glo - ghi), 0.04, 0.96) if turn % 3 != 2 else 0.5)
+                p = land((a + (b - a) * t[:, None]).astype(F), 1)
+                gt = field.marks(p, op) - level
+                same = np.sign(gt) == np.sign(ga)
+                lo, glo = np.where(same, t, lo), np.where(same, gt, glo)
+                hi, ghi = np.where(same, hi, t), np.where(same, ghi, gt)
+            spot = land((a + (b - a) * t[:, None]).astype(F), 2)
+            # 끝에 바싹 붙은 자리는 새로 넣지 않고 그 꼭짓점을 선 위로 옮긴다
+            near = np.where(t < 0.5, u, v)
+            gap = np.minimum(t, 1 - t)
+            # 선이 양쪽으로 지나가는 꼭짓점은 가는 줄(이나 뾰족한 끝) 위에 있다. 옮기면 줄이 끊기므로 그대로 둔다
+            way = (b - a) / (length(b - a)[:, None] + 1e-9)
+            pull, many = np.zeros((len(verts), 3)), np.zeros(len(verts))
+            for end, turn_ in ((u, 1.0), (v, -1.0)):
+                np.add.at(pull, end, way * turn_)
+                np.add.at(many, end, 1.0)
+            thin_ = length(pull) < 0.45 * many
+            order = np.argsort(gap, kind='stable')
+            order = order[(gap[order] < 0.22) & ~on[near[order]] & ~thin_[near[order]]]
+            who, first = np.unique(near[order], return_index=True)
+            was = verts
+            verts = verts.copy()
+            verts[who] = spot[order[first]]
+            verts = settle(verts, was, tris)
+            who = who[np.abs(verts[who] - was[who]).max(1) > 0]
+            on[who] = True
+            g[who] = level
+            left = (g[u] - level) * (g[v] - level) < 0
+            left &= (np.abs(g[u] - level) > 1e-6) & (np.abs(g[v] - level) > 1e-6)
+            fresh = spot[left]
+            index = len(verts) + np.arange(len(fresh))
+            flat = np.concatenate([verts, verts[u[left]] + (verts[v[left]] - verts[u[left]]) * t[left][:, None]]).astype(F)
+            verts = np.concatenate([verts, fresh]).astype(F)
+            on = np.concatenate([on, np.ones(len(fresh), bool)])
+            g = np.concatenate([g, np.full(len(fresh), level)]).astype(F)
+            tris = split(verts, tris, u[left], v[left], index)
+            if len(fresh):
+                verts = settle(verts, flat, tris, index[0])
+    return verts, tris, on
+
+
 def mesh(field, cell, ext=2.6, ao=0.22, ground=None, center=(0, 0, 0)):
     """(꼭짓점, 노멀, 색+그늘, 삼각형)을 돌려준다. ext 는 찾아볼 범위의 반지름, ground 는 바닥 높이(그늘용)."""
     center = V(*center)
+    field.least = cell * 0.16
     n = 44
-    axis = np.linspace(-ext, ext, n, dtype=F)
-    g = np.stack(np.meshgrid(axis, axis, axis, indexing='ij'), -1).reshape(-1, 3) + center
-    d = _dist(field, g)
+    for _ in range(6):
+        axis = np.linspace(-ext, ext, n, dtype=F)
+        g = np.stack(np.meshgrid(axis, axis, axis, indexing='ij'), -1).reshape(-1, 3) + center
+        d = _dist(field, g)
+        edge = (np.abs(g - center) > ext * 0.999).any(1)
+        if not (d[edge] < (axis[1] - axis[0]) * 0.5).any():
+            break
+        ext *= 1.15                     # 도형이 찾는 범위 밖까지 뻗으면 끝이 잘려 뜯긴다. 다 들어올 때까지 넓힌다
     near = g[d < (axis[1] - axis[0]) * 1.1]
     if len(near) == 0:
         raise ValueError('빈 모형')
@@ -513,19 +769,40 @@ def mesh(field, cell, ext=2.6, ao=0.22, ground=None, center=(0, 0, 0)):
     flip = np.einsum('ij,ij->i', fn, nrm[tris].sum(1)) > 0
     tris[flip] = tris[flip][:, ::-1]
 
-    occ = np.zeros(len(verts), F)
-    weight = 0.0
-    for step, w in ((0.18, 1.0), (0.4, 0.8), (0.75, 0.55), (1.3, 0.35)):
-        s = ao * step
-        q = verts + nrm * s
-        dq = _dist(field, q)
-        if ground is not None:
-            dq = np.minimum(dq, np.maximum(q[:, 1] - ground, 0) + ao * 0.12)
-        occ += w * np.clip((s - dq) / s, 0, 1.2)
-        weight += w
-    shade = np.clip(1.0 - 0.95 * occ / weight, 0.12, 1)
-    col = np.concatenate([field.color(verts), shade[:, None]], 1).astype(F)
-    v, n, c, t = thin(cells, verts, nrm, col, tris)
-    v = v.astype(F)
-    v = v - n * np.clip(_dist(field, v), -cell * 0.5, cell * 0.5)[:, None]
+    def paint(p, normal):
+        """색과 그늘"""
+        if ao <= 0:                 # 그늘을 넣지 않는 것(유리)
+            return np.concatenate([field.color(p), np.ones((len(p), 1))], 1).astype(F)
+        occ = np.zeros(len(p), F)
+        weight = 0.0
+        for step, w in ((0.18, 1.0), (0.4, 0.8), (0.75, 0.55), (1.3, 0.35)):
+            s = ao * step
+            q = p + normal * s
+            dq = _dist(field, q)
+            if ground is not None:
+                dq = np.minimum(dq, np.maximum(q[:, 1] - ground, 0) + ao * 0.12)
+            occ += w * np.clip((s - dq) / s, 0, 1.2)
+            weight += w
+        shade = np.clip(1.0 - 0.95 * occ / weight, 0.12, 1)
+        return np.concatenate([field.color(p), shade[:, None]], 1).astype(F)
+
+    def land(p, turns=3):
+        """도형의 겉으로 옮긴다."""
+        for _ in range(turns):
+            p = p - grad(p, cell * 0.25) * np.clip(_dist(field, p), -cell * 0.5, cell * 0.5)[:, None]
+        return p.astype(F)
+
+    v, _n, _c, t = thin(cells, verts, nrm, paint(verts, nrm), tris)
+    v = settle(land(v, 1), v, t)
+    field.base = len(t)                 # 선을 따라 자르기 전의 삼각형 수. 줄일 때 이 수를 기준으로 삼는다(thin.py)
+    v, t = refine(field, v, t, cell, land)
+    v, t, hold = ridge(field, v, t, cell, land)
+    v, t, on = follow(field, v, t, cell, land, hold)
+    v, t, hold = ridge(field, v, t, cell, land, 2, on)         # 선을 따라 자르다 보면 가는 줄을 다시 건너뛰는 모서리가 생긴다
+    if len(hold) > len(on):
+        v, t, on = follow(field, v, t, cell, land, hold)
+    n = grad(v, cell * 0.35)
+    if on.any():
+        n[on] = grad(v[on], cell * 0.18)
+    c = paint(v, n)
     return v.astype(F), n.astype(F), c.astype(F), t.astype(np.int32)

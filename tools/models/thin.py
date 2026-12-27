@@ -20,6 +20,7 @@ RAW = os.path.join(HERE, '..', '..', 'build', 'models_raw')
 OUT = os.path.join(HERE, '..', '..', 'build', 'models_thin')
 
 KEEP = 0.25                 # 보통 여기까지 줄인다
+EDGE = 1.35                 # 색 경계의 몫
 FINE = 0.50                 # 모양이 어긋나기 시작하면 이쯤에서 멈춘다
 SLIP = 0.0045               # 모형 크기(대각선)에 견준 어긋남의 한도. 이보다 어긋날 모서리는 접지 않는다
 W_NORMAL, W_COLOR, W_SHADE = 0.020, 0.050, 0.020    # 빛 방향·색·그늘의 어긋남 1 을 몇 배의 거리로 칠까(크기에 견준 값)
@@ -229,7 +230,9 @@ def work(name):
     blob, now = [], 0
     for part, (v, n, c, t) in zip(header['parts'], parts):
         keep = SPECIAL.get('%s/%s' % (name, part['name']), FINE if part['mat'] == 'glass' else SPECIAL.get(name, KEEP))
-        v, n, c, t = thin(v, n, c, t, keep, max(keep, FINE), SLIP)
+        # 색이 갈리는 선을 따라 잘게 자른 만큼은 빼고 센다. 그 선이 곱게 남도록 조금(EDGE) 더 남긴다
+        ratio = min(1.0, EDGE * part.get('base', len(t)) / len(t))
+        v, n, c, t = thin(v, n, c, t, keep * ratio, max(keep, FINE) * ratio, SLIP)
         part['verts'], part['tris'] = len(v), len(t)
         now += len(t)
         blob += [x.tobytes() for x in (v, n, c, t)]
@@ -247,7 +250,7 @@ if __name__ == '__main__':
     names = sorted(x[:-5] for x in os.listdir(RAW) if x.endswith('.json'))
     names = [x for x in names if not wanted or any(w in x for w in wanted)]
     total = [0, 0]
-    with mp.Pool(min(8, max(1, len(names)))) as pool:
+    with mp.Pool(min(int(os.environ.get('JOBS', 8)), max(1, len(names)))) as pool:
         for name, was, now, took in pool.imap_unordered(work, names):
             total[0] += was
             total[1] += now

@@ -155,7 +155,7 @@ def skyletter():
     f.add(flap, '#dfeaf1', 0.0, 0.012)
     f.add(bump(cyl((0, -0.10, -0.14), 0.235, 0.055, 0.04, axis='z'), 0.018, 9.0, 1.0), RED, 0.0, 0.006)
     f.add(star((0, -0.10, -0.19), 0.135, 0.03), '#e2574a', 0.0, 0.004)
-    return thing(f)
+    return thing(f, cell=0.022)
 
 
 def t_heart():
