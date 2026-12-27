@@ -9,8 +9,9 @@ const PATH := "user://settings.cfg"
 ## tongue: 화면에 쓰는 말. 비어 있으면 컴퓨터의 말을 따른다
 ## step, step_best: 휴대폰과 태블릿이 스스로 찾은 그리기 단계와, 버겁지 않다고 알려진 가장 고운 단계(scenes/main/pace.gd)
 ## badge: 이름표 번호(src/content/nicknames.gd), land: 순위표에 적을 나라, ranked: 순위표에 마지막으로 올린 나라와 이름표(src/link/epic_ranks.gd 의 seal). 올린 적이 없으면 빈 글자
+## opened: 오프닝을 보았는가. 처음 켰을 때 한 번만 보여 주고, 다시 보는 단추는 설정에 있다
 ## sound, music: 소리와 음악의 크기. 0(끔)부터 4(크게)까지
-const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false, "tongue": "", "step": Finish.START, "step_best": 0, "badge": -1, "land": "", "ranked": ""}
+const DEFAULTS := {"fullscreen": false, "vsync": true, "show_help": true, "sound": 3, "music": 3, "calm": false, "easy": false, "light": false, "tongue": "", "step": Finish.START, "step_best": 0, "badge": -1, "land": "", "ranked": "", "opened": false}
 
 static var saving := true                 ## 자동 검사는 사용자의 설정 파일을 바꾸지 않는다
 static var _values: Dictionary = {}

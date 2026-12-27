@@ -12,7 +12,7 @@ one world starroad surface scenery &
 one rules catalog navigation drift colony autonomy bond outing yard &
 one words alien content exo dances &
 one tongue tongue &
-one sound sound &
+one sound sound opening &
 wait
 pass=0; fail=0; bad=0
 for n in files moves link world rules words tongue sound; do

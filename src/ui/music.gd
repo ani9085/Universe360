@@ -24,6 +24,7 @@ var _loops := 0
 var _volume := 0.0
 var _wanted := 1.0
 var _key := ""
+var _score: Array = []         ## 장면에 맞춰 적어 둔 곡(perform)
 
 
 func _ready() -> void:
@@ -47,10 +48,36 @@ func play_world(key: String) -> void:
 	_step = 0
 	_loops = 0
 	_clock = -1.2
-	for voice: String in [_tune["voice"], "bass"]:
+	_ready_voices([_tune["voice"], "bass"])
+
+
+func _ready_voices(voices: Array) -> void:
+	for voice: String in voices:
 		if not _samples.has(voice):
 			_samples[voice] = null
 			WorkerThreadPool.add_task(_render_voice.bind(voice))
+
+
+## 장면이 이끄는 곡을 적어 둔 대로 친다. 장면마다 지금이 몇 초인지(at) 알려 주면 그때까지의 음을 울린다.
+## score: 8분음표마다 [[악기, 음(MIDI), 세기], …]
+func perform(key: String, score: Array, tempo: float, at: float) -> void:
+	if key != _key:
+		_key = key
+		_tune = {}
+		_score = score
+		_step = 0
+		var voices: Dictionary = {}
+		for step: Array in score:
+			for sound: Array in step:
+				voices[sound[0]] = true
+		_ready_voices(voices.keys())
+	var beat := 30.0 / tempo
+	Beat.set_now(maxf(at, 0.0) / beat * 0.5, tempo)
+	while _step < _score.size() and _step * beat <= at:
+		if at - _step * beat < beat:           # 건너뛴 음은 몰아서 치지 않는다
+			for sound: Array in _score[_step]:
+				_sound(sound[0], sound[1], sound[2])
+		_step += 1
 
 
 ## 박자를 듣는 놀이처럼 음악이 방해될 때 줄인다.

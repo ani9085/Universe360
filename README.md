@@ -11,6 +11,7 @@
 
 | | |
 |---|---|
+| ![오프닝, 답장을 나르는 별빛 우체국](docs/evidence/screens/opening.jpg) | ![오프닝의 끝, 봉투에 찍는 소인](docs/evidence/screens/opening_stamp.jpg) |
 | ![시작 화면](docs/evidence/screens/title.jpg) | ![주인공 다섯](docs/evidence/screens/heroes.jpg) |
 | ![다리를 건너는 하루](docs/evidence/screens/earth.jpg) | ![이오의 설탕 화산과 용암 강](docs/evidence/screens/io.jpg) |
 | ![달토끼와 처음 만난 날](docs/evidence/screens/talk.jpg) | ![떠나기 전에 읽는 행성 카드](docs/evidence/screens/card.jpg) |
@@ -194,6 +195,7 @@ Godot 공식 템플릿의 `android_debug.apk`와 `android_release.apk`, 안드�
 | 우주 지도 | 끌어서 돌리기 · 두 손가락으로 넓이 바꾸기 · 눌러서 고르기 |
 | 어디서나 | 기기의 '뒤로' 단추로 종이 닫기, 닫을 것이 없으면 메뉴 |
 
+처음 켜면 38초짜리 오프닝이 나옵니다. 건너뛸 수 있고, 첫 화면의 설정에서 다시 볼 수 있습니다.
 첫 화면 오른쪽 위나 메뉴에서 말(열두 가지)을, 메뉴에서 전체 화면, 소리와 음악 크기, 움직임 줄이기, 쉬운 놀이, 느린 컴퓨터에 맞춰 가볍게 그리기를 고를 수 있습니다.
 처음 켤 때는 윈도우의 말로 나오고, 열두 가지에 없는 말이면 영어로 나옵니다. 홍콩·마카오·대만으로 맞춘 기기에서는 번체 중국어로 나옵니다.
 
@@ -214,8 +216,10 @@ TOUCH=phone SIZE=2400x1080 tools/smoke.sh   # 휴대폰 화면에서 모든 단�
 SOUND=1 tools/smoke.sh                 # 창을 띄우는 검사는 소리 없이 돕니다. 들으면서 볼 때만
 python tools/build_lang.py all         # 말마다 옮기지 않은 글과 어긋난 글 찾기
 tools/shots.sh 폴더 "title,w=sol.mars" # 화면 찍기. TOUCH=phone, FOLD=pad(찍기 전에 편다), STEP=2(그리기 단계)를 앞에 붙일 수 있다
+tools/shots.sh 폴더 "opening=12.5"     # 오프닝의 그때. opening=0-41 은 처음부터 끝까지, opening=12.5/calm 은 움직임 줄이기
 tools/overlap_check.sh                 # 캐릭터와 물건이 서로 파고들거나 땅에 묻히거나 떠 있는 곳을 재기
 tools/hands.sh start                   # 한 번에 몇 초씩 눌러 보며 직접 해 보기(그동안 게임은 멈춰 기다립니다)
+tools/film.sh play                     # 오프닝부터 달의 첫 놀이까지 소리를 담은 플레이 영상(build/film/play.mp4)
 ```
 
 ```powershell
@@ -240,7 +244,7 @@ tools/hands.sh start                   # 한 번에 몇 초씩 눌러 보며 직
 | `src/navigation/` | 이동·연료·착륙·이륙·보급·무료 귀환, 연료가 떨어졌을 때의 세 가지 길 |
 | `src/colony/`, `src/autonomy/` | 지형·산과 강·자원·건설·전기·연구 / 추천·자율 건설·할 일 |
 | `src/ui/` | 종이 화면 부품, 아이콘, 효과음과 음악 합성, 설정, 손에 맞춘 크기(`touch.gd`), 그리기 단계(`finish.gd`) |
-| `scenes/title/`, `scenes/main/` | 시작 화면, 화면 전환과 공통 단축키 |
+| `scenes/title/`, `scenes/main/` | 오프닝, 시작 화면, 화면 전환과 공통 단축키 |
 | `scenes/surface/`, `scenes/characters/` | 걸어 다니는 꼬마 행성, 이웃, 기지, 춤판, 캐릭터의 움직임·춤·표정 |
 | `src/link/`, `scenes/together/` | 친구와 잇기(방, 같은 명령을 같은 차례로 따라 하기, 말카드, 춤과 표정, 인터넷 방 번호, 스팀) / 같이 놀기 화면, 시합 지도, 깃발 대결 |
 | `scenes/games/` | 놀이 38가지(열둘은 둘이서도), 놀이마다의 설명과 시범, 무대 |

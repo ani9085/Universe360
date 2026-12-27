@@ -118,9 +118,11 @@ func _show_keys() -> void:
 	body.add_child(keys)
 	if not Touch.on:
 		body.add_child(Ui.text(Say.t("마우스를 끌면 둘러보고, 휠을 굴리면 가까이 또는 멀리 봐요."), Ui.SMALL, Ui.INK_SOFT))
-	var source := Ui.link(Say.t("글꼴과 자료를 만든 곳 보기"), _show_credits, Ui.SMALL)
-	source.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	body.add_child(source)
+	var links := Ui.row(36)
+	if not _in_game:
+		links.add_child(Ui.link(Say.t("오프닝 다시 보기"), func() -> void: _main.show_opening(), Ui.SMALL))
+	links.add_child(Ui.link(Say.t("글꼴과 자료를 만든 곳 보기"), _show_credits, Ui.SMALL))
+	body.add_child(links)
 
 
 ## 화면에 쓰는 말 고르기

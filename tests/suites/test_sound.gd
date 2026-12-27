@@ -95,6 +95,9 @@ static func _voices(t: RefCounted) -> void:
 	var voices := {"bass": true, Music.SPACE["voice"]: true}
 	for id: String in t.session().worlds.world_ids():
 		voices[Looks.of(id)["tune"]["voice"]] = true
+	for step: Array in preload("res://src/content/opening_tune.gd").score():
+		for sound: Array in step:
+			voices[sound[0]] = true
 	for voice: String in voices:
 		var bytes: PackedByteArray = Music.voice_bytes(voice)
 		var wave := PackedFloat32Array()

@@ -139,6 +139,19 @@ func _go(name_: String) -> void:
 		"title":
 			_main.show_title()
 			await wait(1.6)
+		"opening":
+			# opening=12.5 는 그때의 모습, opening=0-41 은 그동안을 통째로. 끝(38초)을 넘기면 첫 화면으로 이어지는 모습까지 찍는다
+			# opening=12.5/calm 은 '움직임 줄이기'를 켜고 본다
+			if "calm" in parts:
+				preload("res://src/ui/settings.gd").set_value("calm", true)
+			var ends := value.split("-")
+			var goal := float(ends[-1])
+			_main.show_opening()
+			await wait(0.2)
+			_main.view.jump(float(ends[0]) if ends.size() > 1 else maxf(goal - 1.4, 0.0))
+			while _main.view.has_method("at") and _main.view.at() < minf(goal, 37.9):
+				await wait(0.02)
+			await wait(maxf(goal - 37.9, 0.0))
 		"pick":
 			_main.show_title()
 			await wait(0.6)

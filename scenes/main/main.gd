@@ -22,6 +22,7 @@ const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
 const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
+const OpeningView := preload("res://scenes/title/opening_view.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const CosmosView := preload("res://scenes/cosmos/cosmos_view.gd")
 const PlanetsSheet := preload("res://scenes/ui/planets_sheet.gd")
@@ -145,6 +146,9 @@ func _ready() -> void:
 		elif argument.begins_with("--hands="):
 			save_path = "user://dev_hands/save.json"
 			tongue = "ko"
+		elif argument.begins_with("--film="):
+			save_path = "user://dev_film/save.json"
+			tongue = "ko"
 		elif argument.begins_with("--link=") or argument.begins_with("--epic="):
 			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
 			tongue = "ko"
@@ -224,9 +228,13 @@ func _ready() -> void:
 	add_child(net)
 	wake_net()
 
-	show_title()
-	_handle_arguments()
 	var called := SteamFriends.lobby_in(OS.get_cmdline_args())
+	# 처음 켰을 때만 오프닝부터. 친구의 초대를 받고 온 사람과 자동 검사는 바로 첫 화면으로 간다.
+	if save_path == SAVE_PATH and called <= 0 and not Settings.value("opened"):
+		show_opening()
+	else:
+		show_title()
+	_handle_arguments()
 	if called > 0:
 		_follow(called)           # 친구의 초대를 받아 게임이 켜졌다
 
@@ -763,6 +771,38 @@ func open_letter(letter_id: String, back_to_album: bool = false) -> void:
 # ───────────────────────── 시작과 끝 ─────────────────────────
 
 ## keep_link: 친구들과 이어진 채로 방으로 돌아올 때
+## 오프닝을 튼다. 끝나거나 건너뛰면 end_opening() 이 첫 화면으로 데려간다.
+func show_opening() -> void:
+	_drop_sheet()
+	_free_view()
+	hud.visible = false
+	view = OpeningView.new()
+	_world.add_child(view)
+	view.call("setup", session, _view_ui, self)
+	_curtain()
+	ambience.play_place("space")
+	Sfx.set_air(true)
+
+
+## 오프닝의 마지막 그림 밑에서 첫 화면을 세우고, 그림을 천천히 걷는다. 세우는 동안 화면이 멈춘 듯 보이지 않는다.
+func end_opening() -> void:
+	if not Settings.value("opened"):
+		Settings.set_value("opened", true)
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	var last := TextureRect.new()
+	Ui.full(last)
+	last.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	if DisplayServer.get_name() != "headless":
+		last.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	_ui.add_child(last)
+	show_title(true)
+	_fade.color.a = 0.0
+	var tween := last.create_tween()
+	tween.tween_property(last, "modulate:a", 0.0, 0.9).set_delay(0.15).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(last.queue_free)
+
+
 func show_title(keep_link: bool = false) -> void:
 	if not keep_link:
 		link.leave()
@@ -773,9 +813,11 @@ func show_title(keep_link: bool = false) -> void:
 	_map_open = false
 	session.active = false
 	_drop_sheet()
+	var arriving := view is OpeningView
 	_free_view()
 	hud.visible = false
 	view = TitleView.new()
+	view.set("arriving", arriving)
 	_world.add_child(view)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
@@ -1082,6 +1124,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/shots.gd"
 		elif argument.begins_with("--games"):
 			script = "res://src/dev/games_check.gd"
+		elif argument.begins_with("--film="):
+			script = "res://src/dev/film_driver.gd"
 		elif argument.begins_with("--hands="):
 			script = "res://src/dev/hands.gd"
 		elif argument.begins_with("--link="):
