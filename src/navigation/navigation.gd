@@ -55,10 +55,20 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 			quoted["short"] = true
 			quoted["message"] = Say.t("연료가 %d 모자라요. 그래도 떠나면 가는 길에 연료가 떨어져요.") % (int(route["fuel"]) - int(ship["fuel"]))
 		if postage.covers(state, target_id):
-			quoted["tip"] = Say.t("이곳에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
-					else Say.t("이곳에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
+			quoted["tip"] = _postage_tip(state)
 		return quoted
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
+
+
+## 우체국의 도움을 받으려면 무엇을 하면 되는지. 편지를 맡긴 마을을 떠나 있으면 그 마을의 이름을 댄다.
+func _postage_tip(state: Dictionary) -> String:
+	var giver: String = postage.giver(state)
+	if giver == state["ship"]["body_id"]:
+		return Say.t("이곳에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
+				else Say.t("이곳에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
+	var words := Say.t("편지를 맡긴 %s에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
+			else Say.t("편지를 맡긴 %s에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
+	return Say.tight(words % Say.named(_catalog.short_name(giver)))
 
 
 func apply(state: Dictionary, command: Dictionary) -> Dictionary:

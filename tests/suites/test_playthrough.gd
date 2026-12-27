@@ -17,6 +17,8 @@ static func run(t: RefCounted) -> void:
 	# 편지 받는 이만 만나는 급한 사람. 연료가 모자라면 할 일 안내대로 그 마을에서 다른 일을 하나 한다. 별을 몇 개 따든 같은 놀이를 되풀이하지 않는다
 	for stars: int in [1, 2, 3]:
 		_post_road(t, "급한 사람 (늘 별 %d개, 편지 받는 이만 만남)" % stars, stars, false, 0)
+	_relay_road(t, false)
+	_relay_road(t, true)
 	_base_road(t)
 
 
@@ -53,7 +55,8 @@ static func _post_step(game: RefCounted, mission: Dictionary, stars: int, friend
 	var here: String = game.state()["ship"]["body_id"]
 	if id == "greet_chief":
 		# 여유 있는 사람만 떠나기 전에 우체국 식구와 다 인사하고 한 판 논다
-		return _visit(game, stars, true) if friendly else game.dispatch({"type": "GREET", "place_id": EARTH, "neighbour_id": 0})["ok"]
+		var met: bool = _visit(game, stars, true) if friendly else game.dispatch({"type": "GREET", "place_id": EARTH, "neighbour_id": 0})["ok"]
+		return met and game.dispatch({"type": "TAKE_LETTER"})["ok"]
 	if id.begins_with("play:"):
 		return _play(game, here, stars)
 	if id.begins_with("go:"):
@@ -83,6 +86,50 @@ static func _post_step(game: RefCounted, mission: Dictionary, stars: int, friend
 				return false
 		return _visit(game, stars, friendly, not mission["id"].ends_with("d01")) and game.dispatch({"type": "DELIVER", "place_id": here})["ok"]
 	return false
+
+
+## 늘 지구를 거쳐 가는 사람. 지구에서 국장님과 다른 이웃 하나와 인사하고 한 판 놀았다. 다른 마을에서는 받는 이와 인사하고 편지만 전한다.
+## 예전 규칙에서는 지구에서 한 그 한 판으로 열일곱 번 도움을 받았다. kind: 편지를 맡은 마을마다 놀이 한 판과 다른 이웃과의 인사도 하는 사람
+static func _relay_road(t: RefCounted, kind: bool) -> void:
+	t.suite("playthrough — 늘 지구를 거쳐 가기: %s" % ("마을마다 놀고 인사하는 사람" if kind else "편지만 전하는 사람"))
+	var game: RefCounted = t.Session.new(t.TEST_SAVE)
+	game.autosave_enabled = false
+	game.begin(2027, "haru")
+	for index: int in [0, 1]:
+		game.dispatch({"type": "GREET", "place_id": EARTH, "neighbour_id": index})
+	_play(game, EARTH, 1)
+	game.dispatch({"type": "TAKE_LETTER"})
+	var helped := 0
+	var refused := 0
+	var paid := 0
+	var named := true
+	while int(game.state()["mail"]) < 24:
+		var post: Dictionary = game.bond.delivery(game.state())
+		var target: String = post["to"]
+		var quote: Dictionary = game.navigation.quote(game.state(), target)
+		if quote["ok"] and quote["help"] > 0:
+			helped += 1
+			paid += int(quote["help"])
+		elif not quote["ok"]:
+			refused += 1
+			named = named and str(quote["tip"]).contains(game.catalog.short_name(game.navigation.postage.giver(game.state())))
+			t.fuel(game, int(quote["fuel"]))            # 다음 편지에서도 견주어 보려고 채워 준다
+		if not t.ok(_go(game, target), "%s에 닿는다" % target):
+			return
+		game.dispatch({"type": "GREET", "place_id": target, "neighbour_id": 0})
+		t.ok(game.dispatch({"type": "DELIVER", "place_id": target})["ok"], "%s에게 전한다" % post["to_name"])
+		if kind:
+			_play(game, target, 1)
+			_meet_another(game, target)
+		if not t.ok(_go(game, EARTH), "지구로 돌아온다"):
+			return
+	if kind:
+		t.eq(refused, 0, "마을마다 놀고 인사했으면 지구에 들렀다 가도 늘 떠날 수 있다")
+		t.ok(helped > 0, "모자란 우표값은 우체국이 낸다(%d번)" % helped)
+	else:
+		t.eq(helped, 0, "지구에서 한 번 해 둔 일로는 한 번도 도움을 받지 못한다")
+		t.ok(refused > 0 and named, "그때마다 편지를 맡긴 마을의 이름을 댄다")
+	print("  우체국이 우표값을 낸 길 %d번(연료 %d) · 연료가 모자라 막힌 길 %d번" % [helped, paid, refused])
 
 
 static func _meet_another(game: RefCounted, here: String) -> bool:
@@ -124,6 +171,7 @@ static func _base_road(t: RefCounted) -> void:
 	var game: RefCounted = t.Session.new(t.TEST_SAVE)
 	game.autosave_enabled = false
 	game.begin(2027, "dalgrak")
+	game.dispatch({"type": "TAKE_LETTER"})
 	var stuck := ""
 	var guard := 0
 	while guard < 900 and stuck.is_empty():
