@@ -448,6 +448,18 @@ func _show_title(first: bool) -> void:
 	_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_title.offset_top = 58
+	_ui.add_child(_title)
+	_title.modulate.a = 0.0
+	var tween := _title.create_tween()
+	tween.tween_interval(0.5)
+	tween.tween_callback(_fill_title.bind(first))          # 양옆의 종이가 이곳의 글로 바뀐 다음에 폭을 잰다
+	tween.tween_property(_title, "modulate:a", 1.0, 0.4)
+	tween.tween_interval(5.0 if first else 2.2)
+	tween.tween_property(_title, "modulate:a", 0.0, 0.4)
+	tween.tween_callback(_title.queue_free)
+
+
+func _fill_title(first: bool) -> void:
 	var wide := TITLE_WIDTH
 	if Touch.on and Touch.grow > 1.1:
 		# 작은 화면에서는 이름표와 할 일 종이가 커서, 그 사이의 하늘에 들어가게 쓴다
@@ -477,13 +489,6 @@ func _show_title(first: bool) -> void:
 		line.add_theme_constant_override("line_spacing", 5)
 		slip.add_child(line)
 		_title.add_child(slip)
-	_ui.add_child(_title)
-	_title.modulate.a = 0.0
-	var tween := _title.create_tween()
-	tween.tween_property(_title, "modulate:a", 1.0, 0.4).set_delay(0.5)
-	tween.tween_interval(5.0 if first else 2.2)
-	tween.tween_property(_title, "modulate:a", 0.0, 0.4)
-	tween.tween_callback(_title.queue_free)
 
 
 func _show_help() -> void:

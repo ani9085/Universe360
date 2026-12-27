@@ -134,6 +134,8 @@ func _ready() -> void:
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots") or argument.begins_with("--games"):
 			save_path = DEV_SAVE_PATH
+			if argument.begins_with("--shots="):         # 그림도 폴더마다 따로
+				save_path = DEV_SAVE_PATH.replace(".json", "_%s.json" % argument.trim_prefix("--shots=").rsplit(":", true, 1)[0].get_file().validate_filename())
 			if argument.begins_with("--smoke="):         # 검사를 나란히 돌려도 서로의 저장을 덮지 않는다
 				save_path = DEV_SAVE_PATH.replace(".json", "_%s.json" % argument.get_file().validate_filename())
 			tongue = "ko"
