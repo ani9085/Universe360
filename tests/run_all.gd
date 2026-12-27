@@ -27,6 +27,7 @@ const SUITES := {
 	"starroad": preload("res://tests/suites/test_starroad.gd"),
 	"exo": preload("res://tests/suites/test_exo.gd"),
 	"surface": preload("res://tests/suites/test_surface.gd"),
+	"screens": preload("res://tests/suites/test_screens.gd"),
 	"autonomy": preload("res://tests/suites/test_autonomy.gd"),
 	"integration": preload("res://tests/suites/test_integration.gd"),
 	"playthrough": preload("res://tests/suites/test_playthrough.gd"),

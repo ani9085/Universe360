@@ -8,7 +8,7 @@ one() { n=$1; shift; tests/run_one.sh "$@" > "$OUT/$n.log" 2>&1; }
 one files core integration playthrough &
 one moves moves games &
 one link link duel together ranks &
-one world starroad surface scenery &
+one world starroad surface scenery screens &
 one rules catalog navigation drift colony autonomy bond outing yard &
 one words alien content exo dances &
 one tongue tongue &

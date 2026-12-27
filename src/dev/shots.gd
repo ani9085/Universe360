@@ -558,6 +558,36 @@ func _act(word: String) -> void:
 			await wait(1.0)
 		"wait":
 			await wait(float(value))
+		"won":
+			# 이곳의 놀이를 별 셋으로 마치고 마을로 돌아온 지 몇 초째
+			view.play_game(0)
+			await wait(0.6)
+			_main.sheet().finished.emit(3)
+			await wait(float(value))
+		"shut":
+			# 펼친 종이를 접는다
+			_main.close_sheet()
+			await wait(0.1)
+		"post":
+			# 이곳으로 온 편지를 전한다. post=read 편지, post=reply 답장
+			var here: String = _main.session.state()["ship"]["body_id"]
+			var number := 0
+			while number < _main.session.worlds.delivery_count() and _main.session.worlds.delivery(number)["to"] != here:
+				number += 1
+			_change(func(state: Dictionary) -> void:
+				var bond := Schema.new_bond()
+				bond["greeted"] = range(_main.session.balance.native_count(here))
+				state["bonds"][here] = bond
+				state["mail"] = number)
+			await wait(0.3)
+			await _act("talk=%d" % view.folk.find(_main.session.worlds.delivery(number)["to_name"]))
+			await _act("press=편지 건네기")
+			if value == "reply":
+				await _act("press=답장 받기")
+			await wait(1.6)
+		"key":
+			# 글쇠를 누른 것처럼. key=album 이면 우표첩(B)
+			await press("u360_" + value)
 		"met":
 			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>
 			_change(func(state: Dictionary) -> void:
