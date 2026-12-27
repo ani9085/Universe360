@@ -1,10 +1,11 @@
 extends Control
 ## 연료 이름표. 우리 로켓을 눕혀 놓은 유리 연료통이라, 별빛이 꼬리에서 코 쪽으로 차오른다.
-## 다음 편지에 드는 만큼에는 종이 깃발을 꽂는다. 모자라면 깃발이 빨강이다.
+## 다음 편지에 드는 만큼에는 종이 깃발을 꽂는다. 모자라면 깃발이 빨강이고, 모자란 만큼을 우체국이 내기로 했으면 소인이 찍힌다.
 
 const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Paid := preload("res://scenes/ui/postage_paid.gd")
 const FLOW := preload("res://scenes/ui/shaders/starfuel.gdshader")
 
 const HIGH := 54.0                 ## 유리관의 굵기
@@ -16,6 +17,7 @@ var _shown := -1.0
 var _flag := -1.0
 var _words := ""
 var _flag_words := ""
+var _paid := false              ## 모자란 우표값을 우체국이 낸다
 var _tube: ColorRect
 var _front: Control
 var _tail: Texture2D = load("res://assets/things/tail.png")
@@ -64,15 +66,18 @@ func _area() -> Rect2:
 	return Rect2(left, ROOM + (_tail_size().y - HIGH) * 0.5, _wide - left - _nose_size().x + 5.0, HIGH)
 
 
-## value, flag: 0~1. flag 가 -1 이면 깃발을 뽑는다.
-func show_value(value: float, words: String, flag: float = -1.0, flag_words: String = "") -> void:
+## value, flag: 0~1. flag 가 -1 이면 깃발을 뽑는다. paid: 모자란 만큼은 우체국이 내므로 얼마가 드는지 대신 해결됐다고 적는다.
+func show_value(value: float, words: String, flag: float = -1.0, flag_words: String = "", paid: bool = false) -> void:
 	var before := _value
 	_value = clampf(value, 0.0, 1.0)
-	if words != _words or flag != _flag or flag_words != _flag_words:
+	if paid:
+		flag_words = Paid.words()
+	if words != _words or flag != _flag or flag_words != _flag_words or paid != _paid:
 		_front.queue_redraw()
 	_words = words
 	_flag = flag
 	_flag_words = flag_words
+	_paid = paid
 	if _shown < 0.0 or Settings.value("calm"):
 		_shown = _value
 		_pour()
@@ -121,18 +126,21 @@ func _draw_front() -> void:
 
 
 func _draw_flag(area: Rect2) -> void:
-	var enough := _value >= _flag - 0.0001
+	var enough := _paid or _value >= _flag - 0.0001
+	var mark := 34.0 if _paid else 0.0           # 소인이 찍힐 자리
 	var x := area.position.x + clampf(area.size.x * _flag, 3.0, area.size.x - 3.0)
 	var top := 4.0
 	_front.draw_line(Vector2(x, area.end.y - 2.0), Vector2(x, top), Ui.INK, 5.0, true)
 	_front.draw_line(Vector2(x, area.end.y - 3.0), Vector2(x, top + 1.0), Ui.STAMP_PAPER if enough else Ui.POSTBOX, 2.0, true)
 	var font := Ui.font("bold")
-	var high := Ui.fitted(_flag_words, "bold", Ui.SMALL, _wide - 60.0)
-	var wide := font.get_string_size(_flag_words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x + 26.0
+	var high := Ui.fitted(_flag_words, "bold", Ui.SMALL, _wide - 60.0 - mark)
+	var wide := font.get_string_size(_flag_words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x + 26.0 + mark
 	var side := 1.0 if x + wide < _wide else -1.0
 	var points := PackedVector2Array([Vector2(x, top), Vector2(x + side * wide, top), Vector2(x + side * (wide - 9.0), top + 15.0), Vector2(x + side * wide, top + 30.0), Vector2(x, top + 30.0)])
 	_front.draw_colored_polygon(points, Ui.STAMP_PAPER if enough else Ui.POSTBOX)
 	points.append(points[0])
 	_front.draw_polyline(points, Ui.INK, 2.0, true)
 	var left := x + 9.0 if side > 0.0 else x - wide + 17.0
-	_front.draw_string(font, Vector2(left, top + 15.0 + high * 0.36), _flag_words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.INK if enough else Ui.PAPER)
+	if _paid:
+		Paid.draw_mark(_front, Vector2(left + 13.0, top + 15.0), 12.0, Ui.AIRBLUE, 0.0)
+	_front.draw_string(font, Vector2(left + mark, top + 15.0 + high * 0.36), _flag_words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.AIRBLUE if _paid else (Ui.INK if enough else Ui.PAPER))
