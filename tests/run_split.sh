@@ -5,7 +5,7 @@ OUT="${1:-docs/evidence/_tmp/suites}"
 mkdir -p "$OUT"
 export OUT
 one() { n=$1; shift; tests/run_one.sh "$@" > "$OUT/$n.log" 2>&1; }
-one files core integration playthrough &
+one files core integration playthrough envelope &
 one moves moves games &
 one link link duel together ranks &
 one world starroad surface scenery &

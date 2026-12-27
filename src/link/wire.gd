@@ -2,7 +2,7 @@ extends RefCounted
 ## 같이 놀 때 오가는 말. 묶고 푸는 일과 '받아도 되는 말인가'만 본다. 화면도 연결도 모른다.
 ## 다른 컴퓨터에서 온 것은 믿지 않는다: 모르는 말, 너무 큰 말, 모양이 다른 말은 버린다.
 
-const NUMBER := 4                        ## 오가는 말의 판 번호. 말의 모양이 바뀌면 올린다
+const NUMBER := 5                        ## 오가는 말의 판 번호. 말의 모양이 바뀌면 올린다
 const PORT := 47360
 const CROWD := 4                         ## 한 방에 모이는 사람 수(방을 연 사람까지)
 const SMALL := 16384                     ## 손님이 보내는 말의 크기 한도(바이트)
@@ -37,8 +37,8 @@ const SHAPES := {
 const FROM_GUEST: Array = ["hello", "hero", "badge", "ask", "lost", "pose", "card", "move", "call", "reply", "play", "bye"]
 const FROM_HOST: Array = ["no", "crew", "start", "stop", "state", "did", "deny", "tick", "check", "pose", "card", "move", "lift", "call", "reply", "play", "bye"]
 const QUICK: Array = ["pose"]            ## 하나쯤 빠져도 되는 말
-## 손님이 부탁할 수 있는 일. 떠나고 내리는 일은 방을 연 선장이 정한다.
-const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT",
+## 손님이 부탁할 수 있는 일. 떠나고 내리는 일은 방을 연 선장이 정한다. 첫 편지는 누가 받아도 함께 쓰는 가방에 든다.
+const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT", "TAKE_LETTER", "READ_SLIP",
 		"BUILD", "TRANSFER", "SET_AUTOPILOT"]
 
 

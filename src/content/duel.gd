@@ -244,6 +244,7 @@ static func land(session: RefCounted, id: String, seed: int) -> void:
 	state["hero"] = PLAIN
 	state["ship"]["mode"] = Schema.ORBIT
 	state["ship"]["body_id"] = id
+	state["first_letter"] = true
 	if id not in state["discovered"]:
 		state["discovered"].append(id)
 	router.restore(state)

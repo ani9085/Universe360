@@ -2,7 +2,7 @@ extends RefCounted
 ## 이웃과의 사이(친밀도)·배달·중계소 놀이 규칙.
 ## 계약: apply(state, command) -> {ok, code, message, state}. 입력 상태는 고치지 않는다.
 ##   CHOOSE_HERO{hero_id}  GREET{place_id, neighbour_id}  GIFT{place_id}  COLLECT{place_id, item_id}
-##   PLAY{place_id, stars}  GAZE{place_id}  DELIVER{place_id}  SLINGSHOT{place_id, stars}  TRIP{trip_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
+##   PLAY{place_id, stars}  GAZE{place_id}  TAKE_LETTER{}  DELIVER{place_id}  READ_SLIP{slip}  SLINGSHOT{place_id, stars}  TRIP{trip_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
 ##
 ## 규칙(모두 게임 설정):
 ##  * 얻은 점수 × 지금 단계의 배율만큼 연료가 바로 찬다. 단계가 오르면 연료 탱크도 커진다.
@@ -45,8 +45,12 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _dance(state, command)
 		"GAZE":
 			return _gaze(state, command)
+		"TAKE_LETTER":
+			return _take_letter(state)
 		"DELIVER":
 			return _deliver(state, command)
+		"READ_SLIP":
+			return _read_slip(state, command)
 		"SLINGSHOT":
 			return _slingshot(state, command)
 		"TRIP":
@@ -254,6 +258,29 @@ func _dance(state: Dictionary, command: Dictionary) -> Dictionary:
 	return Schema.result(true, "OK", message, next)
 
 
+## 국장님이 건넨 첫 편지를 가방에 넣는다. 국장님과 인사했는지와는 따로 적는다: 인사만 하고 돌아섰으면 다음에 다시 건네고,
+## 지도부터 폈으면 떠나기 바로 앞에 건넨다. 이미 가방에 있으면 그대로다(함께 여행하는 친구가 먼저 받았을 수 있다).
+func _take_letter(state: Dictionary) -> Dictionary:
+	var next := state.duplicate(true)
+	if state["first_letter"]:
+		return Schema.result(true, "OK", "", next)
+	if state["ship"]["body_id"] != Schema.EARTH or state["ship"]["mode"] == Schema.FLIGHT:
+		return _error(state, "NO_LETTER", Say.t("첫 편지는 지구의 국장님이 가지고 있어요."))
+	next["first_letter"] = true
+	return Schema.result(true, "OK", "", next)
+
+
+## 국장님의 쪽지를 받았다. 같은 쪽지는 여행 내내 한 번만 온다.
+func _read_slip(state: Dictionary, command: Dictionary) -> Dictionary:
+	var slip: Variant = command.get("slip")
+	if slip not in Schema.SLIPS:
+		return _error(state, "INVALID_TARGET", Say.t("알 수 없는 명령이에요."))
+	var next := state.duplicate(true)
+	if slip not in next["slips"]:
+		next["slips"].append(slip)
+	return Schema.result(true, "OK", "", next)
+
+
 ## 지금 들고 있는 편지를 받는 이에게 전한다. 답장과 함께 다음 편지를 맡는다.
 func _deliver(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
@@ -262,6 +289,8 @@ func _deliver(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_TARGET", Say.t("전할 편지를 모두 전했어요."))
 	if post["to"] != place_id:
 		return _error(state, "INVALID_TARGET", Say.t("이 편지는 %s에 있는 %s에게 가는 편지예요.") % [_worlds.title(post["to"]), post["to_name"]])
+	if not state["first_letter"]:
+		return _error(state, "NO_LETTER", Say.t("첫 편지는 지구의 국장님이 가지고 있어요."))
 	var next := state.duplicate(true)
 	next["mail"] = int(next["mail"]) + 1
 	_open(next, place_id)

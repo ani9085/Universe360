@@ -23,7 +23,7 @@ const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
 const Bond := preload("res://src/bond/outing.gd")
 
-const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "DIG", "SPIN", "YARD", "STAMP"]
+const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "DIG", "SPIN", "YARD", "STAMP", "TAKE_LETTER"]
 
 var catalog: RefCounted
 var balance: RefCounted

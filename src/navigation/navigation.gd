@@ -117,6 +117,9 @@ func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 	var short: bool = quoted["short"] and command.get("short") == true
 	if not quoted["ok"] and not short:
 		return _error(state, quoted["code"], quoted["message"])
+	# 화면은 떠나기 바로 앞에 봉투를 건네므로(main.gd 의 depart) 여기서 막히는 사람은 없다
+	if not state["first_letter"] and state["ship"]["body_id"] == Schema.EARTH:
+		return _error(state, "NO_LETTER", Say.t("첫 편지를 가방에 넣고 떠나요. 국장님이 들고 기다려요."))
 	var next := state.duplicate(true)
 	var ship: Dictionary = next["ship"]
 	ship["origin_id"] = ship["body_id"]

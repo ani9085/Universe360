@@ -36,9 +36,33 @@ static func _schema(t: RefCounted) -> void:
 	t.ok(state["colonies"].is_empty(), "기지 없음")
 	t.ok(state["bonds"].is_empty() and state["relays"].is_empty() and state["mail"] == 0, "사이·중계소·배달 기록 없음")
 	t.eq(game.router.peek()["hero"], "haru", "검사용 세션은 하루로 시작")
+	t.eq(Schema.new_state(7)["first_letter"], false, "첫 편지는 아직 국장님이 가지고 있다")
+	t.eq(state["slips"], [], "국장님의 쪽지는 아직 없다")
+
+	t.suite("core/schema — 첫 편지 칸이 없던 저장")
+	# [무엇, 전한 편지, 로켓이 있는 곳, 로켓의 상태, 가방에 들었는지]
+	for old: Array in [["지구에 내려 있고 한 통도 전하지 않음", 0, Schema.EARTH, Schema.SURFACE, false], ["지구 둘레에 떠 있음", 0, Schema.EARTH, Schema.ORBIT, false],
+			["지구를 막 떠나 날아가는 중", 0, Schema.EARTH, Schema.FLIGHT, true], ["달에 닿았지만 아직 전하지 않음", 0, Schema.MOON, Schema.SURFACE, true],
+			["한 통 전하고 지구로 돌아옴", 1, Schema.EARTH, Schema.SURFACE, true]]:
+		var before: Dictionary = Schema.new_state(7)
+		before["mail"] = old[1]
+		before["ship"].merge({"body_id": old[2], "mode": old[3]}, true)
+		if old[3] == Schema.FLIGHT:
+			before["ship"].merge({"destination_id": Schema.MOON, "origin_id": Schema.EARTH, "travel_ticks_total": 9, "travel_ticks_remaining": 4}, true)
+		before.erase("first_letter")
+		before.erase("slips")
+		t.ok(not Schema.is_valid(before), "%s: 칸이 없는 상태는 그대로는 쓰지 않는다" % old[0])
+		var fixed := Schema.normalize(before)
+		t.ok(Schema.is_valid(fixed) and fixed["first_letter"] == old[4] and fixed["slips"] == [], "%s: 첫 편지는 %s" % [old[0], "가방에 있다" if old[4] else "국장님이 건넨다"])
 
 	t.suite("core/schema — 잘못된 상태 거부")
 	var broken: Dictionary = state.duplicate(true)
+	broken["first_letter"] = 1
+	t.ok(not Schema.is_valid(broken), "참거짓이 아닌 first_letter 거부")
+	broken = state.duplicate(true)
+	broken["slips"] = [3]
+	t.ok(not Schema.is_valid(broken), "글이 아닌 slips 거부")
+	broken = state.duplicate(true)
 	broken["ship"]["fuel"] = -1
 	t.ok(not Schema.is_valid(broken), "음수 연료 거부")
 	broken = state.duplicate(true)
@@ -197,7 +221,7 @@ static func _save(t: RefCounted) -> void:
 	t.suite("core/save — 예전 저장(v2)을 옮겨 온다")
 	var old: Dictionary = original.duplicate(true)
 	old["schema_version"] = 2
-	for key: String in ["hero", "bonds", "relays", "mail", "capsule", "letters"]:
+	for key: String in ["hero", "bonds", "relays", "mail", "capsule", "letters", "first_letter", "slips"]:
 		old.erase(key)
 	var old_colony: Dictionary = old["colonies"][Schema.MOON]
 	old_colony["friends"] = [0, 2]
@@ -214,6 +238,7 @@ static func _save(t: RefCounted) -> void:
 	var moved: Dictionary = other.router.snapshot()
 	t.eq(moved["schema_version"], 3, "v3 으로 바뀐다")
 	t.eq(moved["hero"], "haru", "주인공은 하루로 이어진다")
+	t.eq(moved["first_letter"], moved["ship"]["body_id"] != Schema.EARTH, "지구를 떠나 있던 여행이면 첫 편지는 가방에 있다")
 	t.eq(moved["bonds"][Schema.MOON]["greeted"], [0, 2], "인사한 이웃을 옮긴다")
 	t.eq(moved["bonds"][Schema.MOON]["found"], [1, 3], "이제 없는 번호의 보물은 뺀다")
 	t.eq(moved["bonds"][Schema.MOON]["points"], 2 * 6 + 20 + 30 + 2 * 3, "한 일을 친밀도로 바꾼다")
