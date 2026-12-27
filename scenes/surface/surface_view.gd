@@ -75,6 +75,8 @@ var stage: Node3D             ## 놀이하는 동안의 무대
 var gazing: Node3D            ## 이웃과 별을 보는 동안의 자리
 var floor_: Node              ## 춤판: 주인공의 춤과 표정, 따라 추는 이웃들
 var _drawing: Node3D          ## 첫인사 때 땅에 그린 그림
+var _hill_wait: Tween         ## 산을 가리키기까지 기다리는 시간
+var _hill_shown := false      ## 이번 이야기에서 산을 이미 가리켰는가
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
 
 var _session: RefCounted
@@ -1055,12 +1057,17 @@ func talk_to(index: int) -> void:
 		sheet.remembered = Greetings.on_return(bond, index, not Alien.tongue(_place).is_empty())
 		if not sheet.remembered.is_empty():
 			_main.greeted_again.append(_place)
+	_hill_shown = false
 	sheet.gestured.connect(func(kind: String) -> void:
 		_chat_wait = 4.0
 		if kind.begins_with("hello:") or kind.begins_with("again:"):
 			_chat_wait = 6.0
 			_main.greeted_again.append(_place)
 			_act_hello(kind.get_slice(":", 1), index, kind.begins_with("again:"))
+			if kind.begins_with("hello:"):
+				_show_hill(sheet, index, 2.7 if kind.get_slice(":", 1) in ["wave", "echo"] else 5.2)
+		elif kind == "word":
+			_show_hill(sheet, index, 1.8)
 		elif kind == "hand":
 			# 국장님이 첫 편지를 건넨다
 			node.wave(1.2)
@@ -1113,6 +1120,32 @@ func _act_hello(kind: String, index: int, again: bool) -> void:
 			"ink": ground.darkened(0.62) if ground.get_luminance() > 0.35 else ground.lightened(0.72)}, again)
 	if _drawing != null:
 		add_child(_drawing)
+
+
+## '산'이라는 말을 가르쳐 준 이웃은 진짜 산이 있는 쪽을 가리키고, 카메라가 그 산을 잠깐 보여 준다. 한 번 이야기할 때 한 번만 한다.
+## 낱말이 종이에 보일 때만 한다. 휴대폰에서는 몸짓을 주고받는 동안 낱말이 접혀 있어서, 인사말과 함께 나올 때 보여 준다.
+func _show_hill(sheet: Control, index: int, wait: float) -> void:
+	if _hill_shown or world.scenery.hills.is_empty() or _session.worlds.neighbour(_place, index, _session.captain_id()).get("means", "") != "산":
+		return
+	var node: Node3D = folk.people[index]["node"]
+	var hill: Dictionary = world.scenery.hills.reduce(func(near: Dictionary, one: Dictionary) -> Dictionary:
+		return one if folk.way_of(index).angle_to(one["way"]) < folk.way_of(index).angle_to(near["way"]) else near)
+	if _hill_wait != null:
+		_hill_wait.kill()
+	_hill_wait = node.create_tween()
+	_hill_wait.tween_interval(wait)
+	_hill_wait.tween_callback(func() -> void:
+		if _talking != index or not is_instance_valid(sheet) or not sheet.shows_word():
+			return
+		_hill_shown = true
+		_chat_wait = maxf(_chat_wait, 5.0)
+		node.point(Walker.tangent(hill["way"] - folk.way_of(index), folk.way_of(index)), 3.4)
+	)
+	_hill_wait.tween_interval(1.1)
+	_hill_wait.tween_callback(func() -> void:
+		if _talking == index and _hill_shown:
+			walker.glance(hill, 1.9)
+	)
 
 
 func _rub_out() -> void:

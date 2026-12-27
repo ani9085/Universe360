@@ -34,6 +34,7 @@ static func run(t: RefCounted) -> void:
 	_crowded(t)
 	_outside(t)
 	_faces(t)
+	_pointing(t)
 	_welcome(t)
 
 
@@ -200,6 +201,25 @@ static func _faces(t: RefCounted) -> void:
 	t.ok(farthest <= Walker.TALK_FAR, "카메라는 %.0f m 까지만 물러난다(가장 멀리 %.1f m)" % [Walker.TALK_FAR, farthest])
 	t.eq(Walker.talk_view(0.62, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 짧으면 늘 보던 자리 그대로다")
 	t.eq(Walker.talk_view(1.0, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 없을 때도 그대로다")
+
+
+static func _pointing(t: RefCounted) -> void:
+	t.suite("screens — 산이라는 말을 가르치며 진짜 산을 가리킨다")
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	var made: Array = Neighbours.figure_of("sol.mars", 4, {})
+	var doll: Node3D = Figure.new().setup(made[0], made[1])
+	root.add_child(doll)
+	doll.rotation.y = 0.7
+	for turn: int in range(12):
+		var way := Vector3(sin(turn * TAU / 12.0 + 0.1), 0, cos(turn * TAU / 12.0 + 0.1))
+		doll.point(way, 1.0)
+		var best := -1.0
+		for side: int in range(2):
+			best = maxf(best, (doll.global_basis.orthonormalized() * Basis.from_euler(doll.arm_pose[side]) * Vector3.DOWN).dot(way))
+		t.ok(best > 0.98, "%d도 쪽을 팔이 가리킨다(%.3f)" % [turn * 30, best])
+	doll.free()
+	var people: Array = t.session(360, false).worlds.neighbours("sol.mars", "haru")
+	t.eq(people.filter(func(one: Dictionary) -> bool: return one["means"] == "산").size(), 1, "화성에 '산'을 가르쳐 주는 이웃이 한 명 있다")
 
 
 static func _welcome(t: RefCounted) -> void:

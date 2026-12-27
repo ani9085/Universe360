@@ -665,6 +665,24 @@ static func _corners_of(mesh: ArrayMesh) -> PackedVector3Array:
 	return best
 
 
+## 한 팔을 곧게 뻗어 way(월드 방향) 쪽을 가리키고 그쪽을 바라본다. 등 뒤라도 가까운 쪽 팔을 쓴다.
+func point(way: Vector3, seconds: float) -> void:
+	var to := (global_basis.orthonormalized().inverse() * way).normalized()
+	var right := to.x >= 0.0 or _arms.size() < 2
+	var turn := atan2(-to.z, to.x) if right else atan2(to.z, -to.x)
+	var rest := Vector3(0, 0, 0.12)
+	arm_pose = [Vector3(0, turn, 1.62), -rest] if right else [rest, Vector3(0, turn, -1.62)]
+	_wave = 0.0
+	_cheer = 0.0
+	look(atan2(-to.x, -to.z))
+	var tween := create_tween()
+	tween.tween_interval(seconds)
+	tween.tween_callback(func() -> void:
+		arm_pose = []
+		look(0.0)
+	)
+
+
 ## 고개를 돌려 바라본다(왼쪽/오른쪽, 위/아래, 라디안)
 func look(yaw: float, pitch: float = 0.0) -> void:
 	_look_target = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.5))

@@ -330,6 +330,12 @@ func _show_word() -> void:
 	mean.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(mean)
 	_extra.add_child(line)
+	gestured.emit.call_deferred("word")
+
+
+## 이곳 말의 낱말이 지금 종이에 보이는가
+func shows_word() -> bool:
+	return _line != null and _line.visible
 
 
 # ── 할 수 있는 일 ──
