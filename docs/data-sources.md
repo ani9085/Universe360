@@ -381,6 +381,22 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - Hipparcos: ESA 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200.
 - 2MASS Redshift Survey: Huchra et al. 2012, ApJS 199, 26.
 
+## 음악
+
+가락과 편곡은 모두 이 게임을 위해 새로 지었습니다(`tools/music/songs.py`). 소리는 아래의 녹음을 한 음씩 높이와 길이를 바꿔 이어 붙인 것입니다. 녹음 파일 자체는 게임에도 저장소에도 없습니다.
+이용 조건은 악보 프로그램(sheet-music)의 출처 안내와 그 이력에서 2026-12-27에 확인했습니다.
+
+| 녹음 | 만든 이 | 이용 조건 |
+|---|---|---|
+| 피아노: [Salamander Grand Piano V3](https://github.com/Tonejs/audio/tree/master/salamander) | Alexander Holm | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (이름을 밝힌다) |
+| 가야금, 거문고, 대금, 해금, 아쟁, 장구, 용고, 징: [국악기 디지털 음원](https://www.gugak.go.kr/digitaleum/) (2018) | 국립국악원 | 공공누리 제1유형 (출처를 밝힌다) |
+| 연주회장의 울림: [Sir Jack Lyons Concert Hall](https://www.openair.hosted.york.ac.uk/?page_id=685) | AudioLab, University of York (OpenAIR) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (이름을 밝힌다) |
+| 현악기, 관악기, 하프, 글로켄슈필, 팀파니: [VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/) | Versilian Studios | CC0 1.0 |
+| 색소폰: VCSL, 드럼: [Virtuosity Drums](https://versilian-studios.com/virtuosity-drums/) | Versilian Studios | CC0 1.0 |
+| 기타와 베이스: FreePats Spanish Classical Guitar, Electric Bass YR | FreePats | CC0 1.0 |
+
+이름을 밝혀야 하는 셋은 게임의 "만든 사람들"에도 적혀 있습니다.
+
 ## 상상으로 만든 것
 
 별빛 우체국과 집배원, 이웃과 그들의 말과 글자, 보물 지도와 돌림판, 부탁과 놀이, 꼬마 행성의 모양·크기·지형, 자원과 시설, 우표값과 이동 시간은 모두 게임 설정입니다.

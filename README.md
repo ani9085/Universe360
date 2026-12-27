@@ -7,7 +7,7 @@
 
 - **엔진**: Godot 4.7.2 (`4.7.2.stable.official.ed1daf0bf`), GDScript, 컴퓨터는 Forward+, 휴대폰은 Mobile 렌더러
 - **대상**: Windows x64(1920×1080 기준)와 안드로이드 휴대폰·태블릿(arm64). 인터넷·외부 서버·LLM 없이 실행됩니다. 친구와 놀 때만 같은 와이파이나 인터넷을 씁니다.
-- **자산**: 모형·무늬·아이콘·소리·음악은 모두 이 저장소의 코드로 만듭니다. 밖에서 가져온 것은 글꼴 세 가지(SIL OFL)와 행성 카드의 우주 사진 스무 장(NASA, ESA/Hubble, ESO. [출처](assets/photos/README.md))뿐입니다.
+- **자산**: 모형·무늬·아이콘·효과음은 모두 이 저장소의 코드로 만들고, 음악은 새로 지은 가락을 진짜 악기 녹음으로 구웠습니다([만드는 법](tools/music/README.md), [녹음의 출처](docs/data-sources.md#음악)). 그 밖에 가져온 것은 글꼴 세 가지(SIL OFL)와 행성 카드의 우주 사진 스무 장(NASA, ESA/Hubble, ESO. [출처](assets/photos/README.md))뿐입니다.
 
 | | |
 |---|---|
@@ -244,7 +244,7 @@ tools/film.sh play                     # 오프닝부터 달의 첫 놀이까지
 | `src/catalog/` | 천체 카탈로그(출처 포함), 궤도 모델, 은하 지도 자료 |
 | `src/navigation/` | 이동·연료·착륙·이륙·보급·무료 귀환, 연료가 떨어졌을 때의 세 가지 길 |
 | `src/colony/`, `src/autonomy/` | 지형·산과 강·자원·건설·전기·연구 / 추천·자율 건설·할 일 |
-| `src/ui/` | 종이 화면 부품, 아이콘, 효과음과 음악 합성, 설정, 손에 맞춘 크기(`touch.gd`), 그리기 단계(`finish.gd`) |
+| `src/ui/` | 종이 화면 부품, 아이콘, 효과음 합성, 음악 틀기, 설정, 손에 맞춘 크기(`touch.gd`), 그리기 단계(`finish.gd`) |
 | `scenes/title/`, `scenes/main/` | 오프닝, 시작 화면, 화면 전환과 공통 단축키 |
 | `scenes/surface/`, `scenes/characters/` | 걸어 다니는 꼬마 행성, 이웃, 기지, 춤판, 캐릭터의 움직임·춤·표정 |
 | `src/link/`, `scenes/together/` | 친구와 잇기(방, 같은 명령을 같은 차례로 따라 하기, 말카드, 춤과 표정, 인터넷 방 번호, 스팀) / 같이 놀기 화면, 시합 지도, 깃발 대결 |
@@ -254,6 +254,7 @@ tools/film.sh play                     # 오프닝부터 달의 첫 놀이까지
 | `tools/android/` | 안드로이드 앱 만들기, 앱 아이콘과 켜지는 그림 |
 | `tools/epic/`, `addons/dear_epic/` | 에픽 플러그인 받기와 등록 점검, 앱을 만들 때 에픽 라이브러리를 넣는 일 |
 | `data/` | 천체·은하 지도·행성 이야기·편지·규칙 수치, 옮긴 글(`lang/`) |
+| `assets/music/`, `tools/music/` | 진짜 악기 녹음으로 구운 곡과 그 악보, 굽고 재는 스크립트 |
 | `assets/models/`, `tools/models/` | 점토 모형과 그것을 빚고, 삼각형을 줄이고, 앞뒤를 견주는 스크립트 |
 | `tests/` | 헤드리스 테스트와 JPL Horizons 기준값 |
 | `docs/` | [설계](docs/design.md), [데이터 출처](docs/data-sources.md), [검증 기록](docs/verification.md), [출시 절차](docs/release.md), 원본 명세(`spec/`) |
