@@ -7,6 +7,8 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Check := preload("res://tests/tongue_check.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
+const ABREAST := 6
+
 
 static func run(t: RefCounted) -> void:
 	_pages(t)
@@ -105,15 +107,26 @@ static func _counts(t: RefCounted) -> void:
 	t.eq(guessed, ["ko", "zh", "tw", "tw", "tw", "zh", "ru", "it", "pl", "pt", "en"], "기기의 말 설정에서 화면 말을 고른다")
 
 
-## 말은 켤 때 한 번 정하므로, 다른 말로 켠 게임은 따로 띄워서 본다.
+## 말은 켤 때 한 번 정하므로, 다른 말로 켠 게임은 따로 띄워서 본다. 하나씩 기다리면 오래 걸려 ABREAST 개씩 나란히 띄운다.
 static func _whole(t: RefCounted) -> void:
-	for tongue: String in Say.TONGUES:
-		if tongue == "ko":
-			continue
+	var waiting: Array = Say.TONGUES.keys().filter(func(tongue: String) -> bool: return tongue != "ko")
+	var running := {}
+	var codes := {}
+	while not waiting.is_empty() or not running.is_empty():
+		while running.size() < ABREAST and not waiting.is_empty():
+			var next: String = waiting.pop_front()
+			DirAccess.remove_absolute(Check.REPORT % next)          # 앞서 돌린 것의 기록을 이번 것으로 잘못 읽지 않게
+			running[next] = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/tongue_check.gd", "--", next])
+		OS.delay_msec(100)
+		for tongue: String in running.keys():
+			if not OS.is_process_running(running[tongue]):
+				codes[tongue] = OS.get_process_exit_code(running[tongue])
+				running.erase(tongue)
+	for tongue: String in codes:
 		t.suite("tongue — %s 로 켠 게임" % Say.TONGUES[tongue])
-		var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/tongue_check.gd", "--", tongue])
-		var lines: PackedStringArray = FileAccess.get_file_as_string(Check.REPORT).split("\n")
-		t.ok(code == 0, "세계·이웃·외계행성·놀이·별자리의 글이 모두 옮겨졌다")
+		var code: int = codes[tongue]
+		var lines: PackedStringArray = FileAccess.get_file_as_string(Check.REPORT % tongue).split("\n")
+		t.ok(code == 0 and lines[-1].begins_with("통과"), "세계·이웃·외계행성·놀이·별자리의 글이 모두 옮겨졌다")
 		if code != 0:
 			for line: String in lines.slice(maxi(0, lines.size() - 40)):
 				print("    ", line)

@@ -6,7 +6,8 @@ mkdir -p "$OUT"
 export OUT
 one() { n=$1; shift; tests/run_one.sh "$@" > "$OUT/$n.log" 2>&1; }
 one files core integration playthrough envelope &
-one moves moves games &
+one moves moves &
+one games games &
 one link link duel together ranks &
 one world starroad surface scenery screens &
 one rules catalog navigation drift colony autonomy bond outing yard &
@@ -15,7 +16,7 @@ one tongue tongue &
 one sound sound opening &
 wait
 pass=0; fail=0; bad=0
-for n in files moves link world rules words tongue sound; do
+for n in files moves games link world rules words tongue sound; do
   line=$(grep "^통과" "$OUT/$n.log")
   if [ -z "$line" ]; then echo "$n: 끝나지 않음"; bad=1; continue; fi
   pass=$((pass + $(echo "$line" | grep -o "[0-9]*" | sed -n 1p)))

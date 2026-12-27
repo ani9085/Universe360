@@ -2,6 +2,7 @@
 # 안드로이드 앱을 만든다.
 #   tools/android/export.sh          휴대폰과 태블릿에 까는 앱(arm64) → build/android/DearUniverse.apk
 #   tools/android/export.sh test     이 컴퓨터의 가상 휴대폰에 까는 앱(x86_64, 기록이 자세함) → build/android/DearUniverse-test.apk
+#   tools/android/export.sh bench    진짜 휴대폰이나 패드에서 재는 앱(arm64, 사람에게 주는 것과 같은 틀에 검사 인자만 읽음) → build/android/DearUniverse-bench.apk
 #   시험용 앱에는 emulator 표시가 붙는다. 장면 간격 조절(Swappy)이 에뮬레이터에서는 까만 화면을 만들어서 끄고, 검사 인자를 파일에서 읽는다.
 # 에픽 플러그인(tools/epic/fetch.sh)이 있으면 Gradle 로 묶는다. 처음 한 번은 구글과 메이븐 저장소에서 라이브러리를 받는다.
 #   플러그인이 없으면 미리 만들어진 틀에 담는다(인터넷으로 같이 놀기가 빠진다).
@@ -52,6 +53,9 @@ export APPDATA="$(cygpath -w "$PWD/build/android/home")"
 if [ "$KIND" = test ]; then
 	sed -i 's#^architectures/arm64-v8a=true#architectures/arm64-v8a=false#; s#^architectures/x86_64=false#architectures/x86_64=true#; /^name="Android"/,/^\[preset.1.options/s#^custom_features=""#custom_features="emulator"#' export_presets.cfg
 	MODE=--export-debug; OUT=build/android/DearUniverse-test.apk
+elif [ "$KIND" = bench ]; then
+	sed -i '/^name="Android"/,/^\[preset.1.options/s#^custom_features=""#custom_features="bench"#' export_presets.cfg
+	MODE=--export-release; OUT=build/android/DearUniverse-bench.apk
 else
 	MODE=--export-release; OUT=build/android/DearUniverse.apk
 fi

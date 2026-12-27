@@ -212,8 +212,8 @@ def stonecairn():
     y = 0.0
     for i, (r, h) in enumerate(((0.62, 0.20), (0.54, 0.17), (0.47, 0.17), (0.40, 0.14), (0.33, 0.14), (0.25, 0.12), (0.17, 0.10))):
         col = ('#9aa3ab', '#b7bcbf', '#87919b', '#c4c0b6')[i % 4]
-        f.add(bump(ell((rng.uniform(-0.05, 0.05), y + h, rng.uniform(-0.05, 0.05)), (r, h * 1.12, r * 0.92)), 0.018, 4.5, i), col, 0.0, 0.01)
-        y += h * 1.80
+        f.add(bump(ell((rng.uniform(-0.05, 0.05), y + h, rng.uniform(-0.05, 0.05)), (r, h * 1.12, r * 0.92)), 0.018, 4.5, i), col, 0.02, 0.01)
+        y += h * 1.66
     f.add(inter(lambda p: np.sqrt(p[:, 0] ** 2 + p[:, 2] ** 2) - 0.20, lambda p, y=y: np.abs(p[:, 1] - y + 0.02) - 0.05, k=0.05), SNOW, 0.05, 0.02)
     f.add(bump(ell((0.05, 0.02, 0), (0.95, 0.13, 0.85)), 0.02, 4.0), SNOW, 0.08, 0.03)
     f.cut(below(-0.10), 0.0)

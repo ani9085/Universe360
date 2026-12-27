@@ -112,7 +112,7 @@ def snowdome():
     f = Field(0.012)
     for k in range(5):
         y = 0.22 + k * 0.36
-        f.add(cyl((0, y, 0), 1.72, 0.17, 0.15), '#d8b58a' if k % 2 else '#c9a176', 0.0, 0.02)
+        f.add(cyl((0, y, 0), 1.72, 0.20, 0.15), '#d8b58a' if k % 2 else '#c9a176', 0.0, 0.02)
     f.add(inter(ell((0, 1.72, 0), (2.25, 1.45, 2.15)), above(1.66), k=0.18), '#f7fbfd', 0.04, 0.02)
     for a in np.arange(0, 2 * np.pi, 0.42):                                                                     # 처마의 고드름과 눈덩이
         x, z = np.sin(a), np.cos(a)
@@ -233,6 +233,7 @@ def icespire():
             side_ = np.max(np.stack([np.abs((q @ u) * np.cos(k * np.pi / 3) + (q @ w) * np.sin(k * np.pi / 3)) for k in range(3)]), 0)
             return np.maximum(side_ - r * (1 - 0.18 * np.clip(t / n, 0, 1)), (t - n + r * 0.9) * 0.62 + side_ * 0.62 - r * 0.42)
         g.add(pillar, '#e8f4fb', 0.02, 0.02)
+    g.cut(below(-0.30), 0.0)                                   # 기둥 식에는 아래 끝이 없다
     f = Field(0.008)
     f.add(bump(ell((0, 0.0, 0), (1.05, 0.26, 0.95)), 0.04, 3.5), '#f7fbfd', 0)
     f.cut(below(-0.14), 0.0)
