@@ -232,18 +232,31 @@ func _beat_at(beat: int) -> Vector2:
 	return Vector2(STRIP.position.x + STRIP.size.x * _moments[beat], STRIP.get_center().y)
 
 
+## 번호 동그라미의 한가운데
+func _dot_at(beat: int) -> Vector2:
+	return Vector2(_beat_at(beat).x, STRIP.end.y + 42.0)
+
+
+## 누른 자리의 박자. 기록지의 물결과 그 아래 번호가 한 칸이다. 벗어나면 -1
+func beat_under(at: Vector2) -> int:
+	if not STRIP.grow(20).merge(Rect2(_dot_at(0), Vector2.ZERO).grow(32)).has_point(at):
+		return -1
+	var best := 0
+	for beat: int in range(BEATS):
+		if absf(_beat_at(beat).x - at.x) < absf(_beat_at(best).x - at.x):
+			best = beat
+	return best
+
+
 func touch(at: Vector2, kind: String) -> void:
 	if _state != "answer":
 		return
 	if _kind == "beat":
-		var best := 0
-		for beat: int in range(BEATS):
-			if absf(_beat_at(beat).x - at.x) < absf(_beat_at(best).x - at.x):
-				best = beat
-		if STRIP.grow(20).has_point(at):
-			_cursor = best
+		var beat := beat_under(at)
+		if beat >= 0:
+			_cursor = beat
 			if kind == "down":
-				_choose(best)
+				_choose(beat)
 	elif kind in ["down", "move"] and (kind == "down" or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) and at.y < 545.0:
 		_period = clampf(lerpf(25.0, 150.0, (at.x - PLOT.position.x) / PLOT.size.x), 25.0, 150.0)
 		_solve()
@@ -302,7 +315,7 @@ func _paint_strip(c: Control) -> void:
 			c.draw_line(Vector2(x, STRIP.end.y - 58), Vector2(x, STRIP.end.y - 32), Color(ink_b, 0.9), 4.0)
 	if phase == "play" and _state != "print":
 		for beat: int in range(BEATS):
-			var at := Vector2(_beat_at(beat).x, STRIP.end.y + 42.0)
+			var at := _dot_at(beat)
 			var chosen := beat == _cursor
 			if beat in _wrong_at:
 				c.draw_line(at + Vector2(-9, -9), at + Vector2(9, 9), Ui.INK_SOFT, 3.0, true)

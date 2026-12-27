@@ -172,11 +172,14 @@ static func _missions(t: RefCounted) -> void:
 	var early: RefCounted = t.Session.new(t.TEST_SAVE)
 	early.autosave_enabled = false
 	early.begin(360, "bori")
-	t.ok(not str(early.missions.current(early.state())["hint"]).contains("지구"), "지구에 있을 때는 바로 걸어갈 곳을 말한다")
+	t.eq(early.missions.current(early.state())["id"], "greet_chief", "지구에서는 국장님께 인사하는 것이 먼저다")
 	t.arrive(early, MOON)
-	t.ok(str(early.missions.current(early.state())["hint"]).contains("지구"), "다른 별에 있으면 국장님이 지구에 있다고 말한다")
+	t.eq(early.missions.current(early.state())["id"], "deliver:d01", "인사하지 않고 떠나면 지구로 돌려보내지 않고 첫 편지를 전하게 한다")
 	early.dispatch({"type": "LAND", "body_id": MOON})
-	t.ok(str(early.missions.current(early.state())["hint"]).contains("지구"), "내린 뒤에도 그대로다")
+	t.eq(early.missions.current(early.state())["id"], "deliver:d01", "내린 뒤에도 그대로다")
+	var back: Dictionary = early.state().duplicate(true)
+	back["ship"]["body_id"] = "sol.earth"
+	t.eq(early.missions.current(back)["id"], "greet_chief", "편지를 전하지 않고 지구로 돌아오면 다시 인사가 먼저다")
 
 	t.suite("autonomy — 할 일 안내: 기지 짓기")
 	var game: RefCounted = t.landed(360, MOON, false)

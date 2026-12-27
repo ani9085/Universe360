@@ -797,8 +797,11 @@ func _deliver() -> void:
 	await _wait(0.6)
 	_check(int(_state()["mail"]) == 1, "편지 한 통을 전했다")
 	await _shot("reply")
+	var held: int = _main._late_toasts.size()
+	_check(_main._toasts.get_child_count() == 0 and _main.hud.modulate.a < 0.05 and held > 0, "답장을 읽는 동안에는 알림(%d장)과 이름표가 하늘을 가리지 않는다" % held)
 	await _press("다음 편지 받기")
 	await _wait(0.4)
+	_check(_main._toasts.get_child_count() > 0 and _main.hud.modulate.a > 0.5, "다 읽으면 미뤄 둔 알림이 나온다")
 	await _play_here("moon_game")
 
 

@@ -47,6 +47,8 @@ var _hunt_word: Label
 var _hunt_tube: Control
 var _hunt_step := -1
 var _stamp_badge: Label
+const BADGE_GAP := 12.0
+var reading := false           ## 편지를 읽는 동안. 하트와 연료가 차오르는 것은 다 읽은 다음에 보여 준다
 var _album_badge: Label
 var _album_tool: Button
 var _stamps_tool: Button
@@ -325,10 +327,24 @@ func _badge(tool: Button) -> Label:
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.visible = false
 	tool.add_child(made)
-	# 물건의 위쪽 가운데에 붙는다
-	made.resized.connect(func() -> void: made.position = Vector2((tool.size.x - made.size.x) * 0.5, -20.0))
-	tool.resized.connect(func() -> void: made.position = Vector2((tool.size.x - made.size.x) * 0.5, -20.0))
+	made.resized.connect(_part_badges)
+	made.visibility_changed.connect(_part_badges)
+	tool.item_rect_changed.connect(_part_badges)
 	return made
+
+
+## 두 이름표는 물건의 위쪽 가운데에 붙는다. 글이 길어 서로 닿으면 반씩 비켜 사이를 띄운다.
+func _part_badges() -> void:
+	if _album_badge == null or _stamp_badge == null:
+		return
+	var left := (_album_tool.size.x - _album_badge.size.x) * 0.5
+	var right := (_stamps_tool.size.x - _stamp_badge.size.x) * 0.5
+	if _album_badge.visible and _stamp_badge.visible:
+		var close := _album_tool.position.x + left + _album_badge.size.x + BADGE_GAP - (_stamps_tool.position.x + right)
+		left -= maxf(close, 0.0) * 0.5
+		right += maxf(close, 0.0) * 0.5
+	_album_badge.position = Vector2(left, -20.0)
+	_stamp_badge.position = Vector2(right, -20.0)
 
 
 func _tool(icon_name: String, words: String, key: String, callback: Callable) -> Button:
@@ -366,7 +382,7 @@ func set_place(kind: String) -> void:
 
 
 func refresh(state: Dictionary) -> void:
-	if not visible:
+	if not visible or reading:
 		return
 	var ship: Dictionary = state["ship"]
 	_map_tool.visible = not _dueling and (_kind.begins_with("surface") or ship["mode"] == Schema.SURFACE)
@@ -381,7 +397,7 @@ func refresh(state: Dictionary) -> void:
 	_album_badge.text = Say.t("새 편지 %d") % unread
 	var ready: int = _session.bond.waiting_count(state)
 	_stamp_badge.visible = ready > 0
-	_stamp_badge.text = Say.t("도장 %d") % ready
+	_stamp_badge.text = Say.t("찍을 도장 %d") % ready
 
 
 func _refresh_bond(state: Dictionary, place: String) -> void:

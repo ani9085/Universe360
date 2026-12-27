@@ -243,9 +243,9 @@ func _process(delta: float) -> void:
 	_watch_pace(delta)
 	if _in_game and (session.shared != null or duel != null or not time_held()):        # 여럿이 함께면 누가 종이를 읽어도 시간은 흐른다
 		session.advance(delta)
-	if not _late_toasts.is_empty() and not _hush() and _toasts.get_child_count() < Toasts.LIMIT:
+	if not _late_toasts.is_empty() and not _hush() and not _sheet_holds and _toasts.get_child_count() < Toasts.LIMIT:        # 미뤄 둔 쪽지가 다음 종이의 제목을 덮지 않게 한다
 		var late: Array = _late_toasts.pop_front()
-		_toasts.show_message(late[0], late[1])
+		_toasts.show_message(late[0], late[1], true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -298,9 +298,21 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 	if sheet.has_signal("closed"):
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
 	if holds:
-		_toasts.sweep()
+		_late_toasts = _toasts.sweep() + _late_toasts
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 	Sfx.play("open", 0.5)
+
+
+## 편지와 답장을 읽는 동안에는 이름표, 할 일, 연료, 쪽지를 모두 물리고 이웃과 편지만 남긴다.
+func read_quietly(on: bool) -> void:
+	if hud.reading == on:
+		return
+	hud.reading = on
+	hud.set_quiet(2 if on else 1)
+	if on:
+		_late_toasts = _toasts.sweep() + _late_toasts
+	else:
+		hud.refresh(session.state())
 
 
 func close_sheet() -> void:
@@ -309,6 +321,7 @@ func close_sheet() -> void:
 	var old := _sheet
 	_sheet = null
 	_sheet_holds = false
+	hud.reading = false
 	Ui.leave(old)
 	Sfx.play("close", 0.45)
 	hud.set_quiet(0)
@@ -323,6 +336,7 @@ func _drop_sheet() -> void:
 		_sheet.queue_free()
 	_sheet = null
 	_sheet_holds = false
+	hud.reading = false
 
 
 func sheet() -> Control:

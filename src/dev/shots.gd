@@ -759,6 +759,8 @@ func _game(value: String, parts: PackedStringArray) -> void:
 			game.stop_how()
 		elif act == "duo":
 			game.set_duo(true)
+		elif act == "missed":
+			game._missed = ["lose", 1]      # 금성: 바위에 져야 하는데 틀린 판
 		elif act.begins_with("result"):
 			game.finish_play(int(act.get_slice("=", 1)))
 	if skip > 0.0:

@@ -37,6 +37,9 @@ const DELIGHT: Array = ["와, 방금 우리말로 한 거야? 한 번만 더 해
 		"너희 말로는 뭐라고 해? 나도 따라 해 볼게.", "발음이 나보다 좋은데? 언제 연습했어?"]
 
 var stops_walk := true
+var quiet_toasts: bool:        ## 편지와 답장을 읽는 동안에는 쪽지를 미룬다
+	get:
+		return _page in ["letter", "reply"]
 
 var _main: Node
 var _where := ""
@@ -257,6 +260,7 @@ func _show_word() -> void:
 
 func _show_choices() -> void:
 	_page = "talk"
+	_main.read_quietly(false)
 	Ui.clear(_acts)
 	var session: RefCounted = _main.session
 	var state: Dictionary = session.state()
@@ -306,6 +310,7 @@ func _game_words(id: String, wait: int) -> String:
 
 func _show_letter() -> void:
 	_page = "letter"
+	_main.read_quietly(true)
 	gestured.emit("give")
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)

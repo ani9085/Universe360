@@ -134,12 +134,20 @@ static func _rest(t: RefCounted) -> void:
 	talk.on_state(game.state())
 	t.ok(not play.disabled and "쉬는" not in play.text, "다 쉬면 놀이 단추가 켜진다(%s)" % play.text)
 	t.eq(talk._acts.get_children(), before, "단추는 하나도 새로 만들지 않는다")
+	talk._show_letter()
+	t.ok(stub.quiet and talk.quiet_toasts, "편지를 읽는 동안에는 알림과 이름표를 물린다")
+	talk._show_choices()
+	t.ok(not stub.quiet and not talk.quiet_toasts, "다 읽으면 돌아온다")
 	talk.free()
 	stub.free()
 
 
 class Stub extends Node:
 	var session: RefCounted
+	var quiet := false
+
+	func read_quietly(on: bool) -> void:
+		quiet = on
 
 
 static func _gaze(t: RefCounted) -> void:

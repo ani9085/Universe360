@@ -130,6 +130,8 @@ static func _stamps(t: RefCounted) -> void:
 	t.eq(game.bond.kinds(Exo.id_of("51 Peg b")).size(), 9, "외계행성 마을에는 아홉 칸(부탁이 없다)")
 	t.eq(game.bond.kinds("cygx1").size(), 3, "중계소에는 세 칸")
 	t.code(game.dispatch({"type": "STAMP", "place_id": MOON, "kind": "greet"}), "LOCKED", "아직 해내지 못한 일")
+	var part: Vector2i = game.bond.stamp_part(game.state(), MOON, "greet")
+	t.eq(part, Vector2i(Schema.bond_of(game.state(), MOON)["greeted"].size(), game.balance.native_count(MOON)), "인사 도장 칸은 몇 명과 인사했는지 알려 준다")
 	t.code(game.dispatch({"type": "STAMP", "place_id": MOON, "kind": "sling"}), "INVALID_TARGET", "그곳에 없는 도장")
 	t.code(game.dispatch({"type": "STAMP", "place_id": "nowhere", "kind": "arrive"}), "INVALID_TARGET", "없는 곳")
 	t.ok(game.dispatch({"type": "READ_CARD", "place_id": MARS})["ok"], "가 보지 않은 곳의 카드도 읽을 수 있다")

@@ -1369,6 +1369,9 @@ func _show_result() -> void:
 		var words := str(_info.get("lines", {}).get(_earned, ""))
 		if not words.is_empty():
 			body.add_child(Ui.para(words, 520.0, 26))
+		var tip := result_tip()
+		if not tip.is_empty():
+			body.add_child(Ui.para(tip, 520.0, Ui.BODY, Ui.INK_SOFT))
 	var why := Ui.column(6)
 	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	why.add_child(Ui.text(str(_info.get("why_title", Say.t("이 놀이에 담긴 우주"))), Ui.SMALL, Ui.AIRBLUE, true))
@@ -1378,11 +1381,12 @@ func _show_result() -> void:
 	var again := Ui.action(Say.t("다시 하기"), restart, 24) if _earned < 2 else Ui.button(Say.t("다시 하기"), restart, 24)
 	_go_button = again
 	var home := Ui.button(_home_words(), leave, 24) if _earned < 2 else Ui.action(_home_words(), leave, 24)
-	line.add_child(again if _earned < 2 else home)
-	line.add_child(home if _earned < 2 else again)
+	# 되풀이해 누르는 단추라 자리는 늘 같다. 권하는 쪽만 빨갛다
+	line.add_child(again)
+	line.add_child(home)
 	again.visible = not _in_race
 	body.add_child(line)
-	Ui.focus(line.get_child(0))
+	Ui.focus(again if _earned < 2 and again.visible else home)
 	# 별 도장을 하나씩 쾅
 	for number: int in range(_earned if reward else 0):
 		await get_tree().create_timer(0.05 if auto else (0.45 if number == 0 else 0.34)).timeout
@@ -1391,6 +1395,11 @@ func _show_result() -> void:
 		shown[0] = number + 1
 		stamps.queue_redraw()
 		Sfx.play("stamp")
+
+
+## 결과 종이에 덧붙이는 한마디. 틀린 까닭을 알려 줄 수 있는 놀이가 바꿔 쓴다.
+func result_tip() -> String:
+	return ""
 
 
 func _home_words() -> String:

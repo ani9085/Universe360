@@ -265,7 +265,8 @@ func _place_raft() -> void:
 # ───────────────────────── 놀이 ─────────────────────────
 
 func _next(turn: int) -> void:
-	run.ready(turn)
+	var before: float = run.target
+	run.ready(turn, Run.reach_after(_marks_got, tier))
 	_rest = 0.0
 	_spread = 0.0
 	_drop.visible = false
@@ -279,8 +280,10 @@ func _next(turn: int) -> void:
 			say(Say.t("뒤에서 바람이 밀어. 더 멀리 날아가!"), 2.6)
 		elif run.wind < -0.1:
 			say(Say.t("앞바람이야. 날갯짓을 조금 더 해!"), 2.6)
-		else:
+		elif run.target > before:
 			say(Say.t("이번에는 뗏목이 더 멀리 있어."), 2.2)
+		elif not _marks_got.is_empty() and _marks_got[-1] < 0:
+			say(Say.t("뗏목은 그 자리에서 기다려. 한 번 더!"), 2.2)
 
 
 func press(name_: String) -> void:

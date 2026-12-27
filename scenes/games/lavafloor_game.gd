@@ -27,7 +27,7 @@ func info() -> Dictionary:
 	return {
 		"style": "stage",
 		"goal": Say.t("돌을 건너뛰며 각설탕을 먼저 여덟 개 모아요."),
-		"how": [[["←", "→", "↑", "↓"], Say.t("옆 돌로 폴짝 뛰어요. 밟은 돌은 곧 가라앉아요.")], Say.t("용암 물결이 오면 노랗게 빛나는 돌 위로 피해요."), Say.t("빠져도 괜찮아요. 비눗방울이 건져 줘요.")],
+		"how": [[["←", "→", "↑", "↓"], Say.t("옆 돌로 폴짝 뛰어요. 밟은 돌은 곧 가라앉아요.")], Say.t("용암 물결이 오면 별이 새겨진 노란 돌 위로 피해요."), Say.t("빠져도 괜찮아요. 비눗방울이 건져 줘요.")],
 		"keys": [[["←", "→", "↑", "↓"], Say.t("건너뛰기")]],
 		"why_title": Say.t("이오에는 정말 용암 호수가 있을까요?"),
 		"why": Say.t("네, 가장 큰 로키 파테라는 너비가 200킬로미터쯤이에요. 과학자들은 식어서 무거워진 껍질이 한쪽 끝부터 가라앉으며 뒤집힌다고 짐작해요. 놀이에 나온 물결이 바로 그 모습이에요. 진짜 용암 가까이는 절대 가면 안 돼요!"),
@@ -99,10 +99,19 @@ func _build() -> void:
 	stage.props.add_child(_swell)
 	_stones = []
 	var mesh := _slab()
+	var carved := _star_mark()
 	for n: int in range(Lava.COLS * Lava.ROWS):
 		var stone := MeshInstance3D.new()
 		stone.mesh = mesh
 		stone.material_override = Clay.material("clay")
+		var star := MeshInstance3D.new()
+		star.mesh = carved
+		star.material_override = Clay.material("clay")
+		star.position.y = 0.07
+		star.rotation.y = -n * 1.571               # 돌은 저마다 돌려 놓았지만 별은 모두 바로 선다
+		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		star.visible = false
+		stone.add_child(star)
 		stage.props.add_child(stone)
 		_stones.append(stone)
 	_lumps = []
@@ -202,6 +211,22 @@ func _show_swell() -> void:
 	var tall := smoothstep(0.0, 0.7, since) * (1.0 - smoothstep(HALF.x - 7.0, HALF.x - 0.5, x))
 	_swell.position = Vector3(x, _level - x * x / (PlanetMap.RADIUS * 2.0) - 0.35, 0.0)
 	_swell.scale = Vector3(1.0, maxf(tall * 0.76, 0.05) * (1.0 + 0.06 * sin(lava.clock * 9.0)), half * 0.97)
+
+
+## 단단한 돌에 새긴 별. 돌과 용암이 둘 다 노랗게 보여도 모양으로 알아본다.
+static func _star_mark() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim: Array = []
+	for step: int in range(10):
+		var turn := -PI * 0.5 + TAU * step / 10.0
+		rim.append(Vector3(cos(turn), 0.0, sin(turn)) * (1.42 if step % 2 == 0 else 0.68))
+	for step: int in range(10):
+		for corner: Vector3 in [Vector3.ZERO, rim[step], rim[(step + 1) % 10]]:
+			tool.set_normal(Vector3.UP)
+			tool.set_color(Ui.INK)
+			tool.add_vertex(corner)
+	return tool.commit()
 
 
 ## 모서리가 닳은 현무암 한 장. 윗면이 y = 0
@@ -445,6 +470,7 @@ func _draw_all(delta: float) -> void:
 		stone.position = _at(cell.x, cell.y, _top(n)) + shake
 		stone.rotation = Vector3(sin(clock * 23.0 + n) * 0.045 * shiver, n * 1.571, cos(clock * 21.0 + n) * 0.045 * shiver)
 		var steady: bool = lava.is_steady(n)
+		stone.get_child(0).visible = steady
 		stone.set_instance_shader_parameter("tint", Ui.STAR if steady else Color.WHITE.lerp(Color("#ff9d5c"), shiver * 0.75))
 		stone.set_instance_shader_parameter("warm_glow", (0.35 + 0.15 * sin(clock * 7.0)) if steady else 0.10 + 0.30 * shiver)
 	var shown: Array = lava.shown()
