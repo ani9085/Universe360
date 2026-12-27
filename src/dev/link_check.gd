@@ -168,6 +168,11 @@ func _host_trip() -> void:
 	var quote: Dictionary = _main.session.navigation.quote(_state(), Schema.MOON)
 	_ok(quote["ok"], "달까지 갈 연료가 있다")
 	_main.depart(Schema.MOON, false, true)
+	await _wait(0.4)
+	_ok(_main.sheet() != null and _main.sheet().has_method("setup_first"), "떠나기 앞에 국장님이 첫 편지를 건넨다")
+	if _main.sheet() != null and _main.sheet().has_method("setup_first"):
+		_main.sheet()._take()
+	_ok(_state()["first_letter"], "첫 편지가 모두의 가방에 들었다")
 	await _until(func() -> bool: return _main.view != null and _state()["ship"]["mode"] != Schema.SURFACE, "이륙했다", 40.0)
 	await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, "달에 닿았다", 90.0)
 	_main.session.dispatch({"type": "LAND", "body_id": Schema.MOON})
