@@ -1361,8 +1361,9 @@ func _far() -> void:
 	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
 	await _hold(KEY_W, 2.2)
 	var friends: Array = _main.view._friends
-	var near := friends.filter(func(friend: Dictionary) -> bool: return _main.view.walker.distance_to(friend["way"]) < 32.0)
-	_check(friends.size() == 3 and near.size() == 3, "길동무 셋이 따라 걷는다(%d)" % near.size())
+	var beside := func() -> int: return friends.filter(func(friend: Dictionary) -> bool: return _main.view.walker.distance_to(friend["way"]) < 32.0).size()
+	await _until(func() -> bool: return beside.call() == 3, 3.0)          # 뒤처진 길동무가 따라잡을 틈
+	_check(friends.size() == 3 and beside.call() == 3, "길동무 셋이 따라 걷는다(%d)" % beside.call())
 	await _wait(0.5)
 	await _shot("friends")
 	await _key(KEY_M)
