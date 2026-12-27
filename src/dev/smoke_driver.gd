@@ -448,9 +448,9 @@ func _names(world: RefCounted) -> void:
 	_check(_find("순위표에 올리기") != null, "순위표가 펼쳐지고 올릴 기록이 있다")
 	await _press("나라나 지역 바꾸기")
 	await _wait(0.8)
-	if not Touch.on:                            # 내 나라가 보이도록 굴려 펼치므로, 맨 앞의 지구는 위로 굴려야 보인다
-		(_main.sheet()._scroll as ScrollContainer).scroll_vertical = 0
-		await _wait(0.3)
+	await _press("유럽")
+	await _wait(0.4)
+	_check(_find("폴란드") != null and _find("칠레") == null, "대륙을 고르면 그 대륙의 나라만 보인다")
 	await _press("지구")
 	await _wait(1.0)
 	await _press("순위표에 올리기")
@@ -676,7 +676,9 @@ func _fly_to_moon() -> void:
 		return
 	await _wait(1.0)
 	await _shot("flight")
-	await _hold(KEY_D, 0.5)
+	_send_key(KEY_D, true)          # 창을 여럿 띄워 느릴 때도 재도록, 움직일 때까지 누른다
+	await _until(func() -> bool: return flight._off.x > 0.25, 3.0)
+	_send_key(KEY_D, false)
 	_check(flight._off.x > 0.25, "D 로 배가 오른쪽으로 간다(%.2f)" % flight._off.x)
 	await _catch_letters(flight)
 	_check(flight._caught >= flight._letters.size() - 1, "떠다니는 편지를 잡는다(%d통 중 %d통)" % [flight._letters.size(), flight._caught])
@@ -1011,27 +1013,32 @@ func _base() -> void:
 	_check(found, "E 로 둘러보면 더미가 보인다")
 	await _wait(0.6)
 	var placed := false
-	# 눈에 보인 바로 그 자리를 먼저 누른다. 멀리 납작하게 보이는 더미는 화면을 듬성듬성 훑으면 놓친다
-	var spots: Array = [[PlanetMap.cell_of(PlanetMap.from_sphere(seen_at.normalized())), seen_at]] if found else []
-	for cell: Vector2i in _cells_on_screen(view):
-		var flat := PlanetMap.cell_center(cell.x, cell.y)
-		spots.append([cell, view.world.point(flat.x, flat.y, 0.4)])
-	for spot: Array in spots:
-		var cell: Vector2i = spot[0]
-		if view.yard.problem(cell).is_empty():
-			var at: Vector2 = view.walker.camera.unproject_position(spot[1])
-			if view._cell_under(at) != cell:
-				continue
-			_mouse(at)
-			await _wait(0.3)
-			await _shot("base_pile")
-			await _click(at)
-			if Touch.on:                             # 손끝이 자리를 가리므로 한 번 누르면 자리만 보이고, 한 번 더 눌러야 짓는다
-				_check(view.yard.land()["buildings"].size() == 1, "한 번 누르면 지을 자리만 보인다")
-				await _wait(0.4)
+	for turn: int in range(4):                       # 돌던 카메라가 멈추며 더미가 지평선 뒤로 넘어갔으면 조금 되돌아본다
+		# 눈에 보인 바로 그 자리를 먼저 누른다. 멀리 납작하게 보이는 더미는 화면을 듬성듬성 훑으면 놓친다
+		var spots: Array = [[PlanetMap.cell_of(PlanetMap.from_sphere(seen_at.normalized())), seen_at]] if found else []
+		for cell: Vector2i in _cells_on_screen(view):
+			var flat := PlanetMap.cell_center(cell.x, cell.y)
+			spots.append([cell, view.world.point(flat.x, flat.y, 0.4)])
+		for spot: Array in spots:
+			var cell: Vector2i = spot[0]
+			if view.yard.problem(cell).is_empty():
+				var at: Vector2 = view.walker.camera.unproject_position(spot[1])
+				if view._cell_under(at) != cell:
+					continue
+				_mouse(at)
+				await _wait(0.3)
+				await _shot("base_pile")
 				await _click(at)
-			placed = view.yard.land()["buildings"].size() == 2
+				if Touch.on:                             # 손끝이 자리를 가리므로 한 번 누르면 자리만 보이고, 한 번 더 눌러야 짓는다
+					_check(view.yard.land()["buildings"].size() == 1, "한 번 누르면 지을 자리만 보인다")
+					await _wait(0.4)
+					await _click(at)
+				placed = view.yard.land()["buildings"].size() == 2
+				break
+		if placed:
 			break
+		await _hold(KEY_Q, 0.12)
+		await _wait(0.5)
 	_check(placed, "더미를 눌러 채굴기를 짓는다")
 	await _click(Vector2(700, 420), MOUSE_BUTTON_RIGHT)
 	_check(view.yard.build_type.is_empty(), "오른쪽 단추로 짓기를 그만둔다")

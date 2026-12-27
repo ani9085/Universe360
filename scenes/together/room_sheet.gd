@@ -2,8 +2,7 @@ extends "res://scenes/ui/sheet.gd"
 ## 친구들이 모인 방. 자리마다 누가 앉았는지 보이고, 방을 연 선장이 무엇을 할지 고른다.
 
 const Sfx := preload("res://src/ui/sfx.gd")
-const Race := preload("res://src/content/race.gd")
-const Games := preload("res://scenes/games/registry.gd")
+const GameShelf := preload("res://scenes/together/game_shelf.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
@@ -14,6 +13,7 @@ const NamePlate := preload("res://scenes/together/name_plate.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
+static var _mode := "trip"           ## 무엇을 할지: trip | duel | race | game
 static var _rounds := 5
 static var _planets := 3
 static var _wheel := true            ## 깃발 대결에서 돌림판과 도전장을 쓰는가
@@ -23,7 +23,8 @@ var _link: Node
 var _seats: HBoxContainer
 var _acts: VBoxContainer
 var _rival := -1
-var _lengths: Array = []
+var _modes: Dictionary = {}
+var _page: VBoxContainer
 var _shown: Dictionary = {}
 
 
@@ -67,6 +68,7 @@ func _refresh() -> void:
 	if _rival not in others:
 		_rival = -1 if others.is_empty() else others[0]
 	Ui.clear(_acts)
+	let_go()
 	if _link.leading():
 		_captain_acts()
 	else:
@@ -79,7 +81,7 @@ func _seat(who: int) -> Control:
 	var style := Ui.outline(Crew.INKS[who] if there else Ui.PAPER_EDGE, 14, 12, 2, Ui.STAMP_PAPER if there else Ui.CLEAR)
 	style.border_width_top = 8 if there else 2
 	card.add_theme_stylebox_override("panel", style)
-	card.custom_minimum_size = Vector2(246, 268 if Touch.on else 236)
+	card.custom_minimum_size = Vector2(246, 200 if Touch.on else 236)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var words := Ui.column(4)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -91,7 +93,7 @@ func _seat(who: int) -> Control:
 		return card
 	var hero: String = _link.crew[who]
 	var portrait := Portrait.new()
-	portrait.setup(hero, {"size": Vector2(212, 172 if Touch.on else 146), "look": {"helmet": false}, "yaw": 8.0})
+	portrait.setup(hero, {"size": Vector2(212, 106 if Touch.on else 146), "look": {"helmet": false}, "yaw": 8.0})
 	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	words.add_child(portrait)
 	var line := Ui.row(4)
@@ -135,60 +137,106 @@ func _captain_acts() -> void:
 		_acts.add_child(Ui.text(Say.t("친구를 기다려요. 들어오면 함께 떠날 수 있어요."), Ui.HEAD, Ui.INK, true))
 		_acts.add_child(_last_line())
 		return
-	var saved: bool = _main.session.save_store.has_save()
-	var trip := _line(Say.t("함께 여행하기"), Say.t("내가 하던 여행을 이어서, 같은 별을 함께 걸어요. 연료와 편지는 모두의 것이에요.") if saved else Say.t("지구에서 함께 떠나요. 연료와 편지는 모두의 것이에요."))
-	var go := Ui.action(Say.t("함께 떠나기"), _travel, 24)
-	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	trip.add_child(go)
-	_acts.add_child(trip)
-	var duel := _line(Say.t("행성 깃발 대결"), Say.t("모두 같은 행성에 내려, 먼저 %d점을 모은 집배원이 깃발을 꽂아요.") % Duel.GOAL)
-	duel.get_child(0).add_child(Ui.toggle(Say.t("돌림판으로 깃발 수 정하기"), _wheel, func(on: bool) -> void: _wheel = on))
-	var stops: Array = []
-	for count: int in PLANETS:
-		var one := Ui.choice(Say.t("행성 %d곳") % count, count == _planets, func() -> void:
-			_planets = count
-			for slot: int in range(PLANETS.size()):
-				Ui.mark_chosen(stops[slot], PLANETS[slot] == count)
-		)
-		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		stops.append(one)
-		duel.add_child(one)
-	var plant := Ui.button(Say.t("대결 시작하기"), func() -> void: _link.begin("duel", {"planets": _planets, "wheel": _wheel, "seats": _link.crew.keys(), "seed": randi() & 0x7FFFFFFF}), 24)
-	plant.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	duel.add_child(plant)
-	_acts.add_child(duel)
-	if _link.others().size() > 1:
-		var picks := Ui.row(10)
-		picks.add_child(Ui.text(Say.t("둘이 겨룰 친구"), Ui.BODY, Ui.INK, true))
-		for who: int in _link.others():
-			picks.add_child(Ui.choice(_link.seat_name(who), who == _rival, func() -> void:
-				_rival = who
-				_shown = {}
-				_refresh()
-			))
-		_acts.add_child(picks)
-	var race := _line(Say.t("멀리 가기 시합"), Say.t("놀이를 할 때마다 로켓이 나아가요. 누가 더 멀리 갈까요?"))
-	_lengths = []
-	for count: int in LENGTHS:
-		var one := Ui.choice(Say.t("%d판") % count, count == _rounds, _choose_length.bind(count))
-		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_lengths.append(one)
-		race.add_child(one)
-	var start := Ui.button(Say.t("시합 시작하기"), func() -> void: _begin("race", {"rounds": _rounds}), 24)
-	start.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	race.add_child(start)
-	_acts.add_child(race)
-	var games := HFlowContainer.new()
-	games.add_theme_constant_override("h_separation", 12)
-	games.add_theme_constant_override("v_separation", 10)
-	var told := Ui.text(Say.t("놀이 하나만 하기"), Ui.BODY, Ui.INK, true)
-	told.custom_minimum_size.x = 190.0
-	games.add_child(told)
-	for id: String in Race.SINGLES:
-		games.add_child(Ui.button(Games.name_of(id), func() -> void: _begin("game", {"game": id})))
-	_acts.add_child(games)
+	var modes := HFlowContainer.new()
+	modes.add_theme_constant_override("h_separation", 12)
+	modes.add_theme_constant_override("v_separation", 10)
+	_modes = {}
+	var names := [["trip", Say.t("함께 여행하기")], ["duel", Say.t("행성 깃발 대결")], ["race", Say.t("멀리 가기 시합")], ["game", Say.t("놀이 하나만 하기")]]
+	var size_ := Ui.even(names.map(func(one: Array) -> String: return one[1]), 24, body.custom_minimum_size.x)
+	for one: Array in names:
+		_modes[one[0]] = Ui.choice(one[1], one[0] == _mode, _choose_mode.bind(one[0]), size_)
+		modes.add_child(_modes[one[0]])
+	_acts.add_child(modes)
+	_page = Ui.column(16)
+	_page.custom_minimum_size.y = 0.0 if Touch.on else 250.0 if _link.others().size() > 1 else 200.0          # 고른 것을 바꿔도 종이의 키가 흔들리지 않게
+	_acts.add_child(_page)
 	_acts.add_child(_last_line())
-	Ui.focus(go)
+	_choose_mode(_mode)
+	Ui.focus(_modes[_mode])
+
+
+## 무엇을 할지 고르면 그것의 설명과 정할 것만 보인다.
+func _choose_mode(mode: String) -> void:
+	_mode = mode
+	for one: String in _modes:
+		Ui.mark_chosen(_modes[one], one == mode)
+	Ui.clear(_page)
+	let_go()
+	match mode:
+		"duel": _duel_page()
+		"race": _race_page()
+		"game": _game_page()
+		_: _trip_page()
+
+
+func _trip_page() -> void:
+	var saved: bool = _main.session.save_store.has_save()
+	_page.add_child(_about_page(Say.t("내가 하던 여행을 이어서, 같은 별을 함께 걸어요. 연료와 편지는 모두의 것이에요.") if saved else Say.t("지구에서 함께 떠나요. 연료와 편지는 모두의 것이에요.")))
+	_add_go([], Say.t("함께 떠나기"), _travel)
+
+
+func _duel_page() -> void:
+	_page.add_child(_about_page(Say.t("모두 같은 행성에 내려, 먼저 %d점을 모은 집배원이 깃발을 꽂아요.") % Duel.GOAL))
+	_page.add_child(Ui.toggle(Say.t("돌림판으로 깃발 수 정하기"), _wheel, func(on: bool) -> void: _wheel = on))
+	_add_go(_picks(PLANETS, "행성 %d곳", _planets, func(count: int) -> void: _planets = count), Say.t("대결 시작하기"),
+			func() -> void: _link.begin("duel", {"planets": _planets, "wheel": _wheel, "seats": _link.crew.keys(), "seed": randi() & 0x7FFFFFFF}))
+
+
+func _race_page() -> void:
+	_page.add_child(_about_page(Say.t("놀이를 할 때마다 로켓이 나아가요. 누가 더 멀리 갈까요?")))
+	_add_rivals()
+	_add_go(_picks(LENGTHS, "%d판", _rounds, func(count: int) -> void: _rounds = count), Say.t("시합 시작하기"), func() -> void: _begin("race", {"rounds": _rounds}))
+
+
+func _game_page() -> void:
+	_add_rivals()
+	_page.add_child(GameShelf.new().setup(body.custom_minimum_size.x, func(id: String) -> void: _begin("game", {"game": id})))
+
+
+func _about_page(words: String) -> Control:
+	return Ui.para(words, minf(body.custom_minimum_size.x, 1000.0))
+
+
+## 친구가 둘 넘게 있을 때, 둘이 하는 놀이를 누구와 할지
+func _add_rivals() -> void:
+	if _link.others().size() < 2:
+		return
+	var line := Ui.row(12)
+	line.add_child(Ui.text(Say.t("둘이 겨룰 친구"), Ui.BODY, Ui.INK, true))
+	var made := {}
+	for who: int in _link.others():
+		made[who] = Ui.choice(_link.seat_name(who), who == _rival, func() -> void:
+			_rival = who
+			for one: int in made:
+				Ui.mark_chosen(made[one], one == who)
+		)
+		line.add_child(made[who])
+	_page.add_child(line)
+
+
+## 여럿 가운데 하나를 고르는 단추들. words 는 수가 하나 들어가는 글, choose 는 고른 수를 적어 둔다.
+func _picks(counts: Array, words: String, now: int, choose: Callable) -> Array:
+	var made: Array = []
+	for count: int in counts:
+		made.append(Ui.choice(Say.t(words) % count, count == now, func() -> void:
+			choose.call(count)
+			for slot: int in range(counts.size()):
+				Ui.mark_chosen(made[slot], counts[slot] == count)
+		))
+	return made
+
+
+## 정할 것들과 빨간 단추가 한 줄에 선다. 휴대폰에서는 굴리지 않아도 닿게 종이 아래에 붙박는다.
+func _add_go(picks: Array, words: String, act: Callable) -> void:
+	var line := Ui.row(12)
+	for one: Button in picks:
+		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(one)
+	if not picks.is_empty():
+		line.add_child(Ui.gap(0))
+	line.add_child(Ui.action(words, act, 24))
+	_page.add_child(line)
+	keep_in_reach(line)
 
 
 ## 친구에게 불러 줄 방 번호
@@ -207,16 +255,6 @@ func _number_line() -> Control:
 func _copy_number() -> void:
 	DisplayServer.clipboard_set(_main.net.spaced(_main.net.number))
 	_main.toast(Say.t("방 번호를 복사했어요. 친구에게 보내 주세요."), "good")
-
-
-func _line(head: String, words: String) -> HBoxContainer:
-	var line := Ui.row(14)
-	var about := Ui.column(2)
-	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	about.add_child(Ui.text(head, Ui.HEAD, Ui.INK, true))
-	about.add_child(Ui.para(words, 460.0))
-	line.add_child(about)
-	return line
 
 
 func _guest_acts() -> void:
@@ -249,12 +287,6 @@ func _leave_button() -> Button:
 	var made := Ui.button(Say.t("방 닫기") if _link.leading() else Say.t("방에서 나가기"), close)
 	made.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return made
-
-
-func _choose_length(count: int) -> void:
-	_rounds = count
-	for slot: int in range(LENGTHS.size()):
-		Ui.mark_chosen(_lengths[slot], LENGTHS[slot] == count)
 
 
 func _begin(kind: String, options: Dictionary) -> void:

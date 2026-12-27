@@ -79,13 +79,17 @@ static func _lands(t: RefCounted) -> void:
 	var was: String = Say.tongue
 	for tongue: String in Say.TONGUES:
 		Say.tongue = tongue
-		var list := Countries.listed()
+		var list: Array = [Countries.EARTH]
+		for continent: int in range(Countries.CONTINENTS.size()):
+			list.append_array(Countries.listed(continent))
 		var seen := {}
 		for code: String in list:
 			seen[Countries.name_of(code)] = true
-		t.ok(list[0] == Countries.EARTH and seen.size() == list.size() and not seen.has(""), "%s 나라 이름이 빠지거나 겹치지 않는다" % tongue)
+		t.ok(list.size() == Countries.FLAGS.size() + 1 and seen.size() == list.size() and not seen.has(""), "%s 나라 이름이 빠지거나 겹치지 않는다" % tongue)
 	Say.tongue = was
-	for code: String in Countries.listed():
+	t.eq([Countries.continent_of("KR"), Countries.continent_of("RU"), Countries.continent_of("EG"), Countries.continent_of("MX"), Countries.continent_of("CL"), Countries.continent_of("NZ"), Countries.continent_of("ZZ")],
+			[0, 1, 2, 3, 4, 5, -1], "나라마다 제 대륙에 있고, 지구는 어느 대륙도 아니다")
+	for code: String in Countries.FLAGS.keys() + [Countries.EARTH]:
 		var image := Image.new()
 		if image.load_svg_from_string(Flags.svg(code)) != OK or image.get_width() != 3:
 			t.ok(false, "%s 깃발을 그리지 못한다" % code)

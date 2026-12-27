@@ -36,6 +36,13 @@ static func _singles(t: RefCounted) -> void:
 		var game: Control = Games.create(id)
 		t.ok(game.info().has("duo") and Race.HOMES.has(id), "%s: 둘이 하는 판과 놀 곳이 있다" % id)
 		game.free()
+	var shelved: Array = []
+	for kind: Array in Race.KINDS:
+		shelved.append_array(kind[1])
+	shelved.sort()
+	var singles: Array = Race.SINGLES.duplicate()
+	singles.sort()
+	t.eq(shelved, singles, "고르는 자리의 세 줄에 놀이가 하나씩 빠짐없이 있다")
 	t.ok(Race.GAMES.all(func(id: String) -> bool: return id in Race.SINGLES), "시합의 놀이는 모두 하나만 골라서도 할 수 있다")
 
 

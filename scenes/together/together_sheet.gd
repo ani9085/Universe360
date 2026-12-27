@@ -4,8 +4,7 @@ extends "res://scenes/ui/sheet.gd"
 
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
-const Race := preload("res://src/content/race.gd")
-const Games := preload("res://scenes/games/registry.gd")
+const GameShelf := preload("res://scenes/together/game_shelf.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
@@ -37,7 +36,7 @@ func setup_together(main: Node, tab: String = "") -> void:
 	_main = main
 	if not tab.is_empty():
 		_tab = tab
-	setup(Say.t("같이 놀기"), 1120)
+	setup(Say.t("같이 놀기"), 1120.0 if Touch.on else 1240.0)
 	var tabs := Ui.row(12)
 	for one: Array in _tab_names():
 		var made := Ui.choice(one[1], one[0] == _tab, show_tab.bind(one[0]), 24)
@@ -124,15 +123,7 @@ func _show_here() -> void:
 	_page.add_child(race)
 	_page.add_child(_duel_line())
 	_page.add_child(Ui.text(Say.t("놀이 하나만 하기"), Ui.HEAD, Ui.INK, true))
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 12)
-	for id: String in Race.SINGLES:
-		var one := Ui.button(Games.name_of(id), func() -> void: _enter({"game": id}))
-		one.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(one)
-	_page.add_child(grid)
+	_page.add_child(GameShelf.new().setup(body.custom_minimum_size.x, func(id: String) -> void: _enter({"game": id})))
 	Ui.focus(go)
 
 

@@ -258,6 +258,9 @@ func _go(name_: String) -> void:
 			var lands: Control = preload("res://scenes/together/land_sheet.gd").new()
 			lands.setup_lands(value if not value.is_empty() else "KR", func(_code: String) -> void: pass, _main.close_sheet)
 			_main.open_sheet(lands)
+			for part: String in parts:
+				if part.begins_with("at="):
+					lands.show_continent(int(part.get_slice("=", 1)))
 			await wait(1.0)
 		"lobby":
 			# 방에 친구 둘이 들어온 모습. 연결은 이 컴퓨터 안에서만 연다
@@ -270,6 +273,9 @@ func _go(name_: String) -> void:
 				_main.link.crew = {0: "haru"} if value.ends_with("alone") else _main.link.crew
 			if "badges" in parts:
 				_main.link.badges = {0: 1801, 1: 512, 2: 1016}
+			for part: String in parts:
+				if part in ["trip", "duel", "race", "game"]:
+					preload("res://scenes/together/room_sheet.gd")._mode = part
 			_main.open_room()
 			await wait(1.4)
 		"friends":

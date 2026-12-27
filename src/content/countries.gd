@@ -105,6 +105,16 @@ const FLAGS := {
 	"NZ": "h:N u:0.5 s:2.25,0.42,0.17,W s:2.25,0.42,0.11,R s:1.9,0.92,0.17,W s:1.9,0.92,0.11,R s:2.6,0.82,0.15,W s:2.6,0.82,0.1,R s:2.25,1.6,0.19,W s:2.25,1.6,0.13,R",
 }
 
+## 대륙. 유엔 통계국의 나눔(M49)을 따른다: 러시아는 유럽에, 튀르키예·키프로스·코카서스 세 나라는 아시아에 든다. 중앙아메리카와 카리브해는 북아메리카에 함께 둔다.
+const CONTINENTS := [
+	["아시아", "KR JP CN TW HK MO MN VN TH PH ID MY SG IN PK BD NP KZ UZ AE IL TR CY GE AM AZ"],
+	["유럽", "GB IE FR DE ES PT IT NL BE LU CH AT DK NO SE FI IS PL CZ SK HU RO BG GR HR RS SI UA BY RU LT LV EE MT"],
+	["아프리카", "EG MA TN DZ NG GH SN CI KE ZA ET"],
+	["북아메리카", "US CA MX GT CR PA CU DO JM"],
+	["남아메리카", "CO VE EC PE BO BR PY CL AR UY"],
+	["오세아니아", "AU NZ"],
+]
+
 static var _names: Dictionary = {}
 
 
@@ -121,11 +131,27 @@ static func name_of(code: String) -> String:
 	return one.get(Say.tongue, one["en"])
 
 
-## 고르는 차례: 화면 말의 가나다 차례. 지구가 맨 앞이다.
-static func listed() -> Array:
-	var out: Array = FLAGS.keys()
-	out.sort_custom(func(a: String, b: String) -> bool: return name_of(a).naturalnocasecmp_to(name_of(b)) < 0)
-	return [EARTH] + out
+## 한 대륙에 드는 나라와 지역. 화면 말의 가나다 차례
+static func listed(continent: int) -> Array:
+	var out: Array = Array(str(CONTINENTS[continent][1]).split(" "))
+	out.sort_custom(func(a: String, b: String) -> bool: return _order(name_of(a)).naturalnocasecmp_to(_order(name_of(b))) < 0)
+	return out
+
+
+## 차례를 셈할 때 쓰는 이름. 부호가 붙은 글자를 부호 없는 글자 곁에 둔다: Österreich 는 O 자리에, Łotwa 는 L 다음에
+static func _order(name: String) -> String:
+	var out := name
+	for pair: String in ["ÁA", "ÄA", "ÅA", "ÉE", "ÎI", "ÍI", "ÖO", "ÓO", "ÜU", "ŁL"]:
+		out = out.replace(pair[0], pair[1] + ("zz" if pair[0] == "Ł" else ""))
+	return out
+
+
+## 몇째 대륙인가. 지구처럼 어디에도 들지 않으면 -1
+static func continent_of(code: String) -> int:
+	for index: int in range(CONTINENTS.size()):
+		if code in str(CONTINENTS[index][1]).split(" "):
+			return index
+	return -1
 
 
 ## 이 기기의 말 설정에서 짐작한 나라("ko_KR" → KR). 알 수 없으면 지구

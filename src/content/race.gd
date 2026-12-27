@@ -8,6 +8,12 @@ const EARTH := "sol.earth"
 const GAMES := ["starroad", "rps", "tops", "ddakji", "tug", "balloon", "yut"]
 ## 시합에는 나오지 않고 하나만 골라서 하는 놀이까지 모두
 const SINGLES := ["starroad", "rps", "tops", "ddakji", "tug", "balloon", "yut", "moonjump", "lavafloor", "jegi", "tuho", "neol"]
+## 놀이를 고르는 자리에서 종류마다 한 줄씩 늘어놓는 차례
+const KINDS := [
+	["달리고 뛰기", ["starroad", "moonjump", "lavafloor", "neol"]],
+	["솜씨 뽐내기", ["tops", "ddakji", "jegi", "tuho"]],
+	["조마조마 겨루기", ["rps", "tug", "balloon", "yut"]],
+]
 ## 놀이가 태어난 곳. 별길 달리기는 붕붕 뛰어지는 달에서 한다
 const HOMES := {"starroad": "sol.earth.moon", "rps": "sol.earth", "tops": "sol.jupiter", "ddakji": "sol.pluto", "tug": "sirius.isle", "balloon": "betelgeuse.isle", "yut": "polaris.isle",
 		"moonjump": "sol.earth.moon", "lavafloor": "sol.jupiter.io", "jegi": "sol.earth", "tuho": "sol.earth", "neol": "sol.earth.moon"}
