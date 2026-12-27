@@ -27,6 +27,7 @@ const FirstEnvelope := preload("res://scenes/ui/first_envelope.gd")
 const WIDE := 760.0
 const NARROW := 600.0          ## 휴대폰에서는 할 일을 두 줄로 나란히 놓아 종이를 낮춘다
 const ACTS := 470.0
+const LETTER := 860.0         ## 휴대폰에서 편지를 읽는 동안의 폭. 줄바꿈이 줄어 종이가 낮아진다
 const MOST := 5              ## 한 번에 보여 주는 단추 수
 ## 이곳 말로 말했을 때 이웃이 하는 말
 const DELIGHT: Array = ["와, 방금 우리말로 한 거야? 한 번만 더 해 줘!", "소리가 조금 웃기지만 다 알아들었어.", "우리 할머니가 들으면 깜짝 놀라실 거야.",
@@ -121,7 +122,7 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 		_main.read_quietly.call_deferred(true)      # 종이가 펼쳐진 다음에 둘레를 비운다
 	var greeted: bool = index in Schema.bond_of(session.state(), place)["greeted"]
 	if greeted:
-		_say(_person["talk"])
+		_say(Say.t("첫 편지가 아직 여기 있어요. 가방에 넣어 갈래요?") if _gives_first() else _person["talk"])
 		_show_choices()
 		if not remembered.is_empty():
 			_extra.add_child(Ui.para(Say.t(Greetings.again(remembered)) % Korean.josa(_person["name"], "이"), LEFT, Ui.BODY, Ui.INK_SOFT))
@@ -156,7 +157,7 @@ func _greet() -> void:
 	_say(_person["hello"])
 	cheered.emit.call_deferred(_person.get("mood", "happy"))
 	_show_word()
-	if _leaves_first():
+	if _gives_first():
 		Ui.clear(_acts)
 		var take := Ui.action(Say.t("첫 편지 받기"), _hand_over)
 		_acts.add_child(take)
@@ -166,6 +167,11 @@ func _greet() -> void:
 
 
 # ── 첫 편지 ──
+
+## 국장님과 이야기하고 있고, 첫 편지가 아직 국장님에게 있다. 인사만 하고 돌아섰어도 다음에 다시 건넨다
+func _gives_first() -> bool:
+	return _where == Schema.EARTH and _index == 0 and not _main.session.state()["first_letter"]
+
 
 ## 국장님과 이야기하고 있고, 아직 첫 편지를 전하지 않았다
 func _leaves_first() -> bool:
@@ -181,19 +187,10 @@ func _hand_over() -> void:
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
 	_say(Say.t("이 편지부터 부탁해요. 일곱 살 서윤이가 할머니 일로 달토끼에게 묻고 싶은 게 있대요."))
-	var line := Ui.row(28)
-	line.add_child(FirstEnvelope.new())
-	var words := Ui.column(6)
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var title := Ui.para(post["title"], LEFT - 390.0, Ui.HEAD)
-	title.add_theme_font_override("font", Ui.font("bold"))
-	words.add_child(title)
-	words.add_child(Ui.para(Say.t("%s 보냄") % post["from"], LEFT - 390.0, Ui.SMALL, Ui.INK_SOFT))
-	words.add_child(Ui.para(Say.t("받는 이는 %s에 사는 %s예요.") % [Say.named(_main.session.catalog.short_name(post["to"])), post["to_name"]], LEFT - 390.0, Ui.SMALL, Ui.INK_SOFT))
-	line.add_child(words)
-	_extra.add_child(line)
+	_extra.add_child(FirstEnvelope.beside(post, _main.session.catalog.short_name(post["to"]), LEFT))
 	Ui.clear(_acts)
 	var keep := Ui.action(Say.t("가방에 넣기"), func() -> void:
+		_main.session.dispatch({"type": "TAKE_LETTER"})
 		Ui.clear(_extra)
 		_say(Say.t("달까지는 금방이에요. 떠나기 전에 놀이판에서 몸을 풀어도 좋고, 바로 떠나도 좋아요."))
 		_show_choices()
@@ -264,6 +261,7 @@ func _gesture(kind: String) -> void:
 # ── 말하기 ──
 
 func _say(words: String) -> void:
+	_speech.visible = true
 	if _how.is_empty():
 		_speech.say(words)
 		return
@@ -285,6 +283,7 @@ func _again() -> void:
 
 func _quiet() -> void:
 	_speech.hush()
+	_speech.visible = false          # 빈 줄까지 치워서 그만큼 둘의 모습이 더 보인다
 	if _line != null:
 		_line.visible = false
 
@@ -327,6 +326,12 @@ func _show_word() -> void:
 	mean.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(mean)
 	_extra.add_child(line)
+	gestured.emit.call_deferred("word")
+
+
+## 이곳 말의 낱말이 지금 종이에 보이는가
+func shows_word() -> bool:
+	return _line != null and _line.visible
 
 
 # ── 할 수 있는 일 ──
@@ -334,16 +339,22 @@ func _show_word() -> void:
 func _show_choices() -> void:
 	_page = "talk"
 	_main.read_quietly(quiet_toasts)
+	if _small:
+		_left.custom_minimum_size.x = LEFT
 	Ui.clear(_acts)
 	var session: RefCounted = _main.session
 	var state: Dictionary = session.state()
 	var bond := Schema.bond_of(state, _where)
 	var post: Dictionary = session.bond.delivery(state)
-	var mine: bool = not post.is_empty() and post["to"] == _where and post["to_name"] == _person["name"]
+	var mine: bool = not post.is_empty() and state["first_letter"] and post["to"] == _where and post["to_name"] == _person["name"]
 	var first: Button
 	if mine:
 		first = Ui.action(Say.t("편지 건네기"), _show_letter)
 		_acts.add_child(first)
+	elif _gives_first():
+		first = Ui.action(Say.t("첫 편지 받기"), _hand_over)
+		_acts.add_child(first)
+		mine = true
 	elif _leaves_first():
 		first = Ui.action(Say.t("지도 펴고 떠나기"), func() -> void: wants_chart.emit())
 		_acts.add_child(first)
@@ -385,6 +396,19 @@ func _game_words(id: String, wait: int) -> String:
 	return Games.verb(id, _main.session.worlds.is_exo(_where))
 
 
+## 휴대폰에서는 단추가 하나뿐인 편지와 답장을 넓게 펼친다. 종이가 낮아진 만큼 둘의 얼굴이 더 보인다.
+## words: 오른쪽에 놓일 단추의 글. 그 단추가 다 들어가고 남는 폭을 쓴다.
+func _spread(words: String) -> float:
+	if not _small:
+		return LEFT
+	var button := Ui.action(words, Callable())
+	var shut := 52.0
+	var wide := clampf(body.custom_minimum_size.x - 80.0 - shut - button.get_combined_minimum_size().x, LEFT, LETTER)
+	button.free()
+	_left.custom_minimum_size.x = wide
+	return wide
+
+
 func _show_letter() -> void:
 	_page = "letter"
 	_main.read_quietly(true)
@@ -392,8 +416,9 @@ func _show_letter() -> void:
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
 	_quiet()
+	var wide := _spread(Say.t("답장 받기"))
 	_extra.add_child(Ui.text(post["title"], Ui.HEAD, Ui.INK, true))
-	_extra.add_child(Ui.letter(post["body"], LEFT, 30))
+	_extra.add_child(Ui.letter(post["body"], wide, 30))
 	_extra.add_child(Ui.text(Say.t("%s 보냄") % post["from"], Ui.SMALL, Ui.INK_SOFT))
 	Ui.clear(_acts)
 	var next := Ui.action(Say.t("답장 받기"), _show_reply.bind(post))
@@ -413,17 +438,18 @@ func _show_reply(post: Dictionary) -> void:
 	cheered.emit(post.get("mood", "happy"))
 	Ui.clear(_extra)
 	_quiet()
-	_extra.add_child(Ui.text(Say.t("%s에게 보내는 답장") % post["from"], Ui.BODY, Ui.INK, true))
-	_extra.add_child(Ui.letter(post["reply"], LEFT, 30))
 	var next: Dictionary = _main.session.bond.delivery(_main.session.state())
 	# 아직 함께 놀아 본 적이 없으면 답장만 읽고, 이웃이 먼저 놀자고 한다. 다음 편지는 놀이가 끝난 뒤에 알린다
 	var asks: bool = not next.is_empty() and int(Schema.bond_of(_main.session.state(), _where)["plays"]) == 0 and not _main.session.worlds.games(_where).is_empty()
-	if next.is_empty():
-		_extra.add_child(Ui.para(Say.t("맡은 편지를 모두 전했어요. 이제 가고 싶은 별로 마음껏 다녀요."), LEFT, Ui.BODY, Ui.INK))
-	elif not asks:
-		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_main.session.catalog.short_name(next["to"])), next["to_name"], next["title"]], LEFT, Ui.BODY, Ui.INK))
-	Ui.clear(_acts)
 	var words := Say.t("가방 닫기") if next.is_empty() else (Say.t("답장 챙기기") if asks else Say.t("다음 편지 받기"))
+	var wide := _spread(words)
+	_extra.add_child(Ui.text(Say.t("%s에게 보내는 답장") % post["from"], Ui.BODY, Ui.INK, true))
+	_extra.add_child(Ui.letter(post["reply"], wide, 30))
+	if next.is_empty():
+		_extra.add_child(Ui.para(Say.t("맡은 편지를 모두 전했어요. 이제 가고 싶은 별로 마음껏 다녀요."), wide, Ui.BODY, Ui.INK))
+	elif not asks:
+		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_main.session.catalog.short_name(next["to"])), next["to_name"], next["title"]], wide, Ui.BODY, Ui.INK))
+	Ui.clear(_acts)
 	var done := Ui.action(words, func() -> void:
 		Ui.clear(_extra)
 		_say(_invite(post) if asks else _person["talk"])

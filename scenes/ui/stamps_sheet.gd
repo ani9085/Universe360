@@ -209,7 +209,7 @@ func _refresh_side() -> void:
 	var rank: Dictionary = session.bond.rank(state)
 	var count: int = session.bond.stamp_count(state)
 	Ui.clear(_rank)
-	_rank.add_child(Ui.text(Say.t("모은 도장 %d개") % count, Ui.BODY, Ui.INK_SOFT))
+	_rank.add_child(Ui.text(Say.t("찍은 도장 %d개") % count, Ui.BODY, Ui.INK_SOFT))
 	_rank.add_child(Ui.title(rank["name"], 38))
 	var bar := Gauge.new()
 	bar.setup(Ui.STAR, 10)

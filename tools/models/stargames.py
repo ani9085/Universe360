@@ -4,7 +4,7 @@ import numpy as np
 from sdf import *
 from heroes import part, RED, REDD, CREAM, INK, BLUE, MUSTARD, BRASS
 from props import quilted, WOOD, WOODD, WHITE, GLOW
-from starprops import bend, magpie
+from starprops import magpie
 
 
 def tugset():
@@ -47,7 +47,7 @@ def tugset():
 
 def bellows():
     """별에 숨을 불어 넣는 풀무. 위판(lid)은 뒤쪽 경첩을 축으로 오르내린다."""
-    leaf = lambda grow=0.0: poly2([(-0.10, -1.10), (0.10, -1.10), (0.62, -0.35), (0.70, 0.35), (0.42, 0.80), (0.0, 0.92), (-0.42, 0.80), (-0.70, 0.35), (-0.62, -0.35)])
+    leaf = lambda grow=0.0: poly2(smooth([(0.10, -1.10), (0.36, -0.82), (0.62, -0.35), (0.70, 0.35), (0.42, 0.80), (0.0, 0.92), (-0.42, 0.80), (-0.70, 0.35), (-0.62, -0.35), (-0.36, -0.82), (-0.10, -1.10)], 4))
     lay = lambda y, half, grow=0.0: rot(slab(leaf(), (0, 0, y), half, 0.05, grow=grow), (90, 0, 0))
     f = Field(0.008)
     f.add(lay(-0.14, 0.07), WOOD, 0)

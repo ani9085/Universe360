@@ -21,6 +21,7 @@ const CREDITS: Array = [
 	["외계행성", "NASA Exoplanet Archive에 등록된 행성 %s개와 그 별들."],
 	["별과 은하", "유럽우주국 히파르코스 별 목록, 해리스와 디아스의 성단 목록, 2MASS 적색편이 조사와 가까운 은하 목록의 은하 %s개. 먼 은하의 거리는 적색편이로 어림한 값이에요."],
 	["사진", "행성 카드의 사진은 NASA, 허블 우주망원경(ESA/Hubble), 유럽남방천문대(ESO)에서 왔어요. 허블과 ESO 사진은 CC BY 4.0으로 쓰고, 칸에 맞게 줄이거나 잘랐어요."],
+	["음악", "가락은 이 게임을 위해 새로 지었고, 소리는 진짜 악기를 한 음씩 녹음한 것을 다듬어 이었어요. 피아노: Alexander Holm의 Salamander Grand Piano V3(CC BY 3.0). 국악기: 국립국악원의 국악기 디지털 음원, 2018, www.gugak.go.kr(공공누리 제1유형). 연주회장의 울림: AudioLab, University of York의 OpenAIR(CC BY 4.0). 관현악기와 드럼: Versilian Studios, 기타와 베이스: FreePats(모두 CC0)."],
 	["상상한 것", "이웃들과 마을, 땅 모양, 자원, 그리고 별 사이를 순식간에 잇는 우체국 길은 이야기예요."],
 ]
 

@@ -19,6 +19,13 @@ const NEAREST := 24.0
 const FARTHEST := 760.0
 const TALK_GAP := 11.5            ## 이야기할 때 둘 사이(m). 이보다 가까우면 한 걸음 물러선다
 const WALK_ON: Array = ["ice", "frozen", "dry"]
+const TALK_NEAR := 25.5          ## 이야기할 때 카메라가 둘에게서 떨어지는 거리(m)
+const TALK_FAR := 44.0           ## 종이가 길어 빈 곳이 좁을 때 물러나는 한도(m)
+const TALK_EYE := SIZE * 1.9     ## 그때 카메라의 높이(m)
+const TALK_LOOK := SIZE * 0.05   ## 종이가 짧을 때 바라보는 높이(m)
+const TALK_SKY := 0.03           ## 정수리 위에 남기는 빈 곳(화면 높이에 대한 비율)
+const TALK_HEM := 0.02           ## 턱과 종이 사이에 남기는 빈 곳
+const GLANCE_FAR := 2.5           ## 이웃이 가리킨 산을 볼 때 카메라의 거리(산 반지름의 몇 배)
 const ELBOW := 5.2                ## 이웃을 뚫고 지나가지 않게 두는 틈
 const SLIM := 0.6                 ## 사방이 막혔을 때만 이웃 곁의 틈을 이만큼으로 줄여 비집고 나온다
 const JAM := 6.0                  ## 이만큼(m) 걸으려 했는데 그 절반도 못 벗어났으면 끼인 것으로 본다
@@ -39,6 +46,7 @@ var walked := 0.0
 var walls: Array = []             ## [{normal, radius}] 밀려나는 둥근 자리
 var shades: Array = []            ## 밑으로 걸어 다닐 수는 있지만 카메라를 가리는, 하늘에 뜬 것의 자리
 var facing_point := Vector3.INF   ## 이야기하는 상대 자리. 있으면 둘을 함께 비춘다
+var paper := 1.0                  ## 이야기 종이의 윗변이 화면 어디쯤인가(0 맨 위, 1 맨 아래). 둘의 얼굴을 그 위에 담는다
 var keep_prints := false          ## 발자국이 지워지지 않는 곳
 var company: Array = []           ## 이웃들이 서 있는 자리(단위 벡터)
 var elbows: Array = []            ## 저마다 비켜 갈 거리(m). 비었으면 모두 ELBOW
@@ -56,6 +64,9 @@ var _left_foot := false
 var _jump := 0.7
 var _pad_lift := 0.55
 var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
+var _guest: Node3D                ## 이야기하는 상대의 인형
+var _glance: Dictionary = {}      ## 이야기하다가 잠깐 바라보는 산 {way, radius, high}
+var _glance_left := 0.0
 var _talk_turn := -PI * 0.5      ## 상대 쪽에서 카메라 쪽까지 돌린 각도
 var dancing := false              ## 춤추는 동안: 카메라가 앞으로 돌아와 얼굴을 비추고, 뛰기 글쇠는 탬버린이 된다
 var troupe: Array = []            ## 함께 추는 이웃들의 자리(단위 벡터). 카메라가 모두 담는다
@@ -623,8 +634,11 @@ func drag(by: Vector2) -> void:
 	tilt = clampf(tilt + by.y * 0.004, -0.02, 1.45)
 
 
-func begin_talk(way: Vector3) -> void:
+func begin_talk(way: Vector3, guest: Node3D = null) -> void:
 	facing_point = way
+	_guest = guest
+	_glance_left = 0.0
+	paper = 1.0
 	turn_toward(way)
 	# 지금 보던 쪽에서 가까운 옆자리로 카메라를 옮긴다. 그쪽이 집이나 바위에 막혔으면 조금 비켜서거나 반대쪽으로 간다.
 	var here := tangent(way - normal, normal).cross(normal).dot(ahead) <= 0.0
@@ -636,6 +650,61 @@ func begin_talk(way: Vector3) -> void:
 			if worth > most:
 				most = worth
 				_talk_turn = turn
+
+
+## 이야기 종이의 윗변이 옮겨 갔다. 움직임을 줄였으면 카메라가 미끄러지지 않고 곧바로 새 자리에서 본다.
+func show_above(edge: float) -> void:
+	if absf(edge - paper) < 0.01:
+		return
+	paper = edge
+	if facing_point != Vector3.INF and Settings.value("calm"):
+		_snap = true
+
+
+## 이야기하다가 이웃이 가리킨 산을 잠깐 보여 준다. 산은 둥근 땅 너머에 있어서 카메라가 날아가면 어지럽다.
+## 그래서 움직이지 않고 장면만 바꿨다가 돌아온다.
+func glance(hill: Dictionary, seconds: float) -> void:
+	if facing_point == Vector3.INF:
+		return
+	_glance = hill
+	_glance_left = seconds
+	_snap = true
+
+
+## 둘 사이의 땅에서 잰 높이가 화면 어디쯤에 보이는가(0 맨 위, 1 맨 아래). far: 카메라까지의 거리, look: 바라보는 높이
+static func talk_row(high: float, far: float, look: float, fov: float) -> float:
+	var lean := atan((high - TALK_EYE) / far) - atan((look - TALK_EYE) / far)
+	return 0.5 - 0.5 * tan(lean) / tan(deg_to_rad(fov * 0.5))
+
+
+## eye 높이에 있는 카메라가 어디를 바라보아야 low 높이가 화면의 row 자리에 놓이는가
+static func look_for(eye: float, low: float, far: float, row: float, fov: float) -> float:
+	return eye + far * tan(atan((low - eye) / far) - atan((1.0 - 2.0 * row) * tan(deg_to_rad(fov * 0.5))))
+
+
+## 종이의 윗변(edge) 위에 턱(low)부터 정수리(high)까지 담기는 자리 [카메라까지의 거리, 바라보는 높이].
+## 종이가 짧으면 늘 보던 자리 그대로다. 얼굴이 덮이면 고개를 숙여 둘을 올리고, 그래도 좁으면 담길 때까지만 물러난다.
+static func talk_view(edge: float, low: float, high: float, fov: float) -> Vector2:
+	var hem := edge - TALK_HEM
+	if talk_row(low, TALK_NEAR, TALK_LOOK, fov) <= hem:
+		return Vector2(TALK_NEAR, TALK_LOOK)
+	var far := TALK_NEAR
+	while far < TALK_FAR and talk_row(high, far, look_for(TALK_EYE, low, far, hem, fov), fov) < TALK_SKY:
+		far += 0.5
+	return Vector2(far, look_for(TALK_EYE, low, far, hem, fov))
+
+
+## 이야기하는 둘 가운데 낮은 쪽의 턱과 높은 쪽의 정수리(middle 에서 잰 높이, m)
+func _faces(middle: Vector3, up: Vector3) -> Vector2:
+	var low := INF
+	var high := -INF
+	for one: Node3D in [hero, _guest]:
+		if is_instance_valid(one):
+			var foot := (one.global_position - middle).dot(up)
+			var size := one.global_basis.x.length()
+			low = minf(low, foot + size * one.chin())
+			high = maxf(high, foot + size * one.crown())
+	return Vector2(low, high)
 
 
 ## 상대를 보던 몸을 카메라 쪽으로 얼마나 돌릴지. to_eye 는 상대 쪽에서 카메라 쪽까지의 각도.
@@ -745,6 +814,9 @@ func end_talk() -> void:
 	if facing_point == Vector3.INF:
 		return
 	facing_point = Vector3.INF
+	_guest = null
+	_snap = _snap or _glance_left > 0.0
+	_glance_left = 0.0
 	ahead = _open_side(tangent(heading, normal))
 
 
@@ -796,9 +868,23 @@ func _follow(delta: float) -> void:
 		var line := tangent(other - hero.global_position, up)
 		var side := line.rotated(up, _talk_turn).normalized()
 		# 아래쪽에 종이가 펼쳐지므로 두 인형이 화면 위쪽에 오도록 낮은 곳을 바라본다.
-		eye = middle + side * 25.5 + up * (SIZE * 1.9)
-		at = middle + up * (SIZE * 0.05)
+		var faces := _faces(middle, up)
+		var seen := talk_view(paper, faces.x, faces.y, camera.fov)
+		eye = middle + side * seen.x + up * TALK_EYE
+		at = middle + up * seen.y
 		quick = 4.5
+		var away := _glance_left > 0.0
+		_glance_left -= delta
+		if away and _glance_left <= 0.0:
+			_snap = true               # 다 보았으면 곧바로 둘에게 돌아온다
+		elif away:
+			# 둘이 있는 쪽에서 본 산. 꼭대기만 한 높이에서 보아야 하늘을 등지고 산의 모양이 드러난다
+			up = _glance["way"]
+			var there := PlanetMap.from_sphere(up)
+			var far := float(_glance["radius"]) * GLANCE_FAR
+			var foot: Vector3 = up * (RADIUS + _world.height_at(there.x, there.y) - float(_glance["high"]))
+			eye = foot + tangent(normal - up, up).normalized() * far + up * (float(_glance["high"]) + 2.0)
+			at = foot + up * look_for(float(_glance["high"]) + 2.0, float(_glance["high"]) * 0.5, far, minf(paper, 0.9) * 0.62, camera.fov)
 	elif dancing:
 		var front := dance_front()
 		var right := front.cross(up)

@@ -446,7 +446,8 @@ func _refresh_task(state: Dictionary) -> void:
 	var task: Dictionary = _session.missions.current(state)
 	var postage: RefCounted = _session.navigation.postage
 	var asks: bool = not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
-	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [])
+	var giver: String = postage.giver(state)
+	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [], "" if giver == state["ship"]["body_id"] else _session.catalog.short_name(giver))
 	var key := "%s|%s" % [task.get("id", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
 	if key == _task_key:
 		return
@@ -475,7 +476,8 @@ func _refresh_fuel(state: Dictionary) -> void:
 		need = int(route.get("fuel", 0))
 	_rocket.show_value(float(fuel) / maxf(capacity, 1.0), "%d / %d" % [fuel, capacity],
 			clampf(float(need) / maxf(capacity, 1.0), 0.0, 1.0) if need > 0 else -1.0,
-			"" if need <= 0 else Say.tight(Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need]))
+			"" if need <= 0 else Say.tight(Say.t("%s까지 %d") % [Say.named(_session.catalog.short_name(post["to"])), need]),
+			need > fuel and _session.navigation.postage.ready(state, post["to"]))
 
 
 func set_duel(on: bool) -> void:
@@ -608,7 +610,7 @@ func hide_help() -> void:
 
 
 func letter_arrived(words: String) -> void:
-	_main.toast(words, "letter")
+	_main.news(words, "letter")
 	if Settings.value("calm"):
 		return
 	_album_tool.pivot_offset = _album_tool.size * 0.5

@@ -32,6 +32,13 @@ func setup(size: float, inks: Array, options: Dictionary = {}) -> Node3D:
 	var ground := MeshInstance3D.new()
 	ground.mesh = _ball(float(options.get("bumps", 0.035)))
 	ground.material_override = Clay.material("clay")
+	if not _sea.is_empty():
+		var shore := ShaderMaterial.new()
+		shore.shader = preload("res://scenes/title/small_planet.gdshader")
+		shore.set_shader_parameter("sand", _inks[3])
+		shore.set_shader_parameter("shallow", _sea[1])
+		shore.set_shader_parameter("deep", _sea[0])
+		ground.material_override = shore
 	add_child(ground)
 	if options.has("rings"):
 		var hoop := MeshInstance3D.new()
@@ -72,25 +79,27 @@ func put(model: String, way: Vector3, toward: Vector3, size: float = 1.0) -> Nod
 
 # ───────────────────────── 모양 ─────────────────────────
 
-func _wet(way: Vector3) -> float:
+## 물의 깊이. 0 이 해안선이고 물속은 0 보다 작다
+func _deep(way: Vector3) -> float:
 	if _sea.is_empty():
-		return 0.0
+		return 1.0
 	var deep := _patches.get_noise_3dv(way * 1.0 + Vector3(3.1, 0.7, 1.9))
 	for flat: Dictionary in _flats:            # 집 둘레는 늘 뭍이다
 		deep += smoothstep(float(flat["near"]) - 0.34, float(flat["near"]), way.dot(flat["way"])) * 0.9
-	return smoothstep(0.055, -0.055, deep)
+	return deep
 
 
+func _wet(way: Vector3) -> float:
+	return smoothstep(0.055, -0.055, _deep(way))
+
+
+## 뭍의 색. 바다와 모래는 small_planet.gdshader 가 점마다 칠한다
 func _paint(way: Vector3) -> Color:
 	var here := _patches.get_noise_3dv(way * 1.7 + Vector3(9.0, 4.0, 2.0))
 	var ink: Color = _inks[0]
 	ink = ink.lerp(_inks[1], smoothstep(0.08, 0.26, here))
 	ink = ink.lerp(_inks[2], smoothstep(0.12, 0.32, -here) * 0.7)
-	if _sea.is_empty():
-		return ink
-	var wet := _wet(way)
-	ink = ink.lerp(_inks[3], smoothstep(0.0, 0.25, wet))
-	return ink.lerp((_sea[1] as Color).lerp(_sea[0], smoothstep(0.75, 1.0, wet)), smoothstep(0.35, 0.65, wet))
+	return ink
 
 
 func _ball(bumps: float) -> ArrayMesh:
@@ -109,6 +118,7 @@ func _ball(bumps: float) -> ArrayMesh:
 				for flat: Dictionary in _flats:      # 깎은 자리의 가장자리는 높이가 이어지게
 					out = lerpf(radius, out, smoothstep(float(flat["near"]), float(flat["near"]) - 0.12, way.dot(flat["way"])))
 			tool.set_color(Color(_paint(way), 1.0))
+			tool.set_uv(Vector2(_deep(way), 0.0))
 			tool.add_vertex(way * out)
 	for row: int in range(down):
 		for column: int in range(around):

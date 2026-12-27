@@ -6,7 +6,7 @@ extends SceneTree
 const Say := preload("res://src/core/say.gd")
 const Harness := preload("res://tests/harness.gd")
 
-const REPORT := "user://tongue_check.txt"
+const REPORT := "user://tongue_check_%s.txt"            ## 말마다 따로 적는다. 여럿을 나란히 띄운다
 
 var _lines: PackedStringArray = []
 var _passed := 0
@@ -43,7 +43,7 @@ func _init() -> void:
 	_villages(game)
 	_names(game)
 	_say("통과 %d · 실패 %d" % [_passed, _failed])
-	var report := FileAccess.open(REPORT, FileAccess.WRITE)
+	var report := FileAccess.open(REPORT % Say.tongue, FileAccess.WRITE)
 	report.store_string("\n".join(_lines))
 	report.close()
 	quit(0 if _failed == 0 else 1)

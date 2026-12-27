@@ -3,8 +3,7 @@ import numpy as np
 
 from sdf import *
 from heroes import RED, CREAM, INK
-from props import house, small, big, door, glass, WOOD
-from starprops import bend
+from props import house, small, big, door, porch, pane, glass, WOOD
 
 PALE, SOFT, DEEP = '#f4eee4', '#ddd3c6', '#a99c8e'
 
@@ -77,7 +76,7 @@ def mossburrow():
     f.add(cyl((0, 0.95, -1.72), 1.12, 0.30, 0.10, axis='z'), '#d9b98a', 0.06, 0.02)
     door(f, 0, -2.02, 0.62, 1.45, '#4f8c86', '#f7ecd6')
     f.add(ell((0, 0.0, -2.50), (0.95, 0.13, 0.50)), '#d9b98a', 0.04, 0.02)
-    f.add(chain([(1.10, 2.05, 0.5), (1.16, 2.65, 0.52), (1.36, 2.95, 0.42)], [0.22, 0.19, 0.17]), '#d9b98a', 0.05, 0.02)
+    f.add(bend([(1.10, 2.05, 0.5), (1.16, 2.65, 0.52), (1.36, 2.95, 0.42)], [0.22, 0.19, 0.17]), '#d9b98a', 0.05, 0.02)
     for x, y, z, col in ((-0.95, 2.20, -0.35, '#f0a3a3'), (0.25, 2.55, 0.0, '#ffe08a'), (-0.35, 2.52, 0.75, '#f7f2ff'), (0.75, 2.16, -0.65, '#f0a3a3'), (-1.60, 1.62, 0.1, '#ffe08a')):
         f.add(cap((x, y - 0.15, z), (x, y + 0.16, z), 0.035), '#7fa66a', 0.0, 0.01)
         f.add(ell((x, y + 0.22, z), (0.15, 0.09, 0.15)), col, 0.0, 0.01)
@@ -113,7 +112,7 @@ def snowdome():
     f = Field(0.012)
     for k in range(5):
         y = 0.22 + k * 0.36
-        f.add(cyl((0, y, 0), 1.72, 0.17, 0.15), '#d8b58a' if k % 2 else '#c9a176', 0.0, 0.02)
+        f.add(cyl((0, y, 0), 1.72, 0.20, 0.15), '#d8b58a' if k % 2 else '#c9a176', 0.0, 0.02)
     f.add(inter(ell((0, 1.72, 0), (2.25, 1.45, 2.15)), above(1.66), k=0.18), '#f7fbfd', 0.04, 0.02)
     for a in np.arange(0, 2 * np.pi, 0.42):                                                                     # 처마의 고드름과 눈덩이
         x, z = np.sin(a), np.cos(a)
@@ -127,7 +126,7 @@ def snowdome():
     f.add(bump(ell((1.75, 0.0, -1.05), (0.62, 0.42, 0.55)), 0.04, 3.0), '#f7fbfd', 0.06, 0.02)
     f.add(bump(ell((-1.85, 0.0, -0.85), (0.55, 0.34, 0.55)), 0.04, 3.0), '#f7fbfd', 0.06, 0.02)
     f.cut(below(-0.14), 0.0)
-    g = glass(box((1.05, 1.02, -1.38), (0.27, 0.27, 0.16), 0.06), box((-1.05, 1.02, -1.38), (0.27, 0.27, 0.16), 0.06))
+    g = glass(*[pane(f, (s * 1.08, 1.02, -1.38), 0.27, 0.09, True) for s in (-1, 1)])
     return house(f, ext=2.7, h=3.9, extra=dict(glass=(g, 'glow')))
 
 
@@ -146,13 +145,12 @@ def cloudnest():
         a = k * np.pi / 2 + 0.4
         f.add(rot(ell((np.cos(a) * 0.34, 3.74 + np.sin(a) * 0.34, -0.05), (0.30, 0.13, 0.05)), (0, 0, np.degrees(a) + 14), (np.cos(a) * 0.34, 3.74 + np.sin(a) * 0.34, -0.05)), ['#c7664c', CREAM][k % 2], 0.0, 0.01)
     f.add(sphere((0, 3.74, -0.09), 0.085), '#e0b45a', 0.0, 0.01)
-    door(f, 0, -1.20, 0.46, 1.42, '#4d7f95', CREAM)
-    f.add(box((0, 0.90, -1.02), (0.55, 0.62, 0.24), 0.08), CREAM, 0.04, 0.02)
-    door(f, 0, -1.26, 0.46, 1.52, '#4d7f95', CREAM)
-    f.add(ell((0, 0.02, -1.95), (0.80, 0.20, 0.55)), '#ffffff', 0.10, 0.03)
+    porch(f, -1.86, -0.90, 0.44, 1.42, CREAM)                                                                    # 구름에 묻히지 않게 문을 앞으로 뺀다
+    door(f, 0, -1.86, 0.44, 1.42, '#4d7f95', CREAM)
+    f.add(ell((0, 0.0, -2.36), (0.78, 0.18, 0.46)), '#ffffff', 0.08, 0.03)
     f.cut(below(-0.14), 0.0)
     g = glass(sphere((0.86, 1.62, -0.72), 0.26), sphere((-0.86, 1.62, -0.72), 0.26))
-    return house(f, ext=2.7, h=4.2, extra=dict(glass=(g, 'glow')))
+    return house(f, ext=3.0, h=4.2, extra=dict(glass=(g, 'glow')))
 
 
 # ── 자연물 ──
@@ -165,7 +163,7 @@ def lavaspout():
     f.cut(cone((0, 0.80, 0), (0, 1.4, 0), 0.24, 0.36), 0.03)
     g = Field(0.0).add(cyl((0, 0.93, 0), 0.30, 0.05, 0.02), '#ff8a3c', 0)
     for pts in ([(0.30, 1.03, -0.18), (0.52, 0.74, -0.30), (0.62, 0.40, -0.52), (0.84, 0.10, -0.60)], [(-0.34, 1.02, 0.12), (-0.56, 0.62, 0.20), (-0.80, 0.18, 0.18)]):
-        g.add(chain(pts, [0.085, 0.080, 0.075, 0.10][:len(pts)]), '#ff8a3c', 0.02)
+        g.add(bend(pts, [0.085, 0.080, 0.075, 0.10][:len(pts)]), '#ff8a3c', 0.02)
     for x, y, z, r in ((0.05, 1.42, 0.0, 0.13), (-0.16, 1.72, 0.06, 0.09), (0.18, 1.90, -0.04, 0.065)):
         g.add(sphere((x, y, z), r), '#ffc15c', 0)
     f.cut(below(-0.12), 0.0)
@@ -188,7 +186,7 @@ def stonearch():
 def giantcap():
     """우산만 한 버섯."""
     f = Field(0.006)
-    f.add(chain([(0, -0.05, 0), (0.05, 0.75, 0), (-0.02, 1.45, 0)], [0.26, 0.17, 0.20]), '#fbf6ea', 0)
+    f.add(bend([(0, -0.05, 0), (0.05, 0.75, 0), (-0.02, 1.45, 0)], [0.26, 0.17, 0.20]), '#fbf6ea', 0)
     f.add(inter(ell((0, 1.42, 0), (1.05, 0.78, 1.05)), above(1.40), k=0.08), '#e9ddd0', 0.05, 0.02)
     f.add(cyl((0, 1.40, 0), 0.92, 0.045, 0.03), '#fdf8ee', 0.03, 0.02)
     f.paint(lambda p: np.maximum(np.maximum(np.abs(((np.arctan2(p[:, 0], p[:, 2]) / (2 * np.pi) * 26) % 1.0) - 0.5) - 0.16, p[:, 1] - 1.375), 0.24 - np.sqrt(p[:, 0] ** 2 + p[:, 2] ** 2)), '#dccfc0', 0.02)
@@ -235,6 +233,7 @@ def icespire():
             side_ = np.max(np.stack([np.abs((q @ u) * np.cos(k * np.pi / 3) + (q @ w) * np.sin(k * np.pi / 3)) for k in range(3)]), 0)
             return np.maximum(side_ - r * (1 - 0.18 * np.clip(t / n, 0, 1)), (t - n + r * 0.9) * 0.62 + side_ * 0.62 - r * 0.42)
         g.add(pillar, '#e8f4fb', 0.02, 0.02)
+    g.cut(below(-0.30), 0.0)                                   # 기둥 식에는 아래 끝이 없다
     f = Field(0.008)
     f.add(bump(ell((0, 0.0, 0), (1.05, 0.26, 0.95)), 0.04, 3.5), '#f7fbfd', 0)
     f.cut(below(-0.14), 0.0)

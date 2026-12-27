@@ -320,20 +320,35 @@ func _press(words: String, under: Node = null) -> bool:
 
 
 ## 떠나기를 누른다. 처음 가는 곳이면 행성 카드가 먼저 펼쳐지므로, 카드 안의 떠나기를 한 번 더 누른다.
+## 첫 편지를 받지 않고 지구를 떠나면 국장님이 봉투를 건넨다(earth 단계를 빼고 --only=chart,fly 로 돌릴 때).
 func _leave(target: String, words: String = "", by_key: bool = false) -> void:
 	var first: bool = target not in _state()["discovered"]
+	var letter: bool = _state()["first_letter"] or _state()["ship"]["body_id"] != Schema.EARTH
 	if by_key:
 		await _key(KEY_F)
 	else:
 		await _press(words if not words.is_empty() else _go_to(target))
-	if not first:
+	if first:
+		await _wait(0.8)
+		var card: Control = _main.sheet()
+		if not _check(card != null and card.has_method("setup_card") and _state()["ship"]["mode"] != Schema.FLIGHT, "떠나기 전에 행성 카드가 펼쳐진다(%s)" % target):
+			return
+		await _shot("card_" + target.replace(".", "_").replace(":", "_").replace(" ", "_"))
+		await _press(_go_to(target), card)
+	if letter:
 		return
 	await _wait(0.8)
-	var card: Control = _main.sheet()
-	if not _check(card != null and card.has_method("setup_card") and _state()["ship"]["mode"] != Schema.FLIGHT, "떠나기 전에 행성 카드가 펼쳐진다(%s)" % target):
+	var hand: Control = _main.sheet()
+	if not _check(hand != null and hand.has_method("setup_first") and _state()["ship"]["mode"] != Schema.FLIGHT, "첫 편지를 받지 않았으면 국장님이 뛰어와 건넨다"):
 		return
-	await _shot("card_" + target.replace(".", "_").replace(":", "_").replace(" ", "_"))
-	await _press(_go_to(target), card)
+	await _shot("first_letter_at_leaving")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and not _state()["first_letter"] and _state()["ship"]["mode"] != Schema.FLIGHT, "종이를 덮으면 떠나지 않고 지도로 돌아온다")
+	_main.depart(target, false, true)
+	await _wait(0.8)
+	await _press("가방에 넣고 떠나기", _main.sheet())
+	_check(_state()["first_letter"], "첫 편지가 가방에 들었다")
 
 
 ## 이웃 앞에서 F 로 말을 건다. 이곳에서 첫 이웃이면 몸짓으로 마음을 전한 다음 이야기가 시작된다.
@@ -392,6 +407,7 @@ func _move(place: String, on_ground: bool, change: Callable = Callable()) -> voi
 		state["discovered"].append(place)
 	if change.is_valid():
 		change.call(state)
+	state["first_letter"] = state["first_letter"] or Schema.left_with_letter(state)
 	if not _session().router.restore(state):
 		_check(false, "옮김: %s (%s)" % [place, _session().game.last_error])
 	if on_ground:
@@ -625,6 +641,13 @@ func _earth() -> void:
 	await _wait(1.6)
 	_check(_main.sheet() != null and 0 in Schema.bond_of(_state(), Schema.EARTH)["greeted"], "F 로 말을 걸고 인사한다")
 	await _shot("talk")
+	# 편지를 받기 전에 돌아섰다가 다시 말을 건다. 국장님이 봉투를 또 건네야 한다
+	await _key(KEY_ESCAPE)
+	await _wait(0.8)
+	_check(_main.sheet() == null and _session().missions.current(_state())["id"] == "greet_chief", "인사만 하고 돌아서면 할 일은 아직 첫 편지 받기다")
+	await _key(KEY_F)
+	await _wait(1.6)
+	await _shot("talk_again")
 	await _press("첫 편지 받기")
 	await _wait(1.2)
 	_check(_main.sheet()._page == "hand" and _main.hud.modulate.a < 0.05, "국장님이 서윤의 편지를 건네고, 그동안 이름표는 물러난다")
@@ -953,8 +976,8 @@ func _outing() -> void:
 		await _press("이 쪽의 도장 모두 찍기")
 	elif left.size() == 1:
 		await _tap_cell(book._cells[left[0]])
-	await _wait(1.4)
-	_check(_session().bond.waiting(_state(), MOON).is_empty(), "해낸 일의 도장을 모두 찍는다(%d개)" % _session().bond.stamped(_state(), MOON).size())
+	await _wait(0.6)
+	_check(await _until(func() -> bool: return _session().bond.waiting(_state(), MOON).is_empty(), 6.0), "해낸 일의 도장을 모두 찍는다(%d개)" % _session().bond.stamped(_state(), MOON).size())
 	await _shot("stamps")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)

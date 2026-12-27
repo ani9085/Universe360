@@ -4,6 +4,7 @@ extends RefCounted
 const Say := preload("res://src/core/say.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const Music := preload("res://src/ui/music.gd")
 const Tune := preload("res://src/content/opening_tune.gd")
 const Dances := preload("res://src/content/dances.gd")
 const View := preload("res://scenes/title/opening_view.gd")
@@ -21,7 +22,7 @@ class Stage extends Node:
 class Player extends RefCounted:
 	var at := 0.0
 
-	func perform(_key: String, _score: Array, _tempo: float, time: float) -> void:
+	func perform(_key: String, time: float) -> void:
 		at = time
 
 
@@ -35,17 +36,9 @@ static func run(t: RefCounted) -> void:
 
 static func _tune(t: RefCounted) -> void:
 	t.suite("opening — 곡")
-	var score := Tune.score()
-	t.eq(score.size(), 128, "열여섯 마디")
-	t.ok(absf(Tune.BAR * 16.0 - 40.0) < 0.01 and View.LONG <= 40.0, "곡이 장면보다 먼저 끝나지 않는다: %.1f초" % View.LONG)
-	var odd: Array = []
-	var written := FileAccess.get_file_as_string("res://src/ui/music.gd")
-	for step: Array in score:
-		for sound: Array in step:
-			var known: bool = sound[0] in ["bass", "pluck"] or '"%s": parts' % sound[0] in written
-			if not known or sound[1] < 40 or sound[1] > 96 or sound[2] <= 0.0 or sound[2] > 0.6:
-				odd.append(sound)
-	t.eq(odd, [], "모르는 악기나 너무 높고 낮은 음이 없다")
+	var song: Dictionary = Music.songs()["opening"]
+	t.ok(int(song["beats"]) == Tune.BARS * 4 and float(song["tempo"]) == Tune.TEMPO and not song["loop"], "열여섯 마디이고 되풀이하지 않는다")
+	t.ok(absf(Tune.BAR * Tune.BARS - 40.0) < 0.01 and View.LONG <= 40.0, "곡이 장면보다 먼저 끝나지 않는다: %.1f초" % View.LONG)
 
 
 static func _sounds(t: RefCounted) -> void:
@@ -55,7 +48,7 @@ static func _sounds(t: RefCounted) -> void:
 	var call_ := RegEx.create_from_string("_sound(?:\\.bind)?\\(\"([a-z]+)\"")
 	for found: RegExMatch in call_.search_all(FileAccess.get_file_as_string("res://scenes/title/opening_view.gd")):
 		many += 1
-		if not Sfx.SOUNDS.has(found.get_string(1)):
+		if not Sfx.has(found.get_string(1)):
 			lost.append(found.get_string(1))
 	t.eq(lost, [], "부르는 소리 %d가지가 모두 있다" % many)
 

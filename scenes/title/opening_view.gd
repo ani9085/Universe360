@@ -10,7 +10,6 @@ const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Touch := preload("res://src/ui/touch.gd")
 const Finish := preload("res://src/ui/finish.gd")
-const Tune := preload("res://src/content/opening_tune.gd")
 const Dances := preload("res://src/content/dances.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Puffs := preload("res://scenes/common/puffs.gd")
@@ -108,7 +107,6 @@ var _views: Array = []
 var _cues: Array = []            ## [때, 할 일]
 var _next := 0
 var _time := 0.0
-var _score: Array = []
 var _cover: Control
 var _slip: Control               ## 지금 떠 있는 글
 var _skip: Button
@@ -123,7 +121,6 @@ var _shake := 0.0
 func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_main = main
 	_ui = ui_parent
-	_score = Tune.score()
 	_build_space()
 	_build_earth(session.worlds.hero_ids())
 	_build_worlds()
@@ -502,7 +499,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	_time += delta
-	_main.music.perform("opening", _score, Tune.TEMPO, _time)
+	_main.music.perform("opening", _time)
 	_run_cues()
 	_show(_time, delta)
 	if _time >= LONG:

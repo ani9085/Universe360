@@ -113,6 +113,7 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 		state["discovered"].append(place)
 	if change.is_valid():
 		change.call(state)
+	state["first_letter"] = state["first_letter"] or Schema.left_with_letter(state)
 	if not _main.session.router.restore(state):
 		push_error("찍기용 상태가 올바르지 않습니다: %s" % _main.session.game.last_error)
 	if on_ground:
@@ -123,6 +124,7 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 func _change(change: Callable) -> void:
 	var state: Dictionary = _main.session.router.snapshot()
 	change.call(state)
+	state["first_letter"] = state["first_letter"] or Schema.left_with_letter(state)
 	if not _main.session.router.restore(state):
 		push_error("찍기용 상태가 올바르지 않습니다: %s" % _main.session.game.last_error)
 
@@ -558,11 +560,44 @@ func _act(word: String) -> void:
 			await wait(1.0)
 		"wait":
 			await wait(float(value))
-		"met":
-			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>
+		"won":
+			# 이곳의 놀이를 별 셋으로 마치고 마을로 돌아온 지 몇 초째
+			view.play_game(0)
+			await wait(0.6)
+			_main.sheet().finished.emit(3)
+			await wait(float(value))
+		"shut":
+			# 펼친 종이를 접는다
+			_main.close_sheet()
+			await wait(0.1)
+		"post":
+			# 이곳으로 온 편지를 전한다. post=read 편지, post=reply 답장
+			var here: String = _main.session.state()["ship"]["body_id"]
+			var number := 0
+			while number < _main.session.worlds.delivery_count() and _main.session.worlds.delivery(number)["to"] != here:
+				number += 1
 			_change(func(state: Dictionary) -> void:
 				var bond := Schema.new_bond()
-				bond.merge({"greeted": [0], "hello": {"kind": value, "who": 0}}, true)
+				bond["greeted"] = range(_main.session.balance.native_count(here))
+				state["bonds"][here] = bond
+				state["mail"] = number)
+			await wait(0.3)
+			await _act("talk=%d" % view.folk.find(_main.session.worlds.delivery(number)["to_name"]))
+			await _act("press=편지 건네기")
+			if value == "reply":
+				await _act("press=답장 받기")
+			await wait(1.6)
+		"key":
+			# 글쇠를 누른 것처럼. key=album 이면 우표첩(B)
+			await press("u360_" + value)
+		"calm":
+			# 움직임 줄이기. calm=1 켜기, calm=0 끄기(설정 파일에 남으므로 끝에 꺼 둔다)
+			preload("res://src/ui/settings.gd").set_value("calm", value == "1")
+		"met":
+			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>, met=old 는 첫인사를 적어 두기 전의 저장
+			_change(func(state: Dictionary) -> void:
+				var bond := Schema.new_bond()
+				bond.merge({"greeted": [0], "hello": {} if value == "old" else {"kind": value, "who": 0}}, true)
 				state["bonds"][_main.session.state()["ship"]["body_id"]] = bond)
 		"short":
 			# 편지를 전하러 가는데 연료가 모자란 때. short=<한 일 수>  0 아무것도, 1 놀이 한 판, 2 놀이와 다른 이웃과의 인사
@@ -573,6 +608,17 @@ func _act(word: String) -> void:
 				state["mail"] = 2 if state["ship"]["body_id"] == "sol.mars" else 1
 				state["ship"]["fuel"] = 3)
 			await wait(1.0)
+		"slip":
+			# 같은 놀이만 되풀이한 사람에게 온 국장님의 쪽지. slip=look 이면 '이웃 찾아보기'까지 누른다. short=1 다음에 쓴다
+			_change(func(state: Dictionary) -> void:
+				state["bonds"][state["ship"]["body_id"]]["plays"] = 2
+				state["ship"]["fuel"] = 0
+				state["slips"] = [])
+			view._finish_game(1, 0)             # 세 번째 판을 별 하나로 마쳤다
+			await wait(4.4)
+			if value == "look":
+				_main.sheet().looks.emit()
+				await wait(1.4)
 		"map":
 			_main.open_map()
 			await wait(2.4)
@@ -839,7 +885,7 @@ func _open_slingshot(place: String, tier: int) -> void:
 	_main.view.play_slingshot(tier)
 
 
-## map=<지금 있는 곳>[/ground][/mail=<편지 번호>][/pick=<고를 것>][/frame][/stop=<0~7>][/zoom=<광년 자릿수>][/yaw=][/tilt=][/reach=<배>][/bare][/wait=]
+## map=<지금 있는 곳>[/ground][/mail=<편지 번호>][/pick=<고를 것>][/leave: 고른 곳으로 떠나기를 누른 모습(mail=0 이면 국장님이 첫 편지를 건넨다)][/frame][/stop=<0~7>][/zoom=<광년 자릿수>][/yaw=][/tilt=][/reach=<배>][/bare][/wait=]
 ## map=<떠난 곳>/fly=<갈 곳>[/p=<0~1>][/off=<x>+<y>][/catch=<통>][/drift[=ask|swingby|sail|friend]][/after=<고른 뒤 지난 틱>][/friend=<친구가 사는 곳>]
 func _map(value: String, parts: PackedStringArray) -> void:
 	var place := "sol.earth" if value.is_empty() else value
@@ -851,6 +897,8 @@ func _map(value: String, parts: PackedStringArray) -> void:
 	_stage(place, options.has("ground"), func(state: Dictionary) -> void:
 		state["mail"] = int(options.get("mail", 1))
 		state["ship"]["fuel"] = int(options.get("fuel", 40))
+		if options.has("ready"):             # ready=<편지를 맡긴 마을>: 거기서 우표 도움을 받을 만큼 했다
+			state["bonds"][str(options["ready"])] = Schema.new_bond().merged({"greeted": [0, 1], "plays": 1, "best": 1}, true)
 		if options.has("fly"):
 			var ticks := int(_main.session.balance.route(place, options["fly"], str(state["hero"]))["ticks"])
 			state["ship"]["mode"] = Schema.FLIGHT
@@ -889,6 +937,8 @@ func _map(value: String, parts: PackedStringArray) -> void:
 			view.flight._catch()
 	if options.has("pick"):
 		view.select(str(options["pick"]).replace("~", ":"), options.has("frame"))
+		if options.has("leave"):
+			_main.depart(str(options["pick"]), false, true)
 	if options.has("stop"):
 		view.go_stop(int(options["stop"]))
 	if options.has("zoom"):

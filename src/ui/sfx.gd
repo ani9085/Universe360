@@ -1,5 +1,6 @@
 extends RefCounted
-## 효과음. 소리 파일 없이 synth.gd 로 지은 짧은 소리를 재생한다(자체 제작, 외부 자산 없음).
+## 효과음. 가락이 있는 소리와 발소리는 진짜 악기 녹음으로 구운 것(assets/sfx, tools/music/steps.py)이고,
+## 바람·물·불꽃·종이처럼 가락이 없는 소리는 synth.gd 로 지어 낸다.
 ## Sfx.install(노드) 로 재생기를 붙인 뒤 Sfx.play("click") 처럼 쓴다. 헤드리스에서는 아무것도 하지 않는다.
 ##
 ## 소리가 나는 자리는 둘이다. 종이(화면 조작)는 Paper, 바깥(걸음·로켓·놀이)은 Field.
@@ -21,24 +22,9 @@ const SOUNDS := {
 	"open": [{"noise": "band", "from": 1300.0, "to": 3600.0, "long": 0.2, "loud": 0.5, "swell": true}, {"noise": "high", "from": 4200.0, "long": 0.1, "at": 0.05, "loud": 0.1, "swell": true}],
 	"close": [{"noise": "band", "from": 3200.0, "to": 1000.0, "long": 0.15, "loud": 0.45, "swell": true}],
 	"stamp": [{"from": 160.0, "to": 58.0, "long": 0.14, "loud": 0.95, "fade": 4.0}, {"noise": "low", "from": 1500.0, "to": 300.0, "long": 0.07, "loud": 0.8, "fade": 5.0}],
-	"letter": [{"from": 1046.5, "long": 0.5, "loud": 0.26, "fade": 5.0, "tones": BELL}, {"from": 1318.5, "at": 0.09, "long": 0.5, "loud": 0.26, "fade": 5.0, "tones": BELL},
-			{"from": 1568.0, "at": 0.18, "long": 0.7, "loud": 0.26, "fade": 5.0, "tones": BELL}, {"noise": "band", "from": 1500.0, "to": 3600.0, "long": 0.16, "loud": 0.35, "swell": true}],
 	# 잘됐을 때와 아쉬울 때
-	"build": [{"from": 392.0, "long": 0.3, "loud": 0.5, "fade": 6.0, "tones": WOOD}, {"from": 587.3, "at": 0.08, "long": 0.3, "loud": 0.5, "fade": 6.0, "tones": WOOD},
-			{"from": 784.0, "at": 0.16, "long": 0.4, "loud": 0.5, "fade": 6.0, "tones": WOOD}, {"noise": "low", "from": 900.0, "long": 0.05, "loud": 0.5, "fade": 5.0}],
-	"good": [{"from": 659.3, "long": 0.35, "loud": 0.4, "fade": 6.0, "tones": WOOD}, {"from": 880.0, "at": 0.08, "long": 0.45, "loud": 0.42, "fade": 6.0, "tones": WOOD}],
-	"mission": [{"from": 523.3, "long": 0.7, "loud": 0.3, "fade": 5.0, "tones": BELL}, {"from": 659.3, "at": 0.09, "long": 0.7, "loud": 0.3, "fade": 5.0, "tones": BELL},
-			{"from": 784.0, "at": 0.18, "long": 0.7, "loud": 0.3, "fade": 5.0, "tones": BELL}, {"from": 1046.5, "at": 0.27, "long": 1.0, "loud": 0.34, "fade": 5.0, "tones": BELL},
-			{"from": 2093.0, "at": 0.36, "long": 0.8, "loud": 0.08, "fade": 5.0, "tones": GLASS}],
-	"friend": [{"from": 700.0, "to": 880.0, "bend": 0.5, "long": 0.14, "loud": 0.34, "fade": 3.0, "tones": ROUND}, {"from": 940.0, "to": 1174.7, "bend": 0.5, "at": 0.1, "long": 0.14, "loud": 0.34, "fade": 3.0, "tones": ROUND},
-			{"from": 1120.0, "to": 1396.9, "bend": 0.5, "at": 0.2, "long": 0.3, "loud": 0.34, "fade": 4.0, "tones": ROUND}],
 	"error": [{"from": 233.1, "long": 0.12, "loud": 0.4, "fade": 3.0, "tones": WOOD}, {"from": 196.0, "to": 185.0, "at": 0.12, "long": 0.24, "loud": 0.4, "fade": 4.0, "tones": WOOD}],
 	"miss": [{"from": 330.0, "to": 208.0, "long": 0.24, "loud": 0.34, "fade": 2.4, "tones": ROUND, "wobble": [9.0, 0.05]}],
-	"found": [{"from": 987.8, "long": 0.3, "loud": 0.26, "fade": 5.0, "tones": GLASS}, {"from": 1318.5, "at": 0.06, "long": 0.3, "loud": 0.26, "fade": 5.0, "tones": GLASS},
-			{"from": 1760.0, "at": 0.12, "long": 0.5, "loud": 0.26, "fade": 5.0, "tones": GLASS}, {"from": 2637.0, "at": 0.2, "long": 0.7, "loud": 0.1, "fade": 5.0, "tones": GLASS}],
-	"star": [{"from": 1174.7, "long": 0.4, "loud": 0.3, "fade": 5.0, "tones": GLASS}, {"from": 1568.0, "at": 0.07, "long": 0.6, "loud": 0.32, "fade": 5.0, "tones": GLASS}],
-	"arrive": [{"from": 784.0, "long": 0.5, "loud": 0.28, "fade": 5.0, "tones": BELL}, {"from": 987.8, "at": 0.1, "long": 0.5, "loud": 0.28, "fade": 5.0, "tones": BELL},
-			{"from": 1174.7, "at": 0.2, "long": 0.8, "loud": 0.3, "fade": 5.0, "tones": BELL}],
 	# 놀이
 	"tick": [{"from": 1320.0, "long": 0.05, "loud": 0.4, "fade": 6.0, "tones": [[1.0, 1.0], [2.7, 0.3]]}],
 	"tock": [{"from": 820.0, "long": 0.06, "loud": 0.46, "fade": 6.0, "tones": [[1.0, 1.0], [2.7, 0.3]]}],
@@ -46,8 +32,6 @@ const SOUNDS := {
 	"pop": [{"from": 340.0, "to": 1080.0, "bend": 0.6, "long": 0.07, "loud": 0.5, "fade": 2.0, "tones": ROUND}],
 	"slam": [{"from": 210.0, "to": 52.0, "long": 0.18, "loud": 1.0, "fade": 4.0}, {"noise": "band", "from": 1700.0, "to": 500.0, "long": 0.06, "loud": 0.9, "fade": 4.0}],
 	"step": [{"from": 190.0, "to": 120.0, "long": 0.04, "loud": 0.3, "fade": 3.0}],
-	"hop": [{"from": 360.0, "to": 1060.0, "bend": 0.55, "long": 0.15, "loud": 0.4, "fade": 1.6, "tones": ROUND}],
-	"land": [{"from": 230.0, "to": 110.0, "long": 0.09, "loud": 0.55, "fade": 3.0, "tones": ROUND}, {"noise": "low", "from": 800.0, "to": 300.0, "long": 0.08, "loud": 0.5, "fade": 3.0}],
 	"wade": [{"noise": "band", "from": 900.0, "to": 2400.0, "long": 0.13, "loud": 0.42, "fade": 2.6}, {"from": 420.0, "to": 760.0, "bend": 0.5, "long": 0.07, "loud": 0.22, "fade": 2.4, "tones": ROUND}],
 	"drum": [{"from": 132.0, "to": 66.0, "long": 0.34, "loud": 1.0, "fade": 4.0, "tones": [[1.0, 1.0], [1.59, 0.35]]}, {"noise": "band", "from": 1500.0, "to": 500.0, "long": 0.035, "loud": 0.7, "fade": 4.0}],
 	"rim": [{"from": 620.0, "to": 560.0, "long": 0.06, "loud": 0.4, "fade": 5.0, "tones": WOOD}, {"noise": "band", "from": 2600.0, "long": 0.02, "loud": 0.7, "fade": 4.0}],
@@ -65,7 +49,6 @@ const SOUNDS := {
 	"swap": [{"noise": "band", "from": 700.0, "to": 1700.0, "long": 0.16, "loud": 0.32, "swell": true}],
 	# 로켓
 	"count": [{"from": 659.3, "long": 0.18, "loud": 0.42, "fade": 3.4, "tones": WOOD}],
-	"go": [{"from": 1318.5, "long": 0.55, "loud": 0.34, "fade": 3.6, "tones": BELL}, {"from": 1975.5, "at": 0.05, "long": 0.5, "loud": 0.12, "fade": 3.6, "tones": GLASS}],
 	"launch": [{"noise": "low", "from": 260.0, "to": 2400.0, "long": 1.4, "loud": 0.9, "swell": true, "throb": [21.0, 0.3]}, {"from": 62.0, "to": 150.0, "long": 1.3, "loud": 0.4, "swell": true}],
 	"sputter": [{"noise": "low", "from": 900.0, "to": 260.0, "long": 0.26, "loud": 0.9, "fade": 3.0, "throb": [26.0, 0.6]}, {"noise": "low", "from": 800.0, "to": 220.0, "at": 0.38, "long": 0.22, "loud": 0.7, "fade": 3.0, "throb": [24.0, 0.6]},
 			{"noise": "low", "from": 640.0, "to": 180.0, "at": 0.78, "long": 0.2, "loud": 0.5, "fade": 3.0}, {"from": 300.0, "to": 96.0, "at": 0.96, "long": 0.5, "loud": 0.28, "fade": 1.6, "tones": ROUND, "wobble": [7.0, 0.06]}],
@@ -86,14 +69,12 @@ const SOUNDS := {
 ## 화면 조작 소리. 나머지는 모두 바깥에서 난다.
 const PAPER: Array = ["click", "open", "close", "stamp", "letter", "mission", "error", "found", "friend", "count", "go"]
 
-## 걸을 때 나는 "뿅". 끝나는 높이를 1000Hz 로 맞춰 두고, 그 행성 음악의 음으로 옮겨 낸다.
-const FEET := {
-	"haru": [{"from": 540.0, "to": 1000.0, "bend": 0.5, "long": 0.1, "loud": 0.5, "attack": 0.006, "fade": 3.0, "tones": ROUND}],
-	"bori": [{"from": 270.0, "to": 500.0, "bend": 0.5, "long": 0.09, "loud": 0.6, "attack": 0.004, "fade": 3.0, "tones": [[1.0, 1.0], [2.0, 0.34], [3.0, 0.12]]}],
-	"nabi": [{"from": 720.0, "to": 1000.0, "bend": 0.6, "long": 0.07, "loud": 0.34, "attack": 0.014, "fade": 2.4, "tones": [[1.0, 1.0]]}],
-	"dalgrak": [{"from": 1000.0, "long": 0.06, "loud": 0.3, "attack": 0.002, "fade": 2.6, "tones": [[1.0, 1.0], [3.0, 0.28], [5.0, 0.12]]}, {"from": 3120.0, "long": 0.07, "loud": 0.09, "fade": 5.0, "tones": [[1.0, 1.0], [1.51, 0.6]]}],
-	"kkomul": [{"from": 860.0, "to": 470.0, "long": 0.05, "loud": 0.4, "fade": 1.0, "tones": ROUND}, {"from": 470.0, "to": 1000.0, "bend": 0.6, "at": 0.045, "long": 0.09, "loud": 0.5, "fade": 2.6, "tones": ROUND}],
-}
+## 진짜 악기로 구운 짧은 소리들.
+const FOLDER := "res://assets/sfx/"
+const PLAYED: Array = ["hop", "land", "letter", "build", "good", "mission", "friend", "found", "star", "arrive", "go"]
+## 걸을 때 나는 "뿅". 주인공마다 다른 악기를 다섯 높이(미디 번호)로 구워 두고, 그 행성 음악의 음에 가까운 것을 조금 옮겨 낸다.
+const FEET: Array = ["haru", "bori", "nabi", "dalgrak", "kkomul"]
+const STEPS: Array = [62, 68, 74, 80, 86]
 ## 발밑에 따라 덧붙는 소리.
 const GROUNDS := {
 	"grass": [{"noise": "high", "from": 2600.0, "long": 0.07, "loud": 0.16, "fade": 3.0}, {"noise": "band", "from": 1900.0, "at": 0.025, "long": 0.05, "loud": 0.3, "fade": 3.0}],
@@ -151,12 +132,12 @@ static func _make_buses() -> void:
 			muffle.resonance = 0.4
 			AudioServer.add_bus_effect(at, muffle, MUFFLE)
 			AudioServer.set_bus_effect_enabled(at, MUFFLE, false)
-		if name != "Air":
+		if name in ["Paper", "Field"]:         # 음악은 연주회장의 울림까지 구워 두었다(tools/music)
 			var room := AudioEffectReverb.new()
-			room.room_size = {"Paper": 0.24, "Field": 0.42, "Music": 0.62}[name]
+			room.room_size = {"Paper": 0.24, "Field": 0.42}[name]
 			room.damping = 0.55
 			room.hipass = 0.12
-			room.wet = {"Paper": 0.07, "Field": 0.12, "Music": 0.2}[name]
+			room.wet = {"Paper": 0.07, "Field": 0.12}[name]
 			AudioServer.add_bus_effect(at, room)
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var guard := AudioEffectHardLimiter.new()
@@ -189,9 +170,13 @@ static func set_scale(root: int, scale: Array) -> void:
 
 
 static func play(name: String, loud: float = 1.0, pitch: float = 1.0) -> void:
-	if not enabled or _players.is_empty() or not SOUNDS.has(name):
+	if not enabled or _players.is_empty() or not has(name):
 		return
-	_start(_stream(name, SOUNDS[name]), "Paper" if name in PAPER else "Field", loud, pitch)
+	_start(_recorded(name) if name in PLAYED else _stream(name, SOUNDS[name]), "Paper" if name in PAPER else "Field", loud, pitch)
+
+
+static func has(name: String) -> bool:
+	return SOUNDS.has(name) or name in PLAYED
 
 
 ## 정한 높이(Hz)의 맑은 음 하나. 노래를 듣고 따라 하는 놀이가 쓴다.
@@ -226,11 +211,37 @@ static func pace(who: String, ground: String, loud: float = 1.0) -> void:
 	_paces += 1
 	var size := _scale.size()
 	var pitch := _root + 12 + int(_scale[degree % size]) + 12 * int(degree / float(size))
-	var hertz := 440.0 * pow(2.0, (pitch - 69) / 12.0)
 	var left := 1.0 if _paces % 2 == 0 else 0.84
-	_start(_stream("foot|%s" % who, FEET.get(who, FEET["haru"])), "Field", 0.3 * loud * left, hertz / 1000.0)
+	var near := step_near(pitch)
+	_start(_recorded(foot_name(who, near)), "Field", 0.3 * loud * left, pow(2.0, (pitch - near) / 12.0))
 	if GROUNDS.has(ground):
 		_start(_stream("ground|%s" % ground, GROUNDS[ground]), "Field", 0.42 * loud * left, randf_range(0.92, 1.1))
+
+
+## 구워 둔 다섯 높이 가운데 가장 가까운 것.
+static func step_near(pitch: int) -> int:
+	var best: int = STEPS[0]
+	for step: int in STEPS:
+		if absi(step - pitch) < absi(best - pitch):
+			best = step
+	return best
+
+
+static func foot_name(who: String, step: int) -> String:
+	return "foot_%s_%d" % [who if who in FEET else "haru", step]
+
+
+static func _recorded(name: String) -> AudioStreamWAV:
+	_lock.lock()
+	var kept: AudioStreamWAV = _streams.get(name)
+	_lock.unlock()
+	if kept != null:
+		return kept
+	var read: AudioStreamWAV = load(FOLDER + name + ".wav")
+	_lock.lock()
+	_streams[name] = read
+	_lock.unlock()
+	return read
 
 
 ## 다른 재생기(배경 소리)도 같은 창고를 쓴다.
@@ -279,7 +290,10 @@ static func _stream(key: String, layers: Array, seconds: float = 0.0, blend: flo
 static func _warm_up() -> void:
 	for name: String in SOUNDS:
 		_stream(name, SOUNDS[name])
+	for name: String in PLAYED:
+		_recorded(name)
 	for who: String in FEET:
-		_stream("foot|%s" % who, FEET[who])
+		for step: int in STEPS:
+			_recorded(foot_name(who, step))
 	for ground: String in GROUNDS:
 		_stream("ground|%s" % ground, GROUNDS[ground])

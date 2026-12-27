@@ -8,6 +8,8 @@ const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
+const Greetings := preload("res://src/content/greetings.gd")
+const Alien := preload("res://src/content/alien.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const BaseYard := preload("res://scenes/surface/base_yard.gd")
 const Pins := preload("res://scenes/ui/pins.gd")
@@ -18,6 +20,7 @@ const Calls := preload("res://src/content/calls.gd")
 const Wire := preload("res://src/link/wire.gd")
 const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const TalkSheet := preload("res://scenes/ui/talk_sheet.gd")
+const ChiefSlip := preload("res://scenes/ui/chief_slip.gd")
 const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 const BaseSheet := preload("res://scenes/ui/base_sheet.gd")
 const Games := preload("res://scenes/games/registry.gd")
@@ -73,6 +76,8 @@ var stage: Node3D             ## 놀이하는 동안의 무대
 var gazing: Node3D            ## 이웃과 별을 보는 동안의 자리
 var floor_: Node              ## 춤판: 주인공의 춤과 표정, 따라 추는 이웃들
 var _drawing: Node3D          ## 첫인사 때 땅에 그린 그림
+var _hill_wait: Tween         ## 산을 가리키기까지 기다리는 시간
+var _hill_shown := false      ## 이번 이야기에서 산을 이미 가리켰는가
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
 
 var _session: RefCounted
@@ -99,6 +104,7 @@ var _began := 0                    ## 지금 놀이를 시작한 시각(tick)
 var _talking := -1
 var _chat_wait := 3.0         ## 이야기하는 둘이 다음에 몸을 움직일 때까지(초)
 var _asked := -1              ## 이웃이 알려 준 숨은 물건
+var _sought := -1             ## 국장님의 쪽지를 받고 찾아가는, 아직 인사하지 않은 이웃
 var _press := Vector2.INF
 var _dragging := false
 var _landing := true
@@ -820,6 +826,8 @@ func _process(delta: float) -> void:
 	walker.company = folk.ways()
 	walker.elbows = folk.rooms()
 	walker.shake = _ship.shake
+	if _talking >= 0:
+		walker.show_above(_paper_edge())
 	if _ship.busy():
 		# 카메라가 로켓을 따라 고개를 든다.
 		walker.raise = minf(_ship.height * 0.62, 88.0)
@@ -967,10 +975,10 @@ func use() -> void:
 		"bundle": open_bundle()
 
 
-## 지금 만나야 할 이웃. 처음에는 국장님이고, 그다음부터는 편지를 받을 이웃이다. 없으면 -1
+## 지금 만나야 할 이웃. 첫 편지를 받을 때까지는 국장님이고, 그다음부터는 편지를 받을 이웃이다. 없으면 -1
 func _wanted() -> int:
 	var state: Dictionary = _session.state()
-	if _place == Schema.EARTH and int(state["mail"]) == 0 and 0 not in Schema.bond_of(state, _place)["greeted"]:
+	if _place == Schema.EARTH and not state["first_letter"]:
 		return 0
 	var post: Dictionary = _session.bond.delivery(state)
 	return folk.find(post["to_name"]) if not post.is_empty() and post["to"] == _place else -1
@@ -982,6 +990,8 @@ func _show_pins() -> void:
 		var state: Dictionary = _session.state()
 		var target := _wanted()
 		var greeted: Array = Schema.bond_of(state, _place)["greeted"]
+		if _sought in greeted:
+			_sought = -1
 		for person: Dictionary in folk.people:
 			var index: int = person["index"]
 			var way: Vector3 = folk.way_of(index)
@@ -989,6 +999,9 @@ func _show_pins() -> void:
 			var at: Vector3 = person["node"].global_position + way * float(person["node"].scale.x) * 2.75
 			if index == target:
 				pins.append({"key": "post", "at": at, "icon": "letter", "ink": Ui.POSTBOX, "filled": true, "edge": gap > 20.0, "up": way,
+						"words": person["name"] if gap < 20.0 else "%s %s" % [person["name"], Say.metres(str(int(gap)))]})
+			elif index == _sought:
+				pins.append({"key": "n%d" % index, "at": at, "icon": "talk", "ink": Ui.POSTBOX, "filled": true, "edge": gap > 20.0, "up": way,
 						"words": person["name"] if gap < 20.0 else "%s %s" % [person["name"], Say.metres(str(int(gap)))]})
 			elif gap < 90.0 and index not in greeted:
 				pins.append({"key": "n%d" % index, "at": at, "icon": "talk", "ink": Ui.AIRBLUE, "up": way, "words": person["name"]})
@@ -1025,7 +1038,7 @@ func talk_to(index: int) -> void:
 	_hide_title()
 	_talking = index
 	walker.stop()
-	walker.begin_talk(folk.way_of(index))
+	walker.begin_talk(folk.way_of(index), folk.people[index]["node"])
 	folk.lens = walker.talk_lens()
 	var sheet := TalkSheet.new()
 	var node: Node3D = folk.people[index]["node"]
@@ -1043,16 +1056,25 @@ func talk_to(index: int) -> void:
 		walker.hero.cheer(1.2)
 	)
 	_chat_wait = 3.0
-	var hello: Dictionary = Schema.bond_of(_session.state(), _place)["hello"]
-	if not hello.is_empty() and int(hello["who"]) == index and not _main.greeted_again.has(_place):
-		_main.greeted_again.append(_place)
-		sheet.remembered = hello["kind"]
+	var bond: Dictionary = Schema.bond_of(_session.state(), _place)
+	var just_met := "%s:%d" % [_place, index]        # 방금 처음 만난 이웃이 곧바로 '다시 만난 듯' 반기지는 않는다
+	if index not in bond["greeted"]:
+		_main.greeted_again.append(just_met)
+	elif not _main.greeted_again.has(just_met) and not _main.greeted_again.has(_place):
+		sheet.remembered = Greetings.on_return(bond, index, not Alien.tongue(_place).is_empty())
+		if not sheet.remembered.is_empty():
+			_main.greeted_again.append(_place)
+	_hill_shown = false
 	sheet.gestured.connect(func(kind: String) -> void:
 		_chat_wait = 4.0
 		if kind.begins_with("hello:") or kind.begins_with("again:"):
 			_chat_wait = 6.0
 			_main.greeted_again.append(_place)
 			_act_hello(kind.get_slice(":", 1), index, kind.begins_with("again:"))
+			if kind.begins_with("hello:"):
+				_show_hill(sheet, index, 2.7 if kind.get_slice(":", 1) in ["wave", "echo"] else 5.2)
+		elif kind == "word":
+			_show_hill(sheet, index, 1.8)
 		elif kind == "hand":
 			# 국장님이 첫 편지를 건넨다
 			node.wave(1.2)
@@ -1088,6 +1110,14 @@ func talk_to(index: int) -> void:
 	_main.open_sheet(sheet, false)
 
 
+## 이야기 종이의 윗변이 화면 어디쯤인가(0 맨 위, 1 맨 아래)
+func _paper_edge() -> float:
+	var sheet: Control = _main.sheet()
+	if not (sheet is TalkSheet) or sheet.panel.size.y < 1.0:
+		return walker.paper
+	return sheet.panel.global_position.y / maxf(sheet.get_viewport_rect().size.y, 1.0)
+
+
 ## 첫인사의 몸짓을 둘이 해 보인다. 땅에 그린 그림은 이야기가 끝나면 지운다.
 func _act_hello(kind: String, index: int, again: bool) -> void:
 	var ground := Color(str(world.look["ground"][3]))
@@ -1097,6 +1127,32 @@ func _act_hello(kind: String, index: int, again: bool) -> void:
 			"ink": ground.darkened(0.62) if ground.get_luminance() > 0.35 else ground.lightened(0.72)}, again)
 	if _drawing != null:
 		add_child(_drawing)
+
+
+## '산'이라는 말을 가르쳐 준 이웃은 진짜 산이 있는 쪽을 가리키고, 카메라가 그 산을 잠깐 보여 준다. 한 번 이야기할 때 한 번만 한다.
+## 낱말이 종이에 보일 때만 한다. 휴대폰에서는 몸짓을 주고받는 동안 낱말이 접혀 있어서, 인사말과 함께 나올 때 보여 준다.
+func _show_hill(sheet: Control, index: int, wait: float) -> void:
+	if _hill_shown or world.scenery.hills.is_empty() or _session.worlds.neighbour(_place, index, _session.captain_id()).get("means", "") != "산":
+		return
+	var node: Node3D = folk.people[index]["node"]
+	var hill: Dictionary = world.scenery.hills.reduce(func(near: Dictionary, one: Dictionary) -> Dictionary:
+		return one if folk.way_of(index).angle_to(one["way"]) < folk.way_of(index).angle_to(near["way"]) else near)
+	if _hill_wait != null:
+		_hill_wait.kill()
+	_hill_wait = node.create_tween()
+	_hill_wait.tween_interval(wait)
+	_hill_wait.tween_callback(func() -> void:
+		if _talking != index or not is_instance_valid(sheet) or not sheet.shows_word():
+			return
+		_hill_shown = true
+		_chat_wait = maxf(_chat_wait, 5.0)
+		node.point(Walker.tangent(hill["way"] - folk.way_of(index), folk.way_of(index)), 3.4)
+	)
+	_hill_wait.tween_interval(1.1)
+	_hill_wait.tween_callback(func() -> void:
+		if _talking == index and _hill_shown:
+			walker.glance(hill, 1.9)
+	)
 
 
 func _rub_out() -> void:
@@ -1139,6 +1195,32 @@ func _tell_next_letter() -> void:
 	var next: Dictionary = _session.worlds.delivery(mail)
 	if mail > 0 and _session.worlds.delivery(mail - 1)["to"] == _place and not next.is_empty():
 		_main.toast(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_session.catalog.short_name(next["to"])), next["to_name"], next["title"]], "letter")
+
+
+## 연료는 모자란데 같은 놀이만 되풀이하는 사람에게 국장님이 쪽지를 보낸다. 별을 따고 기뻐하는 모습이 지나간 다음에 편다.
+## 그사이에 다른 종이를 펼쳤으면 다음 놀이가 끝난 뒤로 미룬다.
+func _send_slip() -> void:
+	await get_tree().create_timer(2.6).timeout
+	if not is_inside_tree() or _landing or _main.overlay_open() or not _session.navigation.postage.stuck(_session.state()):
+		return
+	_session.dispatch({"type": "READ_SLIP", "slip": "neighbour"})
+	var sheet := ChiefSlip.new()
+	sheet.looks.connect(func() -> void:
+		_main.close_sheet()
+		_sought = _newcomer()
+		if _sought >= 0:
+			walker.peek(folk.way_of(_sought), 2.6)
+	)
+	sheet.setup_slip(_session)
+	_main.open_sheet(sheet, false)
+
+
+## 아직 인사하지 않은 이웃 가운데 가장 가까운 이. 없으면 -1
+func _newcomer() -> int:
+	var greeted: Array = Schema.bond_of(_session.state(), _place)["greeted"]
+	var left: Array = folk.people.map(func(person: Dictionary) -> int: return person["index"]).filter(func(index: int) -> bool: return index not in greeted)
+	left.sort_custom(func(a: int, b: int) -> bool: return walker.distance_to(folk.way_of(a)) < walker.distance_to(folk.way_of(b)))
+	return left[0] if not left.is_empty() else -1
 
 
 ## 가장 가까운 숨은 물건 쪽을 알려 주고 표시를 켠다.
@@ -1285,6 +1367,8 @@ func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 		_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
 		if fresh:
 			_tell_next_letter()
+		elif _main.duel == null and _session.navigation.postage.stuck(_session.state()):
+			_send_slip()
 	else:
 		_session.dispatch({"type": "YARD", "place_id": _place, "game": bundle, "stars": stars})
 	var guest: Node3D = folk.people[index]["node"]

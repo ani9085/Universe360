@@ -14,6 +14,10 @@ const KINDS := {
 	"dance": ["춤춰 보이기", "내가 좋아하는 춤을 췄어요. %s 신이 나서 자기 춤을 보여 줘요.", "%s 처음 만난 날 내가 췄던 춤을 그대로 춰 보여요. 혼자서 연습했대요."],
 }
 
+## 첫인사를 적어 두기 전에 만난 이웃이 다시 만났을 때 하는 인사. 고를 수 있는 몸짓이 아니라서 KINDS 와 따로 둔다
+const WELCOME := "welcome"
+const WELCOMED := "%s 나를 알아보고 폴짝폴짝 뛰며 반겨요. 다시 와 줘서 기쁘대요."
+
 ## 그곳에서만 볼 수 있는 대답
 const HERE := {
 	MOON: {
@@ -46,4 +50,12 @@ static func answer(place: String, kind: String) -> String:
 
 
 static func again(kind: String) -> String:
-	return KINDS[kind][2]
+	return WELCOMED if kind == WELCOME else KINDS[kind][2]
+
+
+## 다시 만난 이웃이 먼저 할 인사. 할 것이 없으면 "". bond 는 그곳과의 사이, index 는 이웃 번호
+static func on_return(bond: Dictionary, index: int, has_tongue: bool) -> String:
+	var hello: Dictionary = bond["hello"]
+	if not hello.is_empty():
+		return hello["kind"] if int(hello["who"]) == index else ""
+	return WELCOME if has_tongue and index in bond["greeted"] else ""

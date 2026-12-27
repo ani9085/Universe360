@@ -155,32 +155,29 @@ def skyletter():
     f.add(flap, '#dfeaf1', 0.0, 0.012)
     f.add(bump(cyl((0, -0.10, -0.14), 0.235, 0.055, 0.04, axis='z'), 0.018, 9.0, 1.0), RED, 0.0, 0.006)
     f.add(star((0, -0.10, -0.19), 0.135, 0.03), '#e2574a', 0.0, 0.004)
-    return thing(f)
+    return thing(f, cell=0.022)
+
+
+def puffed(outline_, half, rim, grow=0.0):
+    """평면 무늬를 앞뒤로 볼록하게 부풀린 것. 테두리에서 rim 만큼 안으로 들어가면 두께가 half 쯤 되고, 가운데는 더 볼록하다."""
+    def dist(p):
+        flat = np.maximum(outline_(p[:, 0], p[:, 1]) - grow + rim, 0)
+        deep = half * (1.22 - 0.42 * np.minimum((p[:, 0] ** 2 + p[:, 1] ** 2) / 0.7, 1.0))
+        near = np.sqrt((flat / rim) ** 2 + (p[:, 2] / deep) ** 2)                 # 타원의 겉에서 1. 기울기로 나눠 진짜 거리에 가깝게 한다(그늘이 거리로 정해진다)
+        return near * (near - 1.0) / np.maximum(np.sqrt((flat / rim ** 2) ** 2 + (p[:, 2] / deep ** 2) ** 2), 1e-6)
+    return dist
 
 
 def t_heart():
     f = Field(0.004)
-    outline_ = heart2(0.92)
-    def dist(p):
-        flat = outline_(p[:, 0], p[:, 1])
-        z = p[:, 2] / 0.42
-        lift = np.sqrt(np.maximum(1.0 - np.clip(z, -1, 1) ** 2, 0.0))
-        return np.maximum((flat + 0.30 * (1.0 - lift)) * 0.62, np.abs(p[:, 2]) - 0.42)
-    f.add(dist, ROSE, 0)
+    f.add(puffed(heart2(0.92), 0.42, 0.30), ROSE, 0)
     f.paint(ell((-0.36, 0.40, -0.36), (0.17, 0.10, 0.25)), '#ffd3dd', 0.03, 0.9)
     return thing(f)
 
 
 def starface():
     f = Field(0.004)
-    outline_ = star2(1.02, 0.56)
-
-    def dist(p):
-        flat = outline_(p[:, 0], p[:, 1])
-        z = p[:, 2] / 0.40
-        lift = np.sqrt(np.maximum(1.0 - np.clip(z, -1, 1) ** 2, 0.0))
-        return np.maximum((flat - 0.06 + 0.34 * (1.0 - lift)) * 0.62, np.abs(p[:, 2]) - 0.40)
-    f.add(dist, GOLD, 0)
+    f.add(puffed(star2(1.02, 0.56), 0.40, 0.34, 0.06), GOLD, 0)
     f.paint(ell((-0.20, 0.36, -0.36), (0.14, 0.09, 0.25)), '#fff0c2', 0.03, 0.9)
     return thing(f)
 
@@ -188,9 +185,9 @@ def starface():
 def t_fuel():
     """별빛을 담은 병"""
     f = Field(0.004)
-    body = rev([(0.60, -0.92), (0.68, -0.60), (0.68, 0.10), (0.40, 0.42), (0.34, 0.66)], (0, 0, 0), 0.05)
+    body = rev(smooth([(0.60, -0.92), (0.67, -0.62), (0.685, -0.26), (0.66, 0.08), (0.43, 0.38), (0.34, 0.66)], 4), (0, 0, 0), 0.05)
     f.add(inter(scale(body, 0.93), below(0.02)), '#f4bd3a', 0.0, 0.0)
-    f.add(star((0, -0.36, -0.60), 0.34, 0.08), '#fff3cf', 0.02, 0.01)
+    f.add(star((0, -0.36, -0.635), 0.34, 0.08), '#fff3cf', 0.02, 0.01)
     f.add(cyl((0, 0.70, 0), 0.36, 0.055, 0.04), BRASS, 0.0, 0.0)
     f.add(cyl((0, 0.86, 0), 0.27, 0.13, 0.05), '#c99a62', 0.0, 0.0)
     f.add(inter(body, above(0.02)), '#d8eaf0', 0.0, 0.0)

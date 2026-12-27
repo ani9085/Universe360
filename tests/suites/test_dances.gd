@@ -49,7 +49,7 @@ static func _table(t: RefCounted) -> void:
 			var sound: Array = Dances.sound_at(row[0], half)
 			if not sound.is_empty():
 				sounds += 1
-				if not Sfx.SOUNDS.has(sound[0]):
+				if not Sfx.has(sound[0]):
 					bad.append([row[0], sound[0]])
 		if sounds == 0:
 			bad.append([row[0], "소리 없음"])

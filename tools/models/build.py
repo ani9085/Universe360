@@ -49,7 +49,7 @@ def work(name):
         if pivot is not None:
             v = v - np.array(pivot, np.float32)
             header['rig'].setdefault('pivots', {})[part] = list(pivot)
-        header['parts'].append({'name': part, 'verts': len(v), 'tris': len(t), 'mat': spec.get('mat', 'clay')})
+        header['parts'].append({'name': part, 'verts': len(v), 'tris': len(t), 'base': field.base, 'mat': spec.get('mat', 'clay')})
         for a in (v, n, c, t):
             blob.write(np.ascontiguousarray(a).tobytes())
         total += len(v)
@@ -64,6 +64,8 @@ def work(name):
 if __name__ == '__main__':
     wanted = sys.argv[1:]
     names = [n for n in registry() if not wanted or any(w in n for w in wanted)]
-    with mp.Pool(min(12, max(1, len(names)))) as pool:
+    heavy = lambda n: os.path.getsize(os.path.join(RAW, n + '.bin')) if os.path.exists(os.path.join(RAW, n + '.bin')) else 1 << 30
+    names.sort(key=heavy, reverse=True)         # 큰 것부터 맡겨야 끝에 하나만 남아 오래 기다리지 않는다
+    with mp.Pool(min(int(os.environ.get('JOBS', 8)), max(1, len(names)))) as pool:
         for line in pool.imap_unordered(work, names):
             print(line, flush=True)

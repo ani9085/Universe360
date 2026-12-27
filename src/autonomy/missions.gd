@@ -1,6 +1,6 @@
 extends RefCounted
 ## 다음 할 일 안내. 두 갈래로 나눈다.
-##   post — 배달 길(집배원의 본업): 인사하고 첫 편지 받기 → 편지마다 '떠나기 · 전하기'. 첫 배달 뒤에는 이웃과 한 판 놀기도 권한다
+##   post — 배달 길(집배원의 본업): 첫 편지 받기 → 편지마다 '떠나기 · 전하기'. 첫 배달 뒤에는 이웃과 한 판 놀기도 권한다
 ##   base — 기지 짓기(하고 싶을 때): 짐 내리기 → 발전기 → … → 자율 운영
 ## 끝냈는지는 저장하지 않고 상태에서 바로 셈한다(되돌아가지 않는 조건만 쓴다).
 
@@ -45,11 +45,9 @@ func progress(state: Dictionary, track: String = POST) -> Dictionary:
 
 func _post(state: Dictionary) -> Array:
 	var missions: Array = []
-	var earth: Dictionary = Schema.bond_of(state, Schema.EARTH)
 	var mail: int = int(state["mail"])
-	var gone: bool = mail > 0 or state["ship"]["body_id"] != Schema.EARTH or state["ship"]["mode"] == Schema.FLIGHT        # 편지를 들고 떠났으면 지구의 할 일은 접는다. 첫 배달이 먼저다
 	missions.append(_mission("hero", Say.t("집배원을 골라요"), Say.t("우체국 문 앞에서 누구와 떠날지 골라요."), not str(state["hero"]).is_empty()))
-	missions.append(_mission("greet_chief", Say.t("첫 편지를 받아요"), Say.t("우체국 앞에 서 있는 국장님에게 걸어가요. 첫 편지가 기다려요."), 0 in earth["greeted"] or gone, Schema.EARTH))
+	missions.append(_mission("greet_chief", Say.t("첫 편지를 받아요"), Say.t("우체국 앞에 서 있는 국장님에게 걸어가요. 첫 편지가 기다려요."), state["first_letter"], Schema.EARTH))
 	for index: int in range(_worlds.delivery_count()):
 		var post: Dictionary = _worlds.delivery(index)
 		var place: String = post["to"]

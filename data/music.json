@@ -1,0 +1,804 @@
+{
+ "note": "tools/music/bake.py 가 만든다. 고치지 않는다. 곡마다 파일, 으뜸음(MIDI), 한 박(4분음표 또는 점4분음표)의 빠르기, 박의 수, 길이(초).",
+ "songs": {
+  "sol.earth": {
+   "file": "sol_earth.ogg",
+   "root": 60,
+   "tempo": 96,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 136,
+   "seconds": 85.0,
+   "loop": true
+  },
+  "sol.earth.moon": {
+   "file": "sol_earth_moon.ogg",
+   "root": 57,
+   "tempo": 66,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 104,
+   "seconds": 94.545,
+   "loop": true
+  },
+  "sol.mars": {
+   "file": "sol_mars.ogg",
+   "root": 55,
+   "tempo": 96,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    9,
+    10
+   ],
+   "beats": 136,
+   "seconds": 85.0,
+   "loop": true
+  },
+  "sol.venus": {
+   "file": "sol_venus.ogg",
+   "root": 62,
+   "tempo": 84,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 104,
+   "seconds": 74.286,
+   "loop": true
+  },
+  "sol.mercury": {
+   "file": "sol_mercury.ogg",
+   "root": 52,
+   "tempo": 72,
+   "scale": [
+    0,
+    1,
+    4,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 104,
+   "seconds": 86.667,
+   "loop": true
+  },
+  "sol.jupiter": {
+   "file": "sol_jupiter.ogg",
+   "root": 62,
+   "tempo": 112,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 168,
+   "seconds": 90.0,
+   "loop": true
+  },
+  "sol.saturn": {
+   "file": "sol_saturn.ogg",
+   "root": 58,
+   "tempo": 86,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 136,
+   "seconds": 94.884,
+   "loop": true
+  },
+  "sol.uranus": {
+   "file": "sol_uranus.ogg",
+   "root": 55,
+   "tempo": 52,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 72,
+   "seconds": 83.077,
+   "loop": true
+  },
+  "sol.neptune": {
+   "file": "sol_neptune.ogg",
+   "root": 64,
+   "tempo": 100,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 136,
+   "seconds": 81.6,
+   "loop": true
+  },
+  "sol.jupiter.io": {
+   "file": "sol_jupiter_io.ogg",
+   "root": 59,
+   "tempo": 104,
+   "scale": [
+    0,
+    2,
+    4,
+    6,
+    7,
+    9,
+    11
+   ],
+   "beats": 136,
+   "seconds": 78.462,
+   "loop": true
+  },
+  "sol.jupiter.europa": {
+   "file": "sol_jupiter_europa.ogg",
+   "root": 64,
+   "tempo": 60,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 80,
+   "seconds": 80.0,
+   "loop": true
+  },
+  "sol.saturn.titan": {
+   "file": "sol_saturn_titan.ogg",
+   "root": 53,
+   "tempo": 70,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 104,
+   "seconds": 89.143,
+   "loop": true
+  },
+  "sol.pluto": {
+   "file": "sol_pluto.ogg",
+   "root": 60,
+   "tempo": 92,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 136,
+   "seconds": 88.696,
+   "loop": true
+  },
+  "proxima.b": {
+   "file": "proxima_b.ogg",
+   "root": 58,
+   "tempo": 78,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 104,
+   "seconds": 80.0,
+   "loop": true
+  },
+  "trappist1.e": {
+   "file": "trappist1_e.ogg",
+   "root": 62,
+   "tempo": 90,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 136,
+   "seconds": 90.667,
+   "loop": true
+  },
+  "kepler16.moon": {
+   "file": "kepler16_moon.ogg",
+   "root": 57,
+   "tempo": 76,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 104,
+   "seconds": 82.105,
+   "loop": true
+  },
+  "sirius.isle": {
+   "file": "sirius_isle.ogg",
+   "root": 60,
+   "tempo": 116,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 168,
+   "seconds": 86.897,
+   "loop": true
+  },
+  "tauceti.isle": {
+   "file": "tauceti_isle.ogg",
+   "root": 57,
+   "tempo": 60,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    9,
+    10
+   ],
+   "beats": 104,
+   "seconds": 104.0,
+   "loop": true
+  },
+  "altair.isle": {
+   "file": "altair_isle.ogg",
+   "root": 55,
+   "tempo": 82,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 104,
+   "seconds": 76.098,
+   "loop": true
+  },
+  "vega.isle": {
+   "file": "vega_isle.ogg",
+   "root": 64,
+   "tempo": 76,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 104,
+   "seconds": 82.105,
+   "loop": true
+  },
+  "pleiades.isle": {
+   "file": "pleiades_isle.ogg",
+   "root": 66,
+   "tempo": 72,
+   "scale": [
+    0,
+    2,
+    4,
+    6,
+    7,
+    9,
+    11
+   ],
+   "beats": 104,
+   "seconds": 86.667,
+   "loop": true
+  },
+  "polaris.isle": {
+   "file": "polaris_isle.ogg",
+   "root": 58,
+   "tempo": 68,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 104,
+   "seconds": 91.765,
+   "loop": true
+  },
+  "betelgeuse.isle": {
+   "file": "betelgeuse_isle.ogg",
+   "root": 53,
+   "tempo": 58,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 80,
+   "seconds": 82.759,
+   "loop": true
+  },
+  "psr1257.c": {
+   "file": "psr1257_c.ogg",
+   "root": 50,
+   "tempo": 64,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 104,
+   "seconds": 97.5,
+   "loop": true
+  },
+  "andromeda.library": {
+   "file": "andromeda_library.ogg",
+   "root": 60,
+   "tempo": 58,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 72,
+   "seconds": 74.483,
+   "loop": true
+  },
+  "space": {
+   "file": "space.ogg",
+   "root": 48,
+   "tempo": 52,
+   "scale": [
+    0,
+    2,
+    4,
+    6,
+    7,
+    9,
+    11
+   ],
+   "beats": 64,
+   "seconds": 73.846,
+   "loop": true
+  },
+  "title": {
+   "file": "title.ogg",
+   "root": 60,
+   "tempo": 80,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 112,
+   "seconds": 84.0,
+   "loop": true
+  },
+  "opening": {
+   "file": "opening.ogg",
+   "root": 60,
+   "tempo": 96,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 64,
+   "seconds": 40.0,
+   "loop": false
+  },
+  "climate.lava": {
+   "file": "climate_lava.ogg",
+   "root": 50,
+   "tempo": 92,
+   "scale": [
+    0,
+    1,
+    4,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 96,
+   "seconds": 62.609,
+   "loop": true
+  },
+  "climate.scorched": {
+   "file": "climate_scorched.ogg",
+   "root": 52,
+   "tempo": 80,
+   "scale": [
+    0,
+    1,
+    4,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 96,
+   "seconds": 72.0,
+   "loop": true
+  },
+  "climate.desert": {
+   "file": "climate_desert.ogg",
+   "root": 57,
+   "tempo": 96,
+   "scale": [
+    0,
+    1,
+    4,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 96,
+   "seconds": 60.0,
+   "loop": true
+  },
+  "climate.dry": {
+   "file": "climate_dry.ogg",
+   "root": 55,
+   "tempo": 90,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    10
+   ],
+   "beats": 96,
+   "seconds": 64.0,
+   "loop": true
+  },
+  "climate.meadow": {
+   "file": "climate_meadow.ogg",
+   "root": 60,
+   "tempo": 88,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 96,
+   "seconds": 65.455,
+   "loop": true
+  },
+  "climate.eyeball": {
+   "file": "climate_eyeball.ogg",
+   "root": 58,
+   "tempo": 76,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    9,
+    10
+   ],
+   "beats": 96,
+   "seconds": 75.789,
+   "loop": true
+  },
+  "climate.frost": {
+   "file": "climate_frost.ogg",
+   "root": 62,
+   "tempo": 70,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 96,
+   "seconds": 82.286,
+   "loop": true
+  },
+  "climate.ice": {
+   "file": "climate_ice.ogg",
+   "root": 64,
+   "tempo": 60,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 80,
+   "seconds": 80.0,
+   "loop": true
+  },
+  "climate.sea_ice": {
+   "file": "climate_sea_ice.ogg",
+   "root": 57,
+   "tempo": 64,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 80,
+   "seconds": 75.0,
+   "loop": true
+  },
+  "climate.sea_steam": {
+   "file": "climate_sea_steam.ogg",
+   "root": 55,
+   "tempo": 66,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    10
+   ],
+   "beats": 80,
+   "seconds": 72.727,
+   "loop": true
+  },
+  "climate.sea_mist": {
+   "file": "climate_sea_mist.ogg",
+   "root": 53,
+   "tempo": 62,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 80,
+   "seconds": 77.419,
+   "loop": true
+  },
+  "climate.cloud_fire": {
+   "file": "climate_cloud_fire.ogg",
+   "root": 55,
+   "tempo": 104,
+   "scale": [
+    0,
+    1,
+    4,
+    5,
+    7,
+    8,
+    11
+   ],
+   "beats": 96,
+   "seconds": 55.385,
+   "loop": true
+  },
+  "climate.cloud_ember": {
+   "file": "climate_cloud_ember.ogg",
+   "root": 60,
+   "tempo": 100,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 96,
+   "seconds": 57.6,
+   "loop": true
+  },
+  "climate.cloud_dusk": {
+   "file": "climate_cloud_dusk.ogg",
+   "root": 58,
+   "tempo": 84,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    9,
+    10
+   ],
+   "beats": 96,
+   "seconds": 68.571,
+   "loop": true
+  },
+  "climate.cloud_white": {
+   "file": "climate_cloud_white.ogg",
+   "root": 62,
+   "tempo": 92,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 96,
+   "seconds": 62.609,
+   "loop": true
+  },
+  "climate.cloud_cream": {
+   "file": "climate_cloud_cream.ogg",
+   "root": 62,
+   "tempo": 96,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 96,
+   "seconds": 60.0,
+   "loop": true
+  },
+  "climate.cloud_blue": {
+   "file": "climate_cloud_blue.ogg",
+   "root": 64,
+   "tempo": 84,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 96,
+   "seconds": 68.571,
+   "loop": true
+  },
+  "climate.pebble": {
+   "file": "climate_pebble.ogg",
+   "root": 57,
+   "tempo": 82,
+   "scale": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11
+   ],
+   "beats": 96,
+   "seconds": 70.244,
+   "loop": true
+  },
+  "climate.ash": {
+   "file": "climate_ash.ogg",
+   "root": 50,
+   "tempo": 66,
+   "scale": [
+    0,
+    2,
+    3,
+    5,
+    7,
+    8,
+    10
+   ],
+   "beats": 80,
+   "seconds": 72.727,
+   "loop": true
+  }
+ }
+}
