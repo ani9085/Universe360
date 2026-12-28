@@ -463,7 +463,7 @@ func _run_smoke() -> void:
 		await _press("English")
 		return
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "land": _land, "opening": _opening, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "sought": _seek, "land": _land, "opening": _opening, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
@@ -1044,6 +1044,34 @@ func _yard() -> void:
 
 
 ## 지구의 산에 오르고 다리를 건넌다.
+## 놀이는 했고 연료가 모자란 때: 새 이웃 한 명을 빨간 이름표로 가리키고, 누르면 걸어가 인사하고, 인사하면 떠날 수 있다.
+func _seek() -> void:
+	_note("■ 새 이웃을 가리키는 이름표 (옮김)")
+	_move(Schema.MOON, true, func(state: Dictionary) -> void:
+		state["bonds"][Schema.MOON] = Schema.new_bond().merged({"greeted": [0], "plays": 1, "best": 1}, true)
+		state["mail"] = 1
+		state["ship"]["fuel"] = 0)
+	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _wait(0.6)
+	var view: Node = _main.view
+	var who: int = view._sought
+	if not _check(who > 0, "아직 인사하지 않은 이웃을 가리킨다"):
+		return
+	_check(not _session().navigation.quote(_state(), "sol.mars")["ok"], "아직은 떠날 수 없다")
+	view._walk_to_pin("sought")
+	_check(await _until(func() -> bool: return _main.sheet() != null, 20.0), "빨간 이름표를 누르면 그 이웃에게 걸어가 말을 건다")
+	if _main.sheet() == null:
+		return
+	if _main.sheet().get("_page") == "first":
+		await _press("손 흔들기", _main.sheet())
+	await _wait(1.0)
+	_check(who in Schema.bond_of(_state(), Schema.MOON)["greeted"], "인사가 적힌다")
+	_check(_session().navigation.quote(_state(), "sol.mars")["ok"], "연료가 하나도 없어도 우체국의 도움으로 떠날 수 있다")
+	_main.close_sheet()
+	await _wait(0.6)
+	_check(view._sought < 0, "다 했으면 더 가리키지 않는다")
+
+
 func _land() -> void:
 	_note("■ 산에 오르고 다리 건너기 (옮김)")
 	_move(Schema.EARTH, true)

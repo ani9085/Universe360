@@ -1004,7 +1004,7 @@ func _show_pins() -> void:
 				pins.append({"key": "post", "at": at, "icon": "letter", "ink": Ui.POSTBOX, "filled": true, "edge": gap > 20.0, "up": way,
 						"words": person["name"] if gap < 20.0 else "%s %s" % [person["name"], Say.metres(str(int(gap)))]})
 			elif index == _sought:
-				pins.append({"key": "n%d" % index, "at": at, "icon": "talk", "ink": Ui.POSTBOX, "filled": true, "edge": gap > 20.0, "up": way,
+				pins.append({"key": "sought", "at": at, "icon": "talk", "ink": Ui.POSTBOX, "filled": true, "edge": gap > 20.0, "up": way,
 						"words": person["name"] if gap < 20.0 else "%s %s" % [person["name"], Say.metres(str(int(gap)))]})
 			elif gap < 90.0 and index not in greeted:
 				pins.append({"key": "n%d" % index, "at": at, "icon": "talk", "ink": Ui.AIRBLUE, "up": way, "words": person["name"]})
@@ -1520,6 +1520,10 @@ func _walk_to_pin(key: String) -> bool:
 		if _wanted() < 0:
 			return false
 		_walk_to_person(_wanted())
+	elif key == "sought":
+		if _sought < 0:
+			return false
+		_walk_to_person(_sought)
 	elif key == "ship":
 		_walk_and_use(Vector3.UP, "ship")
 	elif key == "wheel":

@@ -2,7 +2,7 @@
 # 진짜 창에서 처음부터 끝까지 눌러 보는 검사.  사용: tools/smoke.sh   결과: docs/evidence/_tmp/smoke/
 #   EXE=build/windows/DearUniverse.exe tools/smoke.sh   내보낸 실행 파일로 검사한다.
 #   TONGUE=en tools/smoke.sh                          영어로 해 보며 남은 우리말과 잘린 글도 찾는다.
-#   ONLY=halfway,far tools/smoke.sh                    고른 단계만 해 본다(net earth chart fly deliver gaze dance hidden outing yard base album save halfway drift trip exo relay far land opening tour).
+#   ONLY=halfway,far tools/smoke.sh                    고른 단계만 해 본다(net earth chart fly deliver gaze dance hidden outing yard base album save halfway drift trip exo relay far sought land opening tour).
 #   TOUCH=phone SIZE=2400x1080 tools/smoke.sh          휴대폰(태블릿은 TOUCH=pad SIZE=1920x1200)의 화면에서 모든 단추를 손가락으로 누른다.
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
 QUIET=(--audio-driver Dummy); [ -n "${SOUND:-}" ] && QUIET=()      # 검사하는 동안 소리를 내지 않는다. 들으려면 SOUND=1
