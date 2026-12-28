@@ -229,6 +229,7 @@ ONLY=halfway,far tools/smoke.sh        # 고른 단계만
 DEMO=1 tools/smoke.sh                  # 체험판을 처음부터 끝까지
 tools/games_check.sh                   # 놀이 38가지 × 어려움 3단계, 둘이 하는 놀이, 시범을 끝까지 자동으로
 tools/games_check.sh jegi              # 하나만. duo_jegi 는 둘이, demo_jegi 는 시범, demo1…demo6 과 duo1…duo4 는 나눠서
+tools/games_split.sh                   # 놀이 전부를 스물두 묶음으로 나눠 나란히(한 화면의 '둘이서 한 통', 시합, 깃발 대결까지)
 tools/link_check.sh                    # 창 없는 게임 셋을 이어 함께 여행·대결·시합을 끝까지
 godot --headless --max-fps 120 --path . -- --link=wait   # 방을 열고 기다리는 선장. 휴대폰 앱에서 이 컴퓨터의 주소로 들어와 본다
 TONGUE=en tools/smoke.sh               # 영어로 해 보며 남은 우리말과 잘린 글도 찾기
@@ -240,6 +241,8 @@ tools/shots.sh 폴더 "opening=12.5"     # 오프닝의 그때. opening=0-41 은
 tools/overlap_check.sh                 # 캐릭터와 물건이 서로 파고들거나 땅에 묻히거나 떠 있는 곳을 재기
 tools/hands.sh start                   # 한 번에 몇 초씩 눌러 보며 직접 해 보기(그동안 게임은 멈춰 기다립니다)
 tools/film.sh play                     # 오프닝부터 달의 첫 놀이까지 소리를 담은 플레이 영상(build/film/play.mp4)
+PART=story tools/film.sh story         # 뒤에 나오는 이야기: 지워진 편지, 둘이서 한 통, 화성 공방, 돌아온 봉투
+tools/trailer.sh ko                    # 52초 예고편(build/film/trailer_ko.mp4). en 은 영어
 ```
 
 ```powershell
