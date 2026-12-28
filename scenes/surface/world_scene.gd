@@ -479,6 +479,8 @@ func _build_ground() -> void:
 			normals[index] = normal
 	var paint := ShaderMaterial.new()
 	_soil = paint
+	paint.set_shader_parameter("noise_grid", grid_of_noise()[0])
+	paint.set_shader_parameter("noise_dust", grid_of_noise()[1])
 	var colors: Array = look["ground"]
 	var kind := -1
 	if not scenery.hills.is_empty():
@@ -1005,6 +1007,37 @@ func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 4.0) and not _on_trail(flat, 2.4))
 	mat_at = seat("yardmat", mat, 1.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - mat, 0.0, MAT_SCALE)[0]
 	_block("yardmat", mat_at, MAT_SCALE)
+
+
+## 땅의 잡음이 꺼내 쓰는 수의 표 두 장. 늘 같은 씨앗으로 만들어 어느 기기에서나 같은 땅이 된다.
+## 첫 장은 한 점에 이웃한 네 칸의 수를 함께 담아서, 그림을 두 번만 읽으면 잡음 하나가 나온다. 둘째 장은 네 수가 서로 상관없다.
+const NOISE_SIDE := 256
+static var _grids: Array = []
+
+static func grid_of_noise() -> Array:
+	if not _grids.is_empty():
+		return _grids
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 360
+	var loose := PackedByteArray()
+	loose.resize(NOISE_SIDE * NOISE_SIDE * 4)
+	for index: int in range(NOISE_SIDE * NOISE_SIDE):
+		loose.encode_u32(index * 4, dice.randi())
+	var woven := PackedByteArray()
+	woven.resize(NOISE_SIDE * NOISE_SIDE * 4)
+	for y: int in range(NOISE_SIDE):
+		var row := y * NOISE_SIDE
+		var under := ((y + 1) % NOISE_SIDE) * NOISE_SIDE
+		for x: int in range(NOISE_SIDE):
+			var side := (x + 1) % NOISE_SIDE
+			var at := (row + x) * 4
+			woven[at] = loose[at]
+			woven[at + 1] = loose[(row + side) * 4]
+			woven[at + 2] = loose[(under + x) * 4]
+			woven[at + 3] = loose[(under + side) * 4]
+	for bytes: PackedByteArray in [woven, loose]:
+		_grids.append(ImageTexture.create_from_image(Image.create_from_data(NOISE_SIDE, NOISE_SIDE, false, Image.FORMAT_RGBA8, bytes)))
+	return _grids
 
 
 ## 땅의 셰이더. 그 세계의 무늬와 길과 산만 담는다(까닭은 ground.gdshaderinc). hill 이 -1 이면 산이 없다.

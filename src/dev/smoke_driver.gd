@@ -1720,6 +1720,8 @@ func _note_costs() -> void:
 		["그대로(다시)", func(_off: bool) -> void: pass],
 	]
 	var whole := 0.0
+	var screen := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(screen, true)
 	for case: Array in cases:
 		case[1].call(false)
 		var until := Time.get_ticks_msec() + 900
@@ -1730,7 +1732,9 @@ func _note_costs() -> void:
 		until = Time.get_ticks_msec() + 2600
 		while Time.get_ticks_msec() < until or times.size() < 7:
 			await RenderingServer.frame_post_draw
-			times.append((Time.get_ticks_usec() - from) / 1000.0)
+			# 그래픽 장치가 스스로 잰 시간이 있으면 그것을 쓴다. 수직 동기를 끌 수 없는 기기에서는 장과 장 사이의 시간이 계단으로 뛴다
+			var drawn := RenderingServer.viewport_get_measured_render_time_gpu(screen)
+			times.append(drawn if drawn > 0.0 else (Time.get_ticks_usec() - from) / 1000.0)
 			from = Time.get_ticks_usec()
 		times.sort()
 		var middle: float = times[times.size() / 2]

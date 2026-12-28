@@ -1,7 +1,14 @@
 // 꼬마 행성의 땅. 세계마다 다른 무늬를 셈으로 칠한다. 텍스처 파일은 쓰지 않는다.
 // 무늬(STYLE), 길(TRAIL), 산(HILLS·HILL_KIND)은 world_scene.gd 의 ground_shader 가 앞에 적어 준다. 그 세계에 쓰는 것만 옮겨진다.
 // 스물세 가지 무늬를 셰이더 하나에 담아 두고 값으로 고르게 했더니 퀄컴 Adreno 650 이 옮기지 못해 모든 별의 땅이 사라졌다(2026-12-28).
+// 반짝이는 땅(얼음, 고리, 안개, 눈)에서만 반짝임을 셈한다. 나머지는 눈에 띄지 않는데 휴대 기기에서 한 장에 3ms 를 쓴다.
+#if STYLE == 5 || STYLE == 6 || STYLE == 13 || STYLE == 16 || STYLE == 20
 render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_back;
+#else
+render_mode diffuse_lambert_wrap, specular_disabled, cull_back;
+#endif
+// 잡음의 수를 셈하지 않고 표에서 꺼내 쓴다(world_scene.gd 의 grid_of_noise)
+#define TABLE
 #include "res://scenes/common/shaders/noise.gdshaderinc"
 
 uniform vec3 color_a : source_color = vec3(0.5);
@@ -26,6 +33,74 @@ uniform vec3 hill_rock : source_color = vec3(0.5);
 uniform vec3 hill_cap : source_color = vec3(1.0);
 uniform float cap_from = 0.6;
 varying vec3 place;
+
+// 점마다 다시 셈하지 않도록 미리 셈해 둔 자리들(아무렇게나 고른 수다)
+#if STYLE == 5
+// 얼음의 금: xyz 금이 놓인 면의 방향, w 가운데에서 떨어진 정도 / 너비(m)와 진하기
+const vec4 CRACKS[15] = {
+	vec4(0.64094, 0.46827, 0.60820, 0.42217),
+	vec4(0.53570, 0.79134, 0.29463, 0.13965),
+	vec4(-0.04504, 0.97523, 0.21656, 0.17134),
+	vec4(-0.23924, 0.65049, -0.72085, 0.04404),
+	vec4(0.68605, 0.29622, -0.66452, -0.35664),
+	vec4(-0.08967, -0.54599, 0.83298, 0.50273),
+	vec4(-0.62164, 0.77991, 0.07289, -0.06338),
+	vec4(0.43784, -0.89899, 0.01036, 0.36577),
+	vec4(-0.12263, 0.29865, 0.94645, -0.04404),
+	vec4(0.54158, 0.26597, 0.79747, -0.04834),
+	vec4(-0.73158, -0.05057, 0.67988, 0.10151),
+	vec4(0.79102, 0.37872, -0.48048, 0.37168),
+	vec4(-0.73673, -0.49290, -0.46290, 0.07090),
+	vec4(-0.13922, 0.21652, 0.96630, -0.05479),
+	vec4(0.96067, 0.11466, 0.25291, -0.22344)
+};
+const vec2 CRACK_LOOKS[15] = {
+	vec2(1.48708, 0.59958),
+	vec2(2.03850, 0.74810),
+	vec2(0.79631, 0.98228),
+	vec2(1.73857, 0.56709),
+	vec2(1.31597, 0.59072),
+	vec2(1.28795, 0.60469),
+	vec2(1.54521, 0.52734),
+	vec2(0.83788, 0.88264),
+	vec2(1.48516, 0.79106),
+	vec2(1.59758, 0.93716),
+	vec2(2.10021, 0.51821),
+	vec2(2.07622, 0.77280),
+	vec2(1.88506, 0.68525),
+	vec2(2.09938, 0.59395),
+	vec2(1.39177, 0.63906)
+};
+#elif STYLE == 15
+// 모눈종이의 궤도: xyz 가운데, w 반지름(m)
+const vec4 ORBITS[7] = {
+	vec4(0.05006, 0.67465, -0.73644, 23.37695),
+	vec4(-0.79797, 0.15789, 0.58165, 37.12598),
+	vec4(-0.75745, 0.65265, 0.01805, 21.34570),
+	vec4(-0.86985, -0.39947, 0.28945, 22.57715),
+	vec4(-0.29548, 0.29496, -0.90867, 40.50293),
+	vec4(-0.65485, 0.25015, -0.71316, 45.98096),
+	vec4(0.24524, 0.73967, -0.62669, 28.84863)
+};
+#elif STYLE == 21
+// 모래 물결: xyz 한가운데, w 힘. 첫째 자리는 상징물이 대신한다
+const vec4 RIPPLES[14] = {
+	vec4(0.00000, 1.00000, 0.00000, 0.64741),
+	vec4(-0.80696, -0.05317, 0.58820, 1.04402),
+	vec4(-0.83762, 0.54590, 0.01996, 0.58882),
+	vec4(-0.75151, -0.61049, 0.25007, 0.62434),
+	vec4(-0.30924, 0.00126, -0.95098, 1.14143),
+	vec4(-0.67573, 0.04314, -0.73589, 1.29945),
+	vec4(0.27545, 0.65475, -0.70387, 0.80525),
+	vec4(0.39625, 0.51010, 0.76340, 1.18629),
+	vec4(0.50951, 0.73279, -0.45103, 1.08064),
+	vec4(-0.58945, 0.38695, 0.70910, 0.93470),
+	vec4(-0.62148, -0.25421, 0.74104, 1.17723),
+	vec4(-0.14965, -0.35640, -0.92227, 1.29890),
+	vec4(0.28943, 0.61450, -0.73390, 1.00593),
+	vec4(-0.00797, -0.94232, -0.33462, 1.11113)
+};
+#endif
 
 // 둥근 땅을 여섯 면으로 나눠 네모 칸을 고르게 깐다. xy = 면 위의 자리(m), z = 면 번호
 vec3 sheet(vec3 p) {
@@ -98,11 +173,13 @@ void fragment() {
 	float pale = 0.0;
 	for (int i = 0; i < 15; i++) {
 		float s = float(i);
-		vec3 n = normalize(vec3(hash(vec3(s, 1.0, 2.0)) - 0.5, hash(vec3(s, 4.0, 3.0)) - 0.5, hash(vec3(s, 9.0, 5.0)) - 0.5));
-		float off = (hash(vec3(s, 2.0, 7.0)) - 0.5) * 1.1;
-		float d = abs(dot(p, n) - off + (fbm(p * 5.0 + s) - 0.5) * 0.10) * radius;
-		float w = 0.7 + 1.5 * hash(vec3(s, 8.0, 1.0));
-		lines = max(lines, smoothstep(w, w * 0.45, d) * (0.45 + 0.55 * hash(vec3(s, 5.0, 5.0))));
+		float bare = dot(p, CRACKS[i].xyz) - CRACKS[i].w;
+		if (abs(bare) > 0.09) {      // 어떻게 휘어도 닿지 않는 금
+			continue;
+		}
+		float d = abs(bare + (fbm(p * 5.0 + s) - 0.5) * 0.10) * radius;
+		float w = CRACK_LOOKS[i].x;
+		lines = max(lines, smoothstep(w, w * 0.45, d) * CRACK_LOOKS[i].y);
 		pale = max(pale, smoothstep(w * 2.6, w * 1.2, d) * 0.8);
 	}
 	vec2 cell = plates(p * 9.0);
@@ -232,11 +309,11 @@ void fragment() {
 	float lines = max(smoothstep(0.12, 0.04, min(small.x, small.y)) * 0.32 * close, smoothstep(0.26, 0.12, min(big.x, big.y)) * 0.55 * smoothstep(330.0, 120.0, -VERTEX.z));
 	for (int i = 0; i < 7; i++) {
 		float s = float(i);
-		vec3 c = normalize(vec3(hash(vec3(s, 3.0, 2.0)) - 0.5, hash(vec3(s, 6.0, 4.0)) - 0.32, hash(vec3(s, 2.0, 9.0)) - 0.5));
+		vec3 c = ORBITS[i].xyz;
 		float off = acos(clamp(dot(p, c), -1.0, 1.0)) * radius;
 		vec3 u = normalize(cross(vec3(0.3, 1.0, 0.2), c));
 		float turn = atan(dot(p, cross(c, u)), dot(p, u));
-		float reach = 20.0 + 26.0 * hash(vec3(s, 8.0, 3.0));
+		float reach = ORBITS[i].w;
 		lines = max(lines, smoothstep(0.42, 0.22, abs(off - reach)) * smoothstep(0.10, 0.18, abs(fract(turn * reach / 5.0) - 0.5)) * 0.9);
 		lines = max(lines, smoothstep(1.6, 1.3, off) * 0.9);
 		lines = max(lines, smoothstep(1.9, 1.6, length(vec2((turn - 1.1 - s) * reach, off - reach))) * 0.95);
@@ -324,9 +401,9 @@ void fragment() {
 	float off = 0.0;
 	for (int i = 0; i < 14; i++) {
 		float s = float(i);
-		vec3 c = i == 0 ? symbol : normalize(vec3(hash(vec3(s, 3.0, 2.0)) - 0.5, hash(vec3(s, 6.0, 4.0)) - 0.42, hash(vec3(s, 2.0, 9.0)) - 0.5));
+		vec3 c = i == 0 ? symbol : RIPPLES[i].xyz;
 		float here = acos(clamp(dot(p, c), -1.0, 1.0)) * radius;
-		float weigh = here / (0.55 + 0.75 * hash(vec3(s, 8.0, 3.0)));
+		float weigh = here / RIPPLES[i].w;
 		if (weigh < least) {
 			second = least;
 			least = weigh;
@@ -370,10 +447,11 @@ void fragment() {
 	float on_hill = 0.0;
 #if HILLS == 1
 	for (int i = 0; i < hill_count; i++) {
-		float off = acos(clamp(dot(p, hills[i].xyz), -1.0, 1.0)) / hills[i].w;
-		if (off > 1.05) {
+		float facing = dot(p, hills[i].xyz);
+		if (facing < 1.0 - 0.55125 * hills[i].w * hills[i].w) {      // 산자락보다 확실히 먼 곳. acos 는 비싸서 가까울 때만 부른다
 			continue;
 		}
+		float off = acos(clamp(facing, -1.0, 1.0)) / hills[i].w;
 		float t = 1.0 - off;
 		vec3 v = cross(hills[i].xyz, hill_turns[i].xyz);
 		float turn = atan(dot(p, v), dot(p, hill_turns[i].xyz)) + hill_turns[i].w;
@@ -423,7 +501,11 @@ void fragment() {
 		if (trails[i].z <= 0.0 || dot(around, trails[i].xy) <= 0.0) {
 			continue;
 		}
-		float lateral = asin(clamp(dot(p, vec3(-trails[i].y, 0.0, trails[i].x)), -1.0, 1.0)) * radius;
+		float aside = dot(p, vec3(-trails[i].y, 0.0, trails[i].x));
+		if (abs(aside) > 0.05 || s > trails[i].z) {      // 길에서 8m 넘게 떨어진 곳
+			continue;
+		}
+		float lateral = asin(aside) * radius;
 		lateral += sin(s * 0.09 + float(i) * 2.0) * 1.6 * smoothstep(8.0, 30.0, s) * smoothstep(trails[i].z, trails[i].z - 22.0, s);
 		float w = trails[i].w;
 		float on = smoothstep(trails[i].z, trails[i].z - 0.6, s) * smoothstep(9.0, 10.0, s);
@@ -485,10 +567,7 @@ void fragment() {
 	// 점토를 눌러 편 듯한 아주 얕은 굴곡
 	float near = 1.0 - smoothstep(60.0, 180.0, -VERTEX.z);
 	if (near > 0.0) {
-		vec3 q = place * 0.55;
-		float e = 0.3;
-		float n0 = noise(q);
-		vec3 g = vec3(noise(q + vec3(e, 0, 0)) - n0, noise(q + vec3(0, e, 0)) - n0, noise(q + vec3(0, 0, e)) - n0) / e;
+		vec3 g = slope_of_noise(place * 0.55);
 		NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(g, 0.0)).xyz * 0.12 * near);
 	}
 }

@@ -76,7 +76,7 @@ static func sharpness() -> float:
 	if _look.has("scale"):
 		return _look["scale"]
 	var root := (Engine.get_main_loop() as SceneTree).root
-	return clampf(sqrt(float(_look["dots"]) / maxf(float(root.size.x) * root.size.y, 1.0)), 0.35, 1.0)
+	return clampf(sqrt(float(_look["dots"]) / maxf(float(root.size.x) * root.size.y, 1.0)), 0.3, 1.0)
 
 
 ## 빛 번짐이 있는 하늘에 붙인다. 가벼운 단계에서는 번지지 않는다.

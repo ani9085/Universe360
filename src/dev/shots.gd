@@ -49,9 +49,10 @@ func _ready() -> void:
 		if not _fold().is_empty():
 			Touch.fold(get_window(), "phone" if _fold() == "pad" else "pad")
 			await wait(0.3)
-		print("찍음 %s  (%d ms, 그리기 %d, 삼각형 %d, FPS %d, 그림 %d MB, 모형 %d MB)" % [file.get_file(), Time.get_ticks_msec() - began,
+		print("찍음 %s  (%d ms, 그리기 %d, 삼각형 %d, FPS %d, 한 장 %.1f ms, 그림 %d MB, 모형 %d MB)" % [file.get_file(), Time.get_ticks_msec() - began,
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second(),
+				RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20])
 		for words: String in Leftovers.find(_main):
 			print("  우리말 남음: ", words.replace("\n", " / "))
@@ -963,18 +964,31 @@ func _map(value: String, parts: PackedStringArray) -> void:
 func _try_inks(folder: String) -> void:
 	var names := Array(DirAccess.get_files_at(folder))
 	names.sort()
+	var screen := _main.get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(screen, true)
 	var ball := MeshInstance3D.new()
 	ball.mesh = SphereMesh.new()
-	var camera := _main.get_viewport().get_camera_3d()
-	camera.add_child(ball)
+	_main.get_viewport().get_camera_3d().add_child(ball)
 	ball.position = Vector3(0, 0, -3)
 	for name: String in names:
 		var ink := Shader.new()
 		ink.code = FileAccess.get_file_as_string(folder.path_join(name))
-		var paint := ShaderMaterial.new()
+		# soil_ 로 시작하면 지금 서 있는 별의 땅에 입힌다
+		var on_soil := name.begins_with("soil_")
+		ball.visible = not on_soil
+		var paint: ShaderMaterial = _main.view.world._soil if on_soil else ShaderMaterial.new()
+		var was := paint.shader
 		paint.shader = ink
-		ball.material_override = paint
+		if not on_soil:
+			ball.material_override = paint
 		print("입힘 %s" % name)
-		await wait(1.3)
-		print("벗김 %s" % name)
+		await wait(1.2)
+		var times: Array = []
+		for _look: int in range(40):
+			await get_tree().process_frame
+			times.append(RenderingServer.viewport_get_measured_render_time_gpu(screen))
+		times.sort()
+		print("벗김 %s  한 장 %.2f ms" % [name, times[times.size() / 2]])
+		if on_soil:
+			paint.shader = was
 	ball.queue_free()
