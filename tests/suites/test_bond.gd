@@ -4,6 +4,7 @@ extends RefCounted
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Greetings := preload("res://src/content/greetings.gd")
+const Doodles := preload("res://src/content/doodles.gd")
 const Talk := preload("res://scenes/ui/talk_sheet.gd")
 
 const EARTH := "sol.earth"
@@ -91,8 +92,21 @@ static func _hello(t: RefCounted) -> void:
 		t.ok(game.worlds.has_world(place), "%s 에 이웃이 산다" % place)
 		t.eq(Greetings.HERE[place].keys(), Schema.HELLOS, "%s 의 대답이 몸짓마다 있다" % place)
 		for kind: String in Schema.HELLOS:
-			t.eq(Greetings.answer(place, kind).count("%s"), 1, "%s · %s 대답에 이웃 이름이 한 번 들어간다" % [place, kind])
-	t.eq(Greetings.answer("sol.pluto", "wave"), Greetings.KINDS["wave"][1], "다른 곳에서는 어디서나 통하는 대답")
+			t.eq(Greetings.HERE[place][kind].count("%s"), 1, "%s · %s 대답에 이웃 이름이 한 번 들어간다" % [place, kind])
+	var said := {}
+	for place: String in game.worlds.world_ids():
+		if place == Schema.EARTH:
+			continue
+		t.ok(Doodles.has(place), "%s 에 손그림이 있다" % place)
+		t.ok(Greetings.HERE.has(place) or Greetings.THEIRS.has(place), "%s 만의 대답이 있다" % place)
+		for kind: String in Schema.HELLOS:
+			var words := Greetings.told(place, kind, "아무개가")
+			t.ok(words.contains("아무개가") and not words.contains("%s"), "%s · %s 대답에 이웃 이름이 들어간다" % [place, kind])
+			t.ok(not said.has(words), "%s · %s 대답은 다른 곳과 겹치지 않는다" % [place, kind])
+			said[words] = true
+	for theirs: String in Greetings.THEIRS:
+		for kind: String in Greetings.THEIRS[theirs]:
+			t.eq(Greetings.THEIRS[theirs][kind].count("%s"), 1, "%s · %s 대답에 이름 자리가 하나다" % [theirs, kind])
 
 
 static func _play(t: RefCounted) -> void:

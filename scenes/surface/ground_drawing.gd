@@ -1,10 +1,11 @@
 extends Node3D
 ## 첫인사 때 땅에 그리는 그림. 주인공이 우체통을 그리면 이웃이 저마다의 방법으로 거든다.
-## 달: 발자국 두 개를 찍는다 · 화성: 빠진 나사를 그려 넣는다 · 금성: 그림을 거꾸로 돌려 놓는다 · 다른 곳: 주인공이 지구도 그리고, 이웃은 그 옆에 자기 집을 그린다.
+## 달은 발자국 두 개를 찍고, 금성은 그림을 거꾸로 돌려 놓고, 다른 곳은 저마다의 그림(src/content/doodles.gd)을 우체통 옆이나 위에 그린다.
 ## 선은 손으로 긋듯 한 획씩 나타난다. 이웃과 헤어지면 천천히 지워진다.
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Greetings := preload("res://src/content/greetings.gd")
+const Doodles := preload("res://src/content/doodles.gd")
 
 const RADIUS := PlanetMap.RADIUS
 const WIDTH := 0.17            ## 선의 굵기(m)
@@ -30,10 +31,6 @@ const HOUSE: Array = [
 	[[-1.2, 0.0], [-1.2, 1.7], [1.2, 1.7], [1.2, 0.0], [-1.2, 0.0]], [[-1.6, 1.55], [0.0, 3.1], [1.6, 1.55]],
 	[[-0.35, 0.0], [-0.35, 0.95], [0.35, 0.95], [0.35, 0.0]],
 ]
-## 나사: 여섯 모 머리, 가운데 홈
-const SCREW: Array = [
-	[[0.75, 0.0], [0.37, 0.65], [-0.37, 0.65], [-0.75, 0.0], [-0.37, -0.65], [0.37, -0.65], [0.75, 0.0]], [[-0.36, 0.2], [0.36, -0.2]],
-]
 
 var _world: Node3D
 var _centre := Vector2.ZERO
@@ -45,7 +42,8 @@ var _mesh := ImmediateMesh.new()
 var _time := 0.0
 var _end := 0.0
 var _reply := 0.0                  ## 이웃이 거들기 시작하는 때
-var _turn := 0.0                   ## 금성: 돌아간 각도
+var _turn := 0.0                   ## 그림이 돌아간 각도(금성은 거꾸로, 천왕성은 옆으로)
+var _turn_to := 0.0
 var _turn_at := -1.0
 var _pivot := Vector2(0, 2.2)
 var _fading := false
@@ -68,21 +66,25 @@ func setup(world: Node3D, at: Vector2, lens: Vector2, place: String, ink: Color)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3.ONE * -200.0, Vector3.ONE * 400.0)
 	add_child(node)
-	if place not in [Greetings.MOON, Greetings.MARS, Greetings.VENUS]:
+	var theirs := Doodles.of(Greetings.home(place))
+	if theirs.is_empty():
 		_add(EARTH, Vector2(-3.1, 2.3), 0.0)
 	_add(POSTBOX, Vector2(0, 0), 0.0)
 	_end += REPLY
 	_reply = _end
-	match place:
-		Greetings.MOON:
-			_print(Vector2(2.6, 1.0), 0.16)
-			_print(Vector2(3.9, 1.9), 0.16)
-		Greetings.MARS:
-			_add(SCREW, Vector2(2.7, 2.2), 0.05)
-		Greetings.VENUS:
-			_turn_at = _end
-		_:
-			_add(HOUSE, Vector2(3.4, 0.0), 0.05)
+	if place == Greetings.MOON:
+		_print(Vector2(2.6, 1.0), 0.16)
+		_print(Vector2(3.9, 1.9), 0.16)
+	elif theirs.is_empty():
+		_add(HOUSE, Vector2(3.4, 0.0), 0.05)
+	elif theirs.has("on"):
+		_add(theirs["on"], Vector2.ZERO, 0.05)
+	else:
+		_add(theirs["lines"], Doodles.BESIDE, 0.05)
+	if theirs.has("turn"):
+		_turn_to = deg_to_rad(float(theirs["turn"]))
+		_turn_at = _end + 0.1
+		_end = _turn_at + 0.9
 	return self
 
 
@@ -128,7 +130,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	if _turn_at >= 0.0 and _time > _turn_at:
-		_turn = PI * smoothstep(0.0, 1.0, (_time - _turn_at) / 0.9)
+		_turn = _turn_to * smoothstep(0.0, 1.0, (_time - _turn_at) / 0.9)
 	_mesh.clear_surfaces()
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for stroke: Dictionary in _strokes:
@@ -173,4 +175,4 @@ func _line(a: Vector2, b: Vector2) -> void:
 func _spot(at: Vector2) -> Vector3:
 	var turned := (at - _pivot).rotated(_turn) + _pivot
 	var flat := _centre + _right * turned.x + _up * turned.y
-	return PlanetMap.to_sphere(flat.x, flat.y, _world.height_at(flat.x, flat.y) + HIGH)
+	return PlanetMap.to_sphere(flat.x, flat.y, maxf(_world.height_at(flat.x, flat.y), _world.foot_at(flat.x, flat.y)) + HIGH)

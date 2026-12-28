@@ -41,6 +41,7 @@ const Korean := preload("res://src/core/korean.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const DanceFloor := preload("res://scenes/surface/dance_floor.gd")
 const HelloAct := preload("res://scenes/surface/hello_act.gd")
+const Doodles := preload("res://src/content/doodles.gd")
 const DanceSheet := preload("res://scenes/ui/dance_sheet.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -1124,10 +1125,12 @@ func _paper_edge() -> float:
 ## 첫인사의 몸짓을 둘이 해 보인다. 땅에 그린 그림은 이야기가 끝나면 지운다.
 func _act_hello(kind: String, index: int, again: bool) -> void:
 	var ground := Color(str(world.look["ground"][3]))
+	var bright := ground.get_luminance()
 	_rub_out()
 	_drawing = HelloAct.play(kind, {"place": _place, "hero": walker.hero, "node": folk.people[index]["node"], "hero_id": _session.hero_id(), "world": world,
+			"folk": folk.people.map(func(person: Dictionary) -> Node3D: return person["node"]),
 			"lens": walker.talk_lens(), "hero_way": walker.normal, "node_way": folk.way_of(index),
-			"ink": ground.darkened(0.62) if ground.get_luminance() > 0.35 else ground.lightened(0.72)}, again)
+			"ink": ground.darkened(clampf(1.0 - 0.2 / bright, 0.62, 0.85)) if bright > 0.35 and _place not in Doodles.LIGHT else ground.lightened(0.72)}, again)
 	if _drawing != null:
 		add_child(_drawing)
 

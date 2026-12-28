@@ -248,7 +248,7 @@ func _gesture(kind: String) -> void:
 	gestured.emit("hello:" + kind)
 	Ui.clear(_extra)
 	_speech.hush()
-	_speech.say(Say.t(Greetings.answer(_where, kind)) % Korean.josa(_person["name"], "이"))
+	_speech.say(Greetings.told(_where, kind, Korean.josa(_person["name"], "이")))
 	var word := {"raw": _person.get("song", _person["word"]), "text": _person["word"], "gloss": _person["meaning"], "known": true}
 	_last = Alien.phrase(_where, [word])
 	_line.write(_last, _how, 44.0)
