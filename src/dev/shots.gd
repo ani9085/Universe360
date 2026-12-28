@@ -591,6 +591,22 @@ func _act(word: String) -> void:
 			if value == "reply":
 				await _act("press=답장 받기")
 			await wait(1.6)
+		"mark":
+			# 서윤의 봉투에 그린 그림. mark=hands 처럼 준다. mark=none 이면 비워 둔다
+			_change(func(state: Dictionary) -> void: state["mark"] = "" if value == "none" else value)
+		"mail":
+			# 전한 편지의 수
+			_change(func(state: Dictionary) -> void: state["mail"] = int(value))
+		"envelope":
+			_main.open_envelope()
+			await wait(1.0)
+		"homecoming":
+			# 봉투가 돌아간 날. 몇 번째 장면까지 빨리 넘긴 다음 1.6초를 기다린다
+			_main.open_homecoming()
+			for _beat: int in range(int(value)):
+				await wait(0.05)
+				_main.sheet().hurry()
+			await wait(1.6)
 		"key":
 			# 글쇠를 누른 것처럼. key=album 이면 우표첩(B)
 			await press("u360_" + value)

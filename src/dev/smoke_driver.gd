@@ -463,7 +463,7 @@ func _run_smoke() -> void:
 		await _press("English")
 		return
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "sought": _seek, "land": _land, "opening": _opening, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "sought": _seek, "land": _land, "opening": _opening, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
@@ -474,6 +474,61 @@ func _run_smoke() -> void:
 	for step: String in steps:
 		if only.is_empty() or step in only:
 			await (steps[step] as Callable).call()
+
+
+## 마지막 편지를 국장님께 전하면 이웃들의 그림이 가득한 첫 봉투가 돌아온다. 우표첩에서 다시 꺼내 볼 수 있다.
+func _come_home() -> void:
+	_note("■ 첫 편지가 돌아오는 날")
+	var last: int = _session().worlds.delivery_count() - 1
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		var bond := Schema.new_bond()
+		bond.merge({"greeted": range(_session().balance.native_count(Schema.EARTH)), "plays": 1}, true)
+		state["bonds"][Schema.EARTH] = bond
+		state["mail"] = last
+		state["mark"] = "hands")
+	var view: Node = _main.view
+	await _until(func() -> bool: return not view._landing, 6.0)
+	var who: int = view.folk.find(_session().worlds.delivery(last)["to_name"])
+	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "국장님 앞까지 걸어간다")
+	await _wait(0.3)
+	view.talk_to(who)
+	await _wait(1.0)
+	await _press("편지 건네기")
+	await _wait(0.6)
+	await _press("답장 받기")
+	await _wait(0.6)
+	_check(int(_state()["mail"]) == last + 1, "마지막 편지를 전했다")
+	await _press("돌아온 봉투 열기")
+	await _wait(1.2)
+	var story: Control = _main.sheet()
+	if not _check(story != null and story.has_method("hurry"), "서윤의 봉투가 돌아온다"):
+		return
+	await _shot("home_front")
+	for beat: int in range(90):
+		if story.done():
+			break
+		if beat % 2 == 0:
+			await _click(Vector2(960, 420))
+		else:
+			await _key(KEY_SPACE)
+		if beat == 24:
+			await _shot("home_back")
+	_check(story.done() and _reads("이렇게 많은 별이 기억하고 있었어요."), "눌러서 끝까지 볼 수 있다")
+	await _wait(1.6)
+	await _shot("home_picture")
+	await _press("마음껏 여행하기")
+	await _wait(0.6)
+	_check(_main.sheet() == null and _session().missions.current(_state()).is_empty(), "덮으면 자유롭게 다닌다")
+	await _key(KEY_B)
+	await _wait(0.8)
+	await _press("서윤의 봉투 보기")
+	await _wait(0.8)
+	await _shot("home_envelope")
+	await _press("앞면 보기")
+	await _wait(0.4)
+	_check(_find("뒷면 보기") != null and _find("봉투가 돌아간 날 다시 보기") != null, "봉투의 앞뒤를 보고 그날을 다시 볼 수 있다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
 
 
 ## 오프닝: 설정에서 다시 보고, 단추로 건너뛰고, 끝까지 두면 저절로 첫 화면이 된다.
@@ -837,6 +892,13 @@ func _deliver() -> void:
 	var held: int = _main._late_toasts.size()
 	_check(_main._toasts.get_child_count() == 0 and _main.hud.modulate.a < 0.05 and held > 0, "답장을 읽는 동안에는 알림(%d장)과 이름표가 하늘을 가리지 않는다" % held)
 	await _press("답장 챙기기")
+	await _wait(0.5)
+	await _shot("mark")
+	await _press("토끼 두 마리")
+	await _wait(1.8)
+	_check(_state()["mark"] == "rabbits", "서윤의 봉투에 그릴 그림을 절구와 함께 고른다")
+	await _shot("mark_drawn")
+	await _press("봉투 챙기기")
 	await _wait(0.4)
 	_check(_main._toasts.get_child_count() == 0 and _main.hud.modulate.a < 0.05, "이웃이 놀자고 할 때도 둘의 얼굴이 가려지지 않는다")
 	_check(_session().missions.current(_state())["id"] == "play:d01", "답장을 챙기면 다음 편지보다 먼저 이웃이 놀자고 한다")

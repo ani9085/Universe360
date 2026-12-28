@@ -20,6 +20,8 @@ const Toasts := preload("res://scenes/ui/toasts.gd")
 const TongueBook := preload("res://scenes/ui/tongue_book.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
+const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
+const Homecoming := preload("res://scenes/ui/homecoming.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
 const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
@@ -417,6 +419,20 @@ func open_tongues() -> void:
 func open_album(sheet_id: String = "") -> void:
 	var made := AlbumSheet.new()
 	made.setup_album(self, sheet_id)
+	open_sheet(made)
+
+
+## 서윤의 봉투. 우표첩에서 꺼내 본다.
+func open_envelope() -> void:
+	var made := EnvelopeSheet.new()
+	made.setup_envelope(self)
+	open_sheet(made)
+
+
+## 봉투가 할머니께 돌아간 날. 마지막 편지를 전한 다음에 본다.
+func open_homecoming() -> void:
+	var made := Homecoming.new()
+	made.setup_homecoming(session, func(place: String) -> String: return session.catalog.short_name(place))
 	open_sheet(made)
 
 

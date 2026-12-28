@@ -1109,6 +1109,7 @@ func talk_to(index: int) -> void:
 		_main.close_sheet()
 		toggle_dance(index)
 	)
+	sheet.came_home.connect(func() -> void: _main.open_homecoming())
 	sheet.asked_hint.connect(func() -> void: sheet.tell_hint(_give_hint()))
 	sheet.setup_talk(_main, _place, index)
 	_main.open_sheet(sheet, false)

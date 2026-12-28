@@ -5,6 +5,8 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Greetings := preload("res://src/content/greetings.gd")
 const Doodles := preload("res://src/content/doodles.gd")
+const Envelope := preload("res://scenes/ui/memory_envelope.gd")
+const Picture := preload("res://scenes/ui/homecoming_picture.gd")
 const Talk := preload("res://scenes/ui/talk_sheet.gd")
 
 const EARTH := "sol.earth"
@@ -295,7 +297,13 @@ static func _deliver(t: RefCounted) -> void:
 	t.ok(str(refused["message"]).contains("절구"), "누구에게 갈 편지인지 알려 준다")
 	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
 	t.teleport(game, MOON)
+	t.code(game.dispatch({"type": "MARK", "mark": "hands"}), "INVALID_TARGET", "첫 편지를 전하기 전에는 봉투에 그리지 않는다")
 	t.ok(game.dispatch({"type": "DELIVER", "place_id": MOON})["ok"], "절구에게 첫 편지")
+	t.code(game.dispatch({"type": "MARK", "mark": "모르는 그림"}), "INVALID_TARGET", "모르는 그림은 그리지 않는다")
+	t.eq(Envelope.gather(game)[0]["lines"], [], "고르기 전에는 한가운데가 비어 있다")
+	t.ok(game.dispatch({"type": "MARK", "mark": "hands"})["ok"], "봉투 한가운데의 그림을 고른다")
+	t.eq(game.state()["mark"], "hands", "고른 그림이 남는다")
+	t.code(game.dispatch({"type": "MARK", "mark": "steps"}), "INVALID_TARGET", "그림은 한 번만 고른다")
 	t.eq(game.state()["mail"], 1, "다음 편지를 맡는다")
 	t.eq(Schema.bond_of(game.state(), MOON)["points"], 25, "친밀도 +25")
 	t.code(game.dispatch({"type": "DELIVER", "place_id": MOON}), "INVALID_TARGET", "같은 편지를 두 번 전하지 않는다")
@@ -307,6 +315,17 @@ static func _deliver(t: RefCounted) -> void:
 	t.eq(game.state()["ship"]["body_id"], EARTH, "마지막 편지는 지구로 돌아온다")
 	t.code(game.dispatch({"type": "DELIVER", "place_id": EARTH}), "INVALID_TARGET", "더 전할 편지는 없다")
 	t.ok(game.missions.current(game.state()).is_empty(), "배달 길의 할 일을 모두 마쳤다")
+	var drawn: Array = Envelope.gather(game)
+	t.eq(drawn.size(), 24, "봉투에는 국장님을 뺀 스물네 이웃의 그림이 있다")
+	t.ok(drawn.all(func(one: Dictionary) -> bool: return not one["lines"].is_empty()), "빈 그림이 없다")
+	t.ok(range(1, 24).all(func(one: int) -> bool: return range(one + 1, 24).all(func(other: int) -> bool:
+		return Envelope._seat(one).distance_to(Envelope._seat(other)) > 30.0 and Picture.star_seat(one).distance_to(Picture.star_seat(other)) > 60.0)), "그림끼리 겹치지 않는다")
+	var state: Dictionary = game.state().duplicate(true)
+	state.erase("mark")
+	t.ok(not Schema.validate_state(state).is_empty(), "그림 자리가 없으면 옛 저장이다")
+	t.eq(Schema.normalize(state)["mark"], "", "옛 저장은 빈 봉투로 이어 한다")
+	state["mark"] = "별"
+	t.ok(not Schema.validate_state(state).is_empty(), "모르는 그림은 걸러진다")
 
 
 static func _letters(t: RefCounted) -> void:
