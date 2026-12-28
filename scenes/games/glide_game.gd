@@ -1,6 +1,7 @@
 extends "res://scenes/games/game_sheet.gd"
 ## 날개 달고 날기(타이탄). 나무 날개를 달고 작은 행성을 한 바퀴 돌며 종이 고리를 지난다. 날개콩 친구가 앞에서 길을 보여 준다.
 ## 타이탄은 중력이 지구의 14%, 공기는 지구보다 짙다. 그래서 천천히 가라앉고 조금만 퍼덕여도 떠오른다.
+## 날개 학교의 첫 수업이다. 처음 세 고리에서 떠오르기, 내려오기, 옆으로 가기를 하나씩 익힌다. 배운 솜씨로 치르는 시험이 뗏목 착륙(wingrun)이다.
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const SPEED := 23.0                       ## 앞으로 나는 빠르기(m/s)
@@ -24,6 +25,7 @@ var _eye_high := 10.0
 var _wings: Array = []
 var _beat := 0.0
 var _lift := 0.0                          ## 0 서 있음 → 1 엎드려 날기
+var _taught := 0                          ## 친구가 말해 준 가르침의 수
 var _guide_high := 8.0                    ## 앞서 나는 이웃의 높이(산을 넘느라 고친 값)
 var _passed := 0
 var _state := "fly"                       ## fly → land
@@ -33,12 +35,12 @@ var _down := 0.0
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": Say.t("날개를 달고 고리를 지나며 행성을 한 바퀴 돌아요."),
+		"goal": Say.t("떠오르고, 내려오고, 옆으로 가는 법을 익히며 한 바퀴 돌아요."),
 		"how": [[["Space"], Say.t("누르고 있으면 날개를 퍼덕여 떠올라요.")], Say.t("손을 떼면 바람을 타고 천천히 내려와요."), [["←", "→"], Say.t("왼쪽 오른쪽으로 움직여요.")], Say.t("앞에서 나는 친구를 따라가면 고리가 나와요.")],
 		"keys": [[["Space"], Say.t("떠오르기")], [["←", "→"], Say.t("움직이기")]],
 		"why_title": Say.t("정말 날개만 달고 날 수 있을까요?"),
 		"why": Say.t("타이탄은 토성의 가장 큰 달이에요. 지구보다 짙은 공기가 받쳐 주는데 몸무게는 7분의 1밖에 안 돼요. 그래서 팔에 날개를 달면 사람도 날 수 있다고 과학자들이 계산했어요. 아직 해 본 사람은 없어요."),
-		"lines": {3: Say.t("한 바퀴를 완벽하게 돌았어요! 날개 학교 졸업장을 받았어요."), 2: Say.t("바람이 친구가 됐어요. 타이탄이 한눈에 보였죠?"), 1: Say.t("무사히 돌아왔어요. 바람 타는 법은 천천히 익숙해져요.")},
+		"lines": {3: Say.t("첫 수업을 완벽하게 마쳤어요! 이제 어려운 비행도 할 수 있어요."), 2: Say.t("바람이 친구가 됐어요. 타이탄이 한눈에 보였죠?"), 1: Say.t("무사히 돌아왔어요. 바람 타는 법은 천천히 익숙해져요.")},
 	}
 
 
@@ -54,6 +56,7 @@ func prepare() -> void:
 	_lift = 0.0
 	_guide_high = 8.0
 	_passed = 0
+	_taught = 0
 	_state = "fly"
 	_down = 0.0
 	stage.hero.flying = 0.0
@@ -76,7 +79,7 @@ func prepare() -> void:
 func _place_hoops() -> void:
 	_hoops = []
 	_radius = [6.8, 5.8, 5.0][tier] * (1.25 if easy else 1.0)
-	var count: int = [10, 12, 14][tier]
+	var count: int = [8, 11, 14][tier]
 	var reach: float = [6.0, 9.0, 12.0][tier]
 	var side := 0.0
 	var high := 14.0
@@ -85,6 +88,10 @@ func _place_hoops() -> void:
 		side = side + step if absf(side + step) < 17.0 else side - step
 		var up := rng.randf_range(-6.0, 7.0)
 		high = high + up if high + up > 11.5 and high + up < 25.0 else high - up
+		if tier == 0 and number < 3:
+			# 배우는 고리 셋: 높이 떠오르기, 가만히 내려오기, 옆으로 가기
+			side = [0.0, 0.0, 9.0][number]
+			high = [23.0, 12.0, 15.0][number]
 		var hoop := _make_hoop()
 		stage.props.add_child(hoop)
 		var along := TAU * (number + 1.25) / (count + 1.75)
@@ -180,12 +187,25 @@ func play(delta: float) -> void:
 		_climb = minf(_climb, 0.0)
 	_beat += delta * (13.0 if up else 3.2)
 	_fly_guide()
+	_teach()
 	_check_hoops(before)
 	_pose()
 	_aim(delta)
 	if _along > TAU - 0.13:
 		_state = "land"
 		_down = 0.0
+
+
+## 첫 비행에서는 앞서 나는 친구가 고리마다 한 가지씩 일러 준다.
+func _teach() -> void:
+	if tier > 0 or _taught >= 3 or time < 1.0:
+		return
+	if _taught > 0 and _hoops[_taught - 1]["state"] == 0:
+		return
+	say([Say.t("첫 고리는 높아. 꾹 눌러서 날개를 퍼덕여!"), Say.t("이번에는 손을 놓아 봐. 바람이 받쳐 줄 거야."), Say.t("옆으로도 가 보자. 나를 따라와!")][_taught], 3.4)
+	if _taught == 0:
+		show_key("act")
+	_taught += 1
 
 
 ## 친구는 다음 고리를 향해 30 m 앞을 난다.

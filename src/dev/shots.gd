@@ -330,6 +330,9 @@ func _room(kind: String, value: String, parts: PackedStringArray) -> void:
 	for index: int in range(1, parts.size()):
 		var given := parts[index].get_slice("=", 1)
 		match parts[index].get_slice("=", 0):
+			"team":
+				sheet.set_team(true)
+				await wait(0.5)
 			"t":
 				sheet.auto = true
 				sheet.start_play()
@@ -861,6 +864,30 @@ func _game(value: String, parts: PackedStringArray) -> void:
 			game.set_duo(true)
 		elif act == "missed":
 			game._missed = ["lose", 1]      # 금성: 바위에 져야 하는데 틀린 판
+		elif act == "ribbon":
+			game.Records._best["swing"] = 240   # 지구: 그네에 내 기록이 매달린 모습
+			game._hang_ribbon()
+		elif act == "nod":
+			await wait(1.0)
+			game._ask_nod()                 # 금성: 고갯짓을 묻는 장면
+		elif act.begins_with("wish="):
+			await wait(1.0)                 # 화성: 그 부탁부터
+			game._wish = game.Items.WISHES[int(act.get_slice("=", 1))]
+			game._shelf = game._wish["shelf"].duplicate()
+			game.write(game._title, Say.t(game._wish["words"]))
+		elif act.begins_with("use="):
+			await wait(1.0)                 # 화성: 이웃이 완성품을 써 보는 장면
+			game._target = act.get_slice("=", 1)
+			game._use()
+		elif act.begins_with("sheets="):
+			await wait(1.0)                 # 펄서: 기록 세 장을 견주는 물음
+			game._kind = "trio"
+			game._lay_sheets()
+			while game._ask != act.get_slice("=", 1):
+				game._asked = [["wobble"], []][int(act.get_slice("=", 1) == "wobble")]
+				game.tier = {"wobble": 0, "near": 1, "heavy": 1, "two": 2}[act.get_slice("=", 1)]
+				game._lay_sheets()
+			game._state = "answer"
 		elif act == "splash":
 			game._marks_got = [-1]              # 타이탄: 한 번 퐁당한 다음 판
 			game._fell = 17.0

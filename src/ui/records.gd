@@ -4,6 +4,9 @@ extends RefCounted
 
 const BOARDS: Array = ["jump", "boxes"]          ## jump 달에서 세 걸음 멀리뛰기(cm), boxes 우체통을 세운 곳의 수
 
+## 순위표에는 없고 이 기기에서 스스로 겨뤄 보는 기록: swing 그네의 높이(cm), raft 뗏목 한가운데에 가까이 내린 정도(1000 - cm)
+const OWN: Array = ["swing", "raft"]
+
 static var path := "user://records.cfg"          ## 검사할 때는 다른 파일로 바꾼다
 static var _best: Dictionary = {}
 static var _sent: Dictionary = {}
@@ -23,7 +26,7 @@ static func sent(board: String) -> int:
 
 ## 기록을 견준다. 더 좋으면 적어 두고 true
 static func keep(board: String, value: int) -> bool:
-	if value <= best(board) or board not in BOARDS:
+	if value <= best(board) or board not in BOARDS + OWN:
 		return false
 	_best[board] = value
 	_save()
@@ -52,6 +55,8 @@ static func _ensure() -> void:
 		for board: String in BOARDS:
 			_best[board] = maxi(int(file.get_value("best", board, 0)), 0)
 			_sent[board] = maxi(int(file.get_value("sent", board, 0)), 0)
+		for board: String in OWN:
+			_best[board] = maxi(int(file.get_value("best", board, 0)), 0)
 
 
 static func _save() -> void:

@@ -8,7 +8,7 @@ export OUT
 one() { n=$1; shift; tests/run_one.sh "$@" > "$OUT/$n.log" 2>&1; }
 run() { while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-9}" ]; do sleep 1; done; one "$@" & }
 run files core integration playthrough envelope
-run moves moves
+run moves moves deep
 run games games
 run link link duel together ranks
 run world starroad surface scenery screens

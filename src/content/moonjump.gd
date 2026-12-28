@@ -161,6 +161,24 @@ func on_earth() -> float:
 	return maxf(total + (float(hops[0]["from"]) if hop > 0 else 0.0), 0.0)
 
 
+## 지구에서 똑같이 굴렀을 때의 걸음들 [{from, to, high}] 굴러 낸 힘은 같고 떠 있는 시간과 높이만 줄어든다.
+func earth_hops() -> Array:
+	var out: Array = []
+	var at: float = hops[0]["from"] if hop > 0 else 0.0
+	for one: Dictionary in hops:
+		var far := (float(one["to"]) - float(one["from"])) * gravity / EARTH
+		var up := gravity * float(one["seconds"]) * 0.5
+		out.append({"from": at, "to": at + far, "high": up * up / (2.0 * EARTH)})
+		at += far
+	return out
+
+
+## 걸음마다 가장 높이 뜬 높이(m)
+func high_of(one: Dictionary) -> float:
+	var up := gravity * float(one["seconds"]) * 0.5
+	return up * up / (2.0 * gravity)
+
+
 static func mark(tier_: int, easy_: bool = false) -> float:
 	return MARKS[tier_] * (0.85 if easy_ else 1.0)
 

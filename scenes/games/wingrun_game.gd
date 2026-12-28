@@ -1,8 +1,10 @@
 extends "res://scenes/games/lap_sheet.gd"
-## 달려서 날아오르기(타이탄). 나루를 달려 저절로 떠오른 다음, 메탄 호수에 떠 있는 우편 뗏목에 내려앉는다.
+## 뗏목 착륙(타이탄). 나루를 달려 저절로 떠오른 다음, 메탄 호수에 떠 있는 우편 뗏목에 내려앉는다.
+## 날개 학교의 졸업 시험이다. 얼마나 멀리가 아니라 한가운데에 얼마나 가까이 내렸는지를 재고, 가장 가까웠던 거리가 내 기록으로 남는다.
 ## 규칙은 src/content/wingrun.gd
 
 const Run := preload("res://src/content/wingrun.gd")
+const Records := preload("res://src/ui/records.gd")
 const DECK := 2.4                         ## 호수 겉면에서 나루까지
 const WIDE := 11.0
 
@@ -17,6 +19,8 @@ var _trail: Array = []                    ## 그 자리까지 이어지는 점�
 var _ripple: MeshInstance3D
 var _buoy: Node3D                         ## 지난번에 퐁당한 자리에 꽂는 작은 깃발
 var _fell := 0.0
+var _closest := -1.0                      ## 이번 판에서 한가운데에 가장 가까이 내린 거리(m)
+var _broke := false
 var _sock: Node3D
 var _beat := 0.0
 var _spread := 0.0
@@ -31,8 +35,8 @@ var _auto_side := false
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": Say.t("나루를 달려 날아오른 다음, 호수의 뗏목에 내려앉아요."),
-		"how": [[["←", "→"], Say.t("번갈아 눌러 달려요. 초속 6미터가 되면 저절로 떠요.")], [["Space"], Say.t("누르고 있으면 날갯짓을 해서 떠올라요. 놓으면 천천히 내려가요.")], Say.t("점선 끝의 고리가 이대로 내려앉을 자리예요. 뗏목에 닿으면 놓아요.")],
+		"goal": Say.t("나루를 달려 날아오른 다음, 뗏목 한가운데에 되도록 가까이 내려앉아요."),
+		"how": [[["←", "→"], Say.t("번갈아 눌러 달려요. 초속 6미터가 되면 저절로 떠요.")], [["Space"], Say.t("누르고 있으면 날갯짓을 해서 떠올라요. 놓으면 천천히 내려가요.")], Say.t("점선 끝의 고리가 이대로 내려앉을 자리예요. 빨간 한가운데에 닿으면 놓아요.")],
 		"keys": [[["←", "→"], Say.t("달리기")], [["Space"], Say.t("날갯짓")]],
 		"why_title": Say.t("정말 달리기만 해도 뜰까요?"),
 		"why": Say.t("타이탄은 공기가 짙고 중력이 약해요. 영국 레스터 대학교 학생들이 셈해 보니, 커다란 날개옷을 입고 초속 6미터로 달리면 몸이 떴어요. 보통 날개옷이라면 초속 11미터는 되어야 해요. 영하 179도라 따뜻한 우주복은 꼭 필요하고요."),
@@ -75,6 +79,8 @@ func prepare() -> void:
 func begin() -> void:
 	run.setup(tier, easy)
 	_marks_got = []
+	_closest = -1.0
+	_broke = false
 	pips(Run.TRIES, [])
 	_next(0)
 	say(Say.t("왼발, 오른발! 빨라지면 저절로 떠."), 2.6)
@@ -392,11 +398,12 @@ func _come_down() -> void:
 	_hide_trail()
 	var at: Vector2 = stage.head_of(stage.hero) - Vector2(0, 80)
 	if mark > 0:
+		_measure()
 		Sfx.play("land", 0.9)
 		Sfx.play("star" if mark == 2 else "good")
 		stage.hero.cheer(1.6)
 		stage.guest.cheer(1.6)
-		pop(Say.t("한가운데!") if mark == 2 else Say.t("뗏목에 내렸어요!"), at)
+		pop(Say.t("한가운데!") if mark == 2 else Say.t("한가운데에서 %s") % _apart(absf(run.s - run.target)), at)
 	else:
 		Sfx.play("splash", 1.0)
 		stage.hero.set_mood("oh")
@@ -405,6 +412,29 @@ func _come_down() -> void:
 		_fell = run.s
 		var gap: float = run.s - run.target
 		say(Say.t("조금 짧았어. 날갯짓을 조금만 더!") if gap < 0.0 else Say.t("조금 멀리 갔어. 일찍 놓아 봐."), 2.0)
+
+
+static func _apart(gap: float) -> String:
+	return Say.metres("%.1f" % gap)
+
+
+## 뗏목 한가운데에서 얼마나 떨어졌는지 재어 둔다. 기록은 가까울수록 큰 수로 적는다(1000 - cm).
+func _measure() -> void:
+	var gap: float = absf(run.s - run.target)
+	if _closest < 0.0 or gap < _closest:
+		_closest = gap
+	if not easy and not auto:
+		_broke = Records.keep("raft", 1000 - roundi(gap * 100.0)) or _broke
+
+
+func result_tip() -> String:
+	if _closest < 0.0:
+		return ""
+	var words := Say.t("가장 가까웠던 착륙은 한가운데에서 %s였어요.") % _apart(_closest)
+	if _broke:
+		return words + " " + Say.t("새 기록이에요!")
+	var best := Records.best("raft")
+	return words + (" " + Say.t("내 기록은 %s예요.") % _apart((1000 - best) / 100.0) if best > 0 else "")
 
 
 # ───────────────────────── 그리기 ─────────────────────────

@@ -4,6 +4,7 @@ extends RefCounted
 ## 돌은 밟고 나서 조금 뒤에 가라앉고, 쉬었다가 다시 떠오른다. 이따금 용암의 식은 껍질이 서쪽(왼쪽)부터 차례로
 ## 뒤집히는데, 그때는 줄마다 단단한 돌 둘만 남는다. 진짜 이오의 로키 파테라에서 본 일에서 착안했다.
 ## 설탕은 언제나 SHOWN 개가 놓여 있고, 나오는 차례는 씨앗으로 정해져 두 컴퓨터에서 똑같다.
+## 힘 모으기에서는 쌍둥이 설탕이 멀리 떨어진 두 돌에 놓이고, 둘이 저마다의 돌에 함께 서 있어야 집는다.
 
 const COLS := 7
 const ROWS := 5
@@ -22,6 +23,8 @@ const PAUSE := [1.05, 0.80, 0.58]        ## 이웃이 다음 돌을 고르는 �
 const START := [Vector2i(1, 2), Vector2i(5, 2)]
 const WAYS := {"left": Vector2i(-1, 0), "right": Vector2i(1, 0), "up": Vector2i(0, -1), "down": Vector2i(0, 1)}
 const NEVER := 1.0e9
+const PAIRS := 6                         ## 힘 모으기에서 집을 쌍둥이 설탕
+const APART := 4                         ## 쌍둥이가 떨어져 있는 칸 수(적어도)
 
 var tier := 0
 var easy := false
@@ -33,6 +36,8 @@ var runners: Array = []
 var waves := 0
 var sugar: Array = []                    ## 설탕이 나올 돌의 차례
 var claims: Dictionary = {}              ## {설탕 번호: [왼쪽이 집은 때, 오른쪽이 집은 때]} 집지 않았으면 -1
+var twins: Array = []                    ## 쌍둥이 설탕이 놓일 돌 [[왼쪽 자리의 돌, 오른쪽 자리의 돌], …]. 겨루기에서는 비어 있다
+var joined := 0                          ## 지금까지 함께 집은 쌍둥이
 var _luck := RandomNumberGenerator.new()
 
 
@@ -43,6 +48,8 @@ func setup(tier_: int, easy_: bool, seed_: int) -> RefCounted:
 	clock = 0.0
 	waves = 0
 	claims = {}
+	twins = []
+	joined = 0
 	sink = []
 	back = []
 	steady = []
@@ -61,6 +68,30 @@ func setup(tier_: int, easy_: bool, seed_: int) -> RefCounted:
 		runners.append({"cell": START[who], "from": START[who], "state": "stand", "left": 0.0, "falls": 0, "want": Vector2i.ZERO})
 		_touch(number(START[who]), 2.0)
 	return self
+
+
+## 힘 모으기로 바꾼다. 두 사람이 가야 할 길이를 서로 다르게 놓아, 먼저 닿은 쪽이 때를 기다리게 한다.
+func pair_up() -> void:
+	twins = []
+	joined = 0
+	var last: Array = [number(START[0]), number(START[1])]
+	while twins.size() < PAIRS:
+		var next: Array = [_luck.randi() % (COLS * ROWS), _luck.randi() % (COLS * ROWS)]
+		var roads: Array = [steps_between(last[0], next[0]), steps_between(last[1], next[1])]
+		if steps_between(next[0], next[1]) < APART or roads.min() < 2 or roads.max() > 6 or roads[0] == roads[1]:
+			continue
+		twins.append(next)
+		last = next
+
+
+static func steps_between(a: int, b: int) -> int:
+	var gap := cell_of(a) - cell_of(b)
+	return absi(gap.x) + absi(gap.y)
+
+
+## who 가 제 쌍둥이 돌에 서 있는가
+func on_twin(who: int) -> bool:
+	return joined < twins.size() and runners[who]["state"] == "stand" and number(runners[who]["cell"]) == twins[joined][who] and solid(twins[joined][who])
 
 
 static func number(cell: Vector2i) -> int:
@@ -183,7 +214,7 @@ func haven(who: int) -> Vector2i:
 
 
 ## 시간을 보낸다. own: 이 컴퓨터가 셈하는 자리인가 [왼쪽, 오른쪽]
-## 돌려주는 값: 일어난 일 [["wave"], ["down", 돌], ["up", 돌], ["land"|"fall"|"lift"|"back"|"next", 자리], …]
+## 돌려주는 값: 일어난 일 [["wave"], ["down", 돌], ["up", 돌], ["land"|"fall"|"lift"|"back"|"next", 자리], ["join", 몇 번째 쌍둥이], …]
 func advance(delta: float, own: Array = [true, true]) -> Array:
 	var told: Array = []
 	var before := clock
@@ -229,6 +260,9 @@ func advance(delta: float, own: Array = [true, true]) -> Array:
 						sink[n] = NEVER
 						_touch(n, 0.8)
 					told.append(["back", who])
+	if on_twin(0) and on_twin(1):
+		told.append(["join", joined])
+		joined += 1
 	return told
 
 
@@ -273,7 +307,7 @@ func _lasts(n: int, from: float, long: float) -> bool:
 ## 다음에 뛸 쪽. 뛰지 않는 것이 나으면 ZERO
 func think(who: int) -> Vector2i:
 	var here: Vector2i = runners[who]["cell"]
-	var goals: Array = shown().map(func(n: int) -> int: return sugar[n])
+	var goals: Array = shown().map(func(n: int) -> int: return sugar[n]) if twins.is_empty() else ([twins[joined][who]] if joined < twins.size() else [])
 	var own := number(here)
 	var doomed: bool = sink[own] - clock < 0.75
 	var wave: bool = steady.any(func(until: float) -> bool: return clock < until - REST - 0.5)
@@ -304,6 +338,11 @@ func think(who: int) -> Vector2i:
 			longest = sink[number(next)]
 			best = way
 	return best
+
+
+## 힘을 모아 다 집었을 때. 둘이 빠진 횟수를 더해 본다
+static func stars_together(falls: int) -> int:
+	return 3 if falls <= 3 else 2
 
 
 static func stars(own: int, other: int, falls: int) -> int:

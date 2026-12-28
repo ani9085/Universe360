@@ -1,5 +1,6 @@
 extends "res://scenes/games/yard_sheet.gd"
 ## 널뛰기. 내려앉으며 구른 힘이 널을 타고 건너가 맞은편을 띄운다. 서로 때를 맞출수록 둘 다 점점 높이 오른다.
+## 겨루기보다 호흡을 맞추는 놀이다. 둘이 잇달아 맞추면 가락이 한 음씩 이어지고, 어긋나면 처음부터 다시 쌓는다.
 ## 뛰는 높이는 그 천체의 진짜 중력에서 나온다. 약한 별에서는 둥근 행성이 내려다보일 만큼 오른다.
 
 const BOARD := 2.0
@@ -16,8 +17,11 @@ var _tilt := 0.0
 var _eye := 0.0
 var _hold := 0.0                          ## 막 내려앉은 사람이 웅크린 만큼
 var _started := false
-var _best := 0.0
-var _streak: Array = [0, 0]               ## 자리마다 잇달아 딱 맞춘 횟수. 이을수록 소리가 한 음씩 오른다
+## 둘이 주고받는 가락(오음계). 왼쪽이 한 음 내면 오른쪽이 받는다
+const SONG: Array = [523.3, 659.3, 587.3, 784.0, 659.3, 880.0, 784.0, 1046.5, 880.0, 1174.7, 1046.5, 1318.5, 1174.7, 1568.0, 1318.5, 1046.5]
+var _breath := 0                          ## 둘이 잇달아 맞춘 횟수. 이을수록 가락이 한 음씩 이어진다
+var _longest := 0
+var _last := 0.8                          ## 내가 마지막에 구른 맞음새. 이웃은 이것을 따라온다
 
 
 func info() -> Dictionary:
@@ -25,7 +29,7 @@ func info() -> Dictionary:
 	return {
 		"style": "stage",
 		"goal": Say.t("이웃과 번갈아 뛰며 장대의 방울 셋을 모두 울려요."),
-		"how": [[["Space"], Say.t("내가 널에 내려앉는 순간 눌러요. 고리가 겹칠 때예요.")], Say.t("딱 맞게 구를수록 이웃이 높이 뜨고, 이웃도 나를 더 높이 띄워 줘요."), Say.t("때를 놓쳐도 넘어지지 않아요. 조금 낮아질 뿐이에요.")],
+		"how": [[["Space"], Say.t("내가 널에 내려앉는 순간 눌러요. 고리가 겹칠 때예요.")], Say.t("내가 잘 구르면 이웃도 신이 나서 나를 더 높이 띄워 줘요."), Say.t("둘이 잇달아 맞추면 호흡이 이어지고 가락이 들려요. 어긋나도 넘어지지 않아요.")],
 		"keys": [[["Space"], Say.t("구르기")]],
 		"why_title": Say.t("내가 내려앉는데 왜 이웃이 뜰까요?"),
 		"why": Say.t("널은 커다란 지렛대예요. 가운데를 받친 짚단이 받침점이 되어, 한쪽을 누르는 힘이 건너편을 밀어 올려요. 뛰어오르는 높이는 중력이 정해요. 중력이 절반이면 같은 힘으로 두 배 높이 올라요.") + here_words(),
@@ -34,6 +38,12 @@ func info() -> Dictionary:
 			"how": [Say.t("내가 널에 내려앉는 순간 눌러요. 딱 맞을수록 친구가 높이 뜨고, 내 별이 차요.")],
 			"moves": [[["act"], Say.t("구르기")]],
 			"judge": Vector2(0, -6.6),
+			"team": {
+				"usual": true,
+				"goal": Say.t("둘이 호흡을 맞춰 장대의 방울 셋을 모두 울려요."),
+				"how": [Say.t("내가 널에 내려앉는 순간 눌러 친구를 띄워요. 둘이 잇달아 맞춰야 점점 높이 오르고, 한 사람만 잘해서는 방울에 닿지 않아요.")],
+				"lines": {3: Say.t("방울 셋이 다 울렸어요! 둘의 호흡이 꼭 맞았네요."), 2: Say.t("방울이 바로 코앞이었어요. 서로 \"지금!\" 하고 불러 주면 더 높이 올라요."), 1: Say.t("한 번씩 번갈아, 천천히 맞춰 봐요. 널은 둘이 뛰는 놀이예요.")},
+			},
 		},
 		"lines": {3: Say.t("방울 셋이 다 울렸어요! 저 위에서 보니 땅이 참 둥글죠?"), 2: Say.t("몸이 붕 뜨는 기분, 알겠죠? 맨 위의 방울이 바로 코앞이었어요."), 1: Say.t("널은 둘이 마음을 맞춰야 높이 올라요. 발이 닿는 순간에 굴러 봐요.")},
 	}
@@ -76,8 +86,9 @@ func prepare() -> void:
 	_started = false
 	_tilt = TILT
 	_eye = 0.0
-	_best = 0.0
-	_streak = [0, 0]
+	_breath = 0
+	_longest = 0
+	_last = 0.8
 	_hold = 0.0
 	_pose(0.0)
 
@@ -98,6 +109,9 @@ func begin() -> void:
 	see.state = "air"
 	_started = true
 	_rung = 0
+	_breath = 0
+	_longest = 0
+	_last = 0.8
 	Sfx.play("hop", 0.8)
 	if not duo:
 		say(Say.t("내가 먼저 뛸게. 받아 줘!"), 1.8)
@@ -126,9 +140,7 @@ func _push(who: int) -> void:
 	if q < 0.0:
 		return
 	var at: Vector2 = stage.head_of(seat_figure(who)) + Vector2(0, -44)
-	_streak[who] = int(_streak[who]) + 1 if q >= 0.98 else 0
 	if q >= 0.98:
-		Sfx.note(TUNE[mini(int(_streak[who]) - 1, TUNE.size() - 1)], 0.5, 0.4)
 		pop(Say.t("딱 맞았어요!"), at, Ui.STAR, 46)
 	elif q >= 0.45:
 		pop(Say.t("좋아요!"), at, Ui.PAPER, 40)
@@ -142,7 +154,19 @@ func can_take(who: int, what: Dictionary) -> bool:
 
 
 func do_deed(_who: int, what: Dictionary) -> void:
-	see.take(float(what["q"]))
+	_last = float(what["q"])
+	_breathe(_last)
+	see.take(_last)
+
+
+## 둘 가운데 누가 구르든, 맞으면 가락이 한 음 이어지고 어긋나면 끊긴다.
+func _breathe(q: float) -> void:
+	if q < 0.45:
+		_breath = 0
+		return
+	_breath += 1
+	_longest = maxi(_longest, _breath)
+	Sfx.note(SONG[(_breath - 1) % SONG.size()], 0.5, 0.42)
 
 
 func _human(who: int) -> bool:
@@ -152,12 +176,13 @@ func _human(who: int) -> bool:
 func play(delta: float) -> void:
 	if not _human(see.who) and see.saved < 0.0 and see.due_in() < 0.05:
 		# 이웃은 웬만하면 잘 받아 준다. 내가 잘 구를수록 이웃도 신이 난다
-		see.take(rng.randf_range([0.80, 0.70, 0.60][tier], 1.0))
+		var q := clampf(lerpf([0.72, 0.60, 0.48][tier], 1.0, _last) + rng.randf_range(-0.10, 0.04), 0.0, 1.0)
+		_breathe(q)
+		see.take(q)
 	var jumper: int = see.who
-	var before: float = see.high()
 	match see.step(delta):
 		"land":
-			_landed(jumper, before)
+			_landed(jumper)
 			if see.over():
 				_finish()
 				return
@@ -169,7 +194,7 @@ func play(delta: float) -> void:
 	_pose(delta)
 
 
-func _landed(jumper: int, _before: float) -> void:
+func _landed(jumper: int) -> void:
 	_hold = 1.0
 	Sfx.play("land", 0.8)
 	Sfx.play("wood", 0.8, 0.8)
@@ -178,15 +203,13 @@ func _landed(jumper: int, _before: float) -> void:
 	if see.power >= 1.0:
 		up.feel("wow", 1.2)
 	stage.shake(0.12)
-	if _human(jumper) and see.high() > _best:
-		_best = see.high()
 
 
 ## 떠오른 사람이 방울의 높이를 지나면 울린다.
 func _ring_bells() -> void:
-	if duo or _rung >= 3 or see.state != "air":
+	if (duo and not team) or _rung >= 3 or see.state != "air":
 		return
-	if see.height() >= Yard.Neol.high_of(Yard.Neol.mark(_rung, tier, easy), g) - 0.001:
+	if see.height() >= Yard.Neol.high_of(Yard.Neol.mark(_rung, tier if not duo else 0, easy), g) - 0.001:
 		_swing[_rung] = 1.0
 		Sfx.note([659.3, 784.0, 1046.5][_rung], 0.9, 0.5)
 		Sfx.play("star", 0.6)
@@ -199,11 +222,17 @@ func _finish() -> void:
 	for who: int in range(2):
 		seat_figure(who).arm_pose = []
 		seat_figure(who).crouching = 0.0
-	if duo:
+	if team:
+		finish_team(maxi(_rung, 1))
+	elif duo:
 		var gap: float = see.given[0] - see.given[1]
 		finish_duo(-1 if absf(gap) < 0.05 else (0 if gap > 0.0 else 1), absf(gap) <= 1.2)
 	else:
 		finish_play(maxi(_rung, 1))
+
+
+func result_tip() -> String:
+	return Say.t("둘의 호흡이 %d번까지 이어졌어요.") % _longest if _longest > 1 else ""
 
 
 ## 널 위의 한 자리 높이
@@ -251,11 +280,11 @@ func _pose(delta: float) -> void:
 func paint(c: Control) -> void:
 	if phase not in ["play", "ready", "result"] or _result != null:
 		return
-	if duo:
+	if duo and not team:
 		_draw_score(c)
 	else:
 		var left := maxi(Yard.Neol.HOPS * 2 - int(see.turns), 0)
-		cells_at(c, 26.0, [[Say.t("울린 방울"), "%d / 3" % _rung, false], [Say.t("가장 높이"), meters_of(_best) if _best > 0.0 else "–", false], [Say.t("남은 구르기"), str((left + 1) / 2), false]], 176.0)
+		cells_at(c, 26.0, [[Say.t("울린 방울"), "%d / 3" % _rung, false], [Say.t("이어진 호흡"), str(_breath), _breath >= 4], [Say.t("남은 구르기"), str((left + 1) / 2), false]], 176.0)
 	if phase != "play":
 		return
 	var who: int = see.who

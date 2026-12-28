@@ -19,6 +19,8 @@ extends Control
 ##   do_deed(who, what)       그 자리가 한 일을 판에 옮긴다. 놀이는 스스로 고치지 말고 deed(who, what) 를 부른다.
 ##   can_take(who, what)      다른 컴퓨터에서 온 일을 지금 옮길 수 있는가. 아직이면 기다렸다가 옮긴다.
 ## 끝낼 때는 finish_duo(이긴 자리, 막상막하였나)를 부른다.
+## 한 화면에서 겨루지 않고 힘을 모을 수도 있는 놀이는 duo 안에 team: {goal, how, lines, usual: 처음부터 이쪽인가} 를 더 적는다.
+##   그때는 team 이 참이고, 끝낼 때 finish_team(별 1~3)을 부른다. 시합과 다른 컴퓨터의 친구와는 늘 겨룬다.
 ## deed 를 거친 일은 wire 로도 나가므로, 다른 컴퓨터에 앉은 친구와도 같은 규칙으로 놀 수 있다.
 
 signal finished(stars: int)
@@ -82,6 +84,7 @@ var tint := Ui.STAMP_PAPER
 var rng := RandomNumberGenerator.new()
 var held: Dictionary = {}
 var duo := false               ## 둘이 하기
+var team := false              ## 둘이 겨루지 않고 힘을 모은다
 var friend_id := ""            ## 오른쪽 자리의 집배원
 var here: Array = [true, true] ## 이 컴퓨터에서 맡은 자리인가
 var held_by: Array = [{}, {}]
@@ -253,6 +256,7 @@ func _ready() -> void:
 		duo = true
 		friend_id = _back["friend"]
 	_back = {}
+	team = _can_team() and _info["duo"]["team"].get("usual", false)
 	if duo:
 		_seat_friend()
 	_layout()
@@ -311,7 +315,7 @@ func thumb_faces() -> Array:
 
 ## 방법을 적은 줄들. 손가락으로 노는 기기에서는 글쇠 대신 손가락 표시와 단추 그림을 보인다.
 func _how_rows() -> Array:
-	var how: Array = (_info["duo"] if duo else _info).get("how", [])
+	var how: Array = _rules().get("how", [])
 	return Thumbs.told(_id(), how, _thumb_plan()) if Touch.on else how
 
 
@@ -445,7 +449,7 @@ func _show_intro() -> void:
 		stage.lean(_aside())
 	var body: VBoxContainer = _intro.get_meta("body")
 	var wide := (CARD_DUO if duo else CARD) - 80.0
-	var told: Dictionary = _info["duo"] if duo else _info
+	var told := _rules()
 	var head := Ui.column(4)
 	head.add_child(Ui.text(Plays.kind(_id()), Ui.SMALL, Ui.AIRBLUE, true))
 	head.add_child(Ui.title(_name, Ui.fitted(_name, "title", 56, wide)))
@@ -464,6 +468,11 @@ func _show_intro() -> void:
 			for seat: int in _main.link.friends_at(place):
 				who.add_child(Ui.choice(Say.t("%s 겨루기") % Korean.josa(_main.link.hero_name(seat), "와"), _pal != null and _pal.partner == seat, _ask_friend.bind(seat)))
 		body.add_child(who)
+	if _can_team():
+		var ways := Ui.row(12)
+		ways.add_child(Ui.choice(Say.t("겨루기"), not team, set_team.bind(false)))
+		ways.add_child(Ui.choice(Say.t("힘 모으기"), team, set_team.bind(true)))
+		body.add_child(ways)
 	body.add_child(Ui.gap(2))
 	if duo:
 		body.add_child(_seat_cards())
@@ -625,6 +634,7 @@ func set_duo(on: bool) -> void:
 		return
 	_drop_pal(true)
 	duo = on
+	team = _can_team() and _info["duo"]["team"].get("usual", false)
 	if on:
 		_seat_friend()
 	elif stage != null:
@@ -633,11 +643,33 @@ func set_duo(on: bool) -> void:
 	_reopen_intro()
 
 
+## 겨루지 않고 힘을 모을 수 있는 자리인가. 한 화면에 둘이 앉아, 시합이 아닐 때만 고를 수 있다.
+func _can_team() -> bool:
+	return duo and _pal == null and both_here() and not _in_race and _info["duo"].has("team")
+
+
+func set_team(on: bool) -> void:
+	if phase != "intro" or on == team or not _can_team():
+		return
+	team = on
+	_set_out_again()
+	_reopen_intro()
+
+
+## 지금 방식에 맞는 목표와 방법
+func _rules() -> Dictionary:
+	if not duo:
+		return _info
+	var told: Dictionary = _info["duo"]
+	return told.merged(told["team"], true) if team else told
+
+
 # ── 다른 컴퓨터에 앉은 친구 ──
 
 ## 이 놀이를 friend 와 이어 한다. 왼쪽 자리는 부른 사람이다.
 func take_pal(pal: RefCounted) -> void:
 	_pal = pal
+	team = false
 	_bout = 1
 	_pal_set = false
 	pal.turn_to(_pal_key(1) if _in_race else 0)       # 지도에서 하던 말은 여기서 버린다
@@ -899,7 +931,17 @@ func finish_duo(winner: int, close_: bool) -> void:
 	finish_play(3 if close_ else 2)
 
 
+## 둘이 힘을 모아 끝냈다.
+func finish_team(stars: int) -> void:
+	_winner = -1
+	finish_play(stars)
+
+
 func _duo_result(body: VBoxContainer) -> void:
+	if team:
+		body.add_child(Ui.title(Say.t("둘이 함께 해냈어요!"), 52))
+		body.add_child(Ui.para(str(_rules().get("lines", {}).get(_earned, "")), 560.0, 24))
+		return
 	body.add_child(Ui.title(Say.t("비겼어요!") if _winner < 0 else Say.t("%s 이겼어요!") % Korean.josa(seat_name(_winner), "이"), 52))
 	var words := Say.t("마지막까지 막상막하였어요. 손에 땀이 나요!") if _earned >= 3 else Say.t("같이 놀아서 더 재미있었어요.")
 	if reward:
@@ -977,7 +1019,7 @@ func start_play() -> void:
 	if stage != null:
 		stage.lean(0.0)
 	_tag.visible = true
-	goal(str((_info["duo"] if duo else _info).get("goal", "")))
+	goal(str(_rules().get("goal", "")))
 	time = 0.0
 	held = {}
 	held_by = [{}, {}]
@@ -1029,6 +1071,8 @@ func _process(delta: float) -> void:
 
 func _draw_canvas() -> void:
 	if _style == "board":
+		if not board.visible:             # 판을 걷고 무대를 보여 주는 동안
+			return
 		var area := Rect2(board.position - Vector2(30, 30), board_size * board.scale + Vector2(60, 60))
 		var points := _stamp_edge(area)
 		_canvas.draw_colored_polygon(_moved(points, Vector2(0, 7)), Color(Ui.NIGHT, 0.3))

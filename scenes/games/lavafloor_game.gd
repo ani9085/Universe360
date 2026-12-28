@@ -1,5 +1,6 @@
 extends "res://scenes/games/lap_sheet.gd"
 ## 바닥은 용암(이오). 가라앉는 돌을 건너뛰며 각설탕을 먼저 여덟 개 모은다. 규칙은 src/content/lavafloor.gd
+## 한 화면에서 둘이 힘을 모으면, 멀리 떨어진 쌍둥이 설탕 앞에 저마다 서서 같은 때에 함께 집는다.
 
 const Lava := preload("res://src/content/lavafloor.gd")
 const GAP := 5.5                          ## 돌과 돌 사이
@@ -15,6 +16,8 @@ var _lumps: Array = []
 var _rings: Array = []
 var _bubbles: Array = []
 var _thinks: Array = [0.0, 0.0]
+var _homes: Array = []                    ## 힘 모으기: 저마다 가야 할 돌을 두르는 고리
+var _got: Array = []
 var _over := -1.0
 var _turns: Array = [0.0, 0.0]
 var _spots: Array = [Vector3.ZERO, Vector3.ZERO]      ## 비키기 전의 자리
@@ -35,6 +38,11 @@ func info() -> Dictionary:
 			"goal": Say.t("각설탕 여덟 개를 먼저 모으는 쪽이 이겨요."),
 			"how": [Say.t("밟은 돌은 곧 가라앉고, 물결이 오면 노란 돌만 남아요. 설탕은 먼저 밟은 쪽 거예요.")],
 			"moves": [[["left", "right", "up", "down"], Say.t("건너뛰기")]],
+			"team": {
+				"goal": Say.t("저마다의 색 고리에 함께 서서 쌍둥이 설탕 여섯 쌍을 집어요."),
+				"how": [Say.t("둘의 설탕은 멀리 떨어져 있고, 둘이 같은 때에 서 있어야 집혀요. 길이 짧은 쪽은 너무 일찍 가면 돌이 먼저 가라앉아요. \"하나, 둘, 셋!\" 하고 맞춰 봐요.")],
+				"lines": {3: Say.t("말하지 않아도 통하는 사이네요! 쌍둥이 설탕을 하나도 놓치지 않았어요."), 2: Say.t("앗 뜨거, 하면서도 서로를 기다려 줬어요. 혼자서는 못 집는 설탕이에요.")},
+			},
 		},
 		"lines": {3: Say.t("발이 구름보다 가벼워요! 각설탕은 달고나 만들 때 쓸게요."), 2: Say.t("앗 뜨거, 하면서도 끝까지 모았네요!"), 1: Say.t("용암이 장난이 심했어요. 흔들리는 돌을 먼저 살펴봐요.")},
 	}
@@ -42,6 +50,8 @@ func info() -> Dictionary:
 
 func prepare() -> void:
 	lava = Lava.new().setup(tier, easy, 1)
+	if team:
+		lava.pair_up()
 	if stage.crowd.is_empty():
 		stage.gather(-27.0, 44.0)
 	_over = -1.0
@@ -57,6 +67,10 @@ func prepare() -> void:
 
 func begin() -> void:
 	lava.setup(tier, easy, deal.randi())
+	_got = []
+	if team:
+		lava.pair_up()
+		pips(Lava.PAIRS, _got)
 	_thinks = [0.0, 0.9]
 	_over = -1.0
 	_told_wave = -9.0
@@ -132,7 +146,12 @@ func _build() -> void:
 		_lumps.append(lump)
 	_rings = []
 	_bubbles = []
+	_homes = []
 	for who: int in range(2):
+		var home := _flat_ring(Seats.INKS[who], 0.17)
+		home.visible = false
+		stage.props.add_child(home)
+		_homes.append(home)
 		var mark := _flat_ring(Seats.INKS[who], 0.13)
 		stage.props.add_child(mark)
 		_rings.append(mark)
@@ -401,12 +420,14 @@ func _hear(told: Array) -> void:
 			var who: int = told[1]
 			Sfx.play("land", 0.5 if duo or who == 0 else 0.2)
 			seat_figure(who).mood_home()
-			if _over >= 0.0 or (duo and not is_mine(who)):
+			if _over >= 0.0 or team or (duo and not is_mine(who)):
 				return
 			var here := Lava.number(lava.runners[who]["cell"])
 			for n: int in lava.shown():
 				if lava.sugar[n] == here:
 					deed(who, {"take": n, "at": snappedf(lava.clock, 0.001)})
+		"join":
+			_join()
 		"next":
 			_hop(told[1], lava.runners[told[1]]["want"])
 		"fall":
@@ -417,6 +438,23 @@ func _hear(told: Array) -> void:
 		"back":
 			seat_figure(told[1]).mood_home()
 			Sfx.play("pop", 0.6, 1.3)
+
+
+## 쌍둥이 설탕을 함께 집었다.
+func _join() -> void:
+	_got.append(2)
+	pips(Lava.PAIRS, _got)
+	var step: int = [0, 2, 4, 7, 9, 12][mini(_got.size() - 1, 5)]
+	for voice: int in range(2):
+		Sfx.note(392.0 * pow(1.0595, step + voice * 4), 0.6, 0.45)
+		seat_figure(voice).set_mood("open")
+		seat_figure(voice).pop_mark("heart", 1.2)
+	pop(Say.t("함께 집었어요!"), stage.on_screen(_at((Lava.COLS - 1) * 0.5, 0.6, 5.0)), Ui.STAR, 52)
+	if lava.joined >= Lava.PAIRS and _over < 0.0:
+		_over = 0.0
+		for who: int in range(2):
+			seat_figure(who).cheer(2.0)
+		stage.cheer_crowd()
 
 
 ## 이웃(그리고 스스로 해 보는 검사)이 다음 돌을 고른다.
@@ -444,7 +482,9 @@ func _think(delta: float) -> void:
 func _settle() -> void:
 	var own: int = lava.score(0)
 	var other: int = lava.score(1)
-	if duo:
+	if team:
+		finish_team(Lava.stars_together(int(lava.runners[0]["falls"]) + int(lava.runners[1]["falls"])))
+	elif duo:
 		if is_mine(0):
 			deed(0, {"won": [own, other]})
 	else:
@@ -481,17 +521,27 @@ func _draw_all(delta: float) -> void:
 		stone.get_child(0).visible = steady
 		stone.set_instance_shader_parameter("tint", Ui.STAR if steady else Color.WHITE.lerp(Color("#ff9d5c"), shiver * 0.75))
 		stone.set_instance_shader_parameter("warm_glow", (0.35 + 0.15 * sin(clock * 7.0)) if steady else 0.10 + 0.30 * shiver)
-	var shown: Array = lava.shown()
+	var spots: Array = lava.shown().map(func(n: int) -> int: return lava.sugar[n])
+	if team:
+		spots = lava.twins[lava.joined] if lava.joined < lava.twins.size() else []
 	for slot: int in range(_lumps.size()):
 		var lump: Node3D = _lumps[slot]
-		lump.visible = slot < shown.size() and _over < 0.0
+		lump.visible = slot < spots.size() and _over < 0.0
+		_homes[slot].visible = team and lump.visible
 		if not lump.visible:
 			continue
-		var n: int = lava.sugar[shown[slot]]
+		var n: int = spots[slot]
 		var cell: Vector2i = Lava.cell_of(n)
 		lump.position = _at(cell.x, cell.y, maxf(_top(n), 0.4) + 0.75 + 0.3 * sin(clock * 2.6 + slot * 2.0))
 		lump.rotation = Vector3(0.25, clock * 1.1 + slot, 0.2)
 		lump.scale = Vector3.ONE * 2.1
+		if team:
+			# 제 색의 고리. 한 사람이 먼저 서서 기다리면 두 고리가 함께 뛴다
+			var beat := 0.12 * absf(sin(clock * 6.0)) if lava.on_twin(0) or lava.on_twin(1) else 0.0
+			_homes[slot].position = _at(cell.x, cell.y, maxf(_top(n), 0.4) + 0.16)
+			_homes[slot].scale = Vector3(2.15 + beat * 2.0, 1.4, 2.15 + beat * 2.0)
+			if lava.on_twin(slot):
+				lump.position.y += 4.6
 	for who: int in range(2):
 		_pose(who, delta)
 
@@ -539,6 +589,19 @@ func _pose(who: int, delta: float) -> void:
 		mark.scale = Vector3(1.55, 1.0, 1.55)
 
 
+## 힘 모으기: 먼저 도착한 쪽의 돌이 얼마나 버틸지 보여 주어, 친구가 서두를지 돌아 나올지 정하게 한다.
+func _draw_wait(c: Control) -> void:
+	for who: int in range(2):
+		if not lava.on_twin(who) or _over >= 0.0:
+			continue
+		var n: int = lava.twins[lava.joined][who]
+		var left := clampf((float(lava.sink[n]) - lava.clock) / lava.hold(), 0.0, 1.0)
+		var at: Vector2 = stage.head_of(seat_figure(who)) - Vector2(0, 70)
+		c.draw_circle(at, 30.0, Ui.STAMP_PAPER, true, -1.0, true)
+		c.draw_arc(at, 30.0, 0, TAU, 48, Ui.INK, 3.0, true)
+		c.draw_arc(at, 20.0, -PI * 0.5, -PI * 0.5 + TAU * left, 40, Seats.INKS[who], 14.0, true)
+
+
 ## 같은 돌에 섰거나 스치듯 건너뛸 때 저마다 반씩 비키는 만큼. 돌 밖으로 나가지 않게 조금만 비킨다.
 func _apart(who: int) -> Vector3:
 	const ROOM := 3.6
@@ -556,7 +619,10 @@ func _apart(who: int) -> Vector3:
 func paint(c: Control) -> void:
 	if phase != "play":
 		return
-	versus(c, lava.score(0), lava.score(1), Lava.NEED)
+	if team:
+		_draw_wait(c)
+	else:
+		versus(c, lava.score(0), lava.score(1), Lava.NEED)
 	if lava.clock - _told_wave < 2.2 and _over < 0.0:
 		var words := Say.t("용암 물결이 와요! 노란 돌로!")
 		var wide := Ui.font("bold").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x + 44.0

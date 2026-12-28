@@ -19,20 +19,22 @@ var _clock := 0.0
 var _ahead := 0.0                         ## 달려올 때는 카메라가 구름선 쪽을 더 내다본다
 var _flags: Array = []
 var _prints: Node3D
-var _told := ""                           ## 뛴 다음 잠깐 보여 주는 글
-var _told_left := 0.0
 var _eye_s := 0.0
 var _eye_high := 0.0
 var _floor_from := 0.0
 var _floor_to := 0.0
 var _stride := 0.0
+var _echo: Array = []                     ## 방금 뛴 길을 지구였을 때의 길과 나란히 보여 주는 그림 [달의 걸음들, 지구의 걸음들]
+var _echo_age := 0.0
+var _far_back := 0.0                      ## 두 길이 한눈에 들어오게 카메라가 물러선 만큼
+var _globe: Node3D
 
 
 func info() -> Dictionary:
 	return {
 		"style": "stage",
 		"goal": Say.t("세 걸음을 이어 뛰어 이웃의 깃발보다 멀리 가요."),
-		"how": [[["Space"], Say.t("달려가다 빨간 구름선에 닿을 때 눌러요.")], [["Space"], Say.t("내려앉을 때마다, 노란 고리가 딱 겹치는 순간 또 눌러요.")], Say.t("세 번 뛰어서 가장 먼 기록이 남아요.")],
+		"how": [[["Space"], Say.t("달려가다 빨간 구름선에 닿을 때 눌러요.")], [["Space"], Say.t("내려앉을 때마다, 노란 고리가 딱 겹치는 순간 또 눌러요.")], Say.t("다 뛰면, 지구에서 똑같이 뛰었을 때 내려앉았을 자리도 파랗게 보여 줘요.")],
 		"keys": [[["Space"], Say.t("구르기")]],
 		"why_title": Say.t("달에서는 왜 이렇게 오래 떠 있을까요?"),
 		"why": Say.t("달의 중력은 지구의 6분의 1이에요. 똑같은 힘으로 굴러도 여섯 배 오래 떠 있어서 여섯 배쯤 멀리 가요. 달에 간 우주인들도 한 발씩 밀며 둥실 떠가는 걸음을 좋아했대요."),
@@ -62,8 +64,9 @@ func prepare() -> void:
 	_done = [0, 0]
 	_best = [0.0, 0.0]
 	_goal = Jump.mark(tier, easy)
-	_told = ""
 	_flags = []
+	_echo = []
+	_far_back = 0.0
 	_build()
 	_stand(stage.hero, _line - 9.0, 1.0, PI * 0.5 + 2.7)
 	_stand(stage.guest, _line - 2.0, -4.0, PI * 0.5 + 2.4)
@@ -111,6 +114,32 @@ func _build() -> void:
 			post.global_transform = Transform3D(_frame(s, -LANE - 1.4), _spot(s, -LANE - 1.4, _ground(s, -LANE - 1.4) + 1.3))
 	_prints = Node3D.new()
 	stage.props.add_child(_prints)
+	_globe = _make_globe()
+	_globe.visible = false
+	stage.props.add_child(_globe)
+
+
+## 지구였다면 내려앉았을 자리에 꽂는 작은 지구본
+func _make_globe() -> Node3D:
+	var root := Node3D.new()
+	var pole := _rod(0.13, 3.2, Ui.STAMP_PAPER, 0.2)
+	pole.position.y = 1.5
+	root.add_child(pole)
+	var sea := SphereMesh.new()
+	sea.radius = 1.25
+	sea.height = 2.5
+	var ball := _clay(sea, Color("#4b8fd0"), 0.35)
+	ball.position.y = 4.1
+	root.add_child(ball)
+	for land: Array in [[Vector3(0.5, 0.45, 0.95), 0.62], [Vector3(-0.75, -0.15, 0.8), 0.52], [Vector3(0.35, -0.7, 0.8), 0.40], [Vector3(-0.9, 0.55, -0.4), 0.6], [Vector3(0.9, 0.0, -0.75), 0.55]]:
+		var patch := SphereMesh.new()
+		patch.radius = 0.72 * float(land[1]) / 0.62
+		patch.height = patch.radius * 2.0
+		var made := _clay(patch, Color("#6fb36a"), 0.3)
+		made.position = Vector3(0, 4.1, 0) + (land[0] as Vector3).normalized() * 0.82
+		root.add_child(made)
+	root.add_child(_flat_ring(Color("#4b8fd0"), 0.16))
+	return root
 
 
 ## 기록을 알리는 깃발. 있으면 옮긴다.
@@ -187,8 +216,9 @@ func _dust(meters: float, many: int) -> void:
 
 func _start_turn() -> void:
 	jump.ready()
+	_echo = []
+	_globe.visible = false
 	_clock = 0.0
-	_told_left = 0.0
 	if duo:
 		var other: Node3D = seat_figure(1 - _turn)
 		other.walk_speed = 0.0
@@ -217,6 +247,10 @@ func touch(_at: Vector2, kind: String) -> void:
 
 func _kick(who: int) -> void:
 	if who != _turn or not is_mine(who):
+		return
+	if jump.state == "done":
+		if not duo and _echo_age > 1.6:
+			jump.left = 99.0                # 견주어 보는 그림을 다 봤으면 눌러서 넘긴다
 		return
 	var gap: float = jump.due_in()
 	var before: bool = jump.pressed_early()
@@ -255,7 +289,6 @@ func do_deed(_who: int, what: Dictionary) -> void:
 
 func play(delta: float) -> void:
 	_clock += delta
-	_told_left -= delta
 	if jump.state == "set" and _clock > (0.9 if _done[0] + _done[1] == 0 else 0.5):
 		jump.run()
 	for told: Array in jump.step(delta, is_mine(_turn)):
@@ -269,7 +302,8 @@ func play(delta: float) -> void:
 				if jump.state == "slide":
 					stage.shake(0.3)
 					_measure()
-	if jump.state == "done" and jump.left > 2.4:
+	_echo_age += delta
+	if jump.state == "done" and jump.left > (3.2 if duo else 4.8):
 		_next()
 		if phase != "play":
 			return
@@ -287,8 +321,8 @@ func _measure() -> void:
 		_best[who] = far
 		_flag(who, far)
 	pop(meters_of(far), stage.head_of(seat_figure(who)) - Vector2(0, 90), Ui.STAR if better else Ui.PAPER, 76)
-	_told = Say.fit(Say.t("지구에서 똑같이 뛰었다면 %.1f m") % jump.on_earth())
-	_told_left = 3.0
+	_echo = [jump.hops.duplicate(true), jump.earth_hops()]
+	_echo_age = 0.0
 	Sfx.play("star" if better else "good")
 	seat_figure(who).cheer(1.5)
 	if duo:
@@ -388,24 +422,86 @@ func _aim(delta: float) -> void:
 	var floor_ := _ground(_eye_s, 0.0)
 	var eye := _spot(_eye_s - 15.0 + 6.0 * _ahead, 31.0, maxf(floor_ + 11.0 + 3.0 * _ahead + _eye_high * 0.35, _ground(_eye_s - 15.0 + 6.0 * _ahead, 31.0) + 6.0))
 	var aim := _spot(_eye_s + 8.0 + 6.0 * _ahead, 0.0, floor_ + 4.6 - 1.6 * _ahead + _eye_high * 0.55)
-	_look(eye, aim, _spot(_eye_s, 0.0, floor_), 46.0)
+	# 다 뛰고 나면 구름선부터 내려앉은 자리까지 한눈에 들어오게 물러선다
+	_far_back = move_toward(_far_back, 1.0 if jump.state == "done" and not _echo.is_empty() else 0.0, delta * (0.9 if jump.state == "done" else 1.8))
+	var part := smoothstep(0.0, 1.0, _far_back)
+	var focus := _spot(_eye_s, 0.0, floor_)
+	if part > 0.0:
+		var span: float = maxf(float(_best[_turn]) if _echo.is_empty() else jump.length(), 14.0) * Jump.SHOW
+		var middle := _line + span * 0.5
+		# 둘이 할 때는 출발선 뒤에서 기다리는 친구가 둥근 땅에 가리지 않게 더 높은 데서 본다
+		eye = eye.lerp(_spot(middle, 28.0 + span * 0.55, _ground(middle, 0.0) + (24.0 if duo else 14.0) + span * (0.30 if duo else 0.17)), part)
+		aim = aim.lerp(_spot(middle, -4.0, _ground(middle, 0.0) - span * 0.03), part)
+		focus = focus.lerp(_spot(middle, 0.0, _ground(middle, 0.0)), part)
+	_look(eye, aim, focus, 46.0)
 
 
 func paint(c: Control) -> void:
 	if phase not in ["play", "ready", "result"] or _result != null:
 		return
-	_draw_marks(c)
+	if _far_back < 0.3:                 # 두 길을 견주는 동안에는 말뚝의 거리 글을 치운다
+		_draw_marks(c)
 	_draw_board(c)
 	if phase != "play":
 		return
+	_draw_echo(c)
 	if duo and jump.state in ["set", "run"]:
 		turn_tag(c, _turn)
-	elif _told_left > 0.0:
-		var wide := Ui.font("bold").get_string_size(_told, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x + 44.0
-		var area := Rect2((c.size.x - wide) * 0.5, 122, wide, 46)
-		c.draw_style_box(_pip_paper(), area)
-		words_at(c, _told, area.get_center(), Ui.BODY)
 	_draw_rings(c)
+
+
+## 방금 뛴 길(노랑)과 지구였다면의 길(파랑)을 나란히 그린다. 지구의 걸음은 하나씩 콩, 콩, 콩 찍힌다.
+func _draw_echo(c: Control) -> void:
+	if _echo.is_empty():
+		return
+	for one: Dictionary in _echo[0]:
+		_draw_arc_of(c, one["from"], one["to"], jump.high_of(one), Ui.STAR, 0.0, 1.0)
+	var steps: Array = _echo[1]
+	var on := (_echo_age - 0.9) / 0.32
+	for number: int in range(steps.size()):
+		var grown := clampf(on - number, 0.0, 1.0)
+		if grown > 0.0:
+			_draw_arc_of(c, steps[number]["from"], steps[number]["to"], steps[number]["high"], Color("#7cc4ff"), 0.9, grown)
+	var landed: float = steps[-1]["to"]
+	if on >= steps.size():
+		if not _globe.visible:
+			_globe.visible = true
+			Sfx.play("pop", 0.8)
+			var s := _line + maxf(landed, 0.2) * Jump.SHOW
+			_globe.global_transform = Transform3D(_frame(s, 2.4).scaled(Vector3.ONE * 1.7), _spot(s, 2.4, _ground(s, 2.4) + 0.05))
+		_draw_end(c, landed, 2.4, 13.0, Say.t("지구였다면 %s") % meters_of(jump.on_earth()), Color("#7cc4ff"))
+	if _far_back > 0.5:
+		_draw_end(c, jump.hops[-1]["to"], 0.0, 9.6, Say.t("여기서는 %s") % meters_of(jump.length()), Ui.STAR)
+
+
+func _draw_end(c: Control, meters: float, side: float, high: float, words: String, color: Color) -> void:
+	var s := _line + meters * Jump.SHOW
+	var spot := _spot(s, side, _ground(s, side) + high)
+	if stage.camera.is_position_behind(spot):
+		return
+	var at: Vector2 = stage.camera.unproject_position(spot)
+	words_at(c, words, at.clamp(Vector2(170, 210), size - Vector2(170, 90)), 34, color, "title", Ui.INK, 14)
+
+
+## 한 걸음의 포물선. 점선으로 grown 만큼만 그린다.
+func _draw_arc_of(c: Control, from: float, to: float, high: float, color: Color, side: float, grown: float) -> void:
+	var low := _ground(_line + from * Jump.SHOW, side)
+	var end := _ground(_line + to * Jump.SHOW, side)
+	var parts := clampi(roundi((to - from) * 1.6), 5, 22) * 2 - 1
+	var last := Vector2.INF
+	for number: int in range(parts + 1):
+		var t := float(number) / parts
+		if t > grown:
+			return
+		var spot := _spot(_line + lerpf(from, to, t) * Jump.SHOW, side, lerpf(low, end, t) + high * 4.0 * t * (1.0 - t) * Jump.SHOW + 0.5)
+		if stage.camera.is_position_behind(spot):
+			last = Vector2.INF
+			continue
+		var at: Vector2 = stage.camera.unproject_position(spot)
+		if number % 2 == 1 and last != Vector2.INF:
+			c.draw_line(last, at, Ui.INK, 13.0, true)
+			c.draw_line(last, at, color, 7.0, true)
+		last = at
 
 
 ## 말뚝에 적힌 거리

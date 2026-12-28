@@ -6,18 +6,38 @@ const NAMES := {
 	"sand": "모래", "heat": "불", "glass": "유리", "lens": "렌즈", "scope": "망원경", "ice": "얼음", "water": "물", "spark": "전기",
 	"hydrogen": "수소", "oxygen": "산소", "air": "화성 공기", "methane": "메탄", "fuel": "로켓 연료", "soil": "붉은 흙", "iron": "쇠",
 	"rock": "돌", "handaxe": "뗀석기", "rocket": "로켓", "brick": "벽돌", "house": "벽돌집", "hammer": "망치", "castle": "모래성",
-	"lava": "용암", "magnet": "전자석",
+	"lava": "용암", "magnet": "전자석", "igloo": "얼음집", "warmbrick": "따끈한 벽돌", "monoxide": "일산화탄소", "lamp": "전등", "torch": "횃불",
+	"greenhouse": "유리 온실", "lettuce": "우주 상추",
 }
+
+## 뚝딱이들의 부탁. 답은 하나가 아니다. ways 는 저마다 다른 길 [그 길에서 꼭 나오는 것, 다음에 해 보라고 귀띔하는 말]
+const WISHES: Array = [
+	{"tier": 0, "words": "멀리 오는 배달선을 미리 보고 싶어!", "answers": ["scope"], "shelf": ["sand", "heat", "rock", "soil", "ice"],
+		"ways": [["glass", "모래와 불로 만든 유리도 갈면 렌즈가 돼요."], ["handaxe", "돌을 깬 뗀석기로 맑은 얼음을 깎아도 렌즈가 돼요."]]},
+	{"tier": 0, "words": "밤이 너무 추워. 따뜻하게 자고 싶어!", "answers": ["house", "igloo", "warmbrick"], "shelf": ["soil", "heat", "ice", "rock", "sand"],
+		"ways": [["house", "벽돌을 두껍게 쌓아도 밤 추위를 막을 수 있어요."], ["igloo", "얼음과 물로도 집을 지을 수 있어요."], ["warmbrick", "벽돌을 한 번 더 달구면 이불 속이 밤새 따뜻해요."]]},
+	{"tier": 1, "words": "연료가 바닥났어. 배달선을 다시 날게 해 줘!", "answers": ["fuel"], "shelf": ["ice", "spark", "air", "heat", "rock", "soil"],
+		"ways": [["methane", "얼음에서 얻은 수소를 화성 공기와 섞으면 더 힘센 메탄 연료가 돼요."], ["monoxide", "화성 공기에 전기만 흘려도 연료를 만들 수 있어요."]]},
+	{"tier": 1, "words": "동굴 안이 깜깜해. 불을 밝혀 줘!", "answers": ["lamp", "torch"], "shelf": ["sand", "heat", "spark", "ice", "air", "rock"],
+		"ways": [["lamp", "유리 속에 전기를 흘리면 전등이 돼요."], ["torch", "불에 산소를 곁들이면 화성에서도 횃불이 타요."]]},
+	{"tier": 2, "words": "이 편지를 지구까지 보내 줘!", "answers": ["rocket"], "shelf": ["ice", "spark", "air", "soil", "sand", "heat", "rock"],
+		"ways": [["methane", "메탄 연료를 넣어도 로켓이 날아요."], ["monoxide", "화성 공기로 만든 일산화탄소 연료로도 로켓이 날아요."]]},
+	{"tier": 2, "words": "싱싱한 채소가 먹고 싶어!", "answers": ["greenhouse", "lettuce"], "shelf": ["soil", "sand", "heat", "ice", "spark", "air", "rock"],
+		"ways": [["greenhouse", "쇠 뼈대에 유리를 끼우면 햇빛으로 기르는 온실이 돼요."], ["lettuce", "전등 빛과 물만 있어도 채소를 기를 수 있어요."]]},
+]
 
 ## [재료, 재료, [나오는 것], 까닭]
 const RECIPES: Array = [
 	["sand", "heat", ["glass"], "모래를 아주 뜨겁게 녹였다 식히면 유리가 돼요."],
 	["glass", "glass", ["lens"], "유리 두 장을 맞대고 오래 갈면 둥근 렌즈가 돼요."],
+	["ice", "handaxe", ["lens"], "맑은 얼음을 둥글게 깎아도 렌즈가 돼요. 200년 전 북극을 탐험한 스코스비는 얼음 렌즈로 햇빛을 모아 불을 붙였어요."],
 	["lens", "lens", ["scope"], "렌즈 두 장을 겹치면 먼 것이 가깝게 보여요. 갈릴레이는 1609년에 망원경으로 달의 산을 봤어요."],
 	["ice", "spark", ["hydrogen", "oxygen"], "얼음 녹인 물에 전기를 흘리면 수소와 산소로 나뉘어요."],
 	["water", "spark", ["hydrogen", "oxygen"], "물에 전기를 흘리면 수소와 산소로 나뉘어요."],
 	["ice", "heat", ["water"], "얼음이 녹아 물이 됐어요. 화성은 공기가 옅어서 물이 금방 얼거나 날아가 버려요."],
 	["hydrogen", "air", ["methane", "water"], "수소를 화성 공기(이산화탄소)와 뜨겁게 섞으면 메탄과 물이 생겨요."],
+	["air", "spark", ["oxygen", "monoxide"], "화성 공기(이산화탄소)에 전기를 흘리면 산소가 떨어져 나와요. 탐사차 퍼서비어런스가 화성에서 정말로 해냈어요."],
+	["monoxide", "oxygen", ["fuel"], "일산화탄소도 산소를 만나면 타요. 메탄보다 힘은 약해도 화성 공기만으로 만들 수 있는 연료예요."],
 	["methane", "oxygen", ["fuel"], "메탄은 산소를 만나면 세게 타올라요. 로켓을 밀어 올릴 힘이에요."],
 	["hydrogen", "oxygen", ["water"], "수소와 산소가 다시 만나면 물이 돼요."],
 	["soil", "hydrogen", ["iron"], "화성 흙이 붉은 건 녹슨 쇠 때문이에요. 수소가 녹을 벗기면 쇠가 남아요."],
@@ -26,6 +46,12 @@ const RECIPES: Array = [
 	["rock", "heat", ["lava"], "돌도 아주 뜨거우면 녹아서 용암이 돼요."],
 	["soil", "heat", ["brick"], "흙을 구우면 단단한 벽돌이 돼요."],
 	["brick", "brick", ["house"], "벽돌을 두껍게 쌓은 집은 우주에서 오는 방사선도 조금 막아 줘요."],
+	["brick", "heat", ["warmbrick"], "벽돌은 열을 오래 품어요. 옛날 사람들은 달군 벽돌을 천에 싸서 이불 속에 넣고 잤어요."],
+	["ice", "water", ["igloo"], "얼음 덩이 사이에 물을 바르면 얼면서 딱 붙어요. 얼음은 우주 방사선도 막아 줘서, 화성에 얼음집을 짓자는 연구도 있어요."],
+	["glass", "spark", ["lamp"], "유리 속에서 전기가 빛을 내요. 불꽃이 없으니 산소가 없는 화성에서도 켜져요."],
+	["heat", "oxygen", ["torch"], "화성 공기에는 산소가 거의 없어서 불이 금방 꺼져요. 산소를 곁들여야 횃불이 타요."],
+	["iron", "glass", ["greenhouse"], "쇠 뼈대에 유리를 끼운 온실이에요. 화성의 햇빛은 지구의 절반쯤이라, 온기를 가둬야 채소가 자라요."],
+	["lamp", "water", ["lettuce"], "전등 빛과 물로 상추를 길렀어요. 우주정거장에서도 2015년에 이렇게 기른 상추를 처음 맛봤어요."],
 	["iron", "heat", ["hammer"], "달군 쇠를 두드리면 연장이 돼요."],
 	["sand", "water", ["castle"], "모래에 물을 조금 섞으면 모래성이 서요."],
 	["iron", "spark", ["magnet"], "쇠막대에 감은 전선으로 전기를 흘리면 자석이 돼요."],
@@ -55,8 +81,55 @@ const ART := {
 	"hammer": [["line", 34, 86, 60, 32, 10, 1], ["poly", [36, 14, 84, 36, 76, 54, 28, 32], 3]],
 	"castle": [["poly", [16, 88, 16, 44, 24, 44, 24, 50, 32, 50, 32, 44, 40, 44, 40, 60, 60, 60, 60, 44, 68, 44, 68, 50, 76, 50, 76, 44, 84, 44, 84, 88], 1], ["disc", 50, 82, 9, 0], ["poly", [41, 82, 59, 82, 59, 90, 41, 90], 0], ["line", 28, 44, 28, 20, 3, 3], ["poly", [28, 18, 46, 25, 28, 32], 2]],
 	"lava": [["poly", [8, 86, 34, 30, 66, 30, 92, 86], 3], ["poly", [36, 28, 64, 28, 66, 50, 74, 74, 62, 66, 54, 84, 46, 58, 34, 70, 38, 46], 1], ["disc", 42, 16, 5, 1], ["disc", 60, 12, 4, 1]],
+	"igloo": [["poly", [10, 84, 12, 62, 20, 42, 34, 27, 50, 22, 66, 27, 80, 42, 88, 62, 90, 84], 2], ["line", 12, 62, 88, 62, 3, 0], ["line", 21, 42, 79, 42, 3, 0], ["line", 36, 26, 36, 42, 3, 0], ["line", 64, 26, 64, 42, 3, 0], ["line", 28, 42, 28, 62, 3, 0], ["line", 72, 42, 72, 62, 3, 0], ["disc", 50, 70, 15, 3], ["poly", [35, 70, 65, 70, 65, 84, 35, 84], 3]],
+	"warmbrick": [["poly", [12, 56, 88, 56, 88, 86, 12, 86], 1], ["poly", [12, 56, 24, 44, 98, 44, 88, 56], 0], ["line", 12, 56, 24, 44, 3, 1], ["line", 24, 44, 98, 44, 3, 1], ["line", 98, 44, 88, 56, 3, 1], ["line", 98, 44, 98, 74, 3, 1], ["line", 98, 74, 88, 86, 3, 1], ["line", 34, 36, 28, 26, 5, 2], ["line", 28, 26, 36, 16, 5, 2], ["line", 36, 16, 30, 6, 5, 2], ["line", 56, 36, 50, 26, 5, 2], ["line", 50, 26, 58, 16, 5, 2], ["line", 58, 16, 52, 6, 5, 2], ["line", 78, 36, 72, 26, 5, 2], ["line", 72, 26, 80, 16, 5, 2], ["line", 80, 16, 74, 6, 5, 2]],
+	"monoxide": [["disc", 32, 52, 20, 3], ["disc", 68, 52, 24, 2], ["disc", 25, 45, 5, 0], ["disc", 60, 44, 6, 0]],
+	"lamp": [["disc", 50, 40, 28, 2], ["poly", [36, 60, 64, 60, 60, 74, 40, 74], 2], ["poly", [38, 74, 62, 74, 60, 90, 40, 90], 3], ["line", 38, 82, 62, 82, 3, 0], ["line", 40, 46, 46, 34, 4, 1], ["line", 46, 34, 54, 46, 4, 1], ["line", 54, 46, 60, 34, 4, 1], ["line", 50, 74, 50, 58, 3, 1]],
+	"torch": [["line", 50, 94, 50, 56, 12, 3], ["poly", [32, 56, 68, 56, 62, 66, 38, 66], 2], ["disc", 50, 42, 17, 1], ["poly", [33, 40, 38, 18, 46, 28, 53, 4, 67, 40], 1], ["disc", 50, 46, 8, 0]],
+	"greenhouse": [["poly", [12, 88, 12, 50, 26, 28, 50, 18, 74, 28, 88, 50, 88, 88], 2], ["line", 12, 88, 12, 50, 4, 3], ["line", 12, 50, 26, 28, 4, 3], ["line", 26, 28, 50, 18, 4, 3], ["line", 50, 18, 74, 28, 4, 3], ["line", 74, 28, 88, 50, 4, 3], ["line", 88, 50, 88, 88, 4, 3], ["line", 12, 52, 88, 52, 3, 0], ["line", 50, 18, 50, 88, 3, 0], ["line", 10, 88, 90, 88, 5, 3], ["oval", 30, 74, 5, 11, -35, 1], ["oval", 38, 74, 5, 11, 35, 1], ["oval", 64, 74, 5, 11, -35, 1], ["oval", 72, 74, 5, 11, 35, 1]],
+	"lettuce": [["poly", [26, 66, 74, 66, 66, 92, 34, 92], 3], ["oval", 30, 50, 12, 24, -48, 2], ["oval", 70, 50, 12, 24, 48, 2], ["oval", 38, 40, 12, 26, -18, 1], ["oval", 62, 40, 12, 26, 18, 1], ["oval", 50, 36, 11, 28, 0, 2], ["line", 50, 62, 50, 24, 3, 0]],
 	"magnet": [["arc", 50, 46, 28, 180, 360, 18, 1], ["line", 22, 46, 22, 66, 18, 1], ["line", 78, 46, 78, 66, 18, 1], ["poly", [13, 68, 31, 68, 31, 86, 13, 86], 3], ["poly", [69, 68, 87, 68, 87, 86, 69, 86], 3]],
 }
+
+
+## 가진 것으로 want 를 만드는 가장 짧은 길. [만드는 법, …] 순서대로 하면 된다. 만들 수 없으면 null
+static func path(want: String, have: Dictionary, seen: Array = []) -> Variant:
+	if have.has(want):
+		return []
+	if want in seen:
+		return null
+	var best: Variant = null
+	for recipe: Array in RECIPES:
+		if want not in recipe[2]:
+			continue
+		var got := have.duplicate()
+		var steps: Array = []
+		var whole := true
+		for part: String in [recipe[0], recipe[1]]:
+			var more: Variant = path(part, got, seen + [want])
+			if more == null:
+				whole = false
+				break
+			for one: Array in more:
+				steps.append(one)
+				for item: String in one[2]:
+					got[item] = true
+		if whole and (best == null or steps.size() + 1 < best.size()):
+			best = steps + [recipe]
+	return best
+
+
+## 부탁을 들어주는 가장 짧은 길
+static func way_for(wish: Dictionary, have: Array) -> Array:
+	var held := {}
+	for item: String in have:
+		held[item] = true
+	var best: Array = []
+	for answer: String in wish["answers"]:
+		var one: Variant = path(answer, held)
+		if one != null and (best.is_empty() or one.size() < best.size()):
+			best = one
+	return best
 
 
 static func mix(a: String, b: String) -> Array:

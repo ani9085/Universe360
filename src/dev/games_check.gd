@@ -2,7 +2,7 @@ extends Node
 ## 모든 놀이를 어려움 세 단계로 끝까지 스스로 해 본다.  godot --path . -- --games[=<이름,이름…>]
 ## 이름 자리에 abroad 를 적으면 외계행성에서 하는 놀이를, 이름난 행성을 돌며 한 번씩 모두 해 본다.
 ## 이름 자리에 demo 를 적으면 놀이마다 시범을 보다가 돌아와 시작해 본다.
-## 이름 자리에 duo 를 적으면 둘이 할 수 있는 놀이를 두 자리 모두 스스로 해 본다.
+## 이름 자리에 duo 를 적으면 둘이 할 수 있는 놀이를 두 자리 모두 스스로 해 본다. team 은 한 화면에서 둘이 힘을 모으는 놀이다.
 ## 놀이마다 별을 몇 개 받았는지, 놀이 속 시간으로 몇 초 걸렸는지 적는다. 다시 하기와 도중에 그만두기도 한 번씩 해 본다.
 ## 운이 섞인 놀이(LUCK)는 잘해도 질 수 있다. 진 판은 통과에 넣지 않고 '짐'으로 따로 세며, 난이도는 tests/suites/test_games.gd 가 이길 확률로 잰다.
 
@@ -18,6 +18,7 @@ const Leftovers := preload("res://src/dev/leftovers.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Say := preload("res://src/core/say.gd")
 const LUCK := ["yut", "balloon"]
+const TEAMS := ["lavafloor", "neol"]                 ## 겨루지 않고 힘을 모을 수도 있는 놀이
 const PAIRS := ["starroad", "rps", "ddakji", "yut", "tops", "tug", "balloon", "moonjump", "lavafloor", "jegi", "tuho", "neol"]      ## 둘이 할 수 있는 놀이
 const UNSEEN := 0.3             ## 주인공이 땅에 이보다 오래(초) 가려 있으면 실패
 const LIMIT := 260.0            ## 놀이 속 시간으로 이만큼 지나도 안 끝나면 실패
@@ -54,6 +55,10 @@ func _ready() -> void:
 			for number: int in range(part, PAIRS.size(), 4):
 				for tier: int in range(3):
 					await _try(PAIRS[number], tier, "", true)
+	if _only.is_empty() or "team" in _only:
+		for id: String in TEAMS:
+			for tier: int in range(3):
+				await _try(id, tier, "", true, true)
 	for part: int in range(6):                                  # 시범은 오래 걸려서 demo1 … demo6 으로 나누어 함께 돌릴 수 있다
 		if _only.is_empty() or "demo" in _only or "demo%d" % (part + 1) in _only:
 			for number: int in range(part, Games.GAMES.size(), 6):
@@ -86,7 +91,7 @@ func _ready() -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-func _try(id: String, tier: int, place: String = "", pair: bool = false) -> void:
+func _try(id: String, tier: int, place: String = "", pair: bool = false, team: bool = false) -> void:
 	if place.is_empty():
 		place = _place_of(id, tier)
 	_put(place, id != "slingshot")
@@ -104,9 +109,15 @@ func _try(id: String, tier: int, place: String = "", pair: bool = false) -> void
 			game.set_duo(true)
 			game._change_friend(1)
 			await _frames(6)
+		game.set_team(not team)
+		await _frames(4)
+		game.set_team(team)
+		await _frames(6)
+		if game.team != team:
+			input_note += " 힘 모으기 고르기가 듣지 않음"
 		_read_screen(game)
 	if pair and tier == 1:
-		input_note = await _two_hands(game)
+		input_note += await _two_hands(game)
 	elif tier == 1:
 		input_note = await _by_hand(game)      # 진짜 글쇠와 마우스 사건으로 시작해 본다
 	else:
@@ -115,7 +126,7 @@ func _try(id: String, tier: int, place: String = "", pair: bool = false) -> void
 	var mashing := tier == 2 and not pair
 	var seconds := await _until_result(game, mashing)
 	var stars: int = game._earned if is_instance_valid(game) and game.phase == "result" else -1
-	var pair_note := "  %s : %s, 이긴 자리 %d" % [game.seat_name(0), game.seat_name(1), game._winner] if pair else ""
+	var pair_note := "  %s : %s, %s" % [game.seat_name(0), game.seat_name(1), "힘 모으기" if team else "이긴 자리 %d" % game._winner] if pair else ""
 	var lost := stars == 1 and id in LUCK
 	var good := (stars >= 2 or lost) and input_note.is_empty()
 	var note := input_note
