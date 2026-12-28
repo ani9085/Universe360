@@ -514,6 +514,20 @@ func papers() -> Array:
 	return out
 
 
+## 땅에서 화면을 덮고 있는 것 모두. 갈 곳을 알려 주는 이름표가 단추나 막대 밑에 숨지 않게 한다.
+func covers() -> Array:
+	var out := papers()
+	for tag: Control in [_place, _hunt]:
+		if tag.visible:
+			out.append(tag.get_rect())
+	if _jump != null and _jump.visible:
+		out.append(Rect2(_jump.position, _jump.size * Vector2(1.0, 1.22)))          # 밑에 적힌 이름까지
+	if _pad != null and _pad.visible:
+		var wide := Vector2.ONE * Touch.mm(WalkPad.PAD)
+		out.append(Rect2(_pad.home() - wide * 0.5, wide))
+	return out
+
+
 ## 아래 가운데의 '지금 할 수 있는 일'. 빈 글이면 감춘다.
 func prompt(words: String) -> void:
 	if words == _prompt_text.text and _prompt.visible == not words.is_empty():

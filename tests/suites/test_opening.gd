@@ -120,6 +120,7 @@ static func _scene(t: RefCounted) -> void:
 	skipped._skip.pressed.emit()
 	skipped._process(0.1)
 	t.eq(stage.ended, 1, "두 번 눌러도 한 번만 끝난다")
+	t.ok(skipped._skip.text == Say.t("우체국 문을 여는 중이에요"), "누르면 단추가 바로 답한다")
 	var here: Array = []
 	for world: Dictionary in View.WORLDS:
 		if not t.session().catalog.has_body(world["id"]) or Dances.of_place(world["id"]).is_empty():
