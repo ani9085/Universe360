@@ -16,6 +16,7 @@ const Plank := preload("res://scenes/title/plank.gd")
 const GROUND := 962.0              ## 이정표가 박힌 자리의 화면 높이
 const Stripes := preload("res://scenes/ui/stripes.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const WORLD_SEED := 73
 const HERO_SIZE := 3.2
@@ -163,7 +164,10 @@ func _build_menu() -> void:
 	var low := _is_low(tall)
 	_menu.position = sign_spot(tall)
 	_ui.add_child(_menu)
-	_menu.add_child(name_sign(tall))
+	var sign_ := name_sign(tall)
+	_menu.add_child(sign_)
+	if Demo.on:
+		sign_.add_child(_demo_mark(low))
 	_menu.add_child(Ui.gap(10))
 	_menu.add_child(Ui.text(Say.t("별과 별 사이에 편지를 나르는 별빛 우체국"), Ui.HEAD, Ui.INK, true))
 	_menu.add_child(Ui.gap(44 if low else 54))
@@ -209,6 +213,18 @@ static func name_sign(tall: float) -> Label:
 	name_.add_theme_font_override("font", Ui.font("logo"))
 	name_.add_theme_constant_override("line_spacing", -34)
 	return name_
+
+
+## 체험판이라는 표시. 'Dear' 옆 빈자리에 고무도장으로 찍혀 있다.
+func _demo_mark(low: bool) -> Control:
+	var mark := Ui.text(Say.t("체험판"), Ui.TITLE, Ui.POSTBOX, true)
+	mark.add_theme_font_override("font", Ui.font("title"))
+	var frame := Ui.outline(Ui.POSTBOX, 18, 6, 4)
+	frame.set_corner_radius_all(4)
+	mark.add_theme_stylebox_override("normal", frame)
+	mark.position = Vector2(372, 46) if low else Vector2(414, 56)
+	mark.rotation_degrees = -7.0
+	return mark
 
 
 ## 오른쪽 위에 지금 화면 말의 우표 한 장. 누르면 열두 말이 저마다 제 말로 적힌 우표책이 펼쳐진다.

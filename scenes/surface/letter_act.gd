@@ -19,6 +19,7 @@ var _by: Node3D                ## 들고 있는 이
 var _from := Transform3D.IDENTITY
 var _to: Node3D
 var _reads := false            ## 받은 이가 펼쳐서 읽는가. 아니면 가방에 넣는다
+var _keeps := false            ## 받은 이가 봉투째 들고 들여다보는가
 var _fly := -1.0
 var _wait: Tween
 
@@ -35,7 +36,7 @@ func offer(who: Node3D, after: float = 0.0) -> void:
 
 
 ## 내민 봉투를 건넨다. 아직 내밀지 않았으면 from 이 바로 건넨다
-func give(from: Node3D, to: Node3D, reads: bool) -> void:
+func give(from: Node3D, to: Node3D, reads: bool, keeps: bool = false) -> void:
 	if _fly >= 0.0:
 		return
 	if _mail == null or _by != from:
@@ -43,6 +44,7 @@ func give(from: Node3D, to: Node3D, reads: bool) -> void:
 		_hold(from, Clay.part("gear", "letter"), 0.3)
 	_to = to
 	_reads = reads
+	_keeps = keeps
 	if Settings.value("calm"):
 		_arrive()
 		return
@@ -110,6 +112,9 @@ func _arrive() -> void:
 	to.bob(0.18)
 	if _wait != null:
 		_wait.kill()
+	if _keeps:
+		to.look(0.0, -0.22)
+		return
 	_wait = create_tween()
 	_wait.tween_interval(OPEN_AFTER if _reads else 0.7)
 	if _reads:

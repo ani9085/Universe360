@@ -1082,7 +1082,7 @@ func _find_use() -> void:
 			var name_: String = folk.people[near]["name"]
 			var words := Say.t("%s에게 말 걸기") % name_
 			var post: Dictionary = _session.bond.delivery(_session.state())
-			if not post.is_empty() and post["to"] == _place and post["to_name"] == name_:
+			if not post.is_empty() and post["to"] == _place and post["to_name"] == name_ and not post.get("shows", false):
 				words = Say.t("%s에게 편지 건네기") % name_
 			_use = {"kind": "talk", "index": near, "words": words}
 		elif walker.flat().distance_to(_wheel_flat) < WHEEL_REACH:
@@ -1257,6 +1257,12 @@ func talk_to(index: int) -> void:
 			node.feel("wow", 2.0)
 			walker.close_up = true
 			_chat_wait = 60.0           # 읽는 동안에는 손을 흔들지 않는다
+		elif kind == "lend":
+			# 서윤의 봉투를 건네면 두 손에 들고 들여다본다
+			_letter.give(walker.hero, node, false, true)
+			node.feel("wow", 2.0)
+			walker.close_up = true
+			_chat_wait = 60.0
 		elif kind == "reply":
 			# 읽고 기뻐한 다음 답장을 내민다
 			_letter.offer(node, 1.7)
@@ -1286,6 +1292,7 @@ func talk_to(index: int) -> void:
 		toggle_dance(index)
 	)
 	sheet.came_home.connect(func() -> void: _main.open_homecoming())
+	sheet.demo_over.connect(func() -> void: _main.open_demo_end())
 	sheet.asked_hint.connect(func() -> void: sheet.tell_hint(_give_hint()))
 	sheet.setup_talk(_main, _place, index)
 	_main.open_sheet(sheet, false)
@@ -1377,6 +1384,9 @@ func _tell_next_letter() -> void:
 	var mail: int = int(_session.state()["mail"])
 	var next: Dictionary = _session.worlds.delivery(mail)
 	if mail > 0 and _session.worlds.delivery(mail - 1)["to"] == _place and not next.is_empty():
+		if next.get("shows", false):
+			_main.toast(Say.t("봉투에 그림이 세 장 모였어요. 달로 돌아가 절구에게 보여 줘요."), "letter")
+			return
 		_main.toast(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_session.catalog.short_name(next["to"])), next["to_name"], next["title"]], "letter")
 
 

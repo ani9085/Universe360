@@ -13,6 +13,7 @@ signal wants_map
 signal wants_chart
 signal gestured(kind: String)
 signal came_home             ## 마지막 편지를 전했다. 봉투가 돌아온 이야기를 펼칠 때
+signal demo_over             ## 체험판의 마지막 할 일을 마쳤다
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -376,7 +377,7 @@ func _show_choices(all: bool = false) -> void:
 	var mine: bool = not post.is_empty() and state["first_letter"] and post["to"] == _where and post["to_name"] == _person["name"]
 	var first: Button
 	if mine:
-		first = Ui.action(Say.t("편지 건네기"), _show_letter)
+		first = Ui.action(Say.t("봉투 보여 주기"), _show_pictures) if post.get("shows", false) else Ui.action(Say.t("편지 건네기"), _show_letter)
 		_acts.add_child(first)
 	elif _gives_first():
 		first = Ui.action(Say.t("첫 편지 받기"), _hand_over)
@@ -489,12 +490,15 @@ func _show_reply(post: Dictionary) -> void:
 	var next: Dictionary = _main.session.bond.delivery(_main.session.state())
 	# 아직 함께 놀아 본 적이 없으면 답장만 읽고, 이웃이 먼저 놀자고 한다. 다음 편지는 놀이가 끝난 뒤에 알린다
 	var asks: bool = not next.is_empty() and int(Schema.bond_of(_main.session.state(), _where)["plays"]) == 0 and not _main.session.worlds.games(_where).is_empty()
-	var words := Say.t("돌아온 봉투 열기") if next.is_empty() else (Say.t("답장 챙기기") if asks else Say.t("다음 편지 받기"))
+	var shows: bool = next.get("shows", false)
+	var words := Say.t("돌아온 봉투 열기") if next.is_empty() else (Say.t("답장 챙기기") if asks or shows else Say.t("다음 편지 받기"))
 	var wide := _spread(words)
 	_extra.add_child(Ui.text(Say.t("%s에게 보내는 답장") % post["from"], Ui.BODY, Ui.INK, true))
 	_extra.add_child(Ui.letter(post["reply"], wide, 30))
 	if next.is_empty():
 		_extra.add_child(Ui.para(Say.t("맡은 편지를 모두 전했어요. 국장님이 서윤의 봉투를 꺼내요."), wide, Ui.BODY, Ui.INK))
+	elif shows and not asks:
+		_extra.add_child(Ui.para(Say.t("봉투에 그림이 세 장 모였어요. 달로 돌아가 절구에게 보여 줘요."), wide, Ui.BODY, Ui.INK))
 	elif not asks:
 		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_main.session.catalog.short_name(next["to"])), next["to_name"], next["title"]], wide, Ui.BODY, Ui.INK))
 	Ui.clear(_acts)
@@ -516,6 +520,37 @@ func _show_reply(post: Dictionary) -> void:
 		_acts.add_child(envelope)
 		envelope.add_last(1.1, 0.9)
 		_extra.add_child(Ui.para(Say.t("%s 서윤의 봉투에 그림을 하나 보탰어요.") % Korean.josa(_person["name"], "이"), wide, Ui.SMALL, Ui.INK_SOFT))
+
+
+## 체험판의 마지막 할 일. 별을 다녀온 서윤의 봉투를, 첫 그림을 함께 고른 절구에게 보여 준다.
+func _show_pictures() -> void:
+	_page = "letter"
+	_main.read_quietly(true)
+	gestured.emit("lend")
+	Sfx.play("letter")
+	Ui.clear(_extra)
+	var words := Say.t("벌써 셋이나 모였네! 육각형 나사는 망치가 그렸고, 서쪽에서 뜨는 해는 뒤죽이 그렸지? 우리가 고른 첫 그림이 이제 외롭지 않겠다.")
+	if _small:
+		_quiet()
+		_extra.add_child(Ui.para(words, _spread(Say.t("봉투 돌려받기")), Ui.BODY, Ui.INK))
+	else:
+		_say(words)
+		_extra.add_child(Ui.para(Say.t("절구가 귀를 쫑긋 세우고 그림을 하나하나 들여다봐요."), LEFT, Ui.BODY, Ui.INK_SOFT))
+	Ui.clear(_acts)
+	var back := Ui.action(Say.t("봉투 돌려받기"), func() -> void:
+		gestured.emit("take")
+		cheered.emit("love")
+		Ui.clear(_acts)
+		await get_tree().create_timer(0.2 if Ui.Settings.value("calm") else 1.3).timeout
+		if is_inside_tree():
+			demo_over.emit()
+	)
+	_acts.add_child(back)
+	var envelope := MemoryEnvelope.new().setup(_main.session, 0.74 if _small else 0.88)
+	_acts.add_child(envelope)
+	envelope.shown = 0.0
+	envelope.create_tween().tween_property(envelope, "shown", float(envelope.pictures.size()), 2.4).set_delay(0.7)
+	Ui.focus(back)
 
 
 ## 서윤의 봉투 한가운데에 그릴 그림을 고른다. 달에서 절구와 고르고, 그 전에 저장한 여행이면 다음 답장에서 고른다.

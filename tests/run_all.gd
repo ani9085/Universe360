@@ -24,6 +24,7 @@ const SUITES := {
 	"deep": preload("res://tests/suites/test_deep.gd"),
 	"pairmail": preload("res://tests/suites/test_pairmail.gd"),
 	"lost": preload("res://tests/suites/test_lost.gd"),
+	"demo": preload("res://tests/suites/test_demo.gd"),
 	"together": preload("res://tests/suites/test_together.gd"),
 	"link": preload("res://tests/suites/test_link.gd"),
 	"ranks": preload("res://tests/suites/test_ranks.gd"),

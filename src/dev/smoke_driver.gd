@@ -21,6 +21,7 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const SLOWEST := 8.0 / 60.0      ## 엔진이 한 장에 나아가게 하는 가장 긴 시간(초)
 
@@ -477,6 +478,9 @@ func _run_smoke() -> void:
 		return
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "tour": _tour}
+	if Demo.on:
+		await _demo()
+		return
 	var only := PackedStringArray()
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
@@ -487,6 +491,133 @@ func _run_smoke() -> void:
 	for step: String in steps:
 		if only.is_empty() or step in only:
 			await (steps[step] as Callable).call()
+
+
+## 체험판(--demo): 상태를 손대지 않고, 지구 → 달 → 화성 → 금성 → 달을 단추만 눌러 끝 장면까지 간다.
+func _demo() -> void:
+	_note("■ 체험판")
+	_check(_reads("체험판"), "첫 화면에 체험판이라고 적혀 있다")
+	await _press("같이 놀기")
+	await _wait(0.8)
+	_check(_find("배달 시작하기") != null and _find("행성 깃발 대결") == null and _find("같은 와이파이에서") == null, "같이 놀기에는 '둘이서 한 통'만 있다")
+	await _shot("demo_together")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	await _begin()
+	var began := Time.get_ticks_msec()
+	await _landed()
+	await _wait(0.6)
+	_check(await _walk_to(_main.view.folk.way_of(0), 11.0), "국장님 앞까지 간다")
+	await _wait(0.3)
+	await _key(KEY_F)
+	await _wait(1.4)
+	await _press("첫 편지 받기")
+	await _wait(0.8)
+	await _press("가방에 넣기")
+	await _wait(0.5)
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	await _key(KEY_M)
+	await _wait(1.2)
+	_main.view.select("sol.mercury", true)
+	await _wait(0.8)
+	var go := _find(_go_to("sol.mercury"))
+	_check(go != null and go.disabled and _reads("이곳은 정식 게임에서 갈 수 있어요. 체험판에서는 지구, 달, 화성, 금성을 다녀요."), "수성으로는 떠날 수 없고 까닭이 적혀 있다")
+	_check(not _main.hud._trips_tool.visible, "별자리 책은 보이지 않는다")
+	await _shot("demo_map")
+	for index: int in range(Demo.LETTERS):
+		if not await _demo_letter(index):
+			return
+	_note("  세 통을 전하고 놀기까지 %d초(놀이는 저절로 한 것)" % ((Time.get_ticks_msec() - began) / 1000))
+	_check(_session().missions.current(_state())["id"] == "go:demo", "다음 할 일은 달로 돌아가는 것이다")
+	if not await _demo_fly("sol.earth.moon"):
+		return
+	var view: Node = _main.view
+	_check(await _walk_to(view.folk.way_of(view.folk.find("절구")), 11.0, 24.0), "절구 앞까지 걸어간다")
+	await _wait(0.3)
+	await _key(KEY_F)
+	await _wait(4.0)
+	_check(is_instance_valid(view._drawing), "절구가 처음 만난 날의 그림을 먼저 그린다")
+	await _shot("demo_again")
+	await _press("봉투 보여 주기")
+	await _wait(3.4)
+	_check(view._letter.holder() == view.folk.people[view._talking]["node"], "절구가 봉투를 들고 본다")
+	await _shot("demo_show")
+	await _press("봉투 돌려받기")
+	_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().has_method("done"), 4.0), "끝 장면이 펼쳐진다")
+	await _until(func() -> bool: return _main.sheet().done(), 40.0)
+	await _wait(1.4)
+	_check(_reads("체험판은 여기까지예요. 함께 배달해 줘서 고마워요."), "끝까지 저절로 흘러간다")
+	_check(is_equal_approx(_main.sheet()._back.shown, 3.0), "봉투에 그림 세 장이 모두 있다")
+	await _shot("demo_end")
+	await _press("마을을 더 둘러보기")
+	await _wait(0.8)
+	_check(_main.sheet() == null and _reads("체험판의 편지를 모두 전했어요"), "덮으면 달에서 더 놀 수 있다")
+	await _shot("demo_after")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	await _press("처음 화면으로 가기")
+	await _wait(1.6)
+	await _press("이어서 배달하기")
+	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "다시 켜도 이어진다")
+	_check(_session().missions.current(_state())["id"] == "show:demo", "다시 켜면 끝 장면을 다시 볼 수 있다")
+	_check(int(_state()["mail"]) == Demo.LETTERS, "전한 편지는 세 통으로 남는다")
+
+
+## 다음 편지를 받을 곳으로 날아가 전하고, 이웃과 한 판 논다
+func _demo_letter(index: int) -> bool:
+	var post: Dictionary = _session().worlds.letter(index)
+	_note("■ 체험판: %s에게 가는 편지" % post["to_name"])
+	if not await _demo_fly(post["to"]):
+		return false
+	var view: Node = _main.view
+	_check(await _walk_to(view.folk.way_of(view.folk.find(post["to_name"])), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
+	await _wait(0.3)
+	await _meet("demo_meet" if index == 0 else "")
+	await _press("편지 건네기")
+	await _wait(1.0)
+	await _press("답장 받기")
+	await _wait(1.0)
+	if not _check(int(_state()["mail"]) == index + 1, "편지를 전했다(%d통)" % (index + 1)):
+		return false
+	await _press("답장 챙기기")
+	await _wait(0.6)
+	if index == 0:
+		await _press("손잡은 두 사람")
+		await _wait(1.8)
+		await _press("봉투 챙기기")
+		await _wait(0.4)
+	await _play_here("demo_game_%d" % index)
+	var next: String = _session().bond.delivery(_state())["to"]
+	if not _session().navigation.quote(_state(), next)["ok"]:
+		# 안내대로 다른 이웃 하나와 인사하면 우체국이 우표값을 낸다
+		_check(await _walk_to(view.folk.way_of(1 if view.folk.find(post["to_name"]) != 1 else 2), 9.0, 24.0), "새 이웃에게 간다")
+		await _wait(0.3)
+		await _key(KEY_F)
+		await _wait(1.0)
+		await _key(KEY_ESCAPE)
+		await _wait(0.6)
+	return _check(_session().navigation.quote(_state(), next)["ok"], "다음 곳으로 떠날 수 있다(%s, 연료 %d)" % [next, int(_state()["ship"]["fuel"])])
+
+
+func _demo_fly(target: String) -> bool:
+	if _main.view.get("folk") != null and not _main.map_open():
+		await _key(KEY_M)
+		await _wait(1.2)
+	_main.view.select(target, true)
+	await _wait(0.8)
+	await _leave(target)
+	if not _check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.FLIGHT, 6.0), "%s: 떠난다" % target):
+		return false
+	await _wait(1.2)
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 20.0), "%s: 닿는다" % target)
+	await _wait(1.4)
+	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name(target)))
+	var landed := await _until(func() -> bool: return _main._view_kind == "surface:" + target, 6.0)
+	await _landed()
+	await _wait(0.8)
+	return _check(landed, "%s: 내린다" % target)
 
 
 ## 주소가 지워진 편지: 국장님의 쪽지로 맡아서, 가방 속 이웃들과 견주고, 엉뚱한 곳과 맞는 곳에 차례로 보여 준 다음 우체국의 분류대에 꽂는다.

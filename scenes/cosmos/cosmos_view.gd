@@ -849,7 +849,8 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 	elif not here:
 		var quote: Dictionary = _session.navigation.quote(state, pick)
 		var fare: int = int(quote["fuel"]) + int(quote["help"])
-		data["rows"].append([Say.t("우표값"), Say.t("연료 %d. 지금 %d 있어요.") % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else Say.t("받지 않아요.")])
+		if quote["code"] != "DEMO":
+			data["rows"].append([Say.t("우표값"), Say.t("연료 %d. 지금 %d 있어요.") % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else Say.t("받지 않아요.")])
 		data["paid"] = int(quote["help"]) > 0
 		if not str(quote["message"]).is_empty():
 			data["note"] = quote["message"] if str(quote["tip"]).is_empty() else quote["tip"]

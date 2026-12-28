@@ -605,6 +605,16 @@ func _act(word: String) -> void:
 			if value == "reply":
 				await _act("press=답장 받기")
 			await wait(1.6)
+		"met":
+			# 이곳 이웃들과 이미 인사한 사이로 만든다. met=draw 처럼 주면 첫인사가 그 몸짓이었던 것으로 적는다
+			_change(func(state: Dictionary) -> void:
+				var here: String = state["ship"]["body_id"]
+				var bond := Schema.new_bond()
+				bond["greeted"] = range(_main.session.balance.native_count(here))
+				bond["plays"] = 1
+				if not value.is_empty() and value != "met":
+					bond["hello"] = {"kind": value, "who": 0}
+				state["bonds"][here] = bond)
 		"mark":
 			# 서윤의 봉투에 그린 그림. mark=hands 처럼 준다. mark=none 이면 비워 둔다
 			_change(func(state: Dictionary) -> void: state["mark"] = "" if value == "none" else value)
@@ -657,9 +667,12 @@ func _act(word: String) -> void:
 		"envelope":
 			_main.open_envelope()
 			await wait(1.0)
-		"homecoming":
-			# 봉투가 돌아간 날. 몇 번째 장면까지 빨리 넘긴 다음 1.6초를 기다린다
-			_main.open_homecoming()
+		"homecoming", "demoend":
+			# 봉투가 돌아간 날(demoend 는 체험판의 끝. DEMO=1 로 띄운다). 몇 번째 장면까지 빨리 넘긴 다음 1.6초를 기다린다
+			if word.begins_with("demoend"):
+				_main.open_demo_end()
+			else:
+				_main.open_homecoming()
 			for _beat: int in range(int(value)):
 				await wait(0.05)
 				_main.sheet().hurry()

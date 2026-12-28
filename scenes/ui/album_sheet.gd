@@ -4,6 +4,7 @@ extends "res://scenes/ui/sheet.gd"
 const LostMail := preload("res://src/content/lost_mail.gd")
 const Stamp := preload("res://scenes/ui/stamp.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 var _main: Node
 var _sheet_id := ""
@@ -31,7 +32,8 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		add_to_head(Ui.button(Say.t("서윤의 봉투 보기"), func() -> void: main.open_envelope(), Ui.SMALL))
 	if LostMail.open(state, main.session.worlds.world_ids()):
 		add_to_head(Ui.button(Say.t("지워진 편지 보기"), func() -> void: main.open_lost(), Ui.SMALL))
-	add_to_head(Ui.button(Say.t("별자리 책 펼치기"), func() -> void: main.open_trips(), Ui.SMALL))
+	if not Demo.on:
+		add_to_head(Ui.button(Say.t("별자리 책 펼치기"), func() -> void: main.open_trips(), Ui.SMALL))
 	if main.capsule_due():
 		add_to_head(Ui.button(Say.t("그때의 내가 보낸 편지 열기"), func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL))
 	body.add_child(tabs)

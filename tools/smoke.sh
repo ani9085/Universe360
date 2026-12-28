@@ -11,9 +11,9 @@ OUT="$(pwd -W)/docs/evidence/_tmp/${NAME:-smoke}"
 mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/result.txt
 MORE=(); [ -n "$ONLY" ] && MORE=("--only=$ONLY")
 if [ -n "$EXE" ]; then
-	timeout "${LIMIT:-900}" "$EXE" "${QUIET[@]}" --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" "${MORE[@]}" ${TOUCH:+"--touch=$TOUCH"} > "$OUT.log" 2>&1
+	timeout "${LIMIT:-900}" "$EXE" "${QUIET[@]}" --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" "${MORE[@]}" ${DEMO:+--demo} ${TOUCH:+"--touch=$TOUCH"} > "$OUT.log" 2>&1
 else
-	timeout "${LIMIT:-900}" "$GODOT" "${QUIET[@]}" --path . --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" "${MORE[@]}" ${TOUCH:+"--touch=$TOUCH"} > "$OUT.log" 2>&1
+	timeout "${LIMIT:-900}" "$GODOT" "${QUIET[@]}" --path . --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" "${MORE[@]}" ${DEMO:+--demo} ${TOUCH:+"--touch=$TOUCH"} > "$OUT.log" 2>&1
 fi
 CODE=$?
 grep -E "실패|통과|■" "$OUT/result.txt"

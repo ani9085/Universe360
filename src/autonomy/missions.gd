@@ -57,6 +57,10 @@ func _post(state: Dictionary) -> Array:
 			var reached: bool = mail > index or (mail == index and here)
 			missions.append(_mission("go:%s" % post["id"], Say.t("%s 떠나요") % Korean.josa(name, "으로"), _travel_hint(state, place), reached, place))
 		var landed: bool = here and state["ship"]["mode"] == Schema.SURFACE
+		if post.get("shows", false):
+			missions.append(_mission("show:%s" % post["id"], Say.t("%s에게 봉투를 보여 줘요") % post["to_name"],
+					Say.t("그림 세 장이 모인 서윤의 봉투를 꺼내요. %s 기다리고 있어요.") % Korean.josa(post["to_name"], "이"), false, place))
+			continue
 		var hint := Say.t("%s에 내려서 %s 찾아요.") % [name, Korean.josa(post["to_name"], "을")]
 		if landed:
 			hint = Say.t("%s에게 걸어가서 '%s' 편지를 건네요.") % [post["to_name"], post["title"]]

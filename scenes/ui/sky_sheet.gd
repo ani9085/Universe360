@@ -7,6 +7,7 @@ const Korean := preload("res://src/core/korean.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Stamp := preload("res://scenes/ui/stamp.gd")
 const Trips := preload("res://src/content/star_trips.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const WIDE := 500.0
 const INSIDE := WIDE - 80.0
@@ -89,7 +90,7 @@ func turn_to(next: int) -> void:
 		_extra.add_child(_sketch(here["shape"]))
 	if not str(here["note"]).is_empty():
 		_extra.add_child(Ui.para(here["note"], INSIDE, Ui.SMALL, Ui.INK_SOFT))
-	if not here["shape"].is_empty() and not here["shape"]["own"] and here["shape"]["id"] in Trips.ids():
+	if not here["shape"].is_empty() and not here["shape"]["own"] and here["shape"]["id"] in Trips.ids() and not Demo.on:
 		var id: String = here["shape"]["id"]
 		var fly := Ui.link(Say.t("이 별자리의 별들을 찾아가 보기"), func() -> void: _main.open_trips(id))
 		fly.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

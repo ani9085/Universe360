@@ -39,6 +39,7 @@ var _acts: CenterContainer
 var _beats: Array = []                   ## [뒤에 쉬는 시간, 할 일]
 var _wait := 0.0
 var _over := false
+var _pen: Tween                          ## 그림을 그리는 손. 빨리 넘기면 앞 그림은 그 자리에서 마저 그린 것이 된다
 
 
 func setup_homecoming(session: RefCounted, names: Callable) -> Control:
@@ -198,8 +199,11 @@ func _draw_one(number: int, seconds: float) -> void:
 	var one: Dictionary = _back.pictures[number]
 	_words.text = ""
 	_place.text = "%s · %s" % [_names.call(one["place"]), one["name"]]
+	if _pen != null:
+		_pen.kill()
 	_back.shown = number
-	create_tween().tween_property(_back, "shown", number + 1.0, seconds)
+	_pen = create_tween()
+	_pen.tween_property(_back, "shown", number + 1.0, seconds)
 	_ring(number)
 
 
@@ -213,9 +217,14 @@ func _open_picture() -> void:
 	tween.tween_property(_picture, "modulate:a", 1.0, 1.4).set_delay(0.4)
 
 
+## 손에 드는 작은 화면에서는 글과 단추를 키운다
+static func _grown(size_: int) -> int:
+	return roundi(size_ * clampf(Ui.Touch.grow, 1.0, 1.5)) if Ui.Touch.on else size_
+
+
 func _finish() -> void:
 	_over = true
-	var go := Ui.action(Say.t("마음껏 여행하기"), close)
+	var go := Ui.action(Say.t("마음껏 여행하기"), close, _grown(Ui.BODY))
 	_acts.add_child(go)
 	Ui.enter(go)
 	Ui.focus(go)

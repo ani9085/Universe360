@@ -65,7 +65,7 @@ func _show(back: bool) -> void:
 		_show(not _back)
 	)
 	_acts.add_child(turn)
-	if int(_main.session.state()["mail"]) >= _main.session.worlds.delivery_count():
+	if int(_main.session.state()["mail"]) >= _main.session.worlds.letter_count():
 		_acts.add_child(Ui.button(Say.t("봉투가 돌아간 날 다시 보기"), func() -> void: _main.open_homecoming()))
 	_acts.add_child(Ui.button(Say.t("우표첩으로 돌아가기"), func() -> void: _main.open_album()))
 	Ui.focus(turn)

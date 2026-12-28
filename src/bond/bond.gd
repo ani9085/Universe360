@@ -299,7 +299,7 @@ func _mark(state: Dictionary, command: Dictionary) -> Dictionary:
 func _deliver(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var post := delivery(state)
-	if post.is_empty():
+	if post.is_empty() or post.get("shows", false):          # 체험판의 마지막 할 일은 전하는 편지가 아니다
 		return _error(state, "INVALID_TARGET", Say.t("전할 편지를 모두 전했어요."))
 	if post["to"] != place_id:
 		return _error(state, "INVALID_TARGET", Say.t("이 편지는 %s에 있는 %s에게 가는 편지예요.") % [_worlds.title(post["to"]), post["to_name"]])

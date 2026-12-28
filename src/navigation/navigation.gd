@@ -6,6 +6,7 @@ extends RefCounted
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Demo := preload("res://src/core/demo.gd")
 const Drift := preload("res://src/navigation/drift.gd")
 const Postage := preload("res://src/navigation/postage.gd")
 
@@ -37,6 +38,8 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 		return _quote(false, "INVALID_MODE", Say.t("날아가는 동안에는 목적지를 바꿀 수 없어요."))
 	if target_id == ship["body_id"]:
 		return _quote(false, "INVALID_TARGET", Say.t("지금 %s에 있어요.") % target_name)
+	if not Demo.allows(target_id):
+		return _quote(false, "DEMO", Demo.refusal())
 	var route: Dictionary = _balance.route(ship["body_id"], target_id, str(state.get("hero", "")))
 	if route.is_empty():
 		return _quote(false, "INVALID_TARGET", Say.t("%s에는 우체국 길이 없어요. 우표값이 적힌 곳으로 떠나요.") % target_name)

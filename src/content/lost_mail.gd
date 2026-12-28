@@ -6,6 +6,7 @@ extends RefCounted
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const PATH := "res://data/post/lost.json"
 const STAINS: Array = ["dust", "acid", "smear", "rain", "burn", "frost", "bleach"]
@@ -91,7 +92,7 @@ static func waiting(state: Dictionary) -> Array:
 
 ## 분류대를 쓸 수 있는가
 static func open(state: Dictionary, places: Array) -> bool:
-	return int(state["mail"]) >= FROM_MAIL and met(state, places).size() >= ENOUGH
+	return not Demo.on and int(state["mail"]) >= FROM_MAIL and met(state, places).size() >= ENOUGH
 
 
 ## 국장님이 첫 지워진 편지를 맡길 때인가. 지금 서 있는 곳의 편지는 너무 쉬우니 다음으로 미룬다

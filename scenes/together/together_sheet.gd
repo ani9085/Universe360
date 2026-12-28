@@ -14,6 +14,7 @@ const NumberBoxes := preload("res://scenes/together/number_boxes.gd")
 const NamePlate := preload("res://scenes/together/name_plate.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const RanksPage := preload("res://scenes/together/ranks_page.gd")
+const Demo := preload("res://src/core/demo.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
@@ -45,6 +46,7 @@ func setup_together(main: Node, tab: String = "") -> void:
 		var made := Ui.choice(one[1], one[0] == _tab, show_tab.bind(one[0]), 24)
 		_tabs[one[0]] = made
 		tabs.add_child(made)
+	tabs.visible = _tabs.size() > 1
 	body.add_child(tabs)
 	_page = Ui.column(16)
 	body.add_child(_page)
@@ -58,6 +60,8 @@ static func my_hero() -> String:
 
 
 func _tab_names() -> Array:
+	if Demo.on:
+		return [["here", Say.t("한 화면에서")]]          # 다른 별로 떠나는 시합과 방은 정식 게임에 있다
 	var out: Array = [["here", Say.t("한 화면에서")], ["wifi", Say.t("같은 와이파이에서")]]
 	if _main.net.awake():
 		out.append(["net", Say.t("인터넷으로")])
@@ -113,11 +117,15 @@ func _show_here() -> void:
 		_page.add_child(Ui.gap(0))
 	_modes = {}
 	var names := [["mail", Say.t("둘이서 한 통")], ["duel", Say.t("행성 깃발 대결")], ["race", Say.t("멀리 가기 시합")], ["game", Say.t("놀이 하나만 하기")]]
+	if Demo.on:
+		names = names.slice(0, 1)
+		_mode = "mail"
 	var size_ := Ui.even(names.map(func(one: Array) -> String: return one[1]), 24, body.custom_minimum_size.x)
 	var modes := Ui.row(12)
 	for one: Array in names:
 		_modes[one[0]] = Ui.choice(one[1], one[0] == _mode, _choose_mode.bind(one[0]), size_)
 		modes.add_child(_modes[one[0]])
+	modes.visible = names.size() > 1
 	_page.add_child(modes)
 	_what = Ui.column(16)
 	_what.custom_minimum_size.y = 0.0 if Touch.on else 214.0          # 고른 것을 바꿔도 종이의 키가 흔들리지 않게

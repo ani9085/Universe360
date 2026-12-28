@@ -23,6 +23,8 @@ const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
 const LostSheet := preload("res://scenes/ui/lost_sheet.gd")
 const Homecoming := preload("res://scenes/ui/homecoming.gd")
+const DemoEnd := preload("res://scenes/ui/demo_end.gd")
+const Demo := preload("res://src/core/demo.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
 const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
@@ -282,7 +284,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_map()
 	elif event.is_action_pressed("u360_album"):
 		open_album()
-	elif event.is_action_pressed("u360_trips"):
+	elif event.is_action_pressed("u360_trips") and not Demo.on:
 		open_trips()
 	elif event.is_action_pressed("u360_planets"):
 		open_planets()
@@ -451,6 +453,16 @@ func open_lost(page: String = "") -> void:
 func open_homecoming() -> void:
 	var made := Homecoming.new()
 	made.setup_homecoming(session, func(place: String) -> String: return session.catalog.short_name(place))
+	open_sheet(made)
+
+
+## 체험판의 끝. 절구에게 봉투를 보여 준 다음에 본다.
+func open_demo_end() -> void:
+	var made := DemoEnd.new()
+	made.setup_homecoming(session, func(place: String) -> String: return session.catalog.short_name(place))
+	made.left.connect(func() -> void:
+		save_now()
+		blink(func() -> void: show_title(), true))
 	open_sheet(made)
 
 
@@ -929,6 +941,7 @@ func continue_game(from_backup: bool = false) -> void:
 
 
 func _enter_game() -> void:
+	Demo.over = false
 	_capsule_told = -1
 	_drop_sheet()
 	_free_view()

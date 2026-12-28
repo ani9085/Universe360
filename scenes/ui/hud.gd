@@ -17,6 +17,7 @@ const Settings := preload("res://src/ui/settings.gd")
 const Touch := preload("res://src/ui/touch.gd")
 const WalkPad := preload("res://scenes/ui/walk_pad.gd")
 const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const HUNT: Array = ["차가워요", "미지근해요", "따뜻해요", "뜨거워요", "바로 여기예요!"]      ## 보물까지의 거리를 온도로
 
@@ -374,7 +375,7 @@ func set_place(kind: String) -> void:
 	_base_tool.visible = _base_shows(_session.state())
 	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_dance_tool.visible = on_ground
-	_trips_tool.visible = not on_ground
+	_trips_tool.visible = not on_ground and not Demo.on
 	_planets_tool.visible = not on_ground
 	if on_ground:
 		_place.position = home          # 앞서 들어오던 움직임이 끝나지 않았어도 제자리에서 다시 시작한다
@@ -399,7 +400,7 @@ func refresh(state: Dictionary) -> void:
 	_base_tool.visible = _base_shows(state)
 	_map_tool.visible = not _dueling and (_kind.begins_with("surface") or ship["mode"] == Schema.SURFACE)
 	for tool: Button in [_trips_tool, _planets_tool]:
-		tool.visible = not _kind.begins_with("surface") and ship["mode"] != Schema.FLIGHT
+		tool.visible = not _kind.begins_with("surface") and ship["mode"] != Schema.FLIGHT and not (Demo.on and tool == _trips_tool)
 	if _kind.begins_with("surface"):
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
@@ -457,7 +458,10 @@ func _refresh_task(state: Dictionary) -> void:
 		return
 	var changed := not _task_key.is_empty() and _task_key.get_slice("|", 0) != str(task.get("id", ""))
 	_task_key = key
-	if task.is_empty():
+	if task.is_empty() and Demo.on:
+		_task_title.text = Say.t("체험판의 편지를 모두 전했어요")
+		_task_hint.text = Ui.keep(Say.t("네 별에서 마음껏 놀아요. 다음 편지는 정식 게임에서 이어져요."))
+	elif task.is_empty():
 		_task_title.text = Say.t("편지를 모두 전했어요")
 		var boxes: int = _session.balance.boxes(state).size()
 		_task_hint.text = Ui.keep(Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes)

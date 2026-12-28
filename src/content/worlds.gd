@@ -8,6 +8,7 @@ const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
+const Demo := preload("res://src/core/demo.gd")
 const WORLDS_PATH := "res://data/worlds/worlds.json"
 const STARGAZING_PATH := "res://data/worlds/stargazing.json"
 const HEROES_PATH := "res://data/heroes.json"
@@ -186,10 +187,27 @@ func hero(id: String) -> Dictionary:
 
 # ── 배달 편지 ──
 
+## 할 일로 이어지는 편지의 수. 체험판에서는 세 통과, 절구에게 봉투를 보이러 가는 일 하나다.
 func delivery_count() -> int:
-	return _deliveries.size()
+	return Demo.LETTERS + (0 if Demo.over else 1) if Demo.on else letter_count()
 
 
 ## index 번째 배달 편지. 모두 전했으면 빈 사전.
 func delivery(index: int) -> Dictionary:
+	if Demo.on and index >= Demo.LETTERS:
+		return {} if Demo.over else Demo.errand(_deliveries[0])
+	return letter(index)
+
+
+## 게임에 담긴 편지. 체험판에서도 스물다섯 통이다.
+func letter_count() -> int:
+	return _deliveries.size()
+
+
+func letter(index: int) -> Dictionary:
 	return _deliveries[index] if index >= 0 and index < _deliveries.size() else {}
+
+
+## 서윤의 봉투에 그림을 보탤 이웃의 수. 마지막 편지를 받는 국장님은 그림을 보태지 않는다.
+func picture_count() -> int:
+	return _deliveries.filter(func(post: Dictionary) -> bool: return post["to"] != EARTH).size()
