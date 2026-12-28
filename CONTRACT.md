@@ -7,7 +7,7 @@ v0.1(`docs/spec/CONTRACT.md`)을 단일 개발 구조와 "우주 우체국" 방�
 ```
 project.godot, export_presets.cfg, run_game.bat
 src/contracts/      상태 스키마 v3 (schema.gd)
-src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd)
+src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd), 체험판(demo.gd)
 src/catalog/        천체 카탈로그, 궤도 모델, 은하 지도 자료
 src/navigation/     이동·연료·착륙, 연료가 떨어졌을 때(drift.gd)
 src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통, 탐험(outing.gd: 카드·보물·돌림판·놀이 보따리·도장), 춤
@@ -17,13 +17,13 @@ src/content/        행성마다의 이야기와 주인공, 외계행성의 마�
 src/colony/         지형 생성기, 산·강·다리·외딴집의 자리(scenery.gd), 기지 경제
 src/autonomy/       추천, 자율 건설, 할 일
 src/ui/             종이 화면 부품, 아이콘, 소리, 음악, 설정
-src/dev/            자동 검사와 화면 찍기 (게임 규칙에는 쓰이지 않음)
+src/dev/            자동 검사, 화면 찍기, 플레이 영상과 예고편 (게임 규칙에는 쓰이지 않음)
 scenes/title, main  시작 화면, 화면 전환
 scenes/surface      걸어 다니는 꼬마 행성, 이웃, 기지
 scenes/characters   캐릭터 움직임
 src/link/           친구와 잇기: 글 검사(wire), 방(link), 같은 와이파이 찾기(nearby), 함께하는 여행(shared_trip), 둘이 하는 놀이(pal), 인터넷 방 번호(epic_rooms), 스팀(steam_friends)
 scenes/together     같이 놀기 종이, 방, 멀리 가기 시합, 행성 깃발 대결
-scenes/games        놀이 33가지 (registry.gd 가 이름을 잇는다)
+scenes/games        놀이 38가지 (registry.gd 가 이름을 잇는다)
 scenes/cosmos       여덟 넓이 우주 지도, 비행
 scenes/space        천체·하늘 셰이더, 로켓
 scenes/common       점토 재질, 별 하늘, 화면 찍기
@@ -151,6 +151,7 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 - 저장: `user://save_v3.json`. 임시 파일에 쓰고 → 다시 읽어 검증하고 → 기존 정상 파일을 `.bak`으로 돌린 뒤 교체합니다. 실패하면 기존 파일을 지킵니다.
   더 새로운 스키마 파일은 불러오지도 덮어쓰지도 않습니다. 꺼져 있던 동안의 시간은 반영하지 않습니다.
 - 게임 시각: 1 tick = 게임 속 1시간, 시작 시각 2027-01-01 00:00(JD 2461406.5). 이동 시간은 게임 규칙이며 실제 비행 시간이 아닙니다.
+- 체험판(`Demo.on`)은 규칙과 저장이 정식 게임과 같고, 갈 수 있는 곳만 `Demo.PLACES`로 좁힙니다. 그래서 체험판의 저장을 정식 게임이 그대로 읽습니다.
 
 ## 친구와 잇기
 

@@ -507,7 +507,7 @@ func _take_ask(slot: int, with: Array) -> void:
 				if _halves[who].cursor.x >= 0:
 					_halves[who].cursor = Vector2i(0, 0)
 			Sfx.play("friend")
-			pop(Say.t("찾았다!"), stage.head_of(node) - Vector2(0, 150))
+			pop(Say.t("찾았다!"), Vector2(size.x * 0.5, _half_home(0, true).y - 24.0))        # 이웃의 머리 위에는 말과 그림이 떠 있다
 	_tell_all()
 
 

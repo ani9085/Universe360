@@ -29,6 +29,9 @@ film() {
 	echo "$1 $((to - from))장 $(grep -c 'SCRIPT ERROR' "$OUT/$1.log")"
 }
 export -f film
+# 녹화하는 크기는 --resolution 이 아니라 프로젝트의 창 크기를 따른다. 찍는 동안만 덮어쓰는 파일을 둔다
+printf 'display/window/size/window_width_override=%s\ndisplay/window/size/window_height_override=%s\n' "${SIZE%x*}" "${SIZE#*x}" > override.cfg
+trap 'rm -f override.cfg' EXIT
 printf '%s\n' ${ONLY:-$ALL} | xargs -P "$JOBS" -I{} bash -c 'film {}'
 MUSIC="$(pwd -W)/build/film/trailer.ogg"
 [ -f "$MUSIC" ] || { echo "먼저 python tools/music/trailer.py 로 음악을 굽습니다"; exit 1; }

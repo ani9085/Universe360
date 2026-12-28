@@ -252,7 +252,7 @@ func _process(delta: float) -> void:
 	_watch_pace(delta)
 	if _in_game and (session.shared != null or duel != null or not time_held()):        # 여럿이 함께면 누가 종이를 읽어도 시간은 흐른다
 		session.advance(delta)
-	if not _late_toasts.is_empty() and not _hush() and not _sheet_holds and _toasts.get_child_count() < Toasts.LIMIT:        # 미뤄 둔 쪽지가 다음 종이의 제목을 덮지 않게 한다
+	if not _late_toasts.is_empty() and not _hush() and not _sheet_holds and _toasts.get_child_count() < Toasts.LIMIT and not _toasts.reading():        # 미뤄 둔 쪽지는 한 장씩, 다음 종이의 제목을 덮지 않게 낸다
 		var late: Array = _late_toasts.pop_front()
 		_toasts.show_message(late[0], late[1], true)
 

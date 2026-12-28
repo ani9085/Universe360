@@ -17,6 +17,8 @@ const WORDS := {
 	"words": ["말은 달라도, 마음은 통해요.", "No shared language. You understand each other anyway."],
 	"jump": ["달에서는 얼마나 멀리 뛸 수 있을까요?", "How far can you jump on the Moon?"],
 	"mars": ["별마다 사는 모습도, 하는 놀이도 달라요.", "Every world lives and plays its own way."],
+	"io": ["별마다 사는 모습도, 하는 놀이도 달라요.", "Every world lives and plays its own way."],
+	"titan": ["별마다 사는 모습도, 하는 놀이도 달라요.", "Every world lives and plays its own way."],
 	"mail": ["둘이서 편지 한 통을 완성하고,", "Finish one letter together,"],
 	"race": ["나란히 앉아 겨뤄도 좋아요.", "or play side by side."],
 	"gaze": ["하루 끝에는 나란히 별을 봐요.", "At the end of the day, watch the stars together."],
@@ -74,7 +76,7 @@ func _roll(name_: String, seconds: float, meanwhile: Callable = Callable()) -> v
 	if meanwhile.is_valid():
 		meanwhile.call()
 	if WORDS.has(name_):
-		_say(WORDS[name_][1 if Say.tongue != "ko" else 0], name_ in ["words"])
+		_say(WORDS[name_][1 if Say.tongue != "ko" else 0], name_ in ["words", "mail"], name_ not in ["io", "titan"])
 	if _stills:
 		for part: float in [0.12, 0.38, 0.64, 0.92]:
 			while _rolling < seconds * part:
@@ -86,7 +88,7 @@ func _roll(name_: String, seconds: float, meanwhile: Callable = Callable()) -> v
 	print("컷 %s %d %d" % [name_, first, Engine.get_process_frames()])
 
 
-func _say(words: String, high: bool = false) -> void:
+func _say(words: String, high: bool, enters: bool) -> void:
 	_hush()
 	var paper := Ui.paper(38, 20)
 	var line := Ui.letter(words, OpeningView._wide_of(words, CAPTION), CAPTION)
@@ -96,11 +98,12 @@ func _say(words: String, high: bool = false) -> void:
 	paper.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	paper.grow_vertical = Control.GROW_DIRECTION_END if high else Control.GROW_DIRECTION_BEGIN
 	if high:
-		paper.offset_top = 56
+		paper.offset_top = 26
 	else:
-		paper.offset_bottom = -64
+		paper.offset_bottom = -34
 	_over.add_child(paper)
-	Ui.enter(paper)
+	if enters:
+		Ui.enter(paper)
 	_slip = paper
 
 
@@ -125,58 +128,95 @@ func _stand(place: String, change: Callable = Callable()) -> void:
 ## 이름표와 도구를 모두 걷는다
 func _bare() -> void:
 	_main.hud.visible = false
+	_main.view._hide_title()
 	_main._toasts.visible = false
 	if _main.view.get("_pins") != null:
 		_main.view._pins.visible = false
 
 
-## way 에서 long m 떨어진 곳까지 집, 나무, 산, 강이 없는 쪽(평면 단위 벡터). 가장 트인 쪽을 고른다.
-func _open_way(from: Vector2, long: float, behind: float) -> Vector2:
+## 지구가 지평선 위에 낮게 걸리고 둘레가 트인 들판. {up 자리(단위 벡터), ahead 지구가 보이는 쪽, side 그 오른쪽}
+func _field(long: float) -> Dictionary:
 	var view: Node = _main.view
-	var best := Vector2.RIGHT
+	var globe := Vector3.UP
+	for body: Dictionary in view.world.bodies:
+		if float(body["degrees"]) > 5.0:
+			globe = (body["way"] as Vector3).normalized()
+	var best := {}
 	var most := -INF
-	for step: int in range(72):
-		var out := Vector2.from_angle(TAU * step / 72.0)
-		var room := 99.0
-		var far := -behind
-		while far < long:
-			var way := PlanetMap.normal_at(from.x + out.x * far, from.y + out.y * far)
-			for wall: Dictionary in view.walker.walls:
-				room = minf(room, 160.0 * (way.angle_to(wall["normal"]) - float(wall["angle"])))
-			if not view.world.scenery.clear_of(way, 2.0):
-				room = -1.0
-			far += 3.0
-		if room > most:
-			most = room
-			best = out
+	for ring: int in range(3, 26):
+		for step: int in range(48):
+			var flat := Vector2.from_angle(TAU * step / 48.0) * ring * 12.0
+			var up := PlanetMap.normal_at(flat.x, flat.y)
+			var rise := asin(clampf(up.dot(globe), -1.0, 1.0))
+			if rise < 0.16 or rise > 0.42 or flat.length() < 45.0:
+				continue
+			var ahead := (globe - up * up.dot(globe)).normalized()
+			var side := ahead.cross(up).normalized()
+			var room := 30.0
+			for spot: Array in [[0.0, 0.0], [6.0, 5.0], [6.0, -5.0], [-14.0, 0.0], [-14.0, 6.0], [-14.0, -6.0], [-6.0, 0.0], [12.0, 0.0], [20.0, 0.0], [32.0, 0.0], [44.0, 0.0], [56.0, 0.0], [68.0, 0.0]]:
+				if spot[0] > long:
+					continue
+				var way := _to(_to(up, ahead, spot[0]), side, spot[1])
+				for wall: Dictionary in view.walker.walls:
+					room = minf(room, 160.0 * (way.angle_to(wall["normal"]) - float(wall["angle"])))
+				if not view.world.scenery.clear_of(way, 3.0):
+					room = -5.0
+			var worth := minf(room, 9.0) - absf(rise - 0.27) * 14.0
+			if worth > most:
+				most = worth
+				best = {"up": up, "ahead": ahead, "side": side}
 	return best
 
 
-func _above(flat: Vector2, high: float) -> Vector3:
-	return PlanetMap.to_sphere(flat.x, flat.y, _main.view.world.foot_at(flat.x, flat.y) + high)
+## up 에서 way 쪽으로 땅을 따라 meters 간 자리
+func _to(up: Vector3, way: Vector3, meters: float) -> Vector3:
+	var across := way.cross(up)
+	return up if across.length() < 0.001 else up.rotated(across.normalized(), -meters / 160.0)
+
+
+func _above(way: Vector3, high: float) -> Vector3:
+	var flat := PlanetMap.from_sphere(way)
+	return way * (160.0 + _main.view.world.foot_at(flat.x, flat.y) + high)
+
+
+## 이웃 하나를 그 자리에 세운다. 주인공 쪽을 보고, 돌아다니지 않는다.
+func _seat_guest(way: Vector3) -> Node3D:
+	var guest: Dictionary = _main.view.folk.people[0]
+	guest["flat"] = PlanetMap.from_sphere(way)
+	guest["home"] = guest["flat"]
+	guest["goal"] = guest["flat"]
+	guest["called"] = true
+	return guest["node"]
+
+
+func _seat_hero(way: Vector3, toward: Vector3) -> void:
+	var flat := PlanetMap.from_sphere(way)
+	_main.view.walker.put(flat, (PlanetMap.from_sphere(toward) - flat).normalized())
 
 
 # ───────────────────────── 장면 ─────────────────────────
 
-## 0~5초: 둥근 땅 너머에서 꼬물이 나타나 달려오고, 달토끼가 손을 흔든다
+## 0~5초: 지구가 걸린 지평선 너머에서 꼬물이 나타나 달려오고, 달토끼가 손을 흔든다
 func _film_run() -> void:
 	await _stand(MOON)
 	var view: Node = _main.view
-	var guest: Dictionary = view.folk.people[0]
-	var home: Vector2 = guest["flat"]
-	var out := _open_way(home, 74.0, 12.0)
-	view.walker.put(home + out * 72.0, -out)
-	var side := out.orthogonal()
+	var field := _field(70.0)
+	var up: Vector3 = field["up"]
+	var ahead: Vector3 = field["ahead"]
+	var side: Vector3 = field["side"]
+	var guest := _seat_guest(_to(up, side, -4.6))
+	var goal := _to(_to(up, ahead, 5.0), side, 3.4)
+	_seat_hero(_to(_to(up, ahead, 84.0), side, 2.0), up)
 	_eye = func(time: float) -> Array:
 		var glide := smoothstep(0.0, 5.0, time)
-		return [_above(home - out * lerpf(12.5, 11.0, glide) + side * lerpf(5.4, 6.6, glide), lerpf(2.4, 3.0, glide)), _above(home + out * 12.0 - side * 1.2, lerpf(4.4, 3.6, glide)), 44.0]
-	await wait(1.0)
+		return [_above(_to(up, ahead, lerpf(-19.0, -16.5, glide)), lerpf(2.6, 3.4, glide)), _above(_to(up, ahead, 10.0), lerpf(5.6, 4.6, glide)), 40.0]
+	await wait(1.4)
 	await _roll("run", BAR * 2.0, func() -> void:
-		view.walker.walk_to(PlanetMap.normal_at((home + out * 7.0).x, (home + out * 7.0).y))
-		get_tree().create_timer(1.6).timeout.connect(func() -> void:
-			guest["node"].skip()
-			guest["node"].wave(3.4)
-			guest["node"].feel("happy", 3.4))
+		view.walker.walk_to(goal)
+		get_tree().create_timer(1.9).timeout.connect(func() -> void:
+			guest.skip()
+			guest.wave(3.4)
+			guest.feel("happy", 3.4))
 	)
 
 
@@ -184,30 +224,29 @@ func _film_run() -> void:
 func _film_hand() -> void:
 	await _stand(MOON)
 	var view: Node = _main.view
-	var guest: Dictionary = view.folk.people[0]
-	var home: Vector2 = guest["flat"]
-	var out := _open_way(home, 20.0, 12.0)
-	view.walker.put(home + out * 7.4, -out)
-	var side := out.orthogonal()
-	var middle := home + out * 3.7
+	var field := _field(12.0)
+	var up: Vector3 = field["up"]
+	var ahead: Vector3 = field["ahead"]
+	var side: Vector3 = field["side"]
+	var guest := _seat_guest(_to(up, side, 3.5))
+	_seat_hero(_to(up, side, -3.5), _to(up, side, 3.5))
 	_eye = func(time: float) -> Array:
 		var glide := smoothstep(0.0, 5.0, time)
-		return [_above(middle + side * lerpf(15.0, 12.2, glide) + out * lerpf(2.5, 0.6, glide), 3.6), _above(middle, 3.1), 36.0]
+		return [_above(_to(_to(up, ahead, lerpf(-16.5, -13.6, glide)), side, lerpf(-8.4, -6.0, glide)), 3.8), _above(_to(up, side, 0.3), 3.4), 38.0]
 	view._letter.offer(view.walker.hero)
 	await wait(1.6)
 	await _roll("hand", BAR * 2.0, func() -> void:
-		get_tree().create_timer(1.1).timeout.connect(func() -> void:
-			view._letter.give(view.walker.hero, guest["node"], true)
-			guest["node"].feel("wow", 2.0))
-		get_tree().create_timer(3.2).timeout.connect(func() -> void: view.walker.hero.feel("happy", 3.0))
+		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			view._letter.give(view.walker.hero, guest, true)
+			guest.feel("wow", 2.0))
+		get_tree().create_timer(3.0).timeout.connect(func() -> void: view.walker.hero.feel("happy", 3.0))
 	)
 
 
 ## 10~15초: 처음 듣는 말, 땅에 그린 그림, 첫 낱말
 func _film_words() -> void:
 	await _stand(MOON)
-	_main.view.talk_to(0)
-	await wait(1.8)
+	await _act("talk=0")
 	await _roll("words", BAR * 2.0, func() -> void:
 		get_tree().create_timer(0.7).timeout.connect(func() -> void: _act("press=그림 그려 보이기"))
 	)
@@ -215,12 +254,12 @@ func _film_words() -> void:
 
 ## 15~22.5초: 세 걸음 멀리뛰기
 func _film_jump() -> void:
-	await _play_game("moonjump", 1.2)
+	await _play_game("moonjump", 8.3)
 	await _roll("jump", BAR * 3.0)
 
 
 func _film_mars() -> void:
-	await _play_game("workshop", 3.0)
+	await _play_game("workshop", 5.6)
 	await _roll("mars", BAR)
 
 
@@ -230,28 +269,42 @@ func _film_io() -> void:
 
 
 func _film_titan() -> void:
-	await _play_game("glide", 5.0)
+	await _play_game("glide", 11.0)
 	await _roll("titan", BAR)
 
 
 func _play_game(id: String, seconds: float) -> void:
 	await _stand(MOON)
 	await _game(id, PackedStringArray([id, "auto", "t=%s" % seconds]))
+	_tidy()
+
+
+## 놀이 화면에서 글쇠 안내와 닫기 단추를 걷는다. 점수와 놀이의 말은 그대로 둔다
+func _tidy() -> void:
+	for part: Control in [_main.sheet()._guide, _main.sheet()._shut, _main.sheet()._tag]:
+		if part != null:
+			part.modulate.a = 0.0
 
 
 func _film_mail() -> void:
-	await _room("room", "pairmail", PackedStringArray(["pairmail", "t=5"]))
+	await _room("room", "pairmail", PackedStringArray(["pairmail", "t=3.4"]))
+	_tidy()
 	await _roll("mail", BAR * 1.5)
 
 
 func _film_race() -> void:
 	await _room("room", "starroad", PackedStringArray(["starroad", "t=5"]))
+	_tidy()
 	await _roll("race", BAR * 1.5)
 
 
 ## 37.5~45초: 절구와 나란히 앉아 별을 본다
 func _film_gaze() -> void:
-	await _gaze(MOON, PackedStringArray([MOON, "hero=kkomul", "t=1.0"]))
+	await _gaze(MOON, PackedStringArray([MOON, "hero=kkomul", "page=1", "t=0.0"]))
+	_bare()
+	_main.sheet().panel.visible = false
+	_main.view.gazing._eye *= 0.74
+	_main.view.gazing._aim()
 	await _roll("gaze", BAR * 3.0)
 
 
@@ -260,7 +313,7 @@ func _film_title() -> void:
 	_main.show_opening()
 	await wait(0.2)
 	_main.view.jump(31.6)
-	_main.view._skip.visible = false
+	_main.view._skip.scale = Vector2.ZERO
 	while _main.view.at() < 33.0:
 		await get_tree().process_frame
 	await _roll("title", BAR * 2.0)
