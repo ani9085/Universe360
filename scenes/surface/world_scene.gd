@@ -18,7 +18,8 @@ const LandingPad := preload("res://scenes/surface/landing_pad.gd")
 const Cover := preload("res://scenes/surface/ground_cover.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const SceneryView := preload("res://scenes/surface/scenery_view.gd")
-const GroundShader := preload("res://scenes/surface/shaders/ground.gdshader")
+const NoiseTable := preload("res://scenes/common/noise_table.gd")
+const GroundInk := preload("res://scenes/surface/shaders/ground.gdshaderinc")
 const WaterShader := preload("res://scenes/surface/shaders/water.gdshader")
 const DomeShader := preload("res://scenes/common/shaders/dome.gdshader")
 const GalaxyShader := preload("res://scenes/common/shaders/galaxy.gdshader")
@@ -479,12 +480,14 @@ func _build_ground() -> void:
 			normals[index] = normal
 	var paint := ShaderMaterial.new()
 	_soil = paint
-	paint.shader = GroundShader
+	NoiseTable.fill(paint)
 	var colors: Array = look["ground"]
-	paint.set_shader_parameter("style", int(colors[0]))
+	var kind := -1
+	if not scenery.hills.is_empty():
+		kind = {"volcano": 1, "shield": 1, "dome": 2, "mesa": 3, "fold": 4}.get(scenery.hills[0]["kind"], 0)
+	paint.shader = ground_shader(int(colors[0]), int(look["trail"][0]), kind)
 	for index: int in range(4):
 		paint.set_shader_parameter("color_" + "abcd"[index], Color(str(colors[index + 1])))
-	paint.set_shader_parameter("trail_style", int(look["trail"][0]))
 	paint.set_shader_parameter("trail_color", Color(str(look["trail"][1])))
 	paint.set_shader_parameter("radius", RADIUS)
 	paint.set_shader_parameter("sun_way", sun_way)
@@ -501,7 +504,6 @@ func _build_ground() -> void:
 	if not scenery.hills.is_empty():
 		var inks: Array = scenery.look["hill"]
 		paint.set_shader_parameter("hill_count", scenery.hills.size())
-		paint.set_shader_parameter("hill_kind", {"volcano": 1, "shield": 1, "dome": 2, "mesa": 3, "fold": 4}.get(scenery.hills[0]["kind"], 0))
 		paint.set_shader_parameter("hills", scenery.hills.map(func(hill: Dictionary) -> Vector4: return Vector4(hill["way"].x, hill["way"].y, hill["way"].z, float(hill["radius"]) / RADIUS)))
 		paint.set_shader_parameter("hill_turns", scenery.hills.map(func(hill: Dictionary) -> Vector4: return Vector4(hill["u"].x, hill["u"].y, hill["u"].z, hill["phase"])))
 		paint.set_shader_parameter("hill_rock", Color(str(inks[0])))
@@ -1005,6 +1007,18 @@ func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 4.0) and not _on_trail(flat, 2.4))
 	mat_at = seat("yardmat", mat, 1.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - mat, 0.0, MAT_SCALE)[0]
 	_block("yardmat", mat_at, MAT_SCALE)
+
+
+## 땅의 셰이더. 그 세계의 무늬와 길과 산만 담는다(까닭은 ground.gdshaderinc). hill 이 -1 이면 산이 없다.
+static var _ground_inks := {}
+
+static func ground_shader(style: int, trail: int, hill: int) -> Shader:
+	var key := Vector3i(style, trail, hill)
+	if not _ground_inks.has(key):
+		var ink := Shader.new()
+		ink.code = "shader_type spatial;\n#define STYLE %d\n#define TRAIL %d\n#define HILLS %d\n#define HILL_KIND %d\n" % [style, trail, int(hill >= 0), maxi(hill, 0)] + GroundInk.code
+		_ground_inks[key] = ink
+	return _ground_inks[key]
 
 
 ## 가까운 고리부터, 그 고리에서는 앞에 적은 쪽부터 빈 자리를 찾는다. 없으면 첫 자리

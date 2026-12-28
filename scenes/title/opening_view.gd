@@ -793,6 +793,10 @@ func _finish() -> void:
 	if _over:
 		return
 	_over = true
+	# 첫 화면을 짓는 동안 그림이 멈춰 있으므로(휴대 기기에서 처음에는 4초쯤) 눌린 것을 바로 알린다.
+	# end_opening() 은 이 글이 한 장 그려진 다음에 짓기 시작한다
+	if _skip.visible:
+		_skip.text = Say.t("우체국 문을 여는 중이에요")
 	_main.end_opening()
 
 

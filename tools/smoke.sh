@@ -21,6 +21,7 @@ grep -E "ERROR|WARNING|   at:" "$OUT.log" | grep -v backtrace | sort | uniq -c |
 # 스크립트 오류로 단계가 중간에 끊기면 실패 수에 잡히지 않으므로 따로 본다.
 if grep -q "SCRIPT ERROR" "$OUT.log"; then echo "스크립트 오류가 있어 실패로 본다"; [ "$CODE" = 0 ] && CODE=2; fi
 # 내보낸 앱에서 모형이 빠져도 단추는 다 눌리므로 이것도 따로 본다.
+if grep -q "SHADER ERROR\|Shader compilation failed\|Failed to link" "$OUT.log"; then echo "그림 코드(셰이더)가 깨져 실패로 본다"; [ "$CODE" = 0 ] && CODE=4; fi
 if grep -q "모형이 없습니다\|모형 조각이 없습니다" "$OUT.log"; then echo "모형이 빠져 실패로 본다"; [ "$CODE" = 0 ] && CODE=3; fi
 echo "끝남 $CODE"
 exit $CODE

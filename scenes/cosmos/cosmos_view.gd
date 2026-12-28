@@ -671,8 +671,10 @@ func _keep_pace(delta: float) -> void:
 	if _quality_wait < 1.5:
 		return
 	_quality_wait = 0.0
-	if Engine.get_frames_per_second() < 42.0 and viewport.scaling_3d_scale > 0.45:
-		viewport.scaling_3d_scale = maxf(viewport.scaling_3d_scale - 0.2, 0.4)
+	# 휴대폰과 태블릿은 화면의 점이 촘촘해서 조금 더 거칠게 그려도 눈에 띄지 않는다
+	var least := 0.33 if Finish.handheld() else 0.4
+	if Engine.get_frames_per_second() < 42.0 and viewport.scaling_3d_scale > least + 0.01:
+		viewport.scaling_3d_scale = maxf(viewport.scaling_3d_scale - 0.2, least)
 
 
 # ───────────────────────── 이름표 ─────────────────────────

@@ -2,6 +2,7 @@ extends RefCounted
 ## 종이와 쪽지: 읽는 종이가 펼쳐져 있는 동안에는 소식이 위를 덮지 않고, 덮은 다음에 한 번씩만 나온다.
 
 const Main := preload("res://scenes/main/main.gd")
+const Pins := preload("res://scenes/ui/pins.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
@@ -30,6 +31,7 @@ class Game extends Control:
 
 static func run(t: RefCounted) -> void:
 	_fresh(t)
+	_uncovered(t)
 	_while_reading(t)
 	_crowded(t)
 	_outside(t)
@@ -71,6 +73,21 @@ static func _pass(main: Node, seconds: float) -> void:
 			slip.free()
 	for _frame: int in range(4):
 		main._process(0.0)
+
+
+## 갈 곳을 알려 주는 이름표가 단추와 종이 밑에 숨지 않는다
+static func _uncovered(t: RefCounted) -> void:
+	t.suite("screens — 갈 곳 이름표")
+	var jump := Rect2(1700, 920, 180, 220)
+	var tools := Rect2(1450, 1060, 440, 120)
+	var card := Rect2(1390, 30, 490, 260)
+	var covers := [card, tools, jump]
+	for at: Vector2 in [Vector2(1730, 900), Vector2(1500, 1090), Vector2(1600, 100), Vector2(1760, 270), Vector2(900, 600)]:
+		var tag := Rect2(at, Vector2(140, 36))
+		var put := Rect2(Pins.clear_of(tag, covers, 1200.0), tag.size)
+		t.ok(covers.all(func(cover: Rect2) -> bool: return not cover.intersects(put)), "이름표가 덮이지 않는다 %s" % at)
+		t.ok(Rect2(0, 0, 1920, 1200).encloses(put), "이름표가 화면 안에 있다 %s" % at)
+	t.ok(Pins.clear_of(Rect2(900, 600, 140, 36), covers, 1200.0) == Vector2(900, 600), "덮이지 않으면 그대로 둔다")
 
 
 static func _fresh(t: RefCounted) -> void:

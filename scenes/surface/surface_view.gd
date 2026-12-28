@@ -1029,7 +1029,7 @@ func _show_pins() -> void:
 			pins.append_array(crew.pins(walker))
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
-	_pins.show_pins(pins, walker.camera)
+	_pins.show_pins(pins, walker.camera, _main.hud.covers())
 
 
 # ───────────────────────── 할 일 ─────────────────────────

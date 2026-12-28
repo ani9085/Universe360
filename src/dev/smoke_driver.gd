@@ -2,7 +2,7 @@ extends Node
 ## 진짜 창에서 처음부터 끝까지 눌러 보는 자동 검사.
 ##   godot --path . -- --smoke=<폴더>          첫 화면 → 배달 → 지도 → 비행 → 기지 → 블랙홀 → 모든 세계. 화면을 남기고 끝난다.
 ##   godot --path . -- --smoke=<폴더> --only=far,tour   배달을 시작한 뒤 고른 단계만 해 본다(고치는 동안 쓴다).
-##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔). --light 를 붙이면 가볍게 그리기로, --only=sol.earth 를 붙이면 그 세계만 잰다.
+##   godot --path . -- --perf=<초>:<폴더>       무거운 화면마다 프레임 시간을 잰다(수직 동기 끔). --light 를 붙이면 가볍게 그리기로, --only=sol.earth 를 붙이면 그 세계만, --only=maps 를 붙이면 지도와 블랙홀만 잰다.
 ##       --parts 는 삼각형이 많은 것부터, --costs 는 하나씩 껐을 때 줄어드는 시간을 적는다.
 ## 글쇠와 마우스 사건을 창에 직접 넣어 플레이어가 누르는 길을 그대로 지난다.
 ## 시간을 건너뛰거나 먼 곳으로 옮길 때만 상태를 손대고, 그런 자리는 '옮김'이라고 적는다.
@@ -1601,7 +1601,10 @@ func _run_perf() -> void:
 		_send_key(KEY_W, true)
 		await _measure("걷기: " + _session().worlds.title(place), each)
 		_send_key(KEY_W, false)
+	if not only.is_empty() and not only.has("maps"):
+		return
 	if not only.is_empty():
+		await _measure_maps(each)
 		return
 	_move("sol.mars", true)
 	var state: Dictionary = _session().state()
@@ -1620,9 +1623,15 @@ func _run_perf() -> void:
 	await _wait(2.5)
 	await _measure("놀이: 그림자 맞추기", each)
 	_main.close_sheet()
+	await _measure_maps(each)
+	_note("메모리 %.0f MB, 그래픽 메모리 %.0f MB, 화면 크기 %s" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, size])
+
+
+func _measure_maps(each: float) -> void:
 	_move("sol.earth", false)
 	await _wait(2.0)
-	for stop: int in [1, 4, 6]:
+	for stop: int in [1, 4, 6, 7]:
 		_main.view.go_stop(stop)
 		await _wait(1.6)
 		await _measure("지도: %s" % _main.view.ruler._rows[stop].text, each)
@@ -1630,8 +1639,6 @@ func _run_perf() -> void:
 		_move(relay, false)
 		await _wait(2.0)
 		await _measure("블랙홀: %s (3D 배율 %.1f)" % [_session().catalog.short_name(relay), get_viewport().scaling_3d_scale], each)
-	_note("메모리 %.0f MB, 그래픽 메모리 %.0f MB, 화면 크기 %s" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
-			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, size])
 
 
 ## 하나씩 숨겨 보며 화면과 그림자에 실제로 그려지는 삼각형이 얼마나 줄어드는지 세어, 많은 것부터 적는다.
@@ -1720,6 +1727,8 @@ func _note_costs() -> void:
 		["그대로(다시)", func(_off: bool) -> void: pass],
 	]
 	var whole := 0.0
+	var screen := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(screen, true)
 	for case: Array in cases:
 		case[1].call(false)
 		var until := Time.get_ticks_msec() + 900
@@ -1730,7 +1739,9 @@ func _note_costs() -> void:
 		until = Time.get_ticks_msec() + 2600
 		while Time.get_ticks_msec() < until or times.size() < 7:
 			await RenderingServer.frame_post_draw
-			times.append((Time.get_ticks_usec() - from) / 1000.0)
+			# 그래픽 장치가 스스로 잰 시간이 있으면 그것을 쓴다. 수직 동기를 끌 수 없는 기기에서는 장과 장 사이의 시간이 계단으로 뛴다
+			var drawn := RenderingServer.viewport_get_measured_render_time_gpu(screen)
+			times.append(drawn if drawn > 0.0 else (Time.get_ticks_usec() - from) / 1000.0)
 			from = Time.get_ticks_usec()
 		times.sort()
 		var middle: float = times[times.size() / 2]

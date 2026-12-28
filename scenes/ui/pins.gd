@@ -8,6 +8,8 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const EDGE := Vector2(120, 110)
 const FLOOR := 190.0             ## 아래쪽 가장자리. "F 말 걸기" 쪽지를 가리지 않게 더 띄운다
 
+const GAP := 10.0                ## 덮은 것에서 떨어지는 만큼
+
 var _tags: Dictionary = {}
 
 
@@ -16,7 +18,8 @@ func _init() -> void:
 
 
 ## pins: [{key, at(Vector3), words, icon, ink, edge(bool), up(Vector3 행성 위쪽; 뒤편이면 감춘다)}]
-func show_pins(pins: Array, camera: Camera3D) -> void:
+## covers: 화면을 덮은 종이와 단추의 자리. 갈 곳을 알려 주는 이름표(edge)는 그 밑에 들어가지 않는다
+func show_pins(pins: Array, camera: Camera3D, covers: Array = []) -> void:
 	var alive := {}
 	var area := size
 	for pin: Dictionary in pins:
@@ -51,10 +54,26 @@ func show_pins(pins: Array, camera: Camera3D) -> void:
 		var rim := 14.0 + Touch.side
 		tag.position.x = clampf(tag.position.x, rim, maxf(area.x - own.x - rim, rim))
 		tag.position.y = maxf(tag.position.y, 14.0)
+		if pin.get("edge", false):
+			tag.position = clear_of(Rect2(tag.position, own), covers, area.y)
 	for key: String in _tags.keys():
 		if not alive.has(key):
 			_tags[key].queue_free()
 			_tags.erase(key)
+
+
+## 덮은 것들을 위나 아래로 비켜난 자리. 화면의 가운데 쪽으로만 민다
+static func clear_of(tag: Rect2, covers: Array, tall: float) -> Vector2:
+	var down := tag.get_center().y < tall * 0.5
+	for turn: int in range(covers.size()):
+		var moved := false
+		for cover: Rect2 in covers:
+			if cover.grow(GAP - 1.0).intersects(tag):
+				tag.position.y = cover.end.y + GAP if down else cover.position.y - tag.size.y - GAP
+				moved = true
+		if not moved:
+			break
+	return tag.position
 
 
 ## 이 점에 놓인 이름표. 없으면 빈 글
