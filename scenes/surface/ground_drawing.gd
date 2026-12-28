@@ -88,6 +88,28 @@ func setup(world: Node3D, at: Vector2, lens: Vector2, place: String, ink: Color)
 	return self
 
 
+## 그림을 그릴 만한 자리. at 이 다리나 물에 걸치거나 울퉁불퉁하면 둘레에서 가장 반반한 곳을 고른다. 멀리 갈수록 손해다.
+static func spot_for(world: Node3D, at: Vector2, lens: Vector2) -> Vector2:
+	var up := (at - lens).normalized()
+	var right := up.orthogonal() * -1.0
+	var best := at
+	var least := INF
+	for ahead: float in [0.0, -1.5, 1.5, -3.0]:
+		for side: float in [0.0, 1.6, -1.6, 3.2, -3.2, 5.0, -5.0]:
+			var spot := at + right * side + up * ahead
+			var cost := (absf(side) + absf(ahead)) * 0.5
+			var level: float = world.foot_at(spot.x + up.x * 2.2, spot.y + up.y * 2.2)
+			for x: float in [-3.6, -1.2, 1.2, 3.0, 4.4]:
+				for y: float in [0.0, 2.2, 4.4]:
+					var here := spot + right * x + up * y
+					cost += clampf(absf(world.foot_at(here.x, here.y) - level) - 0.35, 0.0, 2.0)
+					cost += (1.0 if world.scenery.off_bridge(here) < 0.6 else 0.0) + (1.0 if world.is_wet(here) else 0.0)
+			if cost < least:
+				least = cost
+				best = spot
+	return best
+
+
 ## 다 그릴 때까지 걸리는 시간. 이웃이 언제 거드는지 맞출 때 쓴다.
 func reply_at() -> float:
 	return _reply

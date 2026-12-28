@@ -79,7 +79,8 @@ static func play(kind: String, who: Dictionary, again: bool) -> Node3D:
 		"draw":
 			var middle := PlanetMap.from_sphere((who["hero_way"] + who["node_way"]) * 0.5)
 			var lens := PlanetMap.from_sphere(who["lens"])
-			var made: Node3D = GroundDrawing.new().setup(who["world"], middle + (lens - middle).normalized() * 3.4 - (lens - middle).normalized().orthogonal() * 1.2, lens, place, who["ink"])
+			var spot := GroundDrawing.spot_for(who["world"], middle + (lens - middle).normalized() * 3.4 - (lens - middle).normalized().orthogonal() * 1.2, lens)
+			var made: Node3D = GroundDrawing.new().setup(who["world"], spot, lens, place, who["ink"])
 			(node if again else hero).bob(0.3)
 			_later(node, made.reply_at(), func() -> void:
 				node.bob(0.5)

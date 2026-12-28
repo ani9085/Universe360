@@ -12,6 +12,7 @@ const Footprint := preload("res://scenes/common/footprint.gd")
 const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.5
 const ELBOW := 1.0            ## 이웃끼리 비켜 서는 틈(m)
+const BRIDGE_ROOM := 11.0    ## 다리에서 이만큼 떨어져 선다(m)
 const AWAKE := 95.0          ## 이보다 먼 이웃은 딴청을 부려도 안 보이므로 가만히 둔다(m)
 const FIGURES := {
 	"sol.earth": "chief", "sol.earth.moon": "rabbit", "sol.mars": "dokkaebi", "sol.venus": "upside", "sol.mercury": "wanderer",
@@ -100,22 +101,27 @@ func mind(walls: Array) -> void:
 		var home: Vector2 = person["home"]
 		var here := PlanetMap.normal_at(home.x, home.y)
 		person["walls"] = walls.filter(func(wall: Dictionary) -> bool: return RADIUS * (here.angle_to(wall["normal"]) - float(wall["angle"])) < 24.0)
-		if _is_free(person, home):
+		# 다리 바로 앞에 서면 주인공이 다리 위에서 이야기하게 되어 난간이 둘을 가린다. 되도록 다리에서 떨어진 자리를 찾는다
+		var free := _is_free(person, home)
+		if free and _world.scenery.off_bridge(home) > BRIDGE_ROOM:
 			continue
-		for ring: int in range(1, 11):
-			var found := false
-			for turn: int in range(12):
-				var spot: Vector2 = home + Vector2.from_angle(TAU * turn / 12.0 + ring) * ring * 1.2
-				if _is_free(person, spot):
-					found = true
-					if (person["flat"] as Vector2).distance_to(home) < 0.1:
-						person["flat"] = spot
-						_stand(person)
-					person["home"] = spot
-					person["goal"] = spot
-					break
-			if found:
-				break
+		if not _settle(person, home, BRIDGE_ROOM) and not free:
+			_settle(person, home, 0.0)
+
+
+## home 둘레에서 빈자리를 찾아 옮긴다. room 은 다리에서 떨어질 거리(m)
+func _settle(person: Dictionary, home: Vector2, room: float) -> bool:
+	for ring: int in range(1, 11):
+		for turn: int in range(12):
+			var spot: Vector2 = home + Vector2.from_angle(TAU * turn / 12.0 + ring) * ring * 1.2
+			if _world.scenery.off_bridge(spot) >= room and _is_free(person, spot):
+				if (person["flat"] as Vector2).distance_to(home) < 0.1:
+					person["flat"] = spot
+					_stand(person)
+				person["home"] = spot
+				person["goal"] = spot
+				return true
+	return false
 
 
 ## 이 이웃이 설 수 있는 빈자리인가: 집, 나무, 바위, 강, 다리, 다른 이웃을 피한다.
@@ -142,7 +148,7 @@ func _next_goal(person: Dictionary) -> Vector2:
 		var steps := int(ceil(here.distance_to(goal)))
 		var open := true
 		for step: int in range(1, steps + 1):
-			if not _is_free(person, here.lerp(goal, float(step) / steps)):
+			if not _is_free(person, here.lerp(goal, float(step) / steps)) or (step == steps and _world.scenery.off_bridge(goal) < BRIDGE_ROOM * 0.5):
 				open = false
 				break
 		if open:

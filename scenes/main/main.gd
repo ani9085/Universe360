@@ -1228,6 +1228,8 @@ func _handle_arguments() -> void:
 			script = "res://src/dev/games_check.gd"
 		elif argument.begins_with("--film="):
 			script = "res://src/dev/film_driver.gd"
+		elif argument.begins_with("--trailer="):
+			script = "res://src/dev/trailer_driver.gd"
 		elif argument.begins_with("--hands="):
 			script = "res://src/dev/hands.gd"
 		elif argument.begins_with("--link="):
