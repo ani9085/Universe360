@@ -37,6 +37,13 @@ static func _workshop(t: RefCounted) -> void:
 		both.sort()
 		t.ok(not pairs.has(both), "공방: %s + %s 는 한 가지로만 이어진다" % both)
 		pairs[both] = true
+	for row: Array in Items.NEARS:
+		for both: Array in row.slice(0, -1):
+			var sorted_ := both.duplicate()
+			sorted_.sort()
+			t.ok(both.all(func(item: String) -> bool: return Items.NAMES.has(item)) and not pairs.has(sorted_), "공방: %s + %s 는 안 되는 짝이고 까닭이 있다" % both)
+			pairs[sorted_] = true
+			t.eq(Items.near(both[1], both[0]), row[-1], "공방: 차례를 바꿔 올려도 같은 까닭을 듣는다")
 	var per := [0, 0, 0]
 	for wish: Dictionary in Items.WISHES:
 		per[wish["tier"]] += 1

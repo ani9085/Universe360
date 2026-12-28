@@ -73,7 +73,8 @@ func _lay_choices(hands: bool) -> void:
 	if hands:
 		choices([{"words": Say.t("가위"), "icon": _pictures[0]}, {"words": Say.t("바위"), "icon": _pictures[1]}, {"words": Say.t("보"), "icon": _pictures[2]}])
 	else:
-		choices([{"words": Say.t("네"), "size": 34, "tall": 96.0}, {"words": Say.t("아니요"), "size": 34, "tall": 96.0}], 260.0)
+		# 셈말 "네"와 번역이 겹치지 않게 느낌표를 붙여 적는다
+		choices([{"words": Say.t("네!"), "size": 34, "tall": 96.0}, {"words": Say.t("아니요!"), "size": 34, "tall": 96.0}], 260.0)
 
 
 func _ask() -> void:
@@ -241,10 +242,12 @@ func _draw_swing(c: Control) -> void:
 		return
 	var head: Vector2 = stage.head_of(stage.guest)
 	var way := Vector2(0, 1) if _nod == 0 else Vector2(1, 0)
-	var at := head + (Vector2(150, 70) if _nod == 0 else Vector2(0, -46))
+	# 도리질은 얼굴 양옆에 하나씩. 머리 위에 두면 말풍선에 가린다
+	var at := head + (Vector2(150, 70) if _nod == 0 else Vector2(0, 150))
+	var far := 46.0 if _nod == 0 else 200.0
 	var push := way * 16.0 * sin(_clock * NOD_SWING)
 	for side: float in [-1.0, 1.0]:
-		var tip := at + way * 46.0 * side + push
+		var tip := at + way * far * side + push
 		var back := tip - way * 24.0 * side
 		var points := PackedVector2Array([tip, back + way.orthogonal() * 19.0, back - way.orthogonal() * 19.0])
 		c.draw_polyline(points + PackedVector2Array([points[0]]), Ui.INK, 9.0, true)

@@ -30,6 +30,7 @@ const WISHES: Array = [
 const RECIPES: Array = [
 	["sand", "heat", ["glass"], "모래를 아주 뜨겁게 녹였다 식히면 유리가 돼요."],
 	["glass", "glass", ["lens"], "유리 두 장을 맞대고 오래 갈면 둥근 렌즈가 돼요."],
+	["glass", "sand", ["lens"], "고운 가루로 오래 문지르면 유리가 둥글게 깎여 렌즈가 돼요. 갈릴레이 때 사람들도 젖은 돌가루로 렌즈를 갈았어요."],
 	["ice", "handaxe", ["lens"], "맑은 얼음을 둥글게 깎아도 렌즈가 돼요. 200년 전 북극을 탐험한 스코스비는 얼음 렌즈로 햇빛을 모아 불을 붙였어요."],
 	["lens", "lens", ["scope"], "렌즈 두 장을 겹치면 먼 것이 가깝게 보여요. 갈릴레이는 1609년에 망원경으로 달의 산을 봤어요."],
 	["ice", "spark", ["hydrogen", "oxygen"], "얼음 녹인 물에 전기를 흘리면 수소와 산소로 나뉘어요."],
@@ -48,13 +49,28 @@ const RECIPES: Array = [
 	["brick", "brick", ["house"], "벽돌을 두껍게 쌓은 집은 우주에서 오는 방사선도 조금 막아 줘요."],
 	["brick", "heat", ["warmbrick"], "벽돌은 열을 오래 품어요. 옛날 사람들은 달군 벽돌을 천에 싸서 이불 속에 넣고 잤어요."],
 	["ice", "water", ["igloo"], "얼음 덩이 사이에 물을 바르면 얼면서 딱 붙어요. 얼음은 우주 방사선도 막아 줘서, 화성에 얼음집을 짓자는 연구도 있어요."],
-	["glass", "spark", ["lamp"], "유리 속에서 전기가 빛을 내요. 불꽃이 없으니 산소가 없는 화성에서도 켜져요."],
+	["glass", "spark", ["lamp"], "유리 속에서 전기가 빛을 내요. 불꽃이 아니라서 산소가 거의 없는 화성에서도 켜져요."],
 	["heat", "oxygen", ["torch"], "화성 공기에는 산소가 거의 없어서 불이 금방 꺼져요. 산소를 곁들여야 횃불이 타요."],
 	["iron", "glass", ["greenhouse"], "쇠 뼈대에 유리를 끼운 온실이에요. 화성의 햇빛은 지구의 절반쯤이라, 온기를 가둬야 채소가 자라요."],
 	["lamp", "water", ["lettuce"], "전등 빛과 물로 상추를 길렀어요. 우주정거장에서도 2015년에 이렇게 기른 상추를 맛봤어요."],
 	["iron", "heat", ["hammer"], "달군 쇠를 두드리면 연장이 돼요."],
 	["sand", "water", ["castle"], "모래에 물을 조금 섞으면 모래성이 서요."],
 	["iron", "spark", ["magnet"], "쇠막대에 감은 전선으로 전기를 흘리면 자석이 돼요."],
+]
+
+## 될 것 같지만 안 되는 짝. 왜 안 되는지가 다음 길을 귀띔한다 [[재료, 재료], …, 까닭]
+const NEARS: Array = [
+	[["glass", "rock"], ["glass", "handaxe"], "돌은 너무 거칠어서 유리에 금이 가요. 더 고운 가루로 갈면 어떨까요?"],
+	[["glass", "heat"], "유리가 말랑해졌다가 그대로 굳었어요. 렌즈를 만들려면 갈아야 해요."],
+	[["glass", "lens"], "렌즈가 한 장 더 있으면 먼 것이 가깝게 보일 거예요."],
+	[["ice", "rock"], "뭉툭한 돌로는 얼음이 부서지기만 해요. 날이 선 도구가 있어야 깎을 수 있어요."],
+	[["soil", "water"], "흙이 말랑한 반죽이 됐어요. 불에 구워야 단단해져요."],
+	[["heat", "air"], "화성 공기에는 산소가 거의 없어서 불이 사그라들어요. 산소가 있으면 잘 탈 거예요."],
+	[["heat", "hydrogen"], ["heat", "methane"], ["heat", "monoxide"], "산소가 없어서 타지 않아요. 산소와 만나게 해 봐요."],
+	[["iron", "oxygen"], ["iron", "water"], "쇠가 붉게 녹슬었어요. 화성의 흙이 붉은 것도 이렇게 녹슨 쇠 때문이에요."],
+	[["iron", "hydrogen"], ["iron", "methane"], ["iron", "monoxide"], "연료를 태울 산소도 함께 있어야 로켓이 날아요."],
+	[["spark", "sand"], ["spark", "rock"], ["spark", "soil"], "마른 돌과 모래에는 전기가 잘 흐르지 않아요."],
+	[["lamp", "ice"], ["lamp", "soil"], "물이 있어야 채소가 자라요. 얼음을 녹여 볼까요?"],
 ]
 
 const ART := {
@@ -130,6 +146,14 @@ static func way_for(wish: Dictionary, have: Array) -> Array:
 		if one != null and (best.is_empty() or one.size() < best.size()):
 			best = one
 	return best
+
+
+## 될 것 같지만 안 되는 짝이면 그 까닭. 아니면 빈 글
+static func near(a: String, b: String) -> String:
+	for row: Array in NEARS:
+		if [a, b] in row or [b, a] in row:
+			return row[-1]
+	return ""
 
 
 static func mix(a: String, b: String) -> Array:

@@ -5,6 +5,7 @@ extends RefCounted
 
 const SOFT := 1.0              ## 옅어지는 폭
 
+var within := Rect2()          ## 넓이가 있으면 이 안에만 그린다(봉투 밖으로 얼룩이 번지지 않게)
 var _spots := PackedVector2Array()
 var _colors := PackedColorArray()
 var _corners := PackedInt32Array()
@@ -77,6 +78,9 @@ func quad(points: PackedVector2Array, color: Color) -> void:
 
 
 func flush(to: CanvasItem) -> void:
+	if within.has_area():
+		for index: int in range(_spots.size()):
+			_spots[index] = _spots[index].clamp(within.position, within.end)
 	if not _corners.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(to.get_canvas_item(), _corners, _spots, _colors)
 	_spots = PackedVector2Array()

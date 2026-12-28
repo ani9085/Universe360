@@ -88,7 +88,9 @@ func _draw() -> void:
 	_draw_address(font)
 	if clean < 1.0:
 		_stain(1.0 - clean)
+		_ink.within = Rect2(Vector2.ZERO, CARD)
 		_ink.flush(self)
+		_ink.within = Rect2()
 	if clean >= 1.0:
 		_draw_seal(font)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

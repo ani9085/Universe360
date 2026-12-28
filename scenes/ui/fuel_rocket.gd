@@ -121,14 +121,25 @@ func _draw_front() -> void:
 	var high := Ui.fitted(words, "bold", 24, area.size.x - 24.0)
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
 	var at := Vector2(area.get_center().x - wide * 0.5, middle + high * 0.36)
+	if _flag >= 0.0:                             # 깃대가 글을 지나가면 넓은 쪽으로 비켜 적는다
+		var pole := _pole(area)
+		if pole > at.x - 10.0 and pole < at.x + wide + 10.0:
+			if area.end.x - pole > pole - area.position.x:
+				at.x = minf(pole + 14.0, area.end.x - wide - 8.0)
+			else:
+				at.x = maxf(pole - 14.0 - wide, area.position.x + 8.0)
 	_front.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, 10, Ui.STAMP_PAPER)
 	_front.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.INK)
+
+
+func _pole(area: Rect2) -> float:
+	return area.position.x + clampf(area.size.x * _flag, 3.0, area.size.x - 3.0)
 
 
 func _draw_flag(area: Rect2) -> void:
 	var enough := _paid or _value >= _flag - 0.0001
 	var mark := 34.0 if _paid else 0.0           # 소인이 찍힐 자리
-	var x := area.position.x + clampf(area.size.x * _flag, 3.0, area.size.x - 3.0)
+	var x := _pole(area)
 	var top := 4.0
 	_front.draw_line(Vector2(x, area.end.y - 2.0), Vector2(x, top), Ui.INK, 5.0, true)
 	_front.draw_line(Vector2(x, area.end.y - 3.0), Vector2(x, top + 1.0), Ui.STAMP_PAPER if enough else Ui.POSTBOX, 2.0, true)

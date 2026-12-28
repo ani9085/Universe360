@@ -375,6 +375,7 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 |---|---|
 | 스코스비가 얼음 렌즈로 불을 붙임 | [Nunatsiaq News](https://nunatsiaq.com/stories/article/taissumani_april_8/) (스코스비의 글을 옮겨 적은 기사. 원문의 쪽은 찾지 못함) |
 | 갈릴레이가 1609년에 망원경으로 달의 산을 봄 | [NASA](https://solarsystem.nasa.gov/news/2009/02/25/our-solar-system-galileos-observations-of-the-moon-jupiter-venus-and-the-sun), [시데레우스 눈치우스](https://en.wikipedia.org/wiki/Sidereus_Nuncius) |
+| 갈릴레이 때는 젖은 금강사(단단한 돌가루)로 렌즈를 갊 | [Museo Galileo, Lens-making](https://catalogue.museogalileo.it/multimedia/LensmakingBis.html). 화면에서는 모래와 유리의 짝이지만, 옛사람이 모래로 갈았다고는 적지 않음 |
 | 화성 공기에서 산소를 떼어 냄(MOXIE, 2021~2023년에 모두 122 g) | [NASA](https://www.nasa.gov/missions/mars-2020-perseverance/nasas-oxygen-generating-experiment-moxie-completes-mars-mission/) |
 | 이산화탄소와 수소에서 메탄과 물(사바티에 반응) | [NASA NTRS 20170007818](https://ntrs.nasa.gov/citations/20170007818), [Sabatier reaction](https://en.wikipedia.org/wiki/Sabatier_reaction) |
 | 일산화탄소와 산소도 로켓 연료가 되지만 메탄보다 힘이 약함(비추력 292초와 379초) | [NASA NTRS 19910014990](https://ntrs.nasa.gov/citations/19910014990), [20120001775](https://ntrs.nasa.gov/api/citations/20120001775/downloads/20120001775.pdf) |

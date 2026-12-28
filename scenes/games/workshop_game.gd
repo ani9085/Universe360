@@ -27,6 +27,7 @@ var _flame: MeshInstance3D
 var _cursor := 0
 var _wasted := 0
 var _streak := 0
+var _heard: Array = []                  ## 이번 판에서 이미 들은, 안 되는 까닭
 var _state := "pick"                      ## pick → strike → show
 var _clock := 0.0
 var _made: Array = []
@@ -74,6 +75,7 @@ func begin() -> void:
 	_cursor = 0
 	_wasted = 0
 	_streak = 0
+	_heard = []
 	_state = "pick"
 	_drag = ""
 	write(_title, Say.t(_wish["words"]))
@@ -485,11 +487,16 @@ func _forge() -> void:
 	_clock = 0.0
 	_made = []
 	var recipe := Items.mix(_slots[0], _slots[1])
-	if recipe.is_empty():
+	var near := Items.near(_slots[0], _slots[1])
+	if recipe.is_empty() and not near.is_empty() and near not in _heard:
+		_heard.append(near)          # 처음 듣는 까닭은 헛손질이 아니다
+		write(_words, Say.t(near))
+		Sfx.play("pop")
+	elif recipe.is_empty():
 		_wasted += 1
 		_streak += 1
 		var both: String = Say.both(Korean.josa(Say.t(Items.NAMES[_slots[0]]), "와"), Say.t(Items.NAMES[_slots[1]])) if _slots[0] != _slots[1] else Say.t("%s 두 개") % Say.t(Items.NAMES[_slots[0]])
-		write(_words, Say.t("%s만으로는 아무 일도 일어나지 않아요.") % both)
+		write(_words, Say.t("%s만으로는 아무 일도 일어나지 않아요.") % both if near.is_empty() else Say.t(near))
 		Sfx.play("miss")
 		if _streak >= 2:
 			_hint()
