@@ -42,9 +42,9 @@ func full() -> bool:
 	return get_children().filter(func(slip: Node) -> bool: return not slip.get_meta("leaving", false)).size() >= LIMIT
 
 
-## 미뤄 두었다가 낸 쪽지를 아직 읽는 중인가. 그동안에는 다음 것을 내지 않는다(글을 천천히 읽는 어린이도 한 장씩 따라오게)
+## 떠 있는 쪽지를 아직 읽는 중인가. 그동안에는 다음 소식을 내지 않는다(글을 천천히 읽는 어린이도 한 장씩 따라오게)
 func reading() -> bool:
-	return get_children().any(func(slip: Node) -> bool: return slip.get_meta("late", false) and _unread(slip))
+	return get_children().any(_unread)
 
 
 ## 아직 다 읽지 못했을 쪽지인가

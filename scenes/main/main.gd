@@ -372,7 +372,8 @@ func time_held() -> bool:
 func toast(message: String, kind: String = "info") -> void:
 	if message.is_empty():
 		return
-	if kind != "error" and (_hush() or _toasts.full()):
+	var after: bool = _in_game and not _sheet_holds and _toasts.reading()      # 여행하는 동안에는 앞 쪽지를 읽은 다음에. 종이에서 누른 것의 대답은 바로 보인다
+	if kind != "error" and (after or _hush() or _toasts.full()):
 		_wait_turn([message, kind])
 		return
 	_put_off(_toasts.show_message(message, kind))
