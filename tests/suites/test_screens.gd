@@ -218,6 +218,14 @@ static func _faces(t: RefCounted) -> void:
 	t.ok(farthest <= Walker.TALK_FAR, "카메라는 %.0f m 까지만 물러난다(가장 멀리 %.1f m)" % [Walker.TALK_FAR, farthest])
 	t.eq(Walker.talk_view(0.62, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 짧으면 늘 보던 자리 그대로다")
 	t.eq(Walker.talk_view(1.0, 3.3, 7.6, LENS), Vector2(Walker.TALK_NEAR, Walker.TALK_LOOK), "종이가 없을 때도 그대로다")
+	# 비탈에서 하나는 높이, 하나는 낮게 서 있을 때
+	var slopes: Array = []
+	for rise: float in [1.0, 2.0, 3.0, 4.0]:
+		for edge: float in [0.45, 0.55, 0.62, 1.0]:
+			var seen := Walker.talk_view(edge, 3.3 - rise, 7.9 + rise, LENS)
+			if Walker.talk_row(7.9 + rise, seen.x, seen.y, LENS) < 0.02 or Walker.talk_row(3.3 - rise, seen.x, seen.y, LENS) > edge:
+				slopes.append([rise, edge])
+	t.eq(slopes, [], "비탈에서 높이 선 이의 헬멧도 잘리지 않고, 낮게 선 이의 턱도 종이에 가리지 않는다")
 
 
 static func _pointing(t: RefCounted) -> void:

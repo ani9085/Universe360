@@ -77,6 +77,7 @@ var clear_sky := 0.0             ## 1 이면 구름과 안개를 걷어 낸 하�
 var bodies: Array = []           ## 하늘에 뜬 천체 [{node, way, degrees}]
 var _soil: ShaderMaterial        ## 땅의 재질
 var _lap_by: Object
+var _huts: Array = []            ## 딸린 집 [{way, radius, refs: [[묶음, 번호, 제자리]]}]. 길을 빌린 놀이가 잠깐 치운다
 var ring_up := Vector3.ZERO      ## 고리에 선 마을에서 고리 판의 위쪽. 다른 곳은 0
 
 var _raised := false             ## 산을 얹었는가
@@ -1122,8 +1123,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 			var shift := Clay.to_vector(pivots[part]) if pivots.has(part) else Vector3.ZERO
 			for index: int in range(items.size()):
 				many.set_instance_transform(index, (items[index]["transform"] as Transform3D).translated_local(shift) if hut else items[index]["transform"])
-				if not hut:
-					items[index]["refs"].append([many, index])
+				items[index]["refs"].append([many, index, many.get_instance_transform(index)] if hut else [many, index])
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
 			var kind: String = bundle["materials"][part]
@@ -1170,8 +1170,15 @@ func _add_cottages(groups: Dictionary) -> void:
 		if not groups.has(key):
 			groups[key] = []
 		var at: Transform3D = seat(str(look["house"]), flat, 0.0, house["door"], 0.0, house["size"])[0]
-		groups[key].append({"transform": at, "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false})
+		var item := {"transform": at, "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false}
+		groups[key].append(item)
+		var from := clear_spots.size()
 		_block(str(look["house"]), at, float(house["size"]))
+		var wide := 0.0
+		for spot: Dictionary in clear_spots.slice(from):
+			spot["hut"] = true
+			wide = maxf(wide, float(spot["radius"]))
+		_huts.append({"way": PlanetMap.normal_at(flat.x, flat.y), "radius": wide, "refs": item["refs"]})
 
 
 ## 발치의 풀포기·조약돌·얼음 조각. 몇 개씩 모여 난다.
@@ -1306,6 +1313,7 @@ func _clear(item: Dictionary) -> void:
 
 
 ## 행성을 한 바퀴 도는 길을 땅에 그리고 그 위의 것들을 치운다. axis 는 길이 도는 축, by 는 길을 빌린 놀이.
+## 길에 걸리는 딸린 집은 놀이하는 동안만 비켜 두었다가 hide_lap 에서 제자리에 돌려놓는다. 치우지 않으면 주인공이 집 속으로 달린다.
 func show_lap(axis: Vector3, by: Object) -> void:
 	_lap_by = by
 	_soil.set_shader_parameter("lap", axis)
@@ -1313,6 +1321,14 @@ func show_lap(axis: Vector3, by: Object) -> void:
 		var way := PlanetMap.normal_at(item["flat"].x, item["flat"].y)
 		if absf(asin(clampf(way.dot(axis), -1.0, 1.0))) * RADIUS < 11.0 + minf(float(item["wide"]), 5.0):
 			_clear(item)
+	for hut: Dictionary in _huts:
+		_tuck(hut, absf(asin(clampf((hut["way"] as Vector3).dot(axis), -1.0, 1.0))) * RADIUS < 11.0 + float(hut["radius"]))
+
+
+func _tuck(hut: Dictionary, away: bool) -> void:
+	for spot: Array in hut["refs"]:
+		var full: Transform3D = spot[2]
+		(spot[0] as MultiMesh).set_instance_transform(spot[1], Transform3D(full.basis * 0.0001, full.origin) if away else full)
 
 
 ## 빌린 놀이가 끝나면 길을 지운다. 그사이 다른 놀이가 빌렸으면 그대로 둔다.
@@ -1320,6 +1336,8 @@ func hide_lap(by: Object) -> void:
 	if _lap_by == by:
 		_lap_by = null
 		_soil.set_shader_parameter("lap", Vector3.ZERO)
+		for hut: Dictionary in _huts:
+			_tuck(hut, false)
 
 
 ## 카메라와 인형들(ends) 사이를 가리는 나무와 바위를 잠깐 움츠린다. 비켜나면 다시 자란다.

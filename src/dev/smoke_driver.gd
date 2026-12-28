@@ -365,6 +365,7 @@ func _meet(shot_name: String = "") -> void:
 	await _press("그림 그려 보이기" if draws else "손 흔들기", talk)
 	await _wait(1.0)
 	_check(talk._page == "understood", "몸짓으로 마음이 통한다")
+	_check(talk._index in Schema.bond_of(_state(), talk._where)["greeted"], "몸짓이 통하자마자 인사한 것으로 적힌다")
 	if draws:
 		_check(is_instance_valid(_main.view._drawing), "땅에 우체통을 그린다")
 		await _wait(4.0)

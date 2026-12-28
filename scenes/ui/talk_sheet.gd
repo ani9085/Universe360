@@ -61,6 +61,7 @@ var _links: HBoxContainer
 var _last: Dictionary = {}
 var _praise := 0
 var _hello := ""               ## 방금 첫인사로 고른 몸짓
+var _recorded := false         ## 이번 이야기에서 인사를 적었다
 
 
 func setup_talk(main: Node, place: String, index: int) -> void:
@@ -149,11 +150,19 @@ func _fold() -> void:
 			one.add_theme_font_size_override("font_size", size_)
 
 
-func _greet() -> void:
+## 몸짓이 통한 그 순간에 인사한 것으로 적는다. 이야기를 다 듣지 않고 덮거나 껐다 켜도 다시 인사하지 않는다.
+func _record_hello() -> void:
+	if _recorded or _index in Schema.bond_of(_main.session.state(), _where)["greeted"]:
+		return
 	var hello := {"type": "GREET", "place_id": _where, "neighbour_id": _index}
 	if not _hello.is_empty():
 		hello["hello"] = _hello
+	_recorded = true               # 친구의 컴퓨터에서는 상태가 조금 늦게 바뀐다
 	_main.session.dispatch(hello)
+
+
+func _greet() -> void:
+	_record_hello()
 	_say(_person["hello"])
 	cheered.emit.call_deferred(_person.get("mood", "happy"))
 	_show_word()
@@ -235,8 +244,8 @@ func _lower(on: bool) -> void:
 func _gesture(kind: String) -> void:
 	_page = "understood"
 	_hello = kind
+	_record_hello()
 	gestured.emit("hello:" + kind)
-	Sfx.play("found")
 	Ui.clear(_extra)
 	_speech.hush()
 	_speech.say(Say.t(Greetings.answer(_where, kind)) % Korean.josa(_person["name"], "이"))

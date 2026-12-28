@@ -687,7 +687,12 @@ static func look_for(eye: float, low: float, far: float, row: float, fov: float)
 static func talk_view(edge: float, low: float, high: float, fov: float) -> Vector2:
 	var hem := edge - TALK_HEM
 	if talk_row(low, TALK_NEAR, TALK_LOOK, fov) <= hem:
-		return Vector2(TALK_NEAR, TALK_LOOK)
+		if talk_row(high, TALK_NEAR, TALK_LOOK, fov) >= TALK_SKY:
+			return Vector2(TALK_NEAR, TALK_LOOK)
+		# 비탈에서는 한쪽이 높이 서서 정수리가 잘린다. 얼굴이 종이에 닿지 않으면 고개만 든다
+		var up_look := look_for(TALK_EYE, high, TALK_NEAR, TALK_SKY, fov)
+		if talk_row(low, TALK_NEAR, up_look, fov) <= hem:
+			return Vector2(TALK_NEAR, up_look)
 	var far := TALK_NEAR
 	while far < TALK_FAR and talk_row(high, far, look_for(TALK_EYE, low, far, hem, fov), fov) < TALK_SKY:
 		far += 0.5
