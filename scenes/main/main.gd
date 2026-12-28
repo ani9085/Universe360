@@ -104,6 +104,9 @@ var _fade: ColorRect
 var _sheet: Control
 var _sheet_holds := false
 var _late_toasts: Array = []      ## 놀이하는 동안 온 쪽지
+var _level_told := {}             ## 곳 → 마지막으로 알린 친밀도 소식
+var _answer := ""                 ## 방금 누른 것의 대답
+var _delivered := ""              ## 편지를 전한 대답. 답장을 읽으며 이미 안 것이다
 var _view_kind := ""
 var _map_open := false
 var _back_at := -1000             # 뒤로 가기를 마지막으로 들은 때(ms)
@@ -315,6 +318,8 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
 	if holds:
 		_put_off(_toasts.sweep(_in_game))
+	if sheet.get("quiet_toasts") == true:
+		_forget(_delivered)                 # 답장을 읽고 곧바로 놀이를 하면, 편지를 전했다는 소식은 놀이 뒤에 다시 꺼내지 않는다
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 	Sfx.play("open", 0.5)
 
@@ -372,7 +377,7 @@ func time_held() -> bool:
 func toast(message: String, kind: String = "info") -> void:
 	if message.is_empty():
 		return
-	var after: bool = _in_game and not _sheet_holds and _toasts.reading()      # 여행하는 동안에는 앞 쪽지를 읽은 다음에. 종이에서 누른 것의 대답은 바로 보인다
+	var after: bool = _in_game and not _sheet_holds and (_toasts.reading() or not _late_toasts.is_empty())      # 여행하는 동안에는 온 차례대로, 앞 쪽지를 읽은 다음에. 종이에서 누른 것의 대답은 바로 보인다
 	if kind != "error" and (after or _hush() or _toasts.full()):
 		_wait_turn([message, kind])
 		return
@@ -392,6 +397,11 @@ func news(message: String, kind: String = "info") -> void:
 func _wait_turn(slip: Array) -> void:
 	if slip not in _late_toasts:
 		_late_toasts.append(slip)
+
+
+## 새 소식이 와서 낡은 것은 기다리던 줄에서 뺀다.
+func _forget(words: String) -> void:
+	_late_toasts = _late_toasts.filter(func(slip: Array) -> bool: return slip[0] != words)
 
 
 ## 떠 있다가 거둔 쪽지는 기다리던 것보다 먼저 온 것이라 앞에 선다.
@@ -1057,23 +1067,30 @@ func _on_state_changed(state: Dictionary) -> void:
 	_apply_screen(state)
 	hud.refresh(state)
 	if not _loading:
-		for entry: Dictionary in state["log"]:
-			if int(entry["seq"]) <= _last_log_seq:
-				continue
-			if entry["kind"] == "LETTER":
-				hud.letter_arrived(str(entry["text"]))
-				Sfx.play("letter")
-			elif TOAST_LOG_KINDS.has(entry["kind"]) and _worth_telling(entry, state):
-				news(str(entry["text"]), TOAST_LOG_KINDS[entry["kind"]])
-				if entry["kind"] == "LEVEL":
-					Sfx.play("mission")
-			if entry["kind"] == "BOX":
-				_note_boxes(state)
+		_tell_log(state)
 	_last_log_seq = int(state["log_seq"])
 	if capsule_due() and _capsule_told != int(state["capsule"]["written"]):
 		_capsule_told = int(state["capsule"]["written"])
 		hud.letter_arrived(Say.t("시간 우체통에서 그때의 내가 보낸 편지가 왔어요. 우표첩을 열어 보세요."))
 		Sfx.play("letter")
+
+
+## 지난번에 본 뒤로 기록에 새로 적힌 것 가운데 알릴 것을 알린다.
+func _tell_log(state: Dictionary) -> void:
+	for entry: Dictionary in state["log"]:
+		if int(entry["seq"]) <= _last_log_seq:
+			continue
+		if entry["kind"] == "LETTER":
+			hud.letter_arrived(str(entry["text"]))
+			Sfx.play("letter")
+		elif TOAST_LOG_KINDS.has(entry["kind"]) and _worth_telling(entry, state):
+			if entry["kind"] == "LEVEL":            # 놀이 한 판에 두 단계가 오르면 마지막 것만 알린다
+				_forget(_level_told.get(entry["body_id"], ""))
+				_level_told[entry["body_id"]] = str(entry["text"])
+				Sfx.play("mission")
+			news(str(entry["text"]), TOAST_LOG_KINDS[entry["kind"]])
+		if entry["kind"] == "BOX":
+			_note_boxes(state)
 
 
 func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
@@ -1167,6 +1184,8 @@ func _on_command_done(type: String, ok: bool) -> void:
 		Sfx.play("error")
 	elif COMMAND_SOUNDS.has(type):
 		Sfx.play(COMMAND_SOUNDS[type])
+	if ok and type == "DELIVER":
+		_delivered = _answer
 
 
 ## 지금 있는 곳의 일은 바로 알리고, 떠나 있는 기지가 스스로 지은 일은 가끔만 알린다.
@@ -1181,6 +1200,7 @@ func _worth_telling(entry: Dictionary, state: Dictionary) -> bool:
 
 func _on_notice(message: String, kind: String) -> void:
 	if _in_game and not _loading:
+		_answer = message
 		toast(message, kind)
 
 

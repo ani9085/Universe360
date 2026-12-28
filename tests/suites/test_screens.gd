@@ -34,6 +34,7 @@ static func run(t: RefCounted) -> void:
 	_uncovered(t)
 	_while_reading(t)
 	_crowded(t)
+	_in_turn(t)
 	_outside(t)
 	_faces(t)
 	_pointing(t)
@@ -178,6 +179,33 @@ static func _crowded(t: RefCounted) -> void:
 	main.close_sheet()
 	_pass(main, 0.1)
 	t.eq(_shown(main) + main._late_toasts.map(func(slip: Array) -> String: return slip[0]), ["하나", "별을 땄어요."], "놀이가 끝나면 차례대로 나온다")
+	_clear(main)
+
+
+## 첫 편지를 전하고 첫 놀이까지 하고 나오면 그동안의 소식이 한꺼번에 밀려 있다
+static func _in_turn(t: RefCounted) -> void:
+	t.suite("screens — 밀린 소식은 온 차례대로, 낡은 것은 빼고")
+	var main := _desk(t)
+	var state: Dictionary = main.session.state().duplicate(true)
+	var level := func(words: String) -> void:
+		Schema.add_log(state, "LEVEL", words, "sol.earth.moon")
+		main._tell_log(state)
+		main._last_log_seq = int(state["log_seq"])
+	main.open_sheet(Game.new())                                    # 답장을 읽는 동안
+	level.call("이제 아는 사이예요. 연료 탱크가 50으로 커졌어요.")
+	main._on_notice("절구에게 편지를 전했어요.", "good")
+	main._on_command_done("DELIVER", true)
+	main.news("'시간의 화살' 편지가 도착했어요.", "letter")
+	main.open_sheet(Game.new())                                    # 이어서 한 놀이
+	main.close_sheet()
+	level.call("이제 친구예요. 연료 탱크가 60으로 커졌어요.")
+	main._on_notice("별 3개!", "good")
+	main.toast("다음 편지는 화성에 사는 망치에게 가요.", "letter")
+	_pass(main, 0.1)
+	for words: String in ["'시간의 화살' 편지가 도착했어요.", "이제 친구예요. 연료 탱크가 60으로 커졌어요.", "별 3개!", "다음 편지는 화성에 사는 망치에게 가요."]:
+		t.eq(_shown(main), [words], "온 차례대로 한 장씩 나온다")
+		_pass(main, 6.0)
+	t.eq(_shown(main) + main._late_toasts, [], "낡은 소식은 나오지 않는다")
 	_clear(main)
 
 
