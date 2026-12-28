@@ -32,8 +32,9 @@ func refusal(state: Dictionary, fare: int) -> String:
 	var tank: int = _balance.fuel_capacity_for(state)
 	if fare > tank:
 		return Say.t("연료 탱크에 %d까지만 담을 수 있어요. 이웃과 친해지면 탱크가 커져요.") % tank
-	if int(state["ship"]["fuel"]) * 100 < fare * int(_rules().get("least_percent", 50)):
-		return Say.t("연료가 %d 모자라요. 이웃과 놀거나 부탁을 들어주면 연료가 차요.") % (fare - int(state["ship"]["fuel"]))
+	var least := int(ceil(fare * int(_rules().get("least_percent", 50)) / 100.0))
+	if int(state["ship"]["fuel"]) < least:
+		return Say.t("연료를 %d만 더 모으면 떠나 볼 수 있어요. 이웃과 놀거나 부탁을 들어주면 차요.") % (least - int(state["ship"]["fuel"]))
 	return ""
 
 

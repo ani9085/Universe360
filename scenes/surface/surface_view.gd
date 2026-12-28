@@ -104,7 +104,7 @@ var _began := 0                    ## 지금 놀이를 시작한 시각(tick)
 var _talking := -1
 var _chat_wait := 3.0         ## 이야기하는 둘이 다음에 몸을 움직일 때까지(초)
 var _asked := -1              ## 이웃이 알려 준 숨은 물건
-var _sought := -1             ## 국장님의 쪽지를 받고 찾아가는, 아직 인사하지 않은 이웃
+var _sought := -1             ## 우표값을 풀러 찾아가는, 아직 인사하지 않은 이웃
 var _press := Vector2.INF
 var _dragging := false
 var _landing := true
@@ -990,8 +990,11 @@ func _show_pins() -> void:
 		var state: Dictionary = _session.state()
 		var target := _wanted()
 		var greeted: Array = Schema.bond_of(state, _place)["greeted"]
-		if _sought in greeted:
+		# 새 이웃 한 명만 만나면 우표값이 풀리는 때에는, 쪽지를 기다리지 않고 가장 가까운 새 이웃을 가리킨다
+		if _sought in greeted or not _session.navigation.postage.one_more(state):
 			_sought = -1
+		elif _sought < 0 and target < 0 and _main.duel == null:
+			_sought = _newcomer()
 		for person: Dictionary in folk.people:
 			var index: int = person["index"]
 			var way: Vector3 = folk.way_of(index)

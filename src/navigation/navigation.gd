@@ -41,7 +41,7 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	if route.is_empty():
 		return _quote(false, "INVALID_TARGET", Say.t("%s에는 우체국 길이 없어요. 우표값이 적힌 곳으로 떠나요.") % target_name)
 	if ship["fuel"] < route["fuel"]:
-		if postage.ready(state, target_id):
+		if postage.ready(state, target_id) or postage.returning(state, target_id):
 			var helped := _quote(true, "OK", "", int(ship["fuel"]), int(route["ticks"]))
 			helped["help"] = int(route["fuel"]) - int(ship["fuel"])
 			helped["message"] = Say.t("모자란 연료 %d만큼은 우체국이 내요.") % helped["help"]
@@ -60,14 +60,15 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
 
 
-## 우체국의 도움을 받으려면 무엇을 하면 되는지. 편지를 맡긴 마을을 떠나 있으면 그 마을의 이름을 댄다.
+## 우체국의 도움을 받으려면 무엇을 하면 되는지. 가장 쉬운 일 하나(새 이웃에게 인사하기)만 말하고, 나머지는 할 일 종이의 그림이 보여 준다.
+## 편지를 맡긴 마을을 떠나 있으면 그 마을의 이름을 댄다. 돌아가는 우표값도 우체국이 낸다.
 func _postage_tip(state: Dictionary) -> String:
 	var giver: String = postage.giver(state)
 	if giver == state["ship"]["body_id"]:
-		return Say.t("이곳에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
-				else Say.t("이곳에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
-	var words := Say.t("편지를 맡긴 %s에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
-			else Say.t("편지를 맡긴 %s에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
+		return Say.t("아직 인사하지 않은 이웃에게 인사해 봐요. 모자란 우표값은 우체국이 낼게요.") if postage.played(state) \
+				else Say.t("놀이 한 판을 하고, 새 이웃에게도 인사해 봐요. 모자란 우표값은 우체국이 낼게요.")
+	var words := Say.t("편지를 맡긴 %s에서 새 이웃에게 인사해 봐요. 돌아가는 길까지, 모자란 우표값은 우체국이 낼게요.") if postage.played(state) \
+			else Say.t("편지를 맡긴 %s에서 한 판 놀고, 새 이웃에게도 인사해 봐요. 돌아가는 길까지, 모자란 우표값은 우체국이 낼게요.")
 	return Say.tight(words % Say.named(_catalog.short_name(giver)))
 
 
