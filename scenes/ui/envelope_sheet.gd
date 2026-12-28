@@ -14,10 +14,13 @@ var _face: Control
 var _words: Label
 var _acts: HBoxContainer
 var _back := true
+var _then := Callable()
 
 
-func setup_envelope(main: Node) -> void:
+## then: 비어 있던 한가운데를 고른 다음에 이어서 할 일
+func setup_envelope(main: Node, then: Callable = Callable()) -> void:
 	_main = main
+	_then = then
 	var state: Dictionary = main.session.state()
 	setup(Say.t("서윤의 봉투"), 860, {"subtitle": Say.t("편지를 받은 이웃들이 뒷면에 그림을 하나씩 보태요. 지금까지 %d장이에요.") % MemoryEnvelope.gather(main.session).size()})
 	_holder = CenterContainer.new()
@@ -42,7 +45,10 @@ func _ask() -> void:
 	pick.picked.connect(func(mark: String) -> void:
 		if _main.session.dispatch({"type": "MARK", "mark": mark})["ok"]:
 			Sfx.play("stamp")
-		_show(true)
+		if _then.is_valid():
+			_then.call()
+		else:
+			_show(true)
 	)
 	_acts.add_child(pick)
 

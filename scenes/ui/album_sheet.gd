@@ -29,7 +29,7 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		_tabs[id] = tab
 		tabs.add_child(tab)
 	if int(state["mail"]) > 0:
-		add_to_head(Ui.button(Say.t("서윤의 봉투 보기"), func() -> void: main.open_envelope(), Ui.SMALL))
+		add_to_head(Ui.button(Say.t("봉투에 그림 그리기") if str(state["mark"]).is_empty() else Say.t("서윤의 봉투 보기"), func() -> void: main.open_envelope(), Ui.SMALL))
 	if LostMail.open(state, main.session.worlds.world_ids()):
 		add_to_head(Ui.button(Say.t("지워진 편지 보기"), func() -> void: main.open_lost(), Ui.SMALL))
 	if not Demo.on:

@@ -387,6 +387,10 @@ func _show_choices(all: bool = false) -> void:
 		first = Ui.action(Say.t("지도 펴고 떠나기"), func() -> void: wants_chart.emit())
 		_acts.add_child(first)
 		mine = true
+	elif _mark_waits(state):
+		first = Ui.action(Say.t("봉투에 그림 그리기"), _show_marks.bind(_show_choices.bind(false)))
+		_acts.add_child(first)
+		mine = true
 	var lost := LostMail.held(state)
 	if not lost.is_empty() and _where != Schema.EARTH and _where not in LostMail.asked(state, lost["id"]):
 		var show := Ui.button(Say.t("지워진 봉투 보여 주기"), _show_lost.bind(lost)) if mine else Ui.action(Say.t("지워진 봉투 보여 주기"), _show_lost.bind(lost))
@@ -434,6 +438,12 @@ func _show_choices(all: bool = false) -> void:
 	if first == null:
 		first = _acts.get_child(_acts.get_child_count() - 1)
 	Ui.focus(first)
+
+
+## 첫 그림을 고르지 않고 덮었던 봉투. 달의 절구에게 돌아오면 다시 고를 수 있다
+func _mark_waits(state: Dictionary) -> bool:
+	var first: Dictionary = _main.session.worlds.delivery(0)
+	return int(state["mail"]) > 0 and str(state["mark"]).is_empty() and first["to"] == _where and first["to_name"] == _person["name"]
 
 
 ## 놀이 단추의 글. 쉬는 동안에는 맨 위 단추 하나만 남은 시간을 알린다.
@@ -524,6 +534,9 @@ func _show_reply(post: Dictionary) -> void:
 
 ## 체험판의 마지막 할 일. 별을 다녀온 서윤의 봉투를, 첫 그림을 함께 고른 절구에게 보여 준다.
 func _show_pictures() -> void:
+	if str(_main.session.state()["mark"]).is_empty():
+		_show_marks(_show_pictures, true)           # 한가운데가 빈 봉투로는 끝나지 않는다
+		return
 	_page = "letter"
 	_main.read_quietly(true)
 	gestured.emit("lend")
@@ -553,8 +566,9 @@ func _show_pictures() -> void:
 	Ui.focus(back)
 
 
-## 서윤의 봉투 한가운데에 그릴 그림을 고른다. 달에서 절구와 고르고, 그 전에 저장한 여행이면 다음 답장에서 고른다.
-func _show_marks(after: Callable) -> void:
+## 서윤의 봉투 한가운데에 그릴 그림을 고른다. 달에서 절구와 고르고, 고르지 않고 덮었으면 다음 답장에서 다시 고른다.
+## late: 이웃들의 그림이 모인 다음에야 절구에게 돌아와 고르는 것
+func _show_marks(after: Callable, late: bool = false) -> void:
 	_page = "mark"
 	Ui.clear(_extra)
 	Ui.clear(_acts)
@@ -562,6 +576,8 @@ func _show_marks(after: Callable) -> void:
 	if _small:
 		_quiet()
 		_extra.add_child(Ui.para(Say.t("서윤의 봉투에 할머니의 소원을 떠올리게 할 그림을 그려요."), _spread(Say.t("봉투 챙기기")), Ui.BODY, Ui.INK))
+	elif late:
+		_say(Say.t("어라, 한가운데가 비어 있네! 여긴 너랑 내가 그리기로 한 자리잖아. 할머니가 보시면 떠오를 그림으로 무얼 그릴까?"))
 	else:
 		_say(Say.t("답장은 지구로 먼저 부칠게. 봉투는 네가 가지고 다니면서 이웃들에게 그림을 받아 줘. 할머니가 보시면 떠오르는 게 있을 거야. 맨 처음엔 무얼 그릴까?") if moon \
 				else Say.t("서윤의 봉투 한가운데가 비어 있네요. 할머니의 소원을 떠올리게 할 그림을 골라 볼까요?"))
@@ -576,9 +592,10 @@ func _show_marks(after: Callable) -> void:
 		pick.queue_free()
 		if not _small:
 			_say(Say.t(MARK_SAID[mark]) if moon else Say.t("좋은 그림이에요. 이제 이 봉투도 여행을 떠날 준비가 됐네요."))
-		_extra.add_child(Ui.para(Say.t("편지를 받은 이웃마다 이 봉투에 그림을 하나씩 보탤 거예요. 우표첩에서 언제든 꺼내 봐요."), LEFT, Ui.BODY, Ui.INK_SOFT))
+		if not late:
+			_extra.add_child(Ui.para(Say.t("편지를 받은 이웃마다 이 봉투에 그림을 하나씩 보탤 거예요. 우표첩에서 언제든 꺼내 봐요."), LEFT, Ui.BODY, Ui.INK_SOFT))
 		var envelope := MemoryEnvelope.new().setup(_main.session, 0.74 if _small else 0.88, -1, mark)
-		var go := Ui.action(Say.t("봉투 챙기기"), after)
+		var go := Ui.action(Say.t("봉투 보여 주기") if late else Say.t("봉투 챙기기"), after)
 		_acts.add_child(go)
 		_acts.add_child(envelope)
 		envelope.shown = 0.0

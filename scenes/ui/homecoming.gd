@@ -62,8 +62,7 @@ func setup_homecoming(session: RefCounted, names: Callable) -> Control:
 	_front = FirstEnvelope.new()
 	_front.scale = Vector2.ONE * TIMES
 	_turner.add_child(_front)
-	var mark: String = session.state()["mark"]
-	_back = MemoryEnvelope.new().setup(session, TIMES, -1, mark if not mark.is_empty() else "hands")
+	_back = MemoryEnvelope.new().setup(session, TIMES)          # 한가운데의 그림은 여기 오기 전에 골랐다(main.gd 의 _marked)
 	_back.shown = 0.0
 	_back.visible = false
 	_turner.add_child(_back)
@@ -115,7 +114,7 @@ func _plan() -> void:
 			_tell(Say.t("그리고 오늘, 봉투가 할머니께 돌아갔어요."))],
 		[6.0, func() -> void:
 			var mark: String = _session.state()["mark"]
-			_tell(Say.t(MEMORY.get(mark, MEMORY["hands"])))
+			_tell(Say.t(MEMORY[mark]) if MEMORY.has(mark) else "")
 			_picture.show_mark()],
 		[0.8, func() -> void: _tell("")],
 		[1.0, func() -> void: _picture.light(1)],
