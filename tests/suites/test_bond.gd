@@ -170,6 +170,8 @@ static func _rest(t: RefCounted) -> void:
 	stub.session = game
 	var talk: Control = Talk.new()
 	talk.setup_talk(stub, MOON, 0)
+	t.eq(talk._acts.get_child_count(), 2, "전할 편지가 있으면 고를 것은 편지와 '다른 이야기' 둘뿐이다")
+	talk._show_choices(true)
 	var before: Array = talk._acts.get_children()
 	var play: Button = before.filter(func(one: Node) -> bool: return one.has_meta("wait"))[0]
 	t.ok(play.disabled, "쉬는 동안에는 놀이 단추가 꺼져 있다")

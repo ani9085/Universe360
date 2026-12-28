@@ -383,6 +383,18 @@ func _state() -> Dictionary:
 	return _main.session.state()
 
 
+## 로켓에서 내려 걸을 수 있을 때까지 기다린다. 처음 온 별이면 명물과 이웃을 비추는 장면을 넘긴다
+func _landed() -> bool:
+	for turn: int in range(160):
+		var view: Node = _main.view
+		if view.get("_landing") == false:
+			return true
+		if view.get("arrival") != null:
+			await _key(KEY_SPACE)
+		await _wait(0.05)
+	return false
+
+
 ## 옮김: 검사 시간을 줄이려고 상태를 손대는 곳
 ## 앞 단계 없이 골라 할 때는 지구에 서 있으므로 달로 옮긴다.
 func _on_moon() -> void:
@@ -390,7 +402,7 @@ func _on_moon() -> void:
 	if _main.view.get("world") != null and _state()["ship"]["body_id"] == MOON and _state()["ship"]["mode"] == Schema.SURFACE:
 		return
 	_move(MOON, true)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	await _wait(0.6)
 
 
@@ -492,7 +504,7 @@ func _lost() -> void:
 		state["mail"] = 4
 		state["slips"] = []
 		state["lost"] = Schema.new_lost())
-	await _until(func() -> bool: return not _main.view._landing, 6.0)
+	await _landed()
 	_check(await _until(func() -> bool: return _find("편지 살펴보기") != null, 14.0), "국장님이 지워진 편지를 맡아 달라는 쪽지를 보낸다")
 	await _wait(0.4)
 	await _shot("lost_slip")
@@ -512,7 +524,7 @@ func _lost() -> void:
 	await _wait(0.4)
 	for place: String in [["sol.mars", "sol.venus"][int(to == "sol.mars")], to]:
 		_move(place, true)
-		await _until(func() -> bool: return not _main.view._landing, 6.0)
+		await _landed()
 		_check(await _walk_to(_main.view.folk.way_of(0), 11.0, 30.0), "%s 이웃 앞까지 걸어간다" % place)
 		await _wait(0.3)
 		_main.view.talk_to(0)
@@ -535,7 +547,7 @@ func _lost() -> void:
 		_main.close_sheet()
 		await _wait(0.4)
 	_move(Schema.EARTH, true)
-	await _until(func() -> bool: return not _main.view._landing, 6.0)
+	await _landed()
 	_check(await _walk_to(_main.view.world.rack_at.origin.normalized(), 8.0, 40.0), "우체국 옆 분류대까지 걸어간다")
 	await _wait(0.4)
 	if Touch.on:
@@ -565,7 +577,7 @@ func _come_home() -> void:
 		state["mail"] = last
 		state["mark"] = "hands")
 	var view: Node = _main.view
-	await _until(func() -> bool: return not view._landing, 6.0)
+	await _landed()
 	var who: int = view.folk.find(_session().worlds.delivery(last)["to_name"])
 	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "국장님 앞까지 걸어간다")
 	await _wait(0.3)
@@ -746,7 +758,7 @@ func _begin() -> void:
 func _earth() -> void:
 	_note("■ 지구: 걷기, 인사, 가위바위보")
 	var view: Node = _main.view
-	_check(await _until(func() -> bool: return not view._landing, 6.0), "로켓에서 내린다")
+	_check(await _landed(), "로켓에서 내린다")
 	await _wait(0.6)
 	_check(_main.hud.help_shown(), "처음에는 조작법이 보인다")
 	await _shot("earth")
@@ -888,7 +900,7 @@ func _chart() -> void:
 
 func _fly_to_moon() -> void:
 	_note("■ 달까지 날기")
-	await _until(func() -> bool: return not _main.view._landing, 5.0)
+	await _landed()
 	await _key(KEY_M)
 	await _wait(1.4)
 	var fuel: int = int(_state()["ship"]["fuel"])
@@ -950,7 +962,7 @@ func _deliver() -> void:
 	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name("sol.earth.moon")))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:sol.earth.moon", 4.0), "달에 내린다")
 	var view: Node = _main.view
-	await _until(func() -> bool: return not view._landing, 6.0)
+	await _landed()
 	await _wait(0.8)
 	await _shot("moon")
 	var post: Dictionary = _session().bond.delivery(_state())
@@ -1191,7 +1203,7 @@ func _seek() -> void:
 		state["bonds"][Schema.MOON] = Schema.new_bond().merged({"greeted": [0], "plays": 1, "best": 1}, true)
 		state["mail"] = 1
 		state["ship"]["fuel"] = 0)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	await _wait(0.6)
 	var view: Node = _main.view
 	var who: int = view._sought
@@ -1215,7 +1227,7 @@ func _seek() -> void:
 func _land() -> void:
 	_note("■ 산에 오르고 다리 건너기 (옮김)")
 	_move(Schema.EARTH, true)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	await _wait(0.6)
 	var view: Node = _main.view
 	var made: Object = view.world.scenery
@@ -1391,7 +1403,7 @@ func _save_and_load() -> void:
 	for id: String in before["colonies"]:
 		kept = kept and before["colonies"][id]["buildings"].size() == now["colonies"][id]["buildings"].size()
 	_check(kept and int(now["mail"]) == int(before["mail"]) and int(now["tick"]) - int(before["tick"]) < 4, "배달·친밀도·기지가 그대로이다")
-	await _until(func() -> bool: return not _main.view._landing, 6.0)
+	await _landed()
 
 
 ## 날다가 끄고, 다시 켜서 이어 난다.
@@ -1547,7 +1559,7 @@ func _exo() -> void:
 	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name(EXO)))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:" + EXO, 5.0), "외계행성에 내린다")
 	var view: Node = _main.view
-	await _until(func() -> bool: return not view._landing, 8.0)
+	await _landed()
 	await _wait(1.0)
 	await _shot("exo_ground")
 	var fuel := int(_state()["ship"]["fuel"])
@@ -1573,7 +1585,7 @@ func _exo() -> void:
 func _trip() -> void:
 	_note("■ 별자리 편지 길")
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void: state["ship"]["fuel"] = 10)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	var view: Node = _main.view
 	await _key(KEY_K)
 	await _wait(0.8)
@@ -1632,7 +1644,7 @@ func _far() -> void:
 			state["bonds"][id]["gift"] = true
 		state["ship"]["fuel"] = _session().balance.fuel_capacity_for(state)
 	)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	await _hold(KEY_W, 2.2)
 	var friends: Array = _main.view._friends
 	var beside := func() -> int: return friends.filter(func(friend: Dictionary) -> bool: return _main.view.walker.distance_to(friend["way"]) < 32.0).size()
@@ -1725,7 +1737,7 @@ func _tour() -> void:
 	_note("■ 모든 세계 돌아보기 (옮김)")
 	for place: String in _session().worlds.world_ids():
 		_move(place, true)
-		await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+		await _landed()
 		await _wait(0.7)
 		var view: Node = _main.view
 		var folk: int = view.folk.people.size() if view.get("folk") != null else 0

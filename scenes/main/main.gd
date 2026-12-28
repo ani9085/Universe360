@@ -266,6 +266,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_pause()
 		get_viewport().set_input_as_handled()
 		return
+	if _in_game and event.is_action_pressed("u360_map") and _sheet != null and _sheet.get("opens_map") == true:
+		close_sheet()               # "지도를 펴고 떠나요" 하는 이야기를 듣다가 바로 지도를 편다
+		open_map()
+		get_viewport().set_input_as_handled()
+		return
 	if not _in_game or overlay_open():
 		return
 	if link.walking() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_8:
@@ -404,6 +409,8 @@ func _watch_pace(delta: float) -> void:
 
 ## 놀이하는 동안이나 도착한 곳의 이름이 떠 있는 동안, 편지를 주고받는 동안에는 쪽지를 모두 미룬다.
 func _hush() -> bool:
+	if _in_game and duel == null and not session.state()["first_letter"] and session.state()["ship"]["body_id"] == Schema.EARTH and session.state()["ship"]["mode"] == Schema.SURFACE:
+		return true                 # 첫 편지를 받을 때까지는 국장님 이야기만 들리게 한다
 	return (_sheet != null and _sheet.get("quiet_toasts") == true) or (view != null and is_instance_valid(view) and view.get("announcing") == true)
 
 

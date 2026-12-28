@@ -33,6 +33,12 @@ const WIDE := 760.0
 const NARROW := 600.0          ## 휴대폰에서는 할 일을 두 줄로 나란히 놓아 종이를 낮춘다
 const ACTS := 470.0
 const LETTER := 860.0         ## 휴대폰에서 편지를 읽는 동안의 폭. 줄바꿈이 줄어 종이가 낮아진다
+## 서윤의 봉투에 첫 그림을 고르고 나서 절구가 하는 말
+const MARK_SAID := {
+	"steps": "나란히 걸은 발자국이네. 달에서는 발자국이 아주 오래 남아. 할머니 것도 그럴 거야.",
+	"rabbits": "토끼가 둘이네! 하나는 나고, 하나는 누구일까? 할머니가 보시면 웃으시겠다.",
+	"hands": "손을 꼭 잡았네. 보고 있으니까 나도 누구 손을 잡고 싶어졌어.",
+}
 const MOST := 5              ## 한 번에 보여 주는 단추 수
 ## 이곳 말로 말했을 때 이웃이 하는 말
 const DELIGHT: Array = ["와, 방금 우리말로 한 거야? 한 번만 더 해 줘!", "소리가 조금 웃기지만 다 알아들었어.", "우리 할머니가 들으면 깜짝 놀라실 거야.",
@@ -44,6 +50,9 @@ var stops_walk := true
 var quiet_toasts: bool:
 	get:
 		return _small or _handed or _page in ["first", "understood", "hand", "letter", "mark", "lost"]
+var opens_map: bool:           ## 이야기하다가 바로 지도를 펴도 되는가. 편지를 주고받는 중에는 마저 읽게 한다
+	get:
+		return _page == "talk"
 var remembered := ""           ## 처음 만난 날의 몸짓. 다시 찾아온 자리에서 이 이웃이 그 인사를 먼저 건넨다
 
 var _main: Node
@@ -204,6 +213,7 @@ func _hand_over() -> void:
 	_extra.add_child(FirstEnvelope.beside(post, _main.session.catalog.short_name(post["to"]), LEFT))
 	Ui.clear(_acts)
 	var keep := Ui.action(Say.t("가방에 넣기"), func() -> void:
+		gestured.emit("take")
 		_main.session.dispatch({"type": "TAKE_LETTER"})
 		Ui.clear(_extra)
 		_say(Say.t("달까지는 금방이에요. 떠나기 전에 놀이판에서 몸을 풀어도 좋고, 바로 떠나도 좋아요."))
@@ -350,7 +360,10 @@ func shows_word() -> bool:
 
 # ── 할 수 있는 일 ──
 
-func _show_choices() -> void:
+## all: 손에 든 편지가 있어도 할 수 있는 일을 모두 펼친다
+func _show_choices(all: bool = false) -> void:
+	if _page != "talk":
+		gestured.emit("away")
 	_page = "talk"
 	_main.read_quietly(quiet_toasts)
 	if _small:
@@ -380,6 +393,11 @@ func _show_choices() -> void:
 		if first == null:
 			first = show
 		mine = true
+	if mine and not all and not _leaves_first():
+		# 지금 할 일은 하나다. 놀이와 춤은 한 번 더 눌러 펼친다
+		_acts.add_child(Ui.button(Say.t("다른 이야기 하기"), _show_choices.bind(true)))
+		Ui.focus(first)
+		return
 	var room := 9 if lost.is_empty() else MOST          # 봉투를 보여 줄 때는 다른 할 일을 조금 줄인다
 	var wait: int = session.bond.game_wait(state, _where)
 	for id: String in session.worlds.games(_where):
@@ -393,6 +411,12 @@ func _show_choices() -> void:
 		_acts.add_child(play)
 		if first == null and wait <= 0:
 			first = play
+		if mine and not all:
+			break
+	if mine and not all:
+		_acts.add_child(Ui.button(Say.t("다른 이야기 하기"), _show_choices.bind(true)))
+		Ui.focus(first)
+		return
 	var wish: Dictionary = session.worlds.wish(_where)
 	if not wish.is_empty() and not bond["gift"] and int(wish.get("from", 0)) == _index:
 		_acts.add_child(Ui.button(Say.t("부탁 듣기"), _show_wish))
@@ -459,6 +483,7 @@ func _show_reply(post: Dictionary) -> void:
 		_show_choices()
 		return
 	cheered.emit(post.get("mood", "happy"))
+	gestured.emit("reply")
 	Ui.clear(_extra)
 	_quiet()
 	var next: Dictionary = _main.session.bond.delivery(_main.session.state())
@@ -474,6 +499,7 @@ func _show_reply(post: Dictionary) -> void:
 		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_main.session.catalog.short_name(next["to"])), next["to_name"], next["title"]], wide, Ui.BODY, Ui.INK))
 	Ui.clear(_acts)
 	var after := func() -> void:
+		gestured.emit("take")
 		if next.is_empty():
 			came_home.emit()
 			return
@@ -513,6 +539,8 @@ func _show_marks(after: Callable) -> void:
 		Sfx.play("stamp")
 		cheered.emit("love")
 		pick.queue_free()
+		if not _small:
+			_say(Say.t(MARK_SAID[mark]) if moon else Say.t("좋은 그림이에요. 이제 이 봉투도 여행을 떠날 준비가 됐네요."))
 		_extra.add_child(Ui.para(Say.t("편지를 받은 이웃마다 이 봉투에 그림을 하나씩 보탤 거예요. 우표첩에서 언제든 꺼내 봐요."), LEFT, Ui.BODY, Ui.INK_SOFT))
 		var envelope := MemoryEnvelope.new().setup(_main.session, 0.74 if _small else 0.88, -1, mark)
 		var go := Ui.action(Say.t("봉투 챙기기"), after)
@@ -537,7 +565,7 @@ func _show_lost(letter: Dictionary) -> void:
 		return
 	_page = "lost"
 	_main.read_quietly(true)
-	gestured.emit("give")
+	gestured.emit("show")
 	Ui.clear(_extra)
 	Ui.clear(_acts)
 	var scene := LostTalk.new()
@@ -568,6 +596,7 @@ func _show_lost(letter: Dictionary) -> void:
 
 
 func _read_lost(letter: Dictionary, to: String) -> void:
+	gestured.emit("give")
 	Ui.clear(_extra)
 	Ui.clear(_acts)
 	_quiet()
@@ -579,10 +608,12 @@ func _read_lost(letter: Dictionary, to: String) -> void:
 		Ui.clear(_extra)
 		Ui.clear(_acts)
 		cheered.emit("happy")
+		gestured.emit("reply")
 		_extra.add_child(Ui.text(Say.t("%s의 답장") % to, Ui.BODY, Ui.INK, true))
 		_extra.add_child(Ui.letter(letter["reply"], wide, 30))
 		_extra.add_child(Ui.para(letter["why"], wide, Ui.SMALL, Ui.INK_SOFT))
 		var done := Ui.action(Say.t("답장 챙기기"), func() -> void:
+			gestured.emit("take")
 			Ui.clear(_extra)
 			_say(_person["talk"])
 			_show_choices()

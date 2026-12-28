@@ -406,10 +406,11 @@ func refresh(state: Dictionary) -> void:
 	_refresh_fuel(state)
 	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
-	_album_badge.visible = unread > 0
+	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다
+	_album_badge.visible = unread > 0 and begun
 	_album_badge.text = Say.t("새 편지 %d") % unread
 	var ready: int = _session.bond.waiting_count(state)
-	_stamp_badge.visible = ready > 0
+	_stamp_badge.visible = ready > 0 and begun
 	_stamp_badge.text = Say.t("찍을 도장 %d") % ready
 
 

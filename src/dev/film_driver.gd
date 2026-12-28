@@ -153,7 +153,7 @@ func _pick_hero() -> void:
 
 func _look_around() -> void:
 	var view: Node = _main.view
-	await _until(func() -> bool: return not view._landing, 8.0)
+	await _until(func() -> bool: return not view._landing, 15.0)
 	await _wait(3.6)
 	await _hold(KEY_W, 1.3)
 	await _key(KEY_SPACE)
@@ -260,7 +260,7 @@ func _to_moon() -> void:
 func _on_the_moon() -> void:
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:sol.earth.moon", 6.0), "달에 내린다")
 	var view: Node = _main.view
-	await _until(func() -> bool: return not view._landing, 8.0)
+	await _until(func() -> bool: return not view._landing, 15.0)
 	await _wait(3.0)
 	await _hold(KEY_W, 0.8)
 	await _key(KEY_SPACE)

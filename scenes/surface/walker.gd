@@ -67,6 +67,9 @@ var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
 var _guest: Node3D                ## 이야기하는 상대의 인형
 var _glance: Dictionary = {}      ## 이야기하다가 잠깐 바라보는 산 {way, radius, high}
 var _glance_left := 0.0
+var held: Dictionary = {}         ## 다른 이가 카메라를 잡고 있는 동안의 자리 {eye, at, up}(arrival.gd)
+var close_up := false             ## 편지를 읽는 동안: 카메라가 읽는 이 쪽으로 천천히 다가간다
+var _close := 0.0
 var _talk_turn := -PI * 0.5      ## 상대 쪽에서 카메라 쪽까지 돌린 각도
 var dancing := false              ## 춤추는 동안: 카메라가 앞으로 돌아와 얼굴을 비추고, 뛰기 글쇠는 탬버린이 된다
 var troupe: Array = []            ## 함께 추는 이웃들의 자리(단위 벡터). 카메라가 모두 담는다
@@ -684,16 +687,16 @@ static func look_for(eye: float, low: float, far: float, row: float, fov: float)
 
 ## 종이의 윗변(edge) 위에 턱(low)부터 정수리(high)까지 담기는 자리 [카메라까지의 거리, 바라보는 높이].
 ## 종이가 짧으면 늘 보던 자리 그대로다. 얼굴이 덮이면 고개를 숙여 둘을 올리고, 그래도 좁으면 담길 때까지만 물러난다.
-static func talk_view(edge: float, low: float, high: float, fov: float) -> Vector2:
+static func talk_view(edge: float, low: float, high: float, fov: float, near: float = TALK_NEAR) -> Vector2:
 	var hem := edge - TALK_HEM
-	if talk_row(low, TALK_NEAR, TALK_LOOK, fov) <= hem:
-		if talk_row(high, TALK_NEAR, TALK_LOOK, fov) >= TALK_SKY:
-			return Vector2(TALK_NEAR, TALK_LOOK)
+	if talk_row(low, near, TALK_LOOK, fov) <= hem:
+		if talk_row(high, near, TALK_LOOK, fov) >= TALK_SKY:
+			return Vector2(near, TALK_LOOK)
 		# 비탈에서는 한쪽이 높이 서서 정수리가 잘린다. 얼굴이 종이에 닿지 않으면 고개만 든다
-		var up_look := look_for(TALK_EYE, high, TALK_NEAR, TALK_SKY, fov)
-		if talk_row(low, TALK_NEAR, up_look, fov) <= hem:
-			return Vector2(TALK_NEAR, up_look)
-	var far := TALK_NEAR
+		var up_look := look_for(TALK_EYE, high, near, TALK_SKY, fov)
+		if talk_row(low, near, up_look, fov) <= hem:
+			return Vector2(near, up_look)
+	var far := near
 	while far < TALK_FAR and talk_row(high, far, look_for(TALK_EYE, low, far, hem, fov), fov) < TALK_SKY:
 		far += 0.5
 	return Vector2(far, look_for(TALK_EYE, low, far, hem, fov))
@@ -820,6 +823,8 @@ func end_talk() -> void:
 		return
 	facing_point = Vector3.INF
 	_guest = null
+	close_up = false
+	_close = 0.0
 	_snap = _snap or _glance_left > 0.0
 	_glance_left = 0.0
 	ahead = _open_side(tangent(heading, normal))
@@ -829,6 +834,11 @@ func end_talk() -> void:
 func look_again() -> void:
 	ahead = _open_side(tangent(heading, normal))
 	_snap = true
+
+
+## 지금 보는 쪽에서, 주인공과 뒤에 선 카메라 사이가 가장 가까운 벽에서 얼마나 떨어졌는가(m)
+func room_behind() -> float:
+	return _room_behind(ahead)
 
 
 ## 바라던 쪽에서 가장 조금 돌려서, 뒤에 선 카메라가 집이나 산에 가리지 않는 쪽
@@ -860,6 +870,10 @@ func _room_behind(way: Vector3) -> float:
 
 
 func _follow(delta: float) -> void:
+	if not held.is_empty():
+		camera.look_at_from_position(held["eye"], held["at"], held["up"])
+		_snap = true
+		return
 	_distance = lerpf(_distance, reach, 1.0 - exp(-8.0 * delta))
 	var up := normal
 	var eye: Vector3
@@ -869,12 +883,13 @@ func _follow(delta: float) -> void:
 		var facing_flat := PlanetMap.from_sphere(facing_point)
 		var other_high: float = _world.height_at(facing_flat.x, facing_flat.y)
 		var other: Vector3 = facing_point * (RADIUS + other_high)
-		var middle: Vector3 = (hero.global_position + other) * 0.5
+		_close = lerpf(_close, 1.0 if close_up and not Settings.value("calm") else 0.0, 1.0 - exp(-0.9 * delta))
+		var middle: Vector3 = hero.global_position.lerp(other, 0.5 + 0.13 * _close)
 		var line := tangent(other - hero.global_position, up)
 		var side := line.rotated(up, _talk_turn).normalized()
 		# 아래쪽에 종이가 펼쳐지므로 두 인형이 화면 위쪽에 오도록 낮은 곳을 바라본다.
 		var faces := _faces(middle, up)
-		var seen := talk_view(paper, faces.x, faces.y, camera.fov)
+		var seen := talk_view(paper, faces.x, faces.y, camera.fov, TALK_NEAR * (1.0 - 0.2 * _close))
 		eye = middle + side * seen.x + up * TALK_EYE
 		at = middle + up * seen.y
 		quick = 4.5

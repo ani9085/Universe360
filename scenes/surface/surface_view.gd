@@ -43,6 +43,8 @@ const Korean := preload("res://src/core/korean.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const DanceFloor := preload("res://scenes/surface/dance_floor.gd")
 const HelloAct := preload("res://scenes/surface/hello_act.gd")
+const LetterAct := preload("res://scenes/surface/letter_act.gd")
+const Arrival := preload("res://scenes/surface/arrival.gd")
 const Doodles := preload("res://src/content/doodles.gd")
 const DanceSheet := preload("res://scenes/ui/dance_sheet.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
@@ -80,7 +82,10 @@ var yard: Node3D
 var stage: Node3D             ## 놀이하는 동안의 무대
 var gazing: Node3D            ## 이웃과 별을 보는 동안의 자리
 var floor_: Node              ## 춤판: 주인공의 춤과 표정, 따라 추는 이웃들
+static var skips_arrival := false   ## 개발 도구가 도착 장면 없이 바로 세울 때
+var arrival: Node             ## 처음 온 별을 둘러보는 장면. 다 보았으면 null
 var _drawing: Node3D          ## 첫인사 때 땅에 그린 그림
+var _letter: Node3D           ## 손에서 손으로 건너가는 편지
 var _hill_wait: Tween         ## 산을 가리키기까지 기다리는 시간
 var _hill_shown := false      ## 이번 이야기에서 산을 이미 가리켰는가
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
@@ -199,10 +204,9 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_refresh_walls()
 	if Schema.bond_of(state, _place)["dug"]:
 		_put_chest(_buried, true)
-	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
-	# 로켓이 마을 상징물을 가리지 않게 착륙장 옆에 내려선다.
-	var beside: Vector2 = STAND[clampi(main.link.seat, 0, STAND.size() - 1)]
-	walker.put(toward * (2.0 + beside.y) + toward.orthogonal() * (WorldScene.STEP_OUT + beside.x), toward)
+	_letter = LetterAct.new()
+	add_child(_letter)
+	_face_someone(STAND[clampi(main.link.seat, 0, STAND.size() - 1)])
 	if leaving:
 		walker.hero.visible = false
 		return
@@ -229,6 +233,7 @@ func on_sheet_closed() -> void:
 		_main.blink(_leave_gaze)
 	if _talking >= 0:
 		_talking = -1
+		_letter.clear()
 		folk.lens = Vector3.INF
 		walker.end_talk()
 	if yard != null and not yard.build_type.is_empty():
@@ -389,6 +394,32 @@ func _match_finds() -> void:
 
 # ───────────────────────── 로켓 ─────────────────────────
 
+## 내려선 자리에서 만날 이웃 쪽을 본다. 만날 이웃이 없으면 마을 상징물 쪽이다.
+## 로켓이 그쪽을 가리지 않게 착륙장 옆에 서고, 두 옆 가운데 카메라가 집이나 산, 별길 문에 막히지 않는 쪽을 고른다.
+func _face_someone(beside: Vector2) -> void:
+	var toward: Vector2 = world.landmark.normalized() if world.landmark != Vector2.INF else Vector2(0, -1)
+	var index := _wanted()
+	if index >= 0:
+		toward = (folk.people[index]["flat"] as Vector2).normalized()
+	var best: Array = []
+	var most := -INF
+	for turn: float in [0.0, 0.3, -0.3, 0.6, -0.6]:
+		var way := toward.rotated(turn)
+		for side: float in [1.0, -1.0]:
+			var spot: Vector2 = way * (2.0 + beside.y) + way.orthogonal() * side * (WorldScene.STEP_OUT + beside.x)
+			walker.put(spot, way)
+			var worth: float = minf(walker.room_behind(), 5.0) + side * 0.5 - absf(turn) * 4.0
+			for thing: Vector2 in [world.road_door, world.wheel, world.mat, world.rack]:
+				if thing != Vector2.INF:
+					worth -= 5.0 * clampf(1.0 - (thing.distance_to(Geometry2D.get_closest_point_to_segment(thing, spot - way * 4.0, spot - way * 52.0)) - 5.0) / 8.0, 0.0, 1.0)
+			if worth > most:
+				most = worth
+				best = [spot, way]
+	walker.put(best[0], best[1])
+	if walker.room_behind() < 1.5:
+		walker.look_again()
+
+
 func _build_ship() -> void:
 	_ship = Rocket.new()
 	add_child(_ship)
@@ -403,9 +434,47 @@ func _land() -> void:
 	var first: bool = _session.state()["bonds"].get(_place, {}).is_empty()
 	if Settings.value("calm"):
 		_step_out()
+	elif first and not skips_arrival and _place != Schema.EARTH and _session.shared == null and _main.duel == null:
+		_ship.land(_look_around)
+		return
 	else:
 		_ship.land(_step_out)
 	_show_title(first)
+
+
+## 처음 온 별이다. 그 별의 명물과, 만나야 할 이웃을 먼저 보여 준다
+func _look_around() -> void:
+	var index := _wanted()
+	if index < 0 and not folk.people.is_empty():
+		index = 0
+	walker.hero.visible = true
+	arrival = Arrival.new()
+	add_child(arrival)
+	arrival.setup(world, walker, folk.people[index] if index >= 0 else {})
+	_main.hud.set_quiet(2)
+	arrival.showed.connect(func(what: String) -> void:
+		_hide_title()
+		if what == "place":
+			_show_title(true, Arrival.PLACE_SECONDS - 1.3)
+		else:
+			_show_friend(index)
+	)
+	arrival.over.connect(func() -> void:
+		_hide_title()
+		_end_arrival()
+		if not _main.overlay_open():
+			_main.hud.set_quiet(0)
+	)
+	arrival.begin()
+
+
+func _end_arrival() -> void:
+	if arrival == null:
+		return
+	arrival.stop()
+	arrival.queue_free()
+	arrival = null
+	_step_out()
 
 
 func _step_out() -> void:
@@ -462,7 +531,7 @@ const TITLE_WIDTH := 800.0
 
 
 ## 도착한 곳의 이름을 하늘에 잠깐 띄운다. 처음 온 곳이면 한마디를 덧붙인다.
-func _show_title(first: bool) -> void:
+func _show_title(first: bool, stay: float = 5.0) -> void:
 	_title = Ui.column(6)
 	_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -473,7 +542,7 @@ func _show_title(first: bool) -> void:
 	tween.tween_interval(0.5)
 	tween.tween_callback(_fill_title.bind(first))          # 양옆의 종이가 이곳의 글로 바뀐 다음에 폭을 잰다
 	tween.tween_property(_title, "modulate:a", 1.0, 0.4)
-	tween.tween_interval(5.0 if first else 2.2)
+	tween.tween_interval(stay if first else 2.2)
 	tween.tween_property(_title, "modulate:a", 0.0, 0.4)
 	tween.tween_callback(_title.queue_free)
 
@@ -508,6 +577,25 @@ func _fill_title(first: bool) -> void:
 		line.add_theme_constant_override("line_spacing", 5)
 		slip.add_child(line)
 		_title.add_child(slip)
+
+
+## 도착 장면에서 만날 이웃을 소개하는 한 줄. 이 이웃에게 온 편지가 가방에 있으면 그렇게 알린다
+func _show_friend(index: int) -> void:
+	var name_: String = folk.people[index]["name"]
+	var slip := Ui.paper(30, 16)
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var words := Say.t("%s에게 온 편지가 가방에 있어요.") % name_ if index == _wanted() else Say.t("저기 %s 손을 흔들어요.") % Korean.josa(name_, "이")
+	var line := Ui.text(words, Ui.fitted(words, "bold", 34, 1100.0), Ui.INK, true)
+	slip.add_child(line)
+	slip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	slip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	slip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	slip.offset_bottom = -70
+	slip.offset_top = -70
+	slip.modulate.a = 0.0
+	_ui.add_child(slip)
+	_title = slip
+	slip.create_tween().tween_property(slip, "modulate:a", 1.0, 0.25)
 
 
 func _show_help() -> void:
@@ -879,6 +967,9 @@ func _process(delta: float) -> void:
 	walker.shake = _ship.shake
 	if _talking >= 0:
 		walker.show_above(_paper_edge())
+	if arrival != null and _main.overlay_open():
+		_hide_title()
+		_end_arrival()               # 장면을 보다가 지도나 메뉴를 펼쳤다
 	if _ship.busy():
 		# 카메라가 로켓을 따라 고개를 든다.
 		walker.raise = minf(_ship.height * 0.62, 88.0)
@@ -890,14 +981,14 @@ func _process(delta: float) -> void:
 	_chat(delta)
 	_offer_lost(delta)
 	_look_for_things()
-	world.follow(walker.camera.global_transform, walker.normal, walker.hero.global_position, delta)
+	world.follow(walker.camera.global_transform, walker.normal if arrival == null else arrival.up, walker.hero.global_position, delta)
 	var feet: Array = [Vector4(walker.hero.global_position.x, walker.hero.global_position.y, walker.hero.global_position.z, 2.5)]
 	for one: Dictionary in folk.people + _friends:
 		var at: Vector3 = one["node"].global_position
 		if at.distance_to(walker.hero.global_position) < 60.0:
 			feet.append(Vector4(at.x, at.y, at.z, 2.5))
 	Clay.tread(feet)
-	var seen: Array = [walker.head()]
+	var seen: Array = [walker.head()] if arrival == null else arrival.focus.duplicate()
 	if walker.dancing:
 		seen.append(walker.hero.global_position + walker.normal * walker.SIZE * 0.35)      # 구르는 발과 누워 추는 몸도 보이게
 	if _talking >= 0:
@@ -1044,6 +1135,8 @@ func _show_pins() -> void:
 	if not _landing and _talking < 0 and floor_.id.is_empty() and not _main.overlay_open():
 		var state: Dictionary = _session.state()
 		var target := _wanted()
+		# 첫 편지를 받을 때까지는 국장님만 가리킨다. 돌림판과 보따리와 별길은 그다음에 이름을 알린다
+		var starting: bool = _place == Schema.EARTH and not state["first_letter"]
 		var greeted: Array = Schema.bond_of(state, _place)["greeted"]
 		# 새 이웃 한 명만 만나면 우표값이 풀리는 때에는, 쪽지를 기다리지 않고 가장 가까운 새 이웃을 가리킨다
 		if _sought in greeted or not _session.navigation.postage.one_more(state):
@@ -1061,7 +1154,7 @@ func _show_pins() -> void:
 			elif index == _sought:
 				pins.append({"key": "sought", "at": at, "icon": "talk", "ink": Ui.POSTBOX, "filled": true, "edge": gap > 20.0, "up": way,
 						"words": person["name"] if gap < 20.0 else "%s %s" % [person["name"], Say.metres(str(int(gap)))]})
-			elif gap < 90.0 and index not in greeted:
+			elif gap < 90.0 and index not in greeted and not starting:
 				pins.append({"key": "n%d" % index, "at": at, "icon": "talk", "ink": Ui.AIRBLUE, "up": way, "words": person["name"]})
 			elif gap < 34.0:
 				pins.append({"key": "n%d" % index, "at": at, "up": way, "words": person["name"]})
@@ -1077,11 +1170,11 @@ func _show_pins() -> void:
 				var near: float = walker.distance_to(pile["way"])
 				pins.append({"key": "d%s" % pile["id"], "at": pile["way"] * (RADIUS + 13.0), "ink": Ui.STAR_DEEP, "edge": pile["first"], "up": pile["way"],
 						"words": pile["name"] if near < 40.0 else "%s %s" % [pile["name"], Say.metres(str(int(near)))]})
-		if walker.flat().distance_to(_wheel_flat) < 34.0:
+		if not starting and walker.flat().distance_to(_wheel_flat) < 34.0:
 			pins.append({"key": "wheel", "at": PlanetMap.to_sphere(_wheel_flat.x, _wheel_flat.y, 12.6), "up": PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "words": Say.t("행성 돌림판")})
-		if walker.flat().distance_to(world.road_door) < 38.0:
+		if not starting and walker.flat().distance_to(world.road_door) < 38.0:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
-		if walker.flat().distance_to(world.mat) < 34.0:
+		if not starting and walker.flat().distance_to(world.mat) < 34.0:
 			pins.append({"key": "bundle", "at": PlanetMap.to_sphere(world.mat.x, world.mat.y, 6.4), "up": PlanetMap.normal_at(world.mat.x, world.mat.y), "words": Say.t("놀이 보따리")})
 		if _rack != null and LostMail.open(state, _session.worlds.world_ids()):
 			var waits := _new_mails()
@@ -1131,6 +1224,11 @@ func talk_to(index: int) -> void:
 			_main.greeted_again.append(_place)
 	_hill_shown = false
 	sheet.gestured.connect(func(kind: String) -> void:
+		if kind == "away":
+			# 편지 이야기를 마치고 다른 이야기로 넘어간다
+			_letter.put_away()
+			walker.close_up = false
+			return
 		_chat_wait = 4.0
 		if kind.begins_with("hello:") or kind.begins_with("again:"):
 			_chat_wait = 6.0
@@ -1146,11 +1244,28 @@ func talk_to(index: int) -> void:
 			node.feel("happy", 2.4)
 			walker.hero.feel("wow", 2.4)
 			walker.hero.bob(0.3)
+			_letter.offer(node, 0.9)
+			_chat_wait = 60.0
+		elif kind == "show":
+			# 주소가 지워진 봉투를 내밀어 보인다
+			_letter.offer(walker.hero)
+			node.feel("wow", 1.6)
+			_chat_wait = 60.0
 		elif kind == "give":
-			# 편지를 건네고 받아 든다
-			walker.hero.wave(1.2)
+			# 편지를 건네면 받아서 펼쳐 읽는다
+			_letter.give(walker.hero, node, true)
 			node.feel("wow", 2.0)
-			node.skip()
+			walker.close_up = true
+			_chat_wait = 60.0           # 읽는 동안에는 손을 흔들지 않는다
+		elif kind == "reply":
+			# 읽고 기뻐한 다음 답장을 내민다
+			_letter.offer(node, 1.7)
+			walker.close_up = true
+			_chat_wait = 60.0
+		elif kind == "take":
+			_letter.give(node, walker.hero, false)
+			walker.hero.feel("happy", 2.0)
+			walker.close_up = false
 		elif kind == "echo":
 			walker.hero.talk(1.0)
 			node.feel("surprise", 1.2)
@@ -1483,10 +1598,13 @@ func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 # ───────────────────────── 입력 ─────────────────────────
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _landing and _ship.busy() and not _main.overlay_open():
+	if _landing and (_ship.busy() or arrival != null) and not _main.overlay_open():
 		# 바쁜 사람은 아무 단추나 눌러 장면을 건너뛴다.
 		if event.is_action_pressed("u360_jump") or event.is_action_pressed("u360_use") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
-			_ship.skip()
+			if arrival != null:
+				arrival.skip()
+			else:
+				_ship.skip()
 		return
 	if _landing or gazing != null or _main.overlay_open():
 		return

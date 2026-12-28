@@ -5,6 +5,7 @@ extends Node
 ## 말: key=<글쇠>  down=<글쇠>  up=<글쇠>  w=<초>  h=<초>(사람 손처럼 0.05초쯤 어긋난다)  click=x,y  move=x,y  drag=x,y,<움직일 만큼 x>,<y>  wheel=x,y,<+-칸>
 ##     film=<간격>x<장수>  (자리는 1920×1080 기준. 줄이 끝날 때마다 한 장 찍는다)
 ##     open=<놀이>[/tier=<n>][/on=<세계>]  규칙을 건너뛰고 그 놀이의 첫 종이로 간다
+##     go=<찍기 도구의 이름>  그 장면을 세운다(go=w=sol.mars@4/talk=0)   press=<단추의 글, 빈칸은 _>  그 단추를 누른다
 ##     shut  창의 X를 누른 것처럼 알린다(저장이 되는지 볼 때. 창은 닫히지 않는다)
 ## --fixed-fps 60 으로 켜서, 얼마나 오래 생각하든 게임 속 시간은 누른 만큼만 흐른다.
 
@@ -126,6 +127,13 @@ func _do(word: String) -> void:
 			parts.append("intro")
 			parts.append("t=0.6")
 			await _shots._game(parts[0], parts)
+		"go":
+			# 찍기 도구(shots.gd)의 이름을 그대로 쓴다: go=w=sol.mars@4/talk=0
+			_props()
+			await _shots._go(word.trim_prefix("go="))
+		"press":
+			_props()
+			await _shots._act(word.replace("_", " "))
 		"shut":
 			# 창의 X 를 누른 것과 같은 알림을 보낸다(창은 닫지 않는다)
 			_main.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)

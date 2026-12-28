@@ -8,6 +8,7 @@ const Beat := preload("res://src/ui/beat.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
 const BLINK_SECONDS := 0.13
+const HOLDING: Array = [Vector3(1.25, 0, -0.3), Vector3(1.25, 0, 0.3)]      ## 가슴 앞에서 두 손으로 물건을 드는 팔
 ## 표정: eyes 갈아 끼울 눈, mouth 입, blush 볼, mark 머리 위 표시, grow 눈 크기, one 한쪽 눈만
 const FACES := {
 	"happy": {"eyes": "eye_joy", "mouth": "open", "blush": true},
@@ -686,6 +687,18 @@ func point(way: Vector3, seconds: float) -> void:
 ## 고개를 돌려 바라본다(왼쪽/오른쪽, 위/아래, 라디안)
 func look(yaw: float, pitch: float = 0.0) -> void:
 	_look_target = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.5))
+
+
+## 가슴 앞, 두 손으로 물건을 드는 자리(발밑을 원점으로 한 인형 좌표). far: 몸에서 더 내민 거리
+func palm(far: float = 0.0) -> Vector3:
+	var hip := _pivot(rig.get("pivots", {}), "body")
+	var front := 0.4
+	var belly := _body.get_node_or_null("body") as MeshInstance3D
+	if belly != null and belly.mesh != null:
+		front = -belly.mesh.get_aabb().position.z - hip.z
+	if _ring != null:
+		return Vector3(0.0, chin() + 0.14, -front - 0.16 - far)        # 허리에 고리를 두른 이웃은 고리 위로 들어 올린다
+	return Vector3(0.0, chin() - (0.2 if _mouth != null else 0.42), -front - 0.08 - far)        # 부리는 눈보다 한참 아래까지 내려온다
 
 
 func hold(node: Node3D) -> void:

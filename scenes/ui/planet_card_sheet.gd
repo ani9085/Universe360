@@ -28,7 +28,7 @@ func setup_card(main: Node, id: String, leaving: bool = false, short: bool = fal
 	var about: String = Card.subject(session, id)
 	var name_: String = session.catalog.short_name(about)
 	var village: String = session.worlds.title(id)
-	setup(name_, LEFT + RIGHT + 52.0 + 80.0, {"subtitle": Say.t("%s. 우체부가 들르는 곳은 %s") % [Card.label(session, id), village], "scroll": 800.0})
+	setup(name_, LEFT + RIGHT + 52.0 + 80.0, {"subtitle": Say.t("%s. 집배원이 들르는 곳은 %s") % [Card.label(session, id), village], "scroll": 800.0})
 	var halves := Ui.row(52)
 	body.add_child(halves)
 	halves.add_child(_left(session, id, about))

@@ -30,6 +30,7 @@ func setup(speaker: String, width: float, size_: int = 26) -> Label:
 	add_theme_color_override("font_color", Ui.INK)
 	add_theme_constant_override("line_spacing", int(size_ * 0.28))
 	autowrap_mode = TextServer.AUTOWRAP_WORD
+	visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING      # 글자가 나오는 동안 낱말이 다음 줄로 튀거나 종이가 자라지 않는다
 	custom_minimum_size.x = width
 	return self
 

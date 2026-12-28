@@ -95,29 +95,29 @@ static func _frame() -> ArrayMesh:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var middle := FLOOR + HIGH * 0.5
 	# 뒤판과 칸막이
-	_board(tool, Vector3(0, middle, DEEP * 0.5 - 0.1), Vector3(WIDE, HIGH, 0.2), Color(CREAM.darkened(0.12), 0.72), 0.05)
+	board(tool, Vector3(0, middle, DEEP * 0.5 - 0.1), Vector3(WIDE, HIGH, 0.2), Color(CREAM.darkened(0.12), 0.72), 0.05)
 	for column: int in range(1, COLUMNS):
-		_board(tool, Vector3((column - COLUMNS * 0.5) * PITCH.x, middle, 0.0), Vector3(0.16, HIGH, DEEP), WOOD, 0.06)
+		board(tool, Vector3((column - COLUMNS * 0.5) * PITCH.x, middle, 0.0), Vector3(0.16, HIGH, DEEP), WOOD, 0.06)
 	for row: int in range(1, ROWS):
-		_board(tool, Vector3(0, FLOOR + row * PITCH.y, 0.0), Vector3(WIDE, 0.16, DEEP), WOOD, 0.06)
+		board(tool, Vector3(0, FLOOR + row * PITCH.y, 0.0), Vector3(WIDE, 0.16, DEEP), WOOD, 0.06)
 	# 테두리와 다리
 	for side: float in [-1.0, 1.0]:
-		_board(tool, Vector3(side * (WIDE * 0.5 + 0.2), (FLOOR + HIGH) * 0.5 + 0.1, 0.0), Vector3(0.44, FLOOR + HIGH + 0.4, DEEP + 0.2), WOOD_DEEP, 0.12)
-		_board(tool, Vector3(side * (WIDE * 0.5 + 0.2), 0.12, 0.0), Vector3(0.7, 0.34, DEEP + 0.9), WOOD_DEEP.darkened(0.12), 0.12)
-	_board(tool, Vector3(0, FLOOR + HIGH + 0.1, 0.0), Vector3(WIDE + 0.5, 0.36, DEEP + 0.3), WOOD_DEEP, 0.12)
+		board(tool, Vector3(side * (WIDE * 0.5 + 0.2), (FLOOR + HIGH) * 0.5 + 0.1, 0.0), Vector3(0.44, FLOOR + HIGH + 0.4, DEEP + 0.2), WOOD_DEEP, 0.12)
+		board(tool, Vector3(side * (WIDE * 0.5 + 0.2), 0.12, 0.0), Vector3(0.7, 0.34, DEEP + 0.9), WOOD_DEEP.darkened(0.12), 0.12)
+	board(tool, Vector3(0, FLOOR + HIGH + 0.1, 0.0), Vector3(WIDE + 0.5, 0.36, DEEP + 0.3), WOOD_DEEP, 0.12)
 	# 편지를 올려 두는 앞턱과 그 밑의 우편 자루 칸
-	_board(tool, Vector3(0, FLOOR - 0.6, -0.55), Vector3(WIDE + 0.3, 0.26, DEEP + 1.3), WOOD, 0.1)
-	_board(tool, Vector3(0, (FLOOR - 0.7) * 0.5 + 0.1, 0.1), Vector3(WIDE, FLOOR - 0.8, DEEP - 0.4), Ui.POSTBOX.lerp(CREAM, 0.08), 0.1)
+	board(tool, Vector3(0, FLOOR - 0.6, -0.55), Vector3(WIDE + 0.3, 0.26, DEEP + 1.3), WOOD, 0.1)
+	board(tool, Vector3(0, (FLOOR - 0.7) * 0.5 + 0.1, 0.1), Vector3(WIDE, FLOOR - 0.8, DEEP - 0.4), Ui.POSTBOX.lerp(CREAM, 0.08), 0.1)
 	for index: int in range(3):
-		_board(tool, Vector3((index - 1) * 2.9, (FLOOR - 0.7) * 0.5 + 0.1, -DEEP * 0.5 + 0.28), Vector3(2.4, FLOOR - 1.3, 0.12), CREAM, 0.05)
+		board(tool, Vector3((index - 1) * 2.9, (FLOOR - 0.7) * 0.5 + 0.1, -DEEP * 0.5 + 0.28), Vector3(2.4, FLOOR - 1.3, 0.12), CREAM, 0.05)
 	# 항공우편 줄무늬 차양: 앞으로 비스듬히 내려온다
 	var stripes := 12
 	var step := (WIDE + 1.1) / stripes
 	for index: int in range(stripes):
 		var color: Color = [Ui.POSTBOX, CREAM, Ui.AIRBLUE, CREAM][index % 4]
 		var x := (index - (stripes - 1) * 0.5) * step
-		_board(tool, Vector3(x, FLOOR + HIGH + 0.74, -0.42), Vector3(step, 0.2, DEEP + 1.5), color, 0.06, 0.32)
-		_board(tool, Vector3(x, FLOOR + HIGH + 0.18, -DEEP * 0.5 - 1.0), Vector3(step, 0.52, 0.16), color, 0.07, 0.0)
+		board(tool, Vector3(x, FLOOR + HIGH + 0.74, -0.42), Vector3(step, 0.2, DEEP + 1.5), color, 0.06, 0.32)
+		board(tool, Vector3(x, FLOOR + HIGH + 0.18, -DEEP * 0.5 - 1.0), Vector3(step, 0.52, 0.16), color, 0.07, 0.0)
 	# 꼭대기의 동그란 소인: 별 하나
 	_medal(tool, Vector3(0, TALL - 1.0, -0.2), 0.95)
 	var mesh := tool.commit()
@@ -134,26 +134,26 @@ static func _mail(stamp: Color, smudged: bool) -> ArrayMesh:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var size := Vector2(1.72, 1.12)
 	var paper := CREAM if not smudged else CREAM.darkened(0.1)
-	_board(tool, Vector3.ZERO, Vector3(size.x, size.y, 0.12), paper, 0.04)
+	board(tool, Vector3.ZERO, Vector3(size.x, size.y, 0.12), paper, 0.04)
 	var front := -0.075
 	for index: int in range(8):
 		var color: Color = [Ui.POSTBOX, Ui.AIRBLUE][index % 2]
 		for side: float in [-1.0, 1.0]:
-			_board(tool, Vector3((index - 3.5) * 0.205, side * (size.y * 0.5 - 0.07), front), Vector3(0.12, 0.09, 0.03), color, 0.01)
+			board(tool, Vector3((index - 3.5) * 0.205, side * (size.y * 0.5 - 0.07), front), Vector3(0.12, 0.09, 0.03), color, 0.01)
 	if smudged:
 		for index: int in range(3):
-			_board(tool, Vector3(-0.1 + index * 0.24, -0.1 + (index % 2) * 0.12, front), Vector3(0.36, 0.26, 0.03), stamp.darkened(index * 0.12), 0.012)
+			board(tool, Vector3(-0.1 + index * 0.24, -0.1 + (index % 2) * 0.12, front), Vector3(0.36, 0.26, 0.03), stamp.darkened(index * 0.12), 0.012)
 	else:
-		_board(tool, Vector3(-0.56, 0.2, front), Vector3(0.36, 0.42, 0.04), stamp, 0.012)
+		board(tool, Vector3(-0.56, 0.2, front), Vector3(0.36, 0.42, 0.04), stamp, 0.012)
 		for index: int in range(2):
-			_board(tool, Vector3(0.18, 0.06 - index * 0.2, front), Vector3(0.86 - index * 0.26, 0.055, 0.03), Color("#7c89ad"), 0.01)
+			board(tool, Vector3(0.18, 0.06 - index * 0.2, front), Vector3(0.86 - index * 0.26, 0.055, 0.03), Color("#7c89ad"), 0.01)
 	var mesh := tool.commit()
 	_meshes[key] = mesh
 	return mesh
 
 
 ## 모서리를 둥글린 널빤지. lean 은 앞이 내려가게 기울인 각(라디안)
-static func _board(tool: SurfaceTool, at: Vector3, size: Vector3, color: Color, bevel: float, lean: float = 0.0) -> void:
+static func board(tool: SurfaceTool, at: Vector3, size: Vector3, color: Color, bevel: float, lean: float = 0.0) -> void:
 	var half := size * 0.5
 	var turn := Basis(Vector3.RIGHT, -lean)
 	var spot := func(corner: Vector3, axis: int) -> Vector3:

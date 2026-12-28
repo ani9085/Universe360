@@ -1,6 +1,6 @@
 extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
-## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
+## 이름: title, pick, settings, light[=0], w=<세계>[@초](처음 온 별의 도착 장면은 arrive=<세계>@초)[/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
 const Touch := preload("res://src/ui/touch.gd")
 const EpicDouble := preload("res://src/dev/epic_double.gd")
@@ -9,6 +9,7 @@ const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
+const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
 var _main: Node
@@ -93,7 +94,8 @@ static func _seed() -> int:
 	return 360
 
 
-func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> void:
+func _stage(place: String, on_ground: bool, change: Callable = Callable(), arrives: bool = false) -> void:
+	SurfaceView.skips_arrival = not arrives      # 도착 장면은 arrive= 로 찍을 때만 보여 준다
 	var fresh: bool = not _main._in_game
 	if fresh:
 		_main.start_new("haru")
@@ -186,8 +188,8 @@ func _go(name_: String) -> void:
 			# 여기부터는 가볍게 그리기로 찍는다. light=0 이면 되돌린다.
 			preload("res://src/ui/settings.gd").preview_light(value != "0")
 			await wait(0.3)
-		"w":
-			_stage(value, true)
+		"w", "arrive":
+			_stage(value, true, Callable(), head.begins_with("arrive"))
 			await wait(seconds)
 			for index: int in range(1, parts.size()):
 				await _act(parts[index])
@@ -561,6 +563,13 @@ func _act(word: String) -> void:
 			await wait(0.7)
 			view.talk_to(index)
 			await wait(2.6)
+		"reads":
+			# 이야기하던 이웃이 봉투를 받아 펼쳐 읽는다(reads=<초>). offers 는 답장을 내민 모습
+			view._letter.give(view.walker.hero, view.folk.people[view._talking]["node"], true)
+			await wait(float(value))
+		"offers":
+			view._letter.offer(view.folk.people[view._talking]["node"])
+			await wait(maxf(0.6, float(value)))
 		"press":
 			var sheet: Control = _main.sheet()
 			var buttons: Array = sheet.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return value in button.text or Say.t(value) in button.text)
