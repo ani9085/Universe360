@@ -7,7 +7,7 @@ render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_back;
 #else
 render_mode diffuse_lambert_wrap, specular_disabled, cull_back;
 #endif
-// 잡음의 수를 셈하지 않고 표에서 꺼내 쓴다(world_scene.gd 의 grid_of_noise)
+// 잡음의 수를 셈하지 않고 표에서 꺼내 쓴다(scenes/common/noise_table.gd)
 #define TABLE
 #include "res://scenes/common/shaders/noise.gdshaderinc"
 

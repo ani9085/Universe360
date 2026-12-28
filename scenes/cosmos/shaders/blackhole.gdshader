@@ -3,6 +3,7 @@ shader_type spatial;
 // 길이 단위는 슈바르츠실트 반지름. 원점이 블랙홀, y = 0 이 가스 원반의 면이다.
 // 빛길은 a = -1.5 h² r / r⁵ (슈바르츠실트 시공간의 빛길과 같은 모양)로 밟고, 먼 곳은 같은 식을 적분한 값으로 한 번에 꺾는다.
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#define TABLE
 #include "res://scenes/common/shaders/noise.gdshaderinc"
 
 uniform float reach = 14.0;
@@ -34,14 +35,15 @@ vec3 specks(vec3 d, float scale, float keep, float foot) {
 	}
 	vec3 grid = d * scale;
 	vec3 cell = floor(grid);
-	float chance = hash(cell);
+	vec4 dice = textureLod(noise_dust, (cell.xy + FLOOR * cell.z + 0.5) / 256.0, 0.0);
+	float chance = (dice.w * 256.0 + dice.x) / 257.0;      // 표의 수는 256가지뿐이라 둘을 이어 곱게 만든다
 	if (chance < keep) {
 		return vec3(0.0);
 	}
-	vec3 off = (vec3(hash(cell + 1.3), hash(cell + 2.7), hash(cell + 4.1)) - 0.5) * 0.6;
+	vec3 off = (dice.xyz - 0.5) * 0.6;
 	float size = clamp(blur * 1.1, 0.13, 0.20);
 	float glow = smoothstep(size, 0.0, length(fract(grid) - 0.5 - off)) * smoothstep(0.34, 0.14, blur);
-	float warm = hash(cell + 9.2);
+	float warm = fract(dice.y * 7.0 + dice.z * 5.0);
 	return mix(vec3(0.72, 0.82, 1.0), vec3(1.0, 0.84, 0.64), warm) * glow * (0.3 + 1.5 * (chance - keep) / (1.0 - keep));
 }
 
@@ -166,47 +168,81 @@ void fragment() {
 		}
 		vec3 turning = cross(p, v);
 		float spin2 = dot(turning, turning);
+		// 반복문에서는 원반을 지나는 자리만 적어 두고 색은 나와서 셈한다. 안에서 무늬까지 셈하면 휴대 기기에서 열 배쯤 느리다.
+		int met = 0;
+		vec3 hit_a = vec3(0.0);
+		vec3 hit_b = vec3(0.0);
+		vec3 hit_c = vec3(0.0);
+		vec3 way_a = vec3(0.0);
+		vec3 way_b = vec3(0.0);
+		vec3 way_c = vec3(0.0);
+		vec4 beams = vec4(0.0);          // 원반을 0, 1, 2, 3번 지난 다음에 만난 빛줄기
+		vec4 beam_at = vec4(0.0);        // 빛줄기를 만난 자리(xyz)와 그 무게
 		for (int i = 0; i < 150; i++) {
 			float r2 = dot(p, p);
-			float r = sqrt(r2);
-			if (r < 1.0) {
+			if (r2 < 1.0) {
 				caught = true;
 				break;
 			}
-			if (r > reach * 1.005 && dot(p, v) > 0.0) {
+			if (r2 > reach * reach * 1.01 && dot(p, v) > 0.0) {
 				break;
 			}
+			float r = sqrt(r2);
 			float pace = clamp((r - 0.7) * 0.13, 0.035, 0.9) * stride;
-			vec3 pull = -1.5 * spin2 * p / (r2 * r2 * r);
-			vec3 middle = v + pull * pace * 0.5;
+			vec3 middle = v - p * (0.75 * spin2 * pace / (r2 * r2 * r));
 			vec3 next = p + middle * pace;
 			float n2 = dot(next, next);
-			v = middle - 0.75 * spin2 * next / (n2 * n2 * sqrt(n2)) * pace;
-			if (p.y * next.y < 0.0) {
-				vec4 lit = gas(mix(p, next, p.y / (p.y - next.y)), normalize(v));
-				light += lit.rgb * lit.a * clear;
-				clear *= 1.0 - lit.a;
+			v = middle - next * (0.75 * spin2 * pace / (n2 * n2 * sqrt(n2)));
+			if (p.y * next.y < 0.0 && met < 3) {
+				vec3 hit = mix(p, next, p.y / (p.y - next.y));
+				if (met == 0) {
+					hit_a = hit;
+					way_a = v;
+				} else if (met == 1) {
+					hit_b = hit;
+					way_b = v;
+				} else {
+					hit_c = hit;
+					way_c = v;
+				}
+				met++;
 			}
 			if (jet > 0.0) {
 				float high = abs(next.y);
 				float spread = 0.16 + 0.055 * high;
-				float beam = exp(-dot(next.xz, next.xz) / (spread * spread)) * smoothstep(0.9, 2.2, high) * smoothstep(reach, reach * 0.35, high);
-				if (beam > 0.002) {      // 빛줄기 밖에서는 잡음을 셈하지 않는다(걸음마다 하는 셈이라 느린 기기에서 크다)
-					beam *= 0.6 + 0.6 * noise(vec3(next.xz * 2.0, high * 0.9 - TIME * 2.4));
-					light += jet_color * beam * pace * jet * clear;
+				float far2 = dot(next.xz, next.xz) / (spread * spread);
+				if (far2 < 6.0) {
+					float beam = exp(-far2) * smoothstep(0.9, 2.2, high) * smoothstep(reach, reach * 0.35, high) * pace;
+					beams += beam * vec4(equal(ivec4(met), ivec4(0, 1, 2, 3)));
+					beam_at += vec4(next, 1.0) * beam;
 				}
 			}
-			if (star_size > 0.0 && distance(next, star_at) < star_size) {
-				vec4 body = companion(p, normalize(v), 1000.0);
-				light += body.rgb * clear;
-				clear *= 1.0 - body.a;
-				break;
-			}
 			p = next;
-			if (clear < 0.02) {
-				break;
-			}
 		}
+		float flicker = 1.0;
+		if (beam_at.w > 0.0) {
+			vec3 at = beam_at.xyz / beam_at.w;
+			flicker = 0.6 + 0.6 * noise(vec3(at.xz * 2.0, abs(at.y) * 0.9 - TIME * 2.4));
+		}
+		light += jet_color * beams.x * jet * flicker * clear;
+		if (met > 0 && disc + stream > 0.0) {
+			vec4 lit = gas(hit_a, normalize(way_a));
+			light += lit.rgb * lit.a * clear;
+			clear *= 1.0 - lit.a;
+		}
+		light += jet_color * beams.y * jet * flicker * clear;
+		if (met > 1 && disc + stream > 0.0) {
+			vec4 lit = gas(hit_b, normalize(way_b));
+			light += lit.rgb * lit.a * clear;
+			clear *= 1.0 - lit.a;
+		}
+		light += jet_color * beams.z * jet * flicker * clear;
+		if (met > 2 && disc + stream > 0.0) {
+			vec4 lit = gas(hit_c, normalize(way_c));
+			light += lit.rgb * lit.a * clear;
+			clear *= 1.0 - lit.a;
+		}
+		light += jet_color * beams.w * jet * flicker * clear;
 		last = p;
 		way = normalize(v);
 		if (!caught) {

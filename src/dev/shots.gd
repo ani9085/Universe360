@@ -973,10 +973,10 @@ func _try_inks(folder: String) -> void:
 	for name: String in names:
 		var ink := Shader.new()
 		ink.code = FileAccess.get_file_as_string(folder.path_join(name))
-		# soil_ 로 시작하면 지금 서 있는 별의 땅에 입힌다
-		var on_soil := name.begins_with("soil_")
+		# soil_ 로 시작하면 지금 서 있는 별의 땅에, hole_ 로 시작하면 지금 보는 블랙홀에 입힌다
+		var on_soil := name.begins_with("soil_") or name.begins_with("hole_")
 		ball.visible = not on_soil
-		var paint: ShaderMaterial = _main.view.world._soil if on_soil else ShaderMaterial.new()
+		var paint: ShaderMaterial = ShaderMaterial.new() if not on_soil else (_main.view.system._hole if name.begins_with("hole_") else _main.view.world._soil)
 		var was := paint.shader
 		paint.shader = ink
 		if not on_soil:

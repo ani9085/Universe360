@@ -10,6 +10,7 @@ const Cosmos := preload("res://src/catalog/cosmos.gd")
 const Ribbon := preload("res://scenes/cosmos/ribbon.gd")
 const Dots := preload("res://scenes/cosmos/dots.gd")
 const Finish := preload("res://src/ui/finish.gd")
+const NoiseTable := preload("res://scenes/common/noise_table.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
 const DomeShader := preload("res://scenes/common/shaders/dome.gdshader")
 const GalaxyShader := preload("res://scenes/common/shaders/galaxy.gdshader")
@@ -395,7 +396,8 @@ func _build_hole() -> void:
 	var look: Dictionary = HOLES[root_id]
 	var dome := _shell(HoleShader, -120)
 	_hole = dome.material_override
-	_hole.set_shader_parameter("stride", 1.6 if Finish.handheld() else 1.0)
+	NoiseTable.fill(_hole)
+	_hole.set_shader_parameter("stride", 2.0 if Finish.handheld() else 1.0)
 	for key: String in ["disc", "outer", "jet", "star_at", "star_size", "stream", "crowd", "band", "reach"]:
 		if look.has(key):
 			_hole.set_shader_parameter(key, look[key])
