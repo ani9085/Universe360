@@ -87,11 +87,32 @@ static func _words(t: RefCounted) -> void:
 		for index: int in range(0, parts.size(), 2):
 			seen += parts[index] + " "
 		t.ok(not seen.contains(session.catalog.short_name(letter["to"])), tag + "받는 곳의 이름이 보이지 않는다")
+		# 가린 말이 다른 줄에 그대로 적혀 있으면 얼룩이 단서를 숨기지 못한다. 열두 말 모두 본다
+		for tongue: String in _tongues():
+			var told: String = body if tongue == "ko" else str(_tongues()[tongue].get(body, ""))
+			var bits: PackedStringArray = told.replace("]]", "[[").split("[[")
+			var rest := ""
+			for index: int in range(0, bits.size(), 2):
+				rest += bits[index].to_lower() + " / "
+			for index: int in range(1, bits.size(), 2):
+				t.ok(not rest.contains(bits[index].to_lower()), tag + "%s: 가린 말이 다른 줄에 없다(%s)" % [tongue, bits[index]])
+			t.ok(bits.size() >= 3, tag + "%s: 얼룩에 가린 말이 있다" % tongue)
 		t.ok(not str(letter["reply"]).is_empty() and not str(letter["why"]).is_empty(), tag + "답장과 까닭이 있다")
 	t.eq(ids.size(), 12, "편지의 이름이 모두 다르다")
 	t.eq(to.size(), 12, "받는 곳이 모두 다르다")
 	for stars: int in [1, 2, 3]:
 		t.eq(all.filter(func(letter: Dictionary) -> bool: return int(letter["stars"]) == stars).size(), 4, "별 %d개짜리는 네 통이다" % stars)
+
+
+static var _told := {}
+
+static func _tongues() -> Dictionary:
+	if _told.is_empty():
+		_told["ko"] = {}
+		for file: String in DirAccess.get_files_at("res://data/lang"):
+			if file.ends_with(".json"):
+				_told[file.get_basename()] = JSON.parse_string(FileAccess.get_file_as_string("res://data/lang/" + file))
+	return _told
 
 
 static func _clues(t: RefCounted) -> void:

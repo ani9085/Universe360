@@ -38,7 +38,7 @@ func setup(main: Node, argument: String) -> void:
 	var words := argument.trim_prefix("--link=").split("+")
 	_role = words[0]
 	_only = words[1] if words.size() > 1 else ""
-	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel"].find(_only))
+	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel"].find(_only)) + (50 if OS.has_environment("LATE") else 0)      # 보통 길과 늦은 길을 함께 돌려도 방이 섞이지 않는다
 
 
 func _ready() -> void:

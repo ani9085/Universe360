@@ -124,10 +124,13 @@ func _draw_front() -> void:
 	if _flag >= 0.0:                             # 깃대가 글을 지나가면 넓은 쪽으로 비켜 적는다
 		var pole := _pole(area)
 		if pole > at.x - 10.0 and pole < at.x + wide + 10.0:
-			if area.end.x - pole > pole - area.position.x:
-				at.x = minf(pole + 14.0, area.end.x - wide - 8.0)
-			else:
-				at.x = maxf(pole - 14.0 - wide, area.position.x + 8.0)
+			var after := area.end.x - pole > pole - area.position.x
+			var room := (area.end.x - pole if after else pole - area.position.x) - 22.0
+			if wide > room:                      # 긴 말은 남은 자리에 맞게 줄인다
+				high = maxi(int(high * room / wide), 14)
+				wide = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+				at.y = middle + high * 0.36
+			at.x = pole + 14.0 if after else pole - 14.0 - wide
 	_front.draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, 10, Ui.STAMP_PAPER)
 	_front.draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.INK)
 

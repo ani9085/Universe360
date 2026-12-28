@@ -186,6 +186,7 @@ func _stand(who: int) -> void:
 
 func begin() -> void:
 	_drop_fact()
+	_tag_goal.visible = true
 	for made: Control in _halves:
 		made.visible = true
 		Ui.enter(made)
@@ -636,6 +637,9 @@ func _take_photo() -> void:
 
 func play(delta: float) -> void:
 	_clock += delta
+	if Touch.on and _tag_goal.visible and (_clock > 5.0 or mail.met or mail.round > 0):      # 낮은 화면에서 왼쪽 이웃의 쪽지를 가리지 않게 이름만 남긴다
+		_tag_goal.visible = false
+		_tag.reset_size()
 	_flash = move_toward(_flash, 0.0, delta * 2.2)
 	if not _speech.is_empty():
 		_speech["left"] -= delta

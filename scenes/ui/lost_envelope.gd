@@ -82,7 +82,8 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, CARD), Ui.STAMP_PAPER)
 	Crayon.airmail(_ink, CARD, RIM, STEP)
 	var font := Ui.font("letter")
-	draw_string(font, Vector2(34, 52), Say.t("%s 보냄") % _letter["from"], HORIZONTAL_ALIGNMENT_LEFT, 330.0, 25, Color(PEN, 0.85))
+	var sender: String = Say.t("%s 보냄") % _letter["from"]          # 보낸 이도 단서라서, 말이 길면 줄여서라도 끝까지 적는다
+	draw_string(font, Vector2(34, 52), sender, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fitted(sender, "letter", 25, SEAL.x - 78.0), Color(PEN, 0.85))
 	_draw_picture()
 	_ink.flush(self)
 	_draw_address(font)

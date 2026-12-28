@@ -1,6 +1,7 @@
 extends "res://src/dev/smoke_driver.gd"
 ## 플레이 영상 찍기: 처음 켠 사람이 하듯이 오프닝을 보고, 집배원을 고르고, 지구에서 달까지 가서 첫 놀이를 한다.
 ##   tools/film.sh <이름>        소리까지 담아 build/film/<이름>.mp4 로 만든다(스피커로는 나지 않는다)
+##   PART=story tools/film.sh <이름>   뒤에 나오는 이야기: 주소가 지워진 편지, 둘이서 한 통, 화성의 공방, 돌아온 봉투. 여기까지 온 것처럼 상태를 옮겨 놓고 찍는다
 ## 자동 검사와 같은 손을 쓰지만 사람의 빠르기로 움직이고, 마우스가 화면에 보이고, 글을 읽을 만큼 멈춘다. 상태는 손대지 않는다.
 
 const READ := 0.075              ## 글자 하나를 읽는 데 쓰는 시간(초)
@@ -22,7 +23,10 @@ func _ready() -> void:
 	_dice.seed = 12
 	_main._slow_told = true          # 녹화는 천천히 그려지므로 느린 컴퓨터로 여기고 안내를 띄운다. 영상에는 필요 없다
 	_draw_hand()
-	await _play()
+	if "--only=story" in preload("res://src/dev/args.gd").list():
+		await _story()
+	else:
+		await _play()
 	_note("통과 %d, 실패 %d" % [_passed, _failures.size()])
 	for failure: String in _failures:
 		_note("실패: " + failure)
@@ -136,6 +140,150 @@ func _play() -> void:
 	await _open_map()
 	await _to_moon()
 	await _on_the_moon()
+
+
+# ───────────────────────── 뒤에 나오는 이야기 ─────────────────────────
+
+func _story() -> void:
+	_session().save_store.delete_all()
+	_main.show_title()
+	await _wait(0.6)
+	await _begin()
+	await _landed()
+	await _lost_letter()
+	await _chapter("둘이서 한 통", "한 사람은 단서만, 한 사람은 이웃만 봐요. 서로 말로 알려 줘요.")
+	_main.enter_room({"heroes": ["haru", "kkomul"], "game": "pairmail", "seed": 21})
+	await _wait(2.4)
+	await _by_itself(62.0)
+	await _chapter("화성의 뚝딱 공방", "부탁마다 푸는 길이 여럿이에요.")
+	await _main_game("sol.mars", "workshop", 34.0)
+	await _chapter("첫 편지가 돌아오는 날", "스물다섯 통을 모두 전한 뒤예요.")
+	_main.show_title()
+	await _wait(0.4)
+	await _press("이어서 배달하기")
+	await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 8.0)
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["mail"] = _session().worlds.delivery_count()
+		state["mark"] = "hands")
+	await _landed()
+	_main.open_homecoming()
+	_lift()
+	var story: Control = _main.sheet()
+	_check(await _until(func() -> bool: return story.done(), 150.0), "봉투가 돌아오는 이야기가 끝까지 흐른다")
+	await _wait(4.0)
+
+
+## 검은 종이에 다음에 볼 것을 적는다. 그 뒤에서 장면을 바꾼다
+var _black: ColorRect
+
+func _chapter(title: String, words: String) -> void:
+	if _black == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 119
+		add_child(layer)
+		_black = Ui.full(ColorRect.new())
+		_black.color = Ui.INK
+		layer.add_child(_black)
+	for child: Node in _black.get_children():
+		child.queue_free()
+	var middle := Ui.full(CenterContainer.new())
+	_black.add_child(middle)
+	var both := Ui.column(14)
+	middle.add_child(both)
+	for line: Label in [Ui.title(title, 72, Ui.PAPER), Ui.text(words, Ui.HEAD, Ui.PAPER)]:
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		both.add_child(line)
+	_black.visible = true
+	_main.close_sheet()
+	await _wait(2.2)
+
+
+func _lift() -> void:
+	if _black != null:
+		_black.visible = false
+
+
+## 놀이를 스스로 하게 두고 본다
+func _by_itself(seconds: float) -> void:
+	var game: Control = _main.sheet()
+	if not _check(game != null and game.has_method("start_play"), "놀이가 열린다"):
+		return
+	_lift()
+	await _wait(5.0)
+	game.auto = true
+	game.start_play()
+	await _until(func() -> bool: return game.phase == "result", seconds)
+	await _wait(6.0 if game.phase == "result" else 0.5)
+
+
+func _main_game(place: String, id: String, seconds: float) -> void:
+	_main.show_title()
+	await _wait(0.4)
+	await _press("이어서 배달하기")
+	await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 8.0)
+	_move(place, true)
+	await _landed()
+	_main.view.play_game(1, 1, id)
+	await _wait(1.4)
+	await _by_itself(seconds)
+
+
+## 편지에 남은 그림과 이야기로 받는 이를 짐작하고, 한 번 틀린 다음 제 주인을 찾는다
+func _lost_letter() -> void:
+	const HELD := "l07"
+	var to: String = LostMail.of(HELD)["to"]
+	await _chapter("주소가 지워진 편지", "남은 그림과 편지 속 이야기로 받는 이를 찾아요.")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter", "sol.jupiter.europa", "sol.saturn", "sol.saturn.titan", to]:
+			var bond := Schema.new_bond()
+			bond.merge({"greeted": range(_session().balance.native_count(place)), "plays": 1}, true)
+			state["bonds"][place] = bond
+			if place not in state["discovered"]:
+				state["discovered"].append(place)
+		state["mail"] = 8
+		state["slips"] = ["neighbour", "lost"]
+		state["lost"] = Schema.new_lost()
+		state["lost"].merge({"held": HELD, "done": ["l01", "l02", "l03"], "shelf": 3}, true))
+	await _landed()
+	_main.open_lost("letter")
+	await _wait(0.6)
+	print("컷 %d" % (Engine.get_process_frames() - 60))          # 앞의 준비는 잘라 낸다(tools/film.sh)
+	_lift()
+	await _wait(8.0)
+	await _tap_cell(_main.sheet()._cards["sol.saturn"])
+	await _wait(3.0)
+	await _tap_cell(_main.sheet()._cards[to])
+	await _wait(3.4)
+	await _press("지도에서 찾아가기")
+	await _wait(2.6)
+	for place: String in ["sol.saturn", to]:
+		_move(place, true)
+		await _landed()
+		await _wait(1.0)
+		_check(await _walk_to(_main.view.folk.way_of(0), 11.0, 30.0), "이웃 앞까지 걸어간다")
+		await _wait(0.6)
+		_main.view.talk_to(0)
+		await _wait(1.4)
+		await _press("지워진 봉투 보여 주기")
+		await _wait(2.0)
+		await _read_page(4.0, 6.0)
+		if place == to:
+			await _press("편지 읽어 주기")
+			await _wait(1.0)
+			await _read_page(5.0, 8.0)
+			await _press("답장 받기")
+			await _wait(1.0)
+			await _read_page(5.0, 8.0)
+			await _press("답장 챙기기")
+			await _wait(1.0)
+		_main.close_sheet()
+		await _wait(0.6)
+	_move(Schema.EARTH, true)
+	await _landed()
+	_check(await _walk_to(_main.view.world.rack_at.origin.normalized(), 8.0, 40.0), "우체국 옆 분류대까지 걸어간다")
+	await _wait(0.4)
+	await _key(KEY_F)
+	await _wait(4.0)
 
 
 func _pick_hero() -> void:
