@@ -32,6 +32,7 @@ var _guest_up := Vector3.UP
 var _wheel_high := 0.0
 var _eye_side := 0.0
 var _eye_high := 0.0
+var _eye_up := 0.0                        ## 솟은 길 너머를 보려고 카메라를 더 올린 높이
 var _wave := Vector2.ZERO                 ## 알갱이 길이 굽이치는 모양
 var _crystals: Array = []                 ## [{node, along, side, got}]
 var _rocks: Array = []                    ## [{along, side, size, hit}]
@@ -61,7 +62,7 @@ func info() -> Dictionary:
 func prepare() -> void:
 	stage.land()
 	_ground = stage.world
-	_heading = stage.pick_lap(20.0)
+	_heading = stage.pick_lap(20.0, true)
 	_right = _heading.cross(Vector3.UP)
 	_ground.show_lap(_right, self)
 	_along = 0.0
@@ -82,6 +83,7 @@ func prepare() -> void:
 	_hero_side = -LEFT
 	_eye_side = 0.0
 	_hero_high = _floor(0.0, 0.0)
+	_eye_up = 0.0
 	_wheel_high = _hero_high
 	_eye_high = _hero_high
 	_wave = Vector2(rng.randf() * TAU, rng.randf() * TAU)
@@ -386,11 +388,42 @@ func _lead(delta: float) -> void:
 		return
 
 
+## 카메라에서 사람의 허리와 굴렁쇠의 가운데까지 땅에 가리지 않으려면 얼마나 더 올라가야 하는가(m).
+## ahead: 이만큼(라디안) 더 달린 자리에서 본다.
+func _hill_between(ahead: float, eye_high: float) -> float:
+	var along := _along + ahead
+	var eye := _spot(along - 0.115, _eye_side + 6.4, eye_high + 12.4)
+	const SPARE := 1.2        # 땅 위로 남기는 틈(m)
+	var need := 0.0
+	for mark: Array in [[0.0, _hero_side, 3.4], [AHEAD / PlanetMap.RADIUS, _side, WHEEL]]:
+		var there: float = along + float(mark[0])
+		var high: float = _floor(there, mark[1])
+		var spot := _spot(there, mark[1], high + float(mark[2]))
+		for step: int in range(1, 12):
+			var part := step / 12.0
+			var at := eye.lerp(spot, part)
+			var flat := PlanetMap.from_sphere(at.normalized())
+			var deep: float = PlanetMap.RADIUS + stage.world.foot_at(flat.x, flat.y) + SPARE - at.length()
+			if deep > 0.0:
+				need = maxf(need, deep / (1.0 - part))
+	return need
+
+
+## 솟은 길이 다가오면 미리 올라가고, 그래도 가리면 곧바로 올라간다. 내려올 때는 천천히 온다.
+func _rise(delta: float) -> void:
+	var now := _hill_between(0.0, _eye_high)
+	var soon := _along + 0.07
+	var goal := maxf(now, _hill_between(0.07, minf(_eye_high, _floor(soon, _side))))
+	_eye_up = lerpf(_eye_up, goal, 1.0 - exp(-delta * (5.0 if goal > _eye_up else 1.6)))
+	_eye_up = minf(maxf(_eye_up, now), 60.0)
+
+
 func _aim(delta: float) -> void:
 	var follow_ := 1.0 - exp(-delta * 4.0)
 	_eye_side = lerpf(_eye_side, _side * 0.8, follow_)
 	_eye_high = lerpf(_eye_high, _hero_high, 1.0 - exp(-delta * 2.6))
-	var eye := _spot(_along - 0.115, _eye_side + 6.4, _eye_high + 12.4)
+	_rise(delta)
+	var eye := _spot(_along - 0.115, _eye_side + 6.4, _eye_high + _eye_up + 12.4)
 	var aim := _spot(_along + 0.115, lerpf(_eye_side, _side, 0.35) - 0.8, _eye_high + 0.8)
 	var up := _out(_along - 0.02, _eye_side)
 	var where := Transform3D(Basis.looking_at((aim - eye).normalized(), up), eye)

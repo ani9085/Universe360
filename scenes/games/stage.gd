@@ -84,10 +84,13 @@ func _pick_way() -> Vector2:
 
 
 ## 행성을 한 바퀴 도는 놀이의 길. 집과 상징물이 길을 막지 않는 쪽을 고른다(전역 방향).
-func pick_lap(room: float = 16.0) -> Vector3:
+## swept: 길을 땅에 그리며 나무·바위와 딸린 집을 치우는 놀이(show_lap). 치워질 것은 따지지 않고, 치울 수 없는 마을 집과 상징물만 피한다.
+func pick_lap(room: float = 16.0, swept: bool = false) -> Vector3:
 	var best := Vector3.FORWARD
 	var least := INF
 	var walls: Array = world.big_spots()
+	if swept:
+		walls = walls.filter(func(spot: Dictionary) -> bool: return (spot.get("item", {}) as Dictionary).is_empty() and not spot.get("hut", false))
 	for step: int in range(90):
 		var flat := ahead.rotated(deg_to_rad(30.0 + step * 4.0))
 		var way := Vector3(flat.x, 0, flat.y)

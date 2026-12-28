@@ -63,6 +63,9 @@ var quiet_music := false       ## 소리로 하는 놀이는 배경음악을 멈
 var tier := 0                  ## 0~2. 친밀도가 오르면 어려워진다
 var easy := false              ## 느긋하게 하기
 var auto := false              ## 스스로 놀기(검증용)
+const HANDS_REST := 0.4               ## 놀이가 끝나고 손이 이만큼(초) 쉬어야 글쇠가 결과 종이의 단추를 누른다
+var _resting: Control           ## 손이 쉬면 고른 것으로 해 둘 단추
+var _rest_left := 0.0
 var phase := "intro"
 var time := 0.0                ## 놀이를 시작한 뒤 흐른 시간
 var stage: Node3D              ## 3D 무대. 중계소에서는 null
@@ -1008,6 +1011,8 @@ func _process(delta: float) -> void:
 			auto_play(delta)
 		if phase == "play":
 			play(delta)
+	elif phase == "result":
+		_wait_for_rest(delta)
 	if stage != null:
 		stage.update(delta)
 	if demo:
@@ -1352,7 +1357,8 @@ func _rejoice() -> void:
 
 
 func _show_result() -> void:
-	_result = _panel(1180.0, true)
+	var paper := _panel(1180.0, true)
+	_result = paper
 	var halves := Ui.row(56)
 	(_result.get_meta("body") as VBoxContainer).add_child(halves)
 	var body := Ui.column(14)
@@ -1386,15 +1392,34 @@ func _show_result() -> void:
 	line.add_child(home)
 	again.visible = not _in_race
 	body.add_child(line)
-	Ui.focus(again if _earned < 2 and again.visible else home)
-	# 별 도장을 하나씩 쾅
+	_rest_hands(again if _earned < 2 and again.visible else home)
+	# 별 도장을 하나씩 쾅. 다 찍히기 전에 다시 하기를 누르면 이 종이는 사라지므로 거기서 멈춘다
 	for number: int in range(_earned if reward else 0):
 		await get_tree().create_timer(0.05 if auto else (0.45 if number == 0 else 0.34)).timeout
-		if not is_inside_tree():
+		if not is_inside_tree() or not is_instance_valid(paper) or _result != paper:
 			return
 		shown[0] = number + 1
 		stamps.queue_redraw()
 		Sfx.play("stamp")
+
+
+## 놀이에서 빠르게 누르던 글쇠가 결과 종이의 단추까지 누르지 않게, 손이 잠깐 쉰 다음에야 단추를 고른 것으로 해 둔다.
+## 마우스와 손가락은 바로 누를 수 있다.
+func _rest_hands(target: Control) -> void:
+	_resting = target
+	_rest_left = HANDS_REST
+
+
+func _wait_for_rest(delta: float) -> void:
+	if _resting == null:
+		return
+	if not is_instance_valid(_resting) or phase != "result":
+		_resting = null
+		return
+	_rest_left = HANDS_REST if Input.is_action_pressed("ui_accept") else _rest_left - delta
+	if _rest_left <= 0.0:
+		Ui.focus(_resting)
+		_resting = null
 
 
 ## 결과 종이에 덧붙이는 한마디. 틀린 까닭을 알려 줄 수 있는 놀이가 바꿔 쓴다.

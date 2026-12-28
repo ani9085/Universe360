@@ -15,9 +15,11 @@ const Yard := preload("res://src/content/yard.gd")
 const DriftSheet := preload("res://scenes/cosmos/drift_sheet.gd")
 const RELAYS := ["gaiabh1", "cygx1", "sgra"]
 const Leftovers := preload("res://src/dev/leftovers.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Say := preload("res://src/core/say.gd")
 const LUCK := ["yut", "balloon"]
 const PAIRS := ["starroad", "rps", "ddakji", "yut", "tops", "tug", "balloon", "moonjump", "lavafloor", "jegi", "tuho", "neol"]      ## 둘이 할 수 있는 놀이
+const UNSEEN := 0.3             ## 주인공이 땅에 이보다 오래(초) 가려 있으면 실패
 const LIMIT := 260.0            ## 놀이 속 시간으로 이만큼 지나도 안 끝나면 실패
 
 var _main: Node
@@ -26,6 +28,7 @@ var _failed := 0
 var _passed := 0
 var _lost := 0
 var watch := Callable()         ## 놀이가 돌아가는 동안 몇 장마다 부른다(겹침 검사가 쓴다). 있으면 끝나도 게임을 닫지 않는다
+var _unseen := 0.0              ## 이번 판에서 주인공이 땅에 가려 있던 시간(초)
 var _wrong := {}                ## 다른 말로 볼 때 남은 우리말과 잘린 글
 
 
@@ -109,15 +112,21 @@ func _try(id: String, tier: int, place: String = "", pair: bool = false) -> void
 	else:
 		game.start_play()
 	game.auto = true
-	var seconds := await _until_result(game)
-	var stars: int = game._earned if game.phase == "result" else -1
+	var mashing := tier == 2 and not pair
+	var seconds := await _until_result(game, mashing)
+	var stars: int = game._earned if is_instance_valid(game) and game.phase == "result" else -1
 	var pair_note := "  %s : %s, 이긴 자리 %d" % [game.seat_name(0), game.seat_name(1), game._winner] if pair else ""
 	var lost := stars == 1 and id in LUCK
 	var good := (stars >= 2 or lost) and input_note.is_empty()
 	var note := input_note
+	if _unseen > UNSEEN:
+		note += "  주인공이 땅에 가린 시간 %.2f초" % _unseen
+		good = false
 	if good and tier == 0:
 		# 다시 하기 → 도중에 그만두기
-		await _frames(30)
+		# 별 도장이 아직 찍히는 동안 누른다. 사라진 종이에 도장을 찍으려다 오류가 난 적이 있다
+		while game._result == null:
+			await get_tree().process_frame
 		game.restart()
 		await _frames(40)
 		if game.phase not in ["ready", "play"] or game.time > 20.0:
@@ -125,8 +134,19 @@ func _try(id: String, tier: int, place: String = "", pair: bool = false) -> void
 			note = " 다시 하기가 되지 않음(%s)" % game.phase
 		game.close()
 	else:
+		if mashing and stars < 0:
+			good = false
+			note += " 두드리던 스페이스가 결과 종이의 단추를 눌렀음"
+		elif mashing:
+			await _frames(30)                       # 손을 쉰 다음에는 스페이스 한 번이 바로 들어야 한다
+			await _space()
+			await _frames(20)
+			if is_instance_valid(game) and game.phase == "result" and _main.sheet() == game:
+				good = false
+				note += " 손을 쉰 다음에도 스페이스가 듣지 않음"
 		await _frames(30)
-		game.leave()
+		if is_instance_valid(game) and _main.sheet() == game:
+			game.leave()
 	await _frames(30)
 	if _main.sheet() != null:
 		good = false
@@ -379,20 +399,69 @@ static func _key(code: Key, down: bool) -> void:
 	Input.parse_input_event(event)
 
 
-func _until_result(game: Control) -> float:
+func _until_result(game: Control, mashing: bool = false) -> float:
 	var seconds := 0.0
 	var frame := 0
+	_unseen = 0.0
 	while game.phase != "result" and seconds < LIMIT:
 		await get_tree().process_frame
 		seconds += get_process_delta_time()
 		frame += 1
+		if game.phase == "play" and _behind_ground(game):
+			_unseen += get_process_delta_time()
 		if frame % 20 == 0:
 			_read_screen(game)
 			if watch.is_valid():
 				watch.call(game)
+	if mashing:
+		await _mash(game)
+		if not is_instance_valid(game) or game.phase != "result":
+			return seconds
 	await _frames(30)
 	_read_screen(game)
 	return seconds
+
+
+## 놀이하던 빠르기로 스페이스를 계속 두드린다. 결과 종이가 나온 다음에도 2초쯤 더 두드린다.
+func _mash(game: Control) -> void:
+	var fast := Engine.time_scale
+	Engine.time_scale = 1.0                         # 손이 쉬는 시간을 재는 일이라 제 빠르기로 본다
+	var after := 0
+	while after < 16 and is_instance_valid(game) and game.phase == "result":
+		await _space()
+		after += int(is_instance_valid(game) and game._result != null)
+	Engine.time_scale = fast
+
+
+func _space() -> void:
+	for down: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_SPACE
+		key.physical_keycode = KEY_SPACE
+		key.pressed = down
+		Input.parse_input_event(key)
+		await get_tree().create_timer(0.06).timeout
+
+
+## 카메라와 주인공(굴렁쇠도) 사이를 솟은 땅이 가로막고 있는지. 내리막에서 길 너머로 사람이 숨은 적이 있다.
+func _behind_ground(game: Control) -> bool:
+	if game.stage == null or not is_instance_valid(game.stage.hero) or game.stage.world == null:
+		return false
+	var world: Node3D = game.stage.world
+	var eye := world.to_local(game.stage.camera.global_position)
+	var marks: Array = [game.stage.hero.global_transform * Vector3(0, 0.9, 0)]
+	if "_hoop" in game and is_instance_valid(game._hoop):
+		marks.append(game._hoop.global_transform * Vector3(0, game.WHEEL, 0))
+	for mark: Vector3 in marks:
+		if not game.stage.camera.is_position_in_frustum(mark):
+			continue                                # 차례를 마치고 카메라 뒤에서 기다리는 사람은 세지 않는다
+		var spot := world.to_local(mark)
+		for step: int in range(1, 8):
+			var at := eye.lerp(spot, step / 8.0)
+			var flat := PlanetMap.from_sphere(at.normalized())
+			if at.length() < PlanetMap.RADIUS + world.foot_at(flat.x, flat.y):
+				return true
+	return false
 
 
 ## 우리말이 아닌 말로 돌릴 때: 화면에 남은 우리말과 잘린 글을 놀이마다 한 번씩 적는다.
