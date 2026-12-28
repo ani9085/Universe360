@@ -21,6 +21,7 @@ extends Control
 ## 끝낼 때는 finish_duo(이긴 자리, 막상막하였나)를 부른다.
 ## 한 화면에서 겨루지 않고 힘을 모을 수도 있는 놀이는 duo 안에 team: {goal, how, lines, usual: 처음부터 이쪽인가} 를 더 적는다.
 ##   그때는 team 이 참이고, 끝낼 때 finish_team(별 1~3)을 부른다. 시합과 다른 컴퓨터의 친구와는 늘 겨룬다.
+##   duo 안에 only_team 을 적으면 겨루는 길 없이 늘 힘을 모은다(둘이서 한 통).
 ## deed 를 거친 일은 wire 로도 나가므로, 다른 컴퓨터에 앉은 친구와도 같은 규칙으로 놀 수 있다.
 
 signal finished(stars: int)
@@ -256,7 +257,7 @@ func _ready() -> void:
 		duo = true
 		friend_id = _back["friend"]
 	_back = {}
-	team = _can_team() and _info["duo"]["team"].get("usual", false)
+	team = _starts_as_team()
 	if duo:
 		_seat_friend()
 	_layout()
@@ -634,13 +635,22 @@ func set_duo(on: bool) -> void:
 		return
 	_drop_pal(true)
 	duo = on
-	team = _can_team() and _info["duo"]["team"].get("usual", false)
+	team = _starts_as_team()
 	if on:
 		_seat_friend()
 	elif stage != null:
 		stage.send_home()
 		_set_out_again()
 	_reopen_intro()
+
+
+## 겨루는 길이 아예 없이 늘 힘을 모으는 놀이인가(duo 안의 only_team). 다른 기기의 친구와도 그렇게 한다
+func _only_team() -> bool:
+	return duo and _info.get("duo", {}).get("only_team", false)
+
+
+func _starts_as_team() -> bool:
+	return _only_team() or (_can_team() and _info["duo"]["team"].get("usual", false))
 
 
 ## 겨루지 않고 힘을 모을 수 있는 자리인가. 한 화면에 둘이 앉아, 시합이 아닐 때만 고를 수 있다.
@@ -661,7 +671,7 @@ func _rules() -> Dictionary:
 	if not duo:
 		return _info
 	var told: Dictionary = _info["duo"]
-	return told.merged(told["team"], true) if team else told
+	return told.merged(told.get("team", {}), true) if team else told
 
 
 # ── 다른 컴퓨터에 앉은 친구 ──
@@ -669,7 +679,7 @@ func _rules() -> Dictionary:
 ## 이 놀이를 friend 와 이어 한다. 왼쪽 자리는 부른 사람이다.
 func take_pal(pal: RefCounted) -> void:
 	_pal = pal
-	team = false
+	team = _only_team()
 	_bout = 1
 	_pal_set = false
 	pal.turn_to(_pal_key(1) if _in_race else 0)       # 지도에서 하던 말은 여기서 버린다

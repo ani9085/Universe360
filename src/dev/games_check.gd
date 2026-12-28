@@ -2,6 +2,7 @@ extends Node
 ## 모든 놀이를 어려움 세 단계로 끝까지 스스로 해 본다.  godot --path . -- --games[=<이름,이름…>]
 ## 이름 자리에 abroad 를 적으면 외계행성에서 하는 놀이를, 이름난 행성을 돌며 한 번씩 모두 해 본다.
 ## 이름 자리에 demo 를 적으면 놀이마다 시범을 보다가 돌아와 시작해 본다.
+## 이름 자리에 pairmail 을 적으면 '둘이서 한 통'을 스스로 한 번, 마우스로 한 번 끝까지 해 본다.
 ## 이름 자리에 duo 를 적으면 둘이 할 수 있는 놀이를 두 자리 모두 스스로 해 본다. team 은 한 화면에서 둘이 힘을 모으는 놀이다.
 ## 놀이마다 별을 몇 개 받았는지, 놀이 속 시간으로 몇 초 걸렸는지 적는다. 다시 하기와 도중에 그만두기도 한 번씩 해 본다.
 ## 운이 섞인 놀이(LUCK)는 잘해도 질 수 있다. 진 판은 통과에 넣지 않고 '짐'으로 따로 세며, 난이도는 tests/suites/test_games.gd 가 이길 확률로 잰다.
@@ -69,6 +70,8 @@ func _ready() -> void:
 		if "duo_" + id in _only:                                # duo_jegi 도 마찬가지
 			for tier: int in range(3):
 				await _try(id, tier, "", true)
+	if _only.is_empty() or "pairmail" in _only:                  # '같이 놀기'에만 있는, 둘이 한 통을 완성하는 놀이
+		await _pairmail()
 	if _only.is_empty() or "race" in _only:
 		await _race()
 	if _only.is_empty() or "flag" in _only:
@@ -172,6 +175,97 @@ func _try(id: String, tier: int, place: String = "", pair: bool = false, team: b
 		note += "  (%s)" % Exo.official(place)
 	note = pair_note + note
 	print("%s  %-14s 어려움 %d  별 %d  %5.1f초%s" % [("짐  " if lost else "통과") if good else "실패", id, tier, stars, seconds, note])
+
+
+## 둘이서 한 통. 한 판은 두 자리 모두 스스로, 한 판은 마우스로 우표와 이웃을 눌러서 끝까지 해 본다.
+func _pairmail() -> void:
+	for turn: int in range(2):
+		_main.show_title()
+		await _frames(30)
+		_main.enter_room({"heroes": ["haru", "kkomul"], "game": "pairmail", "seed": 21 + turn})
+		await _frames(90)
+		var game: Control = _main.sheet()
+		var note := ""
+		if game == null or game._id() != "pairmail":
+			_failed += 1
+			print("실패  pairmail 이 열리지 않음")
+			continue
+		_read_screen(game)
+		if not game.team:
+			note += " 힘을 모으는 놀이가 아님"
+		if turn == 0:
+			note += await _two_hands(game)
+			game.auto = true
+		else:
+			game.start_play()
+		var seconds := 0.0
+		var frame := 0
+		var jobs := {}
+		while game.phase != "result" and seconds < LIMIT:
+			await get_tree().process_frame
+			seconds += get_process_delta_time()
+			frame += 1
+			if game.phase == "play" and game._step == "work":
+				jobs[game.mail.round] = game.mail.sorter()
+			if turn == 1 and game.phase == "play" and frame % 12 == 0:
+				await _tap_mail(game)
+			if frame % 20 == 0:
+				_read_screen(game)
+				if watch.is_valid():
+					watch.call(game)
+		await _frames(40)
+		_read_screen(game)
+		if game.phase != "result" or game.mail.round != 3 or jobs != {0: jobs[0], 1: 1 - jobs[0], 2: jobs[0]}:
+			note += " 세 통을 끝내지 못함(%s, %d통째)" % [game.phase, game.mail.round + 1]
+		elif turn == 1 and game.mail.slips != 0:
+			note += " 바르게 눌렀는데 어긋남 %d번" % game.mail.slips
+		_passed += 1 if note.is_empty() else 0
+		_failed += 0 if note.is_empty() else 1
+		print("%s  pairmail  %s  별 %d  %5.1f초  어긋남 %d번%s" % ["통과" if note.is_empty() else "실패", ["스스로", "마우스로"][turn], game._earned, seconds, game.mail.slips, note])
+		if turn == 0:
+			while game._result == null:
+				await get_tree().process_frame
+			game.restart()
+			await _frames(60)
+			if game.phase not in ["ready", "play"] or game.mail.round != 0:
+				_failed += 1
+				print("실패  pairmail 다시 하기가 되지 않음")
+		game.close()
+		await _frames(90)
+
+
+## 지금 할 일 하나를 마우스로 누른다.
+func _tap_mail(game: Control) -> void:
+	var mail: RefCounted = game.mail
+	if game._step != "work":
+		return
+	var sorter: Control = game._halves[mail.sorter()]
+	if mail.ready_to_seal():
+		for who: int in range(2):
+			if not mail.halves[who]:
+				var half: Control = game._halves[who]
+				await _click_at(half.position + half.size * 0.5)
+		return
+	for line: Dictionary in sorter.lines():
+		var want: String = mail.answer(line["key"])
+		if mail.pasted.get(line["key"], "") != want:
+			await _click_at(sorter.position + sorter.pick_rect(line, mail.drawer(line["key"]).find(want)).get_center())
+			return
+	if not mail.met and mail.set_out() and game._goals[mail.carrier()] == Vector2.INF:
+		var who: int = mail.letter()["who"]
+		await _click_at(game._bubble_rect(who).get_center() + Vector2(0, 100))
+
+
+func _click_at(at: Vector2) -> void:
+	var spot: Vector2 = _main.get_viewport().get_screen_transform() * at
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = spot
+		event.global_position = spot
+		Input.parse_input_event(event)
+		await get_tree().process_frame
 
 
 ## 멀리 가기 시합 한 번을 처음부터 끝까지 두 자리 모두 스스로 해 본다.

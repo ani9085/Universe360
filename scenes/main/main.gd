@@ -45,6 +45,7 @@ const EpicRanks := preload("res://src/link/epic_ranks.gd")
 const Records := preload("res://src/ui/records.gd")
 const DuelRun := preload("res://scenes/together/duel_run.gd")
 const Duel := preload("res://src/content/duel.gd")
+const Race := preload("res://src/content/race.gd")
 const CallSlip := preload("res://scenes/together/call_slip.gd")
 const Link := preload("res://src/link/link.gd")
 const Nearby := preload("res://src/link/nearby.gd")
@@ -523,6 +524,8 @@ func _on_link_started(kind: String, options: Dictionary) -> void:
 		return
 	if seats.size() != 2 or link.seat not in seats or not link.crew.has(seats[0]) or not link.crew.has(seats[1]):
 		return            # 구경하는 사람은 방에서 기다린다
+	if options.has("game") and not (options["game"] is String and Race.HOMES.has(options["game"])):
+		return            # 판이 다른 친구가 이 게임에 없는 놀이를 골랐다
 	var left: bool = seats[0] == link.seat
 	var given := options.duplicate()
 	given["heroes"] = [link.crew[seats[0]], link.crew[seats[1]]]

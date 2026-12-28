@@ -5,6 +5,7 @@ extends "res://scenes/ui/sheet.gd"
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const GameShelf := preload("res://scenes/together/game_shelf.gd")
+const HalfMail := preload("res://scenes/ui/half_mail.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
@@ -17,6 +18,7 @@ const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
 static var _heroes: Array = ["haru", "bori"]
+static var _mode := "mail"           ## 한 화면에서 무엇을 할지: mail | duel | race | game
 static var _rounds := 5
 static var _planets := 3
 static var _wheel := true            ## 깃발 대결에서 돌림판과 도전장을 쓰는가
@@ -26,7 +28,8 @@ static var _tab := "here"
 var _main: Node
 var _names: Array = []
 var _portraits: Array = []
-var _lengths: Array = []
+var _modes: Dictionary = {}
+var _what: VBoxContainer             ## 고른 것의 설명과 정할 것
 var _tabs: Dictionary = {}
 var _page: VBoxContainer
 var _rooms: VBoxContainer
@@ -70,6 +73,7 @@ func show_tab(tab: String) -> void:
 	for id: String in _tabs:
 		Ui.mark_chosen(_tabs[id], id == tab)
 	Ui.clear(_page)
+	let_go()
 	_rooms = null
 	if tab != "wifi":
 		_main.nearby.stop()
@@ -94,64 +98,95 @@ func close() -> void:
 
 # ───────────────────────── 한 컴퓨터에서 ─────────────────────────
 
+## 나란히 앉을 두 사람과, 무엇을 하고 놀지. 고른 것의 설명과 정할 것만 보인다.
 func _show_here() -> void:
 	_names = []
 	_portraits = []
-	_lengths = []
-	_page.add_child(Ui.para(Say.t("한 화면 앞에 둘이 나란히 앉아 놀아요. 게임패드를 이으면 그것으로도 할 수 있어요."), 1000.0))
+	var small := Touch.on and Touch.grow > 1.1          # 휴대폰: 누가 어느 단추를 맡는지는 자리 칸이 말해 준다
+	if not small:
+		_page.add_child(Ui.para(Say.t("한 화면 앞에 둘이 나란히 앉아 놀아요. 게임패드를 이으면 그것으로도 할 수 있어요."), 1000.0))
 	var seats := Ui.row(28)
 	for who: int in range(2):
 		seats.add_child(_seat(who))
 	_page.add_child(seats)
-	_page.add_child(Ui.gap(0))
-	var race := Ui.row(28)
-	var about := Ui.column(4)
-	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	about.add_child(Ui.text(Say.t("멀리 가기 시합"), Ui.HEAD, Ui.INK, true))
-	about.add_child(Ui.para(Say.t("놀이를 할 때마다 로켓이 나아가요. 달에서 아주 먼 은하까지, 누가 더 멀리 갈까요?"), 480.0))
-	race.add_child(about)
-	var picks := Ui.row(10)
-	picks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for count: int in LENGTHS:
-		var one := Ui.choice(Say.t("%d판") % count, count == _rounds, _choose_length.bind(count))
-		_lengths.append(one)
-		picks.add_child(one)
-	race.add_child(picks)
-	var go := Ui.action(Say.t("시합 시작하기"), func() -> void: _enter({"rounds": _rounds}), 24)
-	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	race.add_child(go)
-	_page.add_child(race)
-	_page.add_child(_duel_line())
-	_page.add_child(Ui.text(Say.t("놀이 하나만 하기"), Ui.HEAD, Ui.INK, true))
-	_page.add_child(GameShelf.new().setup(body.custom_minimum_size.x, func(id: String) -> void: _enter({"game": id})))
-	Ui.focus(go)
+	if not small:
+		_page.add_child(Ui.gap(0))
+	_modes = {}
+	var names := [["mail", Say.t("둘이서 한 통")], ["duel", Say.t("행성 깃발 대결")], ["race", Say.t("멀리 가기 시합")], ["game", Say.t("놀이 하나만 하기")]]
+	var size_ := Ui.even(names.map(func(one: Array) -> String: return one[1]), 24, body.custom_minimum_size.x)
+	var modes := Ui.row(12)
+	for one: Array in names:
+		_modes[one[0]] = Ui.choice(one[1], one[0] == _mode, _choose_mode.bind(one[0]), size_)
+		modes.add_child(_modes[one[0]])
+	_page.add_child(modes)
+	_what = Ui.column(16)
+	_what.custom_minimum_size.y = 0.0 if Touch.on else 214.0          # 고른 것을 바꿔도 종이의 키가 흔들리지 않게
+	_page.add_child(_what)
+	_choose_mode(_mode)
+
+
+func _choose_mode(mode: String) -> void:
+	_mode = mode
+	for one: String in _modes:
+		Ui.mark_chosen(_modes[one], one == mode)
+	Ui.clear(_what)
+	let_go()
+	match mode:
+		"duel": _duel_page()
+		"race": _race_page()
+		"game": _what.add_child(GameShelf.new().setup(body.custom_minimum_size.x, func(id: String) -> void: _enter({"game": id})))
+		_: _mail_page()
+
+
+## 반으로 나뉜 봉투를 둘이 완성한다. 겨루지 않는 놀이라 맨 앞에 둔다.
+func _mail_page() -> void:
+	var line := Ui.row(32)
+	line.add_child(HalfMail.new())
+	var words := Ui.para(Say.t("봉투가 반으로 나뉘어 있어요. 한 사람은 단서를 읽어 그림 우표를 붙이고, 한 사람은 그 이웃을 찾아가요. 이기고 지는 것 없이 세 통을 함께 완성해요."), body.custom_minimum_size.x - HalfMail.wide().x - 60.0)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(words)
+	_what.add_child(line)
+	_add_go([], Say.t("배달 시작하기"), func() -> void: _enter({"game": "pairmail"}))
+
+
+func _race_page() -> void:
+	_what.add_child(Ui.para(Say.t("놀이를 할 때마다 로켓이 나아가요. 달에서 아주 먼 은하까지, 누가 더 멀리 갈까요?"), 1000.0))
+	_add_go(_picks(LENGTHS, "%d판", _rounds, func(count: int) -> void: _rounds = count), Say.t("시합 시작하기"), func() -> void: _enter({"rounds": _rounds}))
 
 
 ## 행성 깃발 대결. 한 컴퓨터에서는 번갈아 여행한다.
-func _duel_line() -> Control:
-	var line := Ui.row(28)
-	var about := Ui.column(4)
-	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	about.add_child(Ui.text(Say.t("행성 깃발 대결"), Ui.HEAD, Ui.INK, true))
-	about.add_child(Ui.para(Say.t("같은 행성을 번갈아 여행해요. 이웃과 더 빨리 친해진 쪽이 깃발을 꽂아요."), 480.0))
-	about.add_child(Ui.toggle(Say.t("돌림판으로 깃발 수 정하기"), _wheel, func(on: bool) -> void: _wheel = on))
-	line.add_child(about)
-	var picks := Ui.row(10)
-	picks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var stops: Array = []
-	for count: int in PLANETS:
-		var one := Ui.choice(Say.t("행성 %d곳") % count, count == _planets, func() -> void:
-			_planets = count
-			for slot: int in range(PLANETS.size()):
-				Ui.mark_chosen(stops[slot], PLANETS[slot] == count)
-		)
-		stops.append(one)
-		picks.add_child(one)
-	line.add_child(picks)
-	var go := Ui.button(Say.t("대결 시작하기"), func() -> void: _main.start_duel({"planets": _planets, "wheel": _wheel, "seats": [0, 1], "heroes": _heroes.duplicate(), "seed": randi() & 0x7FFFFFFF}), 24)
-	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+func _duel_page() -> void:
+	_what.add_child(Ui.para(Say.t("같은 행성을 번갈아 여행해요. 이웃과 더 빨리 친해진 쪽이 깃발을 꽂아요."), 1000.0))
+	_what.add_child(Ui.toggle(Say.t("돌림판으로 깃발 수 정하기"), _wheel, func(on: bool) -> void: _wheel = on))
+	_add_go(_picks(PLANETS, "행성 %d곳", _planets, func(count: int) -> void: _planets = count), Say.t("대결 시작하기"),
+			func() -> void: _main.start_duel({"planets": _planets, "wheel": _wheel, "seats": [0, 1], "heroes": _heroes.duplicate(), "seed": randi() & 0x7FFFFFFF}))
+
+
+## 여럿 가운데 하나를 고르는 단추들. words 는 수가 하나 들어가는 글, choose 는 고른 수를 적어 둔다.
+func _picks(counts: Array, words: String, now: int, choose: Callable) -> Array:
+	var made: Array = []
+	for count: int in counts:
+		made.append(Ui.choice(Say.t(words) % count, count == now, func() -> void:
+			choose.call(count)
+			for slot: int in range(counts.size()):
+				Ui.mark_chosen(made[slot], counts[slot] == count)
+		))
+	return made
+
+
+## 정할 것들과 빨간 단추가 한 줄에 선다. 휴대폰에서는 굴리지 않아도 닿게 종이 아래에 붙박는다.
+func _add_go(picks: Array, words: String, act: Callable) -> void:
+	var line := Ui.row(12)
+	for one: Button in picks:
+		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(one)
+	if not picks.is_empty():
+		line.add_child(Ui.gap(0))
+	var go := Ui.action(words, act, 24)
 	line.add_child(go)
-	return line
+	_what.add_child(line)
+	keep_in_reach(line)
+	Ui.focus(go)
 
 
 # ───────────────────────── 같은 와이파이에서 ─────────────────────────
@@ -337,7 +372,7 @@ func _seat(who: int) -> Control:
 	var line := Ui.row(14)
 	card.add_child(line)
 	var portrait := Portrait.new()
-	portrait.setup(_heroes[who], {"size": Vector2(168, 178), "look": {"helmet": false}, "yaw": -12.0 if who == 0 else 12.0})
+	portrait.setup(_heroes[who], {"size": Vector2(140, 136) if Touch.on and Touch.grow > 1.1 else Vector2(168, 178), "look": {"helmet": false}, "yaw": -12.0 if who == 0 else 12.0})
 	_portraits.append(portrait)
 	line.add_child(portrait)
 	var words := Ui.column(10)
@@ -368,12 +403,6 @@ func _change(who: int, step: int) -> void:
 	_names[who].text = _main.session.worlds.hero(_heroes[who])["name"]
 	_portraits[who].show_figure(_heroes[who], {"helmet": false}, -12.0 if who == 0 else 12.0).wave(1.4)
 	Sfx.play("hop")
-
-
-func _choose_length(count: int) -> void:
-	_rounds = count
-	for slot: int in range(LENGTHS.size()):
-		Ui.mark_chosen(_lengths[slot], LENGTHS[slot] == count)
 
 
 func _enter(options: Dictionary) -> void:

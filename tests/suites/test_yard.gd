@@ -30,7 +30,7 @@ static func _plays(t: RefCounted) -> void:
 	t.suite("yard — 놀이마다 어떤 놀이인지 알려 준다")
 	for id: String in Games.GAMES:
 		t.ok(Plays.has(id) and Plays.KINDS.has(Plays.ALL[id][0]) and str(Plays.ALL[id][1]).ends_with("요."), "%s 의 설명" % id)
-	t.eq(Plays.ALL.keys().filter(func(id: String) -> bool: return not Games.GAMES.has(id)), [], "없는 놀이의 설명은 없다")
+	t.eq(Plays.ALL.keys().filter(func(id: String) -> bool: return not Games.GAMES.has(id) and not Games.TOGETHER.has(id)), [], "없는 놀이의 설명은 없다")
 	for id: String in Yard.BUNDLE:
 		t.ok(Games.has(id) and Plays.ALL[id][0] == "earth" and Icons.has_thing(id), "%s 는 보따리에 넣을 수 있는 지구의 놀이다" % id)
 	t.ok(Yard.LIST.all(func(id: String) -> bool: return id in Yard.BUNDLE), "새로 만든 다섯은 모두 보따리에 있다")

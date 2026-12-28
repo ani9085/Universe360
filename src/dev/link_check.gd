@@ -15,7 +15,7 @@ const DuelSheet := preload("res://scenes/together/duel_sheet.gd")
 const LatePeer := preload("res://src/dev/late_peer.gd")
 const RADIUS := 160.0
 const ROUNDS := 7                 ## 시합 한 번에 일곱 놀이를 모두 해 본다
-const SINGLES := ["moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
+const SINGLES := ["pairmail", "moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
 
 var _main: Node
 var _role := ""
@@ -25,6 +25,11 @@ var _bad := 0
 var _farewell := ""                                            ## 방이 닫힐 때 들은 말
 var _late := int(OS.get_environment("LATE"))                    ## 인터넷처럼 늦게 닿게 할 때 한쪽으로 가는 시간(밀리초)
 var _slow := maxf(1.0, float(OS.get_environment("SLOW")))      ## 일부러 바쁘게 한 컴퓨터에서 돌릴 때는 SLOW=4 처럼 더 기다린다
+
+
+## GAME=pairmail 처럼 하나만 고를 수 있다
+func _singles() -> Array:
+	return SINGLES if not OS.has_environment("GAME") else [OS.get_environment("GAME")]
 
 
 ## 이름 뒤에 +trip, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 넷을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
@@ -202,7 +207,7 @@ func _host_match() -> void:
 	_main.open_room()
 	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 다시 들어왔다")
 	if _only in ["", "games"]:
-		for id: String in SINGLES:
+		for id: String in _singles():
 			link.begin("game", {"game": id, "seats": [0, 1], "seed": 41})
 			await _single(id)
 			link.back_to_room()
@@ -322,7 +327,7 @@ func _guest_match(number: int) -> void:
 	await _knock("bori")
 	await _until(func() -> bool: return link.on(), "방에 다시 들어왔다")
 	if _only in ["", "games"]:
-		for id: String in SINGLES:
+		for id: String in _singles():
 			await _until(func() -> bool: return link.mode == "game", "선장이 %s 놀이를 골랐다" % id)
 			if link.seat == 1:
 				await _single(id)
@@ -369,9 +374,13 @@ func _single(id: String) -> void:
 	var game: Control = _main.view._sheet
 	game.auto = true
 	game.begin_now()
-	if not await _until(func() -> bool: return not is_instance_valid(game) or game.phase == "result", "%s 끝까지 했다" % id, 200.0):
+	if not await _until(func() -> bool: return not is_instance_valid(game) or game.phase == "result", "%s 끝까지 했다" % id, 200.0 if not OS.has_environment("GAME") else 75.0):
+		print("멈춤  %s  %s" % [id, ["phase", "_step", "_inbox", "_goals", "_at", "_asked", "here", "first"].map(func(key: String) -> String: return "%s=%s" % [key, game.get(key)])])
+		if game.get("mail") != null:
+			print("멈춤  %s" % [["round", "pasted", "met", "halves", "misses", "slips"].map(func(key: String) -> String: return "%s=%s" % [key, game.mail.get(key)])])
 		return
-	print("한판  %s  %d" % [id, game.winner()])
+	# 둘이서 한 통은 이긴 쪽이 없으므로 봉투가 두 컴퓨터에서 똑같이 채워졌는지 견준다
+	print("한판  %s  %d%s" % [id, game.winner(), "  %d통, 어긋남 %d번, 별 %d, 받는 이 %s" % [game.mail.round, game.mail.slips, game._earned, game._met_list] if id == "pairmail" else ""])
 	await _wait(2.0)
 
 

@@ -46,6 +46,12 @@ const GAMES := {
 }
 
 
+## '같이 놀기'에서만 하는 놀이. 행성의 놀이가 아니라서 위의 서른여덟 가지에 넣지 않는다.
+const TOGETHER := {
+	"pairmail": {"name": "둘이서 한 통", "do": "둘이서 한 통 배달하기"},
+}
+
+
 ## 태어난 곳이 이름에 들어간 놀이는 외계행성에서 이렇게 부른다.
 const ABROAD := {
 	"melody": {"name": "노래 말 배우기", "do": "노래 말 배우기"},
@@ -63,11 +69,11 @@ static func verb(id: String, abroad: bool = false) -> String:
 
 
 static func _entry(id: String, abroad: bool) -> Dictionary:
-	return ABROAD[id] if abroad and ABROAD.has(id) else GAMES.get(id, {})
+	return ABROAD[id] if abroad and ABROAD.has(id) else GAMES.get(id, TOGETHER.get(id, {}))
 
 
 static func has(id: String) -> bool:
-	return GAMES.has(id) and ResourceLoader.exists(path(id))
+	return (GAMES.has(id) or TOGETHER.has(id)) and ResourceLoader.exists(path(id))
 
 
 static func path(id: String) -> String:

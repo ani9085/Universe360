@@ -20,7 +20,7 @@ const PLAN := {
 ## 한 기기에 둘이 앉았을 때. 종만 있는 놀이는 화면의 제 쪽 절반 아무 데나 눌러도 된다
 const PLAN_DUO := {
 	"balloon": ["act", "down"], "ddakji": ["act"], "jegi": ["turn", "act"], "lavafloor": ["stick"], "moonjump": ["act"], "neol": ["act"],
-	"rps": ["hands"], "starroad": ["turn", "act"], "tops": ["stick", "act"], "tug": ["act"], "tuho": ["act"], "yut": [],
+	"pairmail": [], "rps": ["hands"], "starroad": ["turn", "act"], "tops": ["stick", "act"], "tug": ["act"], "tuho": ["act"], "yut": [],
 }
 const BELL := 15.0                 ## 지름(mm)
 const TURN := 12.5
@@ -67,7 +67,7 @@ func set_out(id: String, both: bool, duo: bool, moves: Array) -> void:
 	_halves = null
 	var kinds := plan(id, both, duo)
 	steers = both or "turn" in kinds or "stick" in kinds
-	if id in ["yut"]:
+	if id in ["yut", "pairmail"]:
 		steers = false
 	Touch.bells = "act" in kinds
 	if both and kinds == ["act"]:

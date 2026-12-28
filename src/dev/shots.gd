@@ -247,6 +247,8 @@ func _go(name_: String) -> void:
 			for part: String in parts:
 				if part.begins_with("badge="):
 					_wear(int(part.get_slice("=", 1)))
+				elif part in ["mail", "duel", "race", "game"]:
+					preload("res://scenes/together/together_sheet.gd")._mode = part
 				elif part.begins_with("land="):
 					preload("res://src/ui/settings.gd").set_value("land", part.get_slice("=", 1))
 			if value == "ranks" and "none" not in parts:
@@ -307,7 +309,7 @@ func _go(name_: String) -> void:
 			if "badges" in parts:
 				_main.link.badges = {0: 1801, 1: 512, 2: 1016}
 			for part: String in parts:
-				if part in ["trip", "duel", "race", "game"]:
+				if part in ["trip", "mail", "duel", "race", "game"]:
 					preload("res://scenes/together/room_sheet.gd")._mode = part
 			_main.open_room()
 			await wait(1.4)
