@@ -168,6 +168,9 @@ func _go(name_: String) -> void:
 			while _main.view.has_method("at") and _main.view.at() < minf(goal, 37.9):
 				await wait(0.02)
 			await wait(maxf(goal - 37.9, 0.0))
+		"inks":
+			# 결과 폴더 곁의 inks/ 에 넣어 둔 셰이더를 하나씩 공에 입혀 본다. 기기의 그래픽 드라이버가 어느 셰이더를 옮기지 못하는지 찾을 때 쓴다
+			await _try_inks(_folder.get_base_dir().path_join("inks"))
 		"pick":
 			_main.show_title()
 			await wait(0.6)
@@ -955,3 +958,23 @@ func _map(value: String, parts: PackedStringArray) -> void:
 	_main.hud.visible = not options.has("bare")
 	_main._view_ui.visible = not options.has("bare")
 	await wait(float(options.get("wait", 1.8)))
+
+
+func _try_inks(folder: String) -> void:
+	var names := Array(DirAccess.get_files_at(folder))
+	names.sort()
+	var ball := MeshInstance3D.new()
+	ball.mesh = SphereMesh.new()
+	var camera := _main.get_viewport().get_camera_3d()
+	camera.add_child(ball)
+	ball.position = Vector3(0, 0, -3)
+	for name: String in names:
+		var ink := Shader.new()
+		ink.code = FileAccess.get_file_as_string(folder.path_join(name))
+		var paint := ShaderMaterial.new()
+		paint.shader = ink
+		ball.material_override = paint
+		print("입힘 %s" % name)
+		await wait(1.3)
+		print("벗김 %s" % name)
+	ball.queue_free()

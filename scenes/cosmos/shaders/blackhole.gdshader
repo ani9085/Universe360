@@ -22,6 +22,7 @@ uniform vec3 band_axis = vec3(0.3, 0.9, 0.2);
 uniform vec3 band_color : source_color = vec3(0.32, 0.37, 0.46);
 uniform float band = 1.0;
 uniform float crowd = 1.0;               // 별이 얼마나 빽빽한지
+uniform float stride = 1.0;              // 빛길을 밟는 걸음의 크기. 휴대폰과 태블릿은 조금 크게 밟는다
 uniform float face = 1.0;                // 수줍은 얼굴
 varying vec3 spot;
 
@@ -175,7 +176,7 @@ void fragment() {
 			if (r > reach * 1.005 && dot(p, v) > 0.0) {
 				break;
 			}
-			float pace = clamp((r - 0.7) * 0.13, 0.035, 0.9);
+			float pace = clamp((r - 0.7) * 0.13, 0.035, 0.9) * stride;
 			vec3 pull = -1.5 * spin2 * p / (r2 * r2 * r);
 			vec3 middle = v + pull * pace * 0.5;
 			vec3 next = p + middle * pace;
@@ -190,8 +191,10 @@ void fragment() {
 				float high = abs(next.y);
 				float spread = 0.16 + 0.055 * high;
 				float beam = exp(-dot(next.xz, next.xz) / (spread * spread)) * smoothstep(0.9, 2.2, high) * smoothstep(reach, reach * 0.35, high);
-				beam *= 0.6 + 0.6 * noise(vec3(next.xz * 2.0, high * 0.9 - TIME * 2.4));
-				light += jet_color * beam * pace * jet * clear;
+				if (beam > 0.002) {      // 빛줄기 밖에서는 잡음을 셈하지 않는다(걸음마다 하는 셈이라 느린 기기에서 크다)
+					beam *= 0.6 + 0.6 * noise(vec3(next.xz * 2.0, high * 0.9 - TIME * 2.4));
+					light += jet_color * beam * pace * jet * clear;
+				}
 			}
 			if (star_size > 0.0 && distance(next, star_at) < star_size) {
 				vec4 body = companion(p, normalize(v), 1000.0);
