@@ -58,9 +58,8 @@ const Shared := preload("res://src/link/shared_trip.gd")
 const FirstLetterSheet := preload("res://scenes/ui/first_letter_sheet.gd")
 const Calls := preload("res://src/content/calls.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Args := preload("res://src/dev/args.gd")
 
-const SAVE_PATH := "user://save_v3.json"
-const DEV_SAVE_PATH := "user://dev_check/save_v3.json"
 const TOAST_LOG_KINDS := {"UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm", "HELP": "warm"}
 const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이만큼 띄엄띄엄 알린다.
 const SLOW_FPS := 26.0                ## 이보다 느린 화면이
@@ -142,29 +141,13 @@ func _ready() -> void:
 		)
 	_register_actions()
 	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다. 말도 따로 고르지 않으면 우리말로 본다.
-	var save_path := SAVE_PATH
-	var tongue := Settings.tongue()
-	for argument: String in preload("res://src/dev/args.gd").list():
-		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots") or argument.begins_with("--games"):
-			save_path = DEV_SAVE_PATH
-			if argument.begins_with("--shots="):         # 그림도 폴더마다 따로
-				save_path = DEV_SAVE_PATH.replace(".json", "_%s.json" % argument.trim_prefix("--shots=").rsplit(":", true, 1)[0].get_file().validate_filename())
-			if argument.begins_with("--smoke="):         # 검사를 나란히 돌려도 서로의 저장을 덮지 않는다
-				save_path = DEV_SAVE_PATH.replace(".json", "_%s.json" % argument.get_file().validate_filename())
-			tongue = "ko"
-	for argument: String in preload("res://src/dev/args.gd").list():
+	var save_path: String = Args.save_path(Args.list())
+	var testing: bool = save_path != Args.SAVE
+	var tongue: String = "ko" if testing else Settings.tongue()
+	for argument: String in Args.list():
 		if argument.begins_with("--tongue="):
 			tongue = argument.trim_prefix("--tongue=")
-		elif argument.begins_with("--hands="):
-			save_path = "user://dev_hands/save.json"
-			tongue = "ko"
-		elif argument.begins_with("--film="):
-			save_path = "user://dev_film/save.json"
-			tongue = "ko"
-		elif argument.begins_with("--link=") or argument.begins_with("--epic="):
-			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
-			tongue = "ko"
-	if save_path != SAVE_PATH:
+	if testing:
 		Settings.set_aside()
 		Records.use(save_path.replace(".json", "_records.cfg"))
 	Say.use(tongue)
@@ -242,7 +225,7 @@ func _ready() -> void:
 
 	var called := SteamFriends.lobby_in(OS.get_cmdline_args())
 	# 처음 켰을 때만 오프닝부터. 친구의 초대를 받고 온 사람과 자동 검사는 바로 첫 화면으로 간다.
-	if save_path == SAVE_PATH and called <= 0 and not Settings.value("opened"):
+	if not testing and called <= 0 and not Settings.value("opened"):
 		show_opening()
 	else:
 		show_title()
@@ -1239,26 +1222,8 @@ func change_tongue(wanted: String) -> void:
 
 
 func _handle_arguments() -> void:
-	for argument: String in preload("res://src/dev/args.gd").list():
-		var script := ""
-		if argument.begins_with("--smoke") or argument.begins_with("--perf"):
-			script = "res://src/dev/smoke_driver.gd"
-		elif argument.begins_with("--shots"):
-			script = "res://src/dev/shots.gd"
-		elif argument.begins_with("--games"):
-			script = "res://src/dev/games_check.gd"
-		elif argument.begins_with("--film="):
-			script = "res://src/dev/film_driver.gd"
-		elif argument.begins_with("--trailer="):
-			script = "res://src/dev/trailer_driver.gd"
-		elif argument.begins_with("--hands="):
-			script = "res://src/dev/hands.gd"
-		elif argument.begins_with("--link="):
-			script = "res://src/dev/link_check.gd"
-		elif argument.begins_with("--overlap="):
-			script = "res://src/dev/overlap_check.gd"
-		elif argument == "--epic=check":
-			script = "res://src/dev/epic_check.gd"
+	for argument: String in Args.list():
+		var script: String = Args.run_of(argument)
 		if script.is_empty() or not ResourceLoader.exists(script):
 			continue
 		var driver: Node = load(script).new()

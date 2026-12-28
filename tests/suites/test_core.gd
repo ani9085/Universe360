@@ -5,6 +5,7 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Clock := preload("res://src/core/clock.gd")
 const SaveStore := preload("res://src/core/save_store.gd")
 const Session := preload("res://src/core/session.gd")
+const Args := preload("res://src/dev/args.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -12,6 +13,24 @@ static func run(t: RefCounted) -> void:
 	_clock(t)
 	_router(t)
 	_save(t)
+	_own_save(t)
+
+
+## 시험이나 촬영으로 켠 게임은 사람이 하던 저장을 쓰지 않는다. 겹침 점검이 평소 저장 자리를 덮어쓴 적이 있다.
+static func _own_save(t: RefCounted) -> void:
+	t.suite("core/save — 시험은 사람의 저장을 건드리지 않는다")
+	t.eq(Args.save_path([]), Args.SAVE, "사람이 켜면 평소 자리에 저장한다")
+	t.eq(Args.save_path(["--tongue=en", "--size=1280x720", "--seed=3", "--demo", "--touch=pad"]), Args.SAVE, "말과 크기만 고른 것은 시험이 아니다")
+	for start: String in Args.RUNS:
+		var call := start.trim_suffix("=") + "=C:/a/b/new:things:sol.earth"
+		t.ok(Args.save_path([call]) != Args.SAVE and Args.save_path(["--tongue=de", call]) != Args.SAVE, "%s 는 저장을 따로 둔다" % start)
+		t.ok(ResourceLoader.exists(Args.run_of(call)), "%s 의 스크립트가 있다" % start)
+	# 이 표를 거치지 않고 켜지는 시험이 없는지. 장면을 넘겨받는 스크립트(setup(main, …))는 모두 표에 있어야 한다
+	for file: String in DirAccess.get_files_at("res://src/dev"):
+		if file.ends_with(".gd") and "func setup(main: Node, argument: String)" in FileAccess.get_file_as_string("res://src/dev/" + file):
+			t.ok("res://src/dev/" + file in Args.RUNS.values(), "%s 가 시험을 켜는 표에 있다" % file)
+	t.ok(Args.save_path(["--smoke=C:/x/one"]) != Args.save_path(["--smoke=C:/x/two"]), "나란히 도는 검사는 저장을 나눠 쓴다")
+	t.eq(Args.save_path(["--shots=C:/x/look:w=sol.earth/lost=l05+0+4+4"]), "user://dev_check/save_v3_look.json", "그림도 폴더마다 따로")
 
 
 static func _schema(t: RefCounted) -> void:

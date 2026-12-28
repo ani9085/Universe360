@@ -48,6 +48,7 @@ func _init() -> void:
 
 func _run() -> void:
 	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	preload("res://src/ui/settings.gd").set_aside()       # 시험이 사람의 설정 파일을 고쳐 쓰지 않게 한다
 	var harness := Harness.new()
 	for name: String in SUITES:
 		var wanted := filters.is_empty()
