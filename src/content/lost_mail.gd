@@ -1,7 +1,7 @@
 extends RefCounted
 ## 주소가 지워진 편지 열두 통. 오는 길에 봉투가 상해서 받는 이를 알 수 없다. 남은 그림과 글자와 편지 글을 가방 속 이웃들과 견주어 제 주인을 찾는다.
 ## 글은 data/post/lost.json 에 있고, 규칙은 src/bond/lost_post.gd 가 이것을 쓴다.
-##   state["lost"] = {"held": 들고 있는 편지, "asked": {편지: [보여 준 곳]}, "spent": 들고서 마지막으로 날아온 연료, "done": [주인을 찾은 편지], "shelf": 분류대에 꽂은 수}
+##   state["lost"] = {"held": 들고 있는 편지, "asked": {편지: [보여 준 곳]}, "spent": 들고서 아는 마을로 마지막에 날아온 연료, "done": [주인을 찾은 편지], "shelf": 분류대에 꽂은 수}
 
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Say := preload("res://src/core/say.gd")
@@ -67,6 +67,12 @@ static func clues(letter: Dictionary, wrong: int) -> Dictionary:
 
 
 # ── 상태 ──
+
+## 이곳을 잘못 찾아가면 우표값을 돌려받는가. 편지의 주인은 만난 이웃 가운데 있으므로, 떠날 때 이미 알던 마을만 그렇다.
+## 처음 가는 곳까지 돌려주었더니, 편지를 일부러 아무에게나 보여 주며 이야기 길을 거저 가는 편이 이로웠다.
+static func refunds(state: Dictionary, place: String) -> bool:
+	return state["lost"]["held"] != "" and place != Schema.EARTH and not Schema.bond_of(state, place)["greeted"].is_empty() and place not in asked(state, state["lost"]["held"])
+
 
 static func held(state: Dictionary) -> Dictionary:
 	return of(state["lost"]["held"])

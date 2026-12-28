@@ -9,6 +9,7 @@ const Korean := preload("res://src/core/korean.gd")
 const Demo := preload("res://src/core/demo.gd")
 const Drift := preload("res://src/navigation/drift.gd")
 const Postage := preload("res://src/navigation/postage.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
 
 var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
 var postage: RefCounted                  ## 편지를 전하러 가는 길에 우체국이 우표값을 돕는 규칙
@@ -16,12 +17,14 @@ var postage: RefCounted                  ## 편지를 전하러 가는 길에 �
 var _catalog: RefCounted
 var _balance: RefCounted
 var _letters: RefCounted
+var _worlds: RefCounted
 
 
 func _init(catalog: RefCounted, balance: RefCounted, letters: RefCounted, worlds: RefCounted) -> void:
 	_catalog = catalog
 	_balance = balance
 	_letters = letters
+	_worlds = worlds
 	drift = Drift.new(catalog, balance, worlds, letters)
 	postage = Postage.new(balance, worlds)
 
@@ -61,6 +64,15 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 			quoted["tip"] = _postage_tip(state)
 		return quoted
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
+
+
+## 맡은 편지의 받는 곳으로는 연료가 모자라 떠날 수 없고, 편지를 맡긴 마을에 들러야 길이 열릴 때 그 마을. 아니면 빈 글
+func stopover(state: Dictionary) -> String:
+	var post: Dictionary = _worlds.delivery(int(state["mail"]))
+	var giver: String = postage.giver(state)
+	if post.is_empty() or state["ship"]["mode"] == Schema.FLIGHT or giver in [state["ship"]["body_id"], post["to"]] or quote(state, post["to"])["tip"].is_empty():
+		return ""
+	return giver if quote(state, giver)["ok"] else ""
 
 
 ## 우체국의 도움을 받으려면 무엇을 하면 되는지. 가장 쉬운 일 하나(새 이웃에게 인사하기)만 말하고, 나머지는 할 일 종이의 그림이 보여 준다.
@@ -142,8 +154,8 @@ func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 	ship["travel_ticks_total"] = quoted["ticks"]
 	ship["target_id"] = target
 	ship["mode"] = Schema.FLIGHT
-	if next["lost"]["held"] != "":          # 주소가 지워진 편지를 잘못 찾아가면 그곳 이웃이 이만큼 채워 준다
-		next["lost"]["spent"] = int(ship["fuel"]) if short else int(quoted["fuel"])
+	# 주소가 지워진 편지를 잘못 찾아가면 그곳 이웃이 이만큼 채워 준다
+	next["lost"]["spent"] = 0 if not LostMail.refunds(state, target) else int(ship["fuel"]) if short else int(quoted["fuel"])
 	var message := Say.t("%s 떠나요. 연료를 %d 썼어요.") % [Korean.josa(_catalog.short_name(target), "으로"), quoted["fuel"]]
 	if short:
 		message = Say.t("%s 떠나요. 남은 연료로 갈 수 있는 데까지 가요.") % Korean.josa(_catalog.short_name(target), "으로")

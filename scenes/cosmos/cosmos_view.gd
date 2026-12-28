@@ -27,6 +27,7 @@ const PlaceCard := preload("res://scenes/cosmos/place_card.gd")
 const PlaceNotes := preload("res://scenes/cosmos/place_notes.gd")
 const Flight := preload("res://scenes/cosmos/flight.gd")
 const Games := preload("res://scenes/games/registry.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
 
 const STOPS := [
 	{"id": "near"}, {"id": "family"},
@@ -207,7 +208,9 @@ func on_state(state: Dictionary) -> void:
 func _arrive(state: Dictionary) -> void:
 	var post: Dictionary = _session.bond.delivery(state)
 	if state["ship"]["mode"] == Schema.SURFACE and not post.is_empty() and post["to"] != place:
-		pick = str(post["to"])
+		# 바로 떠날 수 없으면, 할 일 종이가 먼저 들르라는 마을을 고른다
+		var stop: String = _session.navigation.stopover(state)
+		pick = str(post["to"]) if stop.is_empty() else stop
 		_frame_pick()
 		_settle()
 	else:
@@ -854,6 +857,8 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		data["paid"] = int(quote["help"]) > 0
 		if not str(quote["message"]).is_empty():
 			data["note"] = quote["message"] if str(quote["tip"]).is_empty() else quote["tip"]
+		elif quote["ok"] and fare > 0 and LostMail.refunds(state, pick):
+			data["note"] = Say.t("전에 만난 마을이에요. 지워진 편지의 주인이 아니어도 우표값은 돌려받아요.")
 		data["action"] = {"words": Say.t("%s 떠나기") % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
 		if quote["short"]:
 			data["second"] = {"words": Say.t("그래도 떠나기"), "call": func() -> void: _main.depart(pick, true)}
