@@ -53,6 +53,7 @@ const BADGE_GAP := 12.0
 var reading := false           ## 편지를 읽는 동안. 하트와 연료가 차오르는 것은 다 읽은 다음에 보여 준다
 var _album_badge: Label
 var _album_tool: Button
+var _lost_tool: Button          ## 주소가 지워진 편지를 들고 있을 때만 보인다
 var _stamps_tool: Button
 var _base_tool: Button
 var _dance_tool: Button
@@ -312,6 +313,7 @@ func _build_tools() -> void:
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
 	_planets_tool = _tool("planet", Say.t("행성 도감"), "P", func() -> void: _main.open_planets())
+	_lost_tool = _tool("letter", Say.t("지워진 편지"), "L", func() -> void: _main.open_lost())
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
 	_stamps_tool = _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
 	_base_tool = _tool("base", Say.t("기지"), "C", func() -> void: _main.view.call("toggle_base"))
@@ -402,6 +404,7 @@ func refresh(state: Dictionary) -> void:
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
+	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	_album_badge.visible = unread > 0
 	_album_badge.text = Say.t("새 편지 %d") % unread

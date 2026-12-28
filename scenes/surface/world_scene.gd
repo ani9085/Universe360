@@ -4,6 +4,7 @@ extends Node3D
 ## 해는 우주에 고정되어 있어서, 걸어서 행성을 돌면 저녁이 오고 밤이 된다.
 
 const Say := preload("res://src/core/say.gd")
+const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
@@ -15,6 +16,7 @@ const Cosmos := preload("res://src/catalog/cosmos.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const LandingPad := preload("res://scenes/surface/landing_pad.gd")
+const LostRack := preload("res://scenes/surface/lost_rack.gd")
 const Cover := preload("res://scenes/surface/ground_cover.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const SceneryView := preload("res://scenes/surface/scenery_view.gd")
@@ -62,6 +64,8 @@ var wheel_at := Transform3D.IDENTITY
 var mat := Vector2.INF         ## 놀이 보따리를 펴 둔 자리
 var mat_at := Transform3D.IDENTITY
 var road_door := Vector2.INF   ## 별길 문을 세울 자리
+var rack := Vector2.INF        ## 주소가 지워진 편지를 모으는 분류대의 자리. 지구 우체국 옆에만 있다
+var rack_at := Transform3D.IDENTITY
 var road_way := Vector2(0, -1) ## 문을 지나 봉투 계단이 뻗는 쪽
 var scenery: Node3D               ## 산과 강(scenery_view)
 var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}]
@@ -1008,6 +1012,31 @@ func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 4.0) and not _on_trail(flat, 2.4))
 	mat_at = seat("yardmat", mat, 1.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - mat, 0.0, MAT_SCALE)[0]
 	_block("yardmat", mat_at, MAT_SCALE)
+	if id == Schema.EARTH and landmark != Vector2.INF:
+		busy.append({"flat": mat, "radius": 12.0})
+		_find_rack(busy.filter(func(spot: Dictionary) -> bool: return spot["flat"] != landmark), plants, stands.get("rack", Vector2.INF))
+
+
+## 우체국 가까이, 착륙장에서 걸어올 때 우체국에 가려지지 않는 쪽. 그런 자리가 없을 때만 우체국 뒤쪽도 본다
+func _find_rack(busy: Array, plants: Array, kept: Vector2) -> void:
+	var home := -landmark.normalized()
+	var spots: Array[Vector2] = []
+	if kept != Vector2.INF:
+		for off: Vector2 in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
+			spots.append(kept + off)          # 시설을 지을 수 없게 맡아 둔 칸(scenery.gd)
+	for turns: Array in [[72.0, 58.0, 88.0, 44.0], [104.0, 122.0, 145.0]]:
+		for far: float in [5.0, 6.5, 8.0, 10.0, 12.5, 15.0, 18.0, 22.0, 26.0, 31.0]:
+			for degrees: float in turns:
+				for side: float in [1.0, -1.0]:
+					spots.append(landmark + home.rotated(deg_to_rad(degrees) * side) * (landmark_radius + far))
+	for flat: Vector2 in spots:
+		if not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 5.0) and not _on_trail(flat, 6.0) and not _near(flat, clear_spots, 5.2):
+			rack = flat
+			rack_at = stand(flat, 0.0, -flat.normalized())
+			for block: Array in LostRack.BLOCKS:
+				var spot := PlanetMap.from_sphere(rack_at * Vector3(block[0].x, 0.0, block[0].y))
+				clear_spots.append({"flat": spot, "way": PlanetMap.normal_at(spot.x, spot.y), "radius": float(block[1]) + Footprint.FEET, "small": false, "item": {}})
+			return
 
 
 ## 땅의 셰이더. 그 세계의 무늬와 길과 산만 담는다(까닭은 ground.gdshaderinc). hill 이 -1 이면 산이 없다.

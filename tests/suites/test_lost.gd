@@ -1,0 +1,220 @@
+extends RefCounted
+## 주소가 지워진 편지: 글과 단서, 가방에 넣고 보여 주고 분류대에 꽂는 규칙.
+
+const Schema := preload("res://src/contracts/schema.gd")
+const Session := preload("res://src/core/session.gd")
+const JsonUtil := preload("res://src/core/json_util.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
+const Doodles := preload("res://src/content/doodles.gd")
+const Alien := preload("res://src/content/alien.gd")
+const Wire := preload("res://src/link/wire.gd")
+const LostRack := preload("res://scenes/surface/lost_rack.gd")
+
+const MET: Array = ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury"]
+
+
+static func run(t: RefCounted) -> void:
+	_words(t)
+	_clues(t)
+	_take(t)
+	_show(t)
+	_refund(t)
+	_shelve(t)
+	_saves(t)
+
+
+static func _session() -> RefCounted:
+	var session: RefCounted = Session.new()
+	session.autosave_enabled = false
+	session.new_game(7)
+	return session
+
+
+## 이웃 넷을 만나고 편지 세 통을 전한 여행
+static func _seasoned(places: Array = MET, mail: int = 3) -> RefCounted:
+	var session := _session()
+	var state: Dictionary = session.state()
+	state["hero"] = "haru"
+	state["first_letter"] = true
+	state["mail"] = mail
+	for place: String in places:
+		var bond := Schema.new_bond()
+		bond["greeted"] = [0]
+		state["bonds"][place] = bond
+		if place not in state["discovered"]:
+			state["discovered"].append(place)
+	session.router.restore(state)
+	return session
+
+
+static func _put(session: RefCounted, place: String, mode: String = Schema.SURFACE) -> void:
+	var state: Dictionary = session.state()
+	state["ship"].merge({"body_id": place, "mode": Schema.ORBIT, "destination_id": null, "origin_id": null, "target_id": null, "travel_ticks_remaining": 0, "travel_ticks_total": 0}, true)
+	session.router.restore(state)
+	if mode == Schema.SURFACE:
+		session.dispatch({"type": "LAND", "body_id": place})
+
+
+static func _words(t: RefCounted) -> void:
+	var session := _session()
+	var all := LostMail.all()
+	t.eq(all.size(), 12, "지워진 편지는 열두 통이다")
+	var ids := {}
+	var to := {}
+	for letter: Dictionary in all:
+		var tag := "지워진 편지 %s " % letter["id"]
+		ids[letter["id"]] = true
+		to[letter["to"]] = true
+		t.ok(letter["to"] in session.worlds.world_ids() and letter["to"] != Schema.EARTH, tag + "받는 곳이 있다")
+		t.ok(session.worlds.neighbour(letter["to"], int(letter["index"])).get("name", "") != "", tag + "받는 이가 있다")
+		t.ok(letter["stain"] in LostMail.STAINS, tag + "얼룩의 종류를 안다")
+		t.ok(int(letter["stars"]) in [1, 2, 3], tag + "별은 하나에서 셋이다")
+		t.ok(not Doodles.of(letter["to"]).get("lines", []).is_empty() and not Alien.tongue(letter["to"]).is_empty(), tag + "견주어 볼 그림과 글자가 있다")
+		var body: String = letter["body"]
+		var blots := LostMail.blots(body)
+		t.ok(blots.size() >= 1 and body.count("[[") == body.count("]]"), tag + "얼룩에 가린 말이 있다")
+		var bare := LostMail.bare(body)
+		t.ok(not bare.contains("[[") and not bare.contains("]]"), tag + "걷힌 글에는 표시가 없다")
+		var from := 0
+		for span: Array in blots:
+			var open := body.find("[[", from)
+			var close := body.find("]]", open)
+			t.eq(bare.substr(span[0], span[1] - span[0]), body.substr(open + 2, close - open - 2), tag + "얼룩의 자리가 맞다")
+			from = close
+		# 받는 곳의 이름이 얼룩 밖에 그대로 적혀 있으면 찾을 것이 없다
+		var seen := ""
+		var parts: PackedStringArray = body.replace("]]", "[[").split("[[")
+		for index: int in range(0, parts.size(), 2):
+			seen += parts[index] + " "
+		t.ok(not seen.contains(session.catalog.short_name(letter["to"])), tag + "받는 곳의 이름이 보이지 않는다")
+		t.ok(not str(letter["reply"]).is_empty() and not str(letter["why"]).is_empty(), tag + "답장과 까닭이 있다")
+	t.eq(ids.size(), 12, "편지의 이름이 모두 다르다")
+	t.eq(to.size(), 12, "받는 곳이 모두 다르다")
+	for stars: int in [1, 2, 3]:
+		t.eq(all.filter(func(letter: Dictionary) -> bool: return int(letter["stars"]) == stars).size(), 4, "별 %d개짜리는 네 통이다" % stars)
+
+
+static func _clues(t: RefCounted) -> void:
+	t.eq(LostMail.clues({"stars": 1}, 0), {"doodle": 1.0, "word": true}, "쉬운 편지는 그림과 글자가 다 보인다")
+	t.eq(LostMail.clues({"stars": 2}, 0), {"doodle": 0.5, "word": false}, "그다음 편지는 그림이 반쪽이다")
+	t.eq(LostMail.clues({"stars": 3}, 0), {"doodle": 0.0, "word": false}, "어려운 편지는 글만 남는다")
+	for stars: int in [1, 2, 3]:
+		var before := LostMail.clues({"stars": stars}, 0)
+		for wrong: int in range(1, 4):
+			var after := LostMail.clues({"stars": stars}, wrong)
+			t.ok(after["doodle"] >= before["doodle"] and (after["word"] or not before["word"]), "보여 줄수록 단서가 줄지 않는다")
+			before = after
+		t.eq(before, {"doodle": 1.0, "word": true}, "세 번 보여 주면 별 %d개짜리도 다 보인다" % stars)
+
+
+static func _take(t: RefCounted) -> void:
+	var early := _seasoned(MET, 1)
+	t.ok(not early.dispatch({"type": "LOST_TAKE", "letter": "l01"})["ok"], "편지를 세 통 전하기 전에는 맡지 않는다")
+	var alone := _seasoned(["sol.earth.moon"])
+	t.ok(not alone.dispatch({"type": "LOST_TAKE", "letter": "l01"})["ok"], "견주어 볼 이웃이 적으면 맡지 않는다")
+	var session := _seasoned()
+	t.eq(LostMail.first(session.state(), session.worlds.world_ids()).get("id", ""), "l01", "국장님이 처음 맡기는 편지는 쉬운 것이다")
+	t.ok(not session.dispatch({"type": "LOST_TAKE", "letter": "l03"})["ok"], "만난 적 없는 곳의 편지는 꺼내지 못한다")
+	t.ok(not session.dispatch({"type": "LOST_TAKE", "letter": "없는 편지"})["ok"], "없는 편지는 꺼내지 못한다")
+	t.ok(not session.dispatch({"type": "LOST_TAKE"})["ok"], "편지를 적지 않은 명령은 받지 않는다")
+	t.ok(session.dispatch({"type": "LOST_TAKE", "letter": "l01"})["ok"], "만난 이웃에게 가는 편지를 꺼낸다")
+	t.eq(LostMail.held(session.state())["id"], "l01", "꺼낸 편지를 들고 있다")
+	t.ok(session.dispatch({"type": "LOST_TAKE", "letter": "l02"})["ok"], "다른 편지로 바꾸어 든다")
+	t.eq(LostMail.held(session.state())["id"], "l02", "한 번에 한 통만 든다")
+	t.ok(LostMail.first(session.state(), session.worlds.world_ids()).is_empty(), "들고 있으면 국장님이 또 맡기지 않는다")
+	_put(session, "sol.earth.moon")
+	var here: Dictionary = session.state()
+	here["lost"]["held"] = ""
+	t.eq(LostMail.first(here, session.worlds.world_ids()).get("id", ""), "l02", "지금 서 있는 곳의 편지는 처음에 맡기지 않는다")
+
+
+static func _show(t: RefCounted) -> void:
+	var session := _seasoned()
+	t.ok(not session.dispatch({"type": "LOST_SHOW", "place_id": Schema.EARTH})["ok"], "들고 있지 않으면 보여 줄 수 없다")
+	session.dispatch({"type": "LOST_TAKE", "letter": "l01"})
+	t.ok(not session.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})["ok"], "가 있지 않은 곳에는 보여 줄 수 없다")
+	_put(session, "sol.mars")
+	var before: Dictionary = session.state()
+	t.ok(session.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})["ok"], "다른 이웃에게도 보여 줄 수 있다")
+	var after: Dictionary = session.state()
+	t.eq(LostMail.asked(after, "l01"), ["sol.mars"], "보여 준 곳을 적어 둔다")
+	t.eq(LostMail.held(after)["id"], "l01", "편지는 그대로 들고 있다")
+	t.eq(Schema.bond_of(after, "sol.mars")["points"], Schema.bond_of(before, "sol.mars")["points"], "받는 이가 아니면 친밀도는 그대로다")
+	t.ok(not session.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})["ok"], "같은 곳에 두 번 보여 주지 않는다")
+	session.dispatch({"type": "LOST_TAKE", "letter": "l02"})
+	session.dispatch({"type": "LOST_TAKE", "letter": "l01"})
+	t.eq(LostMail.asked(session.state(), "l01"), ["sol.mars"], "바꾸어 들었다 다시 들어도 보여 준 곳은 남는다")
+	_put(session, "sol.jupiter")
+	t.ok(not session.dispatch({"type": "LOST_SHOW", "place_id": "sol.jupiter"})["ok"], "인사하지 않은 이웃에게는 보여 줄 수 없다")
+	_put(session, "sol.earth.moon")
+	before = session.state()
+	t.ok(session.dispatch({"type": "LOST_SHOW", "place_id": "sol.earth.moon"})["ok"], "받는 이에게 보여 준다")
+	after = session.state()
+	t.ok("l01" in after["lost"]["done"] and after["lost"]["held"] == "" and not after["lost"]["asked"].has("l01"), "주인을 찾은 편지로 적는다")
+	t.ok(int(Schema.bond_of(after, "sol.earth.moon")["points"]) > int(Schema.bond_of(before, "sol.earth.moon")["points"]), "받는 이와 더 친해진다")
+	t.ok(not session.dispatch({"type": "LOST_TAKE", "letter": "l01"})["ok"], "주인을 찾은 편지는 다시 꺼내지 않는다")
+	for type: String in ["LOST_TAKE", "LOST_SHOW", "LOST_SHELVE"]:
+		t.ok(type in Wire.GUEST_COMMANDS, "함께 하는 친구도 %s 를 한다" % type)
+
+
+## 잘못 찾아가도 거기까지 온 연료는 돌아온다. 같은 여행으로 두 번 받을 수는 없다
+static func _refund(t: RefCounted) -> void:
+	var session := _seasoned()
+	_put(session, "sol.earth.moon", Schema.ORBIT)
+	session.dispatch({"type": "LOST_TAKE", "letter": "l02"})
+	var full: int = int(session.state()["ship"]["fuel"])
+	t.ok(session.dispatch({"type": "TRAVEL", "body_id": "sol.mars"})["ok"], "화성으로 떠난다")
+	var left: int = int(session.state()["ship"]["fuel"])
+	t.ok(left < full, "가는 데 연료를 쓴다")
+	t.eq(int(session.state()["lost"]["spent"]), full - left, "들고 온 여행의 연료를 적어 둔다")
+	t.ok(not session.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})["ok"], "날아가는 동안에는 보여 줄 수 없다")
+	_put(session, "sol.mars")
+	session.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})
+	t.eq(int(session.state()["ship"]["fuel"]), full, "받는 이가 아니면 쓴 연료를 채워 준다")
+	t.eq(int(session.state()["lost"]["spent"]), 0, "채워 준 연료는 지운다")
+	session.dispatch({"type": "LOST_TAKE", "letter": "l01"})
+	session.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})
+	t.eq(int(session.state()["ship"]["fuel"]), full, "다른 편지로 바꾸어 들어도 같은 여행의 연료를 두 번 받지 않는다")
+	var empty := _seasoned()
+	_put(empty, "sol.earth.moon", Schema.ORBIT)
+	empty.dispatch({"type": "TRAVEL", "body_id": "sol.mars"})
+	t.eq(int(empty.state()["lost"]["spent"]), 0, "편지를 들지 않은 여행은 적지 않는다")
+
+
+static func _shelve(t: RefCounted) -> void:
+	var session := _seasoned()
+	_put(session, "sol.earth.moon")
+	session.dispatch({"type": "LOST_TAKE", "letter": "l01"})
+	session.dispatch({"type": "LOST_SHOW", "place_id": "sol.earth.moon"})
+	t.ok(not session.dispatch({"type": "LOST_SHELVE"})["ok"], "지구 밖에서는 분류대에 꽂지 못한다")
+	_put(session, Schema.EARTH)
+	var rack := LostRack.new()
+	rack.fill(session.state(), session.worlds.world_ids())
+	t.eq(rack._mails.size(), 0, "꽂기 전에는 비어 있다")
+	t.ok(rack._pile.visible, "주인을 못 찾은 편지가 앞턱에 쌓여 있다")
+	t.ok(session.dispatch({"type": "LOST_SHELVE"})["ok"], "지구의 분류대에 꽂는다")
+	t.eq(int(session.state()["lost"]["shelf"]), 1, "꽂은 수를 적는다")
+	rack.fill(session.state(), session.worlds.world_ids())
+	t.eq(rack._mails.size(), 1, "봉투가 한 장 보인다")
+	rack.free()
+	var spots := {}
+	for number: int in range(LostMail.all().size()):
+		var at := LostRack.hole(number)
+		spots[at] = true
+		t.ok(absf(at.x) < LostRack.WIDE * 0.5 and at.y > LostRack.FLOOR and at.y < LostRack.FLOOR + LostRack.HIGH, "%d번 봉투가 분류대 안에 있다" % number)
+	t.eq(spots.size(), 12, "봉투마다 칸이 다르다")
+
+
+static func _saves(t: RefCounted) -> void:
+	var state := Schema.new_state(3)
+	t.eq(state["lost"], Schema.new_lost(), "새 여행에는 지워진 편지가 없다")
+	t.eq(Schema.validate_state(state), "", "새 상태가 올바르다")
+	var old := state.duplicate(true)
+	old.erase("lost")
+	t.eq(Schema.validate_state(Schema.normalize(old)), "", "지워진 편지가 생기기 전의 저장도 이어진다")
+	for bad: Variant in [null, {}, {"held": 3}, {"held": "", "asked": [], "spent": 0, "done": [], "shelf": 0}, {"held": "", "asked": {"l01": "달"}, "spent": 0, "done": [], "shelf": 0}, {"held": "", "asked": {}, "spent": -1, "done": [], "shelf": 0}, {"held": "", "asked": {}, "spent": 0, "done": [4], "shelf": 0}]:
+		var broken := state.duplicate(true)
+		broken["lost"] = bad
+		t.ok(not Schema.validate_state(broken).is_empty(), "망가진 기록을 알아챈다: %s" % str(bad))
+	var text := JSON.stringify(state)
+	t.eq(Schema.validate_state(Schema.normalize(JsonUtil.parse(text)["data"])), "", "저장했다가 읽어도 올바르다")

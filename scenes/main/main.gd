@@ -21,6 +21,7 @@ const TongueBook := preload("res://scenes/ui/tongue_book.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
+const LostSheet := preload("res://scenes/ui/lost_sheet.gd")
 const Homecoming := preload("res://scenes/ui/homecoming.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
 const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
@@ -70,7 +71,7 @@ const ACTIONS := {
 	"u360_turn_left": [KEY_Q], "u360_turn_right": [KEY_E],
 	"u360_jump": [KEY_SPACE], "u360_use": [KEY_F],
 	"u360_map": [KEY_M], "u360_album": [KEY_B], "u360_base": [KEY_C], "u360_trips": [KEY_K], "u360_planets": [KEY_P],
-	"u360_stamps": [KEY_T], "u360_hunt": [KEY_R], "u360_dance": [KEY_G],
+	"u360_stamps": [KEY_T], "u360_hunt": [KEY_R], "u360_dance": [KEY_G], "u360_lost": [KEY_L],
 }
 const PAD_ACTIONS := {
 	"u360_jump": JOY_BUTTON_A, "u360_use": JOY_BUTTON_X, "u360_map": JOY_BUTTON_Y, "u360_album": JOY_BUTTON_BACK,
@@ -282,6 +283,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_planets()
 	elif event.is_action_pressed("u360_stamps"):
 		open_stamps()
+	elif event.is_action_pressed("u360_lost") and not session.state()["lost"]["held"].is_empty():
+		open_lost()
 	elif event.is_action_pressed("u360_hunt") and view.has_method("open_map_sheet"):
 		view.call("open_map_sheet")
 	elif event.is_action_pressed("u360_base") and view.has_method("toggle_base"):
@@ -427,6 +430,13 @@ func open_album(sheet_id: String = "") -> void:
 func open_envelope() -> void:
 	var made := EnvelopeSheet.new()
 	made.setup_envelope(self)
+	open_sheet(made)
+
+
+## 주소가 지워진 편지. page 는 lost_sheet.gd 의 쪽("letter", "shelf")
+func open_lost(page: String = "") -> void:
+	var made := LostSheet.new()
+	made.setup_lost(self, page)
 	open_sheet(made)
 
 

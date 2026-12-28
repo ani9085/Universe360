@@ -134,7 +134,7 @@ static func _stands(t: RefCounted) -> void:
 			var made: Dictionary = Scenery.of(place, land["seed"], land["generator_version"], game.balance.native_count(place), land["deposits"])
 			var held: Array = made["stands"]["cells"].keys()
 			var tag := "%s/%d " % [place, seed]
-			t.ok(made["stands"]["wheel"] != Vector2.INF and made["stands"]["road"] != Vector2.INF and made["stands"]["yard"] != Vector2.INF and held.size() == 4, tag + "돌림판 한 칸, 별길 문과 계단 두 칸, 놀이 보따리 한 칸")
+			t.ok(made["stands"]["wheel"] != Vector2.INF and made["stands"]["road"] != Vector2.INF and made["stands"]["yard"] != Vector2.INF and held.size() == (5 if place == "sol.earth" else 4), tag + "돌림판 한 칸, 별길 문과 계단 두 칸, 놀이 보따리 한 칸(지구는 편지 분류대 한 칸 더)")
 			t.ok(held.all(func(cell: int) -> bool: return not made["cells"].has(cell)), tag + "산과 강을 비켜 있다")
 			t.ok(land["deposits"].all(func(pile: Dictionary) -> bool: return not held.has(int(pile["grid_y"]) * Terrain.GRID + int(pile["grid_x"]))), tag + "광물을 비켜 있다")
 			var free: Vector2i = game.advisor.free_cell(land)

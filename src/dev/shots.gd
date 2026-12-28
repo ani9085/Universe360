@@ -602,6 +602,49 @@ func _act(word: String) -> void:
 		"mail":
 			# 전한 편지의 수
 			_change(func(state: Dictionary) -> void: state["mail"] = int(value))
+		"lost":
+			# 주소가 지워진 편지를 들고 있는 여행. lost=<편지>+<엉뚱한 곳에 보여 준 수>+<주인을 찾은 수>+<분류대에 꽂은 수>
+			var all: Array = preload("res://src/content/lost_mail.gd").all()
+			_change(func(state: Dictionary) -> void:
+				var worlds: RefCounted = _main.session.worlds
+				for place: String in worlds.world_ids():
+					var bond := Schema.new_bond()
+					bond["greeted"] = range(mini(3, _main.session.balance.native_count(place)))
+					bond["points"] = 60
+					state["bonds"][place] = bond
+					if place not in state["discovered"]:
+						state["discovered"].append(place)
+				var held := value.get_slice("+", 0)
+				var others: Array = worlds.world_ids().filter(func(place: String) -> bool: return place not in [Schema.EARTH, state["ship"]["body_id"]] and all.all(func(letter: Dictionary) -> bool: return letter["id"] != held or letter["to"] != place))
+				state["mail"] = 8
+				state["slips"] = ["neighbour", "lost"]
+				state["lost"] = {"held": held, "asked": {held: others.slice(0, int(value.get_slice("+", 1)))} if int(value.get_slice("+", 1)) > 0 else {}, "spent": 14,
+						"done": all.map(func(letter: Dictionary) -> String: return letter["id"]).filter(func(id: String) -> bool: return id != held).slice(0, int(value.get_slice("+", 2))),
+						"shelf": int(value.get_slice("+", 3))})
+			if view.has_method("_find_use") and view._rack != null:
+				view._rack.fill(_main.session.state(), _main.session.worlds.world_ids())
+			await wait(0.4)
+		"lostpage":
+			# 지워진 편지의 종이. lostpage=<쪽>+<견주어 볼 곳>
+			_main.open_lost(value.get_slice("+", 0))
+			if value.contains("+"):
+				await wait(0.3)
+				_main.sheet()._compare(value.get_slice("+", 1))
+			await wait(1.0)
+		"rack":
+			# 지구의 분류대 앞. rack=put 이면 찾은 봉투를 꽂는다
+			var spot: Vector2 = view.world.rack
+			view.walker.put(spot - spot.normalized() * (7.0 if value == "put" else 17.0), spot.normalized())
+			await wait(1.0)
+			if value == "put":
+				view.open_rack()
+				await wait(1.9)
+		"offer":
+			# 국장님이 지워진 편지를 처음 맡기는 쪽지
+			_change(func(state: Dictionary) -> void:
+				state["slips"] = []
+				state["lost"] = Schema.new_lost())
+			await wait(7.4)
 		"envelope":
 			_main.open_envelope()
 			await wait(1.0)

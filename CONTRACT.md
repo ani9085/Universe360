@@ -44,13 +44,13 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 
 모든 값은 Dictionary/Array/int/bool/String이며 `local_pose`만 float입니다. 검증은 `Schema.validate_state`, 옛 저장은 `Schema.migrate_v2`가 옮깁니다.
 
-- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, trips{별자리: {best(1~3)}}, cards[카드를 읽은 곳], stamps{곳: [도장]}, voyage, mail, first_letter, slips[], capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
+- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, trips{별자리: {best(1~3)}}, cards[카드를 읽은 곳], stamps{곳: [도장]}, voyage, mail, first_letter, slips[], lost, capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
 - **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, drift_at, way, helper|null, slow|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
   - `drift_at` 연료가 떨어져 배가 멈추는 때(0이면 멈추지 않음), `way` 고른 방법(`"" | swingby | sail | friend`), `helper` 도와준 이웃이 사는 곳, `slow {from, base, ticks}` 천천히 가는 구간
 - **voyage**: `{drifts, swingby, sail, friend, helpers[]}` — 연료가 떨어졌던 횟수와 고른 방법
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
-- **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`)
+- **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`, `lost`) · **lost**: 주소가 지워진 편지 `{held: 들고 있는 편지|"", asked{편지: [보여 줬지만 아니었던 곳]}, spent: 마지막 여행에 쓴 연료, done[주인을 찾은 편지], shelf: 분류대에 꽂은 수}`. 이 칸이 없는 저장은 `Schema.normalize`가 빈 것으로 채웁니다
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
 - **Log**: `{seq, tick, kind, text, body_id}` — 최근 40개
@@ -71,7 +71,7 @@ Navigation.apply(state, command) -> Result     TRAVEL, CHOOSE_WAY, LAND, TAKEOFF
 Navigation.step(state) -> state
 Drift.is_adrift(state) -> bool                 가는 길에 연료가 떨어져 떠 있는지. 고를 때까지 남은 시간이 줄지 않는다
 
-Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DANCE, TAKE_LETTER, DELIVER, READ_SLIP, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
+Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DANCE, TAKE_LETTER, DELIVER, READ_SLIP, LOST_TAKE, LOST_SHOW, LOST_SHELVE, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
 Bond.level(state, place_id) -> int             0 낯선 사이 … 4 식구
 Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
@@ -117,6 +117,9 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"TAKE_LETTER"}                                  첫 편지를 가방에 넣는다. 로켓이 지구에 있을 때만(땅이든 둘레든). 이미 받았으면 아무 일 없이 ok
 {"type":"DELIVER","place_id":"sol.earth.moon"}          지금 편지의 받는 곳에서만. 첫 편지를 받지 않았으면 NO_LETTER
 {"type":"READ_SLIP","slip":"neighbour"}                 국장님의 쪽지를 받아 보았다(한 번만 오도록 적어 둔다)
+{"type":"LOST_TAKE","letter":"l01"}                      주소가 지워진 편지 한 통을 꺼내 든다(받는 이를 이미 만난 편지만)
+{"type":"LOST_SHOW","place_id":"sol.mars"}               들고 있는 봉투를 그곳 이웃에게 보여 준다. 아니면 그 여행에 쓴 연료를 돌려받고, 맞으면 친밀도를 받는다
+{"type":"LOST_SHELVE"}                                   지구에서 주인을 찾은 봉투를 분류대에 꽂는다
 {"type":"PLAY","place_id":"sol.earth.moon","stars":3,"began":120}   놀이 결과(별 0~3). began(생략 가능)은 놀이를 시작한 시각. 이웃이 쉬기 전에 시작한 판은 늦게 끝나도 받아 준다
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}

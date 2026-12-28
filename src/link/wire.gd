@@ -38,7 +38,7 @@ const FROM_GUEST: Array = ["hello", "hero", "badge", "ask", "lost", "pose", "car
 const FROM_HOST: Array = ["no", "crew", "start", "stop", "state", "did", "deny", "tick", "check", "pose", "card", "move", "lift", "call", "reply", "play", "bye"]
 const QUICK: Array = ["pose"]            ## 하나쯤 빠져도 되는 말
 ## 손님이 부탁할 수 있는 일. 떠나고 내리는 일은 방을 연 선장이 정한다. 첫 편지는 누가 받아도 함께 쓰는 가방에 든다.
-const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT", "TAKE_LETTER", "READ_SLIP", "MARK",
+const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT", "TAKE_LETTER", "READ_SLIP", "MARK", "LOST_TAKE", "LOST_SHOW", "LOST_SHELVE",
 		"BUILD", "TRANSFER", "SET_AUTOPILOT"]
 
 

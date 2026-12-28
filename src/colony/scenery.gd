@@ -79,12 +79,12 @@ static func plan(place: String) -> Dictionary:
 
 
 ## {hills: [{flat, radius, high, kind}], streams: [{kind, points, wide, lake}], bridges: [{flat, way, long, stream}],
-##  cottages: [{flat, door, size}], cells: {칸 번호: true}, stands: {wheel: 평면 좌표, road: 평면 좌표, road_way: 문 뒤쪽, cells: {칸 번호: true}}}
+##  cottages: [{flat, door, size}], cells: {칸 번호: true}, stands: {wheel: 평면 좌표, road: 평면 좌표, road_way: 문 뒤쪽, rack: 지구 우체국의 편지 분류대, cells: {칸 번호: true}}}
 static func of(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
 	var key := "%s|%d|%d|%d" % [place, seed, version, count]
 	if _cache.has(key):
 		return _cache[key]
-	var made := {"hills": [], "streams": [], "bridges": [], "cottages": [], "cells": {}, "stands": {"wheel": Vector2.INF, "road": Vector2.INF, "road_way": Vector2.ZERO, "cells": {}}}
+	var made := {"hills": [], "streams": [], "bridges": [], "cottages": [], "cells": {}, "stands": {"wheel": Vector2.INF, "road": Vector2.INF, "road_way": Vector2.ZERO, "rack": Vector2.INF, "cells": {}}}
 	var wish := plan(place)
 	if wish.is_empty():
 		_cache[key] = made
@@ -101,6 +101,8 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 	_settle(made, here, random, 2 if Exo.has(place) else 3)
 	made["cells"] = _cells(made)
 	_reserve_stands(made, here, Terrain.buildable_mask(place, seed, version))
+	if place == "sol.earth" and here["landmark"] != Vector2.INF:
+		_reserve_rack(made, here, Terrain.buildable_mask(place, seed, version))
 	_cache[key] = made
 	return made
 
@@ -146,6 +148,29 @@ static func _reserve_stands(made: Dictionary, here: Dictionary, mask: PackedByte
 		for cell: Vector2i in best:
 			taken[cell.y * GRID + cell.x] = true
 			stands["cells"][cell.y * GRID + cell.x] = true
+
+
+## 우체국 옆 칸 하나를 편지 분류대에 맡겨 둔다. 착륙장에서 걸어올 때 우체국에 가려지지 않고 길을 막지 않는 칸이다
+static func _reserve_rack(made: Dictionary, here: Dictionary, mask: PackedByteArray) -> void:
+	var stands: Dictionary = made["stands"]
+	var office: Vector2 = here["landmark"]
+	var least := INF
+	for x: int in range(GRID):
+		for y: int in range(GRID):
+			var flat := _center(x, y)
+			var off := flat - office
+			if off.length() > 44.0 or maxf(absf(off.x), absf(off.y)) < CELL or Terrain.is_pad(x, y):
+				continue
+			var cell := y * GRID + x
+			if made["cells"].has(cell) or stands["cells"].has(cell) or mask[cell] != 1 or here["piles"].any(func(pile: Vector2) -> bool: return _cell_at(pile) == cell):
+				continue
+			var turn := absf(off.angle_to(-office))
+			var cost := off.length() + maxf(turn - PI * 0.5, 0.0) * 40.0 + maxf(PI * 0.2 - turn, 0.0) * 40.0 + (60.0 if _off_trail(flat, here["ends"]) < 6.0 else 0.0)
+			if cost < least - 0.0001:
+				least = cost
+				stands["rack"] = flat
+	if stands["rack"] != Vector2.INF:
+		stands["cells"][_cell_at(stands["rack"])] = true
 
 
 static func _cell_at(flat: Vector2) -> int:

@@ -65,7 +65,7 @@ def collect():
                 if key not in SKIP_KEYS and not (key == "note" and (where.count(".") < 1 or group == "balance")):
                     walk(item, group, "%s.%s" % (where, key))
 
-    for path in ["data/heroes.json", "data/worlds/worlds.json", "data/letters/letters.json", "data/post/deliveries.json", "data/worlds/stargazing.json",
+    for path in ["data/heroes.json", "data/worlds/worlds.json", "data/letters/letters.json", "data/post/deliveries.json", "data/post/lost.json", "data/worlds/stargazing.json",
                  "data/worlds/skies.json", "data/worlds/exoplanets.json", "data/cosmos/sights.json", "data/cosmos/cosmos.json", "data/balance/balance.json"]:
         walk(json.load(io.open(path, encoding="utf-8")), os.path.basename(path)[:-5], "")
     for name in ["cards", "treasures", "land"]:

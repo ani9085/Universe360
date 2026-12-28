@@ -244,6 +244,9 @@ static func title(words: String, size: int = TITLE, color: Color = INK) -> Label
 const SMALL_KANA := "ぁぃぅぇぉっゃゅょァィゥェォッャュョー"      ## 줄 머리에 오면 읽기 어려운 글자
 
 
+const GLUE := 0x2060
+
+
 ## 낱말 가운데서 줄이 바뀌지 않게, 붙어 있는 한글 사이에 '이음표(U+2060)'를 넣는다.
 static func keep(words: String) -> String:
 	words = Say.tight(words)
@@ -252,7 +255,7 @@ static func keep(words: String) -> String:
 	for index: int in range(words.length()):
 		var letter_ := words.unicode_at(index)
 		if before > 32 and letter_ > 32 and (_is_hangul(letter_) or _is_hangul(before) or words[index] in SMALL_KANA):
-			out.append(String.chr(0x2060))
+			out.append(String.chr(GLUE))
 		out.append(words[index])
 		before = letter_
 	return "".join(out)

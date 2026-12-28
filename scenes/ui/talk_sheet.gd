@@ -26,6 +26,8 @@ const Greetings := preload("res://src/content/greetings.gd")
 const FirstEnvelope := preload("res://scenes/ui/first_envelope.gd")
 const MemoryEnvelope := preload("res://scenes/ui/memory_envelope.gd")
 const MarkPick := preload("res://scenes/ui/mark_pick.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
+const LostTalk := preload("res://scenes/ui/lost_talk.gd")
 
 const WIDE := 760.0
 const NARROW := 600.0          ## 휴대폰에서는 할 일을 두 줄로 나란히 놓아 종이를 낮춘다
@@ -41,7 +43,7 @@ var stops_walk := true
 ## 화면이 작은 기기에서는 이야기하는 내내 미룬다. 종이 위로 둘의 얼굴만 남기기 위해서다.
 var quiet_toasts: bool:
 	get:
-		return _small or _handed or _page in ["first", "understood", "hand", "letter", "mark"]
+		return _small or _handed or _page in ["first", "understood", "hand", "letter", "mark", "lost"]
 var remembered := ""           ## 처음 만난 날의 몸짓. 다시 찾아온 자리에서 이 이웃이 그 인사를 먼저 건넨다
 
 var _main: Node
@@ -371,6 +373,14 @@ func _show_choices() -> void:
 		first = Ui.action(Say.t("지도 펴고 떠나기"), func() -> void: wants_chart.emit())
 		_acts.add_child(first)
 		mine = true
+	var lost := LostMail.held(state)
+	if not lost.is_empty() and _where != Schema.EARTH and _where not in LostMail.asked(state, lost["id"]):
+		var show := Ui.button(Say.t("지워진 봉투 보여 주기"), _show_lost.bind(lost)) if mine else Ui.action(Say.t("지워진 봉투 보여 주기"), _show_lost.bind(lost))
+		_acts.add_child(show)
+		if first == null:
+			first = show
+		mine = true
+	var room := 9 if lost.is_empty() else MOST          # 봉투를 보여 줄 때는 다른 할 일을 조금 줄인다
 	var wait: int = session.bond.game_wait(state, _where)
 	for id: String in session.worlds.games(_where):
 		var main_one: bool = id == session.worlds.game(_where)
@@ -386,9 +396,9 @@ func _show_choices() -> void:
 	var wish: Dictionary = session.worlds.wish(_where)
 	if not wish.is_empty() and not bond["gift"] and int(wish.get("from", 0)) == _index:
 		_acts.add_child(Ui.button(Say.t("부탁 듣기"), _show_wish))
-	if session.bond.level(state, _where) >= session.balance.gaze_level():
+	if session.bond.level(state, _where) >= session.balance.gaze_level() and _acts.get_child_count() < room:
 		_acts.add_child(Ui.button(Say.t("같이 별 보기"), func() -> void: wants_sky.emit()))
-	if _index == session.bond.map_keeper(_where) and not bond["dug"]:
+	if _index == session.bond.map_keeper(_where) and not bond["dug"] and _acts.get_child_count() < room:
 		_acts.add_child(Ui.button(Say.t("보물 지도 보기"), func() -> void: wants_map.emit()))
 	if not bond["danced"] and _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button(Say.t("같이 춤추기"), func() -> void: wants_dance.emit()))
@@ -515,12 +525,88 @@ func _show_marks(after: Callable) -> void:
 	Ui.focus(pick.get_child(0))
 
 
+# ── 주소가 지워진 편지 ──
+
+## 봉투를 보여 준다. 누가 맞고 틀리는지는 규칙(lost_post.gd)과 같은 글을 보고 여기서도 안다
+func _show_lost(letter: Dictionary) -> void:
+	var session: RefCounted = _main.session
+	var wrong := LostMail.asked(session.state(), letter["id"]).size()
+	var mine: bool = letter["to"] == _where
+	if not session.dispatch({"type": "LOST_SHOW", "place_id": _where})["ok"]:
+		_show_choices()
+		return
+	_page = "lost"
+	_main.read_quietly(true)
+	gestured.emit("give")
+	Ui.clear(_extra)
+	Ui.clear(_acts)
+	var scene := LostTalk.new()
+	if not mine:
+		cheered.emit("calm")
+		_say(LostTalk.answer(letter, wrong, _polite()))
+		_extra.add_child(scene.show_other(session, letter, _where, wrong, LEFT, _small))
+		var look := Ui.action(Say.t("가방 속 이웃들과 견주기"), func() -> void: _main.open_lost("letter"))
+		_acts.add_child(look)
+		_acts.add_child(Ui.button(Say.t("다른 이야기 하기"), func() -> void:
+			Ui.clear(_extra)
+			_show_choices()
+		))
+		Ui.focus(look)
+		return
+	var to: String = session.worlds.neighbour(_where, int(letter["index"]))["name"]
+	if to == _person["name"]:
+		_say(Say.t("어, 이건 우리 그림이에요! 저한테 온 편지네요.") if _polite() else Say.t("어, 이건 우리 그림이야! 나한테 온 편지네!"))
+	else:
+		_say((Say.t("어, 이건 우리 그림이에요! %s에게 온 편지네요. 같이 읽어요.") if _polite() else Say.t("어, 이건 우리 그림이야! %s에게 온 편지네. 같이 읽자!")) % to)
+	_extra.add_child(scene.show_found(session, letter, wrong, _small, func() -> void:
+		Sfx.play("stamp")
+		cheered.emit("wow")
+	))
+	var read := Ui.action(Say.t("편지 읽어 주기"), _read_lost.bind(letter, to))
+	_acts.add_child(read)
+	Ui.focus(read)
+
+
+func _read_lost(letter: Dictionary, to: String) -> void:
+	Ui.clear(_extra)
+	Ui.clear(_acts)
+	_quiet()
+	Sfx.play("letter")
+	var wide := _spread(Say.t("답장 받기"))
+	_extra.add_child(Ui.text(Say.t("%s 보냄") % letter["from"], Ui.SMALL, Ui.INK_SOFT))
+	_extra.add_child(Ui.letter(LostMail.bare(letter["body"]), wide, 30))
+	var next := Ui.action(Say.t("답장 받기"), func() -> void:
+		Ui.clear(_extra)
+		Ui.clear(_acts)
+		cheered.emit("happy")
+		_extra.add_child(Ui.text(Say.t("%s의 답장") % to, Ui.BODY, Ui.INK, true))
+		_extra.add_child(Ui.letter(letter["reply"], wide, 30))
+		_extra.add_child(Ui.para(letter["why"], wide, Ui.SMALL, Ui.INK_SOFT))
+		var done := Ui.action(Say.t("답장 챙기기"), func() -> void:
+			Ui.clear(_extra)
+			_say(_person["talk"])
+			_show_choices()
+			if _acts.get_child_count() > 0:
+				_extra.add_child(Ui.para(Say.t("이 봉투는 지구 우체국의 분류대에 꽂아 둘 수 있어요."), LEFT, Ui.SMALL, Ui.INK_SOFT))
+		)
+		_acts.add_child(done)
+		Ui.focus(done)
+	)
+	_acts.add_child(next)
+	Ui.focus(next)
+
+
+## 존댓말을 쓰는 이웃인가. 첫인사의 말끝으로 안다
+func _polite() -> bool:
+	var hello: String = Say.source(str(_person["hello"])).rstrip(" .!?…~'")
+	return hello.ends_with("요") or hello.ends_with("니다")
+
+
 ## 답장을 건넨 이웃이 놀자고 하는 말
 func _invite(post: Dictionary) -> String:
 	if post.has("invite"):
 		return post["invite"]
-	var hello: String = Say.source(str(_person["hello"])).rstrip(" .!?…~'")
-	var polite := hello.ends_with("요") or hello.ends_with("니다")
+	var polite := _polite()
 	return Say.t("먼 길 와 줬으니 한 판 놀고 가요. 답장은 가방에 넣어 두면 돼요.") if polite else Say.t("먼 길 와 줬는데 한 판 놀고 가! 답장은 가방에 잘 넣었지?")
 
 

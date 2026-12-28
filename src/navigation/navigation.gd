@@ -139,6 +139,8 @@ func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 	ship["travel_ticks_total"] = quoted["ticks"]
 	ship["target_id"] = target
 	ship["mode"] = Schema.FLIGHT
+	if next["lost"]["held"] != "":          # 주소가 지워진 편지를 잘못 찾아가면 그곳 이웃이 이만큼 채워 준다
+		next["lost"]["spent"] = int(ship["fuel"]) if short else int(quoted["fuel"])
 	var message := Say.t("%s 떠나요. 연료를 %d 썼어요.") % [Korean.josa(_catalog.short_name(target), "으로"), quoted["fuel"]]
 	if short:
 		message = Say.t("%s 떠나요. 남은 연료로 갈 수 있는 데까지 가요.") % Korean.josa(_catalog.short_name(target), "으로")

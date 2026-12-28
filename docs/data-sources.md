@@ -350,6 +350,23 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - 모스 부호의 SOS, 크레셴도, 우리 시조의 네 박자, 앞뒤로 읽어도 같은 낱말, 코를 막으면 콧소리가 나지 않는 것, 터지는 소리와 입술 모양, 무전기로 말하는 차례
 - 춤의 까닭 가운데 고양이의 발끝 걸음, 떨면 열이 나는 것, 가스 행성에 디딜 땅이 없는 것, 별에서 알맞게 떨어져야 물이 흐른다는 것
 
+### 주소가 지워진 편지
+
+봉투가 왜 지워졌는지 적은 한 줄(`data/post/lost.json`의 `why`)을 확인한 곳입니다(2026-12-28).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 달 먼지가 까끌까끌해서 무엇이든 긁음 | [NASA, Dust](https://www.nasa.gov/humans-in-space/dust-an-out-of-this-world-problem/), [NASA, Lunar Regolith](https://science.nasa.gov/biological-physical/what-hazards-are-caused-by-lunar-regolith/) |
+| 금성의 구름이 황산임 | [NASA NTRS 19730059639](https://ntrs.nasa.gov/search.jsp?R=19730059639) |
+| 명왕성의 하트가 질소 얼음임 | [NASA, Pluto's Icy Heart](https://www.nasa.gov/missions/scientists-probe-mystery-of-plutos-icy-heart/), [NASA SVS](https://science.nasa.gov/svs/plutos-heart-a-cosmic-lava-lamp-2/) |
+| TRAPPIST-1의 잦은 플레어 | [arXiv 2310.03792](https://arxiv.org/html/2310.03792v1), [콜로라도 대학교](https://www.colorado.edu/today/2023/10/09/new-observations-flares-distant-star-could-help-search-habitable-planets) |
+| PSR B1257+12의 엑스선 | [Pavlov+ 2007](https://arxiv.org/pdf/0704.2079) |
+| 자외선이 잉크를 바래게 함 | [미국 의회도서관](https://www.loc.gov/preservation/care/light.html) |
+| 종이가 저절로 타기 시작하는 온도(약 218~246 ℃) | [미국 산림청](https://research.fs.usda.gov/download/treesearch/50136.pdf) |
+
+타이탄의 메탄 비, 유로파의 얼음, 천왕성의 긴 겨울, 해왕성의 바람은 "행성 카드" 절에 적은 자료를 그대로 썼습니다. 목성의 바람이 줄무늬마다 반대로 분다는 말은 널리 알려진 대로 적었고 이번에 따로 찾아보지 않았습니다.
+편지를 쓴 이와 받는 이, 봉투가 그곳을 지나온 이야기는 상상입니다.
+
 ### 놀이마다의 설명과 마당 놀이
 
 놀이를 열면 나오는 "어떤 놀이인지" 한 문단(`src/content/plays.gd`)과 놀면서 읽는 까닭을 확인한 곳입니다(2026-12-26).

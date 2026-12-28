@@ -21,6 +21,8 @@ const Wire := preload("res://src/link/wire.gd")
 const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const TalkSheet := preload("res://scenes/ui/talk_sheet.gd")
 const ChiefSlip := preload("res://scenes/ui/chief_slip.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
+const LostRack := preload("res://scenes/surface/lost_rack.gd")
 const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 const BaseSheet := preload("res://scenes/ui/base_sheet.gd")
 const Games := preload("res://scenes/games/registry.gd")
@@ -59,6 +61,8 @@ const LID_OPEN := 1.9
 const WHEEL_REACH := 8.5
 const ROAD_REACH := 9.5
 const MAT_REACH := 8.5
+const RACK_REACH := 8.5
+const OFFER_WAIT := 6.0        ## 국장님이 쪽지를 보내기 전에 기다리는 시간(초)
 const RoadGame := preload("res://scenes/games/starroad_game.gd")
 const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
 const POSE_EVERY := 0.08       ## 걷는 동안 내 자리를 친구들에게 알리는 사이(초)
@@ -99,6 +103,8 @@ var _heard := 0.0             ## 마지막으로 소리가 났을 때까지 걸�
 var _wheel: Node3D            ## 착륙장 모서리의 행성 돌림판
 var _wheel_flat := Vector2.INF
 var _mat: Node3D              ## 멍석에 펴 둔 놀이 보따리
+var _rack: Node3D             ## 주소가 지워진 편지를 모으는 분류대. 지구에만 있다
+var _idle := 0.0              ## 아무 일 없이 걷거나 서 있은 시간(초)
 var _road_door: Node3D        ## 별길 달리기를 하는 문
 var _use: Dictionary = {}     ## 지금 할 수 있는 일 {kind, words, index}
 var _began := 0                    ## 지금 놀이를 시작한 시각(tick)
@@ -174,6 +180,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_stand_wheel()
 	_lay_mat()
 	_stand_road_door()
+	_stand_rack()
 	_bring_friends(state)
 	_build_ship()
 	for home: Dictionary in world.homes:
@@ -183,6 +190,8 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_see.add(_ship.body)
 	_see.add(_wheel)
 	_see.add(_mat)
+	if _rack != null:
+		_see.add(_rack)
 	for piece: Node3D in _road_door.get_children():
 		_see.add(piece, _road_door.transform)          # 봉투 계단은 문 뒤로 길게 떠 있어서 한 칸씩 따로 본다
 		if piece.position.z < -2.0:
@@ -706,6 +715,47 @@ func _stand_road_door() -> void:
 	_road_door.transform = world.stand(world.road_door, 0.0, world.road_way)
 
 
+## 지구 우체국 옆의 분류대. 앞면이 착륙장을 본다
+func _stand_rack() -> void:
+	if world.rack == Vector2.INF:
+		return
+	_rack = LostRack.new()
+	add_child(_rack)
+	_rack.transform = world.rack_at
+	_rack.fill(_session.state(), _session.worlds.world_ids())
+
+
+## 주인을 찾은 봉투를 꽂거나, 다음 편지를 꺼내 본다
+func open_rack() -> void:
+	_hide_title()
+	if _new_mails() > 0:
+		_put_mails()
+	else:
+		_main.open_lost("shelf")
+
+
+## 아직 분류대에 꽂지 않은 봉투의 수
+func _new_mails() -> int:
+	var lost: Dictionary = _session.state()["lost"]
+	return lost["done"].size() - int(lost["shelf"])
+
+
+func _put_mails() -> void:
+	var state: Dictionary = _session.state()
+	if not _session.dispatch({"type": "LOST_SHELVE"})["ok"]:
+		return
+	walker.stop()
+	walker.peek(world.rack_at.origin.normalized(), 2.6)
+	walker.hero.feel("happy", 3.0)
+	var seconds: float = _rack.add_new(state, func() -> void: Sfx.play("stamp", 0.7))
+	await get_tree().create_timer(seconds).timeout
+	if not is_inside_tree():
+		return
+	walker.hero.cheer(1.4)
+	var left: int = LostMail.all().size() - state["lost"]["done"].size()
+	_main.toast(Say.t("분류대에 봉투를 꽂았어요. 주인을 기다리는 편지가 %d통 남았어요.") % left if left > 0 else Say.t("분류대가 가득 찼어요. 지워진 편지가 모두 주인을 찾았어요!"), "letter")
+
+
 ## 가까이 있는 이웃과 함께 별길을 달린다.
 func open_road(forced_tier: int = -1) -> void:
 	var wait: int = _session.bond.game_wait(_session.state(), _place)
@@ -838,6 +888,7 @@ func _process(delta: float) -> void:
 	_walk_friends(delta)
 	floor_.update(delta)
 	_chat(delta)
+	_offer_lost(delta)
 	_look_for_things()
 	world.follow(walker.camera.global_transform, walker.normal, walker.hero.global_position, delta)
 	var feet: Array = [Vector4(walker.hero.global_position.x, walker.hero.global_position.y, walker.hero.global_position.z, 2.5)]
@@ -949,6 +1000,8 @@ func _find_use() -> void:
 			_use = {"kind": "road", "words": Games.verb("starroad")}
 		elif walker.flat().distance_to(world.mat) < MAT_REACH:
 			_use = {"kind": "bundle", "words": Say.t("놀이 보따리 풀기")}
+		elif _rack != null and walker.flat().distance_to(world.rack) < RACK_REACH and LostMail.open(_session.state(), _session.worlds.world_ids()):
+			_use = {"kind": "rack", "words": Say.t("찾은 봉투 꽂기") if _new_mails() > 0 else Say.t("지워진 편지 살펴보기")}
 		elif walker.flat().length() < 17.0 and not _just_arrived():
 			_use = {"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기")}
 		elif world.landmark != Vector2.INF and walker.flat().distance_to(world.landmark) < 21.0:
@@ -974,6 +1027,7 @@ func use() -> void:
 		"wheel": open_wheel()
 		"road": open_road()
 		"bundle": open_bundle()
+		"rack": open_rack()
 
 
 ## 지금 만나야 할 이웃. 첫 편지를 받을 때까지는 국장님이고, 그다음부터는 편지를 받을 이웃이다. 없으면 -1
@@ -1029,6 +1083,13 @@ func _show_pins() -> void:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
 		if walker.flat().distance_to(world.mat) < 34.0:
 			pins.append({"key": "bundle", "at": PlanetMap.to_sphere(world.mat.x, world.mat.y, 6.4), "up": PlanetMap.normal_at(world.mat.x, world.mat.y), "words": Say.t("놀이 보따리")})
+		if _rack != null and LostMail.open(state, _session.worlds.world_ids()):
+			var waits := _new_mails()
+			if waits > 0 or walker.flat().distance_to(world.rack) < 34.0:
+				var pin := {"key": "rack", "at": world.rack_at * Vector3(0.0, LostRack.TALL + 1.6, 0.0), "up": world.rack_at.origin.normalized(), "words": Say.t("편지 분류대")}
+				if waits > 0:
+					pin.merge({"icon": "letter", "ink": Ui.STAR_DEEP, "edge": true})
+				pins.append(pin)
 		if crew != null:
 			pins.append_array(crew.pins(walker))
 		if walker.flat().length() > 70.0:
@@ -1222,6 +1283,29 @@ func _send_slip() -> void:
 	_main.open_sheet(sheet, false)
 
 
+## 주소가 지워진 편지를 처음 맡긴다. 여기서 전할 편지가 없고 한동안 아무 일이 없을 때 국장님이 쪽지를 보낸다.
+func _offer_lost(delta: float) -> void:
+	if _landing or _digging or _talking >= 0 or _main.overlay_open() or _main.duel != null or _session.just_for_fun or _session.visiting():
+		_idle = 0.0
+		return
+	_idle += delta
+	if _idle < OFFER_WAIT:
+		return
+	_idle = 0.0
+	var state: Dictionary = _session.state()
+	var letter := LostMail.first(state, _session.worlds.world_ids())
+	if letter.is_empty() or _wanted() >= 0 or _session.navigation.postage.stuck(state):
+		return
+	_session.dispatch({"type": "READ_SLIP", "slip": "lost"})
+	var sheet := ChiefSlip.new()
+	sheet.looks.connect(func() -> void:
+		if _session.dispatch({"type": "LOST_TAKE", "letter": letter["id"]})["ok"]:
+			_main.open_lost("letter")
+	)
+	sheet.setup_slip(_session, "lost")
+	_main.open_sheet(sheet, false)
+
+
 ## 아직 인사하지 않은 이웃 가운데 가장 가까운 이. 없으면 -1
 func _newcomer() -> int:
 	var greeted: Array = Schema.bond_of(_session.state(), _place)["greeted"]
@@ -1349,6 +1433,8 @@ func _stage_hides() -> Array:
 	var all: Array = [_ship, walker, folk, _wheel, _mat, _road_door]
 	if _chest != null:
 		all.append(_chest)
+	if _rack != null:
+		all.append(_rack)
 	if crew != null:
 		all.append(crew)
 	for friend: Dictionary in _friends:
@@ -1536,6 +1622,8 @@ func _walk_to_pin(key: String) -> bool:
 		_walk_and_use(PlanetMap.normal_at(world.road_door.x, world.road_door.y), "road")
 	elif key == "bundle":
 		_walk_and_use(PlanetMap.normal_at(world.mat.x, world.mat.y), "bundle")
+	elif key == "rack" and _rack != null:
+		_walk_and_use(world.rack_at.origin.normalized(), "rack")
 	elif key == "place":
 		_walk_and_use(PlanetMap.normal_at(world.landmark.x, world.landmark.y), "place")
 	elif key.begins_with("n") and key.substr(1).is_valid_int():
@@ -1572,6 +1660,8 @@ func _bodies() -> Array:
 	var bodies: Array = [["ship", Vector2.ZERO, 19.0, 4.2], ["wheel", _wheel_flat, 12.0, 4.6], ["road", world.road_door, 14.0, 7.0], ["bundle", world.mat, 4.0, 4.2]]
 	if world.landmark != Vector2.INF:
 		bodies.append(["place", world.landmark, 13.0, 6.0])
+	if _rack != null and LostMail.open(_session.state(), _session.worlds.world_ids()):
+		bodies.append(["rack", world.rack, LostRack.TALL, 5.0])
 	return bodies
 
 

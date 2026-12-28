@@ -275,7 +275,7 @@ static func _voice(t: RefCounted) -> void:
 					found.append("%s: %s" % [file, line.strip_edges()])
 	t.eq(found, [], "딱딱한 말투나 채우지 않은 조사가 없다")
 	var left: Array = []
-	for path: String in ["balance/balance", "post/deliveries", "heroes", "cosmos/sights", "worlds/stargazing"]:
+	for path: String in ["balance/balance", "post/deliveries", "post/lost", "heroes", "cosmos/sights", "worlds/stargazing"]:
 		for line: String in FileAccess.get_file_as_string("res://data/%s.json" % path).split("\n"):
 			# note 는 만드는 사람이 읽는 설명이라 화면에 나오지 않는다.
 			if "\"note\"" not in line and stiff.search(line) != null:

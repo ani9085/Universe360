@@ -20,6 +20,7 @@ const Leftovers := preload("res://src/dev/leftovers.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
 
 const SLOWEST := 8.0 / 60.0      ## 엔진이 한 장에 나아가게 하는 가장 긴 시간(초)
 
@@ -463,7 +464,7 @@ func _run_smoke() -> void:
 		await _press("English")
 		return
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "sought": _seek, "land": _land, "opening": _opening, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "tour": _tour}
 	var only := PackedStringArray()
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
@@ -474,6 +475,83 @@ func _run_smoke() -> void:
 	for step: String in steps:
 		if only.is_empty() or step in only:
 			await (steps[step] as Callable).call()
+
+
+## 주소가 지워진 편지: 국장님의 쪽지로 맡아서, 가방 속 이웃들과 견주고, 엉뚱한 곳과 맞는 곳에 차례로 보여 준 다음 우체국의 분류대에 꽂는다.
+func _lost() -> void:
+	_note("■ 주소가 지워진 편지")
+	var greet := func(state: Dictionary) -> void:
+		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus"]:
+			var bond := Schema.new_bond()
+			bond.merge({"greeted": range(_session().balance.native_count(place)), "plays": 1}, true)
+			state["bonds"][place] = bond
+			if place not in state["discovered"]:
+				state["discovered"].append(place)
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		greet.call(state)
+		state["mail"] = 4
+		state["slips"] = []
+		state["lost"] = Schema.new_lost())
+	await _until(func() -> bool: return not _main.view._landing, 6.0)
+	_check(await _until(func() -> bool: return _find("편지 살펴보기") != null, 14.0), "국장님이 지워진 편지를 맡아 달라는 쪽지를 보낸다")
+	await _wait(0.4)
+	await _shot("lost_slip")
+	await _press("편지 살펴보기")
+	await _wait(1.0)
+	var held: String = _state()["lost"]["held"]
+	if not _check(not held.is_empty(), "지워진 편지를 맡았다"):
+		return
+	var to: String = LostMail.of(held)["to"]
+	await _shot("lost_letter")
+	await _tap_cell(_main.sheet()._cards[to])
+	await _wait(0.4)
+	await _press("지도에서 찾아가기")
+	await _wait(1.0)
+	_check(_main.map_open(), "지도에서 고른 이웃을 보여 준다")
+	_main.close_map()
+	await _wait(0.4)
+	for place: String in [["sol.mars", "sol.venus"][int(to == "sol.mars")], to]:
+		_move(place, true)
+		await _until(func() -> bool: return not _main.view._landing, 6.0)
+		_check(await _walk_to(_main.view.folk.way_of(0), 11.0, 30.0), "%s 이웃 앞까지 걸어간다" % place)
+		await _wait(0.3)
+		_main.view.talk_to(0)
+		await _wait(1.0)
+		await _press("지워진 봉투 보여 주기")
+		await _wait(1.8)
+		var found: bool = held in _state()["lost"]["done"]
+		_check(found == (place == to), "받는 이가 %s" % ("맞다" if place == to else "아니다"))
+		await _shot("lost_right" if place == to else "lost_wrong")
+		if place == to:
+			await _press("편지 읽어 주기")
+			await _wait(0.8)
+			await _press("답장 받기")
+			await _wait(0.8)
+			await _shot("lost_reply")
+			await _press("답장 챙기기")
+			await _wait(0.4)
+		else:
+			_check(_reads("이곳의 그림과 글자"), "그곳의 그림과 글자를 보여 준다")
+		_main.close_sheet()
+		await _wait(0.4)
+	_move(Schema.EARTH, true)
+	await _until(func() -> bool: return not _main.view._landing, 6.0)
+	_check(await _walk_to(_main.view.world.rack_at.origin.normalized(), 8.0, 40.0), "우체국 옆 분류대까지 걸어간다")
+	await _wait(0.4)
+	if Touch.on:
+		_main.view.use()
+	else:
+		await _key(KEY_F)
+	_check(await _until(func() -> bool: return int(_state()["lost"]["shelf"]) == 1, 3.0), "찾은 봉투를 분류대에 꽂는다")
+	await _wait(1.6)
+	await _shot("lost_rack")
+	await _wait(1.6)
+	_main.view.use()
+	await _wait(1.0)
+	await _shot("lost_shelf")
+	_check(_reads("오는 길에 주소가 지워진 편지들이에요. 하나를 꺼내 주인을 찾아 줘요."), "분류대에서 다음 편지를 고른다")
+	_main.close_sheet()
+	await _wait(0.4)
 
 
 ## 마지막 편지를 국장님께 전하면 이웃들의 그림이 가득한 첫 봉투가 돌아온다. 우표첩에서 다시 꺼내 볼 수 있다.
