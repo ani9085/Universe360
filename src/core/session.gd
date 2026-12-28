@@ -23,7 +23,8 @@ const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
 const Bond := preload("res://src/bond/lost_post.gd")
 
-const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "DIG", "SPIN", "YARD", "STAMP", "TAKE_LETTER", "LOST_TAKE", "LOST_SHOW", "LOST_SHELVE"]
+## 이것들 말고는 할 때마다 저절로 저장한다. 저장할 것을 하나씩 적어 두었더니 첫인사와 봉투의 그림이 빠져 있었다.
+const PASSING_COMMANDS: Array = ["CHOOSE_HERO", "SET_SPEED", "SET_PAUSED", "SET_POSE", "SET_TARGET"]
 
 var catalog: RefCounted
 var balance: RefCounted
@@ -81,6 +82,13 @@ func hero() -> Dictionary:
 	return worlds.hero(hero_id())
 
 
+## 저장된 여행을 한 줄로 부르는 말: 하루 · 달 · 편지 3통
+func trip_name(saved: Dictionary) -> String:
+	var ship: Dictionary = saved["ship"]
+	var place: String = ship["destination_id"] if ship["destination_id"] != null else ship["body_id"]
+	return " · ".join([worlds.hero(saved["hero"]).get("name", ""), catalog.short_name(place), Say.t("편지 %d통") % int(saved["mail"])])
+
+
 ## 이 컴퓨터 앞에 앉은 사람의 집배원
 func hero_id() -> String:
 	return own_hero if not own_hero.is_empty() else captain_id()
@@ -108,7 +116,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 	else:
 		result = shared.ask(command) if visiting() else shared.lead(command)
 	if result["ok"]:
-		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled and not visiting() and not just_for_fun:
+		if command.get("type") not in PASSING_COMMANDS and autosave_enabled and not visiting() and not just_for_fun:
 			var saved: Dictionary = save_store.save(router.peek())
 			if not saved["ok"]:
 				notice.emit(Say.t("저절로 저장하지 못했어요. %s") % saved["message"], "error")
@@ -122,7 +130,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 
 ## 손님이 한 일도 선장의 컴퓨터에 저절로 저장한다.
 func keep(command: Dictionary) -> void:
-	if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled:
+	if command.get("type") not in PASSING_COMMANDS and autosave_enabled:
 		save_store.save(router.peek())
 
 

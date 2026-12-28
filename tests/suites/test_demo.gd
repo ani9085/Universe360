@@ -88,3 +88,10 @@ static func _carries_on(t: RefCounted) -> void:
 	t.ok(full.navigation.quote(full.state(), MERCURY)["code"] != "DEMO", "이제 다른 별로도 떠난다")
 	t.eq(full.worlds.delivery_count(), 25, "편지는 모두 스물다섯 통")
 	Demo.on = true
+	t.ok(not Demo.beyond(full.state()), "체험판에서 하던 여행은 체험판에서도 이어 한다")
+	t.patch(full, func(state: Dictionary) -> void: state["mail"] = 4)
+	t.ok(Demo.beyond(full.state()), "네 통을 전한 여행은 정식 게임의 것이다")
+	t.patch(full, func(state: Dictionary) -> void:
+		state["mail"] = 2
+		state["ship"]["body_id"] = MERCURY)
+	t.ok(Demo.beyond(full.state()), "체험판이 다니지 않는 곳에 가 있는 여행도 그렇다")

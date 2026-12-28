@@ -237,6 +237,8 @@ static func _save(t: RefCounted) -> void:
 	file.close()
 	t.code(store.load_state(), "CORRUPT", "필드가 빠진 저장은 CORRUPT")
 
+	_shelf(t)
+
 	t.suite("core/save — 예전 저장(v2)을 옮겨 온다")
 	var old: Dictionary = original.duplicate(true)
 	old["schema_version"] = 2
@@ -283,6 +285,71 @@ static func _save(t: RefCounted) -> void:
 	t.code(store.save(invalid), "INVALID_STATE", "올바르지 않은 상태는 저장하지 않는다")
 	t.ok(not store.has_save(), "실패한 저장은 파일을 남기지 않는다")
 	store.delete_all()
+
+
+## 새로 시작해도 하던 여행은 보관함에 남고, 꺼내면 그대로 이어진다.
+static func _shelf(t: RefCounted) -> void:
+	t.suite("core/save — 새로 시작해도 하던 여행은 보관함에 남는다")
+	var game: RefCounted = Session.new("user://test_tmp/shelf.json")
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	game.begin(5, "haru")
+	t.ok(not store.worth(game.state()), "아무도 만나지 않은 여행은 보관할 것이 없다")
+	game.save_game()
+	t.ok(store.put_away()["ok"] and store.shelf().is_empty(), "그런 여행은 묻지 않고 새로 시작한다")
+	var first := _trip(t, game, "haru", 4)
+	t.eq(store.pushed_out(), {}, "자리가 있으면 나가는 여행이 없다")
+	t.ok(store.put_away()["ok"], "4통 여행을 보관한다")
+	t.eq([store.shelf().size(), store.shelf()[0]["state"]], [1, first], "보관함의 여행은 하던 그대로다")
+	t.ok(store.current().is_empty(), "하던 자리는 비었다")
+	var second := _trip(t, game, "bori", 0)
+	for time: int in range(4):
+		game.save_game()                 # 예비 저장까지 새 여행으로 바뀐 다음에도
+	t.eq(store.shelf()[0]["state"], first, "새 여행을 몇 번 저장해도 지난 여행은 남는다")
+	t.ok(store.take_out(store.shelf()[0]["number"])["ok"], "지난 여행을 꺼낸다")
+	t.ok(game.load_game()["ok"], "꺼낸 여행을 불러온다")
+	t.eq([game.router.snapshot(), store.load_backup()["state"]], [first, first], "4통 여행이 그대로 이어지고 예비 저장도 그 여행이다")
+	t.eq(store.shelf().map(func(kept: Dictionary) -> Dictionary: return kept["state"]), [second], "하던 여행은 그 자리에 대신 들어간다")
+	store.put_away()
+	var third := _trip(t, game, "nabi", 9)
+	store.put_away()
+	t.eq(store.shelf().size(), store.SHELF, "세 자리가 찬다")
+	var fourth := _trip(t, game, "kkomul", 1)
+	t.eq(store.pushed_out()["state"], second, "가득 차면 편지를 가장 적게 전한 여행이 나간다")
+	t.ok(store.put_away()["ok"], "네 번째 여행을 보관한다")
+	var left: Array = store.shelf().map(func(kept: Dictionary) -> Dictionary: return kept["state"])
+	t.ok(left.size() == 3 and first in left and third in left and fourth in left, "멀리 온 여행들은 남는다")
+	var future: Dictionary = first.duplicate(true)
+	future["schema_version"] = 99
+	var file := FileAccess.open(store.path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(future))
+	file.close()
+	t.ok(store.put_away()["ok"] and store.shelf().any(func(kept: Dictionary) -> bool: return kept["state"].is_empty()), "새 판의 저장도 지우지 않고 보관한다")
+	t.ok(not store.take_out(store.shelf().filter(func(kept: Dictionary) -> bool: return kept["state"].is_empty())[0]["number"])["ok"], "읽을 수 없는 것은 꺼내지 않는다")
+	store.delete_all()
+	t.ok(store.shelf().is_empty(), "시험이 끝나면 보관함도 비운다")
+
+	t.suite("core/save — 스쳐 가는 것 말고는 할 때마다 저장한다")
+	game.begin(5, "haru")
+	game.autosave_enabled = true
+	for command: Dictionary in [{"type": "GREET", "place_id": Schema.EARTH, "neighbour_id": 0}, {"type": "TAKE_LETTER"}]:
+		store.delete_all()
+		t.ok(game.dispatch(command)["ok"] and store.has_save(), "%s 은 바로 저장한다" % command["type"])
+	t.patch(game, func(state: Dictionary) -> void: state["mail"] = 1)
+	store.delete_all()
+	game.dispatch({"type": "MARK", "mark": "rabbits"})
+	t.eq(store.current().get("mark", ""), "rabbits", "고른 그림은 고른 때 저장한다")
+	store.delete_all()
+	game.dispatch({"type": "SET_SPEED", "speed": 10})
+	t.ok(not store.has_save(), "빠르기를 바꾸는 것은 저장하지 않는다")
+
+
+static func _trip(t: RefCounted, game: RefCounted, hero: String, mail: int) -> Dictionary:
+	game.begin(5, hero)
+	game.dispatch({"type": "GREET", "place_id": Schema.EARTH, "neighbour_id": 0})
+	t.patch(game, func(state: Dictionary) -> void: state["mail"] = mail)
+	game.save_game()
+	return game.router.snapshot()
 
 
 static func _triggers(game: RefCounted, ids: Array) -> Array:

@@ -17,6 +17,11 @@ static func allows(place: Variant) -> bool:
 	return not on or place in PLACES
 
 
+## 체험판이 다니는 길을 벗어난 여행인가. 정식 게임에서 하던 것이라 체험판에서는 이어서 하지 않고, 덮어쓰지도 않는다.
+static func beyond(state: Dictionary) -> bool:
+	return on and (int(state["mail"]) > LETTERS or state["ship"]["body_id"] not in PLACES or (state["ship"]["destination_id"] != null and state["ship"]["destination_id"] not in PLACES))
+
+
 static func refusal() -> String:
 	return Say.t("이곳은 정식 게임에서 갈 수 있어요. 체험판에서는 지구, 달, 화성, 금성을 다녀요.")
 

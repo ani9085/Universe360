@@ -123,6 +123,27 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable(), arriv
 		_main.session.dispatch({"type": "LAND", "body_id": place})
 
 
+## 저장된 여행을 count 개 만든다. 마지막 것이 하던 여행이고 나머지는 보관함에 들어간다.
+func _keep(count: int) -> void:
+	var store: RefCounted = _main.session.save_store
+	store.delete_all()
+	var trips := [["nabi", "sol.saturn.titan", 11, 14], ["bori", "sol.venus", 3, 7], ["dalgrak", "sol.earth.moon", 1, 2], ["haru", "sol.mercury", 4, 9]]
+	for index: int in range(count):
+		var trip: Array = trips[index + trips.size() - count]
+		store.put_away()
+		var state: Dictionary = Schema.new_state(7)
+		state.merge({"hero": trip[0], "mail": trip[2], "first_letter": true}, true)
+		state["ship"]["body_id"] = trip[1]
+		state["ship"]["mode"] = Schema.ORBIT
+		state["discovered"].append_array(_main.session.worlds.world_ids().filter(func(id: String) -> bool: return id != Schema.EARTH).slice(0, trip[2]))
+		var bond := Schema.new_bond()
+		bond["greeted"] = range(mini(trip[3], 3))
+		state["bonds"][trip[1]] = bond
+		var saved: Dictionary = store.save(state)
+		if not saved["ok"]:
+			push_error("찍기용 저장이 올바르지 않습니다: %s" % saved["message"])
+
+
 ## 지금 상태를 고쳐 그대로 이어 간다.
 func _change(change: Callable) -> void:
 	var state: Dictionary = _main.session.router.snapshot()
@@ -151,8 +172,21 @@ func _go(name_: String) -> void:
 		value = value.get_slice("@", 0)
 	match head.get_slice("=", 0):
 		"title":
+			# title=1 은 하던 여행이 있는 첫 화면, title=4 는 보관함까지 찬 첫 화면
+			_keep(int(value))
 			_main.show_title()
 			await wait(1.6)
+		"kept", "leaving":
+			# 지난 여행이 든 보관함, 새로 떠나기 앞에서 묻는 종이. 앞에 title=4 를 두면 가득 찬 모습
+			_main.show_title()
+			await wait(0.6)
+			if head.begins_with("kept"):
+				_main.open_sheet(_main.view.KeptSheet.new().setup_shelf(_main))
+			else:
+				_main.view._start_pick()
+				await wait(0.8)
+				_main.view._depart()
+			await wait(1.2)
 		"tongues":
 			_main.show_title()
 			await wait(0.8)

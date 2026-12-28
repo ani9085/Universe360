@@ -540,6 +540,13 @@ func _demo() -> void:
 	_check(is_instance_valid(view._drawing), "절구가 처음 만난 날의 그림을 먼저 그린다")
 	await _shot("demo_again")
 	await _press("봉투 보여 주기")
+	await _wait(1.0)
+	_check(_find("토끼 두 마리") != null and _find("봉투 돌려받기") == null, "한가운데가 비어 있으면 절구가 먼저 무엇을 그릴지 묻는다")
+	await _shot("demo_mark")
+	await _press("토끼 두 마리")
+	await _wait(2.0)
+	_check(_session().save_store.current().get("mark", "") == "rabbits", "고른 그림은 바로 저장된다")
+	await _press("봉투 보여 주기")
 	await _wait(3.4)
 	_check(view._letter.holder() == view.folk.people[view._talking]["node"], "절구가 봉투를 들고 본다")
 	await _shot("demo_show")
@@ -549,6 +556,7 @@ func _demo() -> void:
 	await _wait(1.4)
 	_check(_reads("체험판은 여기까지예요. 함께 배달해 줘서 고마워요."), "끝까지 저절로 흘러간다")
 	_check(is_equal_approx(_main.sheet()._back.shown, 3.0), "봉투에 그림 세 장이 모두 있다")
+	_check(_main.sheet()._back.pictures[0]["lines"] == preload("res://src/content/doodles.gd").mark("rabbits"), "한가운데에는 고른 그림(토끼 두 마리)이 있다")
 	await _shot("demo_end")
 	await _press("마을을 더 둘러보기")
 	await _wait(0.8)
@@ -582,11 +590,18 @@ func _demo_letter(index: int) -> bool:
 		return false
 	await _press("답장 챙기기")
 	await _wait(0.6)
+	# 그림을 고르지 않고 세 번 모두 덮고 지나간다. 그래도 끝 장면에는 고르지 않은 그림이 나오지 않아야 한다
+	_check(_find("토끼 두 마리") != null, "봉투에 그릴 그림을 묻는다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and str(_state()["mark"]).is_empty(), "고르지 않고 덮을 수 있다")
+	await _key(KEY_F)
+	await _wait(1.0)
 	if index == 0:
-		await _press("손잡은 두 사람")
-		await _wait(1.8)
-		await _press("봉투 챙기기")
-		await _wait(0.4)
+		_check(_find("봉투에 그림 그리기") != null, "절구에게 다시 말을 걸면 그림부터 권한다")
+		await _shot("demo_blank")
+		await _press("다른 이야기 하기")
+		await _wait(0.5)
 	await _play_here("demo_game_%d" % index)
 	var next: String = _session().bond.delivery(_state())["to"]
 	if not _session().navigation.quote(_state(), next)["ok"]:
@@ -1534,6 +1549,54 @@ func _save_and_load() -> void:
 	for id: String in before["colonies"]:
 		kept = kept and before["colonies"][id]["buildings"].size() == now["colonies"][id]["buildings"].size()
 	_check(kept and int(now["mail"]) == int(before["mail"]) and int(now["tick"]) - int(before["tick"]) < 4, "배달·친밀도·기지가 그대로이다")
+	await _landed()
+	await _start_over()
+
+
+func _to_title() -> void:
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	await _press("처음 화면으로 가기")
+	await _wait(1.6)
+
+
+## 새로 시작해도 하던 여행은 남는다: 물을 때 그만두기, 보관하고 떠나기, 두 번 저장한 다음 지난 여행을 꺼내기.
+func _start_over() -> void:
+	_note("■ 새로 시작하고 지난 여행 꺼내기")
+	if not _session().save_store.worth(_state()):          # 이 단계만 돌리면 아직 아무도 만나지 않은 여행이다
+		_session().dispatch({"type": "GREET", "place_id": Schema.EARTH, "neighbour_id": 0})
+	await _to_title()
+	var store: RefCounted = _session().save_store
+	var old: Dictionary = store.current()
+	_check(_reads(_session().trip_name(old)), "첫 화면에 하던 여행이 적혀 있다(%s)" % _session().trip_name(old))
+	await _shot("title_kept")
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	await _key(KEY_RIGHT)
+	await _wait(0.6)
+	var hero: Dictionary = _main.view._heroes[_main.view._index]
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	_check(_find("보관하고 떠나기") != null, "떠나기 앞에서 하던 여행을 보관할지 묻는다")
+	await _shot("title_leaving")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and not _main._in_game and store.current() == old, "그만두면 하던 여행이 그대로 있다")
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	await _press("보관하고 떠나기")
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == hero["id"] and int(_state()["mail"]) == 0, 8.0), "새 집배원으로 떠난다")
+	await _landed()
+	for time: int in range(2):
+		_main.save_now()
+	_check(store.current()["hero"] == hero["id"] and store.load_backup()["state"]["hero"] == hero["id"], "저장과 예비 저장이 모두 새 여행이 되었다")
+	await _to_title()
+	await _press("지난 여행 꺼내기")
+	await _wait(1.0)
+	await _shot("title_shelf")
+	await _press("꺼내기", _main.sheet())
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == old["hero"], 8.0), "지난 여행이 이어진다")
+	_check(int(_state()["mail"]) == int(old["mail"]) and str(_state()["mark"]) == str(old["mark"]) and _state()["bonds"].keys() == old["bonds"].keys(), "편지, 그림, 이웃이 그대로이다")
 	await _landed()
 
 

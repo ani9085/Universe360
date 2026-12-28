@@ -430,10 +430,19 @@ func open_album(sheet_id: String = "") -> void:
 
 
 ## 서윤의 봉투. 우표첩에서 꺼내 본다.
-func open_envelope() -> void:
+func open_envelope(then: Callable = Callable()) -> void:
 	var made := EnvelopeSheet.new()
-	made.setup_envelope(self)
+	made.setup_envelope(self, then)
 	open_sheet(made)
+
+
+## 봉투의 한가운데를 골랐는가. 아직이면 고르는 종이를 펼치고, 고른 다음에 then 을 한다.
+## 끝 장면은 늘 자기가 고른 그림으로 본다. 고르지 않은 그림을 대신 그려 넣지 않는다.
+func _marked(then: Callable) -> bool:
+	if not str(session.state()["mark"]).is_empty():
+		return true
+	open_envelope(then)
+	return false
 
 
 ## 주소가 지워진 편지. page 는 lost_sheet.gd 의 쪽("letter", "shelf")
@@ -445,6 +454,8 @@ func open_lost(page: String = "") -> void:
 
 ## 봉투가 할머니께 돌아간 날. 마지막 편지를 전한 다음에 본다.
 func open_homecoming() -> void:
+	if not _marked(open_homecoming):
+		return
 	var made := Homecoming.new()
 	made.setup_homecoming(session, func(place: String) -> String: return session.catalog.short_name(place))
 	open_sheet(made)
@@ -452,6 +463,8 @@ func open_homecoming() -> void:
 
 ## 체험판의 끝. 절구에게 봉투를 보여 준 다음에 본다.
 func open_demo_end() -> void:
+	if not _marked(open_demo_end):
+		return
 	var made := DemoEnd.new()
 	made.setup_homecoming(session, func(place: String) -> String: return session.catalog.short_name(place))
 	made.left.connect(func() -> void:
@@ -913,11 +926,18 @@ func show_title(keep_link: bool = false) -> void:
 	_play_place("sol.earth", "title")
 
 
-func start_new(hero_id: String) -> void:
+## 하던 여행을 보관하고 새로 떠난다. 보관하지 못하면 첫 화면에 그대로 있는다.
+func start_new(hero_id: String) -> bool:
+	var kept: Dictionary = session.save_store.put_away()
+	if not kept["ok"]:
+		toast(kept["message"], "error")
+		return false
 	_last_log_seq = 0
 	_away_told = -AWAY_NEWS_TICKS
 	_enter_game()
 	session.begin(randi_range(1, 999999), hero_id)
+	session.save_store.save(session.state())
+	return true
 
 
 func continue_game(from_backup: bool = false) -> void:

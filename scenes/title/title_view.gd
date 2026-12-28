@@ -13,6 +13,7 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const TongueStamp := preload("res://scenes/ui/tongue_stamp.gd")
 const Plank := preload("res://scenes/title/plank.gd")
+const KeptSheet := preload("res://scenes/title/kept_sheet.gd")
 const GROUND := 962.0              ## 이정표가 박힌 자리의 화면 높이
 const Stripes := preload("res://scenes/ui/stripes.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -177,7 +178,9 @@ func _build_menu() -> void:
 	list.draw.connect(_draw_post.bind(list))
 	_menu.add_child(list)
 	var first: Button
-	if _session.save_store.has_save():
+	var trip: Dictionary = _session.save_store.current()
+	var beyond: bool = not trip.is_empty() and Demo.beyond(trip)
+	if _session.save_store.has_save() and not beyond:
 		first = Ui.action(Say.t("이어서 배달하기"), func() -> void: _main.continue_game(), Ui.HEAD)
 		list.add_child(first)
 		list.add_child(Ui.button(Say.t("새로 시작하기"), _start_pick))
@@ -190,6 +193,9 @@ func _build_menu() -> void:
 		list.add_child(Ui.button(Say.t("끝내기"), func() -> void: get_tree().quit()))
 	for index: int in range(list.get_child_count()):
 		Plank.dress(list.get_child(index), list.get_child(index) == first, index)
+	var kept: int = _session.save_store.shelf().size()
+	if _session.save_store.worth(trip) or kept > 0:
+		first.add_child(_trip_tag(trip, beyond, kept))
 	_tongues = _tongue_row()
 	_ui.add_child(_tongues)
 	Ui.focus(first)
@@ -197,6 +203,29 @@ func _build_menu() -> void:
 		arriving = false                  # 오프닝의 봉투에 적힌 제목이 그대로 남는다
 	else:
 		Ui.enter(_menu, 0.15)
+
+
+## 이정표 옆에 걸린 꼬리표. 누가 어디까지 간 여행인지 적혀 있고, 보관해 둔 지난 여행도 여기서 꺼낸다.
+func _trip_tag(trip: Dictionary, beyond: bool, kept: int) -> Control:
+	var tag := Ui.paper(18, 10)
+	tag.mouse_filter = Control.MOUSE_FILTER_STOP
+	tag.get_theme_stylebox("panel").content_margin_left += 22.0         # 끈을 꿴 구멍 자리
+	tag.draw.connect(func() -> void:
+		var hole := Vector2(21.0, 27.0)
+		tag.draw_polyline(PackedVector2Array([Vector2(-26, 32), Vector2(-14, 37), Vector2(4, 34), hole]), Ui.WOOD_DEEP, 2.6, true)
+		tag.draw_circle(hole, 6.0, Color("#8fb4cb"), true, -1.0, true)
+		tag.draw_arc(hole, 7.0, 0.0, TAU, 24, Ui.POSTBOX, 2.4, true)
+	)
+	var column := Ui.column(4)
+	tag.add_child(column)
+	if _session.save_store.worth(trip):
+		column.add_child(Ui.text(_session.trip_name(trip), Ui.BODY, Ui.INK, true))
+		if beyond:
+			column.add_child(Ui.text(Say.t("정식 게임에서 이어져요"), Ui.SMALL, Ui.INK_SOFT))
+	if kept > 0:
+		column.add_child(Ui.link(Say.t("지난 여행 꺼내기"), func() -> void: _main.open_sheet(KeptSheet.new().setup_shelf(_main))))
+	tag.position = Vector2(384, -6)
+	return tag
 
 
 static func _is_low(tall: float) -> bool:
@@ -358,14 +387,25 @@ func _choose(index: int) -> void:
 
 
 func _depart() -> void:
+	var trip: Dictionary = _session.save_store.current()
+	if _session.save_store.worth(trip):
+		_main.open_sheet(KeptSheet.new().setup_leaving(_main, trip, func() -> void:
+			_main.close_sheet()
+			_leave()
+		))
+	else:
+		_leave()
+
+
+func _leave() -> void:
 	_go.disabled = true
 	_heroes[_index]["node"].cheer(1.4)
 	_heroes[_index]["node"].dance(_heroes[_index]["id"], 6.0)
 	Sfx.play("mission")
 	var chosen: String = _heroes[_index]["id"]
 	await get_tree().create_timer(0.75).timeout
-	if is_inside_tree():
-		_main.start_new(chosen)
+	if is_inside_tree() and not _main.start_new(chosen):
+		_go.disabled = false
 
 
 ## 좌우 화살표는 단추들이 초점을 옮기는 데 쓰기 전에 먼저 받아 집배원을 넘긴다.
