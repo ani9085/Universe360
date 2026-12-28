@@ -2,7 +2,7 @@
 
 아래 상자 안의 글을 통째로 복사해 GPT에 붙여 넣으세요. 69점, 75점, 78점을 준 그 대화에 이어서 붙이면 가장 좋습니다.
 새 대화에서 시작한다면 세 번째 심사평도 함께 붙여 주세요.
-함께 올릴 것 셋(모두 30 MB 아래): 처음 5분(`build/film/DearUniverse_play4_first.mp4`), 뒤에 나오는 이야기(`build/film/DearUniverse_play4_story.mp4`), 예고편(`build/film/DearUniverse_trailer_small.mp4`).
+함께 올릴 것 넷(모두 30 MB 아래): 처음 5분(`build/film/DearUniverse_play4_first.mp4`), 뒤에 나오는 이야기(`build/film/DearUniverse_play4_story.mp4`), 예고편(`build/film/DearUniverse_trailer_small.mp4`), 새로 만든 것 아홉 장면(`build/film/DearUniverse_new9.jpg`).
 
 ````text
 너는 "Dear Universe — 별빛 우체국"을 69점, 75점, 78점으로 평가한 심사위원이야.
@@ -11,17 +11,18 @@
 
 # 1. 어디를 볼까
 - 폴더: C:\dev\Universe360-integration
-- 기준: `feat/review-3` 가지의 @@HEAD@@. 먼저 git log --oneline -3 feat/review-3 으로 확인해. 이보다 새 커밋이 있으면 무엇이 다른지 보고 시작해.
-  지난번에 본 것은 db12c30 이야. 바뀐 것은 git log db12c30..@@HEAD@@ 로 볼 수 있어. 커밋마다 무엇을 왜 바꿨는지 적어 뒀어.
+- 기준: `feat/review-3` 가지의 98d3eb7. 먼저 git log --oneline -3 feat/review-3 으로 확인해. 그 위에 이 지시서만 넣은 커밋이 하나 더 있어. 그보다 새 커밋이 있으면 무엇이 다른지 보고 시작해.
+  지난번에 본 것은 db12c30 이야. 바뀐 것은 git log db12c30..98d3eb7 로 볼 수 있어. 커밋마다 무엇을 왜 바꿨는지 적어 뒀어.
 - 먼저 읽을 것: docs/design.md 의 "첫 편지가 돌아오는 날", "체험판", "주소가 지워진 편지", "같이 놀기", docs/verification.md 의 맨 위와 "해 보지 않은 것"
 - 영상은 셋이야. 처음 5분(오프닝부터 달의 첫 놀이까지), 뒤에 나오는 이야기(지워진 편지, 둘이서 한 통, 화성 공방, 돌아온 봉투. 거기까지 온 것처럼 상태를 옮겨 놓고 찍었어), 예고편.
-  흐름을 미리 보는 데만 쓰고, 판정은 직접 해 보고 내려.
+  흐름을 미리 보는 데만 쓰고, 판정은 직접 해 보고 내려. 그림 한 장은 새로 만든 것을 모은 거야.
 
 # 2. 지킬 것
-- 원본 폴더를 고치지 마. 다른 곳에 복사해서 실행해. build 폴더는 빼도 돼. .godot 폴더는 함께 복사해야 바로 켜져.
+- 원본 폴더를 고치지 마. 다른 곳에 복사해서 실행해. build 와 docs\evidence\_tmp 는 아주 크니 빼고, .godot 폴더는 함께 복사해야 바로 켜져. PowerShell 에서는 이렇게 하면 돼(1분 안쪽).
+    robocopy C:\dev\Universe360-integration "$env:TEMP\dear_copy4" /E /XD C:\dev\Universe360-integration\build C:\dev\Universe360-integration\docs\evidence\_tmp /NFL /NDL /NJH /NP
 - 내 저장을 건드리지 않게 저장 폴더를 따로 두고, 소리를 끄고 켜. PowerShell 에서는 이렇게 해.
     $env:APPDATA = "$env:TEMP\dear_review4"; New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
-    & "C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe" --path "<복사한 폴더>" --audio-driver Dummy
+    & "C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe" --path "$env:TEMP\dear_copy4" --audio-driver Dummy
   체험판으로 켤 때는 끝에 이렇게 붙여.
     -- --demo
 - 창은 한 번에 둘까지만 띄워. 다 본 다음에는 네가 띄운 창만 닫아.
@@ -78,7 +79,7 @@
 아. 52초 예고편과 상점 글 초안(docs/store.md)
 
 특정 장면을 바로 찍어 보려면(복사한 폴더에서, Git Bash):
-    tools/shots.sh <그림을 담을 이름> "w=sol.earth/homecoming=8"                          봉투가 할머니께 돌아간 장면
+    tools/shots.sh <그림을 담을 이름> "w=sol.earth/mark=hands/mail=25/homecoming=60"      봉투가 할머니께 돌아간 장면
     tools/shots.sh <그림을 담을 이름> "w=sol.earth/lost=l05+0+4+4/lostpage=letter"          지워진 편지 한 통
     tools/shots.sh <그림을 담을 이름> "w=sol.earth/mark=hands/mail=6/envelope"             그림이 모인 봉투
     그림은 docs/evidence/_tmp/<이름>/ 에 담겨. l01 부터 l12 까지 있고, 뒤로 갈수록 어려워.
@@ -94,6 +95,7 @@
 
 # 6. 아직 하지 못한 것
 - 어린이와 부모, 어른이 설명 없이 해 보기. 다음에 할 일이고, 그래서 체험판부터 만들었어. 보는 법과 묻는 말은 docs/playtest.md 에 적어 뒀으니 빠진 것이 있으면 알려 줘.
+- 체험판의 실행 파일(build/demo)은 내 백신이 막아서 아직 켜 보지 못했어. 그래서 체험판은 위의 --demo 로 봐 줘.
 - 진짜 휴대폰, 다른 PC 두 대, 진짜 에픽 연결, 원어민 확인. 이번에 바꾼 것은 진짜 태블릿에서도 아직 못 봤어(휴대폰과 태블릿 크기의 창으로만 봤어).
 
 # 7. 이미 정한 것 (바꾸자는 제안은 하지 마)
