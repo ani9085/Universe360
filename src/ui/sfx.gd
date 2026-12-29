@@ -103,6 +103,16 @@ static var _next := 0
 static var _root := 60
 static var _scale: Array = [0, 2, 4, 7, 9]
 static var _paces := 0
+static var _warming: Array[int] = []
+static var _asked: Dictionary = {}
+
+
+## 준비를 마친 효과음·환경음 작업을 거둔다.
+static func finish_jobs(jobs: Array[int], leaving: bool = false) -> void:
+	for index: int in range(jobs.size() - 1, -1, -1):
+		if leaving or WorkerThreadPool.is_task_completed(jobs[index]):
+			WorkerThreadPool.wait_for_task_completion(jobs[index])
+			jobs.remove_at(index)
 
 
 static func install(host: Node) -> void:
@@ -114,7 +124,18 @@ static func install(host: Node) -> void:
 		var player := AudioStreamPlayer.new()
 		host.add_child(player)
 		_players.append(player)
-	WorkerThreadPool.add_task(_warm_up)
+	_warming.append(WorkerThreadPool.add_task(_warm_up))
+	host.tree_exiting.connect(_shut_down.bind(host.get_tree()), CONNECT_ONE_SHOT)
+	_ask_files()
+	host.get_tree().process_frame.connect(_collect)
+
+
+static func _shut_down(tree: SceneTree) -> void:
+	if tree.process_frame.is_connected(_collect):
+		tree.process_frame.disconnect(_collect)
+	_collect(true)
+	_players.clear()
+	_streams.clear()
 
 
 ## 소리 길: Paper(종이), Field(바깥), Air(곳마다의 배경 소리), Music(음악). 크기는 설정이 정한다.
@@ -237,7 +258,13 @@ static func _recorded(name: String) -> AudioStreamWAV:
 	_lock.unlock()
 	if kept != null:
 		return kept
-	var read: AudioStreamWAV = load(FOLDER + name + ".wav")
+	var path := FOLDER + name + ".wav"
+	var read: AudioStreamWAV
+	if _asked.has(name):
+		_asked.erase(name)
+		read = ResourceLoader.load_threaded_get(path)
+	else:
+		read = load(path)
 	_lock.lock()
 	_streams[name] = read
 	_lock.unlock()
@@ -290,10 +317,27 @@ static func _stream(key: String, layers: Array, seconds: float = 0.0, blend: flo
 static func _warm_up() -> void:
 	for name: String in SOUNDS:
 		_stream(name, SOUNDS[name])
-	for name: String in PLAYED:
-		_recorded(name)
-	for who: String in FEET:
-		for step: int in STEPS:
-			_recorded(foot_name(who, step))
 	for ground: String in GROUNDS:
 		_stream("ground|%s" % ground, GROUNDS[ground])
+
+
+## 소리 파일을 읽는 일은 엔진에 맡긴다. 직접 만든 일꾼은 합성만 한다.
+static func _ask_files() -> void:
+	var names := PLAYED.duplicate()
+	for who: String in FEET:
+		for step: int in STEPS:
+			names.append(foot_name(who, step))
+	for name: String in names:
+		var path := FOLDER + name + ".wav"
+		if not has_stream(name) and not _asked.has(name) and ResourceLoader.load_threaded_request(path) == OK:
+			_asked[name] = path
+
+
+## 먼저 쓰는 소리는 _recorded 에서 바로 받고 나머지는 다 읽었을 때만 거둔다.
+static func _collect(leaving: bool = false) -> void:
+	finish_jobs(_warming, leaving)
+	for name: String in _asked.keys():
+		if leaving or ResourceLoader.load_threaded_get_status(_asked[name]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_recorded(name)
+	if not leaving and _warming.is_empty() and _asked.is_empty():
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_collect)
