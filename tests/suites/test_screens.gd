@@ -35,6 +35,9 @@ static func run(t: RefCounted) -> void:
 	_fresh(t)
 	_uncovered(t)
 	_under_title(t)
+	_slips(t)
+	_fold_title(t)
+	_score_sky(t)
 	_narrow_again(t)
 	_planet_names(t)
 	_while_reading(t)
@@ -227,6 +230,141 @@ static func _narrow_again(t: RefCounted) -> void:
 	t.ok(absf(hud._task.get_global_rect().end.x - right) <= 1.0, "짧은 할 일도 오른쪽 테두리에서 안쪽으로 줄인다")
 	hud._main.free()
 	port.free()
+
+
+static func _score_sky(t: RefCounted) -> void:
+	t.suite("screens — 깃발 점수판을 비킨 하늘과 이름표")
+	var main := Main.new()
+	main.view = Node3D.new()
+	var hud := preload("res://scenes/ui/hud.gd").new()
+	var port := SubViewport.new()
+	port.size = Vector2i(1920, 864)
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	port.add_child(hud)
+	hud._main = main
+	hud.size = Vector2(1920, 864)
+	hud._place = PanelContainer.new()
+	hud._task = Control.new()
+	hud._tools = HBoxContainer.new()
+	hud._help = PanelContainer.new()
+	hud._hunt = PanelContainer.new()
+	hud._prompt = PanelContainer.new()
+	for item: Control in [hud._place, hud._task, hud._tools, hud._help, hud._hunt, hud._prompt]:
+		hud.add_child(item)
+		item.hide()
+	var score := Control.new()
+	hud.show_score(score)
+	score.position = Vector2(1360, 32)
+	score.size = Vector2(524, 160)
+	hud._place.show()
+	hud._place.size = Vector2(536, 180)
+	t.eq(hud.sky(), Vector2(536, 1360), "이오에 내리면 점수판 앞까지만 제목을 쓴다")
+	t.ok(score.get_rect() in hud.covers(), "이웃의 이름도 점수를 비킨다")
+	t.ok(hud._covered(Vector2(1400, 90)), "점수 위에서 걷기를 시작하지 않는다")
+	score.hide()
+	t.eq(hud.sky().y, 1920.0, "가린 점수판은 하늘 너비에서 빼지 않는다")
+	score.free()
+	t.ok(not hud._covered(Vector2(1400, 90)), "대결이 끝나면 그 자리를 돌려준다")
+	port.free()
+	main.view.free()
+	main.free()
+
+
+class ArrivalSky extends Control:
+	var space := Vector2(540, 1240)
+
+	func sky() -> Vector2:
+		return space
+
+
+class ArrivalHost extends Node:
+	var hud := ArrivalSky.new()
+
+	func _init() -> void:
+		add_child(hud)
+
+
+class ArrivalWords extends RefCounted:
+	var worlds: RefCounted:
+		get:
+			return self
+
+	func title(_place: String) -> String:
+		return "Poste Lumière d'Étoile"
+
+	func is_exo(_place: String) -> bool:
+		return false
+
+	func arrive_text(_place: String) -> String:
+		return "조금만 기다리면 보여요. 하늘에 담긴 편지예요."
+
+
+static func _fold_title(t: RefCounted) -> void:
+	t.suite("screens — 도착한 뒤 화면을 접거나 펴기")
+	const Device := preload("res://src/ui/touch.gd")
+	var old := [Device.on, Device.grow, Device.side]
+	var scene := SurfaceView.new()
+	var host := ArrivalHost.new()
+	var window := SubViewport.new()
+	window.size = Vector2i(1920, 864)
+	(Engine.get_main_loop() as SceneTree).root.add_child(window)
+	window.add_child(host)
+	scene._main = host
+	scene._session = ArrivalWords.new()
+	host.hud.size = Vector2(1920, 864)
+	Device.on = true
+	Device.side = 0.0
+	var title := VBoxContainer.new()
+	title.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	title.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	host.hud.add_child(title)
+	scene._title = title
+	for zoom: float in [1.0, 1.3, 1.0, 1.3, 1.3]:
+		Device.grow = zoom
+		scene._fill_title(true, title)
+		t.eq(title.get_child_count(), 2, "한 번만 붙은 이름과 소개")
+		t.ok(title.size.x > 0.0 and title.size == title.get_combined_minimum_size(), "글 크기가 바뀌지 않아도 이름을 담은 만큼 자리를 차지한다")
+		var center := 960.0 + (title.offset_left + title.offset_right) * 0.5
+		t.ok(absf(center - (890.0 if zoom > 1.1 else 960.0)) < 1.0, "바뀐 하늘의 가운데에 다시 붙인다")
+	Device.grow = 1.0
+	Device.side = 82.0
+	scene._fill_title(false, title)
+	t.eq(title.get_child_count(), 1, "다시 찾아온 곳은 이름만 보인다")
+	t.ok(absf(960.0 + (title.offset_left + title.offset_right) * 0.5 - 890.0) < 1.0, "카메라 구멍이 있으면 이름도 하늘에 맞춰 옮긴다")
+	var next := Label.new()
+	scene._title = next
+	scene._fill_title(true, title)
+	t.eq(next.get_child_count(), 0, "늦게 온 크기 소식은 다음 인사를 덮지 않는다")
+	next.free()
+	title.free()
+	host.free()
+	window.free()
+	scene.free()
+	Device.on = old[0]
+	Device.grow = old[1]
+	Device.side = old[2]
+
+
+static func _slips(t: RefCounted) -> void:
+	t.suite("screens — 도착 소개와 행성 카드의 긴 문장")
+	const Card := preload("res://scenes/ui/planet_card_sheet.gd")
+	var card := Card.new()
+	var short := "타이탄"
+	var long := "Der orange Dunst ist dick wie eine Decke.\n" + "구름 아래로 내려와요. ".repeat(6)
+	for words: String in [short, long]:
+		var before := Node.get_orphan_node_ids().size()
+		var note := SurfaceView._arrival_line(words, 420)
+		t.eq(note.autowrap_mode != TextServer.AUTOWRAP_OFF, words == long, "긴 소개만 줄을 바꾼다")
+		note.free()
+		t.eq(Node.get_orphan_node_ids().size(), before, "소개를 접으면 첫 줄도 남지 않는다")
+		for more: String in ["", "하루"]:
+			before = Node.get_orphan_node_ids().size()
+			var slip: Control = card._value(words, more, 310)
+			var value: Label = slip if more.is_empty() else slip.get_child(0)
+			t.eq(value.autowrap_mode != TextServer.AUTOWRAP_OFF, words == long, "긴 값만 줄을 바꾼다")
+			slip.free()
+			t.eq(Node.get_orphan_node_ids().size(), before, "행성 카드를 접으면 덧붙임이 있어도 첫 줄이 남지 않는다")
+	card.free()
 
 
 static func _fresh(t: RefCounted) -> void:

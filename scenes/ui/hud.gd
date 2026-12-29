@@ -62,6 +62,7 @@ var _map_tool: Button
 var _trips_tool: Button
 var _planets_tool: Button
 var _dueling := false              ## 깃발 대결 중. 편지·연료 이름표와 여행 단추를 치운다
+var _score: Control
 var _kind := ""
 var _task_key := ""
 var _coming: Tween
@@ -106,6 +107,8 @@ func _build_thumbs() -> void:
 
 ## 그 자리에 이름표가 있는가. 걷는 막대가 그 위에서 시작되지 않게 한다
 func _covered(at: Vector2) -> bool:
+	if _score_shown() and _score.get_global_rect().has_point(at):
+		return true
 	for tag: Control in [_place, _hunt, _help, _prompt]:
 		if tag.is_visible_in_tree() and tag.mouse_filter != Control.MOUSE_FILTER_IGNORE and tag.get_rect().has_point(at):
 			return true
@@ -500,6 +503,15 @@ func _refresh_fuel(state: Dictionary) -> void:
 			need > fuel and _session.navigation.postage.ready(state, post["to"]))
 
 
+func show_score(strip: Control) -> void:
+	_score = strip
+	add_child(strip)
+
+
+func _score_shown() -> bool:
+	return is_instance_valid(_score) and _score.visible and not _score.is_queued_for_deletion()
+
+
 func set_duel(on: bool) -> void:
 	_dueling = on
 	_task.visible = not on
@@ -527,6 +539,8 @@ func task_bottom() -> float:
 ## 위쪽 두 종이(이름표와 할 일) 사이의 빈 하늘 [왼쪽 끝, 오른쪽 끝]
 func sky() -> Vector2:
 	var to: float = _task.get_global_rect().position.x if _task.visible else size.x
+	if _score_shown():
+		to = minf(to, _score.get_global_rect().position.x)
 	# 지도에는 이름표 대신 눈금자가 있다
 	var from: float = size.x - to
 	var ruler: Variant = _main.view.get("ruler") if _main.view != null and is_instance_valid(_main.view) else null
@@ -540,6 +554,8 @@ func sky() -> Vector2:
 ## 화면을 덮고 있는 종이들. 지도의 이름표가 그 밑으로 들어가지 않게 알려 준다.
 func papers() -> Array:
 	var out: Array = []
+	if _score_shown():
+		out.append(_score.get_rect())
 	for tag: Control in [_task, _tools, _help, _prompt]:
 		if tag.visible:
 			out.append(tag.get_rect())

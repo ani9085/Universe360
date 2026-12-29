@@ -25,6 +25,31 @@ var _button: Button
 var _wheel: Control
 var _spot: VBoxContainer          ## 돌림판 옆, 도전장을 쓰고 받는 자리
 var _wish := 1                    ## 도전장에 적으려는 깃발 수
+var _next_pick: Button
+var _passing := 0.0
+
+
+## 도전장을 보내고 나면 같은 자리에 친구의 수락 단추가 놓인다.
+## 두 번 눌러도 다음 사람 몫까지 답하거나 대결을 끝내지 않도록 그 줄만 잠깐 쉰다.
+func _pass_to(first: Button) -> void:
+	_next_pick = first
+	_passing = 0.35
+	for child: Node in first.get_parent().get_children():
+		if child is Button:
+			child.disabled = true
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if _passing <= 0.0:
+		return
+	_passing = maxf(0.0, _passing - delta)
+	if _passing > 0.0 or not is_instance_valid(_next_pick) or not _spot.is_ancestor_of(_next_pick):
+		return
+	for child: Node in _next_pick.get_parent().get_children():
+		if child is Button:
+			child.disabled = false
+	Ui.focus(_next_pick)
 
 
 ## planted: 방금 깃발을 꽂은 자리들. first: 이제 막 시작해서 첫 행성을 소개한다
@@ -38,7 +63,7 @@ func setup_duel(main: Node, run: Node, planted: Array, first: bool) -> void:
 	if not first:
 		run.go_on()
 	var last: bool = rules.over()
-	setup(_head_words(planted, came, first, last), WIDTH, {"closable": false})
+	setup(_head_words(planted, came, first, last), WIDTH, {"closable": false, "whole": first and rules.wheel})
 	if not first:
 		body.add_child(Ui.para(_told_words(planted, came, got), WIDTH - 80.0))
 	body.add_child(_standing(marks if not first else {}, last))
@@ -59,6 +84,7 @@ func setup_duel(main: Node, run: Node, planted: Array, first: bool) -> void:
 		line.add_child(_button)
 		line.add_child(Ui.button(Say.t("대결 그만두기"), func() -> void: leave.emit(), 24))
 		body.add_child(line)
+		keep_in_reach(line)
 		Ui.focus(_button)
 		return
 	body.add_child(_next_planet(rules))
@@ -81,6 +107,8 @@ func setup_turn(main: Node, run: Node, done: int) -> void:
 # ───────────────────────── 도착: 돌림판과 도전장 ─────────────────────────
 
 func _arrive() -> void:
+	let_go()
+	_whole = true
 	var rules: RefCounted = _run.rules
 	var id: String = rules.place()
 	var session: RefCounted = _main.session
@@ -152,7 +180,7 @@ func tell_dare() -> void:
 		_spot.add_child(Ui.para(Say.t("돌림판을 돌려 이 행성에 깃발이 몇 개 걸릴지 정해요."), SIDE, Ui.HEAD))
 		var turn := Ui.action(Say.t("돌리기"), _wheel.spin, 26)
 		_row([turn])
-		Ui.focus(turn)
+		_pass_to(turn)
 		_wheel.queue_redraw()
 		return
 	var asker: String = _run.hero_name(rules.asker)
@@ -208,7 +236,7 @@ func _ask_dare(asker: String) -> void:
 	_row([Ui.button("−", change.bind(-1), 24), count, Ui.button("+", change.bind(1), 24)])
 	var send := Ui.action(Say.t("도전장 보내기"), func() -> void: _run.choose("dare", _wish, rules.asker), 24)
 	_row([send, Ui.button(Say.t("도전장 없이 하기"), func() -> void: _run.choose("skip", 0, rules.asker), 24)])
-	Ui.focus(send)
+	_pass_to(send)
 
 
 func _ask_answer(asker: String) -> void:
@@ -223,7 +251,7 @@ func _ask_answer(asker: String) -> void:
 	_spot.add_child(Ui.text(Say.t("%s, 받을래요?") % _run.hero_name(seat), Ui.BODY + 2, Crew.INKS[seat], true))
 	var yes := Ui.action(Say.t("받을게요!"), func() -> void: _run.choose("answer", 1, seat), 24)
 	_row([yes, Ui.button(Say.t("이번에는 안 받을래요"), func() -> void: _run.choose("answer", 0, seat), 24)])
-	Ui.focus(yes)
+	_pass_to(yes)
 
 
 func _say_settled(asker: String) -> void:
@@ -368,7 +396,11 @@ func _foot(words: String, into: Container = body) -> void:
 	_wait = Ui.text("", Ui.BODY, Ui.INK_SOFT)
 	line.add_child(_wait)
 	into.add_child(line)
-	Ui.focus(_button)
+	if into == _spot:
+		_pass_to(_button)
+	else:
+		keep_in_reach(line)
+		Ui.focus(_button)
 
 
 func _press_go() -> void:
@@ -388,4 +420,5 @@ func _finish(_planted: Array) -> void:
 		line.add_child(Ui.action(Say.t("한 번 더 하기"), func() -> void: _main.again_duel(), 24))
 	line.add_child(Ui.button(Say.t("방으로 돌아가기") if _run.together else Say.t("같이 놀기로 돌아가기"), func() -> void: leave.emit(), 24))
 	body.add_child(line)
+	keep_in_reach(line)
 	Ui.focus(line.get_child(0))

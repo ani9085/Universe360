@@ -137,11 +137,13 @@ func _right(session: RefCounted, id: String, leaving: bool, short: bool) -> Cont
 
 ## 값은 크게, 덧붙임은 작게. 한 줄에 들어가지 않으면 덧붙임을 아랫줄로 내린다.
 func _value(words: String, note: String, room: float) -> Control:
-	var value := Ui.text(words, Ui.HEAD - 2, Ui.INK, true)
-	var wide := Ui.font("bold").get_string_size(value.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.HEAD - 2).x
+	var wide := Ui.font("bold").get_string_size(Say.tight(words), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.HEAD - 2).x
+	var value: Label
 	if wide > room:
 		value = Ui.para(words, room, Ui.BODY)
 		value.add_theme_font_override("font", Ui.font("bold"))
+	else:
+		value = Ui.text(words, Ui.HEAD - 2, Ui.INK, true)
 	if note.is_empty():
 		return value
 	var said := Ui.font().get_string_size(Say.tight(note), HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x

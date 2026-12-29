@@ -145,6 +145,9 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_session = session
 	_main = main
 	_ui = ui_parent
+	if Touch.on:
+		add_to_group(Touch.FITS)
+		_ui.resized.connect(refit)
 	var state: Dictionary = session.state()
 	_place = state["ship"]["body_id"]
 	var land: Dictionary = state["colonies"].get(_place, {})
@@ -571,43 +574,60 @@ func _show_title(first: bool, stay: float = 5.0) -> void:
 	_title.modulate.a = 0.0
 	var tween := _title.create_tween()
 	tween.tween_interval(0.5)
-	tween.tween_callback(_fill_title.bind(first))          # 양옆의 종이가 이곳의 글로 바뀐 다음에 폭을 잰다
+	tween.tween_callback(_fill_title.bind(first, _title))  # 양옆의 종이가 이곳의 글로 바뀐 다음에 폭을 잰다
 	tween.tween_property(_title, "modulate:a", 1.0, 0.4)
 	tween.tween_interval(stay if first else 2.2)
 	tween.tween_property(_title, "modulate:a", 0.0, 0.4)
 	tween.tween_callback(_title.queue_free)
 
 
-func _fill_title(first: bool) -> void:
+## 놀던 중에 접어도 도착 안내가 양옆 종이에 덮이지 않게 한다. 사라지는 시간은 그대로 둔다.
+func refit() -> void:
+	if is_instance_valid(_title) and _title.has_meta("first_visit"):
+		_fill_title.call_deferred(_title.get_meta("first_visit"), _title)
+
+
+func _fill_title(first: bool, current: Control) -> void:
+	if not is_instance_valid(current) or _title != current or current.is_queued_for_deletion():
+		return
+	current.set_meta("first_visit", first)
+	Ui.clear(current)
 	var wide := TITLE_WIDTH
-	if Touch.on and Touch.grow > 1.1:
+	var center := current.get_parent_area_size().x * 0.5
+	if Touch.on and (Touch.grow > 1.1 or Touch.side > 0.0):
 		# 작은 화면에서는 이름표와 할 일 종이가 커서, 그 사이의 하늘에 들어가게 쓴다
 		var sky: Vector2 = _main.hud.sky()
 		wide = clampf(sky.y - sky.x - 60.0, 420.0, TITLE_WIDTH)
-		_title.offset_left = (sky.x + sky.y - _main.hud.size.x) * 0.5
-		_title.offset_right = _title.offset_left
+		center = (sky.x + sky.y) * 0.5
 	var words: String = _session.worlds.title(_place)
 	var name_ := Ui.sticker(Ui.title(words, Ui.fitted(words, "title", 84, wide)), 20)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_child(name_)
+	current.add_child(name_)
 	if _session.worlds.is_exo(_place):
 		# 마을 이름은 상상이라, 행성의 진짜 이름을 함께 보여 준다.
 		var real := Ui.sticker(Ui.text(_session.catalog.short_name(_place), 34, Ui.INK, true), 12)
 		real.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_title.add_child(real)
+		current.add_child(real)
 	if first:
 		# 양쪽 종이에 닿지 않게 한 문장에 한 줄씩 쓴다.
 		var slip := Ui.paper(24, 14)
 		slip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var said: String = _session.worlds.arrive_text(_place).replace(". ", ".\n").replace("。", "。\n").trim_suffix("\n")
-		var line := Ui.text(said)
-		if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", 1000, wide * 1000.0 / Ui.BODY) < 1000):
-			line = Ui.para(said, wide - 60.0)
+		var line := _arrival_line(said, wide)
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.add_theme_constant_override("line_spacing", 5)
 		slip.add_child(line)
-		_title.add_child(slip)
+		current.add_child(slip)
+	# 같은 크기의 글로 바꾸면 최소 크기 변경 신호가 오지 않는다. 내용을 채운 뒤 직접 맞춘다.
+	current.reset_size()
+	current.position.x = center - current.size.x * 0.5
+
+
+static func _arrival_line(said: String, wide: float) -> Label:
+	if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", 1000, wide * 1000.0 / Ui.BODY) < 1000):
+		return Ui.para(said, wide - 60.0)
+	return Ui.text(said)
 
 
 ## 도착 장면에서 만날 이웃을 소개하는 한 줄. 이 이웃에게 온 편지가 가방에 있으면 그렇게 알린다
