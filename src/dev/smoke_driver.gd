@@ -469,6 +469,9 @@ func _walk_to(way: Vector3, near: float, seconds: float = 14.0) -> bool:
 # ───────────────────────── 처음부터 끝까지 ─────────────────────────
 
 func _run_smoke() -> void:
+	if "--only=takeover" in preload("res://src/dev/args.gd").list():
+		await _takeover()
+		return
 	_session().save_store.delete_all()
 	_main.show_title()
 	await _wait(1.6)
@@ -571,6 +574,47 @@ func _demo() -> void:
 	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "다시 켜도 이어진다")
 	_check(_session().missions.current(_state())["id"] == "show:demo", "다시 켜면 끝 장면을 다시 볼 수 있다")
 	_check(int(_state()["mail"]) == Demo.LETTERS, "전한 편지는 세 통으로 남는다")
+
+
+## 앞서 다른 판(체험판)으로 하던 여행을 이어받는가. 저장을 지우지 않고 켠다(tools/takeover_check.sh).
+## 저장이 없는 폴더로 켜면, 다른 사람의 여행이 보이지 않는지만 본다.
+func _takeover() -> void:
+	_note("■ 이어받기(%s)" % ("체험판" if Demo.on else "정식 게임"))
+	_main.show_title()
+	await _wait(1.6)
+	var kept: Dictionary = _session().save_store.current()
+	if kept.is_empty():
+		_check(_find("이어서 배달하기") == null and _find("지난 여행 꺼내기") == null, "처음 온 사람에게는 다른 사람의 여행이 보이지 않는다")
+		await _shot("takeover_nobody")
+		return
+	_check(int(kept["mail"]) == Demo.LETTERS and kept["mark"] == "rabbits", "체험판의 편지 세 통과 그림이 저장에 있다")
+	await _shot("takeover_title")
+	await _press("이어서 배달하기")
+	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 8.0), "하던 자리에서 이어진다")
+	_check(_state()["hero"] == kept["hero"] and int(_state()["mail"]) == Demo.LETTERS and _state()["bonds"].keys() == kept["bonds"].keys(), "집배원, 편지, 이웃이 그대로이다")
+	await _landed()
+	await _wait(0.6)
+	if Demo.on:
+		return
+	var post: Dictionary = _session().worlds.letter(Demo.LETTERS)
+	if not _session().navigation.quote(_state(), post["to"])["ok"]:
+		await _play_here("takeover_game")
+	if not await _demo_fly(post["to"]):
+		return
+	var view: Node = _main.view
+	_check(await _walk_to(view.folk.way_of(view.folk.find(post["to_name"])), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
+	await _wait(0.3)
+	await _meet("")
+	await _press("편지 건네기")
+	await _wait(1.0)
+	await _press("답장 받기")
+	await _wait(1.0)
+	await _press("답장 챙기기")
+	await _wait(0.8)
+	await _shot("takeover_letter")
+	var now: Dictionary = _session().save_store.current()
+	_check(int(_state()["mail"]) == Demo.LETTERS + 1 and int(now["mail"]) == Demo.LETTERS + 1, "정식 게임에서 네 번째 편지를 %s에게 전했고 저장됐다" % post["to_name"])
+	_check(now["mark"] == "rabbits", "체험판에서 고른 그림이 그대로이다")
 
 
 ## 다음 편지를 받을 곳으로 날아가 전하고, 이웃과 한 판 논다
