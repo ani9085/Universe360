@@ -961,16 +961,16 @@ func start_new(hero_id: String, shown: Dictionary = {}) -> bool:
 	return true
 
 
-func continue_game(from_backup: bool = false) -> void:
+func continue_game(from_backup: bool = false, shown: Variant = null) -> void:
 	_loading = true
 	_enter_game()
-	var loaded: Dictionary = session.load_backup() if from_backup else session.load_game()
+	var loaded: Dictionary = session.load_backup(shown) if from_backup else session.load_game(shown)
 	_loading = false
 	_last_log_seq = int(session.state()["log_seq"])
 	_away_told = -AWAY_NEWS_TICKS
 	if not loaded["ok"]:
 		show_title()
-		view.call("offer_backup", str(loaded["message"]), loaded.get("backup_available", false) and not from_backup)
+		view.call("offer_backup", str(loaded["message"]), loaded.get("backup_state", {}))
 	elif from_backup:
 		toast(Say.t("하나 전 저장에서 이어서 시작해요."), "good")
 

@@ -34,6 +34,7 @@ var _picking := false
 var _departure := 0            ## 춤추는 동안 취소하거나 집배원을 바꾸면 앞서 누른 출발은 끝난다
 var _index := 2
 var _menu: Control
+var _return_to: BaseButton
 var _tongues: Control
 var _card: Control
 var _card_name: Label
@@ -74,6 +75,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	add_child(_camera)
 	_camera.make_current()
 	_aim(true)
+	get_viewport().gui_focus_changed.connect(_remember_button)
 	_build_menu()
 	add_to_group(Touch.FITS)
 
@@ -82,6 +84,18 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 func refit() -> void:
 	if _menu != null and not _picking:
 		_build_menu()
+
+
+## 종이를 부른 이정표나 꼬리표를 기억해 뒀다가 덮을 때 돌려준다.
+func _remember_button(control: Control) -> void:
+	if control is BaseButton and _ui.is_ancestor_of(control):
+		_return_to = control
+
+
+func on_sheet_closed() -> void:
+	var button: BaseButton = _go if _picking else _return_to
+	if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled:
+		Ui.focus(button)
 
 
 func on_state(_state: Dictionary) -> void:
@@ -183,7 +197,7 @@ func _build_menu() -> void:
 	var trip: Dictionary = _session.save_store.current()
 	var beyond: bool = not trip.is_empty() and Demo.beyond(trip)
 	if _session.save_store.has_save() and not beyond:
-		first = Ui.action(Say.t("이어서 배달하기"), func() -> void: _main.continue_game(), Ui.HEAD)
+		first = Ui.action(Say.t("이어서 배달하기"), func() -> void: _main.continue_game(false, trip), Ui.HEAD)
 		list.add_child(first)
 		list.add_child(Ui.button(Say.t("새로 시작하기"), _start_pick))
 	else:
@@ -200,6 +214,7 @@ func _build_menu() -> void:
 		first.add_child(_trip_tag(trip, beyond, kept))
 	_tongues = _tongue_row()
 	_ui.add_child(_tongues)
+	_return_to = first
 	Ui.focus(first)
 	if arriving:
 		arriving = false                  # 오프닝의 봉투에 적힌 제목이 그대로 남는다
@@ -307,17 +322,9 @@ func _draw_post(list: Control) -> void:
 	list.draw_colored_polygon(PackedVector2Array([Vector2(x - 15, -22), Vector2(x, -34), Vector2(x + 5, -28), Vector2(x + 6, foot), Vector2(x - 16, foot + 3)]), Color("#b67c45"))
 
 
-## 저장을 읽지 못했을 때: 무엇이 잘못됐고 무엇을 할 수 있는지 차림표 아래에 적는다.
-func offer_backup(message: String, has_backup: bool) -> void:
-	var slip := Ui.paper(24, 18)
-	var column := Ui.column(12)
-	column.add_child(Ui.para(message, 420))
-	if has_backup:
-		column.add_child(Ui.link(Say.t("하나 전 저장에서 이어 하기"), func() -> void: _main.continue_game(true)))
-	slip.add_child(column)
-	slip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_menu.add_child(Ui.gap(24))
-	_menu.add_child(slip)
+## 저장을 읽지 못했을 때 복구할 여행과 그 주인을 보여 준다.
+func offer_backup(message: String, backup: Dictionary) -> void:
+	_main.open_sheet(KeptSheet.new().setup_recovery(_main, message, backup))
 
 
 # ───────────────────────── 집배원 고르기 ─────────────────────────

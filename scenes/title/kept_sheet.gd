@@ -19,6 +19,24 @@ var _main: Node
 var _others: Array = []
 
 
+## 화면 맨 아래에 복구 글만 붙이면 누구의 여행인지 알기 어렵고, 휴대폰에서는 손이 잘 닿지 않는다.
+func setup_recovery(main: Node, message: String, backup: Dictionary) -> Control:
+	_main = main
+	setup(Say.t("이어서 배달하기"), WIDE)
+	body.add_child(Ui.para(message, WIDE - 80.0))
+	if not backup.is_empty():
+		_others = _main.session.save_store.shelf()
+		body.add_child(_row(backup, _met(backup)))
+		var take := Ui.action(Say.t("하나 전 저장에서 이어 하기"), func() -> void: _main.continue_game(true, backup))
+		body.add_child(take)
+		Ui.focus(take)
+	else:
+		var back := Ui.button(Say.t("돌아가기"), close)
+		body.add_child(back)
+		Ui.focus(back)
+	return self
+
+
 ## leave: 보관해 두고 새로 떠나는 일
 func setup_leaving(main: Node, trip: Dictionary, leave: Callable) -> Control:
 	_main = main
@@ -34,12 +52,12 @@ func setup_leaving(main: Node, trip: Dictionary, leave: Callable) -> Control:
 		first = Ui.action(Say.t("보관하고 떠나기"), leave.bind(out), 24)
 		acts.add_child(first)
 		if not Demo.beyond(trip):
-			acts.add_child(Ui.button(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(), 24))
+			acts.add_child(Ui.button(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(false, trip), 24))
 	else:
 		# 하나가 지워지는 때에는 무심코 누르는 단추가 지우는 단추여서는 안 된다
 		body.add_child(Ui.para(Say.t("보관함이 가득 찼어요. 새로 떠나면 아래 여행은 지워지고, 되돌릴 수 없어요."), WIDE - 80.0, Ui.BODY, Ui.INK))
 		body.add_child(_row(out["state"], _met(out["state"])))
-		first = Ui.action(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(), 24)
+		first = Ui.action(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(false, trip), 24)
 		acts.add_child(first)
 		var hero: String = _main.session.worlds.hero(out["state"]["hero"]).get("name", "")
 		acts.add_child(Ui.button(Say.t("%s의 여행을 지우고 떠나기") % Say.named(hero), leave.bind(out), 24))
@@ -157,7 +175,7 @@ func _take(number: int, state: Dictionary, trip: Dictionary) -> void:
 	var done: Dictionary = _main.session.save_store.take_out(number, {"kept": state, "trip": trip})
 	if done["ok"]:
 		Sfx.play("letter")
-		_main.continue_game()
+		_main.continue_game(false, state)
 	else:
 		if done["code"] == "CHANGED":
 			_main.show_title()

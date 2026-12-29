@@ -243,6 +243,8 @@ func prepare_save() -> void:
 ## 끄기 전에 배가 떠 있던 자리로 돌아가, 배가 있는 쪽에서 바라본다.
 func _restore_pose(state: Dictionary) -> void:
 	var turned: Array = state["ship"]["local_pose"].get("rotation", [0.0, 0.0, 0.0])
+	if turned.size() < 2:
+		return
 	if absf(float(turned[0])) + absf(float(turned[1])) > 0.001:
 		_lat = clampf(float(turned[0]), -1.1, 1.1)
 		_lon = float(turned[1])
@@ -922,10 +924,12 @@ func _begin_flight(state: Dictionary) -> void:
 	_main.hud.hide_help()
 	_help_key = ""
 	var now: Dictionary = state["ship"]
-	_show_system(_session.catalog.system_of(now["origin_id"]))
+	# 도착하기 전까지는 배의 주소도 출발지다. 별도로 적어 둔 출발지가 없으면 이쪽을 쓴다.
+	var origin: String = now["origin_id"] if now["origin_id"] != null else now["body_id"]
+	_show_system(_session.catalog.system_of(origin))
 	flight = Flight.new()
 	add_child(flight)
-	flight.setup(self, _session, _main, _ui, str(now["origin_id"]), str(now["destination_id"]))
+	flight.setup(self, _session, _main, _ui, origin, str(now["destination_id"]))
 
 
 func _end_flight() -> void:

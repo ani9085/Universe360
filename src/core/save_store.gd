@@ -9,6 +9,7 @@ const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Catalog := preload("res://src/catalog/catalog.gd")
 const DEFAULT_PATH := "user://save_v3.json"
 # 예전 저장. 읽기만 하고 고치거나 지우지 않는다.
 const LEGACY_PATH := "user://save_v2.json"
@@ -19,10 +20,12 @@ var path: String
 var backup_path: String
 var temp_path: String
 var _heroes: Array
+var _catalog: RefCounted
 
 
-func _init(save_path: String = DEFAULT_PATH, heroes: Array = []) -> void:
+func _init(save_path: String = DEFAULT_PATH, heroes: Array = [], catalog: RefCounted = null) -> void:
 	_heroes = heroes
+	_catalog = catalog
 	path = save_path
 	backup_path = save_path + ".bak"
 	temp_path = save_path + ".tmp"
@@ -42,11 +45,24 @@ func has_backup() -> bool:
 	return FileAccess.file_exists(backup_path)
 
 
+## 글자로는 멀쩡해도 지도에 없는 주소라면 화면이 열리지 않는다.
+## 정상으로 보고 예비 저장을 밀어내기 전에 외계행성까지 실제로 찾아본다.
+func _known_ship(ship: Dictionary) -> bool:
+	if _catalog == null:
+		_catalog = Catalog.load_default()
+	for field: String in ["body_id", "origin_id", "destination_id", "target_id", "helper"]:
+		if ship[field] != null and not _catalog.has_body(ship[field]):
+			return false
+	return true
+
+
 ## {ok, code, message}
 func save(state: Dictionary) -> Dictionary:
 	var problem: String = Schema.validate_state(state)
 	if not problem.is_empty():
 		return _result(false, "INVALID_STATE", Say.t("지금은 저장할 수 없어요: %s") % problem)
+	if not _known_ship(state["ship"]):
+		return _result(false, "INVALID_STATE", Say.t("저장 파일의 내용이 올바르지 않아요."))
 	var existing := _read(path)
 	if existing["code"] == "FUTURE_SCHEMA":
 		return _result(false, "FUTURE_SCHEMA", Say.t("더 새로운 판의 저장 파일이 있어 덮어쓰지 않았어요."))
@@ -96,22 +112,34 @@ func _prepare(state: Dictionary) -> Dictionary:
 	return written
 
 
-## {ok, code, message, state, backup_available, migrated}
-func load_state() -> Dictionary:
+## {ok, code, message, state, backup_available, backup_state, migrated}
+## 화면에 보여 준 여행과 지금 연 파일을 대조한다. 보여 준 적이 없는 검사는 그대로 읽는다.
+func load_state(shown: Variant = null) -> Dictionary:
 	var loaded := _read(path)
 	if loaded["code"] == "NO_SAVE" and _has_legacy() and not has_backup():
 		loaded = _read(LEGACY_PATH)
+	if shown != null and loaded["ok"] and (loaded["state"] != shown or not opens(loaded["state"])):
+		return _loaded(false, "CHANGED", _changed()["message"])
 	loaded["backup_available"] = false
 	if not loaded["ok"] and loaded["code"] != "FUTURE_SCHEMA":
-		loaded["backup_available"] = _read(backup_path)["ok"]
+		var backup := _read(backup_path)
+		if backup["ok"] and opens(backup["state"]):
+			loaded["backup_available"] = true
+			loaded["backup_state"] = backup["state"]
 		if loaded["code"] == "NO_SAVE" and loaded["backup_available"]:
 			loaded["code"] = "CORRUPT"
 			loaded["message"] = Say.t("저장 파일은 없지만 예비 저장이 남아 있어요.")
 	return loaded
 
 
-func load_backup() -> Dictionary:
+func load_backup(shown: Variant = null) -> Dictionary:
+	if shown != null:
+		# 복구 여부를 묻는 동안 다시 온 정상 저장과 더 새 판에서 온 저장도 지킨다.
+		if _read(path)["code"] in ["OK", "FUTURE_SCHEMA"]:
+			return _loaded(false, "CHANGED", _changed()["message"])
 	var loaded := _read(backup_path)
+	if shown != null and loaded["ok"] and (loaded["state"] != shown or not opens(loaded["state"])):
+		return _loaded(false, "CHANGED", _changed()["message"])
 	loaded["backup_available"] = false
 	if not loaded["ok"] and loaded["code"] == "NO_SAVE":
 		loaded["message"] = Say.t("예비 저장이 없어요.")
@@ -251,6 +279,8 @@ func put_away(shown: Dictionary = {}, starting: Dictionary = {}) -> Dictionary:
 	var problem := Schema.validate_state(starting)
 	if not problem.is_empty():
 		return _result(false, "INVALID_STATE", Say.t("지금은 저장할 수 없어요: %s") % problem)
+	if not _known_ship(starting["ship"]):
+		return _result(false, "INVALID_STATE", Say.t("저장 파일의 내용이 올바르지 않아요."))
 	var ready := _prepare(starting)
 	if not ready["ok"]:
 		return _result(false, "WRITE_FAILED", Say.t("새 여행을 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요."))
@@ -416,7 +446,7 @@ func _read(target: String) -> Dictionary:
 	if typeof(version) == TYPE_INT and version < Schema.VERSION:
 		return _loaded(false, "OLD_SCHEMA", Say.t("너무 오래된 판(스키마 %d)의 저장 파일이라 열 수 없어요.") % version)
 	var state: Dictionary = Schema.normalize(data)
-	if not Schema.is_valid(state) or (not _heroes.is_empty() and state["hero"] not in _heroes):
+	if not Schema.is_valid(state) or (not _heroes.is_empty() and state["hero"] not in _heroes) or not _known_ship(state["ship"]):
 		return _loaded(false, "CORRUPT", Say.t("저장 파일의 내용이 올바르지 않아요."))
 	var result := _loaded(true, "OK", Say.t("불러왔어요."), state)
 	result["migrated"] = migrated

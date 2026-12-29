@@ -1801,6 +1801,7 @@ func _start_over() -> void:
 	await _key(KEY_ESCAPE)
 	await _wait(0.6)
 	_check(_main.sheet() == null and not _main._in_game and store.current() == old, "그만두면 하던 여행이 그대로 있다")
+	_check(get_viewport().gui_get_focus_owner() == _main.view._go, "보관을 취소하면 고른 집배원과 떠날 단추로 돌아온다")
 	await _press(_main.view._go.text)
 	await _wait(1.0)
 	await _press("보관하고 떠나기")
@@ -1813,6 +1814,11 @@ func _start_over() -> void:
 	await _press("지난 여행 꺼내기")
 	await _wait(1.0)
 	await _shot("title_shelf")
+	await _key(KEY_ESCAPE)
+	await _wait(0.7)
+	_check(_main.sheet() == null and get_viewport().gui_get_focus_owner() == _find("지난 여행 꺼내기"), "보관함을 덮어도 꼬리표에서 다시 열 수 있다")
+	await _press("지난 여행 꺼내기")
+	await _wait(0.8)
 	await _press("꺼내기", _main.sheet())
 	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == old["hero"], 8.0), "지난 여행이 이어진다")
 	_check(int(_state()["mail"]) == int(old["mail"]) and str(_state()["mark"]) == str(old["mark"]) and _state()["bonds"].keys() == old["bonds"].keys(), "편지, 그림, 이웃이 그대로이다")
@@ -1887,6 +1893,44 @@ func _full_shelf() -> void:
 	await _key(KEY_ENTER)
 	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == mine["hero"] and int(_state()["mail"]) == int(mine["mail"]), 8.0), "그냥 Enter 를 누르면 하던 여행이 이어진다")
 	_check(files.call() == before, "보관함의 여행 셋이 그대로 있다")
+	await _landed()
+	await _recover()
+
+
+## 주소 한 곳만 틀려도 예비 파일까지 덮지 않고, 그 파일을 쓸지 먼저 묻는다.
+func _recover() -> void:
+	_note("■ 없는 주소에서 예비 여행 꺼내기")
+	await _to_title()
+	var store: RefCounted = _session().save_store
+	var shown: Dictionary = store.current()
+	if not _check(not shown.is_empty() and store.save(shown)["ok"] and store.load_backup()["state"] == shown, "시험할 예비 여행을 남겼다"):
+		return
+	var wrong := shown.duplicate(true)
+	wrong["ship"]["body_id"] = "sol.moon"
+	var file := FileAccess.open(store.path, FileAccess.WRITE)
+	if not _check(file != null, "시험용 저장만 열었다"):
+		return
+	file.store_string(JSON.stringify(wrong))
+	file.close()
+	var original := FileAccess.get_file_as_bytes(store.path)
+	var backup := FileAccess.get_file_as_bytes(store.backup_path)
+	var restore := "하나 전 저장에서 이어 하기"
+	await _press("이어서 배달하기")
+	await _wait(1.2)
+	if not _check(not _main._in_game and _main.sheet() != null and _find(restore, _main.sheet()) != null, "없는 주소로 떠나지 않고 복구를 묻는다"):
+		return
+	_check(get_viewport().gui_get_focus_owner() == _find(restore, _main.sheet()), "글쇠로도 예비 여행을 이어갈 수 있다")
+	await _shot("title_recover")
+	await _key(KEY_ESCAPE)
+	await _wait(0.8)
+	if not _check(not _main._in_game and _main.sheet() == null and original == FileAccess.get_file_as_bytes(store.path) and backup == FileAccess.get_file_as_bytes(store.backup_path), "거절하면 어느 쪽 파일도 건드리지 않는다"):
+		return
+	_check(get_viewport().gui_get_focus_owner() == _find("이어서 배달하기"), "복구를 취소하면 이어서 배달하기 단추로 돌아온다")
+	await _press("이어서 배달하기")
+	await _wait(1.2)
+	if not await _press(restore, _main.sheet()):
+		return
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == shown["hero"] and _state()["world_seed"] == shown["world_seed"] and _state()["mail"] == shown["mail"] and _state()["ship"]["body_id"] == shown["ship"]["body_id"], 8.0), "예비 저장의 같은 세계·집배원·배달 수·행성에서 이어진다")
 	await _landed()
 
 

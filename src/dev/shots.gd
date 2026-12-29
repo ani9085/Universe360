@@ -185,6 +185,13 @@ func _change(change: Callable) -> void:
 		push_error("찍기용 상태가 올바르지 않습니다: %s" % _main.session.game.last_error)
 
 
+func _known(place: String) -> bool:
+	if _main.session.catalog.has_body(place):
+		return true
+	push_error("찍기용 별의 주소가 없습니다. %s" % place)
+	return false
+
+
 func _go(name_: String) -> void:
 	_main.link.leave()
 	if _main.trip != null:
@@ -202,6 +209,8 @@ func _go(name_: String) -> void:
 	if "@" in value:
 		seconds = float(value.get_slice("@", 1))
 		value = value.get_slice("@", 0)
+	if head.get_slice("=", 0) in ["gaze", "w", "arrive", "friends"] and not _known(value):
+		return
 	match head.get_slice("=", 0):
 		"title":
 			# title=1 은 하던 여행이 있는 첫 화면, title=4 는 보관함까지 찬 첫 화면
@@ -211,6 +220,21 @@ func _go(name_: String) -> void:
 			_keep(int(value.get_slice("+", 0)), parts[1] if parts.size() > 1 else "")
 			_add_kept(value.split("+").slice(1))
 			_main.show_title()
+			# title=4/far/recover 는 주소가 망가진 저장과 하던 여행의 정상 예비 저장.
+			if "recover" in parts:
+				var store: RefCounted = _main.session.save_store
+				var trip: Dictionary = store.current()
+				if trip.is_empty() or not store.save(trip)["ok"]:
+					push_error("찍기용 예비 저장을 만들지 못했습니다.")
+					return
+				trip["ship"]["body_id"] = "sol.moon"
+				var broken := FileAccess.open(store.path, FileAccess.WRITE)
+				if broken == null:
+					push_error("찍기용 원본을 열지 못했습니다.")
+					return
+				broken.store_string(JSON.stringify(trip))
+				broken.close()
+				_main.continue_game()
 			await wait(1.6)
 		"kept", "leaving":
 			# 지난 여행이 든 보관함, 새로 떠나기 앞에서 묻는 종이. 앞에 title=4 를 두면 가득 찬 모습
@@ -1017,6 +1041,8 @@ func _game(value: String, parts: PackedStringArray) -> void:
 			"on": place = word.get_slice("=", 1)
 			"t": seconds = float(word.get_slice("=", 1))
 			_: acts.append(word)
+	if not _known(place):
+		return
 	if value != "slingshot" and (not _main._in_game or _main.session.state()["ship"]["body_id"] != place):
 		_stage(place, true)
 		await wait(0.5)
@@ -1135,6 +1161,8 @@ func _map(value: String, parts: PackedStringArray) -> void:
 	var options := {}
 	for index: int in range(1, parts.size()):
 		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1) if "=" in parts[index] else ""
+	if not _known(place) or (options.has("fly") and not _known(options["fly"])):
+		return
 	if _main._in_game:
 		_main._free_view()
 	_stage(place, options.has("ground"), func(state: Dictionary) -> void:

@@ -62,7 +62,7 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	game = GameState.new(360, balance.start())
 	router = CommandRouter.new(game, navigation, colony, governor, bond, letters)
 	router.state_changed.connect(_on_state_changed)
-	save_store = SaveStore.new(save_path, worlds.hero_ids())
+	save_store = SaveStore.new(save_path, worlds.hero_ids(), catalog)
 
 
 func new_game(world_seed: int) -> void:
@@ -184,12 +184,12 @@ func save_game() -> Dictionary:
 	return saved
 
 
-func load_game() -> Dictionary:
-	return _restore(save_store.load_state())
+func load_game(shown: Variant = null) -> Dictionary:
+	return _restore(save_store.load_state(shown))
 
 
-func load_backup() -> Dictionary:
-	return _restore(save_store.load_backup())
+func load_backup(shown: Variant = null) -> Dictionary:
+	return _restore(save_store.load_backup(shown))
 
 
 ## 게임 속 현재 시각(율리우스일). 화면 보간을 위해 tick 사이 진행분을 포함한다.

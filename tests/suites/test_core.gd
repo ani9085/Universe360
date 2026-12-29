@@ -21,6 +21,68 @@ static func run(t: RefCounted) -> void:
 	_guards(t)
 	_both_copies(t)
 	_begin_saved(t)
+	_address(t)
+
+
+static func _address(t: RefCounted) -> void:
+	t.suite("core/save — 배의 주소가 없는 여행으로 정상 예비 저장을 덮지 않는다")
+	const Exo := preload("res://src/catalog/exo_catalog.gd")
+	var game: RefCounted = Session.new("user://test_tmp/address.json")
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	var valid := _trip(t, game, "bori", 4)
+	var far := valid.duplicate(true)
+	far["ship"].merge({"mode": Schema.ORBIT, "body_id": Exo.id_of("Kepler-186 f")}, true)
+	t.ok(store.save(far)["ok"] and store.current() == far, "먼 행성도 이름표가 있으면 다시 연다")
+	var trip := far.duplicate(true)
+	trip["ship"].merge({"mode": Schema.FLIGHT, "origin_id": far["ship"]["body_id"], "destination_id": Schema.MOON, "target_id": Schema.MOON, "travel_ticks_total": 30, "travel_ticks_remaining": 16}, true)
+	t.ok(store.save(trip)["ok"] and store.current() == trip, "먼 행성에서 달로 가는 도중에도 연다")
+	for key: String in ["body_id", "destination_id", "origin_id", "target_id", "helper"]:
+		var bad := trip.duplicate(true)
+		bad["ship"][key] = "sol.moon" # 달은 sol.earth.moon
+		var file := FileAccess.open(store.path, FileAccess.WRITE)
+		file.store_string(JSON.stringify(bad))
+		file.close()
+		var loaded: Dictionary = store.load_state()
+		t.ok(not loaded["ok"] and loaded["code"] == "CORRUPT" and loaded["backup_available"], "%s: 예비 저장으로 돌아갈 수 있다" % key)
+		t.ok(store.current() == far, "%s: 첫 화면에는 온전한 예비 여행을 쓴다" % key)
+		var kept: String = FileAccess.get_file_as_string(store.path)
+		t.ok(not store.save(bad)["ok"] and not store.put_away({}, bad)["ok"], "%s: 저장도 새 출발도 막는다" % key)
+		t.ok(FileAccess.get_file_as_string(store.path) == kept and store.load_backup()["state"] == far, "%s: 두 파일이 그대로다" % key)
+		# 이전 동작에서 예비 파일까지 바뀌어도 다음 조건은 따로 검사한다.
+		file = FileAccess.open(store.backup_path, FileAccess.WRITE)
+		file.store_string(JSON.stringify(far))
+		file.close()
+	store.delete_all()
+	var wrong := valid.duplicate(true)
+	wrong["ship"]["body_id"] = "sol.moon"
+	for file_path: String in [store.path, store.backup_path, store.shelf_path(0)]:
+		var file := FileAccess.open(file_path, FileAccess.WRITE)
+		file.store_string(JSON.stringify(wrong))
+		file.close()
+	t.ok(not store.load_state()["backup_available"] and not store.load_backup()["ok"], "없는 주소의 예비 저장은 권하지 않는다")
+	t.ok(not store.take_out(0)["ok"] and store.shelf().size() == 1 and store.shelf()[0]["state"].is_empty(), "주소가 틀린 보관함은 꺼내지 않고 원본을 남긴다")
+	store.delete_all()
+	var before := _trip(t, game, "haru", 1)
+	var now := _trip(t, game, "bori", 4)
+	var backup := FileAccess.open(store.backup_path, FileAccess.WRITE)
+	backup.store_string(JSON.stringify(before))
+	backup.close()
+	t.eq(store.load_state(before)["code"], "CHANGED", "첫 화면의 이름표와 다르면 열지 않는다")
+	t.ok(store.load_state(now)["ok"], "같은 여행은 바로 연다")
+	t.eq(store.load_backup(before)["code"], "CHANGED", "정상 저장이 돌아오면 예비 저장부터 열지 않는다")
+	var damaged := FileAccess.open(store.path, FileAccess.WRITE)
+	damaged.store_string("broken")
+	damaged.close()
+	var offer: Dictionary = store.load_state(now)
+	t.ok(offer.get("backup_state", {}) == before, "복구할 하루 한 통을 누르기 전에 보여 준다")
+	t.ok(store.load_backup(before)["ok"], "보여 준 하루 한 통은 복구한다")
+	var changed := FileAccess.open(store.backup_path, FileAccess.WRITE)
+	changed.store_string(JSON.stringify(now))
+	changed.close()
+	t.eq(store.load_backup(before)["code"], "CHANGED", "보여 준 예비 여행이 달라지면 열지 않는다")
+	t.ok(store.load_backup(now)["ok"], "다시 골라도 같은 여행이면 복구한다")
+	store.delete_all()
 
 
 ## 시험이나 촬영으로 켠 게임은 사람이 하던 저장을 쓰지 않는다. 겹침 점검이 평소 저장 자리를 덮어쓴 적이 있다.
