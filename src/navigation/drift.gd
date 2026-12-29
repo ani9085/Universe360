@@ -120,7 +120,10 @@ func arrived(state: Dictionary) -> String:
 		ship["fuel"] = mini(before + gift, _balance.fuel_capacity_for(state))
 		if place not in helpers:
 			helpers.append(place)
-		words = Say.t("%s 연료를 나눠 줬어요. 연료 +%d.") % [Korean.josa(helper_name(place), "이"), int(ship["fuel"]) - before]
+		var got: int = int(ship["fuel"]) - before
+		words = Say.t("%s 연료를 나눠 줬어요. 연료 +%d.") % [Korean.josa(helper_name(place), "이"), got]
+		# 지워진 편지를 들고 온 길이면, 여기서 받은 만큼은 편지를 잘못 보여 주었을 때 또 받지 않는다
+		state["lost"]["spent"] = maxi(int(state["lost"]["spent"]) - got, 0)
 	ship["drift_at"] = 0
 	ship["way"] = ""
 	ship["helper"] = null
