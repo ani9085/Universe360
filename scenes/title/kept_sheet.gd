@@ -57,6 +57,9 @@ func setup_shelf(main: Node) -> Control:
 			if first == null:
 				first = take
 		body.add_child(line)
+	var foot := Control.new()                    # 맨 아래 우표의 소인은 우표 밖으로 나가 찍힌다
+	foot.custom_minimum_size.y = 6.0
+	body.add_child(foot)
 	if first != null:
 		Ui.focus(first)
 	return self
