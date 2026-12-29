@@ -1829,11 +1829,9 @@ func _body_at(screen: Vector2) -> String:
 		var node: Node3D = person["node"]
 		var up: Vector3 = node.global_position.normalized()
 		var gap := camera.global_position.distance_to(node.global_position)
-		if gap >= closest or camera.is_position_behind(node.global_position) or not PlanetMap.in_sight(camera.global_position, node.global_position + up * node.scale.x * 1.8):
+		if gap >= closest or not node.is_visible_in_tree() or camera.is_position_behind(node.global_position) or not PlanetMap.in_sight(camera.global_position, node.global_position + up * node.scale.x * 1.8):
 			continue
-		var sole := camera.unproject_position(node.global_position)
-		var crown := camera.unproject_position(node.global_position + up * node.scale.x * 2.2)
-		if screen.distance_to((sole + crown) * 0.5) < sole.distance_to(crown) * 0.62:
+		if _person_hit(camera, screen, node.global_position, node.global_position + up * node.scale.x * 2.2):
 			found = "n%d" % person["index"]
 			closest = gap
 	for body: Array in _bodies():
@@ -1844,13 +1842,27 @@ func _body_at(screen: Vector2) -> String:
 		var away := camera.global_position.distance_to(foot)
 		if away >= closest or away > 150.0 or camera.is_position_behind(foot) or camera.is_position_behind(top) or not PlanetMap.in_sight(camera.global_position, top):
 			continue
-		var low := camera.unproject_position(foot)
-		var high := camera.unproject_position(top)
-		var wide := low.distance_to(high) * float(body[3]) / float(body[2])
-		if screen.distance_to(Geometry2D.get_closest_point_to_segment(screen, low.lerp(high, 0.12), high)) < wide:
+		if _object_hit(camera, screen, foot, top, float(body[3])):
 			found = body[0]
 			closest = away
 	return found
+
+
+## 머리가 카메라 뒤로 넘어가면 화면에 비친 키가 수만 화소까지 늘어난다.
+## 손끝에서 보는 방향이 실제 몸통에 닿는지 잰다. 키의 62%까지 누르는 여유는 그대로다.
+static func _person_hit(camera: Camera3D, screen: Vector2, foot: Vector3, head: Vector3) -> bool:
+	var middle := foot.lerp(head, 0.5) - camera.project_ray_origin(screen)
+	var ray := camera.project_ray_normal(screen)
+	var along := middle.dot(ray)
+	var radius := foot.distance_to(head) * 0.62
+	return along > 0.0 and middle.distance_squared_to(ray * along) < radius * radius
+
+
+static func _object_hit(camera: Camera3D, screen: Vector2, foot: Vector3, top: Vector3, width: float) -> bool:
+	var eye := camera.project_ray_origin(screen)
+	var end := eye + camera.project_ray_normal(screen) * camera.far
+	var pair := Geometry3D.get_closest_points_between_segments(eye, end, foot.lerp(top, 0.12), top)
+	return pair[0].distance_squared_to(pair[1]) < width * width
 
 
 ## 땅을 누르면 걸어가고, 이웃이나 물건이나 이름표를 누르면 그리로 다가간다.

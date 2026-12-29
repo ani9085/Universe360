@@ -9,6 +9,7 @@ const WorldLooks := preload("res://scenes/surface/world_looks.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 const Company := preload("res://scenes/surface/company.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
+const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
 
@@ -16,12 +17,38 @@ const STEP := 0.5              ## 한 번에 걷는 거리(m)
 static func run(t: RefCounted) -> void:
 	_paths(t)
 	_clicks(t)
+	_bodies(t)
 	_sight(t)
 	_lakes(t)
 	_far_side(t)
 	_elbow_room(t)
 	_company(t)
 	_bridge(t)
+
+
+## 지구 755524에서 옆을 보고 땅을 누르면 화면 밖 약 79 m 떨어진 이웃에게 걸어갔다.
+static func _bodies(t: RefCounted) -> void:
+	t.suite("surface — 화면 옆으로 지나가는 몸통이 땅을 가리지 않는다")
+	var port := SubViewport.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	var camera := Camera3D.new()
+	port.add_child(camera)
+	for size: Vector2i in [Vector2i(1920, 1200), Vector2i(1920, 1080), Vector2i(1920, 864)]:
+		port.size = size
+		var middle := Vector2(size) * 0.5
+		var foot := Vector3(-56, -55, -5.83)
+		for z: float in [-0.59, 0.21]:
+			var head := Vector3(-57, -51, z)
+			t.ok(not SurfaceView._person_hit(camera, Vector2(1240, 610), foot, head), "옆으로 사라진 이웃이 풀밭을 가리지 않는다(%s, %.2f)" % [size, z])
+		t.ok(not SurfaceView._object_hit(camera, middle, foot, Vector3(-57, -51, -0.59), 4.2), "화면 밖의 물건이 바닥을 가리지 않는다")
+		var low := Vector3(0, -3, -30)
+		var top := Vector3(0, 3, -30)
+		for point: Vector3 in [low, top, Vector3(3, 0, -30)]:
+			t.ok(SurfaceView._person_hit(camera, camera.unproject_position(point), low, top), "발과 머리와 몸 옆으로 눌러도 다가간다")
+		t.ok(not SurfaceView._person_hit(camera, camera.unproject_position(Vector3(5, 0, -30)), low, top), "이웃 옆 풀밭을 비워 둔다")
+		t.ok(SurfaceView._object_hit(camera, middle, low, top, 2.0), "별길 문을 누르면 들어간다")
+		t.ok(not SurfaceView._object_hit(camera, camera.unproject_position(Vector3(3, 0, -30)), low, top, 2.0), "문 옆 풀밭을 누르면 들어가지 않는다")
+	port.free()
 
 
 ## 지구 102583에서는 국장님이 우체국 바로 앞의 다리를 막았다. 실제 마을을 짓고 같은 길을 걷는다.

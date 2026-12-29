@@ -139,7 +139,10 @@ func _frame() -> float:
 	var took := (Time.get_ticks_usec() - before) * 0.000001
 	if took > SLOWEST:
 		_slow += 1
-	return minf(took, SLOWEST)
+	# 초당 장수를 고정하면 실제 걸린 시간과 게임에서 흐른 시간이 다르다.
+	# 세 배로 돌리는 놀이의 기다림은 예전처럼 원래 빠르기로 센다.
+	var step := get_process_delta_time() / Engine.time_scale if Engine.time_scale > 0.0 else took
+	return minf(step, SLOWEST)
 
 
 func _shot(name_: String) -> void:
@@ -438,12 +441,19 @@ func _bare_ground(view: Node) -> Vector2:
 		var whole := tag.get_global_rect()
 		if tag.is_visible_in_tree() and tag.mouse_filter == Control.MOUSE_FILTER_STOP and whole.size.x < 900.0:
 			covers.append(whole.grow(12.0))
-	for spot: Vector2 in [Vector2(1240, 610), Vector2(680, 610), Vector2(1340, 740), Vector2(580, 740), Vector2(960, 560)]:
+	var spots: Array[Vector2] = [Vector2(1240, 610), Vector2(680, 610), Vector2(1340, 740), Vector2(580, 740), Vector2(960, 560)]
+	for y: int in range(540, 801, 65):
+		for x: int in range(440, 1481, 130):
+			spots.append(Vector2(x, y))
+	for spot: Vector2 in spots:
 		if covers.any(func(cover: Rect2) -> bool: return cover.has_point(spot)):
 			continue
-		if view._pins.key_at(spot).is_empty() and view._body_at(spot).is_empty() and view._ground_under(spot) != Vector3.INF:
+		var hit: Vector3 = view._ground_under(spot)
+		if hit == Vector3.INF or view.walker.distance_to(hit.normalized()) < 5.0:
+			continue
+		if view._pins.key_at(spot).is_empty() and view._body_at(spot).is_empty():
 			return spot
-	return Vector2(960, 800)
+	return Vector2.INF
 
 
 ## 카메라가 멈추기를 기다린다. 움직이는 동안 고른 자리는 누를 때 이미 다른 곳이다.
@@ -454,6 +464,25 @@ func _steady(camera: Camera3D) -> void:
 		last[0] = camera.global_position
 		return still
 	, 3.0)
+
+
+## 걸음을 떼고 나서 이웃도 움직인다. 처음 섰던 자리만 스쳐 지나간 채로 F를 누르지 않는다.
+## 지금 거리와 실제 안내를 함께 보고, 손으로 조작하듯 가까이 왔을 때 발을 멈춘다.
+func _walk_to_neighbour(index: int, near: float, seconds: float = 14.0) -> bool:
+	var view: Node = _main.view
+	if index < 0 or index >= view.folk.people.size():
+		return false
+	var walker: Node = view.walker
+	walker.walk_to(view.folk.way_of(index))
+	return await _until(func() -> bool:
+		var here: Vector3 = view.folk.way_of(index)
+		if walker.distance_to(here) < near and not walker.is_leaping() and view._use.get("index", -1) == index:
+			walker.stop()
+			return true
+		if walker.goal == Vector3.INF or here.angle_to(walker.goal) * PlanetMap.RADIUS > 2.0:
+			walker.walk_to(here)
+		return false
+	, seconds)
 
 
 func _walk_to(way: Vector3, near: float, seconds: float = 14.0) -> bool:
@@ -515,7 +544,7 @@ func _demo() -> void:
 	var began := Time.get_ticks_msec()
 	await _landed()
 	await _wait(0.6)
-	_check(await _walk_to(_main.view.folk.way_of(0), 11.0), "국장님 앞까지 간다")
+	_check(await _walk_to_neighbour(0, 11.0), "국장님 앞까지 간다")
 	await _wait(0.3)
 	await _key(KEY_F)
 	await _wait(1.4)
@@ -541,7 +570,7 @@ func _demo() -> void:
 	if not await _demo_fly("sol.earth.moon"):
 		return
 	var view: Node = _main.view
-	_check(await _walk_to(view.folk.way_of(view.folk.find("절구")), 11.0, 24.0), "절구 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(view.folk.find("절구"), 11.0, 24.0), "절구 앞까지 걸어간다")
 	await _wait(0.3)
 	await _key(KEY_F)
 	await _wait(4.0)
@@ -617,7 +646,7 @@ func _takeover(part: String) -> void:
 	if not await _demo_fly(post["to"]):
 		return
 	var view: Node = _main.view
-	_check(await _walk_to(view.folk.way_of(view.folk.find(post["to_name"])), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
+	_check(await _walk_to_neighbour(view.folk.find(post["to_name"]), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
 	await _wait(0.3)
 	await _meet("")
 	await _press("편지 건네기")
@@ -639,7 +668,7 @@ func _demo_letter(index: int) -> bool:
 	if not await _demo_fly(post["to"]):
 		return false
 	var view: Node = _main.view
-	_check(await _walk_to(view.folk.way_of(view.folk.find(post["to_name"])), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
+	_check(await _walk_to_neighbour(view.folk.find(post["to_name"]), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
 	await _wait(0.3)
 	await _meet("demo_meet" if index == 0 else "")
 	await _press("편지 건네기")
@@ -666,7 +695,7 @@ func _demo_letter(index: int) -> bool:
 	var next: String = _session().bond.delivery(_state())["to"]
 	if not _session().navigation.quote(_state(), next)["ok"]:
 		# 안내대로 다른 이웃 하나와 인사하면 우체국이 우표값을 낸다
-		_check(await _walk_to(view.folk.way_of(1 if view.folk.find(post["to_name"]) != 1 else 2), 9.0, 24.0), "새 이웃에게 간다")
+		_check(await _walk_to_neighbour(1 if view.folk.find(post["to_name"]) != 1 else 2, 9.0, 24.0), "새 이웃에게 간다")
 		await _wait(0.3)
 		await _key(KEY_F)
 		await _wait(1.0)
@@ -731,9 +760,9 @@ func _lost() -> void:
 	for place: String in [["sol.mars", "sol.venus"][int(to == "sol.mars")], to]:
 		_move(place, true)
 		await _landed()
-		_check(await _walk_to(_main.view.folk.way_of(0), 11.0, 30.0), "%s 이웃 앞까지 걸어간다" % place)
+		_check(await _walk_to_neighbour(0, 11.0, 30.0), "%s 이웃 앞까지 걸어간다" % place)
 		await _wait(0.3)
-		_main.view.talk_to(0)
+		await _key(KEY_F)
 		await _wait(1.0)
 		await _press("지워진 봉투 보여 주기")
 		await _wait(1.8)
@@ -785,9 +814,9 @@ func _come_home() -> void:
 	var view: Node = _main.view
 	await _landed()
 	var who: int = view.folk.find(_session().worlds.delivery(last)["to_name"])
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "국장님 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "국장님 앞까지 걸어간다")
 	await _wait(0.3)
-	view.talk_to(who)
+	await _key(KEY_F)
 	await _wait(1.0)
 	await _press("편지 건네기")
 	await _wait(0.6)
@@ -1110,6 +1139,7 @@ func _begin() -> void:
 	await _press(Say.t("%s 함께 떠나기") % Korean.josa(_session().worlds.hero(hero)["name"], "와"))
 	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "지구에 내려선다")
 	_check(_session().hero_id() == hero, "고른 집배원으로 시작한다")
+	_note("  시작 세계 번호 %d" % int(_state()["world_seed"]))
 
 
 func _earth() -> void:
@@ -1122,6 +1152,7 @@ func _earth() -> void:
 	var start: float = view.walker.walked
 	await _hold(KEY_W, 0.9)
 	_check(view.walker.walked - start > 12.0, "W 로 걷는다(%.0f m)" % (view.walker.walked - start))
+	_check(view.walker.walked - start <= view.walker.SPEED * (0.9 + SLOWEST * 2.0), "W를 놓은 뒤까지 계속 걷지 않는다")
 	await _key(KEY_SPACE)
 	_check(view.walker.hero.is_hopping(), "Space 로 뛴다")
 	await _wait(0.8)
@@ -1133,11 +1164,17 @@ func _earth() -> void:
 	_check(view.walker.reach > reach * 1.2, "휠로 멀리 본다")
 	await _wheel(Vector2(960, 420), false, 3)
 	await _steady(view.walker.camera)
+	await _shot("earth_aim")
 	start = view.walker.walked
-	await _click(_bare_ground(view))
+	var tap := _bare_ground(view)
+	if not _check(tap != Vector2.INF, "화면에서 손으로 누를 맨땅을 찾는다"):
+		return
+	await _click(tap)
 	await _wait(1.0)
+	await _shot("earth_walk")
+	_check(_main.sheet() == null, "맨땅 %s을 누르면 다른 종이가 열리지 않는다" % tap)
 	_check(view.walker.walked > start + 2.0, "땅을 누르면 걸어간다(%.0f m)" % (view.walker.walked - start))
-	_check(await _walk_to(view.folk.way_of(0), 11.0), "국장님 앞까지 간다")
+	_check(await _walk_to_neighbour(0, 11.0), "국장님 앞까지 간다")
 	await _wait(0.3)
 	_check(_main.hud._prompt.visible, "가까이 가면 할 일이 뜬다")
 	await _key(KEY_F)
@@ -1153,7 +1190,7 @@ func _earth() -> void:
 	await _shot("talk_again")
 	await _press("첫 편지 받기")
 	await _wait(1.2)
-	_check(_main.sheet()._page == "hand" and _main.hud.modulate.a < 0.05, "국장님이 서윤의 편지를 건네고, 그동안 이름표는 물러난다")
+	_check(_main.sheet() != null and _main.sheet().get("_page") == "hand" and _main.hud.modulate.a < 0.05, "국장님이 서윤의 편지를 건네고, 그동안 이름표는 물러난다")
 	await _shot("first_letter")
 	await _press("가방에 넣기")
 	await _wait(0.6)
@@ -1165,6 +1202,8 @@ func _earth() -> void:
 
 ## 펼쳐진 이야기 종이에서 놀이를 열어 끝까지 해 본다.
 func _play_here(name_: String) -> void:
+	if not _check(_main.sheet() != null and _main.sheet().get("_acts") != null, "놀이를 고를 대화가 열렸다"):
+		return
 	var play: Button = null
 	for child: Node in _main.sheet()._acts.get_children():
 		if child is Button and child.has_meta("wait"):
@@ -1326,7 +1365,7 @@ func _deliver() -> void:
 	var who: int = view.folk.find(post["to_name"])
 	if not _check(who >= 0, "받는 이가 이곳에 있다(%s)" % post["to_name"]):
 		return
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "받는 이 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "받는 이 앞까지 걸어간다")
 	await _wait(0.3)
 	await _meet("first_contact")
 	await _press("편지 건네기")
@@ -1366,7 +1405,7 @@ func _gaze() -> void:
 	_note("■ 이웃과 별 보기")
 	var view: Node = _main.view
 	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "이웃 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "이웃 앞까지 걸어간다")
 	await _wait(0.4)
 	await _meet()
 	var before: Dictionary = Schema.bond_of(_state(), "sol.earth.moon")
@@ -1398,7 +1437,7 @@ func _dance() -> void:
 	var view: Node = _main.view
 	var place: String = _state()["ship"]["body_id"]
 	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "이웃 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "이웃 앞까지 걸어간다")
 	await _wait(0.3)
 	var before: Dictionary = Schema.bond_of(_state(), place)
 	var here: String = Dances.of_place(place)
@@ -1446,7 +1485,7 @@ func _outing() -> void:
 	await _on_moon()
 	var view: Node = _main.view
 	var who: int = _session().bond.map_keeper(MOON)
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 30.0), "보물 지도를 가진 이웃 앞까지 간다")
+	_check(await _walk_to_neighbour(who, 11.0, 30.0), "보물 지도를 가진 이웃 앞까지 간다")
 	await _wait(0.4)
 	await _meet()
 	if _find("이야기 듣기") != null:
@@ -1583,11 +1622,7 @@ func _seek() -> void:
 
 func _land() -> void:
 	_note("■ 산에 오르고 다리 건너기 (옮김)")
-	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
-		for word: String in preload("res://src/dev/args.gd").list():
-			if word.begins_with("--seed="):
-				state["world_seed"] = int(word.trim_prefix("--seed="))
-				state["colonies"].erase(Schema.EARTH))
+	_move(Schema.EARTH, true)
 	_note("  지구의 세계 번호 %d" % int(_state()["world_seed"]))
 	await _landed()
 	await _wait(0.6)
@@ -2092,10 +2127,15 @@ func _exo() -> void:
 	await _shot("exo_ground")
 	var fuel := int(_state()["ship"]["fuel"])
 	var tank: int = _session().balance.fuel_capacity_for(_state())
+	_note("  케플러의 세계 번호 %d" % int(_state()["world_seed"]))
 	for index: int in range(view.folk.people.size()):
-		_check(await _walk_to(view.folk.way_of(index), 11.0, 30.0), "%d번째 이웃 앞까지 간다" % (index + 1))
+		var target: Vector3 = view.folk.way_of(index)
+		_check(await _walk_to_neighbour(index, 11.0, 30.0), "%d번째 이웃 앞까지 간다" % (index + 1))
 		await _wait(0.3)
+		_note("  이웃 %d · 처음 자리 %.2f m · 지금 자리 %.2f m · %s" % [index + 1, view.walker.distance_to(target), view.walker.distance_to(view.folk.way_of(index)), view._use.get("words", "")])
 		await _meet("exo_contact" if index == 0 else "")
+		if not _check(_main.sheet() != null and _main.sheet().get("_index") == index, "%d번째 이웃과 직접 이야기한다" % (index + 1)):
+			await _shot("exo_missing_%d" % (index + 1))
 		if index + 1 < view.folk.people.size():
 			_check(_main.sheet() != null, "이야기를 나눈다")
 			_main.close_sheet()

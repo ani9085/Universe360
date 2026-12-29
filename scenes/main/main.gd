@@ -950,7 +950,8 @@ func trip_error(words: String) -> void:
 
 ## 하던 여행을 보관하고 새로 떠난다. 보관하지 못하면 첫 화면에 그대로 있는다.
 func start_new(hero_id: String, shown: Dictionary = {}) -> bool:
-	var kept: Dictionary = session.begin_saved(randi_range(1, 999999), hero_id, shown)
+	var world_seed := Args.smoke_seed(Args.list(), randi_range(1, 999999))
+	var kept: Dictionary = session.begin_saved(world_seed, hero_id, shown)
 	if not kept["ok"]:
 		trip_error(kept["message"])
 		return false

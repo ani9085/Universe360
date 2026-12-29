@@ -41,6 +41,20 @@ static func run_of(argument: String) -> String:
 	return ""
 
 
+## 창 검사에서 고른 지형을 첫 착륙부터 다시 본다. 평소 여행에는 --seed 만 줘도 영향을 주지 않는다.
+static func smoke_seed(arguments: PackedStringArray, fallback: int) -> int:
+	var smoke := false
+	var chosen := fallback
+	for word: String in arguments:
+		if word.begins_with("--smoke="):
+			smoke = true
+		elif word.begins_with("--seed="):
+			var value := word.trim_prefix("--seed=")
+			if value.is_valid_int() and int(value) > 0:
+				chosen = int(value)
+	return chosen if smoke else fallback
+
+
 ## 저장할 자리. 나란히 도는 검사가 서로의 저장을 덮지 않도록 이름을 나눈다.
 static func save_path(arguments: PackedStringArray) -> String:
 	for argument: String in arguments:
