@@ -261,7 +261,7 @@ func on_sheet_closed() -> void:
 	_rub_out()
 	_leave_stage()
 	if gazing != null:
-		_main.blink(_leave_gaze)
+		_main.blink(_fold_sky)
 	if _talking >= 0:
 		_talking = -1
 		_letter.clear()
@@ -1245,6 +1245,15 @@ func _show_pins() -> void:
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	var covers: Array = _main.hud.covers()
+	if announcing:
+		covers.append(_title.get_global_rect().grow(10.0))
+	if not pins.is_empty() and walker.hero.is_visible_in_tree():
+		# 달에서 절구의 이름표가 집배원의 헬멧 위로 오기도 한다.
+		var head: Vector3 = walker.head()
+		var height: Vector3 = walker.normal * Walker.SIZE * 0.66
+		var face := _silhouette(walker.camera, head - height, head + height, Walker.SIZE * 0.76)
+		if face.has_area():
+			covers.append(face)
 	if not pins.is_empty() and walker.distance_to(Vector3.UP) < 100.0:
 		var hull := _ship_box(walker.camera, _ship.body.global_position)
 		if hull.has_area():
@@ -1254,11 +1263,14 @@ func _show_pins() -> void:
 
 ## 착륙장 너머에 있는 국장님을 가리킬 때도 로켓을 따로 누를 수 있게 비운다.
 static func _ship_box(camera: Camera3D, base: Vector3) -> Rect2:
-	var top := base + Vector3.UP * SHIP_HEIGHT
+	return _silhouette(camera, base, base + Vector3.UP * SHIP_HEIGHT, SHIP_RADIUS)
+
+
+static func _silhouette(camera: Camera3D, base: Vector3, top: Vector3, radius: float) -> Rect2:
 	var middle := base.lerp(top, 0.5)
 	if not camera.is_position_in_frustum(middle) or camera.is_position_behind(base) or camera.is_position_behind(top):
 		return Rect2()
-	var side := camera.global_basis.x * SHIP_RADIUS
+	var side := camera.global_basis.x * radius
 	var box := Rect2(camera.unproject_position(base), Vector2.ZERO)
 	box = box.expand(camera.unproject_position(top))
 	return box.expand(camera.unproject_position(middle + side)).expand(camera.unproject_position(middle - side))
@@ -1554,6 +1566,8 @@ func play_game(index: int, forced_tier: int = -1, other: String = "", bundle: bo
 ## 착륙장을 놀이 무대로 바꾼다. 로켓과 걷던 인형들은 잠깐 자리를 비운다.
 func _enter_stage(index: int, person: Dictionary, host: String = "") -> void:
 	_leave_stage()
+	# 별 보기에서 돌아오는 동안 놀이가 시작되면 새 카메라를 넘겨주기 전에 밤하늘부터 접는다.
+	_leave_gaze()
 	_hide_title()
 	_talking = -1
 	walker.end_talk()
@@ -1615,6 +1629,12 @@ func gaze(index: int) -> void:
 	var shapes: Array = [] if sky.get("galaxy", false) else SkyShapes.of_place(_place, sky, world.here_ly)
 	sheet.setup_sky(_main, _place, person, gazing, shapes, world.here_ly.length())
 	_main.open_sheet(sheet)
+
+
+## 눈을 감은 사이 다시 별 보기를 골랐으면 새로 펼친 돗자리를 남긴다.
+func _fold_sky() -> void:
+	if not _main.sheet() is SkySheet:
+		_leave_gaze()
 
 
 func _leave_gaze() -> void:
@@ -1920,6 +1940,9 @@ static func _object_hit(camera: Camera3D, screen: Vector2, foot: Vector3, top: V
 
 ## 땅을 누르면 걸어가고, 이웃이나 물건이나 이름표를 누르면 그리로 다가간다.
 func _walk_to_click(screen: Vector2) -> void:
+	# 종이 아래 이름표가 비켜도 그 뒤 물건을 눌러 놀이가 열리지 않게 한다.
+	if announcing and _title.get_global_rect().has_point(screen):
+		return
 	if _walk_to_pin(_pins.key_at(screen)):
 		return
 	if _walk_to_pin(_body_at(screen)):

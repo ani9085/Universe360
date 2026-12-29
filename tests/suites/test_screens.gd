@@ -34,6 +34,8 @@ class Game extends Control:
 static func run(t: RefCounted) -> void:
 	_fresh(t)
 	_uncovered(t)
+	_under_title(t)
+	_narrow_again(t)
 	_planet_names(t)
 	_while_reading(t)
 	_crowded(t)
@@ -145,6 +147,85 @@ static func _uncovered(t: RefCounted) -> void:
 		t.ok(covers.all(func(cover: Rect2) -> bool: return not cover.intersects(put)), "이름표가 덮이지 않는다 %s" % at)
 		t.ok(Rect2(0, 0, 1920, 1200).encloses(put), "이름표가 화면 안에 있다 %s" % at)
 	t.ok(Pins.clear_of(Rect2(900, 600, 140, 36), covers, 1200.0) == Vector2(900, 600), "덮이지 않으면 그대로 둔다")
+	var hull := Rect2(524, 400, 166, 370)
+	var chief := Rect2(510, 486, 175, 37)
+	var nearest := Pins.clear_of(chief, [hull], 1200.0)
+	t.ok(nearest.y >= 14.0 and nearest.y + chief.size.y < hull.position.y, "로켓 뒤 국장님 이름표가 착륙장까지 내려가지 않는다")
+	var above := Rect2(445, 0, 256, 400)
+	t.ok(Pins.clear_of(chief, [hull, above], 1200.0).y > hull.end.y, "윗자리에 다른 종이가 있으면 아래로 비킨다")
+
+
+## 긴 마을 소개가 별길 이름표와 만나는 휴대폰. 소개에 가려도 안내할 곳은 보인다.
+static func _under_title(t: RefCounted) -> void:
+	t.suite("screens — 도착한 곳의 소개와 이름표")
+	var port := SubViewport.new()
+	port.size = Vector2i(1920, 864)
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	var camera := Camera3D.new()
+	port.add_child(camera)
+	var pins := Pins.new()
+	port.add_child(pins)
+	t.eq(pins.size, Vector2(port.size), "화폭은 휴대폰의 가로세로를 따른다")
+	var door := {"key": "road", "at": camera.project_position(Vector2(751, 245), 45), "words": "Sternenweg-Lauf"}
+	var title := Rect2(696, 48, 470, 210)
+	pins.show_pins([door], camera)
+	var at: Vector2 = pins._tags["road"].get_global_rect().get_center()
+	t.eq(pins.key_at(at), "road", "소개가 없으면 별길 이름표가 눌린다")
+	pins.show_pins([door], camera, [title])
+	t.eq(pins.key_at(at), "", "소개 중에는 가린 이름표가 눌리지 않는다")
+	var small: Control = pins._tags["road"]
+	t.ok(not small.visible or not title.intersects(small.get_global_rect()), "별길과 달 마을 소개 글자가 겹치지 않는다")
+	var wheel := {"key": "wheel", "at": camera.project_position(Vector2(1060, 254), 45), "words": "행성 돌림판"}
+	pins.show_pins([door, wheel], camera, [title])
+	t.eq(pins.key_at(Vector2(1060, 232)), "", "금성 마을 소개 뒤의 돌림판도 눌리지 않는다")
+	var far := {"key": "post", "at": door["at"], "words": "절구", "edge": true}
+	for turn: Array in [[door, far], [far, door]]:
+		pins.show_pins(turn, camera, [title])
+		var aim: Control = pins._tags["post"]
+		t.ok(aim.visible and not title.intersects(aim.get_global_rect()), "받는 이 이름은 소개 밑으로 비킨다")
+		t.eq(pins.key_at(aim.get_global_rect().get_center()), "post", "다른 이름표가 먼저 생겨도 받는 이에게 간다")
+		pins.show_pins(turn, camera)
+		t.eq(pins.key_at(at), "post", "소개가 끝나도 받는 이와 겹치면 받는 이가 먼저다")
+		t.ok(not small.visible or not small.get_global_rect().intersects(aim.get_global_rect()), "두 이름표가 한 줄로 포개지지 않는다")
+	pins.show_pins([door], camera)
+	t.eq(pins.key_at(at), "road", "가린 것이 없어지면 다시 보이고 눌린다")
+	# 휴대폰에서 로켓을 가까이 보면 같은 세로줄에는 빈자리가 없을 때가 있다.
+	var filled := [Rect2(559, 0, 339, 232), Rect2(660, 201, 165, 663)]
+	pins.show_pins([far], camera, filled)
+	var side: Rect2 = pins._tags["post"].get_global_rect()
+	t.ok(Rect2(Vector2.ZERO, pins.size).grow(-13.0).encloses(side), "목적지를 위아래로 피할 수 없을 때도 화면 안으로 보낸다")
+	t.ok(filled.all(func(r: Rect2) -> bool: return not side.intersects(r)), "목적지는 소개 글과 로켓 옆으로 비킨다")
+	t.eq(pins.key_at(side.get_center()), "post", "옆으로 비킨 곳에서 목적지가 눌린다")
+	port.free()
+
+
+## 금성의 긴 이름 뒤에 수성으로 온 때. 전 마을 종이가 넓은 채로 남으면 첫 글자를 덮는다.
+static func _narrow_again(t: RefCounted) -> void:
+	t.suite("screens — 앞 마을 이름에 늘어난 종이")
+	var hud := preload("res://scenes/ui/hud.gd").new()
+	var port := SubViewport.new()
+	port.size = Vector2i(1920, 864)
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	port.add_child(hud)
+	hud.setup(t.session(755524, false), Main.new())
+	hud._place.scale = Vector2.ONE * 1.3
+	hud._task.scale = Vector2.ONE * 1.3
+	hud._task.pivot_offset_ratio = Vector2(1, 0)
+	for paper: Control in [hud._place, hud._task]:
+		paper.size = paper.get_combined_minimum_size() + Vector2(80, 20)
+	hud._task.position.x = hud.size.x - 36.0 - hud._task.size.x
+	var sky := hud.sky()
+	t.ok(sky.x >= hud._place.get_global_rect().end.x - 1.0, "이름표가 지금 덮는 자리부터 비운다")
+	t.ok(sky.y <= hud._task.get_global_rect().position.x + 1.0, "할 일 종이 왼쪽까지 비운다")
+	var right: float = hud._task.get_global_rect().end.x
+	var papers := hud.papers()
+	t.ok(papers.has(hud._task.get_global_rect()), "지도 이름표도 손가락에 맞춰 커진 종이를 피한다")
+	for paper: Control in [hud._place, hud._task]:
+		paper.minimum_size_changed.emit()
+		t.ok(paper.size.is_equal_approx(paper.get_combined_minimum_size()), "짧은 이름에는 종이도 줄인다")
+	t.ok(absf(hud._task.get_global_rect().end.x - right) <= 1.0, "짧은 할 일도 오른쪽 테두리에서 안쪽으로 줄인다")
+	hud._main.free()
+	port.free()
 
 
 static func _fresh(t: RefCounted) -> void:
