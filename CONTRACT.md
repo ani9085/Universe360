@@ -118,7 +118,7 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"DELIVER","place_id":"sol.earth.moon"}          지금 편지의 받는 곳에서만. 첫 편지를 받지 않았으면 NO_LETTER
 {"type":"READ_SLIP","slip":"neighbour"}                 국장님의 쪽지를 받아 보았다(한 번만 오도록 적어 둔다)
 {"type":"LOST_TAKE","letter":"l01"}                      주소가 지워진 편지 한 통을 꺼내 든다(받는 이를 이미 만난 편지만)
-{"type":"LOST_SHOW","place_id":"sol.mars"}               들고 있는 봉투를 그곳 이웃에게 보여 준다. 아니면 그 여행에 쓴 연료를 돌려받고, 맞으면 친밀도를 받는다
+{"type":"LOST_SHOW","place_id":"sol.mars"}               들고 있는 봉투를 그곳 이웃에게 보여 준다. 맞으면 친밀도를 받는다. 아니면, 떠날 때 이미 만난 마을이었던 경우에만 그 여행에 쓴 연료를 돌려받는다
 {"type":"LOST_SHELVE"}                                   지구에서 주인을 찾은 봉투를 분류대에 꽂는다
 {"type":"PLAY","place_id":"sol.earth.moon","stars":3,"began":120}   놀이 결과(별 0~3). began(생략 가능)은 놀이를 시작한 시각. 이웃이 쉬기 전에 시작한 판은 늦게 끝나도 받아 준다
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
@@ -149,6 +149,9 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 - 매 tick: `Navigation.step → Colony.step(모든 기지, ID 정렬) → Governor.step → tick 증가`. 스텝은 네트워크·시스템 시각·난수를 쓰지 않습니다.
 - 기지 처리 순서: 발전 → 채굴 → 정제 → 부품 → 연료 → 연구, 같은 종류는 시설 ID 숫자 오름차순. 전기·재료·공간이 모자라면 그 시설은 통째로 멈춥니다.
 - 저장: `user://save_v3.json`. 임시 파일에 쓰고 → 다시 읽어 검증하고 → 기존 정상 파일을 `.bak`으로 돌린 뒤 교체합니다. 실패하면 기존 파일을 지킵니다.
+  `Session.PASSING_COMMANDS`에 적힌 명령(고르는 중, 배속, 자세) 말고는 명령을 하나 마칠 때마다 저절로 저장합니다.
+- 지난 여행: 새로 시작하면 하던 여행을 `save_v3.trip1.json`~`trip3.json` 가운데 빈자리로 옮깁니다(`put_away`). 옮긴 것을 다시 읽어 본 다음에야 있던 자리를 비우고, 옮기지 못하면 새 여행을 시작하지 않습니다.
+  자리가 셋 다 찼으면 편지를 가장 적게 전한 여행이 나가며, 그 이름을 먼저 보여 줍니다. `take_out`은 하던 여행과 자리를 바꿉니다. 체험판도 정식 게임과 같은 보관함을 씁니다.
   더 새로운 스키마 파일은 불러오지도 덮어쓰지도 않습니다. 꺼져 있던 동안의 시간은 반영하지 않습니다.
 - 게임 시각: 1 tick = 게임 속 1시간, 시작 시각 2027-01-01 00:00(JD 2461406.5). 이동 시간은 게임 규칙이며 실제 비행 시간이 아닙니다.
 - 체험판(`Demo.on`)은 규칙과 저장이 정식 게임과 같고, 갈 수 있는 곳만 `Demo.PLACES`로 좁힙니다. 그래서 체험판의 저장을 정식 게임이 그대로 읽습니다.
