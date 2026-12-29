@@ -6607,5 +6607,7 @@
 "%s에서만 짐을 채울 수 있어요.": "Fracht auffüllen geht nur hier: %s.",
 "더 채울 것이 없어요. 연료는 이웃과 친해지면 더 차요.": "Mehr geht nicht rein. Freunde dich mehr an, dann gibt es mehr Treibstoff.",
 "연료 +%d": "Treibstoff +%d",
-"위치 정보가 올바르지 않아요.": "Die Positionsdaten sind ungültig."
+"위치 정보가 올바르지 않아요.": "Die Positionsdaten sind ungültig.",
+"지금은 이 여행을 열 수 없어요. 잠시 뒤에 다시 해 봐요.": "Diese Reise lässt sich gerade nicht öffnen. Versuch es gleich noch mal.",
+"저장된 여행이 바뀌었어요. 다시 골라 주세요.": "Die gespeicherten Reisen haben sich geändert. Wähle bitte noch einmal."
 }

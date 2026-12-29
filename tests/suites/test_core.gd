@@ -19,6 +19,7 @@ static func run(t: RefCounted) -> void:
 	_locked(t)
 	_leftover(t)
 	_guards(t)
+	_both_copies(t)
 
 
 ## 시험이나 촬영으로 켠 게임은 사람이 하던 저장을 쓰지 않는다. 겹침 점검이 평소 저장 자리를 덮어쓴 적이 있다.
@@ -539,7 +540,20 @@ static func _guards(t: RefCounted) -> void:
 	t.suite("core/save — 한 것이 하나라도 있으면 보관한다")
 	game.begin(5, "haru")
 	t.ok(not store.worth(game.state()), "막 떠난 여행은 보관하지 않는다")
+	t.ok(game.dispatch({"type": "READ_LETTER", "letter_id": "light_letter"})["ok"] and store.worth(game.state()), "국장님을 만나기 전에 우주 편지를 읽기만 해도 보관한다")
+	var answer: int = game.letters.letter("light_letter")["right"]
+	game.dispatch({"type": "READ_LETTER", "letter_id": "light_letter", "choice": answer})
+	t.ok(game.save_game()["ok"] and store.put_away()["ok"] and store.shelf().size() == 1, "국장님을 만나기 전에 답을 맞힌 여행이 남는다")
+	if not store.shelf().is_empty():
+		var kept: Dictionary = store.shelf()[0]
+		t.ok(store.take_out(kept["number"])["ok"] and "light_letter" in store.current()["letters"]["right"], "다시 꺼내도 첫 우주 편지에 소인이 있다")
+	store.delete_all()
+	game.begin(6, "nabi")
+	t.ok(game.dispatch({"type": "TAKE_LETTER"})["ok"] and store.worth(game.state()), "아직 인사 전이라도 첫 편지를 들고 있으면 보관한다")
 	for change: Array in [
+			["첫 건물을 세웠다", func(state: Dictionary) -> void: state["next_entity_id"] = 2],
+			["자동 운영을 켰다", func(state: Dictionary) -> void: state["colonies"][Schema.EARTH]["autopilot"] = true],
+			["그림을 하나 남겼다", func(state: Dictionary) -> void: state["mark"] = "rabbits"],
 			["숨은 물건을 하나 찾았다", func(state: Dictionary) -> void: state["bonds"][Schema.EARTH] = Schema.new_bond().merged({"found": [0]}, true)],
 			["우표를 하나 붙였다", func(state: Dictionary) -> void: state["stamps"][Schema.EARTH] = ["find"]],
 			["놀이를 한 판 했다", func(state: Dictionary) -> void: state["bonds"][Schema.EARTH] = Schema.new_bond().merged({"plays": 1}, true)]]:
@@ -547,6 +561,59 @@ static func _guards(t: RefCounted) -> void:
 		var state: Dictionary = game.router.snapshot()
 		change[1].call(state)
 		t.ok(store.worth(state), "%s" % change[0])
+
+
+## 원본과 예비 저장이 같은 여행의 앞뒤가 아니어도 두 파일을 모두 잃지 않는다.
+static func _both_copies(t: RefCounted) -> void:
+	t.suite("core/save — 두 저장 중 한쪽만 열리거나 서로 다른 여행일 때")
+	var game: RefCounted = Session.new("user://test_tmp/other.json")
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	var visit := _trip(t, game, "haru", 12)
+	var ahead := visit.merged({"schema_version": Schema.VERSION + 1}, true)
+	var normal := JSON.stringify(visit)
+	var bad := "{\"schema_version\":3, \"hero\":"
+	var saved := func(what: String) -> bool:
+		return store.shelf().any(func(one: Dictionary) -> bool:
+			return FileAccess.get_file_as_string(store.shelf_path(one["number"])) == what)
+	var fill := func(where: String, text: String) -> void:
+		var file := FileAccess.open(where, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+	for extra: String in [bad, JSON.stringify(ahead), JSON.stringify(visit.merged({"hero": "bori", "world_seed": 17}, true))]:
+		for original: bool in [true, false]:
+			for job: String in ["put", "take", "save"]:
+				store.delete_all()
+				fill.call(store.path, extra if original else normal)
+				fill.call(store.backup_path, normal if original else extra)
+				var note := "%s, %s, %s" % [job, "원본" if original else "예비", extra.left(25)]
+				if job == "save":
+					var done: Dictionary = store.save(visit)
+					if original and extra == JSON.stringify(ahead):
+						t.ok(not done["ok"] and FileAccess.get_file_as_string(store.path) == extra, "새 판의 저장은 덮지 않는다")
+					else:
+						t.ok(done["ok"] and store.current() == visit, "저장하고 다시 읽었다 %s" % note)
+						t.ok(saved.call(extra) or FileAccess.get_file_as_string(store.backup_path) == extra, "앞의 파일도 남았다 %s" % note)
+				else:
+					if job == "take":
+						fill.call(store.shelf_path(0), JSON.stringify(visit.merged({"hero": "nabi", "mail": 3}, true)))
+						t.ok(store.take_out(0)["ok"] and store.current()["hero"] == "nabi", "세 통을 꺼냈다 %s" % note)
+					else:
+						t.ok(store.put_away()["ok"], "여행을 보관했다 %s" % note)
+					t.ok(saved.call(normal) and saved.call(extra), "원본과 예비 저장이 모두 남았다 %s" % note)
+					t.eq(store.shelf().size(), 2, "서로 다른 두 파일만 남긴다")
+	store.delete_all()
+	fill.call(store.path, normal)
+	fill.call(store.backup_path, JSON.stringify(visit.merged({"mail": 11}, true)))
+	t.ok(store.put_away()["ok"] and store.shelf().size() == 1, "같은 여행의 앞선 저장은 한 칸을 더 차지하지 않는다")
+	store.delete_all()
+	fill.call(store.path, normal)
+	fill.call(store.backup_path, bad)
+	for index: int in range(store.SEATS):
+		fill.call(store.shelf_path(index), "못 읽는 파일 %d" % index)
+	t.ok(not store.put_away()["ok"] and not store.save(visit)["ok"], "별도 파일을 지킬 자리가 없으면 시작도 덮어쓰기도 거절한다")
+	t.ok(FileAccess.get_file_as_string(store.path) == normal and FileAccess.get_file_as_string(store.backup_path) == bad, "거절한 다음에는 양쪽이 그대로다")
+	store.delete_all()
 
 
 ## 보관함 종이를 보던 중 다른 저장이 들어왔다. 이름과 통수가 같아도 다른 세계일 수 있다.
@@ -573,6 +640,7 @@ static func _changed_seat(t: RefCounted) -> void:
 		t.eq([store.current(), store.shelf()], [here, kept], "여행 넷을 그대로 둔다")
 	var now: Dictionary = store.pushed_out()
 	var changed := _trip(t, game, "kkomul", 13)
+	t.eq([store.shelf().size(), int(store.load_backup()["state"]["mail"])], [3, 12], "같은 집배원의 13통을 저장하면 앞선 12통은 보관함에 늘어놓지 않고 예비 저장에 둔다")
 	t.ok(not store.put_away({"trip": here, "out": now})["ok"], "하던 여행이 달라져도 멈춘다")
 	t.ok(not store.take_out(seat, {"trip": here, "kept": now["state"]})["ok"], "바뀐 여행을 말없이 교환하지 않는다")
 	t.eq(store.current(), changed, "새로 들어온 열세 통이 남는다")

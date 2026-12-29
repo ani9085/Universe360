@@ -50,6 +50,20 @@ func save(state: Dictionary) -> Dictionary:
 	var existing := _read(path)
 	if existing["code"] == "FUTURE_SCHEMA":
 		return _result(false, "FUTURE_SCHEMA", Say.t("더 새로운 판의 저장 파일이 있어 덮어쓰지 않았어요."))
+	if existing["code"] == "READ_FAILED":
+		return _result(false, "READ_FAILED", existing["message"])
+	# 예비 저장에서 이어 한 뒤의 첫 저장도, 정식판을 새로 켜고 한 첫 저장도 원본을 잃으면 안 된다.
+	var rotate: bool = existing["ok"]
+	if rotate and has_backup():
+		var spare := _read(backup_path)
+		# 같은 여행이 12통 → 0통 → 13통이 됐다면 앞선 12통을 예비 저장에 그대로 둔다.
+		# 새 파일을 바꾸다가 실패해도 12통이 사라지지 않고, 성공해도 보관함이 늘지 않는다.
+		if _covers(spare["state"], existing["state"]) and not _covers(existing["state"], spare["state"]) and _covers(state, spare["state"]):
+			rotate = false
+		elif not _keep_other(path, existing["state"], spare):
+			return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
+	elif not existing["ok"] and existing["code"] != "NO_SAVE" and not _keep_copy(path):
+		return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
@@ -60,7 +74,7 @@ func save(state: Dictionary) -> Dictionary:
 	if not written["ok"]:
 		_remove(temp_path)
 		return _result(false, "WRITE_FAILED", Say.t("저장한 내용을 확인하지 못했어요. 앞서 저장한 것은 그대로 있어요."))
-	if existing["ok"]:
+	if rotate:
 		var copied := path + ".old"
 		if _copy(path, copied) != OK or _rename(copied, backup_path) != OK:
 			_remove(copied)
@@ -117,6 +131,10 @@ func shelf_path(number: int) -> String:
 ## 보관할 만한 여행인가. 아직 아무것도 하지 않은 여행은 자리를 차지하지 않는다. 우표 하나만 주웠어도 한 것이 있다.
 static func worth(state: Dictionary) -> bool:
 	return not state.is_empty() and (int(state["mail"]) > 0 or state["discovered"].size() > 1
+			or state["first_letter"] or not state["mark"].is_empty() or state.get("capsule") != null
+			or not state["letters"]["read"].is_empty() or not state["letters"]["right"].is_empty()
+			or int(state["next_entity_id"]) > 1 or int(state["research"]) > 0
+			or state["colonies"].values().any(func(colony: Dictionary) -> bool: return not colony["buildings"].is_empty() or not colony["upgrades"].is_empty() or colony["autopilot"])
 			or state["bonds"].values().any(func(bond: Dictionary) -> bool: return bond != Schema.new_bond())
 			or ["stamps", "slips", "cards", "relays", "trips"].any(func(kind: String) -> bool: return not state[kind].is_empty()))
 
@@ -179,7 +197,43 @@ func _precious(target: String) -> bool:
 			return worth(found["state"])
 		"NO_SAVE":
 			return false
-	return Array(FileAccess.get_file_as_bytes(target)).any(func(byte: int) -> bool: return byte != 0)
+	# 잠겨서 읽지 못한 경우에도 빈 파일로 여기지 않는다.
+	return true
+
+
+## 예비 저장이 같은 여행의 한 걸음 전이면 따로 두지 않는다. 서로 다른 여행이거나,
+## 어느 한쪽이 깨졌거나 더 새로운 판의 파일일 때는 두 쪽을 다 지켜야 한다.
+func _keep_other(from: String, here: Dictionary, known: Dictionary = {}) -> bool:
+	if from != path and from != backup_path:
+		return true
+	var other := backup_path if from == path else path
+	var found := _read(other) if known.is_empty() else known
+	if found["code"] == "NO_SAVE":
+		return true
+	if found["code"] == "READ_FAILED":
+		return false
+	if found["ok"]:
+		var before: Dictionary = found["state"]
+		if not worth(before) or _covers(here, before):
+			return true
+	return _same(from, other) or _keep_copy(other)
+
+
+static func _covers(here: Dictionary, before: Dictionary) -> bool:
+	return not here.is_empty() and not before.is_empty() and here["hero"] == before["hero"] and here["world_seed"] == before["world_seed"] \
+			and int(here["mail"]) >= int(before["mail"]) and worth(here) and not (Demo.beyond(before) and not Demo.beyond(here))
+
+
+## 같은 사본이 확인됐다면 다시 넣지 않는다. 자리가 모자라거나 읽을 수 없으면 건너뛰지 않고 멈춘다.
+func _keep_copy(source: String) -> bool:
+	for number: int in range(SEATS):
+		if _same(source, shelf_path(number)):
+			return true
+	return _move_in(source, _free_seat())
+
+
+func _changed() -> Dictionary:
+	return _result(false, "CHANGED", Say.t("저장된 여행이 바뀌었어요. 다시 골라 주세요."))
 
 
 ## 하던 여행을 보관함으로 옮긴다. 옮긴 것을 다시 읽어 본 다음에야 있던 자리를 비운다. {ok, code, message}
@@ -190,6 +244,11 @@ func put_away(shown: Dictionary = {}) -> Dictionary:
 	var failed := _result(false, "WRITE_FAILED", Say.t("하던 여행을 보관하지 못했어요. 새로 시작하지 않고 그대로 두었어요."))
 	# 확인창을 연 뒤 저장이 바뀌었다면, 그 사이에 들어온 다른 사람의 여행을 대신 지우지 않는다.
 	if out != shown.get("out", {}) or (shown.has("trip") and current() != shown["trip"]):
+		return _changed()
+	var original := _read(from)
+	if original["code"] == "READ_FAILED":
+		return _result(false, "READ_FAILED", original["message"])
+	if not _keep_other(from, original["state"]):
 		return failed
 	if _precious(from):
 		aside = _free_seat()
@@ -213,7 +272,12 @@ func take_out(number: int, shown: Dictionary = {}) -> Dictionary:
 	var aside := ""
 	var failed := _result(false, "WRITE_FAILED", Say.t("여행을 꺼내지 못했어요. 하던 여행은 그대로 있어요."))
 	var selected: Dictionary = _read(seat)["state"]
-	if not opens(selected) or selected != shown.get("kept", selected) or (shown.has("trip") and current() != shown["trip"]):
+	var original := _read(from)
+	if original["code"] == "READ_FAILED":
+		return _result(false, "READ_FAILED", original["message"])
+	if selected != shown.get("kept", selected) or (shown.has("trip") and current() != shown["trip"]):
+		return _changed()
+	if not opens(selected) or not _keep_other(from, original["state"]):
 		return failed
 	if _precious(from):
 		aside = _free_seat()
@@ -282,7 +346,18 @@ func _has_later(target: String) -> bool:
 
 
 static func _same(one: String, two: String) -> bool:
-	return FileAccess.file_exists(one) and FileAccess.file_exists(two) and FileAccess.get_file_as_bytes(one) == FileAccess.get_file_as_bytes(two)
+	if not FileAccess.file_exists(one) or not FileAccess.file_exists(two):
+		return false
+	# get_file_as_bytes 는 열지 못한 두 파일을 모두 빈 줄로 돌려준다. 그것은 같은 파일이라는 뜻이 아니다.
+	var first := FileAccess.open(one, FileAccess.READ)
+	var second := FileAccess.open(two, FileAccess.READ)
+	if first == null or second == null or first.get_length() != second.get_length():
+		return false
+	var length := first.get_length()
+	if length == 0:
+		return true
+	var bytes := first.get_buffer(length)
+	return bytes.size() == length and bytes == second.get_buffer(length)
 
 
 ## 베껴서 다시 읽어 보고, 같을 때만 제자리에 놓는다. 놓은 것도 다시 읽어 본다.
@@ -300,6 +375,8 @@ func _read(target: String) -> Dictionary:
 	if not FileAccess.file_exists(target):
 		return _loaded(false, "NO_SAVE", Say.t("저장 파일이 없어요."))
 	var parsed: Dictionary = JsonUtil.read(target)
+	if parsed.get("code") == "READ_FAILED":
+		return _loaded(false, "READ_FAILED", Say.t("지금은 이 여행을 열 수 없어요. 잠시 뒤에 다시 해 봐요."))
 	if not parsed["ok"] or not parsed["data"] is Dictionary:
 		return _loaded(false, "CORRUPT", Say.t("저장 파일이 망가져서 읽을 수 없어요."))
 	var data: Dictionary = parsed["data"]

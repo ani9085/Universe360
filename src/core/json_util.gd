@@ -19,7 +19,7 @@ static func read_raw(path: String) -> Dictionary:
 		return {"ok": false, "error": "파일이 없습니다: %s" % path, "data": null}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return {"ok": false, "error": "파일을 열 수 없습니다: %s" % path, "data": null}
+		return {"ok": false, "code": "READ_FAILED", "error": "파일을 열 수 없습니다: %s" % path, "data": null}
 	var text := file.get_as_text()
 	file.close()
 	return parse(text)

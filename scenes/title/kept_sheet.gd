@@ -52,6 +52,9 @@ func setup_shelf(main: Node) -> Control:
 	var first: Button
 	for kept: Dictionary in store.shelf():
 		var state: Dictionary = kept["state"]
+		if kept["code"] == "READ_FAILED":
+			body.add_child(Ui.para(Say.t("지금은 이 여행을 열 수 없어요. 잠시 뒤에 다시 해 봐요."), WIDE - 80.0, Ui.BODY, Ui.INK_SOFT))
+			continue
 		if state.is_empty():
 			body.add_child(Ui.para(Say.t("더 새로운 판에서 하던 여행이에요. 게임을 새 판으로 바꾸면 꺼낼 수 있어요.") if kept["code"] == "FUTURE_SCHEMA" else Say.t("망가져서 읽을 수 없는 여행이에요. 파일은 지우지 않고 그대로 두었어요."), WIDE - 80.0, Ui.BODY, Ui.INK_SOFT))
 			continue
@@ -107,4 +110,6 @@ func _take(number: int, state: Dictionary, trip: Dictionary) -> void:
 		Sfx.play("letter")
 		_main.continue_game()
 	else:
+		if done["code"] == "CHANGED":
+			_main.show_title()
 		_main.toast(done["message"], "error")
