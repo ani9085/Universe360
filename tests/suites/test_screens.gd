@@ -11,6 +11,7 @@ const Figure := preload("res://scenes/characters/figure.gd")
 const Greetings := preload("res://src/content/greetings.gd")
 const HelloAct := preload("res://scenes/surface/hello_act.gd")
 const Schema := preload("res://src/contracts/schema.gd")
+const ChartLabels := preload("res://scenes/cosmos/chart_labels.gd")
 
 const LENS := 44.0            ## 카메라의 화각(walker.gd)
 
@@ -33,6 +34,7 @@ class Game extends Control:
 static func run(t: RefCounted) -> void:
 	_fresh(t)
 	_uncovered(t)
+	_planet_names(t)
 	_while_reading(t)
 	_crowded(t)
 	_in_turn(t)
@@ -41,6 +43,43 @@ static func run(t: RefCounted) -> void:
 	_pointing(t)
 	_welcome(t)
 	_closest(t)
+
+
+## 첫 지도를 태양계 넓이로 돌려 놓은 두 시점. 칼리스토 자체는 목성에서 54px쯤 떨어져 있다.
+static func _planet_names(t: RefCounted) -> void:
+	t.suite("screens — 천체와 이름표를 따로 누르기")
+	var port := SubViewport.new()
+	port.size = Vector2i(1920, 1080)
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	var camera := Camera3D.new()
+	camera.fov = 40.0
+	port.add_child(camera)
+	var labels := ChartLabels.new()
+	port.add_child(labels)
+	var planet := Vector2(768.2, 602.9)
+	var per_pixel := 2.0 * tan(deg_to_rad(camera.fov) * 0.5) * 100.0 / port.size.y
+	for moon: Vector2 in [Vector2(729.8, 565.1), Vector2(727.1, 566.6)]:
+		labels.show_marks([
+			{"key": "planet", "words": "목성", "kind": "stop", "rank": 3, "at": camera.project_position(planet, 100), "radius": 17 * per_pixel},
+			{"key": "moon", "words": "칼리스토", "kind": "name", "rank": 8, "at": camera.project_position(moon, 100), "radius": 4.3 * per_pixel},
+		], camera)
+		t.eq(labels.pick(planet), "planet", "목성 한가운데를 누르면 목성")
+		t.eq(labels.pick(planet + Vector2(-12, 0)), "planet", "목성 왼쪽도 목성")
+		t.eq(labels.pick(moon), "moon", "달도 몸통을 눌러 고른다")
+		for tag: Dictionary in labels._shown:
+			t.ok(not tag["hidden"], "빈자리가 있으면 이름표를 숨기지 않는다")
+			t.eq(labels.pick(tag["box"].get_center()), tag["key"], "옮긴 이름표도 누를 수 있다")
+	# 달 이름표가 갈 수 있는 네 방향에 천체가 하나씩 있다. 목적지는 숨기지도, 다른 별 위에 덮지도 않는다.
+	var mid := Vector2(950, 525)
+	var marks := [{"key": "aim", "words": "달", "kind": "aim", "rank": 0, "at": camera.project_position(mid, 100), "radius": 6 * per_pixel}]
+	for dir: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT]:
+		var at := mid + dir * 37.0
+		marks.append({"key": str(dir), "words": "별", "kind": "name", "rank": 7, "at": camera.project_position(at, 100), "radius": 7 * per_pixel})
+	labels.show_marks(marks, camera)
+	for entry: Dictionary in labels._shown:
+		t.eq(labels.pick(entry["at"]), entry["key"], "목적지 이름표가 다른 별을 가리지 않는다")
+	t.eq(labels.pick(labels._shown[0]["box"].get_center()), "aim", "밀려난 목적지 이름표도 누를 수 있다")
+	port.free()
 
 
 ## 물건 바로 앞에 서면 조금 떨어진 이웃보다 그 물건이 먼저다. 이웃과 마주 서면 이웃이 먼저다
