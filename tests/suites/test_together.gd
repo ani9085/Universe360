@@ -8,6 +8,7 @@ const Games := preload("res://scenes/games/registry.gd")
 const Calls := preload("res://src/content/calls.gd")
 const CallsView := preload("res://scenes/surface/calls_view.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
+const Touch := preload("res://src/ui/touch.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -66,6 +67,7 @@ static func _seats(t: RefCounted) -> void:
 	t.eq(Seats.of_stick(JOY_AXIS_LEFT_X, 0.8, held), [], "기울인 채로는 다시 눌리지 않는다")
 	t.eq(Seats.of_stick(JOY_AXIS_LEFT_X, -0.9, held), [["left", true], ["right", false]], "반대로 기울이면 바뀐다")
 	t.eq(Seats.of_stick(JOY_AXIS_LEFT_X, 0.0, held), [["left", false]], "놓으면 떨어진다")
+	_hands(t)
 	var ids: Array = ["haru", "bori", "nabi", "dalgrak", "kkomul"]
 	for hero: String in ids:
 		t.ok(Seats.friend_for(hero, hero, ids) != hero, "%s 와 다른 친구를 권한다" % hero)
@@ -75,6 +77,30 @@ static func _seats(t: RefCounted) -> void:
 			seen[friend] = true
 			friend = Seats.next_friend(friend, hero, ids, 1)
 		t.ok(seen.size() == 4 and not seen.has(hero), "%s 는 다른 넷을 모두 친구로 고를 수 있다" % hero)
+
+
+## 한 기기에 둘이 앉았을 때 게임패드가 맡는 자리
+static func _hands(t: RefCounted) -> void:
+	var was := Touch.on
+	for touch: bool in [false, true]:
+		Touch.on = touch
+		Seats.clear()
+		var kind := "손가락으로 노는 기기" if touch else "컴퓨터"
+		t.ok(not Seats.by_pad(0) and not Seats.by_pad(1), "%s: 만지기 전에는 아무 자리도 맡지 않는다" % kind)
+		t.eq(Seats.take(4), 1, "%s: 먼저 만진 게임패드가 오른쪽 자리" % kind)
+		t.eq(Seats.take(2), 0, "%s: 다음 게임패드는 남은 자리" % kind)
+		t.eq([Seats.take(4), Seats.seat_of(4)], [1, 1], "%s: 앉은 자리는 바뀌지 않는다" % kind)
+		t.eq([Seats.leave(4), Seats.by_pad(1), Seats.by_pad(0)], [1, false, true], "%s: 끊기면 그 자리만 빈다" % kind)
+		t.eq(Seats.leave(9), -1, "%s: 앉은 적 없는 게임패드가 끊겨도 그대로" % kind)
+		t.eq(Seats.take(7), 1, "%s: 새 게임패드가 빈자리를 맡는다" % kind)
+	Seats.clear()
+	Touch.on = was
+	var tilt := InputEventJoypadMotion.new()
+	tilt.axis = JOY_AXIS_LEFT_X
+	tilt.axis_value = 0.2
+	t.ok(not Seats.wakes(tilt), "가만히 둔 막대의 떨림은 만진 것이 아니다")
+	tilt.axis_value = -0.9
+	t.ok(Seats.wakes(tilt), "막대를 기울이면 만진 것이다")
 
 
 static func _race(t: RefCounted) -> void:

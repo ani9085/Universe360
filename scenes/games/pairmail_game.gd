@@ -216,7 +216,7 @@ func _new_letter() -> void:
 		var sorts: bool = mail.sorter() == who
 		made.closed = sorts and duo and not is_mine(who)
 		made.title = "%s · %s" % [seat_name(who), Say.t("분류 담당") if sorts else Say.t("배달 담당")]
-		made.cursor = Vector2i(0, 0) if sorts and not made.closed and not Touch.on else Vector2i(-1, -1)
+		made.cursor = Vector2i(0, 0) if sorts and not made.closed and not by_finger(who) else Vector2i(-1, -1)
 		made.turned = TURNED if sorts and mail.round > 0 else 0.0
 	var marks: Array = []
 	for number: int in range(Mail.LETTERS):
@@ -302,8 +302,11 @@ func press_by(who: int, name_: String) -> void:
 func _choose(who: int, name_: String) -> void:
 	var made: Control = _halves[who]
 	var lines: Array = made.lines()
-	if made.cursor.x < 0:
+	if made.cursor.x < 0:                 # 화면을 누르며 하다가 게임패드를 잡으면, 첫 번째는 고르는 자리만 보여 준다
 		made.cursor = Vector2i(0, 0)
+		Sfx.play("tick", 0.5)
+		made.queue_redraw()
+		return
 	var row: int = clampi(made.cursor.y, 0, lines.size() - 1)
 	var slot: int = made.cursor.x
 	match name_:
@@ -318,6 +321,19 @@ func _choose(who: int, name_: String) -> void:
 	made.cursor = Vector2i(posmod(slot, lines[row]["many"]) if name_ in ["left", "right"] else mini(slot, lines[row]["many"] - 1), row)
 	Sfx.play("tick", 0.5)
 	made.queue_redraw()
+
+
+## 게임패드를 잡은 사람에게는 고르는 자리를 보이고, 화면을 누르는 사람에게서는 치운다.
+func hands_changed() -> void:
+	for who: int in range(_halves.size()):
+		var made: Control = _halves[who]
+		if mail == null or mail.sorter() != who or made.closed:
+			continue
+		if by_finger(who):
+			made.cursor = Vector2i(-1, -1)
+		elif made.cursor.x < 0:
+			made.cursor = Vector2i(0, 0)
+		made.queue_redraw()
 
 
 func touch(at: Vector2, kind: String) -> void:
@@ -439,7 +455,7 @@ func _take_paste(who: int, given: Array) -> void:
 	_fly(who, key, pick)
 	if mail.met:
 		_say_as(mail.letter()["who"], Say.t("맞아요, 고마워요!"))
-	elif not Touch.on and _halves[who].cursor.x >= 0 and mail.pasted.size() < Mail.PASTED:
+	elif not by_finger(who) and _halves[who].cursor.x >= 0 and mail.pasted.size() < Mail.PASTED:
 		_halves[who].cursor = Vector2i(0, 1 - _halves[who].cursor.y)       # 다음 줄로 넘어간다
 	_tell_all()
 
@@ -834,7 +850,7 @@ func _draw_prompt(c: Control, slot: int) -> void:
 	var told := Say.t("봉투 보여 주기")
 	var wide := Ui.font("bold").get_string_size(told, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
 	var name_ := cap(mail.carrier(), "act")
-	var key_wide := 46.0 if Touch.on else maxf(Ui.font("bold").get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 24.0, 38.0)
+	var key_wide := 46.0 if Touch.on or name_ == "pad_act" else maxf(Ui.font("bold").get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 24.0, 38.0)
 	var area := Rect2(foot + Vector2(-(wide + key_wide + 44.0) * 0.5, 22.0), Vector2(wide + key_wide + 44.0, 48.0))
 	area.position.y = minf(area.position.y, _halves[0].position.y - 58.0)
 	c.draw_style_box(_pip_paper(), area)

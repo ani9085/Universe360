@@ -1,6 +1,7 @@
 extends Control
 ## 손가락으로 노는 기기에서 놀이 위에 놓이는 엄지 단추들. 왼손에는 방향, 오른손에는 놋쇠 종(누르기)을 둔다.
 ## 한 기기에 둘이 앉으면 왼쪽 단추들은 왼쪽 사람이, 오른쪽 단추들은 오른쪽 사람이 맡고 저마다 자리의 색을 두른다.
+## 한 사람이 게임패드를 쓰면 그 사람의 단추는 놓지 않고, 남은 사람이 화면을 다 쓴다.
 ## 여기 적히지 않은 놀이는 화면 아무 데나 누르거나 그림을 바로 만진다.
 
 const Say := preload("res://src/core/say.gd")
@@ -39,7 +40,7 @@ signal named(who: int, name_: String, down: bool)
 var steers := false                ## 방향 단추가 있어서 화면을 만지는 것은 받지 않는가
 var _id := ""
 var _parts: Array = []
-var _labels: Array = []            ## [[가운데 아래 자리, 글], …]
+var _labels: Array = []            ## [[가운데 아래 자리, 글, 글자 크기, 자리], …]
 var _halves: Control
 
 
@@ -54,28 +55,47 @@ static func plan(id: String, both: bool, duo: bool) -> Array:
 	return PLAN.get(id, [])
 
 
-## moves: [[글쇠 이름들, 할 일], …]  글쇠 이름은 act, left …
-func set_out(id: String, both: bool, duo: bool, moves: Array) -> void:
+## moves: [[글쇠 이름들, 할 일], …]  글쇠 이름은 act, left …   hands: 화면의 단추로 하는 자리들
+func set_out(id: String, both: bool, duo: bool, moves: Array, hands: Array = [0, 1]) -> void:
 	_id = id
 	Ui.full(self)
 	for made: Control in _parts:
 		made.queue_free()
 	_parts = []
 	_labels = []
-	if is_instance_valid(_halves):
-		_halves.queue_free()
-	_halves = null
 	var kinds := plan(id, both, duo)
+	var bare := both and kinds == ["act"] and not hands.is_empty()
+	if is_instance_valid(_halves) and not bare:
+		_halves.queue_free()
+		_halves = null
 	steers = both or "turn" in kinds or "stick" in kinds
 	if id in ["yut", "pairmail"]:
 		steers = false
 	Touch.bells = "act" in kinds
-	if both and kinds == ["act"]:
-		_halves = Halves.new()
-		_halves.named = _tell
-		add_child(_halves)
-	for who: int in (range(2) if both else [0]):
-		_seat(who, kinds, moves, both)
+	if bare:
+		if not is_instance_valid(_halves):          # 이미 있으면 그대로 써서 누르고 있던 손가락이 풀리지 않게 한다
+			_halves = Halves.new()
+			_halves.named = _tell
+			add_child(_halves)
+		_halves.whole = hands[0] if hands.size() == 1 else -1
+		_halves.show()
+	for who: int in (hands if both else [0]):
+		var before := _parts.size()
+		_seat(who, kinds, moves, both, both and hands.size() > 1)
+		for made: Control in _parts.slice(before):
+			made.set_meta("who", who)
+	queue_redraw()
+
+
+## who 가 게임패드를 잡았다. 놀이하는 가운데라 옆 사람의 단추는 옮기지 않고, 이 자리의 것만 치운다.
+func give(who: int) -> void:
+	for made: Control in _parts:
+		if made.get_meta("who", -1) == who:
+			made.hide()
+	_labels = _labels.filter(func(label: Array) -> bool: return label[3] != who)
+	if is_instance_valid(_halves):
+		_halves.whole = 1 - who
+		_halves.visible = not Seats.by_pad(1 - who)
 	queue_redraw()
 
 
@@ -90,15 +110,16 @@ func _word(moves: Array, name_: String) -> String:
 	return ""
 
 
-## who 의 단추들을 놓는다. 오른쪽 사람의 것은 거울처럼 뒤집어 놓는다.
-func _seat(who: int, kinds: Array, moves: Array, both: bool) -> void:
+## who 의 단추들을 놓는다. 화면을 나눠 쓰면(shared) 오른쪽 사람의 것은 거울처럼 뒤집어 놓는다.
+func _seat(who: int, kinds: Array, moves: Array, both: bool, shared: bool) -> void:
+	var left := who == 0 or not shared
 	var ring: Color = Seats.INKS[who] if both else Color.TRANSPARENT
 	var near := Touch.side + Touch.mm(EDGE)
 	var floor_ := size.y - Touch.mm(FOOT)
 	var out := func(x: float, across: float) -> float:          # 자기 쪽 끝에서 x 만큼 떨어진 자리
-		return near + x if who == 0 else size.x - near - x - across
-	var far := func(x: float, across: float) -> float:          # 혼자 할 때 종은 반대쪽 끝에 놓는다
-		return out.call(x, across) if both else size.x - near - x - across
+		return near + x if left else size.x - near - x - across
+	var far := func(x: float, across: float) -> float:          # 화면을 혼자 쓸 때 종은 반대쪽 끝에 놓는다
+		return out.call(x, across) if shared else size.x - near - x - across
 	var turn := Touch.mm(TURN)
 	var bell := Touch.mm(BELL)
 	var small := Touch.mm(SMALL)
@@ -108,7 +129,7 @@ func _seat(who: int, kinds: Array, moves: Array, both: bool) -> void:
 		var first: float = out.call(0.0, turn * 2.0 + gap)
 		_button(who, "puck", "left", "", turn, Vector2(first, floor_ - turn), ring)
 		_button(who, "puck", "right", "", turn, Vector2(first + turn + gap, floor_ - turn), ring)
-		_labels.append([Vector2(first + turn + gap * 0.5, floor_), _word(moves, "left"), turn * 0.155])
+		_labels.append([Vector2(first + turn + gap * 0.5, floor_), _word(moves, "left"), turn * 0.155, who])
 		reach = turn * 2.0 + gap
 	elif "stick" in kinds:
 		var wide := Touch.mm(WalkPad.PAD)
@@ -121,19 +142,19 @@ func _seat(who: int, kinds: Array, moves: Array, both: bool) -> void:
 				_tell(who, change[0], change[1])
 		add_child(stick)
 		_parts.append(stick)
-		_labels.append([stick.seat + Vector2(0, wide * 0.5), _word(moves, "left"), turn * 0.155])
+		_labels.append([stick.seat + Vector2(0, wide * 0.5), _word(moves, "left"), turn * 0.155, who])
 		reach = wide
 	elif "hands" in kinds:
 		for slot: int in range(3):
 			var name_: String = ["left", "down", "right"][slot]
 			var step := turn + gap
-			_button(who, "puck", name_, _word(moves, name_), turn, Vector2(out.call((slot if who == 0 else 2 - slot) * step, turn), floor_ - turn), ring).face = faces[slot] if slot < faces.size() else null
+			_button(who, "puck", name_, _word(moves, name_), turn, Vector2(out.call((slot if left else 2 - slot) * step, turn), floor_ - turn), ring).face = faces[slot] if slot < faces.size() else null
 	if "act" in kinds:
 		# 혼자면 오른쪽 아래. 둘이면 방향 단추 위(화살표)나 옆(막대)
 		var spot := Vector2(far.call(0.0, bell), floor_ - bell)
-		if both and "turn" in kinds:
+		if shared and "turn" in kinds:
 			spot = Vector2(out.call((reach - bell) * 0.5, bell), floor_ - turn - gap * 1.8 - bell)
-		elif both and "stick" in kinds:
+		elif shared and "stick" in kinds:
 			spot = Vector2(out.call(reach + gap, bell), floor_ - bell)
 		_button(who, "bell", "", _word(moves, "act"), bell, spot, ring)
 		if "down" in kinds:
@@ -232,6 +253,7 @@ static func guide(id: String, keys: Array, kinds: Array) -> Array:
 ## 화면의 제 쪽 절반 아무 데나 누르면 그 자리의 종을 친 것으로 친다.
 class Halves extends Control:
 	var named := Callable()
+	var whole := -1                     ## 이 자리의 사람이 화면을 다 쓴다. 나눠 쓰면 -1
 	var _touching: Dictionary = {}      ## 손가락 → 자리
 
 	func _enter_tree() -> void:
@@ -246,7 +268,7 @@ class Halves extends Control:
 	func finger_down(finger: int, at: Vector2) -> bool:
 		if at.y < Touch.mm(13.0):              # 위쪽에는 닫기 단추가 있다
 			return false
-		var who := 0 if at.x < size.x * 0.5 else 1
+		var who := whole if whole >= 0 else (0 if at.x < size.x * 0.5 else 1)
 		if _touching.values().has(who):
 			return true
 		_touching[finger] = who

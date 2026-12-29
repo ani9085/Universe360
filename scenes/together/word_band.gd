@@ -82,10 +82,10 @@ func _gui_input(event: InputEvent) -> void:
 			turn(-1 if _drag > 0.0 else 1)
 			_drag -= signf(_drag) * ROW * 0.6
 		accept_event()
-	elif event.is_action_pressed("ui_up", true):
+	elif Ui.nudged(event, "ui_up"):
 		turn(-1)
 		accept_event()
-	elif event.is_action_pressed("ui_down", true):
+	elif Ui.nudged(event, "ui_down"):
 		turn(1)
 		accept_event()
 

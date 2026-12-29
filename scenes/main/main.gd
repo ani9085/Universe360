@@ -9,6 +9,7 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Touch := preload("res://src/ui/touch.gd")
 const Fingers := preload("res://scenes/ui/fingers.gd")
+const Seats := preload("res://scenes/games/seats.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Music := preload("res://src/ui/music.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
@@ -78,6 +79,15 @@ const PAD_ACTIONS := {
 	"u360_jump": JOY_BUTTON_A, "u360_use": JOY_BUTTON_X, "u360_map": JOY_BUTTON_Y, "u360_album": JOY_BUTTON_BACK,
 	"u360_turn_left": JOY_BUTTON_LEFT_SHOULDER, "u360_turn_right": JOY_BUTTON_RIGHT_SHOULDER, "u360_base": JOY_BUTTON_DPAD_UP, "u360_dance": JOY_BUTTON_DPAD_DOWN,
 }
+const ANY_PAD := -1           ## 어느 게임패드든. 휴대폰은 게임패드가 아닌 것을 첫 번째로 세는 일이 있다
+## 종이 위의 단추를 고르고 누르기. 이 엔진은 글쇠만 이어 두어서 게임패드는 우리가 잇는다
+const PAPER_PAD := {
+	"ui_accept": [JOY_BUTTON_A], "ui_cancel": [JOY_BUTTON_B, JOY_BUTTON_START],
+	"ui_left": [JOY_BUTTON_DPAD_LEFT], "ui_right": [JOY_BUTTON_DPAD_RIGHT], "ui_up": [JOY_BUTTON_DPAD_UP], "ui_down": [JOY_BUTTON_DPAD_DOWN],
+}
+const PAPER_AXES := {
+	"ui_left": [JOY_AXIS_LEFT_X, -1.0], "ui_right": [JOY_AXIS_LEFT_X, 1.0], "ui_up": [JOY_AXIS_LEFT_Y, -1.0], "ui_down": [JOY_AXIS_LEFT_Y, 1.0],
+}
 const PAD_AXES := {
 	"u360_forward": [JOY_AXIS_LEFT_Y, -1.0], "u360_back": [JOY_AXIS_LEFT_Y, 1.0],
 	"u360_left": [JOY_AXIS_LEFT_X, -1.0], "u360_right": [JOY_AXIS_LEFT_X, 1.0],
@@ -140,6 +150,7 @@ func _ready() -> void:
 				view.call("pinch", times)
 		)
 	_register_actions()
+	Input.joy_connection_changed.connect(_on_pad_plugged)
 	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다. 말도 따로 고르지 않으면 우리말로 본다.
 	var save_path: String = Args.save_path(Args.list())
 	var testing: bool = save_path != Args.SAVE
@@ -250,7 +261,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_sheet.call("close")
 		elif _in_game and _map_open and session.state()["ship"]["mode"] == Schema.SURFACE:
 			close_map()
-		elif _in_game:
+		elif _in_game and not (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B):          # B 는 종이를 닫기만 한다. 메뉴는 Start
 			open_pause()
 		get_viewport().set_input_as_handled()
 		return
@@ -1209,6 +1220,16 @@ func _on_notice(message: String, kind: String) -> void:
 
 # ───────────────────────── 준비 ─────────────────────────
 
+## 게임패드가 끊겼다. 기울인 채 끊겨도 계속 걷지 않게 놓아 주고, 화면의 단추를 돌려놓고, 둘이 하던 자리를 비운다.
+func _on_pad_plugged(device: int, on: bool) -> void:
+	if on:
+		return
+	Touch.pad = false
+	for action: String in PAD_ACTIONS.keys() + PAD_AXES.keys():
+		Input.action_release(action)
+	get_tree().call_group(Seats.PADS, "pad_left", device, Seats.leave(device))
+
+
 func _register_actions() -> void:
 	for action: String in ACTIONS:
 		if InputMap.has_action(action):
@@ -1218,14 +1239,25 @@ func _register_actions() -> void:
 			var event := InputEventKey.new()
 			event.physical_keycode = key as Key
 			InputMap.action_add_event(action, event)
-		if PAD_ACTIONS.has(action):
-			var press := InputEventJoypadButton.new()
-			press.button_index = PAD_ACTIONS[action]
+		_wire_pad(action, [PAD_ACTIONS[action]] if PAD_ACTIONS.has(action) else [], PAD_AXES.get(action, []))
+	for action: String in PAPER_PAD:
+		_wire_pad(action, PAPER_PAD[action], PAPER_AXES.get(action, []))
+
+
+## 어느 게임패드로 눌러도 이 일을 하게 한다. axis: [막대, 방향]
+func _wire_pad(action: String, buttons: Array, axis: Array) -> void:
+	for button: int in buttons:
+		var press := InputEventJoypadButton.new()
+		press.button_index = button as JoyButton
+		press.device = ANY_PAD
+		if not InputMap.action_has_event(action, press):
 			InputMap.action_add_event(action, press)
-		if PAD_AXES.has(action):
-			var push := InputEventJoypadMotion.new()
-			push.axis = PAD_AXES[action][0]
-			push.axis_value = PAD_AXES[action][1]
+	if not axis.is_empty():
+		var push := InputEventJoypadMotion.new()
+		push.device = ANY_PAD
+		push.axis = axis[0]
+		push.axis_value = axis[1]
+		if not InputMap.action_has_event(action, push):
 			InputMap.action_add_event(action, push)
 
 

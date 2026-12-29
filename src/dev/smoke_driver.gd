@@ -22,6 +22,7 @@ const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Seats := preload("res://scenes/games/seats.gd")
 
 const SLOWEST := 8.0 / 60.0      ## 엔진이 한 장에 나아가게 하는 가장 긴 시간(초)
 
@@ -477,7 +478,7 @@ func _run_smoke() -> void:
 		await _press("English")
 		return
 	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	if Demo.on:
 		await _demo()
 		return
@@ -765,6 +766,154 @@ func _come_home() -> void:
 	_check(_find("뒷면 보기") != null and _find("봉투가 돌아간 날 다시 보기") != null, "봉투의 앞뒤를 보고 그날을 다시 볼 수 있다")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
+
+
+func _send_pad(device: int, button: JoyButton, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _pad(device: int, button: JoyButton) -> void:
+	for down: bool in [true, false]:
+		_send_pad(device, button, down)
+		for _frame_: int in range(3):
+			await get_tree().process_frame
+
+
+func _tilt(device: int, push: Vector2) -> void:
+	for axis: Array in [[JOY_AXIS_LEFT_X, push.x], [JOY_AXIS_LEFT_Y, push.y]]:
+		var event := InputEventJoypadMotion.new()
+		event.device = device
+		event.axis = axis[0]
+		event.axis_value = axis[1]
+		Input.parse_input_event(event)
+	for _frame_: int in range(3):
+		await get_tree().process_frame
+
+
+func _finger(number: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = number
+	event.position = get_viewport().get_final_transform() * at
+	event.pressed = down
+	Input.parse_input_event(event)
+	for _frame_: int in range(3):
+		await get_tree().process_frame
+
+
+func _play_two(game: String, start: bool = true) -> Control:
+	var before: Node = _main.view
+	_main.enter_room({"heroes": ["haru", "kkomul"], "seed": 11, "game": game})
+	await _until(func() -> bool: return _main.view != before and is_instance_valid(_main.sheet()) and _main.sheet().get("phase") == "intro", 8.0)
+	await _wait(0.8)
+	var sheet: Control = _main.sheet()
+	if start:
+		sheet.start_play()
+		await _until(func() -> bool: return sheet.phase == "play", 6.0)
+	return sheet
+
+
+## 화면에 보이는 엄지 단추들. [자리, 단추]
+func _thumbs_of(sheet: Control) -> Array:
+	if sheet._thumbs == null or not sheet._thumbs.is_visible_in_tree():
+		return []
+	return sheet._thumbs._parts.filter(func(made: Control) -> bool: return made.is_visible_in_tree()).map(func(made: Control) -> Array: return [made.get_meta("who"), made])
+
+
+## 한 기기에 둘이 앉아 한 사람은 화면(컴퓨터에서는 글쇠판)으로, 한 사람은 게임패드로 한다. 진짜 게임패드 대신 같은 소식을 보낸다.
+func _pads() -> void:
+	const PAD := 5
+	_note("■ 한 사람은 게임패드로")
+	_main.show_title()
+	await _wait(1.2)
+	var first := get_viewport().gui_get_focus_owner()
+	await _pad(PAD, JOY_BUTTON_DPAD_DOWN)
+	var next := get_viewport().gui_get_focus_owner()
+	_check(first != null and next != null and next != first, "게임패드로 다음 단추로 옮겨 간다")
+	_main.open_together("here")
+	await _wait(0.8)
+	await _shot("pads_before")
+	var paper: Control = _main.sheet()
+	await _pad(PAD, JOY_BUTTON_A)
+	_check(_main.sheet() == paper, "게임패드를 처음 만지면 자리만 맡고, 종이의 단추는 누르지 않는다")
+	_check(Seats.by_pad(1) and not Seats.by_pad(0), "게임패드를 만지면 오른쪽 자리를 맡는다")
+	_check(_reads("게임패드"), "같이 놀기 종이에 게임패드라고 적힌다")
+	await _shot("pads_seated")
+	var sheet := await _play_two("tops", false)
+	await _shot("pads_intro")
+	await _pad(PAD, JOY_BUTTON_A)
+	_check(sheet.phase != "intro", "게임패드로 시작하기를 누른다")
+	if sheet.phase == "intro":
+		sheet.start_play()
+	await _until(func() -> bool: return sheet.phase == "play", 6.0)
+	await _shot("pads_tops")
+	# 둘이 한꺼번에: 왼쪽은 화면의 막대나 D, 오른쪽은 게임패드의 막대
+	var seen := _thumbs_of(sheet)
+	if Touch.on:
+		_check(seen.size() == 2 and seen.all(func(one: Array) -> bool: return one[0] == 0), "화면에는 손가락으로 하는 사람의 단추만 남는다")
+		var pad: Control = seen[0][1]
+		await _finger(1, pad.home() + Vector2(Touch.mm(7.0), 0), true)
+	else:
+		_send_key(KEY_D, true)
+	await _tilt(PAD, Vector2(-1, 0))
+	_check(sheet.held_by[0].has("right") and sheet.held_by[1].has("left"), "두 사람이 한꺼번에 서로 다른 쪽으로 움직인다")
+	_check(not Touch.on or _thumbs_of(sheet).size() == 2, "한 사람이 게임패드를 써도 옆 사람의 화면 단추는 그대로 있다")
+	# 기울인 채로 게임패드가 끊긴다
+	Input.joy_connection_changed.emit(PAD, false)
+	await _wait(0.4)
+	_check(sheet.held_by[1].is_empty() and sheet.held_by[0].has("right"), "기울인 채 끊긴 막대만 놓이고, 옆 사람이 누르던 것은 이어진다")
+	_check(_reads("게임패드가 끊겼어요. 화면의 단추로 이어서 해요." if Touch.on else "게임패드가 끊겼어요. 글쇠로 이어서 해요."), "끊긴 것과 이어서 하는 법을 알려 준다")
+	_check(not Touch.on or _thumbs_of(sheet).size() == 4, "두 사람의 화면 단추가 모두 돌아온다")
+	await _shot("pads_lost")
+	if Touch.on:
+		await _finger(1, Vector2(400, 900), false)
+	else:
+		_send_key(KEY_D, false)
+	# 하는 가운데 다시 잡으면 옆 사람의 단추는 움직이지 않는다
+	seen = _thumbs_of(sheet)
+	var places := seen.filter(func(one: Array) -> bool: return one[0] == 0).map(func(one: Array) -> Vector2: return one[1].global_position)
+	await _pad(PAD, JOY_BUTTON_LEFT_SHOULDER)
+	seen = _thumbs_of(sheet)
+	_check(not Touch.on or (seen.size() == 2 and seen.map(func(one: Array) -> Vector2: return one[1].global_position) == places), "놀이하는 가운데 잡아도 옆 사람의 단추는 제자리에 있다")
+	# 누르기만 하는 놀이: 화면 어디를 눌러도 손가락으로 하는 사람의 것이다
+	sheet = await _play_two("tug")
+	await _wait(1.0)
+	if Touch.on:
+		await _finger(1, get_viewport().get_visible_rect().size * Vector2(0.7, 0.5), true)
+		_check(sheet.held_by[0].has("act") and not sheet.held_by[1].has("act"), "화면을 혼자 쓰는 사람은 어디를 눌러도 된다")
+		await _finger(1, Vector2(400, 500), false)
+	_send_pad(PAD, JOY_BUTTON_A, true)
+	await _wait(0.1)
+	_check(sheet.held_by[1].has("act") and not sheet.held_by[0].has("act"), "게임패드의 아래쪽 단추는 오른쪽 사람의 것이다")
+	_send_pad(PAD, JOY_BUTTON_A, false)
+	await _shot("pads_tug")
+	# 둘 다 게임패드로
+	await _pad(PAD + 1, JOY_BUTTON_LEFT_SHOULDER)
+	_check(Seats.by_pad(0) and Seats.by_pad(1) and Seats.seat_of(PAD) == 1, "두 번째 게임패드는 남은 자리를 맡고, 첫 번째는 옮겨 앉지 않는다")
+	_check(_thumbs_of(sheet).is_empty(), "둘 다 게임패드면 화면의 단추가 없다")
+	Input.joy_connection_changed.emit(PAD + 1, false)
+	# 둘이서 한 통: 게임패드로 우표를 고르는 사람에게는 고르는 자리가 보인다
+	for game: String in ["pairmail", "rps"]:
+		sheet = await _play_two(game)
+		if game == "pairmail":
+			await _until(func() -> bool: return sheet._step == "work", 12.0)
+			var sorter: int = sheet.mail.sorter()
+			_check((sheet._halves[sorter].cursor.x >= 0) == (not Touch.on or sorter == 1), "고르는 자리는 게임패드나 글쇠로 하는 사람에게만 보인다")
+		await _wait(0.6)
+		await _shot("pads_" + game)
+	_main.open_together("here")
+	await _wait(0.8)
+	await _pad(PAD, JOY_BUTTON_LEFT_SHOULDER)
+	await _pad(PAD, JOY_BUTTON_B)
+	await _wait(0.4)
+	_check(_main.sheet() == null, "게임패드의 오른쪽 단추로 종이를 닫는다")
+	Input.joy_connection_changed.emit(PAD, false)
+	Seats.clear()
+	_main.show_title()
+	await _wait(1.0)
 
 
 ## 오프닝: 설정에서 다시 보고, 단추로 건너뛰고, 끝까지 두면 저절로 첫 화면이 된다.

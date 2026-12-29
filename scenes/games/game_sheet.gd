@@ -295,7 +295,7 @@ func _beside_board() -> float:
 
 
 func _thumb_plan() -> Array:
-	return Thumbs.plan(_id(), duo and both_here(), duo)
+	return Thumbs.plan(_id(), _sharing(), duo)
 
 
 func _set_thumbs() -> void:
@@ -306,7 +306,7 @@ func _set_thumbs() -> void:
 		for entry: Array in _info.get("keys", []):
 			moves.append([(entry[0] as Array).map(func(key_: String) -> String: return Thumbs.NAMES.get(key_, key_)), entry[1]])
 	_thumbs.faces = thumb_faces()
-	_thumbs.set_out(_id(), duo and both_here(), duo, moves)
+	_thumbs.set_out(_id(), _sharing(), duo, moves, [0, 1].filter(by_finger))
 
 
 ## 고르는 놀이가 엄지 단추에 붙일 그림들
@@ -367,6 +367,7 @@ func _build_tags() -> void:
 	if Touch.on:
 		_grow_tags()
 		add_to_group(Touch.FITS)
+	add_to_group(Seats.PADS)
 	_guide.visible = false
 	_papers.add_child(_guide)
 	# 이웃의 말풍선
@@ -550,7 +551,7 @@ func show_how() -> void:
 			for move: Array in _info["duo"]["moves"]:
 				var line := Ui.row(8)
 				line.add_child(Ui.text(seat_name(who), Ui.SMALL, Seats.INKS[who], true))
-				if not Touch.on:
+				if not by_finger(who):
 					for name_: String in move[0]:
 						line.add_child(_demo_cap(cap(who, name_), "%d%s" % [who, name_]))
 				line.add_child(Ui.text(move[1], Ui.SMALL))
@@ -568,7 +569,7 @@ const CAP_NAMES := {"Space": "act", "←": "left", "→": "right", "↑": "up", 
 
 func _demo_cap(words: String, name_: String = "") -> Control:
 	var made: Control = Ui.key(words)
-	if Touch.on:                       # 불이 들어올 바탕을 댄다
+	if made is not PanelContainer:     # 그림뿐인 표시에는 불이 들어올 바탕을 댄다
 		var seat := PanelContainer.new()
 		seat.add_theme_stylebox_override("panel", Ui.outline(Ui.INK, 5, 1, 2, Ui.STAMP_PAPER))
 		seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -836,6 +837,9 @@ func _seat_cards() -> Control:
 		var words := Ui.column(10)
 		var top := Ui.row(6)
 		top.add_child(Ui.title(seat_name(who), 32))
+		var pads: bool = _sharing() and Seats.by_pad(who)
+		if pads:
+			top.add_child(Ui.icon("pad", 34, Seats.INKS[who]))
 		if who == 1 and not _duo_only:
 			top.add_child(Ui.icon_button("back", Say.t("앞 집배원"), _change_friend.bind(-1), 28 if Touch.on else 20))
 			top.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), _change_friend.bind(1), 28 if Touch.on else 20))
@@ -844,7 +848,7 @@ func _seat_cards() -> Control:
 			for move: Array in _info["duo"]["moves"]:
 				var one := Ui.row(6)
 				var keys: Array = move[0].map(func(name_: String) -> String: return cap(who, name_))
-				for name_: String in Thumbs.marks(_id(), keys, _thumb_plan()) if Touch.on else keys:
+				for name_: String in Thumbs.marks(_id(), keys, _thumb_plan()) if Touch.on and not pads else keys:
 					one.add_child(Ui.key(name_))
 				one.add_child(Ui.text(move[1], Ui.SMALL))
 				words.add_child(one)
@@ -857,6 +861,8 @@ func _seat_cards() -> Control:
 
 ## 그 자리의 글쇠 이름. 자리를 하나만 맡았으면 화살표와 Space 를 쓴다.
 func cap(who: int, name_: String) -> String:
+	if _sharing() and Seats.by_pad(who):
+		return Seats.pad_cap(name_)
 	if Touch.on:
 		return "Space" if name_ == "act" else Seats.cap(1, name_)
 	if here[0] and here[1]:
@@ -913,6 +919,16 @@ func my_seat() -> int:
 
 func both_here() -> bool:
 	return here[0] and here[1]
+
+
+## 한 기기에 둘이 앉았는가. 이때는 무엇으로 하는지를 자리마다 따로 본다.
+func _sharing() -> bool:
+	return duo and both_here()
+
+
+## 이 자리의 사람이 화면을 눌러서 하는가
+func by_finger(who: int) -> bool:
+	return Touch.on and not (_sharing() and Seats.by_pad(who))
 
 
 ## 누구 차례인지 알리는 종이. 점수판 바로 아래에 놓인다.
@@ -1046,7 +1062,7 @@ func start_play() -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	if _thumbs != null:
-		_thumbs.visible = phase in ["ready", "play"] and not demo and Touch.fingers()
+		_thumbs.visible = phase in ["ready", "play"] and not demo and (Touch.fingers() or _sharing())
 	if _staged and not (is_instance_valid(stage) and stage.is_inside_tree()):
 		# 화면이 걷히는 동안에는 무대가 먼저 사라진다.
 		set_process(false)
@@ -1566,12 +1582,56 @@ func _gui_input(event: InputEvent) -> void:
 
 ## 방향 단추가 놓인 놀이에서는 화면을 만져도 움직이지 않는다. 단추를 비켜 누른 것이 조종이 되면 헷갈린다.
 func _touch(at: Vector2, kind: String) -> void:
-	if _thumbs == null or not _thumbs.steers or Touch.pad:
+	if _thumbs == null or not _thumbs.steers or (Touch.pad and not _sharing()):
 		touch(_local(at), kind)
 
 
 func _local(at: Vector2) -> Vector2:
 	return (at - board.position) / board.scale if board != null else at
+
+
+## 게임패드를 처음 만지면 빈자리를 맡는다. 종이의 단추가 먼저 받는 때에도 놓치지 않게 여기서 본다.
+func _input(event: InputEvent) -> void:
+	if _sharing() and Seats.wakes(event) and not Seats.sits(event.device):
+		Seats.take(event.device)
+		_change_hands()
+		if phase in ["intro", "result"]:          # 처음 만진 것은 자리만 맡는다. 종이의 단추까지 누르지는 않는다
+			get_viewport().set_input_as_handled()
+
+
+## 누가 무엇으로 하는지가 바뀌었다. 놀이하는 가운데에는 옆 사람이 누르던 단추가 움직이지 않게 그 자리의 단추만 치우고, 다음 판에 새로 놓는다.
+func _change_hands() -> void:
+	if phase == "intro":
+		_reopen_intro()
+	elif _thumbs != null and phase in ["ready", "play"]:
+		for who: int in range(2):
+			if Seats.by_pad(who):
+				_thumbs.give(who)
+	hands_changed()
+
+
+## 자리마다 표시를 달리 그리는 놀이가 덮어쓴다.
+func hands_changed() -> void:
+	pass
+
+
+## 게임패드가 끊겼다. 기울인 채 끊긴 막대는 놓아 주고, 그 사람의 단추를 화면에 돌려놓는다.
+func pad_left(device: int, who: int) -> void:
+	_sticks_held.erase(device)
+	if _sharing() and who < 0:
+		return
+	var mine := who if _sharing() else my_seat()
+	for name_: String in (held_by[mine] if duo else held).keys():
+		_on_name(mine, name_, false)
+	if not _sharing():
+		return
+	if phase == "intro":
+		_reopen_intro()
+	elif phase in ["ready", "play"]:
+		if _thumbs != null:
+			_set_thumbs()
+		_main.toast(Say.t("게임패드가 끊겼어요. 글쇠로 이어서 해요."), "error")
+	hands_changed()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1591,8 +1651,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			name_ = KEY_NAMES.get(event.physical_keycode, "")
 	elif event is InputEventJoypadButton:
+		if event.button_index == JOY_BUTTON_B and phase in ["intro", "result"]:          # 놀이하지 않을 때는 종이를 닫는 단추다
+			return
 		name_ = PAD_NAMES.get(event.button_index, "")
-		who = _pad_seat(event.device)
+		who = Seats.seat_of(event.device)
 	if name_.is_empty():
 		return
 	get_viewport().set_input_as_handled()
@@ -1610,11 +1672,7 @@ func _on_stick(event: InputEventJoypadMotion) -> void:
 	if not _sticks_held.has(event.device):
 		_sticks_held[event.device] = {}
 	for change: Array in Seats.of_stick(event.axis, event.axis_value, _sticks_held[event.device]):
-		_on_name(_pad_seat(event.device), change[0], change[1])
-
-
-func _pad_seat(device: int) -> int:
-	return Seats.of_pad(device, Input.get_connected_joypads())
+		_on_name(Seats.seat_of(event.device), change[0], change[1])
 
 
 ## who: 글쇠를 누른 자리. 자리를 하나만 맡았으면 어느 글쇠든 그 자리의 것이다.
@@ -1698,8 +1756,8 @@ func ink(number: int) -> Color:
 
 ## 글쇠 모양을 그림으로.
 func key_at(c: CanvasItem, name_: String, at: Vector2, on: bool = false) -> void:
-	if Touch.on:
-		_mark_at(c, Thumbs.NAMES.get(name_, ""), at, on)
+	if Touch.on or name_ == "pad_act":
+		_mark_at(c, Thumbs.NAMES.get(name_, "") if name_ != "pad_act" else name_, at, on)
 		return
 	var font := Ui.font("bold")
 	var wide := maxf(font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 20.0, 34.0)
@@ -1719,7 +1777,7 @@ func _mark_at(c: CanvasItem, name_: String, at: Vector2, on: bool) -> void:
 		return
 	var turn: float = {"left": -PI * 0.5, "right": PI * 0.5, "down": PI}.get(name_, 0.0)
 	c.draw_set_transform(at, turn, Vector2.ONE)
-	c.draw_texture_rect(Ui.Icons.texture("tap" if name_ == "act" else ("undo" if name_ == "undo" else "arrow"), 48.0, Ui.INK), Rect2(-Vector2.ONE * wide * 0.62, Vector2.ONE * wide * 1.24), false)
+	c.draw_texture_rect(Ui.Icons.texture({"act": "tap", "undo": "undo", "pad_act": "pad_act"}.get(name_, "arrow"), 48.0, Ui.INK), Rect2(-Vector2.ONE * wide * 0.62, Vector2.ONE * wide * 1.24), false)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

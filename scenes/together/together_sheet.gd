@@ -29,6 +29,7 @@ static var _tab := "here"
 var _main: Node
 var _names: Array = []
 var _portraits: Array = []
+var _hands: Array = []               ## 자리마다 무엇으로 하는지 적은 줄
 var _modes: Dictionary = {}
 var _what: VBoxContainer             ## 고른 것의 설명과 정할 것
 var _tabs: Dictionary = {}
@@ -40,6 +41,8 @@ func setup_together(main: Node, tab: String = "") -> void:
 	_main = main
 	if not tab.is_empty():
 		_tab = tab
+	Seats.clear()                    # 자리는 여기서 새로 정한다
+	add_to_group(Seats.PADS)
 	setup(Say.t("같이 놀기"), 1120.0 if Touch.on else 1240.0)
 	var tabs := Ui.row(12)
 	for one: Array in _tab_names():
@@ -106,6 +109,7 @@ func close() -> void:
 func _show_here() -> void:
 	_names = []
 	_portraits = []
+	_hands = []
 	var small := Touch.on and Touch.grow > 1.1          # 휴대폰: 누가 어느 단추를 맡는지는 자리 칸이 말해 준다
 	if not small:
 		_page.add_child(Ui.para(Say.t("한 화면 앞에 둘이 나란히 앉아 놀아요. 게임패드를 이으면 그것으로도 할 수 있어요."), 1000.0))
@@ -395,15 +399,43 @@ func _seat(who: int) -> Control:
 	top.add_child(Ui.icon_button("back", Say.t("앞 집배원"), _change.bind(who, -1), 20))
 	top.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), _change.bind(who, 1), 20))
 	words.add_child(top)
-	if Touch.on:                       # 글쇠 대신 어느 쪽 단추를 맡는지 적는다
-		words.add_child(Ui.text(Say.t("왼쪽 단추") if who == 0 else Say.t("오른쪽 단추"), Ui.SMALL, Seats.INKS[who], true))
-		return card
-	var keys := Ui.row(6)
-	for name__: String in ["left", "right", "up", "down"]:
-		keys.add_child(Ui.key(Seats.cap(who, name__)))
-	keys.add_child(Ui.key(Seats.cap(who, "act")))
-	words.add_child(keys)
+	var hand := Ui.row(6)
+	hand.custom_minimum_size.y = 34.0
+	_hands.append(hand)
+	words.add_child(hand)
+	_tell_hand(who)
 	return card
+
+
+## 그 자리의 사람이 무엇으로 하는지. 게임패드를 만지면 바로 바뀐다.
+func _tell_hand(who: int) -> void:
+	var hand: HBoxContainer = _hands[who]
+	Ui.clear(hand)
+	if Seats.by_pad(who):
+		hand.add_child(Ui.icon("pad", 32, Seats.INKS[who]))
+		hand.add_child(Ui.text(Say.t("게임패드"), Ui.SMALL, Seats.INKS[who], true))
+	elif Touch.on:                     # 글쇠 대신 어느 쪽 단추를 맡는지 적는다
+		var told := Say.t("왼쪽 단추") if who == 0 else Say.t("오른쪽 단추나 게임패드")
+		if Seats.by_pad(1 - who):
+			told = Say.t("화면의 단추")
+		hand.add_child(Ui.text(told, Ui.SMALL, Seats.INKS[who], true))
+	else:
+		for name_: String in ["left", "right", "up", "down", "act"]:
+			hand.add_child(Ui.key(Seats.cap(who, name_)))
+
+
+func _input(event: InputEvent) -> void:
+	if _tab == "here" and Seats.wakes(event) and not Seats.sits(event.device):
+		Seats.take(event.device)
+		pad_left(event.device, -1)
+		Sfx.play("hop")
+		get_viewport().set_input_as_handled()          # 처음 만진 것은 자리만 맡는다. 종이의 단추까지 눌리면 놀이가 바로 열린다
+
+
+func pad_left(_device: int, _who: int) -> void:
+	for who: int in range(_hands.size()):
+		if is_instance_valid(_hands[who]):
+			_tell_hand(who)
 
 
 func _change(who: int, step: int) -> void:

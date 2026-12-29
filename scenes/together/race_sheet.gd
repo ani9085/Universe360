@@ -268,7 +268,12 @@ func _draw_cards(row: Control) -> void:
 		var ink: Color = Seats.INKS[_picker] if on else Ui.INK
 		row.draw_polyline(PackedVector2Array([area.position, area.position + Vector2(area.size.x * 0.5, area.size.y * 0.58), area.position + Vector2(area.size.x, 0)]), ink, 3.0, true)
 		row.draw_texture_rect(Icons.thing("star"), Rect2(area.get_center() + Vector2(-24, -12), Vector2(48, 48)), false)
-	if here[_picker] and not Touch.on:
+	if here[_picker] and cap(_picker, "act") == "pad_act":
+		var spot := _card_area(_cursor).get_center() + Vector2(0, 44)
+		row.draw_circle(spot, 21.0, Ui.INK, true, -1.0, true)
+		row.draw_circle(spot, 18.5, Ui.STAR, true, -1.0, true)
+		row.draw_texture_rect(Icons.texture("pad_act", 48.0, Ui.INK), Rect2(spot - Vector2(14, 14), Vector2(28, 28)), false)
+	elif here[_picker] and not Touch.on:
 		var note := cap(_picker, "act")
 		var font := Ui.font("bold")
 		var at := _card_area(_cursor).get_center() + Vector2(0, 40)
@@ -281,7 +286,7 @@ func _draw_cards(row: Control) -> void:
 
 func cap(who: int, name_: String) -> String:
 	if here[0] and here[1]:
-		return Seats.cap(who, name_)
+		return Seats.pad_cap(name_) if Seats.by_pad(who) else Seats.cap(who, name_)
 	return "Space" if name_ == "act" else Seats.cap(1, name_)
 
 
@@ -420,13 +425,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			name_ = GameSheet.KEY_NAMES.get(event.physical_keycode, "")
 	elif event is InputEventJoypadButton and event.pressed:
 		name_ = GameSheet.PAD_NAMES.get(event.button_index, "")
-		who = Seats.of_pad(event.device, Input.get_connected_joypads()) if here[0] and here[1] else _picker
+		who = Seats.take(event.device) if here[0] and here[1] else _picker
 	elif event is InputEventJoypadMotion:
 		if not _sticks.has(event.device):
 			_sticks[event.device] = {}
 		for change: Array in Seats.of_stick(event.axis, event.axis_value, _sticks[event.device]):
 			if change[1]:
-				press_by(Seats.of_pad(event.device, Input.get_connected_joypads()) if here[0] and here[1] else _picker, change[0])
+				press_by(Seats.take(event.device) if here[0] and here[1] else _picker, change[0])
 		return
 	if name_.is_empty():
 		return

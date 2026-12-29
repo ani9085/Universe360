@@ -357,7 +357,7 @@ func _go(name_: String) -> void:
 			await _duel(value, parts)
 
 
-## room=<놀이>[/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
+## room=<놀이>[/pad=<게임패드>][/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
 func _room(kind: String, value: String, parts: PackedStringArray) -> void:
 	_main.show_title()
 	await wait(0.4)
@@ -375,6 +375,13 @@ func _room(kind: String, value: String, parts: PackedStringArray) -> void:
 				sheet.auto = true
 				sheet.start_play()
 				await wait(float(given) + 0.9)
+			"pad":                    # 게임패드를 잡은 것처럼. /pad=5, 둘이면 /pad=5/pad=6
+				var press := InputEventJoypadButton.new()
+				press.device = int(given)
+				press.button_index = JOY_BUTTON_LEFT_SHOULDER
+				press.pressed = true
+				Input.parse_input_event(press)
+				await wait(0.8)
 			"hold":
 				sheet.auto = false
 				sheet.start_play()

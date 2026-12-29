@@ -219,7 +219,10 @@ func thumb_faces() -> Array:
 func _draw_seat(c: Control, who: int) -> void:
 	var step := 124.0
 	var area := Rect2(40.0 if who == 0 else size.x - 40.0 - step * 3.0, size.y - 172.0, step * 3.0, 132.0)
-	if Touch.on:                       # 손은 엄지 단추에 그려져 있다. 고른 다음에만 그 위에 알려 준다
+	var under := 27.0 * Touch.grow if Touch.on or cap(who, "act") == "pad_act" else 20.0          # 글쇠 그림의 반지름
+	area.size.y = 92.0 + under * 2.0
+	area.position.y = size.y - 40.0 - area.size.y
+	if by_finger(who):                 # 손은 엄지 단추에 그려져 있다. 고른 다음에만 그 위에 알려 준다
 		if _picks[who] < 0 and is_mine(who):
 			return
 		area.size.y = 74.0
@@ -235,7 +238,7 @@ func _draw_seat(c: Control, who: int) -> void:
 	for shape: int in range(3):
 		var middle := area.position + Vector2(step * (shape + 0.5), 0)
 		c.draw_texture_rect(_pictures[shape], Rect2(middle + Vector2(-36, 12), Vector2(72, 72)), false)
-		key_at(c, cap(who, ["left", "down", "right"][shape]), middle + Vector2(0, 104))
+		key_at(c, cap(who, ["left", "down", "right"][shape]), middle + Vector2(0, 84.0 + under))
 
 
 func paint(c: Control) -> void:

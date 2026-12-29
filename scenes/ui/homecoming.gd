@@ -153,7 +153,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if not _over and event.is_action_pressed("ui_accept"):
 		hurry()
 		get_viewport().set_input_as_handled()

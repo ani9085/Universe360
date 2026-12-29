@@ -14,6 +14,7 @@ static var _takers: Array = []
 
 var roots := Callable()            ## func() -> Array. 지금 누를 수 있는 단추가 들어 있는 화면들
 var _held: Dictionary = {}         ## 손가락 → 맡은 것
+var _spots: Dictionary = {}        ## 맡긴 손가락 → [마지막 자리, 맡은 것이 놀이의 어느 자리 것인지(-1 이면 자리가 없다)]
 var _free: Dictionary = {}         ## 맡긴 데 없는 손가락 → 자리
 var _pointer := -1                 ## 마우스 노릇을 하는 손가락
 var _shift := Vector2.ZERO         ## 비켜 누른 손가락을 단추 쪽으로 옮긴 만큼
@@ -61,12 +62,28 @@ func _process(_delta: float) -> void:
 	for finger: int in _held.keys():
 		var taker: Variant = _held[finger]
 		if not is_instance_valid(taker) or not (taker as Control).is_visible_in_tree():
+			var last: Array = _spots[finger]
 			_lift(finger)
+			_seek(finger, last[0], last[1])
+
+
+## 놀이의 단추를 새로 놓는 사이에도 손가락은 화면에 닿아 있다. 같은 사람의 단추가 그 자리에 다시 놓였으면 이어서 누른 것으로 친다.
+func _seek(finger: int, at: Vector2, who: int) -> void:
+	for taker: Variant in _takers if who >= 0 else []:
+		if is_instance_valid(taker) and taker.get_meta("who", -1) == who and taker.is_visible_in_tree() and taker.finger_down(finger, at):
+			_keep(finger, taker, at)
+			return
+
+
+func _keep(finger: int, taker: Control, at: Vector2) -> void:
+	_held[finger] = taker
+	_spots[finger] = [at, taker.get_meta("who", -1)]
 
 
 func _lift(finger: int) -> void:
 	var taker: Variant = _held[finger]
 	_held.erase(finger)
+	_spots.erase(finger)
 	if is_instance_valid(taker):
 		taker.finger_up(finger)
 
@@ -91,7 +108,7 @@ func _down(finger: int, at: Vector2) -> void:
 	for number: int in range(_takers.size() - 1, -1, -1):
 		var taker: Variant = _takers[number]
 		if is_instance_valid(taker) and taker.is_visible_in_tree() and taker.finger_down(finger, at):
-			_held[finger] = taker
+			_keep(finger, taker, at)
 			return
 	_free[finger] = at
 	if _pointer < 0:
@@ -108,6 +125,7 @@ func _down(finger: int, at: Vector2) -> void:
 func _move(finger: int, at: Vector2, by: Vector2) -> void:
 	if _held.has(finger):
 		if is_instance_valid(_held[finger]):
+			_spots[finger][0] = at
 			_held[finger].finger_move(finger, at)
 			_pass_on(finger, at)
 		return
@@ -128,7 +146,7 @@ func _pass_on(finger: int, at: Vector2) -> void:
 		return
 	for taker: Variant in _takers:
 		if is_instance_valid(taker) and taker.has_method("has") and taker.is_visible_in_tree() and taker.finger_down(finger, at):
-			_held[finger] = taker
+			_keep(finger, taker, at)
 			return
 
 

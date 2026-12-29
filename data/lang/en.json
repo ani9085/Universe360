@@ -4867,7 +4867,6 @@
 "%d명": "In the room: %d",
 "들어가기": "Join",
 "왼쪽 단추": "Left buttons",
-"오른쪽 단추": "Right buttons",
 "우표첩": "Stamp Album",
 "우주의 이론이 보낸 편지 %d통 가운데 %d통을 받았어요. 소인은 %d개 찍혔어요.": "The universe has %d letters for you. You have %d, and %d are postmarked.",
 "봉투에 그림 그리기": "Draw on the envelope",
@@ -6143,7 +6142,6 @@
 "짓기에서 발전기를 고르고 땅을 두 번 눌러요. 전기가 있어야 기계가 움직여요.": "Under Build, pick the generator and tap the ground twice. Machines need power to run.",
 "가볍게 그리기": "Lighter graphics",
 "화면이 뚝뚝 끊기면 메뉴에서 '가볍게 그리기'를 켜 보세요.": "If the picture stutters, turn on 'Lighter graphics' in the menu.",
-"한 화면 앞에 둘이 나란히 앉아 놀아요. 왼쪽 단추와 오른쪽 단추를 한 사람씩 맡아요.": "Two of you play side by side on one screen. One takes the left buttons, the other the right.",
 "당겼다 놓기": "Pull and let go",
 "자리로 옮겨 놓기": "Drag into place",
 "화분으로 가기": "Go to a pot",
@@ -6588,5 +6586,11 @@
 "%s에서만 짐을 채울 수 있어요.": "You can fill up your cargo only at %s.",
 "더 채울 것이 없어요. 연료는 이웃과 친해지면 더 차요.": "Nothing more to fill up. Get closer to your neighbors and you get more fuel.",
 "연료 +%d": "Fuel +%d",
-"위치 정보가 올바르지 않아요.": "The position data isn't valid."
+"위치 정보가 올바르지 않아요.": "The position data isn't valid.",
+"게임패드": "Gamepad",
+"화면의 단추": "Buttons on the screen",
+"오른쪽 단추나 게임패드": "Right buttons or a gamepad",
+"게임패드가 끊겼어요. 글쇠로 이어서 해요.": "The gamepad was disconnected. Keep going with the keys.",
+"게임패드가 끊겼어요. 화면의 단추로 이어서 해요.": "The gamepad was disconnected. Keep going with the buttons on the screen.",
+"한 화면 앞에 둘이 나란히 앉아 놀아요. 왼쪽 단추와 오른쪽 단추를 한 사람씩 맡아요. 게임패드를 이으면 한 사람은 그것으로 해도 돼요.": "Two of you play side by side on one screen. One takes the left buttons, the other the right. If you connect a gamepad, one of you can use that."
 }

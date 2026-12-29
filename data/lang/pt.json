@@ -4867,7 +4867,6 @@
 "%d명": "Na sala: %d",
 "들어가기": "Entrar",
 "왼쪽 단추": "Botões da esquerda",
-"오른쪽 단추": "Botões da direita",
 "우표첩": "Álbum de selos",
 "우주의 이론이 보낸 편지 %d통 가운데 %d통을 받았어요. 소인은 %d개 찍혔어요.": "As teorias do universo têm %d cartas para você. Recebidas: %d. Carimbadas: %d.",
 "봉투에 그림 그리기": "Desenhar no envelope",
@@ -6143,7 +6142,6 @@
 "짓기에서 발전기를 고르고 땅을 두 번 눌러요. 전기가 있어야 기계가 움직여요.": "Em Construir, escolha o gerador e toque duas vezes no chão. As máquinas precisam de energia.",
 "가볍게 그리기": "Gráficos leves",
 "화면이 뚝뚝 끊기면 메뉴에서 '가볍게 그리기'를 켜 보세요.": "Se a imagem travar, ligue 'Gráficos leves' no menu.",
-"한 화면 앞에 둘이 나란히 앉아 놀아요. 왼쪽 단추와 오른쪽 단추를 한 사람씩 맡아요.": "Vocês dois brincam lado a lado na mesma tela. Um cuida dos botões da esquerda e o outro, dos da direita.",
 "당겼다 놓기": "Puxar e soltar",
 "자리로 옮겨 놓기": "Arrastar até o lugar",
 "화분으로 가기": "Ir até um vaso",
@@ -6588,5 +6586,11 @@
 "%s에서만 짐을 채울 수 있어요.": "Só dá para encher a carga em %s.",
 "더 채울 것이 없어요. 연료는 이웃과 친해지면 더 차요.": "Não há mais nada para encher. Fique mais amigo dos vizinhos para ganhar mais combustível.",
 "연료 +%d": "Combustível +%d",
-"위치 정보가 올바르지 않아요.": "Os dados de posição não são válidos."
+"위치 정보가 올바르지 않아요.": "Os dados de posição não são válidos.",
+"게임패드": "Controle",
+"화면의 단추": "Botões da tela",
+"오른쪽 단추나 게임패드": "Botões da direita ou controle",
+"게임패드가 끊겼어요. 글쇠로 이어서 해요.": "O controle foi desconectado. Continuem com as teclas.",
+"게임패드가 끊겼어요. 화면의 단추로 이어서 해요.": "O controle foi desconectado. Continuem com os botões da tela.",
+"한 화면 앞에 둘이 나란히 앉아 놀아요. 왼쪽 단추와 오른쪽 단추를 한 사람씩 맡아요. 게임패드를 이으면 한 사람은 그것으로 해도 돼요.": "Vocês dois brincam lado a lado na mesma tela. Um cuida dos botões da esquerda e o outro, dos da direita. Se ligarem um controle, um de vocês pode jogar com ele."
 }

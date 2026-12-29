@@ -412,7 +412,7 @@ func _leave() -> void:
 func _input(event: InputEvent) -> void:
 	if not _picking or _main.sheet() != null:
 		return
-	var step := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
+	var step := int(Ui.nudged(event, "ui_right")) - int(Ui.nudged(event, "ui_left"))
 	if step != 0:
 		_choose(_index + step)
 		get_viewport().set_input_as_handled()
