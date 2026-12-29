@@ -120,13 +120,14 @@ var _tag_goal: Label
 var _guide: PanelContainer
 var _earned := 0
 var _winner := -1
+var _later_cheer: Tween        ## 진 쪽은 잠깐 뒤에 손뼉을 친다. 다음 판으로 넘어가면 멈춘다
 var _thumbs: Control           ## 손가락으로 노는 기기에서 놓는 엄지 단추들(thumbs.gd)
 var _duo_only := false         ## 이웃과 하기로 바꿀 수 없다('같이 놀기'에서 골라 왔을 때)
 var _sticks_held: Dictionary = {}
 var _inbox: Array = []         ## 다른 컴퓨터에서 온 일 [[자리, 한 일], …]
 var _in_race := false          ## 멀리 가기 시합의 한 판. 다시 할 수 없다
 var _pal: RefCounted           ## 다른 컴퓨터에 앉은 친구와의 말길(src/link/pal.gd)
-var _bout := 1                ## 그 친구와 하는 몇 번째 판
+var _bout := 1                ## 이 놀이에서 몇 번째 판인가. 한 화면에서도 센다
 var _pal_set := false              ## 내가 준비를 마쳤는가
 var _seed := 0                 ## 두 컴퓨터가 함께 쓰는 씨앗
 var _go_button: Button
@@ -1407,10 +1408,10 @@ func _rejoice() -> void:
 			if _winner >= 0 and who != _winner:
 				doll.feel("oops", 1.5)
 				# 인형에 묶어 두면, 그사이에 놀이를 닫아도 인형과 함께 사라진다
-				var after := doll.create_tween()
-				after.tween_interval(1.6)
-				after.tween_callback(doll.feel.bind("happy", 4.0))
-				after.tween_callback(doll.cheer.bind(1.6))
+				_later_cheer = doll.create_tween()
+				_later_cheer.tween_interval(1.6)
+				_later_cheer.tween_callback(doll.feel.bind("happy", 4.0))
+				_later_cheer.tween_callback(doll.cheer.bind(1.6))
 				continue
 			doll.feel("wow", 2.6)
 			doll.cheer(1.6)
@@ -1543,8 +1544,10 @@ func close() -> void:
 
 ## 친구가 다른 컴퓨터에 있으면 그쪽도 누를 때까지 기다린다.
 func restart() -> void:
+	if phase != "result" or _pal_set:
+		return
+	_bout += 1
 	if _pal != null:
-		_bout += 1
 		_begin()
 	else:
 		_play_again()
@@ -1555,13 +1558,20 @@ func _play_again() -> void:
 		Ui.leave(_result)
 		_result = null
 	pips(0, [])
+	if _later_cheer != null:
+		_later_cheer.kill()
+		_later_cheer = null
 	if stage != null:
+		stage.hero.end_cheer()
+		stage.guest.end_cheer()
 		stage.reset()
 	if _pal != null:
+		_inbox.clear()           # 지난 판에서 늦게 온 말. 새 판의 말은 아래에서 판을 차린 뒤 turn_to로 받는다
 		deal.seed = _seed + _bout
+	if duo:
+		first = 1 - first        # 봉투를 나눌 때부터 다음 순서로
 	prepare()
 	if duo:
-		first = 1 - first           # 다음 판은 다른 쪽이 먼저 한다
 		stage.seat_host(_watch_spot())
 	start_play()
 

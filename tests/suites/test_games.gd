@@ -19,6 +19,84 @@ static func run(t: RefCounted) -> void:
 	_odds(t)
 	_threads(t)
 	_swaps(t)
+	_again(t)
+
+
+## 다시 하기. 판을 차릴 때 벌써 어느 쪽부터 시작하는지 알아야 한다.
+class Rematch extends "res://scenes/games/game_sheet.gd":
+	var prepared: Array = []
+
+	func prepare() -> void:
+		prepared.append([_bout, first, _inbox.size()])
+
+	func start_play() -> void:
+		phase = "ready"
+
+
+class SmallStage extends Node3D:
+	const Figure := preload("res://scenes/characters/figure.gd")
+	var hero := Figure.new().setup("haru")
+	var guest := Figure.new().setup("kkomul")
+
+	func _init() -> void:
+		add_child(hero)
+		add_child(guest)
+
+	func seat_host(_at: Vector2) -> void:
+		pass
+
+	func reset() -> void:
+		pass
+
+
+class Waiting extends RefCounted:
+	var ready_key := 1
+	var sent: Array = []
+	var begun: Array = []
+
+	func tell_ready(number: int) -> void:
+		sent.append(number)
+
+	func turn_to(number: int) -> void:
+		begun.append(number)
+
+
+static func _again(t: RefCounted) -> void:
+	t.suite("games — 다시 하기")
+	for linked: bool in [false, true]:
+		var game := Rematch.new()
+		game.duo = true
+		game.stage = SmallStage.new()
+		game.add_child(game.stage)
+		game._pips = Control.new()
+		game.add_child(game._pips)
+		game._info = {"duo": {}}
+		var pal := Waiting.new()
+		if linked:
+			game._pal = pal
+		game.prepare()
+		for number: int in [2, 3]:
+			game.phase = "result"
+			game.stage.hero.dance("haru")
+			game.stage.guest.dance("kkomul")
+			game.stage.hero.cheer()
+			game.stage.guest.feel("wow", 2.6)
+			if linked:
+				game.hear(1, {"n": 2})     # 이미 끝난 판의 늦은 걸음
+			game.restart()
+			game.restart()              # 두 손으로 누른다
+			if linked:
+				t.eq(game.prepared.size(), number - 1, "친구를 기다리는 동안 다음 판은 아직 차리지 않는다")
+				t.eq(pal.sent, range(2, number + 1), "다시 하기를 겹쳐 눌러도 같은 판을 기다린다")
+				pal.ready_key = number
+				game._on_friend_set()
+				t.eq(pal.begun, pal.sent, "두 쪽이 같은 번호로 시작한다")
+			t.eq(game.prepared.size(), number, "한꺼번에 눌러도 한 번만 시작한다")
+			t.eq(game.prepared.back(), [number, (number + 1) % 2, 0], "새 판을 차리기 전에 순서와 번호가 바뀌고 지난 걸음을 버린다")
+			t.eq([game.stage.hero.dancing(), game.stage.guest.dancing()], ["", ""], "앞 판의 춤이 새 판에 남지 않는다")
+			t.ok(not game.stage.hero.is_hopping() and game.stage.guest.feeling().is_empty(), "지난 판의 뜀과 표정도 내려놓는다")
+		game._pal = null
+		game.free()
 
 
 ## 별빛 베 짜기의 본보기: 실이 하나씩, 왼쪽부터, 볼 시간 안에 당겨진다

@@ -339,6 +339,17 @@ func cheer(seconds: float = 1.6) -> void:
 	skip()
 
 
+## 다시 하기에서 앞 판의 축하가 새 놀이의 표정이나 걸음을 덮지 않게 한다.
+func end_cheer() -> void:
+	stop_dance()
+	_cheer = 0.0
+	_hop = -1.0
+	relax()
+	for mark: Dictionary in _marks:
+		mark["node"].queue_free()
+	_marks.clear()
+
+
 ## 제자리에서 폴짝. 중력이 약한 곳에서도 화면 밖으로 날아가지 않을 만큼만 뛴다.
 func skip() -> void:
 	hop(minf(0.5, 1.1 * maxf(gravity_scale, 0.12)))

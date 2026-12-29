@@ -108,7 +108,9 @@ func _visit(id: String) -> void:
 	place = id
 	world = WorldScene.new()
 	add_child(world)
-	world.build(id, {"catalog": _session.catalog, "ephemeris": _session.ephemeris, "jd": _session.current_jd()}, {"seed": WORLD_SEED, "deposits": []})
+	# 여러 세계에서 시험할 때만 땅을 바꾼다. 연결된 방은 양쪽이 늘 같은 땅을 써야 한다.
+	var world_seed := WORLD_SEED if _pal != null else int(_options.get("test_world", WORLD_SEED))
+	world.build(id, {"catalog": _session.catalog, "ephemeris": _session.ephemeris, "jd": _session.current_jd()}, {"seed": world_seed, "deposits": []})
 	_main._play_place(id)
 	_gaze(0.0)
 

@@ -88,6 +88,8 @@ func info() -> Dictionary:
 
 func prepare() -> void:
 	mail = Mail.new().setup(_seed + _bout * 7919, first if duo else 0)
+	_since = 0.0
+	_sent = Vector2.INF
 	_step = "work"
 	_clock = 0.0
 	_flash = 0.0
@@ -178,6 +180,8 @@ func _seat_all(now: bool) -> void:
 		if now:
 			_at[who] = home
 			_goals[who] = Vector2.INF
+			_pace[who] = 0.0
+			_face_to[who] = Vector2(0, 20)
 			_stand(who)
 		else:
 			_goals[who] = home

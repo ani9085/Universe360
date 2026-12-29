@@ -382,6 +382,25 @@ func _single(id: String) -> void:
 	# 둘이서 한 통은 이긴 쪽이 없으므로 봉투가 두 컴퓨터에서 똑같이 채워졌는지 견준다
 	print("한판  %s  %d%s" % [id, game.winner(), "  %d통, 어긋남 %d번, 별 %d, 받는 이 %s" % [game.mail.round, game.mail.slips, game._earned, game._met_list] if id == "pairmail" else ""])
 	await _wait(2.0)
+	if id == "pairmail":
+		await _again(game)
+
+
+## 먼저 누른 쪽은 친구를 기다린다. 두 번째에도 엇갈린 말이 섞이지 않고 세 통이 같아야 한다.
+func _again(game: Control) -> void:
+	var before: RefCounted = game.mail
+	if _role != "host":
+		await _wait(0.9)
+	game.restart()
+	if not await _until(func() -> bool: return is_instance_valid(game) and game.phase in ["ready", "play"], "둘이서 한 통을 다시 시작했다"):
+		return
+	_ok(game.mail.first == 1 - before.first, "분류 담당이 바뀌었다")
+	_ok(game.mail.letters != before.letters, "새 편지를 받았다")
+	if not await _until(func() -> bool: return is_instance_valid(game) and game.phase == "result", "두 번째 판도 끝냈다", 100.0):
+		return
+	_ok(game.mail.round == 3, "다시 세 통을 보냈다")
+	print("한판  pairmail 다시  분류 %d, 편지 %d, 어긋남 %d번, 별 %d, 받는 이 %s" % [game.mail.first, hash([game.mail.cast, game.mail.letters]), game.mail.slips, game._earned, game._met_list])
+	await _wait(2.0)
 
 
 func _race() -> void:

@@ -189,7 +189,11 @@ func _pairmail() -> void:
 	for turn: int in range(2):
 		_main.show_title()
 		await _frames(30)
-		_main.enter_room({"heroes": ["haru", "kkomul"], "game": "pairmail", "seed": 21 + turn})
+		var options := {"heroes": ["haru", "kkomul"], "game": "pairmail", "seed": 21 + turn}
+		if _seed > 0:
+			options["seed"] = _seed
+			options["test_world"] = _seed
+		_main.enter_room(options)
 		await _frames(90)
 		var game: Control = _main.sheet()
 		var note := ""
@@ -197,6 +201,9 @@ func _pairmail() -> void:
 			_failed += 1
 			print("실패  pairmail 이 열리지 않음")
 			continue
+		print("둘이서 한 통  지정 %d  편지 %d  땅 %d  봉투 %d" % [_seed, game._seed, hash(game.stage.world._heights), hash([game.mail.cast, game.mail.letters])])
+		if int(game._seed) != int(options["seed"]):
+			note += " 요청한 편지 번호와 다름"
 		_read_screen(game)
 		if not game.team:
 			note += " 힘을 모으는 놀이가 아님"
@@ -222,21 +229,30 @@ func _pairmail() -> void:
 					watch.call(game)
 		await _frames(40)
 		_read_screen(game)
-		if game.phase != "result" or game.mail.round != 3 or jobs != {0: jobs[0], 1: 1 - jobs[0], 2: jobs[0]}:
+		if game.phase != "result" or game.mail.round != 3 or not jobs.has(0) or jobs != {0: jobs[0], 1: 1 - jobs[0], 2: jobs[0]}:
 			note += " 세 통을 끝내지 못함(%s, %d통째)" % [game.phase, game.mail.round + 1]
 		elif turn == 1 and game.mail.slips != 0:
 			note += " 바르게 눌렀는데 어긋남 %d번" % game.mail.slips
+		var stars: int = game._earned
+		var slips: int = game.mail.slips
+		if turn == 0 and game.phase == "result":
+			var before: RefCounted = game.mail
+			if game._result == null:
+				note += " 다시 하기 종이가 나오지 않음"
+			else:
+				game.restart()
+				await _frames(60)
+				if game.phase not in ["ready", "play"] or game.mail.round != 0:
+					note += " 다시 하기가 되지 않음"
+				if game.mail.first == before.first:
+					note += " 다시 해도 분류 담당이 같음"
+				if game.mail.letters == before.letters or game.mail.cast == before.cast:
+					note += " 지난 봉투나 여섯 이웃이 그대로임"
+				if not game.stage.hero.dancing().is_empty() or not game.stage.guest.dancing().is_empty():
+					note += " 두 번째 판에 첫 판 춤이 남음"
 		_passed += 1 if note.is_empty() else 0
 		_failed += 0 if note.is_empty() else 1
-		print("%s  pairmail  %s  별 %d  %5.1f초  어긋남 %d번%s" % ["통과" if note.is_empty() else "실패", ["스스로", "마우스로"][turn], game._earned, seconds, game.mail.slips, note])
-		if turn == 0:
-			while game._result == null:
-				await get_tree().process_frame
-			game.restart()
-			await _frames(60)
-			if game.phase not in ["ready", "play"] or game.mail.round != 0:
-				_failed += 1
-				print("실패  pairmail 다시 하기가 되지 않음")
+		print("%s  pairmail  %s  별 %d  %5.1f초  어긋남 %d번%s" % ["통과" if note.is_empty() else "실패", ["스스로", "마우스로"][turn], stars, seconds, slips, note])
 		game.close()
 		await _frames(90)
 
