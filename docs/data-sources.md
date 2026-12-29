@@ -364,6 +364,16 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 | 자외선이 잉크를 바래게 함 | [미국 의회도서관](https://www.loc.gov/preservation/care/light.html) |
 | 종이가 저절로 타기 시작하는 온도(약 218~246 ℃) | [미국 산림청](https://research.fs.usda.gov/download/treesearch/50136.pdf) |
 
+닮은 마을에 잘못 보여 주었을 때 그곳 이웃이 짚어 주는 말(`alike`)도 확인했습니다(2026-12-29).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 명왕성이 발견된 뒤 처음으로 한 바퀴를 마치는 해가 2178년임 | [Live Science](https://livescience.com/33390-pluto-first-complete-orbit.html), [NBC News](https://www.nbcnews.com/id/wbna43730547) |
+| 해왕성의 한 철이 마흔 해가 넘고, 축이 28도 기울었고, 2011년에 발견된 뒤 첫 바퀴를 마침 | [NASA, Neptune](https://science.nasa.gov/neptune/facts) |
+| 토성의 하루가 10.7시간 | [NASA, Saturn](https://science.nasa.gov/saturn/facts) |
+
+금성에서 해가 다시 뜨기까지 117일(한 해 225일의 반), 수성의 176일(한 해 88일의 두 배), 목성의 열 시간이 안 되는 하루, 시리우스 두 별의 쉰 해, 케플러-16 두 별의 마흔하루, 프록시마 b의 열하루, 북극성의 나흘은 이웃의 말과 행성 카드에 쓴 것과 같고 확인한 곳도 같습니다.
+
 타이탄의 메탄 비, 유로파의 얼음, 천왕성의 긴 겨울, 해왕성의 바람은 "행성 카드" 절에 적은 자료를 그대로 썼습니다. 목성의 바람이 줄무늬마다 반대로 분다는 말은 널리 알려진 대로 적었고 이번에 따로 찾아보지 않았습니다.
 편지를 쓴 이와 받는 이, 봉투가 그곳을 지나온 이야기는 상상입니다.
 

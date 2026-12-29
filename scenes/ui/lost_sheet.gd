@@ -27,6 +27,7 @@ var _page: Control
 var _cards: Dictionary = {}
 var _beside: Control
 var _small := false
+var _turns: Dictionary = {}      ## 마을마다 누구의 말까지 들었는지
 
 
 func setup_lost(main: Node, page: String = "") -> void:
@@ -150,7 +151,10 @@ func _compare(place: String) -> void:
 		row.add_child(one)
 	told.add_child(row)
 	var letter := LostMail.held(state)
-	if place in LostMail.asked(state, letter["id"]):
+	var asked: bool = place in LostMail.asked(state, letter["id"])
+	var room := body.custom_minimum_size.x - (LEFT if not _small else 440.0) - GAP - frame.get_theme_stylebox("panel").get_minimum_size().x - 22.0 - (168.0 if not _small else 120.0)
+	told.add_child(_heard(place, LostMail.alike(letter, place) if asked else "", room))
+	if asked:
 		told.add_child(Ui.text(Say.t("벌써 보여 줬어요. 이곳 편지가 아니래요."), Ui.SMALL, Ui.INK_SOFT))
 	elif state["ship"]["body_id"] == place and state["ship"]["mode"] == Schema.SURFACE:
 		told.add_child(Ui.para(Say.t("지금 이곳에 와 있어요. 이웃에게 말을 걸어 봉투를 보여 줘요."), 420.0, Ui.SMALL, Ui.INK_SOFT))
@@ -162,6 +166,25 @@ func _compare(place: String) -> void:
 		if _small:
 			keep_in_reach(go)
 		Ui.focus(go)
+
+
+## 그 마을에서 만난 이웃이 인사하며 해 준 말. 하늘 이야기가 여기 다 있어서, 밖에서 찾아보지 않고 가방만으로 주인을 가릴 수 있다.
+## why 는 이 편지를 잘못 보여 주었을 때 들은 말이다. 있으면 그 말을 적어 둔다.
+func _heard(place: String, why: String, wide: float) -> Control:
+	var out := Ui.column(2)
+	if not why.is_empty():
+		out.add_child(Ui.para("“%s”" % why, wide, Ui.SMALL, Ui.INK))
+		return out
+	var met: Array = Schema.bond_of(_session.state(), place)["greeted"]
+	var turn: int = int(_turns.get(place, 0)) % met.size()
+	var who: Dictionary = _session.worlds.neighbour(place, int(met[turn]))
+	out.add_child(Ui.para("%s: “%s”" % [who["name"], who["hello"]], wide, Ui.SMALL, Ui.INK))
+	if met.size() > 1:
+		out.add_child(Ui.link(Say.t("다른 이웃의 말 듣기 (%d / %d)") % [turn + 1, met.size()], func() -> void:
+			_turns[place] = turn + 1
+			_compare(place)
+		, Ui.SMALL))
+	return out
 
 
 # ───────────────────────── 분류대 ─────────────────────────

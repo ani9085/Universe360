@@ -669,6 +669,11 @@ func _act(word: String) -> void:
 						state["discovered"].append(place)
 				var held := value.get_slice("+", 0)
 				var others: Array = worlds.world_ids().filter(func(place: String) -> bool: return place not in [Schema.EARTH, state["ship"]["body_id"]] and all.all(func(letter: Dictionary) -> bool: return letter["id"] != held or letter["to"] != place))
+				# 엉뚱하게 보여 준 첫 곳은 받는 이와 닮은 마을로
+				var twin: String = all.filter(func(letter: Dictionary) -> bool: return letter["id"] == held)[0].get("alike", {}).get("place", "")
+				if not twin.is_empty() and twin != state["ship"]["body_id"]:
+					others.erase(twin)
+					others.push_front(twin)
 				state["mail"] = 8
 				state["slips"] = ["neighbour", "lost"]
 				state["lost"] = {"held": held, "asked": {held: others.slice(0, int(value.get_slice("+", 1)))} if int(value.get_slice("+", 1)) > 0 else {}, "spent": 14,

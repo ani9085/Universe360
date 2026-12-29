@@ -16,8 +16,11 @@ const NOT_MINE: Array = ["음, 이건 우리 그림이 아니야. 우리는 이�
 const NOT_MINE_POLITE: Array = ["음, 이건 우리 그림이 아니에요. 우리는 이렇게 그려요.", "어디 봐요. 이 글자는 우리 글자가 아니에요. 우리는 이렇게 써요.", "우리 마을에는 이런 이야기가 없어요. 여기에 살면 알 수 있거든요."]
 
 
-## 여기 이웃이 하는 말. wrong 은 여태 다른 곳에 보여 준 횟수
-static func answer(letter: Dictionary, wrong: int, polite: bool) -> String:
+## 여기 이웃이 하는 말. wrong 은 여태 다른 곳에 보여 준 횟수. 받는 이와 닮은 마을이면 무엇이 다른지를 말해 준다
+static func answer(letter: Dictionary, wrong: int, polite: bool, place: String = "") -> String:
+	var alike := LostMail.alike(letter, place)
+	if not alike.is_empty():
+		return alike
 	var seen := LostMail.clues(letter, wrong)
 	var kind := 0 if seen["doodle"] > 0.0 else (1 if seen["word"] else 2)
 	return Say.t((NOT_MINE_POLITE if polite else NOT_MINE)[kind])

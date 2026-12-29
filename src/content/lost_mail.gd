@@ -66,6 +66,12 @@ static func clues(letter: Dictionary, wrong: int) -> Dictionary:
 	return {"doodle": clampf((wrong - 1) * 0.5, 0.0, 1.0), "word": wrong >= 1}
 
 
+## 받는 이와 닮은 마을에 잘못 보여 주었을 때, 그곳 이웃이 무엇이 다른지 짚어 주는 말. 닮은 곳이 아니면 빈 글
+static func alike(letter: Dictionary, place: String) -> String:
+	var one: Dictionary = letter.get("alike", {})
+	return str(one["says"]) if one.get("place", "") == place else ""
+
+
 # ── 상태 ──
 
 ## 이곳을 잘못 찾아가면 우표값을 돌려받는가. 편지의 주인은 만난 이웃 가운데 있으므로, 떠날 때 이미 알던 마을만 그렇다.

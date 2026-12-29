@@ -623,7 +623,7 @@ func _show_lost(letter: Dictionary) -> void:
 	var scene := LostTalk.new()
 	if not mine:
 		cheered.emit("calm")
-		_say(LostTalk.answer(letter, wrong, _polite()))
+		_say(LostTalk.answer(letter, wrong, _polite(), _where))
 		_extra.add_child(scene.show_other(session, letter, _where, wrong, LEFT, _small))
 		var look := Ui.action(Say.t("가방 속 이웃들과 견주기"), func() -> void: _main.open_lost("letter"))
 		_acts.add_child(look)
