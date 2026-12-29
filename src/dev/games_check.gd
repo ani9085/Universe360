@@ -32,12 +32,19 @@ var _lost := 0
 var watch := Callable()         ## 놀이가 돌아가는 동안 몇 장마다 부른다(겹침 검사가 쓴다). 있으면 끝나도 게임을 닫지 않는다
 var _unseen := 0.0              ## 이번 판에서 주인공이 땅에 가려 있던 시간(초)
 var _wrong := {}                ## 다른 말로 볼 때 남은 우리말과 잘린 글
+var _seed := 0                  ## --seed=<번호>. 없으면 켤 때마다 다른 세계다. 실패한 세계를 다시 부를 수 있게 늘 적어 둔다
+var _tiers := 3                 ## --tiers=1 이면 쉬운 것만. 여러 세계를 빨리 훑을 때 쓴다
 
 
 func setup(main: Node, argument: String) -> void:
 	_main = main
 	if "=" in argument:
 		_only = argument.get_slice("=", 1).split(",", false)
+	for word: String in preload("res://src/dev/args.gd").list():
+		if word.begins_with("--seed="):
+			_seed = int(word.trim_prefix("--seed="))
+		elif word.begins_with("--tiers="):
+			_tiers = int(word.trim_prefix("--tiers="))
 
 
 func _ready() -> void:
@@ -49,7 +56,7 @@ func _ready() -> void:
 	for id: String in Games.GAMES:
 		if not _only.is_empty() and id not in _only:
 			continue
-		for tier: int in range(3):
+		for tier: int in range(_tiers):
 			await _try(id, tier)
 	for part: int in range(4):                                  # duo1 … duo4 로 나누어 함께 돌릴 수 있다
 		if _only.is_empty() or "duo" in _only or "duo%d" % (part + 1) in _only:
@@ -589,6 +596,9 @@ func _frames(count: int) -> void:
 func _put(place: String, on_ground: bool) -> void:
 	if not _main._in_game:
 		_main.start_new(["haru", "bori", "nabi", "dalgrak", "kkomul"][randi() % 5])
+		if _seed > 0:
+			_main.session.begin(_seed, _main.session.hero_id())
+		print("세계 번호 %d" % int(_main.session.state()["world_seed"]))
 	var state: Dictionary = _main.session.state()
 	if state["ship"]["body_id"] == place and (state["ship"]["mode"] == Schema.SURFACE) == on_ground:
 		return
