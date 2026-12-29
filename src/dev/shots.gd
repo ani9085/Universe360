@@ -98,7 +98,15 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable(), arriv
 	SurfaceView.skips_arrival = not arrives      # 도착 장면은 arrive= 로 찍을 때만 보여 준다
 	var fresh: bool = not _main._in_game
 	if fresh:
-		_main.start_new("haru")
+		if not _main.session.save_store.pushed_out().is_empty():
+			# 보관함을 가득 채운 그림 다음에도 누군가의 여행을 지우지 않고 촬영한다.
+			_main.session.just_for_fun = true
+			_main.session.begin(_seed(), "haru")
+			_main._enter_game()
+			_main._on_state_changed(_main.session.state())
+		elif not _main.start_new("haru"):
+			push_error("찍기용 여행을 시작하지 못했습니다. %s" % place)
+			return
 	if _main.sheet() != null:
 		_main.close_sheet()
 	var state: Dictionary = _main.session.state()
@@ -383,6 +391,8 @@ func _go(name_: String) -> void:
 			await _room(head.get_slice("=", 0), value, parts)
 		"duel":
 			await _duel(value, parts)
+		_:
+			push_error("찍기용 장면을 찾지 못했습니다. %s" % head)
 
 
 ## room=<놀이>[/pad=<게임패드>][/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
@@ -592,19 +602,32 @@ func _act(word: String) -> void:
 			await wait(1.2)
 		"hill":
 			# 그 갈래의 산(hill=<갈래>[+<꼭대기에서 떨어진 m>]) 위에 선다
+			# 번호로 고르면 산 앞, hill=번호+top 이면 꼭대기
+			var kind := value.get_slice("+", 0)
+			if kind.is_valid_int():
+				var index := int(kind)
+				if index < 0 or index >= view.world.scenery.hills.size():
+					push_error("찍기용 산 번호를 찾지 못했습니다. %s" % value)
+					return
+				var given: Dictionary = view.world.scenery.hills[index]
+				var way: Vector2 = given["flat"].normalized()
+				view.walker.put(given["flat"] - way * (0.0 if value.ends_with("+top") else float(given["radius"]) + 24.0), way)
+				await wait(1.2)
+				return
 			for hill: Dictionary in view.world.scenery.hills:
-				if hill["kind"] == value.get_slice("+", 0):
+				if hill["kind"] == kind:
 					var peak := PlanetMap.from_sphere((hill["way"] as Vector3) * PlanetMap.RADIUS)
 					var back := float(value.get_slice("+", 1)) if "+" in value else 0.0
 					view.walker.put(peak + peak.normalized() * back, -peak.normalized())
-					break
-			await wait(1.2)
+					await wait(1.2)
+					return
+			push_error("찍기용 산을 찾지 못했습니다. %s" % value)
 		"prop":
 			# 그 모형(prop=<이름>[+<몇 번째>[+<떨어진 m>]]) 곁에 선다
 			var wanted := value.get_slice("+", 0)
 			var which := int(value.get_slice("+", 1)) if value.get_slice_count("+") > 1 else 0
 			var away := float(value.get_slice("+", 2)) if value.get_slice_count("+") > 2 else 0.0
-			var meshes: Array = preload("res://scenes/common/clay.gd").bundle(wanted)["parts"].values()
+			var meshes: Array = preload("res://scenes/common/clay.gd").bundle(wanted).get("parts", {}).values()
 			for item: Dictionary in view.world._props:
 				if item["refs"].is_empty() or (item["refs"][0][0] as MultiMesh).mesh not in meshes or (item["flat"] as Vector2).length() > 150.0:
 					continue
@@ -612,8 +635,9 @@ func _act(word: String) -> void:
 				if which < 0:
 					var spot: Vector2 = item["flat"]
 					view.walker.put(spot - spot.normalized() * away, spot.normalized())
-					break
-			await wait(1.2)
+					await wait(1.2)
+					return
+			push_error("찍기용 물건을 찾지 못했습니다. %s" % value)
 		"close":
 			await _close_to(int(value))
 			view = _main.view
@@ -652,9 +676,13 @@ func _act(word: String) -> void:
 			await wait(maxf(0.6, float(value)))
 		"press":
 			var sheet: Control = _main.sheet()
-			var buttons: Array = sheet.find_children("*", "BaseButton", true, false).filter(func(button: BaseButton) -> bool: return value in str(button.get("text")) or Say.t(value) in str(button.get("text")))
-			if not buttons.is_empty():
-				buttons[0].pressed.emit()
+			var under: Node = sheet if sheet != null else _main._view_ui
+			var buttons: Array = under.find_children("*", "BaseButton", true, false).filter(func(button: BaseButton) -> bool:
+				return button.is_visible_in_tree() and not button.disabled and (value in str(button.get("text")) or Say.t(value) in str(button.get("text"))))
+			if buttons.is_empty() or value.is_empty():
+				push_error("찍기용 단추를 찾지 못했습니다. %s" % value)
+				return
+			buttons[0].pressed.emit()
 			await wait(1.0)
 		"wait":
 			await wait(float(value))
@@ -687,9 +715,14 @@ func _act(word: String) -> void:
 			await wait(1.6)
 		"met":
 			# 이곳 이웃들과 이미 인사한 사이로 만든다. met=draw 처럼 주면 첫인사가 그 몸짓이었던 것으로 적는다
+			# met=old 는 첫인사를 적어 두기 전의 저장. 0번 이웃만 만났다.
 			_change(func(state: Dictionary) -> void:
 				var here: String = state["ship"]["body_id"]
 				var bond := Schema.new_bond()
+				if value == "old":
+					bond["greeted"] = [0]
+					state["bonds"][here] = bond
+					return
 				bond["greeted"] = range(_main.session.balance.native_count(here))
 				bond["plays"] = 1
 				if not value.is_empty() and value != "met":
@@ -703,7 +736,16 @@ func _act(word: String) -> void:
 			_change(func(state: Dictionary) -> void: state["mail"] = int(value))
 		"lost":
 			# 주소가 지워진 편지를 들고 있는 여행. lost=<편지>+<엉뚱한 곳에 보여 준 수>+<주인을 찾은 수>+<분류대에 꽂은 수>
+			# lost=l06 처럼 수를 생략하면 모두 0이다. 구분자가 없으면 get_slice 는 l06을 그대로 돌려준다.
+			var parts := value.split("+")
+			var held := parts[0]
+			var asked := int(parts[1]) if parts.size() > 1 else 0
+			var done := int(parts[2]) if parts.size() > 2 else 0
+			var shelf := int(parts[3]) if parts.size() > 3 else 0
 			var all: Array = preload("res://src/content/lost_mail.gd").all()
+			if not all.any(func(letter: Dictionary) -> bool: return letter["id"] == held):
+				push_error("찍기용 편지를 찾지 못했습니다. %s" % held)
+				return
 			_change(func(state: Dictionary) -> void:
 				var worlds: RefCounted = _main.session.worlds
 				for place: String in worlds.world_ids():
@@ -713,7 +755,6 @@ func _act(word: String) -> void:
 					state["bonds"][place] = bond
 					if place not in state["discovered"]:
 						state["discovered"].append(place)
-				var held := value.get_slice("+", 0)
 				var others: Array = worlds.world_ids().filter(func(place: String) -> bool: return place not in [Schema.EARTH, state["ship"]["body_id"]] and all.all(func(letter: Dictionary) -> bool: return letter["id"] != held or letter["to"] != place))
 				# 엉뚱하게 보여 준 첫 곳은 받는 이와 닮은 마을로
 				var twin: String = all.filter(func(letter: Dictionary) -> bool: return letter["id"] == held)[0].get("alike", {}).get("place", "")
@@ -722,9 +763,9 @@ func _act(word: String) -> void:
 					others.push_front(twin)
 				state["mail"] = 8
 				state["slips"] = ["neighbour", "lost"]
-				state["lost"] = {"held": held, "asked": {held: others.slice(0, int(value.get_slice("+", 1)))} if int(value.get_slice("+", 1)) > 0 else {}, "spent": 14,
-						"done": all.map(func(letter: Dictionary) -> String: return letter["id"]).filter(func(id: String) -> bool: return id != held).slice(0, int(value.get_slice("+", 2))),
-						"shelf": int(value.get_slice("+", 3))})
+				state["lost"] = {"held": held, "asked": {held: others.slice(0, asked)} if asked > 0 else {}, "spent": 14,
+						"done": all.map(func(letter: Dictionary) -> String: return letter["id"]).filter(func(id: String) -> bool: return id != held).slice(0, done),
+						"shelf": shelf})
 			if view.has_method("_find_use") and view._rack != null:
 				view._rack.fill(_main.session.state(), _main.session.worlds.world_ids())
 			await wait(0.4)
@@ -768,12 +809,6 @@ func _act(word: String) -> void:
 		"calm":
 			# 움직임 줄이기. calm=1 켜기, calm=0 끄기(설정 파일에 남으므로 끝에 꺼 둔다)
 			preload("res://src/ui/settings.gd").set_value("calm", value == "1")
-		"met":
-			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>, met=old 는 첫인사를 적어 두기 전의 저장
-			_change(func(state: Dictionary) -> void:
-				var bond := Schema.new_bond()
-				bond.merge({"greeted": [0], "hello": {} if value == "old" else {"kind": value, "who": 0}}, true)
-				state["bonds"][_main.session.state()["ship"]["body_id"]] = bond)
 		"short":
 			# 편지를 전하러 가는데 연료가 모자란 때. short=<한 일 수>  0 아무것도, 1 놀이 한 판, 2 놀이와 다른 이웃과의 인사
 			_change(func(state: Dictionary) -> void:
@@ -815,12 +850,6 @@ func _act(word: String) -> void:
 			var bridge: Dictionary = view.world.scenery.bridges[mini(int(value), view.world.scenery.bridges.size() - 1)]
 			view.walker.put(bridge["flat"] - bridge["way"].rotated(0.35) * 24.0, bridge["way"])
 			await wait(1.2)
-		"hill":
-			# 산 앞, 또는 hill=번호+top 이면 꼭대기
-			var hill: Dictionary = view.world.scenery.hills[int(value.get_slice("+", 0))]
-			var way: Vector2 = hill["flat"].normalized()
-			view.walker.put(hill["flat"] - way * (0.0 if value.ends_with("top") else float(hill["radius"]) + 24.0), way)
-			await wait(1.2)
 		"step":
 			# 앞으로 몇 초 걷는다
 			Input.action_press("u360_forward")
@@ -860,12 +889,6 @@ func _act(word: String) -> void:
 		"company":
 			await _befriend(int(value))
 			await wait(3.0)
-		"met":
-			# 이곳 이웃 모두와 인사한 다음
-			var here: String = _main.session.state()["ship"]["body_id"]
-			for index: int in range(_main.session.balance.native_count(here)):
-				_main.session.dispatch({"type": "GREET", "place_id": here, "neighbour_id": index})
-			await wait(0.4)
 		"treasure":
 			view.open_map_sheet()
 			await wait(1.0)
@@ -917,8 +940,8 @@ func _act(word: String) -> void:
 		"next":
 			view.toggle_dance()
 			await wait(0.6)
-		"wait":
-			await wait(float(value))
+		_:
+			push_error("찍기용 동작을 찾지 못했습니다. %s" % word)
 
 
 ## 이곳 기지가 스스로 자란 모습(찍기 전용).

@@ -15,7 +15,7 @@ pictures=("$OUT"/*.png)
 if [ "$code" = 0 ]; then
   if [ "$expected" -lt 1 ] || [ "${#pictures[@]}" != "$expected" ] || [ "$(grep -c '^찍음 ' "$OUT.log")" != "$expected" ]; then
     echo "그림 수가 맞지 않다. ${#pictures[@]}장 / $expected장"; code=5
-  elif grep -qE 'SCRIPT ERROR|SHADER ERROR|ERROR: Lambda capture|Failed to link|모형( 조각)?이 없습니다' "$OUT.log"; then
+  elif grep -qE 'SCRIPT ERROR|SHADER ERROR|ERROR: (Lambda capture|찍기용)|Failed to link|모형( 조각)?이 없습니다' "$OUT.log"; then
     code=2
   fi
 fi
