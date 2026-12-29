@@ -586,6 +586,15 @@ func _centre(tag: Control, lift: float = 44.0) -> void:
 		var room: float = size.x - from
 		if paper is Control:                  # 글이 긴 말에서는 목적지 종이까지 닿으므로 그 앞에서 멈추게 줄인다
 			room = size.x - 36.0 - Touch.side - paper.size.x * Touch.grow - 16.0 - from
+		if tag == _help and _help.get_child_count() > 0:
+			# 0.8배로 줄여도 다 못 들어가면 뒤의 것부터 뺀다. 줄만 줄이면 떠나기 단추를 덮는다
+			var groups: Array = _help.get_child(-1).get_children()
+			for group: Control in groups:
+				group.visible = true
+			for index: int in range(groups.size() - 1, 0, -1):
+				if tag.get_combined_minimum_size().x * 0.8 <= room:
+					break
+				groups[index].visible = false
 		tag.scale = Vector2.ONE * clampf(room / maxf(tag.get_combined_minimum_size().x, 1.0), 0.8, 1.0)
 		tag.offset_left = from + tag.get_combined_minimum_size().x * tag.scale.x * 0.5 - size.x * 0.5
 		tag.offset_right = tag.offset_left

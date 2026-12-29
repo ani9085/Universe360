@@ -63,6 +63,7 @@ func prepare() -> void:
 
 
 func begin() -> void:
+	board_heed = (SLOTS[0] as Rect2).merge(SLOTS[1])   # 재료를 올리는 두 칸
 	var asks: Array = Items.WISHES.filter(func(one: Dictionary) -> bool: return one["tier"] == tier)
 	var pick := 0 if not _asked.has(tier) and tier == 0 else rng.randi() % asks.size()
 	if _asked.has(tier) and pick == _asked[tier]:

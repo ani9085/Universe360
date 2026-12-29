@@ -74,6 +74,7 @@ var time := 0.0                ## 놀이를 시작한 뒤 흐른 시간
 var stage: Node3D              ## 3D 무대. 중계소에서는 null
 var board: Control             ## 그림판(style 이 board 일 때)
 var board_size := Vector2(1080, 700)
+var board_heed := Rect2()      ## 그림판 안에서 지금 봐야 할 자리. 말풍선이 덮지 않는다
 var place := ""
 var _utter: Node
 var hero_id := "haru"
@@ -1240,6 +1241,11 @@ func _place_balloon() -> void:
 				if not body.intersects(Rect2(_inside(other, own), own)):
 					spot = _inside(other, own)
 					break
+	if board != null and board_heed.has_area():
+		# 휴대폰과 태블릿에서는 그림판이 넓어 이웃의 말이 판 위로 온다. 봐야 할 자리는 비켜서 위에, 위가 좁으면 아래에 적는다
+		var heed := Rect2(on_board(board_heed.position), board_heed.size * board.scale)
+		if heed.intersects(Rect2(spot, own)):
+			spot.y = heed.position.y - own.y - 6.0 if heed.position.y - own.y - 6.0 >= 112.0 else heed.end.y + 6.0
 	_balloon.position = spot.round()
 
 
