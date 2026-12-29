@@ -463,11 +463,13 @@ func _refresh_task(state: Dictionary) -> void:
 	var asks: bool = not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
 	var giver: String = postage.giver(state)
 	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [], "" if giver == state["ship"]["body_id"] else _session.catalog.short_name(giver))
-	var key := "%s|%s" % [task.get("id", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
+	var key := "%s|%s|%s" % [task.get("id", ""), task.get("title", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
 	if key == _task_key:
 		return
 	var changed := not _task_key.is_empty() and _task_key.get_slice("|", 0) != str(task.get("id", ""))
 	_task_key = key
+	# 먼 외계행성 주소는 한 줄에 적으면 가운데 소식 쪽지 밑으로 들어간다.
+	_task_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if state["ship"]["mode"] == Schema.FLIGHT else TextServer.AUTOWRAP_OFF
 	if task.is_empty() and Demo.on:
 		_task_title.text = Say.t("체험판의 편지를 모두 전했어요")
 		_task_hint.text = Ui.keep(Say.t("네 별에서 마음껏 놀아요. 다음 편지는 정식 게임에서 이어져요."))
@@ -476,7 +478,7 @@ func _refresh_task(state: Dictionary) -> void:
 		var boxes: int = _session.balance.boxes(state).size()
 		_task_hint.text = Ui.keep(Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes)
 	else:
-		_task_title.text = Say.tight(task["title"])
+		_task_title.text = Ui.keep(task["title"]) if state["ship"]["mode"] == Schema.FLIGHT else Say.tight(task["title"])
 		_task_hint.text = Ui.keep(task["hint"])
 	if changed and not Settings.value("calm"):
 		var tween := _task_title.create_tween()
@@ -503,6 +505,18 @@ func set_duel(on: bool) -> void:
 	_task.visible = not on
 	for tool: Button in [_album_tool, _stamps_tool, _base_tool, _map_tool]:
 		tool.visible = not on
+
+
+## 비행 중 왼쪽(손가락)과 오른쪽(글쇠)의 물건 단추와 쪽지를 빼고 남는 가로 자리.
+func flight_room() -> Vector2:
+	var tools := _tools.get_global_rect()
+	for badge: Control in [_album_badge, _stamp_badge]:
+		if badge.is_visible_in_tree():
+			tools = tools.merge(badge.get_global_rect())
+	var rim := 24.0 + Touch.side
+	if Touch.on:
+		return Vector2(tools.end.x + 24.0, size.x - rim)
+	return Vector2(rim, tools.position.x - 24.0)
 
 
 ## 오른쪽 위 이름표의 아랫변. 지도의 목적지 종이가 그 밑에 붙는다.

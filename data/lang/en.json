@@ -6613,5 +6613,6 @@
 "새 여행을 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Couldn't save your new trip. Try again in a moment.",
 "읽은 우주 편지 %d통 · 소인 %d개": "Space letters read %d · Postmarked %d",
 "첫 편지가 가방에 있어요.": "The first letter is in your bag.",
-"여행 번호 %d": "Trip no. %d"
+"여행 번호 %d": "Trip no. %d",
+"맡은 편지는 %s에 전해요.": "Your letter goes to %s."
 }

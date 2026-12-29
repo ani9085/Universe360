@@ -506,7 +506,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -770,6 +770,9 @@ func _lost() -> void:
 		_check(found == (place == to), "받는 이가 %s" % ("맞다" if place == to else "아니다"))
 		await _shot("lost_right" if place == to else "lost_wrong")
 		if place == to:
+			var sheet: Control = _main.sheet()
+			var room: float = sheet.panel.global_position.y / sheet.get_viewport_rect().size.y
+			_check(room >= _main.view.walker.TALK_LONG, "소인이 찍힐 때 둘이 기뻐 뛸 자리가 있다(위쪽 %.1f%%)" % (room * 100.0))
 			await _press("편지 읽어 주기")
 			await _wait(0.8)
 			await _press("답장 받기")
@@ -2047,6 +2050,58 @@ func _recover() -> void:
 		return
 	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == shown["hero"] and _state()["world_seed"] == shown["world_seed"] and _state()["mail"] == shown["mail"] and _state()["ship"]["body_id"] == shown["ship"]["body_id"], 8.0), "예비 저장의 같은 세계·집배원·배달 수·행성에서 이어진다")
 	await _landed()
+
+
+## 지워진 편지를 들고 새 마을로 가는 지도. 우표값을 내는 세 가지 방법에서 쪽지와 출발 단추까지 본다.
+func _fees() -> void:
+	_note("■ 처음 만나는 마을의 우표값 안내 (옮김)")
+	var towns := ["proxima.b", "sol.neptune", "sol.mercury"]
+	_move(Schema.EARTH, false, func(state: Dictionary) -> void:
+		state["mail"] = 12
+		state["ship"]["fuel"] = 50
+		state["lost"] = Schema.new_lost()
+		state["lost"]["held"] = "l07"
+		for place: String in ["sol.pluto", "sol.venus", "sol.mars", "sol.uranus"]:
+			state["bonds"][place] = Schema.new_bond().merged({"points": 185, "greeted": [0, 1], "plays": 1, "best": 1}, true)
+			if place not in state["discovered"]:
+				state["discovered"].append(place)
+		for place: String in towns:
+			state["bonds"].erase(place)
+			state["discovered"].erase(place))
+	await _wait(1.2)
+	var paper: Control = _main.view.card
+	for place: String in towns:
+		_main.view.select(place, true)
+		await _wait(0.9)
+		var quote: Dictionary = _session().navigation.quote(_state(), place)
+		_check(quote["short"] == (place == "sol.neptune") and (quote["help"] > 0) == (place == "proxima.b"), "%s 우표값을 대는 방법이 다르다" % place)
+		_check(_reads("처음 가는 곳이에요. 지워진 편지를 보여 주면 단서만 받고, 우표값은 돌려받지 않아요."), "%s 첫 방문에는 단서만 얻는다고 적혀 있다" % place)
+		var box := paper.get_global_rect()
+		_check(paper.visible and box.position.y >= _main.hud.task_bottom() and paper.get_viewport_rect().encloses(box), "%s 목적지 종이 전체가 보인다 %s" % [place, box])
+		_check(absf(box.end.x - paper.get_viewport_rect().end.x + 36.0 + Touch.side) <= 1.0, "%s 짧은 종이도 긴 종이와 오른쪽 끝이 같다" % place)
+		if Touch.on:
+			_check(box.end.y <= paper.get_viewport_rect().end.y - 27.0, "%s 손가락으로 떠날 때도 지도의 아래 여백이 남는다" % place)
+			_check(not _main.hud._tools.get_global_rect().intersects(box), "%s 아래쪽 도구와 종이가 겹치지 않는다" % place)
+		var leave: BaseButton = _find("그래도 떠나기" if quote["short"] else _go_to(place), paper)
+		_check(leave != null and not leave.disabled and box.grow(1.0).encloses(leave.get_global_rect()), "%s 출발 단추까지 누를 수 있다" % place)
+		await _shot("fee_" + place.get_slice(".", 1))
+	# 본편은 프록시마, 이번에 찍은 곳은 수성. 도중에 길을 바꿔도 두 곳이 바뀌지 않아야 한다.
+	await _leave("sol.mercury")
+	if not _check(await _until(func() -> bool: return _main.view.get("flight") != null, 6.0), "고른 수성으로 떠난다"):
+		return
+	await _wait(1.3)
+	var hud: Control = _main.hud
+	var trip: Control = _main.view.flight._paper
+	var title: String = hud._task_title.text.replace(String.chr(0x2060), "")
+	_check(title.contains(Say.named(_session().catalog.short_name("sol.mercury"))), "지금 가는 수성이 큰 글로 보인다")
+	_check(hud._task_hint.text.replace(String.chr(0x2060), "").contains(Say.named(_session().catalog.short_name("proxima.b"))), "맡은 편지의 목적지는 작은 글로 보인다")
+	_check(not trip.get_global_rect().intersects(hud._tools.get_global_rect()), "봉투를 든 채 떠나도 메뉴가 비행 쪽지와 겹치지 않는다")
+	_check(trip.get_viewport_rect().encloses(trip.get_global_rect()), "비행 쪽지가 화면 안에 남는다")
+	await _shot("fee_flight")
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 20.0), "수성에 닿는다")
+	await _wait(1.0)
+	_check(_state()["ship"]["body_id"] == "sol.mercury" and int(_state()["ship"]["fuel"]) == 20 and int(_state()["lost"]["spent"]) == 0, "수성에서 처음 만난 이웃은 우표값 30을 돌려주지 않는다")
 
 
 ## 날다가 끄고, 다시 켜서 이어 난다.

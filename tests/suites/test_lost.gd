@@ -20,6 +20,7 @@ static func run(t: RefCounted) -> void:
 	_take(t)
 	_show(t)
 	_refund(t)
+	_postage_note(t)
 	_shelve(t)
 	_saves(t)
 	_playtest(t)
@@ -261,6 +262,35 @@ static func _refund(t: RefCounted) -> void:
 	_put(empty, "sol.earth.moon", Schema.ORBIT)
 	empty.dispatch({"type": "TRAVEL", "body_id": "sol.mars"})
 	t.eq(int(empty.state()["lost"]["spent"]), 0, "편지를 들지 않은 여행은 적지 않는다")
+
+
+## 지워진 편지와 이야기 편지를 한꺼번에 든 채, 연료가 넉넉할 때와 모자란 때의 지도를 함께 본다.
+static func _postage_note(t: RefCounted) -> void:
+	const Map := preload("res://scenes/cosmos/cosmos_view.gd")
+	t.suite("lost — 지워진 편지와 여행하는 값")
+	var state: Dictionary = SaveStore.new("res://docs/playtest/letter12.json").load_state()["state"]
+	# 이 파일은 지워진 편지가 열두 번째다. 본편도 열두 통째로 맞춰야 명왕성의 도움이 열린다.
+	state["mail"] = 12
+	state["lost"]["held"] = "l07"
+	var game := _seasoned()
+	for place: String in ["proxima.b", "sol.neptune", "sol.mercury"]:
+		state["bonds"].erase(place)
+		state["colonies"].erase(place)
+		state["discovered"].erase(place)
+		for fuel: int in [50, 160]:
+			state["ship"]["fuel"] = fuel
+			var quote: Dictionary = game.navigation.quote(state, place)
+			t.ok(quote["short"] or quote["ok"], "%s로 떠날 수 있다(%d)" % [place, fuel])
+			t.eq(quote["help"] > 0, place == "proxima.b" and fuel == 50, "%s 우체국에서 모자란 만큼 보탠다(%d)" % [place, fuel])
+			t.eq(quote["short"], place == "sol.neptune" and fuel == 50, "%s로 연료가 모자란 채 떠날 수 있다(%d)" % [place, fuel])
+			var note := Map._postage_note(state, place, quote, true)
+			t.ok("단서만" in note and "돌려받지 않아요" in note, "%s 첫 방문에 우표값 안내가 있다(%d)" % [place, fuel])
+			if fuel == 50 and place != "sol.mercury":
+				t.ok(not str(quote["message"]).is_empty() and note.contains(quote["message"]), "모자란 우표값과 도움말도 지운 곳이 없다")
+			t.ok("단서만" not in Map._postage_note(state, place, quote, false), "마을이 없는 곳에는 편지를 보여 주라고 하지 않는다")
+			var empty: Dictionary = state.duplicate(true)
+			empty["lost"]["held"] = ""
+			t.ok("단서만" not in Map._postage_note(empty, place, quote, true), "지워진 편지를 들지 않았을 때는 안내가 없다")
 
 
 static func _shelve(t: RefCounted) -> void:

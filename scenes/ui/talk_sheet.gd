@@ -647,12 +647,13 @@ func _show_lost(letter: Dictionary) -> void:
 		_say(Say.t("어, 이건 우리 그림이에요! 저한테 온 편지네요.") if _polite() else Say.t("어, 이건 우리 그림이야! 나한테 온 편지네!"))
 	else:
 		_say((Say.t("어, 이건 우리 그림이에요! %s에게 온 편지네요. 같이 읽어요.") if _polite() else Say.t("어, 이건 우리 그림이야! %s에게 온 편지네. 같이 읽자!")) % to)
-	_extra.add_child(scene.show_found(session, letter, wrong, _small, func() -> void:
+	var read := Ui.action(Say.t("편지 읽어 주기"), _read_lost.bind(letter, to))
+	_acts.add_child(read)
+	# 맞는 주소가 나타나면 봉투를 읽기 단추 아래에 놓는다. 말 아래에 길게 늘어뜨리면 기뻐 뛰는 얼굴이 잘린다.
+	_acts.add_child(scene.show_found(session, letter, wrong, _small, func() -> void:
 		Sfx.play("stamp")
 		cheered.emit("wow")
 	))
-	var read := Ui.action(Say.t("편지 읽어 주기"), _read_lost.bind(letter, to))
-	_acts.add_child(read)
 	Ui.focus(read)
 
 

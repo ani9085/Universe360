@@ -166,6 +166,10 @@ func _try(id: String, tier: int, place: String = "", pair: bool = false, team: b
 	var mashing := tier == 2 and not pair
 	var seconds := await _until_result(game, mashing)
 	var stars: int = game._earned if is_instance_valid(game) and game.phase == "result" else -1
+	if id == "swingby" and stars >= 0:
+		var last: String = game._planets[-1]["name"]
+		if game._round != game._planets.size() - 1 or not game._head.text.contains(last):
+			input_note += " 결과 그림이 마지막 행성(%s)과 달라짐" % last
 	var pair_note := "  %s : %s, %s" % [game.seat_name(0), game.seat_name(1), "힘 모으기" if team else "이긴 자리 %d" % game._winner] if pair else ""
 	var lost := stars == 1 and id in LUCK
 	var good := (stars >= 2 or lost) and input_note.is_empty()

@@ -265,6 +265,14 @@ static func _postage_of_letter(t: RefCounted) -> void:
 	t.ok(quote["ok"] and quote["fuel"] == 3 and quote["help"] == int(game.balance.route(Schema.EARTH, Schema.MARS)["fuel"]) - 3, "달에서 다 해냈으면 지구에 들렀다 가도 도움은 그대로다")
 	t.eq(game.navigation.quote(game.state(), Schema.MOON)["help"], 0, "할 일을 다 했으면 돌아가는 길은 더 돕지 않는다")
 	t.eq([game.navigation.stopover(game.state()), game.missions.current(game.state())["title"]], ["", "화성으로 떠나요"], "떠날 수 있게 되면 다시 화성을 가리킨다")
+	# 이야기 편지의 목적지는 화성이어도, 지워진 편지를 확인하러 달로 가는 동안에는 달이 먼저다.
+	t.fuel(game, 60)
+	t.ok(game.dispatch({"type": "TRAVEL", "body_id": Schema.MOON})["ok"], "다른 마을로 들른다")
+	var flying: Dictionary = game.missions.current(game.state())
+	t.ok("달로" in flying["title"] and "화성" not in flying["title"], "날아가는 동안 큰 글은 지금 가는 곳이다")
+	t.ok("화성" in flying["hint"] and flying["place_id"] == Schema.MARS and flying["id"] == task["id"], "작은 글은 맡은 편지를 기억한다")
+	game.router.step_ticks(int(game.state()["ship"]["travel_ticks_remaining"]))
+	t.eq(game.missions.current(game.state())["title"], "화성으로 떠나요", "다른 곳에 닿으면 편지를 전할 곳을 다시 안내한다")
 	# 편지를 받기 전에 미리 들러 놀아 둔 것도 그 마을에서 한 일이다
 	var early: RefCounted = t.session(360, false)
 	t.teleport(early, Schema.MARS)

@@ -857,15 +857,26 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		if quote["code"] != "DEMO":
 			data["rows"].append([Say.t("우표값"), Say.t("연료 %d. 지금 %d 있어요.") % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else Say.t("받지 않아요.")])
 		data["paid"] = int(quote["help"]) > 0
-		if not str(quote["message"]).is_empty():
-			data["note"] = quote["message"] if str(quote["tip"]).is_empty() else quote["tip"]
-		elif quote["ok"] and fare > 0 and LostMail.refunds(state, pick):
-			data["note"] = Say.t("전에 만난 마을이에요. 지워진 편지의 주인이 아니어도 우표값은 돌려받아요.")
-		elif quote["ok"] and fare > 0 and _session.worlds.has_world(pick) and LostMail.only_clue(state, pick):
-			data["note"] = Say.t("처음 가는 곳이에요. 지워진 편지를 보여 주면 단서만 받고, 우표값은 돌려받지 않아요.")
+		var note := _postage_note(state, pick, quote, _session.worlds.has_world(pick))
+		if not note.is_empty():
+			data["note"] = note
 		data["action"] = {"words": Say.t("%s 떠나기") % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
 		if quote["short"]:
 			data["second"] = {"words": Say.t("그래도 떠나기"), "call": func() -> void: _main.depart(pick, true)}
+
+
+static func _postage_note(state: Dictionary, target: String, quote: Dictionary, village: bool) -> String:
+	var fare := int(quote["fuel"]) + int(quote["help"])
+	var note: String = quote["message"] if str(quote["tip"]).is_empty() else quote["tip"]
+	# 우체국이 보태 주거나 연료가 모자란 채로 떠나도 첫 방문은 단서만 받는다.
+	if village and fare > 0 and (quote["ok"] or quote["short"]) and LostMail.only_clue(state, target):
+		var first := Say.t("처음 가는 곳이에요. 지워진 편지를 보여 주면 단서만 받고, 우표값은 돌려받지 않아요.")
+		return first if note.is_empty() else note + "\n" + first
+	if not note.is_empty():
+		return note
+	if quote["ok"] and fare > 0 and LostMail.refunds(state, target):
+		return Say.t("전에 만난 마을이에요. 지워진 편지의 주인이 아니어도 우표값은 돌려받아요.")
+	return ""
 
 
 func use() -> void:

@@ -56,7 +56,10 @@ func _post(state: Dictionary) -> Array:
 		if index > 0 or place != Schema.EARTH:
 			var reached: bool = mail > index or (mail == index and here)
 			var stop: String = _navigation.stopover(state) if mail == index and not reached else ""
-			if stop.is_empty():
+			if mail == index and state["ship"]["mode"] == Schema.FLIGHT and state["ship"]["destination_id"] != place:
+				# 가는 길에 다른 마을로 들러도 큰 글은 지금 향하는 곳, 작은 글은 맡은 편지다.
+				missions.append(_mission("go:%s" % post["id"], _travel_hint(state, place), Say.t("맡은 편지는 %s에 전해요.") % Say.named(name), false, place))
+			elif stop.is_empty():
 				missions.append(_mission("go:%s" % post["id"], Say.t("%s 떠나요") % Korean.josa(name, "으로"), _travel_hint(state, place), reached, place))
 			else:
 				missions.append(_mission("go:%s" % post["id"], Say.t("%s에 들러요") % Say.named(_catalog.short_name(stop)), _stop_hint(state, name), false, place))
