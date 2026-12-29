@@ -25,14 +25,103 @@ static func run(t: RefCounted) -> void:
 	_stands(t)
 	_shelf(t)
 	_readable(t)
+	_waiting(t)
+	_page(t)
+	_on_paper(t)
+
+
+class Yard extends Node3D:
+	func head_of(spot: Vector2) -> Vector2:
+		return spot
+
+	func shape_of(spot: Vector2) -> Rect2:
+		return Rect2(spot - Vector2(78, 70), Vector2(156, 310))
+
+
+static func _on_paper(t: RefCounted) -> void:
+	var guide := Rect2(20, 20, 493, 142)
+	var count := Rect2(790, 22, 339, 68)
+	for area: Rect2 in [Rect2(738, 54, 256, 104), Rect2(921, 85, 256, 104), Rect2(859, 86, 66, 59), Rect2(391, 124, 66, 59)]:
+		var clean := Game._below_papers(area, guide)
+		t.ok(not clean.intersects(guide) and not clean.intersects(count), "안내지와 편지 수 아래로 표정과 단서가 다 보인다 " + str(area.position))
+		t.eq([clean.position.x, clean.size], [area.position.x, area.size], "가리키는 이웃과 단서 크기가 그대로다")
+	var clear := Rect2(950, 196, 256, 104)
+	t.eq(Game._below_papers(clear, guide), clear, "처음부터 잘 보이면 그대로 둔다")
+	var game := Game.new()
+	game.stage = Yard.new()
+	game.add_child(game.stage)
+	game._folk = [Vector2(366, 310), Vector2(550, 333), Vector2(1551, 350)]
+	game._bubbles = {0: Rect2(238, 186, 256, 104), 1: Rect2(516, 250, 66, 59), 2: Rect2(1437, 228, 228, 95)}
+	game._prompt_box = Rect2(1401, 582, 286, 48)
+	game._prompt_for = 2
+	t.eq(game._target_at(Vector2(1645, 257)), 2, "우산 오른쪽 끝을 눌러도 봉투를 보여 준다")
+	t.eq(game._target_at(Vector2(258, 231)), 0, "왼쪽에 뜬 잠든 얼굴 바깥쪽도 누른다")
+	t.eq(game._target_at(Vector2(487, 267)), 0, "이웃 쪽지와 다른 사람 여백이 겹치면 쪽지를 고른다")
+	t.eq(game._target_at(Vector2(1410, 614)), 2, "보여 주기 표지 끝을 눌러도 된다")
+	game._clear_papers()
+	t.eq(game._target_at(Vector2(1410, 614)), -1, "사라진 표지는 누를 수 없다")
+	t.eq(game._target_at(Vector2(1645, 257)), -1, "다음 편지에 지난 표정이 남지 않는다")
+	t.eq(game._target_at(Vector2(1551, 370)), 2, "표정이 없어도 이웃을 눌러 걸어간다")
+	game.free()
+
+
+## 먼저 찍은 반쪽 소인의 물결선이 다른 집배원을 기다리는 글을 긋지 않아야 한다.
+static func _waiting(t: RefCounted) -> void:
+	var half := Half.new()
+	half.asks_seal = true
+	half.stamped = true
+	for who: int in [0, 1]:
+		half.who = who
+		for wide: int in [880, 924, 960]:
+			half.size = Vector2(wide, Game.HIGH)
+			for sorter: bool in [true, false]:
+				var room := half.words_room(sorter)
+				var edge := half.size.x - room.end.x if who == 0 else room.position.x
+				t.ok(edge >= Half.SEAL + 100.0 and room.size.x > 0.0, "봉투 너비 %d, %d번 분류 %s, 물결선 밖에 안내 글" % [wide, who, sorter])
+	half.free()
+
+
+## 도장을 찍은 손이 곧바로 다음 편지를 넘기지 않는다. 잠시 뒤에는 어느 쪽이든 넘길 수 있다.
+static func _page(t: RefCounted) -> void:
+	var game := Game.new()
+	game._step = "open"
+	for easy: bool in [false, true]:
+		game.easy = easy
+		game._clock = 1.5
+		game.press_by(0, "act")
+		t.eq(game._clock, 1.5, "소인을 찍고 난 직후에는 편지를 보여 준다")
+		for hand: int in [0, 1, 2]:
+			game._clock = 2.0
+			if hand == 2:
+				game.touch(Vector2.ZERO, "down")
+			else:
+				game.press_by(hand, "act")
+			t.ok(game._clock >= Game.OPEN_SECONDS * (1.4 if easy else 1.0), "더 기다리지 않고 다음 편지로 넘긴다(느긋하게 %s, 손 %d)" % [easy, hand])
+	game.free()
 
 
 ## 봉투에 적히는 글은 어느 말에서나 읽을 만한 크기로 남는다(1920×1080 의 가장 좁은 칸)
 static func _readable(t: RefCounted) -> void:
+	const Worlds := preload("res://src/content/worlds.gd")
 	var was: String = Say.tongue
+	var half := Half.new()
+	half.asks_seal = true
+	half.stamped = true
 	for tongue: String in Say.TONGUES:
 		Say.use(tongue)
 		var small: Array = []
+		var places := Worlds.load_default()
+		for id: String in places.hero_ids():
+			var name_: String = places.hero(id)["name"]
+			var line := Ui.keep(Say.t("%s 누르기를 기다려요.") % Game.Korean.josa(name_, "이"))
+			for who: int in [0, 1]:
+				half.who = who
+				for size_: Vector2 in [Vector2(924, Game.HIGH), Vector2(880, Game.HIGH + 40.0), Vector2(960, Game.HIGH + 40.0)]:
+					half.size = size_
+					half.words = 18 if size_.y == Game.HIGH else 22
+					for sorter: bool in [false, true]:
+						if Ui.penned(line, half.words_room(sorter).size, 30) < 18:
+							small.append([line, who, size_, sorter])
 		for table: Dictionary in [Mail.FACE_WORDS, Mail.THING_WORDS, Mail.HOME_WORDS]:
 			for id: String in table:
 				var told: String = Ui.keep(Say.t(table[id]))
@@ -44,7 +133,8 @@ static func _readable(t: RefCounted) -> void:
 				var two := mini(Ui.fitted(pair[0], "bold", 20, 104.0), Ui.fitted(pair[1], "bold", 20, 104.0)) if pair.size() == 2 else 0
 				if maxi(Ui.fitted(Say.t(table[id]), "bold", 22, 104.0), two) < 18:
 					small.append(Say.t(table[id]))
-		t.eq(small, [], "%s: 단서와 우표 이름이 읽을 만한 크기" % Say.TONGUES[tongue])
+		t.eq(small, [], "%s: 단서와 우표 이름과 기다리는 사람 이름이 읽을 만한 크기" % Say.TONGUES[tongue])
+	half.free()
 	Say.use(was)
 
 

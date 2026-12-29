@@ -107,6 +107,20 @@ func seal_at() -> Vector2:
 	return Vector2(_tear(), size.y * 0.54)
 
 
+## 분류 담당과 배달 담당이 지금 할 일을 읽는 자리.
+func words_room(sorter: bool) -> Rect2:
+	# 먼저 찍은 반쪽에는 소인의 물결 네 줄(반지름에서 98만큼)까지 자리를 내어 준다.
+	var margin := SEAL + 112.0 if stamped else SEAL + 26.0
+	if sorter:
+		var side := PAD + 14.0
+		return Rect2(side if who == 0 else margin, PAD + HEAD, size.x - side - margin, size.y - PAD * 2.0 - HEAD)
+	var first := slot_rect("face")
+	var last := slot_rect("thing")
+	var left := last.end.x + 22.0 if who == 0 else (margin if asks_seal else PAD + 10.0)
+	var right := size.x - (margin if asks_seal else PAD) if who == 0 else first.position.x - 22.0
+	return Rect2(left, first.position.y - 4.0, right - left, first.size.y + words + 8.0)
+
+
 # ───────────────────────── 그리기 ─────────────────────────
 
 func _draw() -> void:
@@ -123,8 +137,7 @@ func _draw() -> void:
 		if closed:
 			_draw_back()
 		elif asks_seal:
-			_draw_told(Rect2(PAD + 14.0, PAD + HEAD, size.x - PAD * 2.0 - SEAL - 44.0, size.y - PAD * 2.0 - HEAD) if who == 0
-					else Rect2(SEAL + 40.0, PAD + HEAD, size.x - PAD * 2.0 - SEAL - 44.0, size.y - PAD * 2.0 - HEAD))
+			_draw_told(words_room(true))
 		else:
 			_draw_drawer()
 	else:
@@ -257,11 +270,7 @@ func _draw_slots() -> void:
 				Vector2(area.get_center().x + off.x, area.end.y + words * 0.5 + 8.0), area.size.x + 12.0, Ui.INK_SOFT if id.is_empty() else Ui.INK)
 	if joined:
 		return
-	var first := slot_rect("face")
-	var last := slot_rect("thing")
-	var room := Rect2(last.end.x + 22.0, first.position.y - 4.0, size.x - last.end.x - 22.0 - (SEAL + 22.0 if asks_seal else PAD), first.size.y + words + 8.0) if who == 0 \
-			else Rect2((SEAL + 26.0) if asks_seal else PAD + 10.0, first.position.y - 4.0, first.position.x - 22.0 - ((SEAL + 26.0) if asks_seal else PAD + 10.0), first.size.y + words + 8.0)
-	_letter(told, room, 30)
+	_draw_told(words_room(false))
 
 
 ## 두 쪽이 붙은 다음 오른쪽에 드러나는 편지 한 줄

@@ -19,6 +19,7 @@ const NEAR := 6.4                      ## 이만큼 다가가면 무엇이 필�
 const ROOM := 4.6             ## 이웃의 몸을 뚫지 않게 떨어지는 거리
 const TOLD := 0.1                      ## 친구 기기에 자리를 알리는 틈(초)
 const HIGH := 316.0                    ## 봉투 반쪽의 키
+const TOP_EDGE := 96.0                 ## 가운데 별과 몇 번째 편지인지 알려 주는 종이 아래
 const OPEN_SECONDS := 7.5              ## 받는 이가 편지를 여는 장면
 const CARD_SECONDS := 5.2
 const TURNED := 3.6                    ## 역할이 바뀐 쪽의 테두리를 밝혀 두는 시간(초)
@@ -41,6 +42,8 @@ var _step := "work"                    ## work → open(받는 이가 편지를 
 var _clock := 0.0
 var _speech := {}                      ## {who, words, left}
 var _bubbles: Dictionary = {}          ## 이웃마다 지금 떠 있는 쪽지의 자리
+var _prompt_box := Rect2()           ## 봉투 보여 주기 표지와 그 아래 이웃
+var _prompt_for := -1
 var _seen: Dictionary = {}             ## 가까이 가 본 이웃
 var _since := 0.0
 var _sent := Vector2.INF
@@ -196,6 +199,7 @@ func begin() -> void:
 
 func _new_letter() -> void:
 	_step = "work"
+	_clear_papers()
 	_clock = 0.0
 	_aim = -1
 	_speech = {}
@@ -359,17 +363,31 @@ func touch(at: Vector2, kind: String) -> void:
 	if not is_mine(carrier) or mail.met:
 		return
 	# 이웃을 누르면 그 앞으로 가고, 앞에서 한 번 더 누르면 봉투를 보여 준다
+	var slot := _target_at(at)
+	if slot >= 0:
+		if _nearest() == slot:
+			_show_letter(slot)
+		else:
+			_aim = slot
+			_goals[carrier] = _beside(slot)
+		return
+	_aim = -1
+	_goals[carrier] = _inside_yard(_ground_at(at))
+
+
+func _target_at(at: Vector2) -> int:
+	# 가까이에서 세 칸으로 넓어지거나 안내지 아래로 내려온 종이도 그린 자리 그대로 누른다.
+	# 이웃 둘의 여백이 겹치면 맨 위에 그린 쪽지가 먼저다.
+	if _prompt_for >= 0 and _prompt_box.has_point(at):
+		return _prompt_for
+	for slot: int in range(_folk.size() - 1, -1, -1):
+		if _bubbles.has(slot) and _bubbles[slot].has_point(at):
+			return slot
 	for slot: int in range(_folk.size()):
 		var body: Rect2 = stage.shape_of(_folk[slot])
 		if _bubble_rect(slot).merge(body).has_point(at):
-			if _nearest() == slot:
-				_show_letter(slot)
-			else:
-				_aim = slot
-				_goals[carrier] = _beside(slot)
-			return
-	_aim = -1
-	_goals[carrier] = _inside_yard(_ground_at(at))
+			return slot
+	return -1
 
 
 ## 화면의 한 점이 가리키는 마당의 자리
@@ -620,9 +638,13 @@ func _drop_fact() -> void:
 	_fact = null
 
 
+func _reading_time() -> float:
+	return OPEN_SECONDS * (1.4 if easy else 1.0)
+
+
 func _skip() -> void:
 	if _step == "open" and _clock > 1.6:
-		_clock = maxf(_clock, OPEN_SECONDS)
+		_clock = maxf(_clock, _reading_time())
 	elif _step == "card" and _clock > 1.6:
 		_clock = maxf(_clock, CARD_SECONDS)
 
@@ -669,7 +691,7 @@ func play(delta: float) -> void:
 			_watch_near()
 		"open":
 			_walk_both(delta)
-			if _clock >= OPEN_SECONDS * (1.4 if easy else 1.0):
+			if _clock >= _reading_time():
 				_turn_page()
 				return
 		"card":
@@ -768,7 +790,11 @@ func _watch_near() -> void:
 func _look_on(_delta: float) -> void:
 	var paper: float = (HIGH if _halves.is_empty() else _halves[0].size.y) + 30.0
 	var tall := maxf(size.y, 200.0)
-	var middle := (96.0 + (tall - paper)) * 0.5 / tall             # 빈 곳의 한가운데가 화면 위에서 몇째인가
+	# 낮은 가로 화면에서는 세 칸짜리 쪽지가 가운데 이웃의 모자까지 내려온다.
+	# 빈 공간이 480보다 작을 때만 마당을 조금 내린다. 다가갈 때 화면은 움직이지 않는다.
+	var room := tall - paper - TOP_EDGE
+	var top := TOP_EDGE + clampf((480.0 - room) * 0.5, 0.0, 40.0)
+	var middle := (top + (tall - paper)) * 0.5 / tall             # 빈 곳의 한가운데가 화면 위에서 몇째인가
 	var narrow := maxf(1.0, 1.76 * size.y / maxf(size.x, 1.0))      # 태블릿처럼 옆이 좁은 화면에서는 더 물러난다
 	var far := 49.0 * narrow
 	var shift := (0.5 - middle) * 2.0 * far * tan(deg_to_rad(20.0))
@@ -781,7 +807,14 @@ func _look_on(_delta: float) -> void:
 
 # ───────────────────────── 그리기 ─────────────────────────
 
+func _clear_papers() -> void:
+	_bubbles.clear()
+	_prompt_box = Rect2()
+	_prompt_for = -1
+
+
 func paint(c: Control) -> void:
+	_clear_papers()
 	if phase == "intro" or phase == "result":
 		return
 	if _step == "card":
@@ -809,6 +842,13 @@ func _bubble_rect(slot: int) -> Rect2:
 	return Rect2(at - Vector2(90, 110), Vector2(180, 110))
 
 
+static func _below_papers(area: Rect2, tag: Rect2) -> Rect2:
+	area.position.y = maxf(area.position.y, TOP_EDGE)
+	if area.intersects(tag):          # 안내지가 펼쳐져 있는 동안에는 그 밑으로 내려온다
+		area.position.y = tag.end.y + 8.0
+	return area
+
+
 ## 이웃의 머리 위에 뜨는 쪽지. 멀리서는 표정만, 가까이 가면 고향과 필요한 물건까지 보인다. 번진 칸은 물음표로 보인다
 func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 	var gap: String = mail.plan()["gap"]
@@ -829,9 +869,7 @@ func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 	var words := 17.0 if close_ else 0.0
 	var area := Rect2(_bubble_at(slot) - Vector2(step * list.size() * 0.5 + 6.0, side + words + 26.0), Vector2(step * list.size() + 12.0, side + words + 16.0))
 	var tip := _bubble_at(slot)
-	var paper := Rect2(_tag.position, _tag.size * _tag.scale)
-	if _tag.visible and area.intersects(paper):          # 안내지가 펼쳐져 있는 동안에는 그 밑으로 내려온다
-		area.position.y = paper.end.y + 8.0
+	area = _below_papers(area, Rect2(_tag.position, _tag.size * _tag.scale) if _tag.visible else Rect2())
 	_bubbles[slot] = area
 	c.draw_style_box(Ui.box(Ui.STAMP_PAPER, 0, 0, 10), area)
 	if tip.y > area.end.y + 2.0:
@@ -857,6 +895,8 @@ func _draw_prompt(c: Control, slot: int) -> void:
 	var key_wide := 46.0 if Touch.on or name_ == "pad_act" else maxf(Ui.font("bold").get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x + 24.0, 38.0)
 	var area := Rect2(foot + Vector2(-(wide + key_wide + 44.0) * 0.5, 22.0), Vector2(wide + key_wide + 44.0, 48.0))
 	area.position.y = minf(area.position.y, _halves[0].position.y - 58.0)
+	_prompt_box = area
+	_prompt_for = slot
 	c.draw_style_box(_pip_paper(), area)
 	key_at(c, name_, Vector2(area.position.x + 16.0 + key_wide * 0.5, area.get_center().y))
 	words_at(c, told, Vector2(area.end.x - 16.0 - wide * 0.5, area.get_center().y), Ui.BODY)
@@ -873,10 +913,10 @@ func _draw_speech(c: Control) -> void:
 	var who: int = _speech["who"]
 	var bubble: Rect2 = _bubbles.get(who, Rect2(_bubble_at(who), Vector2.ZERO))
 	var area := Rect2(Vector2(_bubble_at(who).x - room.x * 0.5 - 20.0, bubble.position.y - room.y - 28.0), room + Vector2(40.0, 20.0))
-	if area.position.y < 96.0:                     # 위가 좁으면 쪽지 옆에 적는다
-		area.position.y = maxf(bubble.position.y, 96.0)
+	if area.position.y < TOP_EDGE:                     # 위가 좁으면 쪽지 옆에 적는다
+		area.position.y = maxf(bubble.position.y, TOP_EDGE)
 		area.position.x = bubble.end.x + 8.0 if bubble.get_center().x < size.x * 0.5 else bubble.position.x - area.size.x - 8.0
-	area.position = area.position.clamp(Vector2(16.0, 96.0), size - area.size - Vector2(16.0, 200.0))
+	area.position = area.position.clamp(Vector2(16.0, TOP_EDGE), size - area.size - Vector2(16.0, 200.0))
 	c.draw_style_box(_pip_paper(), area)
 	c.draw_multiline_string(font, area.position + Vector2(20.0 + (room.x - most) * 0.5, 10.0 + font.get_ascent(high)), kept, HORIZONTAL_ALIGNMENT_CENTER, most, high, -1, Ui.INK)
 
