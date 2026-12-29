@@ -7,6 +7,9 @@ const Run := preload("res://src/content/wingrun.gd")
 const Records := preload("res://src/ui/records.gd")
 const DECK := 2.4                         ## 호수 겉면에서 나루까지
 const WIDE := 11.0
+const WING_SIDE := 12.5                   ## 나란히 나는 날개콩은 나루 오른쪽(m)
+const LIGHT_HIGH := 31.0
+const LIGHT_SIZE := 2.1
 const GRADE := 0.22                       ## 한 걸음(1 m)에 오르내리는 높이의 한도(m)
 
 var run: RefCounted
@@ -74,7 +77,7 @@ func prepare() -> void:
 	_flap(0.0)
 	var s := _end - Run.PIER * Run.SHOW
 	stage.hero.global_transform = Transform3D((_frame(s, 1.5) * Basis(Vector3.UP, PI - 0.5)).scaled(Vector3.ONE * 3.5), _spot(s, 1.5, _deck(s)))
-	_stand(stage.guest, s - 1.0, -WIDE * 0.5 - 4.5, PI - 0.2)
+	_follow(0.0, s, _deck(s))
 	for number: int in range(stage.crowd.size()):
 		_seat(stage.crowd[number], s + 22.0 + number * 15.0, 1.0 if number % 2 == 0 else -1.0)
 	_look(_spot(s + 25.0, 5.0, _deck(s) + 9.0), _spot(s - 2.0, -1.5, _deck(s) + 4.5), _spot(s, 0.0, _deck(s)), 44.0)
@@ -96,7 +99,7 @@ func begin() -> void:
 func _seat(node: Node3D, s: float, hand: float) -> void:
 	node.visible = false
 	for tried: Array in [[0.0, 1.0], [0.0, -1.0], [6.0, 1.0], [6.0, -1.0], [-6.0, 1.0], [-6.0, -1.0]]:
-		var side: float = (WIDE * 0.5 + 9.0) * hand * tried[1]
+		var side: float = WING_SIDE + 9.0 if hand * tried[1] > 0.0 else -WIDE * 0.5 - 9.0
 		if _ground(s + tried[0], side) > stage.world.level + 0.2 and _roomy(_out(s + tried[0], side), 3.0):
 			_stand(node, s + tried[0], side, signf(side) * PI * 0.5)
 			node.visible = true
@@ -259,9 +262,9 @@ func _make_raft() -> Node3D:
 		var pole := _rod(0.4, 30.0, Ui.STAMP_PAPER, 0.25)
 		pole.position = Vector3(side * (big - 1.5), 15.0, 0)
 		_mast.add_child(pole)
-		var lamp := _ball(2.1, Ui.STAR)
+		var lamp := _ball(LIGHT_SIZE, Ui.STAR)
 		lamp.set_instance_shader_parameter("warm_glow", 0.8)
-		lamp.position = Vector3(side * (big - 1.5), 31.0, 0)
+		lamp.position = Vector3(side * (big - 1.5), LIGHT_HIGH, 0)
 		_mast.add_child(lamp)
 	# 두 깃대 사이의 가랜드
 	for step: int in range(1, 12):
@@ -277,7 +280,9 @@ func _make_raft() -> Node3D:
 ## 깃대는 멀리서 뗏목을 찾게 해 주는 것이다. 가까이 오면 물속으로 내려가 앞을 가리지 않는다.
 func _sink_mast() -> void:
 	var gap: float = run.target - run.s
-	_mast.position.y = -22.0 * (1.0 - smoothstep(7.0, 22.0, gap))
+	# 뗏목을 띄운 높이와 가장자리에서 수면이 휘어 내려간 만큼 더 내린다.
+	var depth := LIGHT_HIGH + LIGHT_SIZE + 2.0
+	_mast.position.y = -depth * (1.0 - smoothstep(7.0, 22.0, gap))
 
 
 ## 바람 주머니
@@ -345,6 +350,7 @@ func _next(turn: int) -> void:
 	_eye_s = run.s * Run.SHOW
 	_eye_high = 0.0
 	_raise = 0.0
+	_follow(0.0, _end + _eye_s, _deck(_end + _eye_s))
 	if turn > 0:
 		if run.wind > 0.1:
 			say(Say.t("뒤에서 바람이 밀어. 더 멀리 날아가!"), 2.6)
@@ -536,18 +542,19 @@ func _pose(delta: float, flap: bool = false) -> void:
 	arm.rotation = Vector3(-1.25 + absf(run.wind) * 1.25 + 0.06 * sin(time * 3.0), 0.0 if run.wind >= 0.0 else PI, 0)
 
 
-## 날개콩도 나란히 날아 준다.
+## 나루에서 달릴 때도 함께 간다. 두 번째 출발에 지난 뗏목에서 쫓아오거나 구경꾼을 가로지르지 않는다.
 func _follow(delta: float, s: float, high: float) -> void:
 	var guest: Node3D = stage.guest
-	if run.state == "run":
-		return
-	var side := 12.5
-	var pull := 1.0 - exp(-delta * 3.0)
-	var goal := _spot(s + 5.0, side, maxf(high, maxf(stage.world.level, _ground(s + 9.0, side) + 3.0)) + 2.4 + 0.6 * sin(time * 2.0))
-	if guest.global_position.distance_to(goal) > 60.0:
-		guest.global_position = _spot(s - 20.0, side + 6.0, high + 6.0)
+	var running: bool = run.state == "run"
+	var speed := smoothstep(0.0, Run.LIFT, run.v) if running else 1.0
+	var along := s + lerpf(-1.0, 5.0, speed)
+	var floor_ := maxf(stage.world.level, _ground(along, WING_SIDE))
+	var roof := maxf(high, floor_ + 1.0)
+	var goal := _spot(along, WING_SIDE, roof + lerpf(0.3, 2.4, speed) + 0.5 * sin(time * 2.0))
+	var pull := 1.0 if delta == 0.0 else 1.0 - exp(-delta * 5.0)
+	var turn := _frame(along, WING_SIDE) * Basis(Vector3.UP, (1.0 - speed) * PI * 0.5) * Basis(Vector3.RIGHT, -0.7 * speed)
 	guest.flying = 1.0
-	guest.global_transform = Transform3D((_frame(s, side) * Basis(Vector3.RIGHT, -0.7)).scaled(Vector3.ONE * 3.5), guest.global_position.lerp(goal, pull))
+	guest.global_transform = Transform3D(turn.scaled(Vector3.ONE * 3.5), guest.global_position.lerp(goal, pull))
 
 
 func _flap(spread: float) -> void:

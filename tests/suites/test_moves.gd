@@ -337,8 +337,9 @@ static func _pier(t: RefCounted) -> void:
 		var stage := Stage.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(stage)
 		stage.world = world
-		stage.hero = Node3D.new()
-		for part: Node in [stage.camera, stage.props, stage._lamp, stage.hero]:
+		stage.hero = Stage.Figure.new().setup("haru", {"size": 3.5})
+		stage.guest = Stage.Figure.new().setup("bean", {"size": 3.5})
+		for part: Node in [stage.camera, stage.props, stage._lamp, stage.hero, stage.guest]:
 			stage.add_child(part)
 		game.stage = stage
 		game.run = Run.new().setup(0, false)
@@ -377,9 +378,70 @@ static func _pier(t: RefCounted) -> void:
 		t.ok(air >= 0, "세계 %d에서 나루가 언덕 위로 %.2f m" % [seed_, air])
 		t.ok(boards == 49 and gap < 0.05, "세계 %d에서 발과 널빤지 사이 %.2f m" % [seed_, gap])
 		t.ok(rise < 0.30, "세계 %d에서 1 m 달릴 때 나루 높이 차이 %.2f m" % [seed_, rise])
+		_escort(t, game, start, seed_)
+		_lamps(t, game, seed_)
 		stage.free()
 		game.free()
 		world.free()
+
+
+## 첫 뗏목에 못 내리면 같은 거리에 다시 도전한다. 그때 날개콩이 호수에서 기다리다 순간이동하면 안 된다.
+static func _escort(t: RefCounted, game: Control, start: float, seed_: int) -> void:
+	var stage: Node3D = game.stage
+	var friend: Node3D = stage.guest
+	for index: int in range(4):
+		var spectator := Node3D.new()
+		stage.add_child(spectator)
+		stage.crowd.append(spectator)
+		game._seat(spectator, start + 22.0 + index * 15.0, 1.0 if index % 2 == 0 else -1.0)
+	game.run.ready(0)
+	friend.global_position = game._spot(game._end + game.run.target * Run.SHOW, 12.5, 4.5)
+	game._next(1)
+	var first := friend.global_position
+	var runner: Vector3 = game._spot(start, 0.0, game._deck(start))
+	t.ok(first.distance_to(runner) < 20.0, "세계 %d에서 다음 출발도 나란히 선다 %.1f m" % [seed_, first.distance_to(runner)])
+	var closest := INF
+	var farthest := 0.0
+	var step := 0.0
+	var before := first
+	for tick: int in range(270):
+		var s := start + tick * 0.35
+		game.run.state = "run" if tick < 64 else "air"
+		game.run.v = minf(Run.LIFT, tick * 0.10)
+		game._follow(TICK, s, game._deck(s))
+		var at := friend.global_position
+		var main: Vector3 = game._spot(s, 0.0, game._deck(s))
+		step = maxf(step, before.distance_to(at))
+		farthest = maxf(farthest, main.distance_to(at))
+		for spectator: Node3D in stage.crowd:
+			if spectator.visible:
+				var apart := at.normalized().angle_to(spectator.global_position.normalized()) * PlanetMap.RADIUS
+				closest = minf(closest, apart)
+		before = at
+	t.ok(step < 1.5 and farthest < 22.0, "세계 %d에서 한 걸음 %.2f m, 가장 멀 때 %.2f m" % [seed_, step, farthest])
+	t.ok(closest > 6.5, "세계 %d에서 날개콩과 구경꾼 사이 %.2f m" % [seed_, closest])
+
+
+## 뗏목 표시는 멀리서만 필요하다. 가운데 깃발뿐 아니라 양옆 등까지 둥근 수면 아래로 내려가는지 본다.
+static func _lamps(t: RefCounted, game: Control, seed_: int) -> void:
+	game.run.ready(0)
+	game._place_raft()
+	var before := INF
+	var level: float = PlanetMap.RADIUS + game.stage.world.level
+	for gap: float in [28.0, 21.0, 17.0, 11.0, 7.0, Run.RAFT, 0.0, -2.0]:
+		game.run.s = game.run.target - gap
+		game._sink_mast()
+		var top := -INF
+		for part: MeshInstance3D in game._mast.get_children():
+			var bounds := part.mesh.get_aabb()
+			for corner: int in range(8):
+				top = maxf(top, part.to_global(bounds.get_endpoint(corner)).length() - level)
+		if gap > 22.0:
+			t.ok(top >= 31.0, "세계 %d에서 멀리 있는 뗏목의 등이 보인다" % seed_)
+		if gap <= 7.0:
+			t.ok(top < 0.0, "세계 %d에서 %.1f m 남으면 등이 수면 아래에 있다(높이 %.2f m)" % [seed_, gap, top])
+		t.ok(top <= before + 0.001, "뗏목에 가까워질수록 표시가 내려간다")
+		before = top
 
 
 static func _wingrun(t: RefCounted) -> void:
