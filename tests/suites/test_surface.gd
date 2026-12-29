@@ -144,6 +144,10 @@ static func _arrive_together(t: RefCounted) -> void:
 			for other: int in range(feet.size()):
 				var gap := PlanetMap.RADIUS * foot.angle_to(feet[other])
 				t.ok(gap > 3.4, "%d번 지구의 %d번과 %d번 사이 %.2fm" % [world_seed, other, feet.size(), gap])
+				# 땅에서 멀어도 앞뒤로 한 줄이면 뒤에 선 친구의 투구가 내 가방을 가린다.
+				var across: Vector3 = view.walker.heading.cross(foot).normalized()
+				var side_gap := absf((feet[other] - foot).dot(across)) * PlanetMap.RADIUS
+				t.ok(side_gap >= 2.9, "%d번 지구의 %d번과 %d번은 첫 시야에서도 옆으로 떨어진다(%.2fm)" % [world_seed, other, feet.size(), side_gap])
 			feet.append(foot)
 		view.walker.free()
 		view.folk.free()

@@ -302,7 +302,12 @@ func _guest_trip(number: int) -> void:
 		return
 	if not await _until(func() -> bool: return _on_ground(Schema.EARTH) and _main.view.crew != null and _main.view.crew.people.has(0), "선장이 보인다"):
 		return
-	_ok(_gap(0, _main.view.walker.normal) > 3.4, "선장과 겹치지 않게 내렸다(%.1fm)" % _gap(0, _main.view.walker.normal))
+	var feet: Vector3 = _main.view.walker.normal
+	var gap := _gap(0, feet)
+	_ok(is_finite(gap) and gap > 3.4, "선장과 겹치지 않게 내렸다(%.1fm)" % gap)
+	var across: Vector3 = _main.view.walker.heading.cross(feet).normalized()
+	var side := absf(across.dot(_main.view.crew.people[0]["way"] - feet)) * RADIUS
+	_ok(side >= 2.9, "내 앞에 선장과 나란히 보일 틈이 있다(옆으로 %.1fm)" % side)
 	_ok(_main.session.visiting() and _main.session.hero_id() == link.crew[link.seat], "나는 %s 로 걷는다" % _main.session.hero_id())
 	await _wait(1.0)
 	var mine: int = link.seat
@@ -324,8 +329,9 @@ func _guest_trip(number: int) -> void:
 		_ok(Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다")
 	if not await _until(func() -> bool: return _on_ground(Schema.MOON), "선장을 따라 달에 내렸다", 200.0):
 		return
-	await _until(func() -> bool: return _moving(0)[1] == "love", "선장이 춤추며 하트 눈을 한 것이 보인다: %s" % [_moving(0)], 60.0)
-	_ok(not _moving(0)[0].is_empty(), "선장이 추는 춤이 보인다: %s" % _moving(0)[0])
+	await _until(func() -> bool: return _moving(0)[1] == "love", "선장이 하트 눈을 한 것이 보인다", 60.0)
+	var shown := _moving(0)
+	_ok(not shown[0].is_empty() and shown[1] == "love", "선장의 춤과 하트 눈이 함께 보인다: %s" % [shown])
 	if mine == 1:
 		await _until(func() -> bool: return not _main.view._landing, "로켓에서 내렸다")
 		_main.view.toggle_dance()

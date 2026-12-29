@@ -554,7 +554,7 @@ func _open_lobby() -> void:
 	_main.link.crew_changed.emit()
 
 
-## friends=<세계>[/slip][/walk][/dance]  친구 둘과 한 행성에 선 모습. /land는 네 사람이 내려설 자리를 게임과 같은 방법으로 고른다.
+## friends=<세계>[/slip][/walk][/dance]  친구 둘과 한 행성에 선 모습. /land[/seat1|seat2|seat3][/above]로 네 자리에서 본다.
 func _friends(place: String, parts: PackedStringArray) -> void:
 	_stage(place, true)
 	await wait(3.0)
@@ -565,8 +565,14 @@ func _friends(place: String, parts: PackedStringArray) -> void:
 	await wait(0.6)
 	var walker: Node3D = _main.view.walker
 	if "land" in parts:
+		# 네트워크상의 역할은 바꾸지 않고, 내 자리와 한 친구의 자리만 맞바꾼다.
+		var mine := 0
+		for other: int in [1, 2, 3]:
+			if "seat%d" % other in parts:
+				mine = other
 		for who: int in [1, 2, 3, 0]:
-			_main.view._face_someone(SurfaceView.STAND[who])
+			var seat := mine if who == 0 else (0 if who == mine else who)
+			_main.view._face_someone(SurfaceView.STAND[seat])
 			if who != 0:
 				_main.link._seen(who, place, {"way": walker.normal, "heading": walker.heading, "speed": 0.0, "up": 0.0, "doing": 0})
 		if "above" in parts:

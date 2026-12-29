@@ -76,8 +76,8 @@ const EARSHOT := 90.0          ## 이만큼 안에 있는 친구의 말만 소�
 const COMPANY: Array = [Vector2(7.5, 4.5), Vector2(-7.5, 4.5), Vector2(12.5, 10.0)]   ## 길동무가 걷는 자리(옆, 뒤)
 
 var world: Node3D
-## 선장과 로켓 사이로 한 줄 더 선다. 발까지 바위 없는 원 안에 둔다(로켓 쪽으로 -x, 뒤로 -y 미터).
-const STAND := [Vector2.ZERO, Vector2(-4.6, 0.6), Vector2(1.0, -5.0), Vector2(-3.6, -4.4)]
+## 앞줄 사이로 뒷줄의 모자가 보이게 엇갈려 선다. 발까지 바위 없는 원 안에 둔다(로켓 쪽으로 -x, 뒤로 -y 미터).
+const STAND := [Vector2.ZERO, Vector2(-6.2, -0.6), Vector2(-3.1, -7.2), Vector2(-9.3, -10.0)]
 
 var walker: Node3D
 var folk: Node3D
