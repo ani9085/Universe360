@@ -8,3 +8,4 @@
 *.ttf binary
 *.otf binary
 *.wav binary
+*.ps1 text eol=crlf

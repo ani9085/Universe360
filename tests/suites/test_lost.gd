@@ -9,6 +9,7 @@ const Doodles := preload("res://src/content/doodles.gd")
 const Alien := preload("res://src/content/alien.gd")
 const Wire := preload("res://src/link/wire.gd")
 const LostRack := preload("res://scenes/surface/lost_rack.gd")
+const SaveStore := preload("res://src/core/save_store.gd")
 
 const MET: Array = ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury"]
 
@@ -21,6 +22,19 @@ static func run(t: RefCounted) -> void:
 	_refund(t)
 	_shelve(t)
 	_saves(t)
+	_playtest(t)
+
+
+## 사람에게 해 보게 할 때 켜는 저장(tools/playtest.ps1 -Letter)이 지금 판에서도 열리고, 그 편지가 가방에 들어 있다
+static func _playtest(t: RefCounted) -> void:
+	for number: int in [5, 12]:
+		var loaded: Dictionary = SaveStore.new("res://docs/playtest/letter%d.json" % number).load_state()
+		t.ok(loaded["ok"], "시험용 저장이 열린다: 편지 %d %s" % [number, loaded["message"]])
+		if loaded["ok"]:
+			t.eq(loaded["state"]["lost"]["held"], "l%02d" % number, "그 편지를 들고 있다")
+			t.ok(LostMail.of("l%02d" % number)["to"] in loaded["state"]["discovered"], "주인의 마을에 가 본 여행이다")
+	var tool := FileAccess.get_file_as_bytes("res://tools/playtest.ps1")
+	t.eq(tool.slice(0, 3), PackedByteArray([0xEF, 0xBB, 0xBF]), "켜 주는 도구의 맨 앞에 UTF-8 표시가 있다. 없으면 윈도우의 PowerShell 이 한글을 잘못 읽어 확인을 건너뛴다")
 
 
 static func _session() -> RefCounted:
@@ -98,6 +112,17 @@ static func _words(t: RefCounted) -> void:
 				t.ok(not rest.contains(bits[index].to_lower()), tag + "%s: 가린 말이 다른 줄에 없다(%s)" % [tongue, bits[index]])
 			t.ok(bits.size() >= 3, tag + "%s: 얼룩에 가린 말이 있다" % tongue)
 		t.ok(not str(letter["reply"]).is_empty() and not str(letter["why"]).is_empty(), tag + "답장과 까닭이 있다")
+	# 닮은 마을에 잘못 보여 주면 무엇이 다른지 짚어 준다. 어려운 편지는 모두 그런 마을이 하나씩 있다
+	for letter: Dictionary in all:
+		var one: Dictionary = letter.get("alike", {})
+		var tag := "지워진 편지 %s " % letter["id"]
+		t.ok(not one.is_empty() or int(letter["stars"]) == 1, tag + "받는 이와 닮은 마을이 있다")
+		if one.is_empty():
+			continue
+		var from: String = str(letter["from"]).get_slice(",", 0)
+		t.ok(one["place"] != letter["to"] and one["place"] in session.worlds.world_ids() and session.catalog.short_name(one["place"]) != from, tag + "닮은 마을은 받는 곳도 보낸 곳도 아니다")
+		t.ok(not str(one["says"]).contains(session.catalog.short_name(letter["to"])), tag + "닮은 마을 이웃이 답을 그대로 말하지는 않는다")
+		t.eq([LostMail.alike(letter, one["place"]), LostMail.alike(letter, letter["to"])], [one["says"], ""], tag + "그 마을에서만 그 말을 한다")
 	t.eq(ids.size(), 12, "편지의 이름이 모두 다르다")
 	t.eq(to.size(), 12, "받는 곳이 모두 다르다")
 	for stars: int in [1, 2, 3]:

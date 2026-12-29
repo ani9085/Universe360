@@ -1,5 +1,5 @@
 @echo off
-rem UNIVERSE 360 launcher. Needs Godot 4.7.2. Set the GODOT environment variable to override the engine path.
+rem Dear Universe launcher. Needs Godot 4.7.2. Set the GODOT environment variable to override the engine path.
 if "%GODOT%"=="" set "GODOT=C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64.exe"
 if not exist "%GODOT%" (
   echo Godot was not found: %GODOT%
@@ -7,4 +7,4 @@ if not exist "%GODOT%" (
   pause
   exit /b 1
 )
-start "UNIVERSE 360" "%GODOT%" --path "%~dp0."
+start "Dear Universe" "%GODOT%" --path "%~dp0."
