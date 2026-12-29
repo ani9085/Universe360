@@ -22,6 +22,7 @@ var _clock := 0.0
 var _limit := 5.0
 var _last := -1
 const AGAIN := 3.2                         ## 처음 틀린 고갯짓을 천천히 다시 보여 주는 시간(초)
+const PICKED := 0.5                        ## 틀린 답에 표시가 남아 있는 시간(초)
 var _showed := false
 var _again := false
 var _missed: Array = []                    ## 마지막에 틀린 것 [시킨 말, 이웃의 손]
@@ -205,6 +206,8 @@ func play(delta: float) -> void:
 	if _nod >= 0:
 		var swing := sin(_clock * NOD_SWING) if _state == "ask" else (sin(_clock * NOD_SWING * 0.5) if _again else 0.0)
 		stage.guest.look(swing * 1.0 if _nod == 1 else 0.0, swing * 0.5 if _nod == 0 else 0.0)
+	if _again and _clock > PICKED and is_instance_valid(_choices):
+		clear_choices()
 	if _state == "ask" and _clock >= _limit:
 		if _nod >= 0:
 			_answer_nod(-1)
@@ -219,9 +222,24 @@ func play(delta: float) -> void:
 			_ask()
 
 
+## 다시 보여 주는 동안에는 답 단추를 치우고 그 자리에 적어 둔다. 눌러도 안 듣는 단추가 남아 있으면 답을 다시 고르라는 줄 안다.
+func _draw_again(c: Control) -> void:
+	var words := Say.t("다시 보는 중")
+	var wide := Ui.font("title").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x + 84.0
+	var area := Rect2(size.x * 0.5 - wide * 0.5, size.y - 130.0, wide, 92.0)
+	c.draw_style_box(_pip_paper(), area)
+	words_at(c, words, area.get_center() + Vector2(0, -9), 38, Ui.INK, "title")
+	var from := Vector2(area.position.x + 30.0, area.end.y - 19.0)
+	var long := wide - 60.0
+	c.draw_line(from, from + Vector2(long, 0), Ui.PAPER_EDGE, 5.0, true)
+	c.draw_line(from, from + Vector2(long * clampf(_clock / AGAIN, 0.0, 1.0), 0), Ui.AIRBLUE, 5.0, true)
+
+
 func paint(c: Control) -> void:
 	if phase != "play":
 		return
+	if _again and _clock > PICKED:
+		_draw_again(c)
 	var at := Vector2(size.x * 0.5, 196)
 	var area := Rect2(at - Vector2(210, 70), Vector2(420, 140))
 	c.draw_style_box(_pip_paper(), area)

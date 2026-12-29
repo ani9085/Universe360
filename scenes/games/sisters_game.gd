@@ -1,5 +1,6 @@
 extends "res://scenes/games/game_sheet.gd"
 ## 일곱 자매 찾기(플레이아데스). 반짝인 아이한테서 눈을 떼지 않는다. 자리를 바꾸고 나면 어디 있는지 고른다.
+## 놓치면 그 아이가 마지막으로 자리를 바꾼 데까지 되감아, 그 한 번을 천천히 다시 보여 준다.
 ## 맨눈에는 여섯이나 일곱이 보이지만, 이 성단의 별은 천 개가 넘는다.
 
 const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
@@ -9,11 +10,14 @@ const NAMES: Array = ["알키오네", "아틀라스", "엘렉트라", "마이아
 const TINTS: Array = ["#a9d274", "#b8d97a", "#9ccb7c", "#b2d68a", "#a4cf6e", "#bcdc84", "#98c778"]
 const GAP := 4.15
 const ROUNDS := 5
+const BACK := 0.7                         ## 틀렸을 때 되감는 시간(초)
+const AGAIN := 1.5                        ## 그 자리 바꾸기를 천천히 다시 보여 주는 시간(초)
+const AFTER := 0.55                       ## 그 뒤에 바뀐 다른 아이들이 제자리로 가는 시간(초)
 
 var _dolls: Array = []                    ## 처음 자리 순서의 인형 일곱
 var _seats: Array = []                    ## 자리 → 인형 번호
 var _targets: Array = []                  ## 찾을 인형 번호
-var _state := "wait"                      ## wait → blink → swap → ask → show
+var _state := "wait"                      ## wait → blink → swap → ask → (틀리면 back → again →) show
 var _clock := 0.0
 var _round := 0
 var _moves: Array = []                    ## [[자리, 자리], …]
@@ -24,6 +28,9 @@ var _wrong: Array = []
 var _marks_now: Array = []
 var _lights: Array = []
 var _score := 0
+var _lost := -1                           ## 놓친 아이(인형 번호)
+var _then: Array = []                     ## 되감은 자리: 자리 → 인형 번호
+var _pair: Array = []                     ## 다시 보여 줄 자리 바꾸기 [자리, 자리]
 
 
 func info() -> Dictionary:
@@ -113,6 +120,8 @@ func _swap_seconds() -> float:
 
 
 func press(name_: String) -> void:
+	if _state in ["back", "again"] and name_ == "act" and _clock > 0.2:
+		_settle()                          # 다 봤으면 눌러서 넘긴다
 	if _state != "ask":
 		return
 	match name_:
@@ -126,6 +135,9 @@ func press(name_: String) -> void:
 
 
 func touch(at: Vector2, kind: String) -> void:
+	if _state in ["back", "again"] and kind == "down":
+		press("act")
+		return
 	if _state != "ask":
 		return
 	for slot: int in range(7):
@@ -158,7 +170,72 @@ func _point(slot: int) -> void:
 		_marks_now.append(2 if good else -1)
 		pips(ROUNDS, _marks_now)
 		if not good:
-			say(Say.t("아이코, 여기 있었지!"), 1.5)
+			_rewind()
+
+
+## 순서대로 자리를 바꾼 다음, 이 인형이 마지막으로 움직인 것이 몇 번째인가. 한 번도 안 움직였으면 -1
+static func last_move(moves: Array, seat: int) -> int:
+	for index: int in range(moves.size() - 1, -1, -1):
+		if seat in moves[index]:
+			return index                   # 뒤에서부터 보므로 처음 만나는 것이 마지막 움직임이다
+	return -1
+
+
+func _rewind() -> void:
+	_lost = _targets.filter(func(number: int) -> bool: return number not in _found)[0]
+	var index := last_move(_moves, _seats.find(_lost))
+	if index < 0:
+		say(Say.t("꼼짝도 안 하고 여기 있었지!"), 1.8)
+		return
+	_then = _seats.duplicate()
+	for back: int in range(_moves.size() - 1, index - 1, -1):
+		_swap_in(_then, _moves[back])
+	_pair = _moves[index]
+	_state = "back"
+	say(Say.t("여기서 바꿨지! 다시 봐."), BACK + AGAIN)
+	Sfx.play("swap", 0.7, 0.7)
+
+
+static func _swap_in(seats: Array, pair: Array) -> void:
+	var kept: int = seats[pair[0]]
+	seats[pair[0]] = seats[pair[1]]
+	seats[pair[1]] = kept
+
+
+## 되감기를 마치고 모두 지금 자리에 세운다
+func _settle() -> void:
+	for slot: int in range(7):
+		_dolls[_seats[slot]].position = _seat(slot)
+	_state = "show"
+	_clock = 0.0
+	Sfx.play("good", 0.6)
+
+
+## 되감기: 모두 그때 자리로 → 그 한 번을 천천히 → 그 뒤의 자리 바꾸기는 한꺼번에
+func _replay() -> void:
+	if _state == "back":
+		var t := smoothstep(0.0, 1.0, _clock / BACK)
+		for slot: int in range(7):
+			var number: int = _then[slot]
+			_dolls[number].position = _seat(_seats.find(number)).lerp(_seat(slot), t)
+		if _clock >= BACK + 0.25:
+			_state = "again"
+			_clock = 0.0
+			Sfx.play("swap", 0.8, 0.8)
+		return
+	if _clock < AGAIN:
+		_carry(_pair[0], _pair[1], minf(_clock / (AGAIN - 0.2), 1.0), 1.0, _then)
+		_carry(_pair[1], _pair[0], minf(_clock / (AGAIN - 0.2), 1.0), -1.0, _then)
+		return
+	var after := _then.duplicate()
+	_swap_in(after, _pair)
+	if after == _seats or _clock >= AGAIN + AFTER:
+		_settle()
+		return
+	var way := smoothstep(0.0, 1.0, (_clock - AGAIN) / AFTER)
+	for slot: int in range(7):
+		var number: int = after[slot]
+		_dolls[number].position = _seat(slot).lerp(_seat(_seats.find(number)), way)
 
 
 func play(delta: float) -> void:
@@ -178,9 +255,7 @@ func play(delta: float) -> void:
 			_carry(pair[0], pair[1], t, 1.0)
 			_carry(pair[1], pair[0], t, -1.0)
 			if t >= 1.0:
-				var kept: int = _seats[pair[0]]
-				_seats[pair[0]] = _seats[pair[1]]
-				_seats[pair[1]] = kept
+				_swap_in(_seats, pair)
 				_move += 1
 				_clock = -0.05
 				if _move >= _moves.size():
@@ -189,6 +264,8 @@ func play(delta: float) -> void:
 					say(Say.t("누구였지?") if _targets.size() == 1 else Say.t("두 아이를 다 찾아 봐."), 1.6)
 				else:
 					Sfx.play("swap", 0.8, randf_range(0.9, 1.15))
+		"back", "again":
+			_replay()
 		"show":
 			if _clock > 1.8:
 				for doll: Node3D in _dolls:
@@ -202,11 +279,11 @@ func play(delta: float) -> void:
 
 
 ## 두 아이가 반원을 그리며 앞뒤로 엇갈린다.
-func _carry(from: int, to: int, t: float, side: float) -> void:
+func _carry(from: int, to: int, t: float, side: float, seats: Array = _seats) -> void:
 	var smooth := smoothstep(0.0, 1.0, maxf(t, 0.0))
 	var a := _seat(from)
 	var b := _seat(to)
-	var doll: Node3D = _dolls[_seats[from]]
+	var doll: Node3D = _dolls[seats[from]]
 	# 나란히 선 자매들과 몸이 겹치지 않게 넉넉히 앞뒤로 비켜 돈다
 	doll.position = a.lerp(b, smooth) + Vector3(0, sin(smooth * PI) * 0.8, pow(maxf(sin(smooth * PI), 0.0), 0.6) * side * 3.9)
 
@@ -217,7 +294,7 @@ func _shine(delta: float) -> void:
 		if number in _targets:
 			if _state == "blink" and _clock > 0.0:
 				on = 0.65 + 0.35 * sin(_clock * 11.0)
-			elif _state == "show":
+			elif _state == "show" or (_state in ["back", "again"] and number == _lost):
 				on = 1.0
 		if number in _found:
 			on = 1.0
@@ -231,9 +308,9 @@ func _shine(delta: float) -> void:
 func paint(c: Control) -> void:
 	if phase != "play":
 		return
-	if _state == "blink" and _clock > 0.0:
+	if (_state == "blink" and _clock > 0.0) or _state in ["back", "again"]:
 		# 머리 위에서 톡톡 튀는 별. 빛 번짐만으로는 누구인지 헷갈릴 수 있다.
-		for number: int in _targets:
+		for number: int in (_targets if _state == "blink" else [_lost]):
 			var head: Vector2 = stage.on_screen(_dolls[number].position + Vector3(0, 6.0, 0))
 			for spark: int in range(3):
 				var beat := sin(_clock * 9.0 + spark * 1.3)

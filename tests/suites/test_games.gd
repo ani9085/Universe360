@@ -6,6 +6,9 @@ const Yut := preload("res://src/content/yut_rules.gd")
 const Registry := preload("res://scenes/games/registry.gd")
 const Worlds := preload("res://src/content/worlds.gd")
 const Balloon := preload("res://scenes/games/balloon_game.gd")
+const Loom := preload("res://scenes/games/loom_game.gd")
+const Sisters := preload("res://scenes/games/sisters_game.gd")
+const Starlight := preload("res://src/content/starlight.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -14,6 +17,27 @@ static func run(t: RefCounted) -> void:
 	_registry(t)
 	_pressed(t)
 	_odds(t)
+	_threads(t)
+	_swaps(t)
+
+
+## 별빛 베 짜기의 본보기: 실이 하나씩, 왼쪽부터, 볼 시간 안에 당겨진다
+static func _threads(t: RefCounted) -> void:
+	for bolt: Array in Loom.BOLTS:
+		for look: float in [3.0, 3.6, 4.2]:
+			var beats := Starlight.beats(bolt[1], 0.35, look - 0.9)
+			t.eq(beats.size(), (bolt[1] as Array).size(), "%s: 실마다 한 번씩 당긴다" % bolt[0])
+			for index: int in range(1, beats.size()):
+				t.ok(float(beats[index]) - float(beats[index - 1]) >= Starlight.PULL, "%s %d번 실: 앞의 실이 다 들어간 뒤에 당긴다" % [bolt[0], index])
+			t.ok(float(beats[-1]) + Starlight.PULL * 0.5 <= look, "%s: 볼 시간 %.1f초 안에 마지막 실까지 나온다(%.2f초)" % [bolt[0], look, beats[-1]])
+	t.eq(Loom.BOLTS[0][1], Starlight.HYDROGEN, "첫 천은 첫인사에서 본 천과 같은 네 줄이다")
+
+
+## 일곱 자매: 놓친 다음에 되감는 곳은 그 아이가 마지막으로 자리를 바꾼 때다
+static func _swaps(t: RefCounted) -> void:
+	t.eq(Sisters.last_move([[0, 1], [2, 3], [1, 2]], 2), 2, "마지막 자리바꿈에 있었다")
+	t.eq(Sisters.last_move([[0, 1], [2, 3], [1, 2]], 3), 1, "그보다 앞에서 멈췄다")
+	t.eq(Sisters.last_move([[0, 1], [2, 3]], 5), -1, "한 번도 안 움직였다")
 
 
 ## 운이 섞인 놀이의 난이도. 한 판으로는 알 수 없으므로 여러 판을 두어 이길 확률을 잰다.
