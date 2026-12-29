@@ -631,6 +631,15 @@ func _show_lost(letter: Dictionary) -> void:
 			Ui.clear(_extra)
 			_show_choices()
 		))
+		var more := LostMail.more(letter, _where)
+		if not more.is_empty():
+			var ask := Ui.link(Say.t("힌트 더 보기"), Callable(), Ui.SMALL)
+			ask.pressed.connect(func() -> void:
+				ask.queue_free()
+				_say(more)
+				Ui.focus(look)
+			)
+			_acts.add_child(ask)
 		Ui.focus(look)
 		return
 	var to: String = session.worlds.neighbour(_where, int(letter["index"]))["name"]

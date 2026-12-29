@@ -72,12 +72,23 @@ static func alike(letter: Dictionary, place: String) -> String:
 	return str(one["says"]) if one.get("place", "") == place else ""
 
 
+## 그 이웃에게 힌트를 더 달라고 하면 들려주는 말. 어느 쪽인지까지 알려 주는 말은 청할 때만 한다. 없으면 빈 글
+static func more(letter: Dictionary, place: String) -> String:
+	var one: Dictionary = letter.get("alike", {})
+	return str(one.get("more", "")) if one.get("place", "") == place else ""
+
+
 # ── 상태 ──
 
 ## 이곳을 잘못 찾아가면 우표값을 돌려받는가. 편지의 주인은 만난 이웃 가운데 있으므로, 떠날 때 이미 알던 마을만 그렇다.
 ## 처음 가는 곳까지 돌려주었더니, 편지를 일부러 아무에게나 보여 주며 이야기 길을 거저 가는 편이 이로웠다.
 static func refunds(state: Dictionary, place: String) -> bool:
 	return state["lost"]["held"] != "" and place != Schema.EARTH and not Schema.bond_of(state, place)["greeted"].is_empty() and place not in asked(state, state["lost"]["held"])
+
+
+## 지워진 편지를 들고 처음 가는 마을인가. 주인은 만난 이웃 가운데 있으니, 거기서는 단서만 받는다.
+static func only_clue(state: Dictionary, place: String) -> bool:
+	return state["lost"]["held"] != "" and place != Schema.EARTH and Schema.bond_of(state, place)["greeted"].is_empty()
 
 
 static func held(state: Dictionary) -> Dictionary:

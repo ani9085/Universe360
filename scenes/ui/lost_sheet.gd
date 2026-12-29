@@ -27,6 +27,7 @@ var _page: Control
 var _cards: Dictionary = {}
 var _beside: Control
 var _small := false
+var _asked_more: Array = []      ## 힌트를 더 청한 마을
 var _turns: Dictionary = {}      ## 마을마다 누구의 말까지 들었는지
 
 
@@ -153,7 +154,7 @@ func _compare(place: String) -> void:
 	var letter := LostMail.held(state)
 	var asked: bool = place in LostMail.asked(state, letter["id"])
 	var room := body.custom_minimum_size.x - (LEFT if not _small else 440.0) - GAP - frame.get_theme_stylebox("panel").get_minimum_size().x - 22.0 - (168.0 if not _small else 120.0)
-	told.add_child(_heard(place, LostMail.alike(letter, place) if asked else "", room))
+	told.add_child(_heard(place, LostMail.alike(letter, place) if asked else "", room, LostMail.more(letter, place)))
 	if asked:
 		told.add_child(Ui.text(Say.t("벌써 보여 줬어요. 이곳 편지가 아니래요."), Ui.SMALL, Ui.INK_SOFT))
 	elif state["ship"]["body_id"] == place and state["ship"]["mode"] == Schema.SURFACE:
@@ -170,10 +171,16 @@ func _compare(place: String) -> void:
 
 ## 그 마을에서 만난 이웃이 인사하며 해 준 말. 하늘 이야기가 여기 다 있어서, 밖에서 찾아보지 않고 가방만으로 주인을 가릴 수 있다.
 ## why 는 이 편지를 잘못 보여 주었을 때 들은 말이다. 있으면 그 말을 적어 둔다.
-func _heard(place: String, why: String, wide: float) -> Control:
+func _heard(place: String, why: String, wide: float, more: String = "") -> Control:
 	var out := Ui.column(2)
 	if not why.is_empty():
-		out.add_child(Ui.para("“%s”" % why, wide, Ui.SMALL, Ui.INK))
+		var open: bool = place in _asked_more or more.is_empty()
+		out.add_child(Ui.para("“%s”" % (why if more.is_empty() or not open else why + ("" if Say.tongue in Say.SQUARE else " ") + more), wide, Ui.SMALL, Ui.INK))
+		if not open:
+			out.add_child(Ui.link(Say.t("힌트 더 보기"), func() -> void:
+				_asked_more.append(place)
+				_compare(place)
+			, Ui.SMALL))
 		return out
 	var met: Array = Schema.bond_of(_session.state(), place)["greeted"]
 	var turn: int = int(_turns.get(place, 0)) % met.size()

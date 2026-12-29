@@ -364,7 +364,7 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 | 자외선이 잉크를 바래게 함 | [미국 의회도서관](https://www.loc.gov/preservation/care/light.html) |
 | 종이가 저절로 타기 시작하는 온도(약 218~246 ℃) | [미국 산림청](https://research.fs.usda.gov/download/treesearch/50136.pdf) |
 
-닮은 마을에 잘못 보여 주었을 때 그곳 이웃이 짚어 주는 말(`alike`)도 확인했습니다(2026-12-29).
+닮은 마을에 잘못 보여 주었을 때 그곳 이웃이 짚어 주는 말(`alike`의 `says`와 `more`)도 확인했습니다(2026-12-29).
 
 | 내용 | 확인한 곳 |
 |---|---|

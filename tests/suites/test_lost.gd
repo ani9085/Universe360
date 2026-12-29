@@ -123,6 +123,7 @@ static func _words(t: RefCounted) -> void:
 		t.ok(one["place"] != letter["to"] and one["place"] in session.worlds.world_ids() and session.catalog.short_name(one["place"]) != from, tag + "닮은 마을은 받는 곳도 보낸 곳도 아니다")
 		t.ok(not str(one["says"]).contains(session.catalog.short_name(letter["to"])), tag + "닮은 마을 이웃이 답을 그대로 말하지는 않는다")
 		t.eq([LostMail.alike(letter, one["place"]), LostMail.alike(letter, letter["to"])], [one["says"], ""], tag + "그 마을에서만 그 말을 한다")
+		t.eq([LostMail.more(letter, one["place"]), LostMail.more(letter, letter["to"])], [one.get("more", ""), ""], tag + "더 알려 주는 말도 그 마을에서만 한다")
 	t.eq(ids.size(), 12, "편지의 이름이 모두 다르다")
 	t.eq(to.size(), 12, "받는 곳이 모두 다르다")
 	for stars: int in [1, 2, 3]:
@@ -237,6 +238,25 @@ static func _refund(t: RefCounted) -> void:
 	t.ok(fresh.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})["ok"], "처음 간 마을에서도 편지는 보여 줄 수 있다")
 	t.eq(int(fresh.state()["ship"]["fuel"]), met, "다만 거기까지 온 우표값은 돌려받지 않는다(떠난 뒤 %d)" % after)
 	t.ok("sol.mars" in LostMail.asked(fresh.state(), "l02"), "얼룩은 닦아 준다")
+	# 가는 길에 구조되어 연료를 받았으면, 받은 만큼을 뺀 나머지만 돌려받는다
+	for one: Array in [[50, 60, 60], [90, 20, 90], [50, 0, 50]]:       # [떠날 때 쓴 연료, 구조로 받은 연료, 다 끝난 뒤]
+		var drifted := _seasoned()
+		_put(drifted, "sol.earth.moon", Schema.ORBIT)
+		t.ok(drifted.dispatch({"type": "LOST_TAKE", "letter": "l02"})["ok"], "편지를 들고 떠난다")
+		t.patch(drifted, func(state: Dictionary) -> void:
+			for id: String in state["bonds"]:              # 탱크가 넉넉해야 받은 만큼이 그대로 보인다
+				state["bonds"][id]["points"] = 200
+			state["ship"]["fuel"] = 0
+			state["lost"]["spent"] = one[0]
+			state["voyage"]["helpers"] = ["sol.mars"] if one[1] == 20 else []
+			state["ship"]["way"] = "friend" if one[1] > 0 else "sail"
+			state["ship"]["helper"] = "sol.mars" if one[1] > 0 else null)
+		t.patch(drifted, func(state: Dictionary) -> void: drifted.navigation.drift.arrived(state))
+		t.eq(int(drifted.state()["ship"]["fuel"]), one[1], "구조로 %d 을 받는다" % one[1])
+		_put(drifted, "sol.mars")
+		drifted.dispatch({"type": "LOST_SHOW", "place_id": "sol.mars"})
+		t.eq(int(drifted.state()["ship"]["fuel"]), one[2], "%d 을 쓰고 %d 을 받았으면 모두 합쳐 %d 이다" % one)
+	t.ok(LostMail.only_clue(fresh.state(), "sol.pluto") == Schema.bond_of(fresh.state(), "sol.pluto")["greeted"].is_empty(), "처음 가는 곳은 단서만 받는다고 알린다")
 	var empty := _seasoned()
 	_put(empty, "sol.earth.moon", Schema.ORBIT)
 	empty.dispatch({"type": "TRAVEL", "body_id": "sol.mars"})
