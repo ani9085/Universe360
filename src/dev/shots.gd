@@ -614,6 +614,17 @@ func _act(word: String) -> void:
 		"tilt":
 			view.walker.tilt = float(value)
 			await wait(1.0)
+		"visit":
+			# talk 와 달리 자리를 옮기지 않고, 이웃 이름표를 눌렀을 때처럼 걸어간다.
+			var index := int(value)
+			view._walk_to_person(index)
+			for step: int in range(100):
+				if view._talking == index or view.walker.goal == Vector3.INF:
+					break
+				await wait(0.2)
+			await wait(2.6)
+			var flat: Vector2 = view.walker.flat()
+			print("만남 %s %d  대화 %s  물 %s  다리 %.2f m" % [view._place, index, view._talking == index, view.world.is_wet(flat), view.world.scenery.off_bridge(flat)])
 		"talk":
 			var index := int(value)
 			var person: Dictionary = view.folk.people[index]

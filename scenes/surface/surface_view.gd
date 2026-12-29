@@ -1749,8 +1749,7 @@ func _cell_under(screen: Vector2) -> Vector2i:
 ## 이웃에게 다가가 말을 건다.
 func _walk_to_person(index: int) -> void:
 	var way: Vector3 = folk.way_of(index)
-	var stand: Vector3 = way.slerp(walker.normal, clampf(8.0 / maxf(walker.distance_to(way), 8.0), 0.0, 1.0)).normalized()
-	walker.walk_to(stand, func() -> void:
+	walker.walk_to(walker.talk_spot(way), func() -> void:
 		if walker.distance_to(folk.way_of(index)) < TALK_REACH + 4.0:
 			talk_to(index)
 	)

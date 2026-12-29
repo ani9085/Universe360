@@ -63,9 +63,43 @@ static func _bridge(t: RefCounted) -> void:
 			var goal_: Vector2 = folk._next_goal(folk.people[0])
 			nearest = minf(nearest, world.scenery.off_bridge(goal_))
 		t.ok(nearest >= walker.elbows[0], "서성일 자리도 다리 입구를 막지 않는다(%.2f m)" % nearest)
+		_talk_by_stream(t, walker, world, folk)
 		walker.free()
 	folk.free()
 	world.free()
+
+
+## 다리를 건널 수 있어도 국장님 쪽으로 8 m를 남긴 곳은 물속이었다. 착륙장 양쪽에서 이름표를 눌러 본다.
+static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: Node3D) -> void:
+	walker._world = world
+	var toward: Vector2 = folk.people[0]["flat"].normalized()
+	var chief: Vector3 = folk.way_of(0)
+	for side: float in [1.0, -1.0]:
+		walker.put(toward * 2.0 + toward.orthogonal() * side * WorldScene.STEP_OUT, toward)
+		var goal: Vector3 = walker.talk_spot(chief)
+		var flat := PlanetMap.from_sphere(goal)
+		t.ok(not world.is_wet(flat) and world.scenery.off_bridge(flat) > 1.4, "국장님과 이야기할 자리는 다리와 물 밖에 있다(%s)" % flat)
+		t.ok(absf(goal.angle_to(chief) * Walker.RADIUS - 8.0) < 0.1, "이웃에게 같은 거리까지 다가간다")
+		walker.walk_to(goal)
+		for step: int in range(240):
+			if walker.distance_to(goal) < 1.4:
+				break
+			_step(walker, walker._next_stop(1.0 / 60.0))
+		t.ok(walker.distance_to(goal) < 1.4 and not world.is_wet(walker.flat()) and world.scenery.off_bridge(walker.flat()) > 0.0, "다가간 뒤 발이 젖거나 난간에 가리지 않는다(%s)" % walker.flat())
+		walker.begin_talk(chief)
+		for back: int in range(24):
+			if walker.distance_to(chief) >= Walker.TALK_GAP or not walker._step_back(minf(0.3, Walker.TALK_GAP - walker.distance_to(chief))):
+				break
+		t.ok(not world.scenery.by_stream(walker.normal, Footprint.FEET) and world.scenery.off_bridge(walker.flat()) > Footprint.FEET, "말을 걸고 뒤로 물러서도 두 발이 강 밖에 있다(%s)" % walker.flat())
+		var gap := INF
+		for from: Vector3 in [walker.normal, chief]:
+			for step: int in range(1, 11):
+				var view := from.slerp(walker.talk_lens(), 0.05 * step)
+				gap = minf(gap, world.scenery.off_bridge(PlanetMap.from_sphere(view)))
+		t.ok(gap >= Footprint.FEET, "이야기하는 둘을 카메라 앞 난간이 가리지 않는다(%.2f m)" % gap)
+		walker.facing_point = Vector3.INF
+		walker.normal = chief.slerp(goal, 0.9).normalized()
+		t.ok(walker.talk_spot(chief).is_equal_approx(walker.normal), "가까이 서 있으면 그 자리에서 이야기한다")
 
 
 ## 길동무가 집 뒤에 걸려 40 m 뒤처질 때까지 서 있었다. 곧장 가다 막히면 돌아가고, 갇힌 자리에서는 조금 뒤에 질러 온다.

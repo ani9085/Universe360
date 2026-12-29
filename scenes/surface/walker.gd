@@ -14,9 +14,11 @@ const Footprint := preload("res://scenes/common/footprint.gd")
 const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.6                 ## 인형 키는 2 × SIZE m
 const SPEED := 30.0
+const ARRIVE := 1.4               ## 목적지까지 이만큼 남으면 다 왔다고 본다(m)
 const PRINTS := 420
 const NEAREST := 24.0
 const FARTHEST := 760.0
+const TALK_STOP := 8.0            ## 이웃 이름표를 눌러 다가갈 때 남길 거리(m)
 const TALK_GAP := 11.5            ## 이야기할 때 둘 사이(m). 이보다 가까우면 한 걸음 물러선다
 const WALK_ON: Array = ["ice", "frozen", "dry"]
 const TALK_NEAR := 25.5          ## 이야기할 때 카메라가 둘에게서 떨어지는 거리(m)
@@ -166,6 +168,32 @@ static func tangent(vector: Vector3, up: Vector3) -> Vector3:
 	return lying.normalized()
 
 
+## 이웃 이름표를 눌렀을 때 이야기하러 다가갈 자리.
+func talk_spot(way: Vector3) -> Vector3:
+	var gap := distance_to(way)
+	if gap <= TALK_STOP:
+		return normal
+	var front := way.slerp(normal, TALK_STOP / gap).normalized()
+	if _dry_for_talk(front):
+		return front
+	# 강에 서거나 난간 뒤에 가려지면 거리는 그대로 두고 가까운 쪽으로 비켜선다.
+	for turn: int in range(1, 13):
+		for side: float in [1.0, -1.0]:
+			var spot := front.rotated(way, side * turn * PI / 12.0).normalized()
+			if _dry_for_talk(spot) and _push_out(spot).is_equal_approx(spot):
+				return spot
+	return front
+
+
+func _dry_for_talk(way: Vector3, room: float = Footprint.FEET + ARRIVE) -> bool:
+	var at := PlanetMap.from_sphere(way)
+	if _world.scenery.off_bridge(at) < ELBOW or _world.is_deep(at):
+		return false
+	# 발 너비와 도착할 때 남기는 한 걸음까지 비운다. 얼음처럼 걸을 수 있는 곳은 그대로 둔다.
+	var stream: Dictionary = _world.scenery.nearest(way)
+	return stream.is_empty() or stream["kind"] in WALK_ON or float(stream["off"]) >= float(stream["half"]) + room
+
+
 func walk_to(way: Vector3, done: Callable = Callable()) -> void:
 	goal = way
 	goal_done = done
@@ -228,7 +256,7 @@ func update(delta: float) -> void:
 			walking = true
 		elif goal != Vector3.INF:
 			var left := distance_to(goal)
-			if left < 1.4:
+			if left < ARRIVE:
 				var done := goal_done
 				stop()
 				if done.is_valid():
@@ -453,7 +481,7 @@ static func _gather(group: Array, things: Array, first: Array) -> void:
 func _step_back(length: float) -> bool:
 	var tried := _push_out((normal - tangent(facing_point - normal, normal) * length / RADIUS).normalized())
 	var moved := RADIUS * normal.angle_to(tried)
-	if _world.is_wet(PlanetMap.from_sphere(tried)) or moved < length * 0.2:
+	if moved < length * 0.2 or not _dry_for_talk(tried, Footprint.FEET):
 		return false
 	normal = tried
 	heading = tangent(facing_point - normal, normal)
@@ -746,6 +774,11 @@ func _room_beside(way: Vector3, turn: float) -> float:
 	for from: Vector3 in [normal, middle, way]:
 		for part: float in [0.16, 0.3, 0.5, 0.7, 0.85, 1.0]:
 			var spot := from.slerp(eye, part)
+			# 낮은 난간도 발 앞에 바짝 붙으면 둘을 가린다. 카메라에 가까워진 난간은 내려다보인다.
+			if part <= 0.5 and not _world.scenery.bridges.is_empty():
+				var gap: float = _world.scenery.off_bridge(PlanetMap.from_sphere(spot))
+				if gap < Footprint.FEET:
+					room = minf(room, -SIZE)
 			for wall: Dictionary in walls:
 				room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
 			for shade: Vector3 in shades:
