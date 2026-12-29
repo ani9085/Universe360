@@ -6,6 +6,7 @@ const Clock := preload("res://src/core/clock.gd")
 const SaveStore := preload("res://src/core/save_store.gd")
 const Session := preload("res://src/core/session.gd")
 const Args := preload("res://src/dev/args.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -14,6 +15,10 @@ static func run(t: RefCounted) -> void:
 	_router(t)
 	_save(t)
 	_own_save(t)
+	_breaks(t)
+	_locked(t)
+	_leftover(t)
+	_guards(t)
 
 
 ## 시험이나 촬영으로 켠 게임은 사람이 하던 저장을 쓰지 않는다. 겹침 점검이 평소 저장 자리를 덮어쓴 적이 있다.
@@ -324,7 +329,8 @@ static func _shelf(t: RefCounted) -> void:
 	var file := FileAccess.open(store.path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(future))
 	file.close()
-	t.ok(store.put_away()["ok"] and store.shelf().any(func(kept: Dictionary) -> bool: return kept["state"].is_empty()), "새 판의 저장도 지우지 않고 보관한다")
+	t.ok(store.put_away()["ok"] and store.shelf().any(func(kept: Dictionary) -> bool: return kept["code"] == "FUTURE_SCHEMA"), "새 판의 저장도 지우지 않고 보관한다")
+	t.eq(store.shelf().filter(func(kept: Dictionary) -> bool: return not kept["state"].is_empty()).size(), 3, "그 때문에 다른 여행이 나가지 않는다")
 	t.ok(not store.take_out(store.shelf().filter(func(kept: Dictionary) -> bool: return kept["state"].is_empty())[0]["number"])["ok"], "읽을 수 없는 것은 꺼내지 않는다")
 	store.delete_all()
 	t.ok(store.shelf().is_empty(), "시험이 끝나면 보관함도 비운다")
@@ -342,6 +348,200 @@ static func _shelf(t: RefCounted) -> void:
 	store.delete_all()
 	game.dispatch({"type": "SET_SPEED", "speed": 10})
 	t.ok(not store.has_save(), "빠르기를 바꾸는 것은 저장하지 않는다")
+
+
+## 몇 번째 걸음에서 파일 일이 실패하는 저장소. 백신이나 동기화 프로그램이 파일을 붙들었거나 그때 컴퓨터가 꺼진 것을 흉내 낸다.
+class Shaky extends "res://src/core/save_store.gd":
+	var steps := 0                     ## 지금까지 한 파일 일
+	var bad := -1                      ## 이 번호의 일이 실패한다
+	var after := false                 ## 그 뒤로도 모두 실패하는가
+	var eats := false                  ## 실패한 이름 바꾸기가 있던 파일을 먼저 지우는가(윈도우)
+
+	func _fails() -> bool:
+		steps += 1
+		return bad >= 0 and (steps == bad or (after and steps > bad))
+
+	func _rename(from: String, to: String) -> Error:
+		if _fails():
+			if eats:
+				super._remove(to)
+			return FAILED
+		return super._rename(from, to)
+
+	func _copy(from: String, to: String) -> Error:
+		return FAILED if _fails() else super._copy(from, to)
+
+	func _remove(target: String) -> bool:
+		if FileAccess.file_exists(target) and _fails():
+			return false
+		return super._remove(target)
+
+
+## 하던 여행 둘과 보관함을 만들어 두고, 옮기는 걸음마다 하나씩 고장을 낸다. 어디에서 고장 나도 여행은 모두 남아야 한다.
+static func _breaks(t: RefCounted) -> void:
+	t.suite("core/save — 옮기다가 어디에서 멈추어도 여행을 잃지 않는다")
+	var place := "user://test_tmp/breaks.json"
+	var game: RefCounted = Session.new(place)
+	var trips := {"haru": 3, "bori": 12, "nabi": 7, "kkomul": 1}
+	for job: String in ["take_out", "put_away", "put_away_full"]:
+		var files := {}
+		game.save_store.delete_all()
+		var wanted: Array = ["haru", "bori"] if job != "put_away_full" else ["kkomul", "haru", "nabi", "bori"]
+		for hero: String in wanted:
+			_trip(t, game, hero, trips[hero])
+			if hero != wanted[-1]:
+				game.save_store.put_away()
+		for file: String in DirAccess.get_files_at("user://test_tmp"):
+			if file.begins_with("breaks."):
+				files[file] = FileAccess.get_file_as_bytes("user://test_tmp/" + file)
+		var lost: Array = []
+		var lied: Array = []
+		var refused := 0
+		var done := 0
+		for after: bool in [false, true]:
+			for eats: bool in [false, true]:
+				for bad: int in range(1, 40):
+					game.save_store.delete_all()
+					for file: String in files:
+						var out := FileAccess.open("user://test_tmp/" + file, FileAccess.WRITE)
+						out.store_buffer(files[file])
+						out.close()
+					var shaky := Shaky.new(place)
+					shaky.steps = 0
+					shaky.bad = bad
+					shaky.after = after
+					shaky.eats = eats
+					var ok: bool = (shaky.take_out(0) if job == "take_out" else shaky.put_away())["ok"]
+					var whole: bool = shaky.steps < bad          # 고장이 날 차례까지 가지 않았다
+					var store: RefCounted = SaveStore.new(place)       # 껐다 켠다
+					var here: String = store.current().get("hero", "")
+					var kept: Array = store.shelf().map(func(one: Dictionary) -> String: return one["state"].get("hero", "?"))
+					var all: Array = kept + [here]
+					var must: Array = wanted.filter(func(hero: String) -> bool: return hero != "kkomul") if job == "put_away_full" and ok else wanted
+					var note := "%s %d%s%s: %s | %s" % [job, bad, " 그 뒤로도" if after else "", " 지우고" if eats else "", here, kept]
+					if must.any(func(hero: String) -> bool: return hero not in all) or "?" in all:
+						lost.append(note)
+					if ok and (here != ("haru" if job == "take_out" else "") or "bori" not in kept):
+						lied.append(note)
+					if ok and job == "take_out" and store.load_backup()["state"].get("hero", "") != "haru":
+						lied.append(note + " 예비 저장")
+					if whole:
+						t.ok(ok, "%s: 고장이 없으면 끝까지 한다(%d걸음)" % [job, shaky.steps])
+						break
+					refused += 0 if ok else 1
+					done += 1
+		t.ok(done >= 16 and refused >= 16, "%s: 걸음마다 고장을 냈다(%d번 가운데 %d번은 못 했다고 알린다)" % [job, done, refused])
+		t.eq(lost, [], "%s: 껐다 켜면 여행이 모두 남아 있다" % job)
+		t.eq(lied, [], "%s: 됐다고 한 때에는 정말 되어 있다" % job)
+	game.save_store.delete_all()
+
+
+## 진짜로 파일을 붙들어 본다. 다른 프로그램이 읽는 파일은 윈도우에서 지우지도 이름을 바꾸지도 못한다.
+static func _locked(t: RefCounted) -> void:
+	t.suite("core/save — 다른 프로그램이 파일을 붙들고 있을 때")
+	var game: RefCounted = Session.new("user://test_tmp/locked.json")
+	var store: RefCounted = game.save_store
+	for target: String in ["seat", "path", "backup"]:
+		store.delete_all()
+		_trip(t, game, "haru", 3)
+		store.put_away()
+		_trip(t, game, "bori", 12)
+		game.save_game()
+		var held := FileAccess.open({"seat": store.shelf_path(0), "path": store.path, "backup": store.backup_path}[target], FileAccess.READ)
+		var told: Dictionary = store.take_out(0)
+		var all := func(from: RefCounted) -> Array:
+			var out: Array = from.shelf().map(func(one: Dictionary) -> int: return int(one["state"]["mail"]))
+			out.append(int(from.current().get("mail", -1)))
+			return out
+		var during: Array = all.call(store)
+		t.ok(3 in during and 12 in during, "%s 를 붙들고 있어도 두 여행이 모두 있다 %s" % [target, during])
+		held.close()
+		var again: RefCounted = SaveStore.new(store.path)
+		var later: Array = all.call(again)
+		t.ok(3 in later and 12 in later and later.size() == 2, "%s 를 놓고 다시 켜도 두 여행이 하나씩 있다 %s" % [target, later])
+		if not told["ok"]:
+			t.eq(int(again.current()["mail"]), 12, "못 했다고 했으면 하던 여행이 그대로다")
+			t.ok(again.take_out(again.shelf()[0]["number"])["ok"] and int(again.current()["mail"]) == 3, "놓아준 다음에는 꺼내진다")
+	store.delete_all()
+
+
+## 예전 판이 맞바꾸다가 남긴 파일(.old)에 하던 여행이 들어 있을 수 있다.
+static func _leftover(t: RefCounted) -> void:
+	t.suite("core/save — 예전 판이 남긴 파일에서 여행을 되찾는다")
+	var game: RefCounted = Session.new("user://test_tmp/leftover.json")
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	_trip(t, game, "bori", 12)
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(store.path), ProjectSettings.globalize_path(store.shelf_path(0) + ".old"))
+	var older: Dictionary = _trip(t, game, "haru", 3)
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(store.path), ProjectSettings.globalize_path(store.shelf_path(0)))
+	var again: RefCounted = SaveStore.new(store.path)
+	t.eq(again.current(), older, "하던 여행은 그대로다")
+	t.eq(again.shelf().map(func(one: Dictionary) -> int: return int(one["state"]["mail"])), [12], "남은 파일의 열두 통 여행이 보관함에 돌아온다")
+	t.ok(not FileAccess.file_exists(store.shelf_path(0) + ".old"), "돌려놓은 다음에는 남은 파일을 치운다")
+	# 이미 있는 여행의 옛 사본은 되살리지 않는다
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(store.path), ProjectSettings.globalize_path(store.shelf_path(1) + ".old"))
+	t.patch(game, func(state: Dictionary) -> void: state["mail"] = 5)
+	game.save_game()
+	again = SaveStore.new(store.path)
+	t.eq([again.shelf().size(), int(again.current()["mail"])], [1, 5], "하던 여행을 더 이어 갔으면 옛 사본은 늘어놓지 않는다")
+	store.delete_all()
+
+
+## 무엇이 지워질 수 있고 무엇은 지워지지 않는가
+static func _guards(t: RefCounted) -> void:
+	t.suite("core/save — 열어 볼 수 없는 여행은 내보내지 않는다")
+	var game: RefCounted = Session.new("user://test_tmp/guards.json")
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	for trip: Array in [["haru", 12], ["bori", 9], ["nabi", 20]]:
+		_trip(t, game, trip[0], trip[1])
+		store.put_away()
+	var mails := func() -> Array:
+		var out: Array = store.shelf().map(func(one: Dictionary) -> int: return int(one["state"].get("mail", -1)))
+		out.sort()
+		return out
+	Demo.on = true
+	for time: int in range(4):
+		_trip(t, game, "kkomul", time % 3 + 1)
+		var out: Dictionary = store.pushed_out()
+		t.ok(out.is_empty() == (time < 3), "체험판 여행 %d째: %s" % [time + 1, "아무것도 지우지 않는다" if time < 3 else "체험판의 여행이 나간다"])
+		t.ok(out.is_empty() or int(out["state"]["mail"]) <= 3, "정식 게임의 여행은 고르지 않는다")
+		t.ok(store.put_away()["ok"], "보관한다")
+	t.eq(mails.call(), [1, 2, 3, 9, 12, 20], "정식 게임의 세 여행이 모두 남는다")
+	_trip(t, game, "dalgrak", 11)
+	t.eq(store.pushed_out(), {}, "체험판에서 이어 할 수 없는 여행을 넣을 때도 아무것도 나가지 않는다")
+	Demo.on = false
+	store.delete_all()
+	# 망가진 파일
+	for number: int in range(2):
+		var broken := FileAccess.open(store.shelf_path(number), FileAccess.WRITE)
+		broken.store_string("{\"schema_version\": 3, \"mail\": 1")
+		broken.close()
+	for mail: int in [4, 5, 6]:
+		_trip(t, game, "haru", mail)
+		t.eq(store.pushed_out(), {}, "망가진 파일은 자리로 세지 않는다")
+		store.put_away()
+	t.eq(mails.call(), [-1, -1, 4, 5, 6], "망가진 파일도 지우지 않는다")
+	t.eq(store.shelf().filter(func(one: Dictionary) -> bool: return one["code"] == "CORRUPT").size(), 2, "새 판의 것이 아니라 망가진 것이라고 알린다")
+	store.delete_all()
+	var mess := FileAccess.open(store.path, FileAccess.WRITE)
+	mess.store_string("망가진 저장")
+	mess.close()
+	t.ok(store.put_away()["ok"] and store.shelf().size() == 1 and FileAccess.get_file_as_string(store.shelf_path(0)) == "망가진 저장", "하던 여행이 망가져 있어도 지우지 않고 넣어 둔다")
+	store.delete_all()
+
+	t.suite("core/save — 한 것이 하나라도 있으면 보관한다")
+	game.begin(5, "haru")
+	t.ok(not store.worth(game.state()), "막 떠난 여행은 보관하지 않는다")
+	for change: Array in [
+			["숨은 물건을 하나 찾았다", func(state: Dictionary) -> void: state["bonds"][Schema.EARTH] = Schema.new_bond().merged({"found": [0]}, true)],
+			["우표를 하나 붙였다", func(state: Dictionary) -> void: state["stamps"][Schema.EARTH] = ["find"]],
+			["놀이를 한 판 했다", func(state: Dictionary) -> void: state["bonds"][Schema.EARTH] = Schema.new_bond().merged({"plays": 1}, true)]]:
+		game.begin(5, "haru")
+		var state: Dictionary = game.router.snapshot()
+		change[1].call(state)
+		t.ok(store.worth(state), "%s" % change[0])
 
 
 static func _trip(t: RefCounted, game: RefCounted, hero: String, mail: int) -> Dictionary:

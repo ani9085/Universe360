@@ -1,6 +1,6 @@
 extends "res://scenes/ui/sheet.gd"
 ## 지난 여행이 든 보관함. 새 여행을 시작하기 바로 앞에 하던 여행을 넣어 둔다고 알리고(setup_leaving), 첫 화면에서 다시 꺼낸다(setup_shelf).
-## 여행은 말없이 지워지지 않는다. 보관함이 가득 차서 하나가 나가야 하면 어느 여행인지 먼저 보여 준다.
+## 여행은 말없이 지워지지 않는다. 보관함이 가득 차서 하나가 나가야 하면 어느 여행인지 먼저 보여 주고, 단추에도 그렇게 적는다.
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Demo := preload("res://src/core/demo.gd")
@@ -10,6 +10,7 @@ const Sfx := preload("res://src/ui/sfx.gd")
 
 const WIDE := 860.0
 const FACE := 104.0
+const TALL := 640.0                ## 여행이 이보다 길게 늘어서면 종이 안에서 굴린다
 
 var _main: Node
 
@@ -21,16 +22,24 @@ func setup_leaving(main: Node, trip: Dictionary, leave: Callable) -> Control:
 	setup(Say.t("하던 여행은 보관해 둘까요?"), WIDE)
 	body.add_child(_row(trip, Say.t("첫 화면의 '지난 여행 꺼내기'에서 언제든 다시 이어 할 수 있어요.")))
 	var out: Dictionary = store.pushed_out()
-	if not out.is_empty():
-		body.add_child(Ui.para(Say.t("보관함이 가득 찼어요. 편지를 가장 적게 전한 여행은 지워져요: %s") % _name(out["state"]), WIDE - 80.0, Ui.BODY, Ui.INK))
 	var acts := Ui.row(14)
-	var go := Ui.action(Say.t("보관하고 떠나기"), leave, 24)
-	acts.add_child(go)
-	if not Demo.beyond(trip):
-		acts.add_child(Ui.button(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(), 24))
+	var first: Button
+	if out.is_empty():
+		first = Ui.action(Say.t("보관하고 떠나기"), leave, 24)
+		acts.add_child(first)
+		if not Demo.beyond(trip):
+			acts.add_child(Ui.button(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(), 24))
+	else:
+		# 하나가 지워지는 때에는 무심코 누르는 단추가 지우는 단추여서는 안 된다
+		body.add_child(Ui.para(Say.t("보관함이 가득 찼어요. 새로 떠나면 아래 여행은 지워지고, 되돌릴 수 없어요."), WIDE - 80.0, Ui.BODY, Ui.INK))
+		body.add_child(_row(out["state"], _met(out["state"])))
+		first = Ui.action(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(), 24)
+		acts.add_child(first)
+		var hero: String = _main.session.worlds.hero(out["state"]["hero"]).get("name", "")
+		acts.add_child(Ui.button(Say.t("%s의 여행을 지우고 떠나기") % Say.named(hero), leave, 24))
 	body.add_child(acts)
 	keep_in_reach(acts)
-	Ui.focus(go)
+	Ui.focus(first)
 	return self
 
 
@@ -38,12 +47,12 @@ func setup_shelf(main: Node) -> Control:
 	_main = main
 	var store: RefCounted = main.session.save_store
 	var swaps: bool = store.worth(store.current())
-	setup(Say.t("지난 여행"), WIDE, {"subtitle": Say.t("하나를 꺼내면, 하던 여행은 그 자리에 넣어 둬요.") if swaps else Say.t("하나를 꺼내면 거기서부터 이어서 배달해요.")})
+	setup(Say.t("지난 여행"), WIDE, {"scroll": TALL, "subtitle": Say.t("하나를 꺼내면, 하던 여행은 여기에 넣어 둬요.") if swaps else Say.t("하나를 꺼내면 거기서부터 이어서 배달해요.")})
 	var first: Button
 	for kept: Dictionary in store.shelf():
 		var state: Dictionary = kept["state"]
 		if state.is_empty():
-			body.add_child(Ui.para(Say.t("더 새로운 판에서 하던 여행이에요. 게임을 새 판으로 바꾸면 꺼낼 수 있어요."), WIDE - 80.0, Ui.BODY, Ui.INK_SOFT))
+			body.add_child(Ui.para(Say.t("더 새로운 판에서 하던 여행이에요. 게임을 새 판으로 바꾸면 꺼낼 수 있어요.") if kept["code"] == "FUTURE_SCHEMA" else Say.t("망가져서 읽을 수 없는 여행이에요. 파일은 지우지 않고 그대로 두었어요."), WIDE - 80.0, Ui.BODY, Ui.INK_SOFT))
 			continue
 		var line := _row(state, _met(state))
 		if Demo.beyond(state):
