@@ -1672,6 +1672,8 @@ func _leave_gaze() -> void:
 
 func _stage_hides() -> Array:
 	var all: Array = [_ship, walker, folk, _wheel, _mat, _road_door]
+	if yard != null:
+		all.append_array(yard.piles)
 	if _chest != null:
 		all.append(_chest)
 	if _rack != null:

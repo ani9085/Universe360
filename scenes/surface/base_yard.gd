@@ -18,6 +18,7 @@ const RADIUS := PlanetMap.RADIUS
 var build_type := ""
 var hover := Vector2i(-1, -1)
 var report: Dictionary = {}
+var piles: Array[Node3D] = []   ## 광물 더미만 따로 둔다. 시설과 건설 표시는 건드리지 않는다.
 var walls: Array = []            ## 시설과 더미가 막는 자리 [{flat, radius}]
 var see_through: RefCounted      ## 카메라를 막는 시설을 비쳐 보이게 하는 도우미
 var show_off := false            ## 추천한 자리에 막 지었다. 안 보이는 곳이면 카메라가 가서 본다
@@ -46,6 +47,7 @@ func setup(session: RefCounted, world: Node3D, place: String) -> void:
 		var pile := Models.deposit(deposit["resource"], hash(deposit["id"]))
 		_seat(pile, deposit["resource"], _center(deposit), 0.8, Vector2.ZERO, Models.PILE_SIZE)
 		add_child(pile)
+		piles.append(pile)
 	_build_grid(colony)
 	sync(session.state(), true)
 

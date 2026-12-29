@@ -675,7 +675,7 @@ func _look_at_game(game: Control) -> void:
 			if met[0] > LOW:
 				_note("놀이", "%s: %s × %s" % [who, body["name"], bodies[two]["name"]], met[0], "", "%.1f초 %s × %s, 무대 %s" % [float(game.time), body["model"], bodies[two]["model"], stage.to_local(met[1]).snapped(Vector3.ONE * 0.01)])
 		for thing: Dictionary in _near(_game_things[1], body["middle"], body["reach"]):
-			if thing["name"] in world.SOFT or thing["name"] in ["숨은 물건", "로켓", "광물 더미"]:
+			if thing["name"] in world.SOFT or thing["name"] in ["숨은 물건", "로켓"]:
 				continue
 			var met := _touch(body, thing)
 			if met[0] > LOW:

@@ -527,6 +527,13 @@ func _run_smoke() -> void:
 	await _begin()
 	for step: String in steps:
 		if only.is_empty() or step in only:
+			if step == "gaze" and not only.is_empty() and "deliver" not in only:
+				# 따로 시험할 때만 첫 배달 뒤 별을 볼 수 있는 달을 준비한다.
+				_move(Schema.MOON, true, func(state: Dictionary) -> void:
+					state["mail"] = 1
+					state["bonds"][Schema.MOON] = Schema.new_bond().merged({"points": 20}, true))
+				await _landed()
+				await _wait(0.6)
 			await (steps[step] as Callable).call()
 
 
@@ -1516,6 +1523,11 @@ func _deliver() -> void:
 func _gaze() -> void:
 	_note("■ 이웃과 별 보기")
 	var view: Node = _main.view
+	if not _check(_state()["ship"]["body_id"] == Schema.MOON and view.get("yard") != null, "달에서 별을 본다"):
+		return
+	var piles: Array = view.yard.piles.duplicate()
+	var positions := piles.map(func(pile: Node3D) -> Transform3D: return pile.transform)
+	_check(not piles.is_empty() and piles.all(func(pile: Node3D) -> bool: return pile.is_visible_in_tree()), "달에 내려 걸을 때는 광물 더미가 보인다")
 	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
 	_check(await _walk_to_neighbour(who, 11.0, 24.0), "이웃 앞까지 걸어간다")
 	await _wait(0.4)
@@ -1526,6 +1538,7 @@ func _gaze() -> void:
 		return
 	await _wait(1.0)
 	_check(get_viewport().get_camera_3d() == view.gazing.camera and not view.walker.visible, "카메라가 돗자리 뒤로 옮겨 간다")
+	_check(piles.all(func(pile: Node3D) -> bool: return not pile.is_visible_in_tree()), "별을 볼 때는 광물 더미가 돗자리를 비킨다")
 	await _press("첫 별자리 보기")
 	_check(await _until(func() -> bool: return view.gazing.drawn(), 9.0), "이웃의 별자리가 끝까지 이어진다")
 	await _shot("gaze")
@@ -1556,10 +1569,13 @@ func _gaze() -> void:
 	view.play_game(who, 0, "tuho")
 	await _wait(1.1)
 	_check(view.gazing == null and view.stage != null and get_viewport().get_camera_3d() == view.stage.camera and not view.walker.visible, "별 보기 직후 투호로 바꾸면 무대가 보인다")
+	_check(piles.all(func(pile: Node3D) -> bool: return not pile.is_visible_in_tree()), "곧바로 놀이를 해도 더미가 발밑에 나타나지 않는다")
 	await _shot("gaze_tuho")
 	_main.close_sheet()
 	await _wait(0.8)
 	_check(view.stage == null and view.walker.visible and get_viewport().get_camera_3d() == view.walker.camera, "놀이까지 마치면 걷던 자리로 돌아온다")
+	_check(piles == view.yard.piles and piles.all(func(pile: Node3D) -> bool: return pile.is_visible_in_tree())
+			and positions == piles.map(func(pile: Node3D) -> Transform3D: return pile.transform), "놀이를 접으면 같은 광물 더미가 제자리에 보인다")
 	view.gaze(who)
 	_main.close_sheet()
 	view.gaze(who)
