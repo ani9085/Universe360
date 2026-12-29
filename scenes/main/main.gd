@@ -939,15 +939,14 @@ func show_title(keep_link: bool = false) -> void:
 
 ## 하던 여행을 보관하고 새로 떠난다. 보관하지 못하면 첫 화면에 그대로 있는다.
 func start_new(hero_id: String, shown: Dictionary = {}) -> bool:
-	var kept: Dictionary = session.save_store.put_away(shown)
+	var kept: Dictionary = session.begin_saved(randi_range(1, 999999), hero_id, shown)
 	if not kept["ok"]:
 		toast(kept["message"], "error")
 		return false
 	_last_log_seq = 0
 	_away_told = -AWAY_NEWS_TICKS
 	_enter_game()
-	session.begin(randi_range(1, 999999), hero_id)
-	session.save_store.save(session.state())
+	_on_state_changed(session.state())
 	return true
 
 

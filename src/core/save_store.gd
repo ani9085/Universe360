@@ -64,16 +64,9 @@ func save(state: Dictionary) -> Dictionary:
 			return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
 	elif not existing["ok"] and existing["code"] != "NO_SAVE" and not _keep_copy(path):
 		return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
-	var file := FileAccess.open(temp_path, FileAccess.WRITE)
-	if file == null:
-		return _result(false, "WRITE_FAILED", Say.t("저장 파일을 쓸 수 없어요. 앞서 저장한 것은 그대로 있어요."))
-	file.store_string(JSON.stringify(state, "\t"))
-	file.close()
-	var written := _read(temp_path)
+	var written := _prepare(state)
 	if not written["ok"]:
-		_remove(temp_path)
-		return _result(false, "WRITE_FAILED", Say.t("저장한 내용을 확인하지 못했어요. 앞서 저장한 것은 그대로 있어요."))
+		return written
 	if rotate:
 		var copied := path + ".old"
 		if _copy(path, copied) != OK or _rename(copied, backup_path) != OK:
@@ -86,6 +79,21 @@ func save(state: Dictionary) -> Dictionary:
 		_remove(temp_path)
 		return _result(false, "WRITE_FAILED", Say.t("저장 파일을 바꾸지 못했어요. 앞서 저장한 것은 그대로 있어요."))
 	return _result(true, "OK", Say.t("저장했어요."))
+
+
+## 새 여행도 자동 저장도 먼저 임시 파일을 다시 읽어 본다. 이 단계에서는 누구의 여행도 비우지 않는다.
+func _prepare(state: Dictionary) -> Dictionary:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	if file == null:
+		return _result(false, "WRITE_FAILED", Say.t("저장 파일을 쓸 수 없어요. 앞서 저장한 것은 그대로 있어요."))
+	file.store_string(JSON.stringify(state, "\t"))
+	file.close()
+	var written := _read(temp_path)
+	if not written["ok"]:
+		_remove(temp_path)
+		return _result(false, "WRITE_FAILED", Say.t("저장한 내용을 확인하지 못했어요. 앞서 저장한 것은 그대로 있어요."))
+	return written
 
 
 ## {ok, code, message, state, backup_available, migrated}
@@ -237,7 +245,22 @@ func _changed() -> Dictionary:
 
 
 ## 하던 여행을 보관함으로 옮긴다. 옮긴 것을 다시 읽어 본 다음에야 있던 자리를 비운다. {ok, code, message}
-func put_away(shown: Dictionary = {}) -> Dictionary:
+func put_away(shown: Dictionary = {}, starting: Dictionary = {}) -> Dictionary:
+	if starting.is_empty():
+		return _replace_trip(shown, {})
+	var problem := Schema.validate_state(starting)
+	if not problem.is_empty():
+		return _result(false, "INVALID_STATE", Say.t("지금은 저장할 수 없어요: %s") % problem)
+	var ready := _prepare(starting)
+	if not ready["ok"]:
+		return _result(false, "WRITE_FAILED", Say.t("새 여행을 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요."))
+	var done := _replace_trip(shown, ready["state"])
+	if not done["ok"]:
+		_remove(temp_path)
+	return done
+
+
+func _replace_trip(shown: Dictionary, starting: Dictionary) -> Dictionary:
 	var from := _best()
 	var out := pushed_out()
 	var aside := ""
@@ -254,7 +277,8 @@ func put_away(shown: Dictionary = {}) -> Dictionary:
 		aside = _free_seat()
 		if aside.is_empty() or not _move_in(from, aside):
 			return failed
-	if not _remove(path) or not _remove(backup_path):
+	var replaced: bool = _remove(path) if starting.is_empty() else (_rename(temp_path, path) == OK and _read(path)["state"] == starting)
+	if not replaced or not _remove(backup_path):
 		_give_back(aside)
 		return failed
 	if not out.is_empty():                # 다 옮긴 다음에야 하나를 내보낸다

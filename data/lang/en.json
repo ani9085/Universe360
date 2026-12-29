@@ -6609,5 +6609,6 @@
 "연료 +%d": "Fuel +%d",
 "위치 정보가 올바르지 않아요.": "The position data isn't valid.",
 "지금은 이 여행을 열 수 없어요. 잠시 뒤에 다시 해 봐요.": "We can't open this trip right now. Try again in a moment.",
-"저장된 여행이 바뀌었어요. 다시 골라 주세요.": "Your saved trips have changed. Please choose again."
+"저장된 여행이 바뀌었어요. 다시 골라 주세요.": "Your saved trips have changed. Please choose again.",
+"새 여행을 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Couldn't save your new trip. Try again in a moment."
 }

@@ -1866,8 +1866,24 @@ func _full_shelf() -> void:
 	await _wait(1.1)
 	if not _check(not _main._in_game and _main.view._index != pick and not _main.view._go.disabled and store.current() == mine and files.call() == before, "출발 춤 도중 집배원을 바꾸면 새로 확인하기 전에는 떠나지 않는다"):
 		return
+	_check(get_viewport().gui_get_focus_owner() == _main.view._go, "출발 중 집배원을 바꿔도 떠나기 단추에서 다시 고른다")
 	await _press(_main.view._go.text)
 	await _wait(1.0)
+	# 첫 저장을 못 하는 동안은 확인까지 마쳐도 지우지 않는다. 풀리면 글쇠로 다시 시도한다.
+	var temp := ProjectSettings.globalize_path(store.temp_path)
+	if not _check(DirAccess.make_dir_absolute(temp) == OK, "시험용 임시 저장만 막는다"):
+		return
+	await _press(drop)
+	await _wait(1.5)
+	_check(DirAccess.remove_absolute(temp) == OK, "시험용 임시 저장 잠금을 푼다")
+	if not _check(not _main._in_game and store.current() == mine and files.call() == before, "첫 저장이 안 되면 출발하지 않고 네 여행이 남는다"):
+		return
+	await _shot("title_retry")
+	_check(not _main.view._go.disabled and get_viewport().gui_get_focus_owner() == _main.view._go, "떠나기 단추에서 다시 누를 수 있다")
+	await _key(KEY_ENTER)
+	await _wait(0.8)
+	if not _check(_find(drop) != null and files.call() == before, "다시 누르면 누구의 여행이 지워질지 다시 묻는다"):
+		return
 	await _key(KEY_ENTER)
 	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == mine["hero"] and int(_state()["mail"]) == int(mine["mail"]), 8.0), "그냥 Enter 를 누르면 하던 여행이 이어진다")
 	_check(files.call() == before, "보관함의 여행 셋이 그대로 있다")

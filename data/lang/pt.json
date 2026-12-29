@@ -6609,5 +6609,6 @@
 "연료 +%d": "Combustível +%d",
 "위치 정보가 올바르지 않아요.": "Os dados de posição não são válidos.",
 "지금은 이 여행을 열 수 없어요. 잠시 뒤에 다시 해 봐요.": "Não dá para abrir esta viagem agora. Tente de novo daqui a pouco.",
-"저장된 여행이 바뀌었어요. 다시 골라 주세요.": "As viagens salvas mudaram. Escolha de novo."
+"저장된 여행이 바뀌었어요. 다시 골라 주세요.": "As viagens salvas mudaram. Escolha de novo.",
+"새 여행을 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Não foi possível salvar a nova viagem. Tente de novo em instantes."
 }

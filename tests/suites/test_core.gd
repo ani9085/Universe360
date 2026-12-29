@@ -20,6 +20,7 @@ static func run(t: RefCounted) -> void:
 	_leftover(t)
 	_guards(t)
 	_both_copies(t)
+	_begin_saved(t)
 
 
 ## 시험이나 촬영으로 켠 게임은 사람이 하던 저장을 쓰지 않는다. 겹침 점검이 평소 저장 자리를 덮어쓴 적이 있다.
@@ -386,10 +387,12 @@ static func _breaks(t: RefCounted) -> void:
 	var place := "user://test_tmp/breaks.json"
 	var game: RefCounted = Session.new(place)
 	var trips := {"haru": 3, "bori": 12, "nabi": 7, "kkomul": 1}
-	for job: String in ["take_out", "put_away", "put_away_full"]:
+	for job: String in ["take_out", "put_away", "put_away_full", "begin_full"]:
+		var full := job.ends_with("_full")
+		var starting := job == "begin_full"
 		var files := {}
 		game.save_store.delete_all()
-		var wanted: Array = ["haru", "bori"] if job != "put_away_full" else ["kkomul", "haru", "nabi", "bori"]
+		var wanted: Array = ["haru", "bori"] if not full else ["kkomul", "haru", "nabi", "bori"]
 		for hero: String in wanted:
 			_trip(t, game, hero, trips[hero])
 			if hero != wanted[-1]:
@@ -414,18 +417,22 @@ static func _breaks(t: RefCounted) -> void:
 					shaky.bad = bad
 					shaky.after = after
 					shaky.eats = eats
-					var ok: bool = (shaky.take_out(0) if job == "take_out" else shaky.put_away({"out": shaky.pushed_out()}))["ok"]
+					var first := Schema.new_state(428).merged({"hero": "dalgrak"}, true) if starting else {}
+					var ok: bool = (shaky.take_out(0) if job == "take_out" else shaky.put_away({"out": shaky.pushed_out()}, first))["ok"]
 					var whole: bool = shaky.steps < bad          # 고장이 날 차례까지 가지 않았다
 					var store: RefCounted = SaveStore.new(place)       # 껐다 켠다
 					var here: String = store.current().get("hero", "")
 					var kept: Array = store.shelf().map(func(one: Dictionary) -> String: return one["state"].get("hero", "?"))
 					var all: Array = kept + [here]
-					var must: Array = wanted.filter(func(hero: String) -> bool: return hero != "kkomul") if job == "put_away_full" and ok else wanted
+					var must: Array = wanted.filter(func(hero: String) -> bool: return hero != "kkomul") if full and ok else wanted
 					var note := "%s %d%s%s: %s | %s" % [job, bad, " 그 뒤로도" if after else "", " 지우고" if eats else "", here, kept]
 					if must.any(func(hero: String) -> bool: return hero not in all) or "?" in all:
 						lost.append(note)
-					if ok and (here != ("haru" if job == "take_out" else "") or "bori" not in kept):
+					var expected := "haru" if job == "take_out" else ("dalgrak" if starting else "")
+					if ok and (here != expected or "bori" not in kept):
 						lied.append(note)
+					if ok and starting and (store.current() != first or store.has_backup() or "kkomul" in kept):
+						lied.append(note + " 첫 저장")
 					if ok and job == "take_out" and store.load_backup()["state"].get("hero", "") != "haru":
 						lied.append(note + " 예비 저장")
 					if whole:
@@ -465,6 +472,40 @@ static func _locked(t: RefCounted) -> void:
 		if not told["ok"]:
 			t.eq(int(again.current()["mail"]), 12, "못 했다고 했으면 하던 여행이 그대로다")
 			t.ok(again.take_out(again.shelf()[0]["number"])["ok"] and int(again.current()["mail"]) == 3, "놓아준 다음에는 꺼내진다")
+	store.delete_all()
+
+
+## 새로 쓰기가 막힌 동안은 삭제를 눌러도 누구의 여행도 내보내지 않는다.
+static func _begin_saved(t: RefCounted) -> void:
+	t.suite("core/save — 새 여행의 첫 저장이 끝나기 전에 보관함을 비우지 않는다")
+	var game: RefCounted = Session.new("user://test_tmp/launch.json")
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	for who: Array in [["bori", 3], ["nabi", 2], ["haru", 1]]:
+		_trip(t, game, who[0], who[1])
+		store.put_away()
+	var here := _trip(t, game, "dalgrak", 12)
+	game.save_game()
+	var kept: Array = store.shelf()
+	var shown := {"trip": here, "out": store.pushed_out()}
+	var told_states: Array = []
+	game.state_changed.connect(func(state: Dictionary) -> void: told_states.append(state["hero"]))
+	t.ok(not game.begin_saved(23, "missing", shown)["ok"] and store.current() == here and store.shelf() == kept, "집배원을 고르지 못하면 첫 저장 전에 멈춘다")
+	var temp: String = ProjectSettings.globalize_path(store.temp_path)
+	var blocked := DirAccess.make_dir_absolute(temp)
+	t.eq(blocked, OK, "임시 저장 자리에 시험 폴더로 쓰기를 막는다")
+	if blocked != OK:
+		return
+	var told: Dictionary = game.begin_saved(23, "kkomul", shown)
+	t.ok(not told["ok"] and not told["message"].is_empty(), "첫 저장이 막히면 알린다")
+	t.eq([store.current(), store.shelf(), store.load_backup()["state"], game.state()], [here, kept, here, here], "하던 여행과 예비 저장과 지난 여행 셋과 화면에 줄 상태가 모두 같다")
+	t.eq(told_states, [], "실패한 여행은 화면에 알리지 않는다")
+	t.eq(DirAccess.remove_absolute(temp), OK, "시험 폴더를 치웠다")
+	t.ok(game.begin_saved(23, "kkomul", shown)["ok"], "같은 자리에서 다시 누르면 떠난다")
+	t.eq(told_states, ["kkomul"], "저장된 여행만 한 번 보여 준다")
+	var again: RefCounted = Session.new(store.path)
+	t.ok(again.load_game()["ok"] and again.hero_id() == "kkomul" and again.state() == game.state(), "끄고 다시 켰을 때 첫 저장이 읽힌다")
+	t.ok(not store.has_backup() and store.shelf().size() == 3 and store.shelf().all(func(one: Dictionary) -> bool: return one["state"]["hero"] != "haru"), "확인한 하루의 여행만 내보냈다")
 	store.delete_all()
 
 

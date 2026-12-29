@@ -73,8 +73,28 @@ func new_game(world_seed: int) -> void:
 ## 화면에서 새 게임을 시작한다: 집배원을 고르고 지구 우체국 앞마당에 선다.
 func begin(world_seed: int, hero_id: String) -> void:
 	new_game(world_seed)
-	router.dispatch({"type": "CHOOSE_HERO", "hero_id": hero_id})
-	router.dispatch({"type": "LAND", "body_id": Schema.EARTH})
+	_arrive(router, hero_id)
+
+
+static func _arrive(trip: RefCounted, hero_id: String) -> Dictionary:
+	var picked: Dictionary = trip.dispatch({"type": "CHOOSE_HERO", "hero_id": hero_id})
+	if not picked["ok"]:
+		return picked
+	return trip.dispatch({"type": "LAND", "body_id": Schema.EARTH})
+
+
+## 출발을 확인했을 때만 부른다. 첫 저장과 교체가 끝나기 전에는 하던 여행과 화면에 손대지 않는다.
+func begin_saved(world_seed: int, hero_id: String, shown: Dictionary = {}) -> Dictionary:
+	var first := GameState.new(world_seed, balance.start())
+	var fresh := CommandRouter.new(first, navigation, colony, governor, bond, letters)
+	var arrived := _arrive(fresh, hero_id)
+	if not arrived["ok"]:
+		return arrived
+	var done: Dictionary = save_store.put_away(shown, first.peek())
+	if done["ok"]:
+		active = true
+		router.restore(first.peek())
+	return done
 
 
 ## 주인공의 이름과 글. 아직 고르지 않았으면 빈 사전.

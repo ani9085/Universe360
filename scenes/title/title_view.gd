@@ -371,7 +371,9 @@ func _stop_pick() -> void:
 
 func _choose(index: int) -> void:
 	_departure += 1
-	_go.disabled = false
+	if _go.disabled:
+		_go.disabled = false
+		Ui.focus(_go)
 	_index = posmod(index, _heroes.size())
 	var hero: Dictionary = _session.worlds.hero(_heroes[_index]["id"])
 	_card_name.text = hero["name"]
@@ -409,13 +411,18 @@ func _leave(trip: Dictionary, out: Dictionary) -> void:
 	_go.disabled = true
 	_heroes[_index]["node"].cheer(1.4)
 	_heroes[_index]["node"].dance(_heroes[_index]["id"], 6.0)
-	Sfx.play("mission")
 	var chosen: String = _heroes[_index]["id"]
 	await get_tree().create_timer(0.75).timeout
 	if not is_inside_tree() or not _picking or ticket != _departure or _main.view != self:
 		return
 	if _main.sheet() != null or not _main.start_new(chosen, {"trip": trip, "out": out}):
 		_go.disabled = false
+		_heroes[_index]["node"].stop_dance()
+		_heroes[_index]["node"].relax()
+		if _main.sheet() == null:
+			Ui.focus(_go)
+		return
+	Sfx.play("mission")
 
 
 ## 좌우 화살표는 단추들이 초점을 옮기는 데 쓰기 전에 먼저 받아 집배원을 넘긴다.
