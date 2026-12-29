@@ -7,6 +7,8 @@ const Records := preload("res://src/ui/records.gd")
 const MOON := "sol.earth.moon"            ## 순위표에는 진짜 달에서 혼자, 느긋하게 하기 없이 뛴 것만 적는다
 const FAR := 46                           ## 줄을 그어 두는 데까지(m, 진짜 크기)
 const LANE := 6.5
+const ECHO_AT := 0.9                      ## 내려앉고 이만큼 뒤에 지구의 첫걸음을 찍는다
+const ECHO_STEP := 0.32                   ## 지구의 한 걸음에 걸리는 시간
 
 var jump: RefCounted
 var _line := 0.0                          ## 구름선의 자리(착륙장에서 길을 따라, m)
@@ -330,11 +332,13 @@ func _measure() -> void:
 	if duo:
 		seat_figure(1 - who).cheer(1.0)
 	else:
+		# 이웃의 말풍선은 "지구였다면" 글자가 나올 자리에 뜬다. 그 글자가 나오기 전에 들어간다
+		var talk: float = ECHO_AT + ECHO_STEP * (_echo[1] as Array).size() - 0.05
 		if far >= _goal:
-			say([Say.t("와, 내 깃발을 넘었어!"), Say.t("이렇게 멀리 뛴 건 처음 봐!")][rng.randi() % 2], 2.4)
+			say([Say.t("와, 내 깃발을 넘었어!"), Say.t("이렇게 멀리 뛴 건 처음 봐!")][rng.randi() % 2], talk)
 			stage.guest.cheer(1.6)
 		elif _done[0] < _tries:
-			say([Say.t("고리가 겹칠 때 굴러 봐."), Say.t("조금만 더! 둥실, 둥실, 둥실!")][rng.randi() % 2], 2.4)
+			say([Say.t("고리가 겹칠 때 굴러 봐."), Say.t("조금만 더! 둥실, 둥실, 둥실!")][rng.randi() % 2], talk)
 	stage.cheer_crowd()
 
 
@@ -464,7 +468,7 @@ func _draw_echo(c: Control) -> void:
 	for one: Dictionary in _echo[0]:
 		_draw_arc_of(c, one["from"], one["to"], jump.high_of(one), Ui.STAR, 0.0, 1.0)
 	var steps: Array = _echo[1]
-	var on := (_echo_age - 0.9) / 0.32
+	var on := (_echo_age - ECHO_AT) / ECHO_STEP
 	for number: int in range(steps.size()):
 		var grown := clampf(on - number, 0.0, 1.0)
 		if grown > 0.0:
