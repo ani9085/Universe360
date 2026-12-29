@@ -1073,31 +1073,57 @@ func _refresh_walls() -> void:
 
 
 func _find_use() -> void:
-	_use = {}
-	if not walker.frozen and _main.sheet() == null:
-		var near: int = folk.nearest(walker.normal, TALK_REACH)
-		if _session.bond.hunting(_session.state(), _place) and walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y)) <= DIG_REACH:
-			_use = {"kind": "dig", "words": Say.t("여기 파 보기")}
-		elif near >= 0:
-			var name_: String = folk.people[near]["name"]
-			var words := Say.t("%s에게 말 걸기") % name_
-			var post: Dictionary = _session.bond.delivery(_session.state())
-			if not post.is_empty() and post["to"] == _place and post["to_name"] == name_ and not post.get("shows", false):
-				words = Say.t("%s에게 편지 건네기") % name_
-			_use = {"kind": "talk", "index": near, "words": words}
-		elif walker.flat().distance_to(_wheel_flat) < WHEEL_REACH:
-			_use = {"kind": "wheel", "words": Say.t("행성 돌림판 돌리기")}
-		elif walker.flat().distance_to(world.road_door) < ROAD_REACH:
-			_use = {"kind": "road", "words": Games.verb("starroad")}
-		elif walker.flat().distance_to(world.mat) < MAT_REACH:
-			_use = {"kind": "bundle", "words": Say.t("놀이 보따리 풀기")}
-		elif _rack != null and walker.flat().distance_to(world.rack) < RACK_REACH and LostMail.open(_session.state(), _session.worlds.world_ids()):
-			_use = {"kind": "rack", "words": Say.t("찾은 봉투 꽂기") if _new_mails() > 0 else Say.t("지워진 편지 살펴보기")}
-		elif walker.flat().length() < 17.0 and not _just_arrived():
-			_use = {"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기")}
-		elif world.landmark != Vector2.INF and walker.flat().distance_to(world.landmark) < 21.0:
-			_use = {"kind": "place", "words": Say.t("이곳 이야기 읽기")}
+	_use = _pick(_uses())
 	_main.hud.prompt(_use.get("words", ""))
+
+
+## 여기서 할 수 있는 일들 [{kind, words, far}]. far 는 0 이면 바로 앞, 1 이면 겨우 닿는 거리다. 2 를 더한 것은 다른 할 일이 없을 때만 고른다.
+func _uses() -> Array:
+	var out: Array = []
+	if walker.frozen or _main.sheet() != null:
+		return out
+	var state: Dictionary = _session.state()
+	if _session.bond.hunting(state, _place) and walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y)) <= DIG_REACH:
+		out.append({"kind": "dig", "words": Say.t("여기 파 보기"), "far": -2.0})
+	var here: Vector2 = walker.flat()
+	var near: int = folk.nearest(walker.normal, TALK_REACH)
+	if near >= 0:
+		var name_: String = folk.people[near]["name"]
+		var words := Say.t("%s에게 말 걸기") % name_
+		var far: float = walker.distance_to(folk.way_of(near)) / TALK_REACH
+		var post: Dictionary = _session.bond.delivery(state)
+		if not post.is_empty() and post["to"] == _place and post["to_name"] == name_ and not post.get("shows", false):
+			words = Say.t("%s에게 편지 건네기") % name_
+			far *= 0.5          # 편지를 받을 이웃은 곱절 가까이 있는 것으로 친다
+		# 첫 편지를 받을 때까지는 국장님이 먼저다
+		var first: bool = _place == Schema.EARTH and not state["first_letter"]
+		out.append({"kind": "talk", "index": near, "words": words, "far": -1.0 if first else far})
+	for stand: Array in [["wheel", _wheel_flat, WHEEL_REACH], ["road", world.road_door, ROAD_REACH], ["bundle", world.mat, MAT_REACH], ["rack", world.rack, RACK_REACH]]:
+		var far: float = here.distance_to(stand[1]) / float(stand[2])
+		if far >= 1.0:
+			continue
+		match stand[0]:
+			"wheel": out.append({"kind": "wheel", "words": Say.t("행성 돌림판 돌리기"), "far": far})
+			"road": out.append({"kind": "road", "words": Games.verb("starroad"), "far": far})
+			"bundle": out.append({"kind": "bundle", "words": Say.t("놀이 보따리 풀기"), "far": far})
+			"rack":
+				if _rack != null and LostMail.open(state, _session.worlds.world_ids()):
+					var found := _new_mails() > 0          # 꽂으러 온 것이니 곁에 누가 서 있어도 먼저다
+					out.append({"kind": "rack", "words": Say.t("찾은 봉투 꽂기") if found else Say.t("지워진 편지 살펴보기"), "far": far - 1.0 if found else far})
+	if here.length() < 17.0 and not _just_arrived():
+		out.append({"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기"), "far": 2.0})
+	if world.landmark != Vector2.INF and here.distance_to(world.landmark) < 21.0:
+		out.append({"kind": "place", "words": Say.t("이곳 이야기 읽기"), "far": 3.0})
+	return out
+
+
+## 가장 바짝 다가선 것. 이웃은 멀리서도 닿으므로, 이웃부터 고르면 분류대나 돌림판 바로 앞에서도 먼 이웃이 뽑혔다.
+static func _pick(uses: Array) -> Dictionary:
+	var best := {}
+	for one: Dictionary in uses:
+		if best.is_empty() or one["far"] < best["far"]:
+			best = one
+	return best
 
 
 ## 막 내려서 아직 아무와도 인사하지 않은 때. 다시 떠나라고 권하기보다 이웃을 먼저 만나게 한다.
@@ -1778,9 +1804,11 @@ func _walk_and_use(way: Vector3, kind: String) -> void:
 func _use_now(kind: String) -> void:
 	if not is_inside_tree():
 		return
-	_find_use()
-	if _use.get("kind", "") == kind:
-		use()
+	for one: Dictionary in _uses():          # 눌러서 찾아온 것이니, 곁에 더 가까운 이웃이 있어도 그것을 쓴다
+		if one["kind"] == kind:
+			_use = one
+			use()
+			return
 
 
 ## 이름표 말고 몸통을 눌러도 되는 물건들: [이름표 글쇠, 서 있는 평면 자리, 높이, 반 너비]

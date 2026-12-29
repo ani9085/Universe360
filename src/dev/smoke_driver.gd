@@ -694,10 +694,10 @@ func _lost() -> void:
 		await _wait(0.4)
 	_move(Schema.EARTH, true)
 	await _landed()
-	_check(await _walk_to(_main.view.world.rack_at.origin.normalized(), 8.0, 40.0), "우체국 옆 분류대까지 걸어간다")
+	_check(await _walk_to(_main.view.world.rack_at.origin.normalized(), 5.0, 40.0), "우체국 옆 분류대까지 걸어간다")
 	await _wait(0.4)
 	if Touch.on:
-		_main.view.use()
+		_main.view._walk_to_pin("rack")          # 손가락으로 분류대를 누른 것처럼
 	else:
 		await _key(KEY_F)
 	_check(await _until(func() -> bool: return int(_state()["lost"]["shelf"]) == 1, 3.0), "찾은 봉투를 분류대에 꽂는다")

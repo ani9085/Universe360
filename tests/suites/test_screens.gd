@@ -4,6 +4,7 @@ extends RefCounted
 const Main := preload("res://scenes/main/main.gd")
 const Pins := preload("res://scenes/ui/pins.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
+const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
@@ -39,6 +40,21 @@ static func run(t: RefCounted) -> void:
 	_faces(t)
 	_pointing(t)
 	_welcome(t)
+	_closest(t)
+
+
+## 물건 바로 앞에 서면 조금 떨어진 이웃보다 그 물건이 먼저다. 이웃과 마주 서면 이웃이 먼저다
+static func _closest(t: RefCounted) -> void:
+	t.suite("screens — 가까운 것 가운데 고르기")
+	var picked := func(fars: Dictionary) -> String:
+		return SurfaceView._pick(fars.keys().map(func(kind: String) -> Dictionary: return {"kind": kind, "far": fars[kind]})).get("kind", "")
+	t.eq(picked.call({}), "", "아무것도 가깝지 않으면 고르지 않는다")
+	t.eq(picked.call({"talk": 0.9, "rack": 0.4}), "rack", "분류대 바로 앞이면 떨어져 있는 이웃보다 분류대")
+	t.eq(picked.call({"talk": 0.2, "rack": 0.8}), "talk", "이웃과 마주 서면 이웃")
+	t.eq(picked.call({"talk": 0.2, "rack": -0.2}), "rack", "찾은 봉투를 꽂으러 왔으면 곁에 누가 있어도 분류대")
+	t.eq(picked.call({"talk": -1.0, "bundle": 0.1}), "talk", "첫 편지를 받기 전에는 국장님")
+	t.eq(picked.call({"ship": 2.0, "place": 3.0, "talk": 0.99}), "talk", "로켓과 이야기판은 다른 할 일이 없을 때만")
+	t.eq(picked.call({"place": 3.0, "ship": 2.0}), "ship", "둘 가운데는 로켓이 먼저")
 
 
 ## 창을 띄우지 않고 종이와 쪽지만 세운 게임
