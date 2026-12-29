@@ -62,7 +62,7 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	game = GameState.new(360, balance.start())
 	router = CommandRouter.new(game, navigation, colony, governor, bond, letters)
 	router.state_changed.connect(_on_state_changed)
-	save_store = SaveStore.new(save_path)
+	save_store = SaveStore.new(save_path, worlds.hero_ids())
 
 
 func new_game(world_seed: int) -> void:

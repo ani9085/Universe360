@@ -1819,6 +1819,8 @@ func _full_shelf() -> void:
 	var mine: Dictionary = store.current()
 	while store.shelf().size() < store.SHELF:
 		var state := Schema.new_state(store.shelf().size() + 1)
+		state["hero"] = ["dalgrak", "nabi", "kkomul"][store.shelf().size()]
+		state["first_letter"] = true
 		state["mail"] = store.shelf().size() + 1
 		var file := FileAccess.open(store.shelf_path(store.shelf().size() + 5), FileAccess.WRITE)
 		file.store_string(JSON.stringify(state))
@@ -1834,7 +1836,30 @@ func _full_shelf() -> void:
 	_check(before.size() == store.SHELF and _reads("보관함이 가득 찼어요. 새로 떠나면 아래 여행은 지워지고, 되돌릴 수 없어요."), "가득 찼으면 여행 하나가 지워진다고 먼저 말한다")
 	_check(_reads(_session().trip_name(store.pushed_out()["state"])), "지워질 여행이 누구의 어떤 여행인지 적혀 있다")
 	_check(_find("보관하고 떠나기") == null, "지워지는데 보관한다고 말하지 않는다")
+	var who: String = _session().worlds.hero(store.pushed_out()["state"]["hero"]).get("name", "")
+	var drop := Say.t("%s의 여행을 지우고 떠나기") % Say.named(who)
+	if not _check(not who.is_empty() and _find(drop) != null, "지우는 단추에도 그 집배원의 이름이 있다(%s)" % who):
+		return
 	await _shot("title_full")
+	await _press(drop)
+	await _wait(0.10)
+	await _key(KEY_ESCAPE)
+	await _wait(1.1)
+	if not _check(not _main._in_game and _find("새로 시작하기") != null and store.current() == mine and files.call() == before, "출발 춤 도중 취소하면 첫 화면과 네 여행이 그대로 남는다"):
+		return
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	await _press(_main.view._go.text)
+	await _wait(0.8)
+	await _press(drop)
+	await _wait(0.10)
+	var pick: int = _main.view._index
+	await _key(KEY_RIGHT)
+	await _wait(1.1)
+	if not _check(not _main._in_game and _main.view._index != pick and not _main.view._go.disabled and store.current() == mine and files.call() == before, "출발 춤 도중 집배원을 바꾸면 새로 확인하기 전에는 떠나지 않는다"):
+		return
+	await _press(_main.view._go.text)
+	await _wait(1.0)
 	await _key(KEY_ENTER)
 	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == mine["hero"] and int(_state()["mail"]) == int(mine["mail"]), 8.0), "그냥 Enter 를 누르면 하던 여행이 이어진다")
 	_check(files.call() == before, "보관함의 여행 셋이 그대로 있다")

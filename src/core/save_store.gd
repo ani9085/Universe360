@@ -18,9 +18,11 @@ const SEATS := 24                  ## 파일을 둘 수 있는 자리
 var path: String
 var backup_path: String
 var temp_path: String
+var _heroes: Array
 
 
-func _init(save_path: String = DEFAULT_PATH) -> void:
+func _init(save_path: String = DEFAULT_PATH, heroes: Array = []) -> void:
+	_heroes = heroes
 	path = save_path
 	backup_path = save_path + ".bak"
 	temp_path = save_path + ".tmp"
@@ -181,11 +183,14 @@ func _precious(target: String) -> bool:
 
 
 ## 하던 여행을 보관함으로 옮긴다. 옮긴 것을 다시 읽어 본 다음에야 있던 자리를 비운다. {ok, code, message}
-func put_away() -> Dictionary:
+func put_away(shown: Dictionary = {}) -> Dictionary:
 	var from := _best()
 	var out := pushed_out()
 	var aside := ""
 	var failed := _result(false, "WRITE_FAILED", Say.t("하던 여행을 보관하지 못했어요. 새로 시작하지 않고 그대로 두었어요."))
+	# 확인창을 연 뒤 저장이 바뀌었다면, 그 사이에 들어온 다른 사람의 여행을 대신 지우지 않는다.
+	if out != shown.get("out", {}) or (shown.has("trip") and current() != shown["trip"]):
+		return failed
 	if _precious(from):
 		aside = _free_seat()
 		if aside.is_empty() or not _move_in(from, aside):
@@ -194,23 +199,27 @@ func put_away() -> Dictionary:
 		_give_back(aside)
 		return failed
 	if not out.is_empty():                # 다 옮긴 다음에야 하나를 내보낸다
-		_remove(shelf_path(out["number"]))
+		var drop := shelf_path(out["number"])
+		if _read(drop)["state"] != out["state"] or not _remove(drop):
+			_give_back(aside)
+			return failed
 	return _result(true, "OK", "")
 
 
 ## 보관한 여행을 꺼내고, 하던 여행은 보관함에 넣는다. 둘 다 제자리에 있는 것을 본 다음에만 됐다고 한다. {ok, code, message}
-func take_out(number: int) -> Dictionary:
+func take_out(number: int, shown: Dictionary = {}) -> Dictionary:
 	var seat := shelf_path(number)
 	var from := _best()
 	var aside := ""
 	var failed := _result(false, "WRITE_FAILED", Say.t("여행을 꺼내지 못했어요. 하던 여행은 그대로 있어요."))
-	if not _read(seat)["ok"]:
+	var selected: Dictionary = _read(seat)["state"]
+	if not opens(selected) or selected != shown.get("kept", selected) or (shown.has("trip") and current() != shown["trip"]):
 		return failed
 	if _precious(from):
 		aside = _free_seat()
 		if aside.is_empty() or not _move_in(from, aside):
 			return failed
-	if _move_in(seat, path) and _move_in(path, backup_path) and _remove(seat):
+	if _move_in(seat, path) and _read(path)["state"] == selected and _move_in(path, backup_path) and _same(seat, path) and _remove(seat):
 		return _result(true, "OK", "")
 	if not _give_back(aside):
 		failed["message"] = Say.t("여행을 꺼내지 못했어요. 하던 여행은 보관함에 넣어 두었어요.")
@@ -306,7 +315,7 @@ func _read(target: String) -> Dictionary:
 	if typeof(version) == TYPE_INT and version < Schema.VERSION:
 		return _loaded(false, "OLD_SCHEMA", Say.t("너무 오래된 판(스키마 %d)의 저장 파일이라 열 수 없어요.") % version)
 	var state: Dictionary = Schema.normalize(data)
-	if not Schema.is_valid(state):
+	if not Schema.is_valid(state) or (not _heroes.is_empty() and state["hero"] not in _heroes):
 		return _loaded(false, "CORRUPT", Say.t("저장 파일의 내용이 올바르지 않아요."))
 	var result := _loaded(true, "OK", Say.t("불러왔어요."), state)
 	result["migrated"] = migrated

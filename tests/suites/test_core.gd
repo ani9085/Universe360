@@ -321,7 +321,9 @@ static func _shelf(t: RefCounted) -> void:
 	t.eq(store.shelf().size(), store.SHELF, "세 자리가 찬다")
 	var fourth := _trip(t, game, "kkomul", 1)
 	t.eq(store.pushed_out()["state"], second, "가득 차면 편지를 가장 적게 전한 여행이 나간다")
-	t.ok(store.put_away()["ok"], "네 번째 여행을 보관한다")
+	var shown := {"trip": fourth, "out": store.pushed_out()}
+	t.ok(not store.put_away()["ok"] and store.current() == fourth, "확인 없이는 네 번째 여행이 다른 여행을 밀어내지 않는다")
+	t.ok(store.put_away(shown)["ok"], "보여 준 여행만 내보내고 네 번째 여행을 보관한다")
 	var left: Array = store.shelf().map(func(kept: Dictionary) -> Dictionary: return kept["state"])
 	t.ok(left.size() == 3 and first in left and third in left and fourth in left, "멀리 온 여행들은 남는다")
 	var future: Dictionary = first.duplicate(true)
@@ -411,7 +413,7 @@ static func _breaks(t: RefCounted) -> void:
 					shaky.bad = bad
 					shaky.after = after
 					shaky.eats = eats
-					var ok: bool = (shaky.take_out(0) if job == "take_out" else shaky.put_away())["ok"]
+					var ok: bool = (shaky.take_out(0) if job == "take_out" else shaky.put_away({"out": shaky.pushed_out()}))["ok"]
 					var whole: bool = shaky.steps < bad          # 고장이 날 차례까지 가지 않았다
 					var store: RefCounted = SaveStore.new(place)       # 껐다 켠다
 					var here: String = store.current().get("hero", "")
@@ -507,8 +509,10 @@ static func _guards(t: RefCounted) -> void:
 		var out: Dictionary = store.pushed_out()
 		t.ok(out.is_empty() == (time < 3), "체험판 여행 %d째: %s" % [time + 1, "아무것도 지우지 않는다" if time < 3 else "체험판의 여행이 나간다"])
 		t.ok(out.is_empty() or int(out["state"]["mail"]) <= 3, "정식 게임의 여행은 고르지 않는다")
-		t.ok(store.put_away()["ok"], "보관한다")
+		t.ok(store.put_away({"out": out})["ok"], "보관한다")
 	t.eq(mails.call(), [1, 2, 3, 9, 12, 20], "정식 게임의 세 여행이 모두 남는다")
+	t.ok(not store.take_out(0)["ok"], "체험판에서는 정식판 여행을 직접 지정해도 꺼내지 않는다")
+	t.eq(mails.call(), [1, 2, 3, 9, 12, 20], "잘못 꺼낸 뒤에도 체험판과 정식판 여행이 모두 그대로다")
 	_trip(t, game, "dalgrak", 11)
 	t.eq(store.pushed_out(), {}, "체험판에서 이어 할 수 없는 여행을 넣을 때도 아무것도 나가지 않는다")
 	Demo.on = false
@@ -531,6 +535,7 @@ static func _guards(t: RefCounted) -> void:
 	t.ok(store.put_away()["ok"] and store.shelf().size() == 1 and FileAccess.get_file_as_string(store.shelf_path(0)) == "망가진 저장", "하던 여행이 망가져 있어도 지우지 않고 넣어 둔다")
 	store.delete_all()
 
+	_changed_seat(t)
 	t.suite("core/save — 한 것이 하나라도 있으면 보관한다")
 	game.begin(5, "haru")
 	t.ok(not store.worth(game.state()), "막 떠난 여행은 보관하지 않는다")
@@ -542,6 +547,42 @@ static func _guards(t: RefCounted) -> void:
 		var state: Dictionary = game.router.snapshot()
 		change[1].call(state)
 		t.ok(store.worth(state), "%s" % change[0])
+
+
+## 보관함 종이를 보던 중 다른 저장이 들어왔다. 이름과 통수가 같아도 다른 세계일 수 있다.
+static func _changed_seat(t: RefCounted) -> void:
+	t.suite("core/save — 보여 준 여행과 같은지 다시 본다")
+	var game: RefCounted = Session.new("user://test_tmp/changed.json")
+	var store: RefCounted = game.save_store
+	store.delete_all()
+	for who: Array in [["nabi", 1], ["bori", 2], ["haru", 3]]:
+		_trip(t, game, who[0], who[1])
+		t.ok(store.put_away()["ok"], "%s 보관" % who[0])
+	var here := _trip(t, game, "kkomul", 12)
+	var shown := {"trip": here, "out": store.pushed_out()}
+	var seat: int = shown["out"]["number"]
+	var selected: Dictionary = shown["out"]["state"]
+	for change: Dictionary in [{"mail": 4}, {"world_seed": 1809}, {"hero": "bori"}]:
+		var other := selected.merged(change, true)
+		var file := FileAccess.open(store.shelf_path(seat), FileAccess.WRITE)
+		file.store_string(JSON.stringify(other))
+		file.close()
+		var kept: Array = store.shelf()
+		t.ok(not store.put_away(shown)["ok"], "지울 여행이 달라지면 멈춘다 %s" % change)
+		t.ok(not store.take_out(seat, {"trip": here, "kept": selected})["ok"], "꺼낼 여행이 달라지면 멈춘다 %s" % change)
+		t.eq([store.current(), store.shelf()], [here, kept], "여행 넷을 그대로 둔다")
+	var now: Dictionary = store.pushed_out()
+	var changed := _trip(t, game, "kkomul", 13)
+	t.ok(not store.put_away({"trip": here, "out": now})["ok"], "하던 여행이 달라져도 멈춘다")
+	t.ok(not store.take_out(seat, {"trip": here, "kept": now["state"]})["ok"], "바뀐 여행을 말없이 교환하지 않는다")
+	t.eq(store.current(), changed, "새로 들어온 열세 통이 남는다")
+	for id: String in ["", "not_a_hero"]:
+		var file := FileAccess.open(store.shelf_path(seat), FileAccess.WRITE)
+		file.store_string(JSON.stringify(selected.merged({"hero": id}, true)))
+		file.close()
+		t.ok(store.pushed_out().is_empty() and not store.take_out(seat)["ok"], "집배원을 모르는 여행은 내보내지도 꺼내지도 않는다")
+		t.ok(FileAccess.file_exists(store.shelf_path(seat)), "모르는 여행의 파일을 지우지 않는다")
+	store.delete_all()
 
 
 static func _trip(t: RefCounted, game: RefCounted, hero: String, mail: int) -> Dictionary:

@@ -30,6 +30,7 @@ var _world: Node3D
 var _camera: Camera3D
 var _heroes: Array = []       ## [{id, node, flat}]
 var _picking := false
+var _departure := 0            ## 춤추는 동안 취소하거나 집배원을 바꾸면 앞서 누른 출발은 끝난다
 var _index := 2
 var _menu: Control
 var _tongues: Control
@@ -362,12 +363,15 @@ func _start_pick() -> void:
 
 
 func _stop_pick() -> void:
+	_departure += 1
 	_picking = false
 	Ui.leave(_card)
 	_build_menu()
 
 
 func _choose(index: int) -> void:
+	_departure += 1
+	_go.disabled = false
 	_index = posmod(index, _heroes.size())
 	var hero: Dictionary = _session.worlds.hero(_heroes[_index]["id"])
 	_card_name.text = hero["name"]
@@ -387,24 +391,30 @@ func _choose(index: int) -> void:
 
 
 func _depart() -> void:
+	if not _picking or _go.disabled or _main.sheet() != null:
+		return
 	var trip: Dictionary = _session.save_store.current()
 	if _session.save_store.worth(trip):
-		_main.open_sheet(KeptSheet.new().setup_leaving(_main, trip, func() -> void:
+		_main.open_sheet(KeptSheet.new().setup_leaving(_main, trip, func(out: Dictionary) -> void:
 			_main.close_sheet()
-			_leave()
+			_leave(trip, out)
 		))
 	else:
-		_leave()
+		_leave(trip, {})
 
 
-func _leave() -> void:
+func _leave(trip: Dictionary, out: Dictionary) -> void:
+	_departure += 1
+	var ticket := _departure
 	_go.disabled = true
 	_heroes[_index]["node"].cheer(1.4)
 	_heroes[_index]["node"].dance(_heroes[_index]["id"], 6.0)
 	Sfx.play("mission")
 	var chosen: String = _heroes[_index]["id"]
 	await get_tree().create_timer(0.75).timeout
-	if is_inside_tree() and not _main.start_new(chosen):
+	if not is_inside_tree() or not _picking or ticket != _departure or _main.view != self:
+		return
+	if _main.sheet() != null or not _main.start_new(chosen, {"trip": trip, "out": out}):
 		_go.disabled = false
 
 

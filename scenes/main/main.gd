@@ -938,8 +938,8 @@ func show_title(keep_link: bool = false) -> void:
 
 
 ## 하던 여행을 보관하고 새로 떠난다. 보관하지 못하면 첫 화면에 그대로 있는다.
-func start_new(hero_id: String) -> bool:
-	var kept: Dictionary = session.save_store.put_away()
+func start_new(hero_id: String, shown: Dictionary = {}) -> bool:
+	var kept: Dictionary = session.save_store.put_away(shown)
 	if not kept["ok"]:
 		toast(kept["message"], "error")
 		return false

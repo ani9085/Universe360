@@ -25,7 +25,7 @@ func setup_leaving(main: Node, trip: Dictionary, leave: Callable) -> Control:
 	var acts := Ui.row(14)
 	var first: Button
 	if out.is_empty():
-		first = Ui.action(Say.t("보관하고 떠나기"), leave, 24)
+		first = Ui.action(Say.t("보관하고 떠나기"), leave.bind(out), 24)
 		acts.add_child(first)
 		if not Demo.beyond(trip):
 			acts.add_child(Ui.button(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(), 24))
@@ -36,7 +36,7 @@ func setup_leaving(main: Node, trip: Dictionary, leave: Callable) -> Control:
 		first = Ui.action(Say.t("하던 여행 이어 하기"), func() -> void: _main.continue_game(), 24)
 		acts.add_child(first)
 		var hero: String = _main.session.worlds.hero(out["state"]["hero"]).get("name", "")
-		acts.add_child(Ui.button(Say.t("%s의 여행을 지우고 떠나기") % Say.named(hero), leave, 24))
+		acts.add_child(Ui.button(Say.t("%s의 여행을 지우고 떠나기") % Say.named(hero), leave.bind(out), 24))
 	body.add_child(acts)
 	keep_in_reach(acts)
 	Ui.focus(first)
@@ -46,7 +46,8 @@ func setup_leaving(main: Node, trip: Dictionary, leave: Callable) -> Control:
 func setup_shelf(main: Node) -> Control:
 	_main = main
 	var store: RefCounted = main.session.save_store
-	var swaps: bool = store.worth(store.current())
+	var trip: Dictionary = store.current()
+	var swaps: bool = store.worth(trip)
 	setup(Say.t("지난 여행"), WIDE, {"scroll": TALL, "subtitle": Say.t("하나를 꺼내면, 하던 여행은 여기에 넣어 둬요.") if swaps else Say.t("하나를 꺼내면 거기서부터 이어서 배달해요.")})
 	var first: Button
 	for kept: Dictionary in store.shelf():
@@ -60,7 +61,7 @@ func setup_shelf(main: Node) -> Control:
 			note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			line.add_child(note)
 		else:
-			var take := Ui.button(Say.t("꺼내기"), _take.bind(int(kept["number"])), 24)
+			var take := Ui.button(Say.t("꺼내기"), _take.bind(int(kept["number"]), state, trip), 24)
 			take.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			line.add_child(take)
 			if first == null:
@@ -100,8 +101,8 @@ func _met(state: Dictionary) -> String:
 	return Say.t("별 %d곳을 다니며 이웃 %d명을 만났어요.") % [state["discovered"].size(), met]
 
 
-func _take(number: int) -> void:
-	var done: Dictionary = _main.session.save_store.take_out(number)
+func _take(number: int, state: Dictionary, trip: Dictionary) -> void:
+	var done: Dictionary = _main.session.save_store.take_out(number, {"kept": state, "trip": trip})
 	if done["ok"]:
 		Sfx.play("letter")
 		_main.continue_game()
