@@ -24,6 +24,8 @@ const TALK_FAR := 44.0           ## 종이가 길어 빈 곳이 좁을 때 물�
 const TALK_EYE := SIZE * 1.9     ## 그때 카메라의 높이(m)
 const TALK_LOOK := SIZE * 0.05   ## 종이가 짧을 때 바라보는 높이(m)
 const TALK_SKY := 0.03           ## 정수리 위에 남기는 빈 곳(화면 높이에 대한 비율)
+const TALK_LONG := 0.4           ## 종이의 윗변이 이보다 높으면 긴 글을 읽는 중이다
+const TALK_BACK := 1.35          ## 뛰는 높이를 담으려고 물러나는 한도(배)
 const TALK_HEM := 0.02           ## 턱과 종이 사이에 남기는 빈 곳
 const GLANCE_FAR := 2.5           ## 이웃이 가리킨 산을 볼 때 카메라의 거리(산 반지름의 몇 배)
 const ELBOW := 5.2                ## 이웃을 뚫고 지나가지 않게 두는 틈
@@ -687,7 +689,7 @@ static func look_for(eye: float, low: float, far: float, row: float, fov: float)
 
 ## 종이의 윗변(edge) 위에 턱(low)부터 정수리(high)까지 담기는 자리 [카메라까지의 거리, 바라보는 높이].
 ## 종이가 짧으면 늘 보던 자리 그대로다. 얼굴이 덮이면 고개를 숙여 둘을 올리고, 그래도 좁으면 담길 때까지만 물러난다.
-static func talk_view(edge: float, low: float, high: float, fov: float, near: float = TALK_NEAR) -> Vector2:
+static func talk_view(edge: float, low: float, high: float, fov: float, near: float = TALK_NEAR, most: float = TALK_FAR) -> Vector2:
 	var hem := edge - TALK_HEM
 	if talk_row(low, near, TALK_LOOK, fov) <= hem:
 		if talk_row(high, near, TALK_LOOK, fov) >= TALK_SKY:
@@ -697,22 +699,31 @@ static func talk_view(edge: float, low: float, high: float, fov: float, near: fl
 		if talk_row(low, near, up_look, fov) <= hem:
 			return Vector2(near, up_look)
 	var far := near
-	while far < TALK_FAR and talk_row(high, far, look_for(TALK_EYE, low, far, hem, fov), fov) < TALK_SKY:
+	while far < most and talk_row(high, far, look_for(TALK_EYE, low, far, hem, fov), fov) < TALK_SKY:
 		far += 0.5
 	return Vector2(far, look_for(TALK_EYE, low, far, hem, fov))
 
 
-## 이야기하는 둘 가운데 낮은 쪽의 턱과 높은 쪽의 정수리(middle 에서 잰 높이, m)
-func _faces(middle: Vector3, up: Vector3) -> Vector2:
+## 폴짝 뛴 정수리(peak)까지 담기는 자리. 몸이 가벼운 별에서는 높이 떠서 얼굴이 통째로 잘린다. 뛸 때마다 따라 움직이면 어지러우니 이야기하는 내내 비워 둔다.
+## 그러느라 얼굴이 작아지지는 않게 조금만 물러나고, 종이가 긴 편지를 읽을 때는 비워 두지 않는다.
+static func talk_room(edge: float, low: float, high: float, peak: float, fov: float, near: float = TALK_NEAR) -> Vector2:
+	var seen := talk_view(edge, low, high, fov, near)
+	return seen if edge < TALK_LONG else talk_view(edge, low, peak, fov, near, maxf(seen.x, near * TALK_BACK))
+
+
+## 이야기하는 둘 가운데 낮은 쪽의 턱, 높은 쪽의 정수리, 뛰었을 때 가장 높은 정수리(middle 에서 잰 높이, m)
+func _faces(middle: Vector3, up: Vector3) -> Vector3:
 	var low := INF
 	var high := -INF
+	var peak := -INF
 	for one: Node3D in [hero, _guest]:
 		if is_instance_valid(one):
 			var foot := (one.global_position - middle).dot(up)
 			var size := one.global_basis.x.length()
 			low = minf(low, foot + size * one.chin())
 			high = maxf(high, foot + size * one.crown())
-	return Vector2(low, high)
+			peak = maxf(peak, foot + size * (one.crown() + one.spring()))
+	return Vector3(low, high, peak)
 
 
 ## 상대를 보던 몸을 카메라 쪽으로 얼마나 돌릴지. to_eye 는 상대 쪽에서 카메라 쪽까지의 각도.
@@ -889,7 +900,7 @@ func _follow(delta: float) -> void:
 		var side := line.rotated(up, _talk_turn).normalized()
 		# 아래쪽에 종이가 펼쳐지므로 두 인형이 화면 위쪽에 오도록 낮은 곳을 바라본다.
 		var faces := _faces(middle, up)
-		var seen := talk_view(paper, faces.x, faces.y, camera.fov, TALK_NEAR * (1.0 - 0.2 * _close))
+		var seen := talk_room(paper, faces.x, faces.y, faces.z, camera.fov, TALK_NEAR * (1.0 - 0.2 * _close))
 		eye = middle + side * seen.x + up * TALK_EYE
 		at = middle + up * seen.y
 		quick = 4.5

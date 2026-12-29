@@ -344,6 +344,11 @@ func skip() -> void:
 	hop(minf(0.5, 1.1 * maxf(gravity_scale, 0.12)))
 
 
+## skip 으로 가장 높이 떴을 때의 높이(발에서 정수리까지를 재는 crown 과 같은 자)
+func spring() -> float:
+	return minf(0.5, 1.1 * maxf(gravity_scale, 0.12)) / (maxf(gravity_scale, 0.12) if gravity_scale < 1.0 else 1.0)
+
+
 func talk(seconds: float) -> void:
 	_talk = seconds
 

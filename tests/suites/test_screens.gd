@@ -264,6 +264,16 @@ static func _faces(t: RefCounted) -> void:
 			var seen := Walker.talk_view(edge, 3.3 - rise, 7.9 + rise, LENS)
 			if Walker.talk_row(7.9 + rise, seen.x, seen.y, LENS) < 0.02 or Walker.talk_row(3.3 - rise, seen.x, seen.y, LENS) > edge:
 				slopes.append([rise, edge])
+	# 몸이 가벼운 별에서 폴짝 뛰었을 때(정수리에서 4 m 위). 너무 물러나 얼굴이 작아지지도 않는다
+	var leaps: Array = []
+	for rise: float in [0.0, 1.0, 2.0]:
+		for edge: float in [0.5, 0.55, 0.62, 1.0]:
+			var seen := Walker.talk_room(edge, 3.3 - rise, 7.6 + rise, 11.6 + rise, LENS)
+			# 얼굴(정수리에서 3.5 m 아래까지)의 반은 보여야 한다
+			if Walker.talk_row(9.8 + rise, seen.x, seen.y, LENS) < 0.0 or Walker.talk_row(3.3 - rise, seen.x, seen.y, LENS) > edge or seen.x > Walker.TALK_NEAR * Walker.TALK_BACK + 0.5:
+				leaps.append([rise, edge, seen])
+	t.eq(leaps, [], "가벼운 별에서 뛰어올라도 얼굴이 화면 밖으로 나가지 않는다")
+	t.eq(Walker.talk_room(0.3, 3.3, 7.6, 11.6, LENS), Walker.talk_view(0.3, 3.3, 7.6, LENS), "긴 편지를 읽을 때는 뛸 자리를 비워 두지 않는다")
 	t.eq(slopes, [], "비탈에서 높이 선 이의 헬멧도 잘리지 않고, 낮게 선 이의 턱도 종이에 가리지 않는다")
 
 
