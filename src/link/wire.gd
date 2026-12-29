@@ -42,13 +42,17 @@ const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "G
 		"BUILD", "TRANSFER", "SET_AUTOPILOT"]
 
 
+## 한 마디뿐인 작별도 담지 못할 만큼 짧으면 풀기 전에 돌려보낸다.
+static var _shortest := var_to_bytes(["bye"]).size()
+
+
 static func pack(kind: String, items: Array = []) -> PackedByteArray:
 	return var_to_bytes([kind] + items)
 
 
 ## 받은 바이트를 푼다. 받아들일 수 없으면 빈 배열.
 static func read(bytes: PackedByteArray, from_host: bool) -> Array:
-	if bytes.is_empty() or bytes.size() > (LARGE if from_host else SMALL):
+	if bytes.size() < _shortest or bytes.size() > (LARGE if from_host else SMALL):
 		return []
 	var got: Variant = bytes_to_var(bytes)          # 스크립트나 물건은 풀지 않는다
 	if not got is Array or got.is_empty() or not got[0] is String:

@@ -90,6 +90,8 @@ static func _own_save(t: RefCounted) -> void:
 	t.suite("core/save — 시험은 사람의 저장을 건드리지 않는다")
 	t.eq(Args.save_path([]), Args.SAVE, "사람이 켜면 평소 자리에 저장한다")
 	t.eq(Args.smoke_seed(["--smoke=C:/x/a", "--seed=755524"], 111), 755524, "첫 지구부터 같은 마을을 다시 본다")
+	t.eq(Args.smoke_seed(["--seed=400359", "--link=host+trip"], 111), 400359, "연결 검사 선장도 같은 지구로 간다")
+	t.eq(Args.smoke_seed(["--seed=400359", "--link=wait"], 111), 111, "사람을 기다리는 방의 여행은 건드리지 않는다")
 	t.eq(Args.smoke_seed(["--seed=948939", "--touch=pad", "--smoke=C:/x/b"], 111), 948939, "말 차례가 바뀌어도 같은 마을이다")
 	for words: PackedStringArray in [PackedStringArray(), PackedStringArray(["--seed=1"]), PackedStringArray(["--demo", "--seed=2"]), PackedStringArray(["--hands=x", "--seed=3"]), PackedStringArray(["--smoke=y", "--seed=bad"]), PackedStringArray(["--smoke=z", "--seed=0"])]:
 		t.eq(Args.smoke_seed(words, 111), 111, "창 검사에서 번호를 고를 때만 바꾼다 %s" % [words])

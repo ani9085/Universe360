@@ -554,14 +554,25 @@ func _open_lobby() -> void:
 	_main.link.crew_changed.emit()
 
 
-## friends=<세계>[/slip][/walk][/dance]  친구 둘과 한 행성에 선 모습
+## friends=<세계>[/slip][/walk][/dance]  친구 둘과 한 행성에 선 모습. /land는 네 사람이 내려설 자리를 게임과 같은 방법으로 고른다.
 func _friends(place: String, parts: PackedStringArray) -> void:
 	_stage(place, true)
 	await wait(3.0)
 	_open_lobby()
+	if "land" in parts:
+		_main.link.crew[3] = "nabi"
 	_main.link.begin("trip")
 	await wait(0.6)
 	var walker: Node3D = _main.view.walker
+	if "land" in parts:
+		for who: int in [1, 2, 3, 0]:
+			_main.view._face_someone(SurfaceView.STAND[who])
+			if who != 0:
+				_main.link._seen(who, place, {"way": walker.normal, "heading": walker.heading, "speed": 0.0, "up": 0.0, "doing": 0})
+		if "above" in parts:
+			walker.tilt = 1.18
+		await wait(1.2)
+		return
 	var ahead: Vector2 = walker.flat() + walker.flat().normalized() * 15.0
 	for step: int in range(2 if "walk" in parts else 1):
 		for who: int in [1, 2]:

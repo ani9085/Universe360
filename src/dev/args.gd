@@ -41,12 +41,12 @@ static func run_of(argument: String) -> String:
 	return ""
 
 
-## 창 검사에서 고른 지형을 첫 착륙부터 다시 본다. 평소 여행에는 --seed 만 줘도 영향을 주지 않는다.
+## 창 검사와 이 컴퓨터의 연결 검사에서 고른 지형을 다시 본다. 평소 여행에는 --seed 만 줘도 영향을 주지 않는다.
 static func smoke_seed(arguments: PackedStringArray, fallback: int) -> int:
 	var smoke := false
 	var chosen := fallback
 	for word: String in arguments:
-		if word.begins_with("--smoke="):
+		if word.begins_with("--smoke=") or word == "--link=host+trip":
 			smoke = true
 		elif word.begins_with("--seed="):
 			var value := word.trim_prefix("--seed=")

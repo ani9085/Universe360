@@ -23,7 +23,9 @@ for part in $PARTS; do
 		mkdir -p "$home" || exit 1
 		(
 			export APPDATA="$(cygpath -aw "$home")"
-			timeout "$LIMIT" "$GODOT" --headless --audio-driver Dummy --max-fps 120 --path . -- "--link=$role+$part"
+			more=()
+			if [[ "$role+$part" == host+trip && -n "${SEED:-}" ]]; then more=("--seed=$SEED"); fi
+			timeout "$LIMIT" "$GODOT" --headless --audio-driver Dummy --max-fps 120 --path . -- "--link=$role+$part" "${more[@]}"
 			echo "종료 $?"
 		) > "$OUT/$part.$role.log" 2>&1 &
 	done
@@ -34,8 +36,8 @@ for part in $PARTS; do
 	echo "== $part"
 	for role in host guest1 guest2; do
 		log="$OUT/$part.$role.log"
-		grep -aE "^(실패|끝)|SCRIPT ERROR|Invalid" "$log" | head -12
-		if ! grep -aq "^종료 0[[:space:]]*$" "$log" || ! grep -aqE "^끝 +$role +통과 [1-9][0-9]*, 실패 0[[:space:]]*$" "$log" || grep -aqE "^실패|SCRIPT ERROR|ERROR: Lambda capture" "$log"; then
+		grep -aE "^(실패|끝)|SCRIPT ERROR|Invalid|ERROR: The multiplayer instance" "$log" | head -12
+		if ! grep -aq "^종료 0[[:space:]]*$" "$log" || ! grep -aqE "^끝 +$role +통과 [1-9][0-9]*, 실패 0[[:space:]]*$" "$log" || grep -aqE "^실패|SCRIPT ERROR|ERROR: Lambda capture|ERROR: The multiplayer instance" "$log"; then
 			echo "연결 시험 실패 $part $role. 마지막 기록 $(tail -1 "$log")"
 			bad=1
 		fi

@@ -163,6 +163,7 @@ func _host_trip() -> void:
 	_main.travel_together()
 	if not await _until(func() -> bool: return _on_ground(Schema.EARTH), "지구에 내렸다"):
 		return
+	print("함께 내린 지구의 세계 번호 %d" % _state()["world_seed"])
 	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 2 and _main.view.crew.people.values().all(func(one: Dictionary) -> bool: return one["doing"] == Crew.WALK), "친구 둘이 곁에 섰다")
 	await _until(func() -> bool: return Schema.bond_of(_state(), Schema.EARTH)["greeted"].size() == 2, "친구들이 이웃 둘에게 한 인사가 내 여행에 적혔다", 40.0)
 	await _until(func() -> bool: return _gap(1, Vector3(0.5, 0.8, 0.33).normalized()) < 12.0, "첫째 친구가 걸어간 자리가 보인다", 40.0)

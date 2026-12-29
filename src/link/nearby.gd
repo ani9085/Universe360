@@ -10,6 +10,9 @@ const MARK := "DearUniverse"
 const MADE_UP: Array = ["vethernet", "hyper-v", "wsl", "virtualbox", "vmware", "docker", "vpn", "tailscale", "zerotier", "hamachi", "radmin", "bluetooth", "loopback", "tap-", "wintun"]
 const FORGET := 4.0                       ## 이만큼 소식이 없으면 닫힌 방으로 본다(초)
 
+## 이름표와 집배원 이름이 비었을 때도 들어 있어야 하는 다섯 칸이다.
+static var _shortest := var_to_bytes([MARK, Wire.NUMBER, "", 1, -1]).size()
+
 var rooms: Dictionary = {}                ## 주소 → {hero, count, badge, seen}
 var _out: PacketPeerUDP
 var _in: PacketPeerUDP
@@ -81,7 +84,7 @@ func _process(delta: float) -> void:
 
 
 static func read(bytes: PackedByteArray) -> Dictionary:
-	if bytes.is_empty() or bytes.size() > 256:
+	if bytes.size() < _shortest or bytes.size() > 256:
 		return {}
 	var got: Variant = bytes_to_var(bytes)
 	if not got is Array or got.size() != 5 or not got[0] is String or got[0] != MARK or not got[1] is int or not got[2] is String or not got[3] is int or not got[4] is int:

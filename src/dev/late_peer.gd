@@ -12,15 +12,25 @@ func wrap(inner: ENetMultiplayerPeer, late: int) -> MultiplayerPeerExtension:
 	_inner = inner
 	_late = late
 	_rng.seed = 360
-	inner.peer_connected.connect(func(id: int) -> void:
-		inner.get_peer(id).set_timeout(32, 30000, 60000)
-		peer_connected.emit(id)
-	)
-	inner.peer_disconnected.connect(func(id: int) -> void: peer_disconnected.emit(id))
+	# inner를 담은 익명 함수를 inner 자신에게 달면 방을 닫아도 서로 놓지 못한다.
+	inner.peer_connected.connect(_joined)
+	inner.peer_disconnected.connect(_left)
 	return self
 
 
+func _joined(id: int) -> void:
+	_inner.get_peer(id).set_timeout(32, 30000, 60000)
+	peer_connected.emit(id)
+
+
+func _left(id: int) -> void:
+	peer_disconnected.emit(id)
+
+
 func _poll() -> void:
+	# 작별 인사가 지연된 동안에는 모아 둔 말만 꺼낸다. 끊긴 ENet을 다시 부르지 않는다.
+	if _inner.get_connection_status() == CONNECTION_DISCONNECTED:
+		return
 	_inner.poll()
 	while _inner.get_available_packet_count() > 0:
 		var from := _inner.get_packet_peer()
@@ -56,6 +66,9 @@ func _get_packet_channel() -> int:
 
 
 func _put_packet_script(bytes: PackedByteArray) -> Error:
+	# 아직 읽을 인사가 있어도 끊긴 길로 새 몸짓을 보낼 수는 없다.
+	if _inner.get_connection_status() != CONNECTION_CONNECTED:
+		return ERR_CONNECTION_ERROR
 	return _inner.put_packet(bytes)
 
 
@@ -114,4 +127,8 @@ func _disconnect_peer(id: int, force: bool) -> void:
 
 func _close() -> void:
 	_queue = []
+	if _inner.peer_connected.is_connected(_joined):
+		_inner.peer_connected.disconnect(_joined)
+	if _inner.peer_disconnected.is_connected(_left):
+		_inner.peer_disconnected.disconnect(_left)
 	_inner.close()

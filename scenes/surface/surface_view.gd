@@ -76,8 +76,8 @@ const EARSHOT := 90.0          ## 이만큼 안에 있는 친구의 말만 소�
 const COMPANY: Array = [Vector2(7.5, 4.5), Vector2(-7.5, 4.5), Vector2(12.5, 10.0)]   ## 길동무가 걷는 자리(옆, 뒤)
 
 var world: Node3D
-## 함께 내린 친구들이 겹쳐 서지 않게 자리마다 비켜 선다(로켓에서 먼 쪽으로 x, 뒤로 -y 미터)
-const STAND := [Vector2.ZERO, Vector2(4.6, 0.6), Vector2(1.0, -5.0), Vector2(5.6, -4.4)]
+## 선장과 로켓 사이로 한 줄 더 선다. 발까지 바위 없는 원 안에 둔다(로켓 쪽으로 -x, 뒤로 -y 미터).
+const STAND := [Vector2.ZERO, Vector2(-4.6, 0.6), Vector2(1.0, -5.0), Vector2(-3.6, -4.4)]
 
 var walker: Node3D
 var folk: Node3D
@@ -440,7 +440,9 @@ func _face_someone(beside: Vector2) -> void:
 	for turn: float in [0.0, 0.3, -0.3, 0.6, -0.6]:
 		var way := toward.rotated(turn)
 		for side: float in [1.0, -1.0]:
-			var spot: Vector2 = way * (2.0 + beside.y) + way.orthogonal() * side * (WorldScene.STEP_OUT + beside.x)
+			# 네 자리에서 서로 다른 각도를 고르면 한 자리에 두 사람이 내릴 수 있다.
+			# 다 같이 선장의 자리를 고른 다음에 그 쪽을 기준으로 각자 비켜 선다.
+			var spot: Vector2 = way * 2.0 + way.orthogonal() * side * WorldScene.STEP_OUT
 			walker.put(spot, way)
 			var worth: float = minf(walker.room_behind(), 5.0) + side * 0.5 - absf(turn) * 4.0
 			for thing: Vector2 in [world.road_door, world.wheel, world.mat, world.rack]:
@@ -448,7 +450,7 @@ func _face_someone(beside: Vector2) -> void:
 					worth -= 5.0 * clampf(1.0 - (thing.distance_to(Geometry2D.get_closest_point_to_segment(thing, spot - way * 4.0, spot - way * 52.0)) - 5.0) / 8.0, 0.0, 1.0)
 			if worth > most:
 				most = worth
-				best = [spot, way]
+				best = [spot + way * beside.y + way.orthogonal() * side * beside.x, way]
 	walker.put(best[0], best[1])
 	if walker.room_behind() < 1.5:
 		walker.look_again()

@@ -25,6 +25,7 @@ static func run(t: RefCounted) -> void:
 	_elbow_room(t)
 	_company(t)
 	_bridge(t)
+	_arrive_together(t)
 	_hop_again(t)
 
 
@@ -108,6 +109,46 @@ static func _bodies(t: RefCounted) -> void:
 		t.ok(SurfaceView._object_hit(camera, middle, low, top, 2.0), "별길 문을 누르면 들어간다")
 		t.ok(not SurfaceView._object_hit(camera, camera.unproject_position(Vector3(3, 0, -30)), low, top, 2.0), "문 옆 풀밭을 누르면 들어가지 않는다")
 	port.free()
+
+
+## 400359번 지구에서 선장과 둘째 손님이 1.5m 거리로 내렸다. 네 자리가 같은 마을을 보고 내려야 한다.
+static func _arrive_together(t: RefCounted) -> void:
+	t.suite("surface — 로켓에서 네 사람이 내려서는 자리")
+	for world_seed: int in [400359, 843626, 214346, 102583, 360]:
+		var game: RefCounted = t.session(world_seed, false)
+		var place := "sol.earth"
+		t.teleport(game, place)
+		t.patch(game, func(state: Dictionary) -> void: state["first_letter"] = false)
+		var land: Dictionary = game.state()["colonies"][place]
+		var world := WorldScene.new()
+		world.build(place, {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()},
+				{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var view := SurfaceView.new()
+		view._session = game
+		view._place = place
+		view.world = world
+		view.folk = Neighbours.new()
+		view.folk.setup(world, place, game.worlds.neighbours(place, "haru"))
+		var spots: Array = world.walls()
+		spots.append({"flat": Vector2.ZERO, "radius": SurfaceView.SHIP_RADIUS})
+		view.walker = _walker(spots, Vector2.ZERO)
+		view.walker._world = world
+		view.folk.mind(view.walker.walls)
+		var feet: Array[Vector3] = []
+		for beside: Vector2 in SurfaceView.STAND:
+			view._face_someone(beside)
+			var foot: Vector3 = view.walker.normal
+			var radius: float = view.walker.flat().length()
+			t.ok(radius + Footprint.FEET <= WorldScene.LANDING_CLEAR and radius - Footprint.FEET >= SurfaceView.SHIP_RADIUS,
+					"%d번 지구의 %d번은 로켓과 바위 사이 빈 자리에 내린다(%.2fm)" % [world_seed, feet.size(), radius])
+			for other: int in range(feet.size()):
+				var gap := PlanetMap.RADIUS * foot.angle_to(feet[other])
+				t.ok(gap > 3.4, "%d번 지구의 %d번과 %d번 사이 %.2fm" % [world_seed, other, feet.size(), gap])
+			feet.append(foot)
+		view.walker.free()
+		view.folk.free()
+		world.free()
+		view.free()
 
 
 ## 지구 102583에서는 국장님이 우체국 바로 앞의 다리를 막았다. 실제 마을을 짓고 같은 길을 걷는다.

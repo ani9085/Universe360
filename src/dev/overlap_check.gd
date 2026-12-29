@@ -3,7 +3,7 @@ extends Node
 ##   godot --path . -- --overlap=<폴더>[:<할 일>+<할 일>…[:<세계>+<세계>…]]
 ## 할 일: stand(땅과의 틈), things(물건끼리), walk(주인공이 닿는 데까지 다가가 보기), folk(이웃이 혼자 노닐 때),
 ##       trip(주인공이 돌아다닐 때), dance(함께 출 때), pose(모든 이웃 × 모든 춤을 평지에서),
-##       games(모든 놀이를 스스로 하는 동안. 세계 자리에 놀이 이름을 적는다), base(기지를 키운 다음에 나머지를 잰다)
+##       games(모든 놀이를 스스로 하는 동안. 세계 자리에 놀이 이름을 적는다), base(기지를 키운 다음에 나머지를 잰다), crew(네 사람이 함께 내렸을 때)
 ## 재는 법: 한쪽 모형의 꼭짓점이 다른 쪽 모형의 속에 들어 있으면, 겉까지 가장 가까운 거리를 파고든 깊이(m)로 본다.
 
 const Shots := preload("res://src/dev/shots.gd")
@@ -113,7 +113,7 @@ func _ready() -> void:
 	add_child(_shots)
 	await get_tree().create_timer(0.8).timeout
 	for job: String in _jobs:
-		if (job not in ALL.split("+") and job not in ["base", "games"]) or ("games" in _jobs and job not in ["games", "pose"]):
+		if (job not in ALL.split("+") and job not in ["base", "games", "crew"]) or ("games" in _jobs and job not in ["games", "pose"]) or ("crew" in _jobs and _jobs.size() != 1):
 			print("실패  겹침 검사 이름이나 묶음을 확인한다: %s" % job)
 			get_tree().quit(1)
 			return
@@ -135,7 +135,13 @@ func _ready() -> void:
 				print("실패  모르는 마을 %s" % id)
 				get_tree().quit(1)
 				return
-			await _world(id)
+			if "crew" in _jobs:
+				if not await _crew(id):
+					print("실패  네 사람이 함께 내리지 못했다: %s" % id)
+					get_tree().quit(1)
+					return
+			else:
+				await _world(id)
 	_sum_up()
 	get_tree().quit()
 
@@ -252,6 +258,35 @@ func _above(point: Vector3) -> float:
 
 
 # ───────────────────────── 한 세계 ─────────────────────────
+
+## 걸음을 떼기 전, 같은 로켓에서 내린 네 사람의 몸과 둘레의 물건을 잰다.
+func _crew(place: String) -> bool:
+	await _shots._go("friends=%s/land" % place.replace(":", "~").replace(" ", "_"))
+	var view: Node = _main.view
+	if view.crew == null or view.crew.people.size() != 3:
+		return false
+	var bodies := [_gather("선장", view.walker.hero)]
+	for seat: int in range(1, 4):
+		if not view.crew.people.has(seat):
+			return false
+		bodies.append(_gather("친구%d" % seat, view.crew.people[seat]["node"]))
+	var things := _things(view, place)
+	var gap := INF
+	for index: int in range(bodies.size()):
+		var body: Dictionary = bodies[index]
+		if body["parts"].is_empty():
+			return false
+		var near := _near(things, body["middle"], body["reach"])
+		for next: int in range(index + 1, bodies.size()):
+			gap = minf(gap, RADIUS * (body["foot"] as Vector3).angle_to(bodies[next]["foot"]))
+			near.append(bodies[next])
+		for other: Dictionary in near:
+			var met := _touch(body, other)
+			if met[0] > LOW:
+				_note("함께 내림", "%s × %s" % [body["name"], other["name"]], met[0], place)
+	_say("함께 내림 %s 네 자리의 가장 짧은 간격 %.2f m" % [place, gap])
+	return true
+
 
 func _world(place: String) -> void:
 	_shots._stage(place, true)

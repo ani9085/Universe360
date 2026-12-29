@@ -46,6 +46,7 @@ const MAT_SCALE := 2.7
 const DOORSTEP := 0.5           ## 집은 이보다 깊이 내려앉히지 않는다(문이 묻히지 않게, m)
 const LIP_REACH := 1.4          ## 강 가장자리에서 이만큼까지는 얕은 여울이다
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
+const LANDING_CLEAR := 17.0     ## 네 사람이 내리도록 바위와 나무를 비우는 반지름(m)
 const SKY_REACH := 6000.0
 const STAR_REACH := 7000.0
 const HOST_REACH := 4200.0
@@ -1064,7 +1065,7 @@ static func _free_way(toward: Vector2, turns: Array, rings: Array, free: Callabl
 func _scatter(seed: int, deposits: Array) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = seed + 99
-	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}, {"flat": mat, "radius": 7.5}]
+	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": LANDING_CLEAR}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}, {"flat": mat, "radius": 7.5}]
 	if landmark != Vector2.INF:
 		keep_out.append({"flat": landmark, "radius": 17.0})
 	for home: Dictionary in homes:
