@@ -22,7 +22,8 @@ func setup_envelope(main: Node, then: Callable = Callable()) -> void:
 	_main = main
 	_then = then
 	var state: Dictionary = main.session.state()
-	setup(Say.t("서윤의 봉투"), 860, {"subtitle": Say.t("편지를 받은 이웃들이 뒷면에 그림을 하나씩 보태요. 지금까지 %d장이에요.") % MemoryEnvelope.gather(main.session).size()})
+	var drawn := MemoryEnvelope.drawn(main.session)
+	setup(Say.t("서윤의 봉투"), 860, {"subtitle": Say.t("편지를 받은 이웃들이 뒷면에 그림을 하나씩 보태요. 지금까지 %d장이에요.") % drawn if drawn > 0 else Say.t("편지를 받은 이웃들이 뒷면에 그림을 하나씩 보태요.")})
 	_holder = CenterContainer.new()
 	_holder.custom_minimum_size = MemoryEnvelope.WIDE * TIMES
 	body.add_child(_holder)
@@ -64,7 +65,7 @@ func _show(back: bool) -> void:
 		front.scale = Vector2.ONE * TIMES
 		frame.add_child(front)
 		_put(frame)
-	_words.text = Ui.keep(Say.t("뒷면이에요. 한가운데 그림은 달에서 절구와 함께 골랐어요.") if back else Say.t("앞면이에요. 서윤이 할머니와 저를 그렸어요."))
+	_words.text = Ui.keep(Say.t("뒷면이에요. 한가운데는 할머니를 떠올리며 고른 그림이에요.") if back else Say.t("앞면이에요. 서윤이 할머니와 저를 그렸어요."))
 	Ui.clear(_acts)
 	var turn := Ui.button(Say.t("앞면 보기") if back else Say.t("뒷면 보기"), func() -> void:
 		Sfx.play("letter")

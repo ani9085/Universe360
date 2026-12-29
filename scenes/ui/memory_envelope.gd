@@ -1,5 +1,5 @@
 extends Control
-## 서윤이 맡긴 첫 편지의 봉투 뒷면. 한가운데에는 절구와 함께 고른 그림이, 둘레에는 편지를 받은 이웃들이 하나씩 보탠 그림이 있다.
+## 서윤이 맡긴 첫 편지의 봉투 뒷면. 한가운데에는 할머니를 떠올리며 고른 그림이, 둘레에는 편지를 받은 이웃들이 하나씩 보탠 그림이 있다.
 ## 그림은 전한 편지의 수(mail)에서 나온다. 따로 적어 두는 것은 한가운데의 그림(mark) 하나뿐이다.
 
 const Schema := preload("res://src/contracts/schema.gd")
@@ -35,6 +35,11 @@ static func gather(session: RefCounted, mail: int = -1, mark: String = "") -> Ar
 			continue
 		out.append({"place": post["to"], "name": post["to_name"], "lines": ([] if mark.is_empty() else Doodles.mark(mark)) if index == 0 else Doodles.of(post["to"]).get("lines", [])})
 	return out
+
+
+## 정말 그려진 그림의 수. 한가운데를 아직 고르지 않았으면 빈칸은 세지 않는다
+static func drawn(session: RefCounted) -> int:
+	return gather(session).filter(func(one: Dictionary) -> bool: return not one["lines"].is_empty()).size()
 
 
 func setup(session: RefCounted, times: float = 1.0, mail: int = -1, mark: String = "") -> Control:

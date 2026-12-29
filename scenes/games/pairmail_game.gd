@@ -829,9 +829,13 @@ func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 	var words := 17.0 if close_ else 0.0
 	var area := Rect2(_bubble_at(slot) - Vector2(step * list.size() * 0.5 + 6.0, side + words + 26.0), Vector2(step * list.size() + 12.0, side + words + 16.0))
 	var tip := _bubble_at(slot)
+	var paper := Rect2(_tag.position, _tag.size * _tag.scale)
+	if _tag.visible and area.intersects(paper):          # 안내지가 펼쳐져 있는 동안에는 그 밑으로 내려온다
+		area.position.y = paper.end.y + 8.0
 	_bubbles[slot] = area
 	c.draw_style_box(Ui.box(Ui.STAMP_PAPER, 0, 0, 10), area)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(tip.x - 10, area.end.y - 1), Vector2(tip.x + 10, area.end.y - 1), tip]), Ui.STAMP_PAPER)
+	if tip.y > area.end.y + 2.0:
+		c.draw_colored_polygon(PackedVector2Array([Vector2(tip.x - 10, area.end.y - 1), Vector2(tip.x + 10, area.end.y - 1), tip]), Ui.STAMP_PAPER)
 	for number: int in range(list.size()):
 		var spot := area.position + Vector2(11.0 + step * number, 8.0)
 		var key: String = list[number][0]

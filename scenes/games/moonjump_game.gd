@@ -478,7 +478,7 @@ func _draw_echo(c: Control) -> void:
 		if not _globe.visible:
 			_globe.visible = true
 			Sfx.play("pop", 0.8)
-			var s := _line + maxf(landed, 0.2) * Jump.SHOW
+			var s := _line + landed * Jump.SHOW          # 일찍 굴렀으면 구름선 앞일 수도 있다. 파란 점선이 끝나는 곳에 세운다
 			_globe.global_transform = Transform3D(_frame(s, 2.4).scaled(Vector3.ONE * 1.7), _spot(s, 2.4, _ground(s, 2.4) + 0.05))
 		_draw_end(c, landed, 2.4, 13.0, Say.t("지구였다면 %s 날았어요") % meters_of(jump.on_earth()), Color("#7cc4ff"))
 	if _far_back > 0.5:
@@ -538,7 +538,9 @@ func _draw_board(c: Control) -> void:
 		var middle := c.size.x * 0.5 + (who - 0.5) * half
 		words_at(c, seat_name(who), Vector2(middle - 58.0, area.position.y + 30.0), Ui.BODY, Ui.INK, "bold", Ui.CLEAR, 0, 104.0)
 		var far: float = _best[who] if duo or who == 0 else _goal
-		words_at(c, meters_of(far) if far > 0.0 else "– m", Vector2(middle + 52.0, area.position.y + 42.0), 32)
+		words_at(c, meters_of(far) if far > 0.0 else "– m", Vector2(middle + 52.0, area.position.y + 32.0), 32)
+		# 날아간 길이와 다르다. 기록은 구름선에서 재고, 일찍 구른 만큼은 치지 않는다
+		words_at(c, Say.t("구름선부터"), Vector2(middle + 52.0, area.position.y + 63.0), Ui.SMALL, Ui.INK_SOFT, "body", Ui.CLEAR, 0, 124.0)
 		if duo or who == 0:
 			for slot: int in range(_tries):
 				var at := Vector2(middle - 58.0 + (slot - (_tries - 1) * 0.5) * 24.0, area.position.y + 60.0)
