@@ -23,6 +23,7 @@ static func run(t: RefCounted) -> void:
 	_lane(t)
 	_lavafloor(t)
 	_wingrun(t)
+	_pier(t)
 	_slowfall(t)
 
 
@@ -317,6 +318,68 @@ static func _fly(run_: RefCounted, turn: int, beats: float, error: float) -> int
 			if event == "down":
 				return run_.judge()
 	return -99
+
+
+## 웅덩이에서 언덕으로 올라가는 나루. 첫 걸음을 떼지 않고 기다려도, 세 번 다시 출발해도 몸이 보이고 발이 닿는다.
+static func _pier(t: RefCounted) -> void:
+	t.suite("moves — 타이탄 나루에서 달리기")
+	const World := preload("res://scenes/surface/world_scene.gd")
+	const Wing := preload("res://scenes/games/wingrun_game.gd")
+	const PLACE := "sol.saturn.titan"
+	for seed_: int in [14, 18, 360]:
+		var trip: RefCounted = t.session(seed_, false)
+		t.teleport(trip, PLACE)
+		var land: Dictionary = trip.state()["colonies"][PLACE]
+		var world := World.new()
+		world.build(PLACE, {"catalog": trip.catalog, "ephemeris": trip.ephemeris, "jd": trip.current_jd()},
+			{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var game := Wing.new()
+		var stage := Stage.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(stage)
+		stage.world = world
+		stage.hero = Node3D.new()
+		for part: Node in [stage.camera, stage.props, stage._lamp, stage.hero]:
+			stage.add_child(part)
+		game.stage = stage
+		game.run = Run.new().setup(0, false)
+		game._find_shore()
+		game._build()
+		var start := game._end - Run.PIER * Run.SHOW
+		var air := INF
+		var hidden := INF
+		var rise := 0.0
+		var gap := 0.0
+		var before := game._deck(start)
+		# 발밑에서 두 걸음 앞까지를 비롯해 나루 전체의 기울기와 폭을 잰다.
+		for n: int in range(int(Run.PIER * Run.SHOW) + 1):
+			var s := start + n
+			var foot := game._deck(s)
+			rise = maxf(rise, absf(foot - before))
+			before = foot
+			for side: float in [-5.2, -2.6, 0.0, 2.6, 5.2]:
+				air = minf(air, foot - game._ground(s, side))
+			game.run.s = (s - game._end) / Run.SHOW
+			game._eye_s = s - game._end
+			stage.hero.global_transform = Transform3D(game._frame(s).scaled(Vector3.ONE * 3.5), game._spot(s, 0.0, foot))
+			game._aim(TICK)
+			var mark := stage.hero.to_global(Vector3.UP * 0.9)
+			for step: int in range(17):
+				var ray := stage.camera.global_position.lerp(mark, step / 16.0)
+				var flat := PlanetMap.from_sphere(ray.normalized())
+				hidden = minf(hidden, ray.length() - PlanetMap.RADIUS - world.foot_at(flat.x, flat.y))
+		var boards := 0
+		for prop: Node3D in stage.props.get_children():
+			if prop is MeshInstance3D and prop.mesh is BoxMesh and prop.mesh.size.x > 9.0:
+				var along := start - 6.0 + 2.0 * boards
+				gap = maxf(gap, absf(prop.to_global(Vector3.UP * 0.25).length() - PlanetMap.RADIUS - game._deck(along)))
+				boards += 1
+		t.ok(hidden > 0.0, "세계 %d에서 눈앞에 솟은 땅과의 여유 %.2f m" % [seed_, hidden])
+		t.ok(air >= 0, "세계 %d에서 나루가 언덕 위로 %.2f m" % [seed_, air])
+		t.ok(boards == 49 and gap < 0.05, "세계 %d에서 발과 널빤지 사이 %.2f m" % [seed_, gap])
+		t.ok(rise < 0.30, "세계 %d에서 1 m 달릴 때 나루 높이 차이 %.2f m" % [seed_, rise])
+		stage.free()
+		game.free()
+		world.free()
 
 
 static func _wingrun(t: RefCounted) -> void:

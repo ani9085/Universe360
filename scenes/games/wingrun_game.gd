@@ -7,9 +7,11 @@ const Run := preload("res://src/content/wingrun.gd")
 const Records := preload("res://src/ui/records.gd")
 const DECK := 2.4                         ## 호수 겉면에서 나루까지
 const WIDE := 11.0
+const GRADE := 0.22                       ## 한 걸음(1 m)에 오르내리는 높이의 한도(m)
 
 var run: RefCounted
 var _end := 262.0                         ## 나루의 끝(착륙장에서 길을 따라, m)
+var _boards := PackedFloat32Array()        ## 첫 널빤지부터 빨간 끝까지 1 m마다 잰 윗면
 var _wings: Array = []
 var _marks_got: Array = []
 var _raft: Node3D
@@ -28,6 +30,7 @@ var _rest := 0.0                          ## 내려앉고 나서, 또는 나루 
 var _ripple_age := 9.0
 var _eye_s := 0.0
 var _eye_high := 0.0
+var _raise := 0.0                         ## 나루 뒤 언덕에 가리지 않도록 더 들어 올린 높이
 var _auto_foot := 0.0
 var _auto_side := false
 
@@ -149,8 +152,24 @@ func _find_shore() -> void:
 	_take_way(kept)
 
 
+## 물가의 웅덩이도 다리로 건넌다. 가운데만 재면 비탈이 옆구리를 뚫는다.
+## 양쪽에서 한 번씩 짚어 솟은 곳 앞뒤로 완만하게 잇는다. 발과 널빤지, 날아오른 높이도 이 길을 따른다.
+func _lay_pier(start: float) -> void:
+	_boards.resize(ceili(_end - start) + 1)
+	for i: int in range(_boards.size()):
+		var high: float = stage.world.level + DECK
+		for side: int in range(-2, 3):
+			high = maxf(high, _ground(start + i, side * WIDE * 0.25) + 0.55)
+		_boards[i] = maxf(high, _boards[i - 1] - GRADE) if i > 0 else high
+	for i: int in range(_boards.size() - 2, -1, -1):
+		_boards[i] = maxf(_boards[i], _boards[i + 1] - GRADE)
+
+
 func _deck(s: float) -> float:
-	return maxf(stage.world.level + DECK, _ground(s, 0.0) + 0.35)
+	var last := _boards.size() - 1
+	var here := clampf(last + s - _end, 0.0, last)
+	var i := int(here)
+	return lerpf(_boards[i], _boards[mini(i + 1, last)], here - i)
 
 
 func _build() -> void:
@@ -160,15 +179,16 @@ func _build() -> void:
 	world.clear_band(PlanetMap.from_sphere(_out(_end)), PlanetMap.from_sphere(_out(_end + 130.0)), 20.0)
 	world.clear_band(PlanetMap.from_sphere(_out(_end + 130.0)), PlanetMap.from_sphere(_out(_end + 260.0)), 20.0)
 	# 널빤지 나루
+	_lay_pier(start)
 	var s := start
 	var number := 0
-	var before := _deck(start)
 	while s < _end:
-		var high := lerpf(before, _deck(s), 0.35)
-		before = high
+		var high := _deck(s)
+		var slope := atan2(_deck(s + 1.0) - _deck(s - 1.0), 2.0)
 		var plank := _box(Vector3(WIDE + 0.5 * sin(number * 2.4), 0.5, 1.85), Color("#c98f55").lerp(Color("#8d5a30"), fposmod(number * 0.618, 1.0) * 0.7), 0.14)
 		stage.props.add_child(plank)
-		plank.global_transform = Transform3D(_frame(s) * Basis(Vector3.UP, 0.02 * sin(number * 1.7)), _spot(s, 0.0, high - 0.25))
+		var grain := _frame(s) * Basis(Vector3.RIGHT, slope) * Basis(Vector3.UP, 0.02 * sin(number * 1.7))
+		plank.global_transform = Transform3D(grain, _spot(s, 0.0, high) - grain.y * 0.25)
 		if number % 5 == 2:
 			for side: float in [-1.0, 1.0]:
 				var post := _rod(0.42, 6.0, Color("#6d4526"), 0.1)
@@ -324,6 +344,7 @@ func _next(turn: int) -> void:
 	stage.hero.mood_home()
 	_eye_s = run.s * Run.SHOW
 	_eye_high = 0.0
+	_raise = 0.0
 	if turn > 0:
 		if run.wind > 0.1:
 			say(Say.t("뒤에서 바람이 밀어. 더 멀리 날아가!"), 2.6)
@@ -538,14 +559,17 @@ func _flap(spread: float) -> void:
 
 func _aim(delta: float) -> void:
 	var s: float = _end + run.s * Run.SHOW
-	var floor_: float = maxf(stage.world.level, _deck(s) if s < _end else stage.world.level)
+	var floor_ := lerpf(_deck(s), stage.world.level, smoothstep(0.0, 10.0, run.s))
 	_eye_s = lerpf(_eye_s, run.s * Run.SHOW, 1.0 - exp(-delta * 6.0))
 	_eye_high = lerpf(_eye_high, run.y * Run.SHOW, 1.0 - exp(-delta * 3.5))
 	var at := _end + _eye_s
 	var air := smoothstep(0.0, 10.0, run.s)
 	var eye := _spot(at - 23.0 - 2.0 * air, 6.5 + 2.0 * air, floor_ + 13.5 + 11.0 * air + _eye_high * 0.95)
 	var aim := _spot(at + 24.0, 0.5, floor_ + 1.0 - 3.0 * air + _eye_high * 0.42)
-	_look(eye, aim, _spot(s, 0.0, floor_ + 2.0), 54.0)
+	# 언덕 바로 앞에서 출발하기도 한다. 달의 멀리뛰기처럼 가린 만큼만 올리고 천천히 내린다.
+	var need := _over_hills(eye, [stage.hero.to_global(Vector3.UP * 0.65)])
+	_raise = maxf(need, lerpf(_raise, need, 1.0 - exp(-delta * 2.4)))
+	_look(eye + eye.normalized() * _raise, aim, _spot(s, 0.0, floor_ + 2.0), 54.0)
 
 
 func paint(c: Control) -> void:
