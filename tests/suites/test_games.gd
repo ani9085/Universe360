@@ -16,6 +16,7 @@ static func run(t: RefCounted) -> void:
 	_yut(t)
 	_registry(t)
 	_pressed(t)
+	_thumbs(t)
 	_odds(t)
 	_threads(t)
 	_swaps(t)
@@ -325,6 +326,78 @@ static func _yut(t: RefCounted) -> void:
 			side = 1 - side
 		longest = maxi(longest, turns)
 	t.ok(longest < 120, "마흔 판을 두어도 끝없이 이어지지 않는다(가장 긴 판 %d차례)" % longest)
+
+
+static func _thumbs(t: RefCounted) -> void:
+	t.suite("games — 엄지 단추의 긴 이름")
+	const Thumbs := preload("res://scenes/games/thumbs.gd")
+	const Touch := preload("res://src/ui/touch.gd")
+	var keep := [Say.tongue, Say.swaps, Touch.on, Touch.side, Touch.dots, Touch.bells]
+	Touch.on = true
+	Say.swaps = Thumbs.Words.SWAP
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	var tray := Control.new()
+	root.add_child(tray)
+	var total := 0
+	for language: String in Say.TONGUES:
+		Say.use(language)
+		for both: bool in [false, true]:
+			var clipped := {}
+			var covered := {}
+			var loose := {}
+			var small := {}
+			for id: String in (Thumbs.PLAN_DUO if both else Thumbs.PLAN):
+				if Thumbs.plan(id, both, both).is_empty():
+					continue
+				var game: Control = Registry.create(id)
+				game.duo = both
+				var info: Dictionary = game.info()
+				var moves: Array = info["duo"]["moves"] if both else []
+				if not both:
+					for entry: Array in info.get("keys", []):
+						moves.append([(entry[0] as Array).map(func(key_: String) -> String: return Thumbs.NAMES.get(key_, key_)), entry[1]])
+				for model: Array in [[12.8, 864, 0.0], [8.1, 1200, 0.0], [14.0, 900, 82.0]]:
+					Touch.dots = model[0]
+					Touch.side = model[2]
+					tray.size = Vector2(1920.0, model[1])
+					var keys := Thumbs.new()
+					tray.add_child(keys)
+					keys.set_out(id, both, both, moves)
+					var used: Array[Rect2] = []
+					for name_: Dictionary in keys._letters:
+						total += 1
+						var area: Rect2 = name_["area"]
+						if area.position.x < Touch.side or area.end.x > keys.size.x - Touch.side or area.end.y > keys.size.y:
+							clipped[id] = name_["words"]
+						if area.get_center().x < keys.size.x * 0.5 and area.end.x > keys.left_room() + 0.01:
+							covered[id] = name_["words"]
+						for other: Rect2 in used:
+							if area.intersects(other):
+								covered[id] = name_["words"]
+						used.append(area)
+						if name_["high"] < floori(Touch.mm(1.2)):
+							small[id] = name_["words"]
+						var button: Control = name_["button"]
+						if button != null:
+							for part: float in [0.04, 0.96]:
+								var at := area.position + area.size * Vector2(part, 0.57)
+								if not button.finger_down(48, keys.get_global_transform() * at):
+									loose[id] = name_["words"]
+								button.finger_up(48)
+					keys.free()
+				game.free()
+			t.ok(clipped.is_empty(), "%s 둘이 %s 잘린 이름 %s" % [language, both, clipped])
+			t.ok(covered.is_empty(), "%s 둘이 %s 이웃 이름과 거리표를 비킨다 %s" % [language, both, covered])
+			t.ok(loose.is_empty(), "%s 둘이 %s 이름 양쪽 끝도 눌린다 %s" % [language, both, loose])
+			t.ok(small.is_empty(), "%s 둘이 %s 글을 지나치게 줄이지 않는다 %s" % [language, both, small])
+	tray.free()
+	Say.use(keep[0])
+	Say.swaps = keep[1]
+	Touch.on = keep[2]
+	Touch.side = keep[3]
+	Touch.dots = keep[4]
+	Touch.bells = keep[5]
+	t.ok(total >= Say.TONGUES.size() * 3 * 20, "열두 말과 세 화면에서 실제 이름을 잰다 %d개" % total)
 
 
 static func _registry(t: RefCounted) -> void:

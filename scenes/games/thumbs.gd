@@ -41,6 +41,7 @@ var steers := false                ## 방향 단추가 있어서 화면을 만�
 var _id := ""
 var _parts: Array = []
 var _labels: Array = []            ## [[가운데 아래 자리, 글, 글자 크기, 자리], …]
+var _letters: Array = []
 var _halves: Control
 
 
@@ -84,6 +85,7 @@ func set_out(id: String, both: bool, duo: bool, moves: Array, hands: Array = [0,
 		_seat(who, kinds, moves, both, both and hands.size() > 1)
 		for made: Control in _parts.slice(before):
 			made.set_meta("who", who)
+	_lay_names()
 	queue_redraw()
 
 
@@ -93,6 +95,7 @@ func give(who: int) -> void:
 		if made.get_meta("who", -1) == who:
 			made.hide()
 	_labels = _labels.filter(func(label: Array) -> bool: return label[3] != who)
+	_letters = _letters.filter(func(note: Dictionary) -> bool: return note["who"] != who)
 	if is_instance_valid(_halves):
 		_halves.whole = 1 - who
 		_halves.visible = not Seats.by_pad(1 - who)
@@ -164,7 +167,9 @@ func _seat(who: int, kinds: Array, moves: Array, both: bool, shared: bool) -> vo
 
 
 func _button(who: int, thing: String, name_: String, words: String, across: float, at: Vector2, ring: Color) -> Control:
-	var made: Control = ThumbButton.new().setup(thing, name_, words, across, ring)
+	var made: Control = ThumbButton.new().setup(thing, name_, "", across, ring)
+	if not words.is_empty():
+		_labels.append([at + Vector2(0.5, 1.0) * across, Say.tight(words), across * 0.155, who, made])
 	made.position = at
 	var said := "act" if thing == "bell" else name_
 	made.pushed.connect(func() -> void: _tell(who, said, true))
@@ -174,27 +179,52 @@ func _button(who: int, thing: String, name_: String, words: String, across: floa
 	return made
 
 
+## 같은 줄의 이름을 한꺼번에 잰다. 긴 이름은 화면 안으로 옮겨 쓰고 옆 단추에 걸릴 때만 줄인다.
+func _lay_names() -> void:
+	_letters = []
+	for label: Array in _labels:
+		if str(label[1]).is_empty():
+			continue
+		var margin := Touch.side + Touch.mm(0.8)
+		var limits := Vector2(margin, size.x - margin)
+		var here: Vector2 = label[0]
+		for other: Array in _labels:
+			var there: Vector2 = other[0]
+			if absf(here.y - there.y) > Touch.mm(3.5) or there.x == here.x:
+				continue
+			var halfway := (here.x + there.x) * 0.5
+			if here.x < there.x:
+				limits.y = minf(limits.y, halfway - Touch.mm(0.2))
+			else:
+				limits.x = maxf(limits.x, halfway + Touch.mm(0.2))
+		var note := ThumbButton.name_plate(label[1], here, int(label[2]), limits)
+		note["who"] = label[3]
+		var button: Control = label[4] if label.size() > 4 else null
+		note["button"] = button
+		if button != null:
+			button.name_area = Rect2(note["area"].position - button.position, note["area"].size)
+		_letters.append(note)
+
+
 ## 왼쪽 아래에 쪽지를 놓을 때 비켜야 하는 폭
 func left_room() -> float:
 	var most := 0.0
 	for made: Control in _parts:
+		if not made.visible:
+			continue
 		var end: float = made.seat.x + Touch.mm(WalkPad.PAD) * 0.5 if made is WalkPad else made.position.x + made.size.x
 		if end < size.x * 0.5:
 			most = maxf(most, end)
+	for note: Dictionary in _letters:
+		var area: Rect2 = note["area"]
+		if area.get_center().x < size.x * 0.5:
+			most = maxf(most, area.end.x)
 	return most
 
 
 func _draw() -> void:
-	var font := Ui.font("bold")
-	for label: Array in _labels:
-		if str(label[1]).is_empty():
-			continue
-		var high := int(label[2])
-		var wide := font.get_string_size(label[1], HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
-		var at: Vector2 = label[0] + Vector2(-wide * 0.5, high * 0.92)
-		at.x = clampf(at.x, 8.0, size.x - wide - 8.0)
-		draw_string_outline(font, at, label[1], HORIZONTAL_ALIGNMENT_LEFT, -1, high, int(high * 0.5), Ui.INK)
-		draw_string(font, at, label[1], HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.PAPER)
+	for note: Dictionary in _letters:
+		ThumbButton.paint_name(self, note)
 
 
 # ───────────────────────── 설명에 놓는 표시 ─────────────────────────
