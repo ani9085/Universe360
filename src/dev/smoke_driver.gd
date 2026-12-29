@@ -1583,7 +1583,12 @@ func _seek() -> void:
 
 func _land() -> void:
 	_note("■ 산에 오르고 다리 건너기 (옮김)")
-	_move(Schema.EARTH, true)
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		for word: String in preload("res://src/dev/args.gd").list():
+			if word.begins_with("--seed="):
+				state["world_seed"] = int(word.trim_prefix("--seed="))
+				state["colonies"].erase(Schema.EARTH))
+	_note("  지구의 세계 번호 %d" % int(_state()["world_seed"]))
 	await _landed()
 	await _wait(0.6)
 	var view: Node = _main.view
@@ -1595,8 +1600,11 @@ func _land() -> void:
 		var step: Vector2 = bridge["way"].normalized() * (float(bridge["long"]) * 0.5 + 6.0)
 		view.walker.put(bridge["flat"] - step, bridge["way"])
 		var over: Vector2 = bridge["flat"] + step
-		# 건너편 끝에서 6 m 나간 자리로 간다. 그 자리에 이웃이 서 있으면 5.2 m 앞에서 멈추므로 5.8 m 안이면 건넌 것이다.
-		_check(await _walk_to(PlanetMap.normal_at(over.x, over.y), 5.8, 12.0), "다리를 건넌다")
+		# 건너편 끝에서 6 m 나간 자리로 간다. 다리 밖으로 나왔는지와 목표까지 남은 거리를 함께 본다.
+		var way := PlanetMap.normal_at(over.x, over.y)
+		var crossed := await _walk_to(way, 5.8, 12.0)
+		var beyond: float = (view.walker.flat() - bridge["flat"]).dot(bridge["way"]) - float(bridge["long"]) * 0.5
+		_check(crossed and beyond > 0.0, "다리를 건넌다(다리 끝에서 %+.2f m, 목표까지 %.2f m)" % [beyond, view.walker.distance_to(way)])
 		await _shot("bridge")
 	var topped := false
 	for hill: Dictionary in made.hills:

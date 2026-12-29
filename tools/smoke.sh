@@ -4,12 +4,14 @@
 #   TONGUE=en tools/smoke.sh                          영어로 해 보며 남은 우리말과 잘린 글도 찾는다.
 #   ONLY=halfway,far tools/smoke.sh                    고른 단계만 해 본다(net earth chart fly deliver gaze dance hidden outing yard base album save halfway drift trip exo relay far home lost sought land opening pads tour).
 #   TOUCH=phone SIZE=2400x1080 tools/smoke.sh          휴대폰(태블릿은 TOUCH=pad SIZE=1920x1200)의 화면에서 모든 단추를 손가락으로 누른다.
+#   SEED=102583 ONLY=land tools/smoke.sh               같은 지형에서 다리를 다시 건넌다.
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
 QUIET=(--audio-driver Dummy); [ -n "${SOUND:-}" ] && QUIET=()      # 검사하는 동안 소리를 내지 않는다. 들으려면 SOUND=1
 cd "$(dirname "$0")/.." || exit 1
 OUT="$(pwd -W)/docs/evidence/_tmp/${NAME:-smoke}"
 mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/result.txt
 MORE=(); [ -n "$ONLY" ] && MORE=("--only=$ONLY")
+[ -n "$SEED" ] && MORE+=("--seed=$SEED")
 if [ -n "$EXE" ]; then
 	timeout "${LIMIT:-900}" "$EXE" "${QUIET[@]}" --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" "${MORE[@]}" ${DEMO:+--demo} ${TOUCH:+"--touch=$TOUCH"} > "$OUT.log" 2>&1
 else

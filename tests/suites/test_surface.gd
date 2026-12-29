@@ -8,6 +8,7 @@ const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const WorldLooks := preload("res://scenes/surface/world_looks.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 const Company := preload("res://scenes/surface/company.gd")
+const Neighbours := preload("res://scenes/surface/neighbours.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
 
@@ -20,6 +21,51 @@ static func run(t: RefCounted) -> void:
 	_far_side(t)
 	_elbow_room(t)
 	_company(t)
+	_bridge(t)
+
+
+## 지구 102583에서는 국장님이 우체국 바로 앞의 다리를 막았다. 실제 마을을 짓고 같은 길을 걷는다.
+static func _bridge(t: RefCounted) -> void:
+	t.suite("surface — 다리를 건넌 뒤 국장님에게 간다")
+	var game: RefCounted = t.session(102583, false)
+	var place := "sol.earth"
+	t.teleport(game, place)
+	var land: Dictionary = game.state()["colonies"][place]
+	var world := WorldScene.new()
+	world.build(place, {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()},
+			{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+	var folk := Neighbours.new()
+	folk.setup(world, place, game.worlds.neighbours(place, "haru"))
+	var spots: Array = world.walls()
+	spots.append({"flat": Vector2.ZERO, "radius": 4.2})
+	t.ok(not world.scenery.bridges.is_empty(), "우체국 앞에 다리가 있다")
+	for bridge: Dictionary in world.scenery.bridges:
+		var step: Vector2 = bridge["way"].normalized() * (float(bridge["long"]) * 0.5 + 6.0)
+		var walker := _walker(spots, bridge["flat"] - step)
+		folk.mind(walker.walls)
+		walker.company = folk.ways()
+		walker.elbows = folk.rooms()
+		var over: Vector2 = bridge["flat"] + step
+		var goal := PlanetMap.normal_at(over.x, over.y)
+		walker.goal = goal
+		var gap: float = world.scenery.off_bridge(folk.people[0]["flat"])
+		t.ok(gap >= walker.elbows[0], "국장님이 다리 끝에서 한 사람이 지날 자리를 비웠다(%.2f m)" % gap)
+		var on_deck := false
+		for turn: int in range(240):
+			if walker.distance_to(goal) < 5.8:
+				break
+			_step(walker, goal)
+			on_deck = on_deck or world.scenery.on_bridge(walker.flat()) > -500.0
+		t.ok(on_deck and walker.distance_to(goal) < 5.8 and world.scenery.on_bridge(walker.flat()) < -500.0, "다리를 밟고 다 건넌다(남은 길 %.2f m)" % walker.distance_to(goal))
+		# 다리에서 비켜선 뒤에도 집 앞을 서성이다가 통로를 다시 막지 않아야 한다.
+		var nearest := gap
+		for turn: int in range(60):
+			var goal_: Vector2 = folk._next_goal(folk.people[0])
+			nearest = minf(nearest, world.scenery.off_bridge(goal_))
+		t.ok(nearest >= walker.elbows[0], "서성일 자리도 다리 입구를 막지 않는다(%.2f m)" % nearest)
+		walker.free()
+	folk.free()
+	world.free()
 
 
 ## 길동무가 집 뒤에 걸려 40 m 뒤처질 때까지 서 있었다. 곧장 가다 막히면 돌아가고, 갇힌 자리에서는 조금 뒤에 질러 온다.
