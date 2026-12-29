@@ -95,6 +95,26 @@ func setup(world: Node3D, place: String, neighbours: Array) -> void:
 		_stand(people[index])
 
 
+## 지도 한 장을 펴는 동안의 산책이다. 인형이나 옛 화면을 붙잡지 않는다.
+func mark_map() -> Dictionary:
+	var spots: Array = []
+	for person: Dictionary in people:
+		spots.append({"flat": person["flat"], "way": person["way"], "goal": person["goal"],
+				"seen": person["seen"], "wait": person["wait"], "fun": person["fun"],
+				"route": [] if person["called"] else person["route"].duplicate()})
+	return {"people": spots, "random": _random.state}
+
+
+func fold_map(mark: Dictionary) -> void:
+	if mark["people"].size() != people.size():
+		return
+	_random.state = mark["random"]
+	for index: int in range(people.size()):
+		var person: Dictionary = people[index]
+		person.merge(mark["people"][index], true)
+		_stand(person)
+
+
 ## 지나갈 수 없는 것들을 알려 준다. walls: 주인공의 것과 같은 [{normal, angle}]. 서 있던 자리가 막혔으면 가장 가까운 빈자리로 옮긴다.
 func mind(walls: Array) -> void:
 	for person: Dictionary in people:

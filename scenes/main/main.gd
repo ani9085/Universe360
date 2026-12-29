@@ -119,6 +119,7 @@ var _answer := ""                 ## 방금 누른 것의 대답
 var _delivered := ""              ## 편지를 전한 대답. 답장을 읽으며 이미 안 것이다
 var _view_kind := ""
 var _map_open := false
+var _under_map := {}              ## 지도를 펼 때 서 있던 자리. 접거나 떠나면 잊는다.
 var _back_at := -1000             # 뒤로 가기를 마지막으로 들은 때(ms)
 var _was_on_ground := false
 var _last_log_seq := 0
@@ -1038,7 +1039,9 @@ func open_map() -> void:
 		return
 	_map_open = true
 	_drop_sheet()
+	var step: Dictionary = view.under_map() if view is SurfaceView else {}
 	_apply_screen(session.state())
+	_under_map = step
 
 
 ## 지도에서 고른 곳으로 떠난다. 처음 가는 곳이면 행성 카드를 먼저 읽는다(read: 이미 읽고 떠나기를 눌렀는지).
@@ -1080,7 +1083,7 @@ func close_map() -> void:
 	if not _map_open or session.state()["ship"]["mode"] != Schema.SURFACE:
 		return
 	_map_open = false
-	_apply_screen(session.state())
+	_apply_screen(session.state(), false, _under_map)
 
 
 func map_open() -> bool:
@@ -1119,7 +1122,7 @@ func _tell_log(state: Dictionary) -> void:
 			_note_boxes(state)
 
 
-func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
+func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = {}) -> void:
 	if trip != null:
 		return            # 떼어 둔 화면은 돌아온 다음에 맞춘다
 	var ship: Dictionary = state["ship"]
@@ -1135,6 +1138,9 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	if kind == _view_kind and view != null:
 		view.call("on_state", state)
 		return
+	# 눈금자와 마을 우표의 폭이 다르다. 읽던 쪽지는 새 화면의 빈자리에 다시 띄운다.
+	if on_ground and not leaving and (view is SurfaceView or view is CosmosView):
+		_put_off(_toasts.sweep(true))
 	# 화면이 통째로 바뀌면 앞 화면에 딸린 종이(기지 종이 등)도 함께 접는다.
 	# 여럿이 함께면 읽던 편지나 하던 놀이도 접는다: 로켓은 모두를 태우고 떠난다.
 	if _sheet != null and (not _sheet_holds or session.shared != null):
@@ -1147,6 +1153,8 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	_world.add_child(view)
 	if leaving:
 		view.set("leaving", true)
+	elif view is SurfaceView:
+		view.map_step = step
 	hud.set_place(kind)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
@@ -1195,6 +1203,7 @@ func blink(change: Callable, must: bool = false) -> void:
 
 
 func _free_view() -> void:
+	_under_map = {}
 	if view != null and is_instance_valid(view):
 		_world.remove_child(view)
 		view.queue_free()

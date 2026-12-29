@@ -505,7 +505,7 @@ func _run_smoke() -> void:
 	if only.size() == 1 and only[0].begins_with("takeover"):
 		await _takeover(only[0])
 		return
-	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
+	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
 			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
@@ -1142,6 +1142,41 @@ func _begin() -> void:
 	_note("  시작 세계 번호 %d" % int(_state()["world_seed"]))
 
 
+## 처음에는 국장님만 가리킨다. 그래도 로켓을 직접 누르면 M과 같은 지도가 열려야 한다.
+func _rocket() -> void:
+	_note("■ 로켓을 눌러 지도만 보고 돌아오기")
+	if not _check(await _landed(), "지도 검사 전에 지구에 내려선다"):
+		return
+	var view: Node = _main.view
+	var camera: Camera3D = view.walker.camera
+	await _steady(camera)
+	_check(view._use.get("kind", "") != "ship" and not _state()["first_letter"], "먼저 떠나라고 재촉하지 않는다")
+	var free := true
+	for y: float in [6.0, 8.5, 11.0, 14.0]:
+		var spot := camera.unproject_position(PlanetMap.to_sphere(0, 0, y))
+		if view._body_at(spot) == "ship" and not view._pins.key_at(spot).is_empty():
+			_note("  로켓 %.1f m에 %s 이름표가 겹친다" % [y, view._pins.key_at(spot)])
+			free = false
+	_check(free, "로켓 몸통과 국장님 이름표를 따로 누를 수 있다")
+	var tap := Vector2.INF
+	for height: float in [8.5, 6.0, 11.0, 14.0]:
+		var at := camera.unproject_position(PlanetMap.to_sphere(0, 0, height))
+		if view._body_at(at) == "ship" and view._pins.key_at(at).is_empty() and get_viewport().get_visible_rect().has_point(at):
+			tap = at
+			break
+	if not _check(tap != Vector2.INF, "로켓 몸통이 보인다"):
+		return
+	await _shot("rocket_first")
+	await _click(tap)
+	if not _check(await _until(func() -> bool: return _main._view_kind == "cosmos", 5.0), "로켓 몸통 %s을 직접 누르면 지도가 열린다" % tap):
+		return
+	await _wait(0.8)
+	_check(_main.view.pick == "sol.earth.moon" and not _state()["first_letter"], "달이 먼저 보이고 아직 첫 편지를 받지 않았다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.8)
+	_check(_main.view.get("_landing") == false and not _state()["first_letter"], "Esc로 지도를 접으면 착륙 장면 없이 지구다")
+
+
 func _earth() -> void:
 	_note("■ 지구: 걷기, 인사, 가위바위보")
 	var view: Node = _main.view
@@ -1237,6 +1272,15 @@ func _play_out(name_: String) -> void:
 
 func _chart() -> void:
 	_note("■ 지도: 여덟 넓이와 고르기")
+	await _landed()
+	var here: Vector3 = _main.view.walker.normal
+	var facing: Vector3 = _main.view.walker.ahead
+	var reach: float = _main.view.walker.reach
+	var tilt: float = _main.view.walker.tilt
+	var walked: float = _main.view.walker.walked
+	var prints: int = _main.view.walker._print_count
+	var tracks: PackedFloat32Array = _main.view.walker._prints.buffer
+	var people: Array = _main.view.folk.ways()
 	await _key(KEY_M)
 	await _wait(1.6)
 	var view: Node = _main.view
@@ -1291,7 +1335,18 @@ func _chart() -> void:
 	await _shot("map_host")
 	await _key(KEY_M)
 	await _wait(1.0)
-	_check(str(_main._view_kind).begins_with("surface"), "M 으로 지도를 접고 땅으로 돌아온다")
+	if not _check(str(_main._view_kind).begins_with("surface"), "M 으로 지도를 접고 땅으로 돌아온다"):
+		return
+	var back: Node = _main.view.walker
+	_check(not _main.view._landing, "지도만 접었으면 다시 착륙하지 않는다")
+	_check(back.distance_to(here) < 0.5 and is_equal_approx(back.walked, walked), "걷던 자리에 바로 선다(차이 %.2f m)" % back.distance_to(here))
+	_check(facing.angle_to(back.ahead) < 0.01 and is_equal_approx(back.reach, reach) and is_equal_approx(back.tilt, tilt), "둘러보던 방향·거리·기울기를 그대로 둔다")
+	_check(prints == back._print_count and (prints == 0 or back._prints.buffer == tracks), "걸어온 발자국 %d개가 같은 자리에 남는다" % prints)
+	for index: int in range(people.size()):
+		var gap: float = PlanetMap.RADIUS * people[index].angle_to(_main.view.folk.way_of(index))
+		if (people[index] as Vector3).angle_to(here) * PlanetMap.RADIUS < 20.0:
+			_check(gap < 0.1, "곁의 이웃 %d이 집 앞으로 순간이동하지 않는다(%.2f m)" % [index, gap])
+	await _shot("map_fold")
 
 
 func _fly_to_moon() -> void:

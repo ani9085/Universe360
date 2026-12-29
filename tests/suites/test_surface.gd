@@ -18,12 +18,35 @@ static func run(t: RefCounted) -> void:
 	_paths(t)
 	_clicks(t)
 	_bodies(t)
+	_fold_map(t)
 	_sight(t)
 	_lakes(t)
 	_far_side(t)
 	_elbow_room(t)
 	_company(t)
 	_bridge(t)
+
+
+static func _fold_map(t: RefCounted) -> void:
+	t.suite("surface — 지도를 보고 돌아오는 자리")
+	var first := _walker([], Vector2(73, 47))
+	first.put(Vector2(73, 47), Vector2(1, 0))
+	first.drag(Vector2(-110, 47))
+	first.zoom(1.2)
+	first.walked = 94.25
+	var mark: Dictionary = first.mark_map()
+	var back := _walker([], Vector2.ZERO)
+	back.walk_to(Vector3.UP, func() -> void: t.ok(false, "접기 전에 누른 일은 다시 하지 않는다"))
+	t.ok(back.fold_map(mark) and back.distance_to(first.normal) < 0.01, "가던 길 한가운데로 돌아온다")
+	t.ok(first.ahead.is_equal_approx(back.ahead) and first.heading.is_equal_approx(back.heading), "걷는 쪽과 바라보는 쪽을 따로 기억한다")
+	t.eq([back.walked, back.reach, back.tilt], [94.25, first.reach, first.tilt], "걸은 길과 카메라가 그대로다")
+	t.ok(back.goal == Vector3.INF and not back.goal_done.is_valid(), "옛 입력은 이어가지 않는다")
+	first._leap = {"from": Vector3.UP}
+	t.ok(back.fold_map(first.mark_map()) and back.normal == Vector3.UP, "뛰어넘던 중에는 딛고 온 언덕으로 돌아온다")
+	back.set_walls([{"flat": first.flat(), "radius": 4.0}])
+	t.ok(back.fold_map(mark) and back.distance_to(first.normal) >= 4.0, "함께 하는 친구가 지은 건물 속으로 들어가지 않는다")
+	first.free()
+	back.free()
 
 
 ## 지구 755524에서 옆을 보고 땅을 누르면 화면 밖 약 79 m 떨어진 이웃에게 걸어갔다.
@@ -36,6 +59,11 @@ static func _bodies(t: RefCounted) -> void:
 	for size: Vector2i in [Vector2i(1920, 1200), Vector2i(1920, 1080), Vector2i(1920, 864)]:
 		port.size = size
 		var middle := Vector2(size) * 0.5
+		var pad := Vector3(-12, -8, -46)
+		var hull := SurfaceView._ship_box(camera, pad)
+		for height: float in [6.0, 8.5, 11.0, 14.0]:
+			t.ok(hull.has_point(camera.unproject_position(pad + Vector3.UP * height)), "로켓 가운데는 이름표가 비켜 준다 %.1f m" % height)
+		t.ok(not SurfaceView._ship_box(camera, Vector3(-56, -55, -5.83)).has_area(), "카메라 옆을 지나는 로켓이 이름표를 밀어내지 않는다")
 		var foot := Vector3(-56, -55, -5.83)
 		for z: float in [-0.59, 0.21]:
 			var head := Vector3(-57, -51, z)
@@ -92,6 +120,20 @@ static func _bridge(t: RefCounted) -> void:
 		t.ok(nearest >= walker.elbows[0], "서성일 자리도 다리 입구를 막지 않는다(%.2f m)" % nearest)
 		_talk_by_stream(t, walker, world, folk)
 		walker.free()
+	var mark := folk.mark_map()
+	var chief := folk.way_of(0)
+	var old := folk.people[0]["node"] as Node3D
+	var next := folk._next_goal(folk.people[0])
+	var back := Neighbours.new()
+	back.setup(world, place, game.worlds.neighbours(place, "haru"))
+	var steps := _walker(spots, Vector2.ZERO)
+	back.mind(steps.walls)
+	steps.free()
+	back.people[0]["flat"] = Vector2.ZERO
+	back.fold_map(mark)
+	t.ok(back.people[0]["node"] != old and back.way_of(0).is_equal_approx(chief), "이웃을 새로 그려도 원래 서 있던 자리다")
+	t.ok(back._next_goal(back.people[0]).is_equal_approx(next), "지도를 펴지 않았을 때와 같은 방향으로 산책한다")
+	back.free()
 	folk.free()
 	world.free()
 

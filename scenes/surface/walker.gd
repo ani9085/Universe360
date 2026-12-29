@@ -148,6 +148,37 @@ func put(flat: Vector2, toward: Vector2) -> void:
 	_snap = true
 
 
+## 지도를 펼 때의 발과 시선. 용암과 메탄을 넘던 중이면 발을 디뎠던 쪽에 선다.
+func mark_map() -> Dictionary:
+	return {"normal": _leap.get("from", normal), "heading": heading, "ahead": ahead,
+			"reach": reach, "tilt": tilt, "walked": walked, "stride": _stride, "left": _left_foot,
+			"count": _print_count, "tracks": _prints.buffer if _print_count > 0 else PackedFloat32Array()}
+
+
+## 돌아와도 예전 걸음의 목적지나 단추 동작은 이어서 실행하지 않는다.
+func fold_map(step: Dictionary) -> bool:
+	var where := _push_out(step["normal"])
+	var spot := PlanetMap.from_sphere(where)
+	if _world != null and (_world.is_deep(spot) or _world.stream_at(spot) in LEAP):
+		return false
+	stop()
+	normal = where
+	heading = tangent(step["heading"], normal)
+	ahead = tangent(step["ahead"], normal)
+	reach = step["reach"]
+	_distance = reach
+	tilt = step["tilt"]
+	walked = step["walked"]
+	_stride = step["stride"]
+	_left_foot = step["left"]
+	if step["count"] > 0:
+		_print_count = step["count"]
+		_prints.buffer = step["tracks"]
+		_prints.visible_instance_count = mini(_print_count, _prints.instance_count)
+	_snap = true
+	return true
+
+
 func flat() -> Vector2:
 	return PlanetMap.from_sphere(normal)
 

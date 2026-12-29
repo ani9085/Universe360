@@ -64,6 +64,9 @@ const WHEEL_REACH := 8.5
 const ROAD_REACH := 9.5
 const MAT_REACH := 8.5
 const RACK_REACH := 8.5
+const SHIP_REACH := 17.0
+const SHIP_HEIGHT := 19.0
+const SHIP_RADIUS := 4.2
 const OFFER_WAIT := 6.0        ## 국장님이 쪽지를 보내기 전에 기다리는 시간(초)
 const RoadGame := preload("res://scenes/games/starroad_game.gd")
 const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
@@ -132,6 +135,7 @@ var _tell_in := 0.0
 var _told_doing := -1
 var _lift := 0.0              ## 땅에서 떠 있는 높이(m). 용암을 뛰어넘는 동안 친구에게도 그렇게 보인다
 var leaving := false          ## 떠나는 장면만 보여 주려고 연 화면
+var map_step := {}            ## 이 마을에서 지도만 보고 돌아온 자리
 var announcing: bool:         ## 도착한 곳의 이름이 하늘에 떠 있는 동안
 	get:
 		return is_instance_valid(_title) and not _title.is_queued_for_deletion()
@@ -206,12 +210,39 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		_put_chest(_buried, true)
 	_letter = LetterAct.new()
 	add_child(_letter)
+	if map_step.get("place", "") == _place:
+		# 지도를 보던 사이 누가 집을 지었으면 새 길과 새 자리를 따른다.
+		if walker.walls == map_step["walls"]:
+			folk.fold_map(map_step["folk"])
+		walker.company = folk.ways()
+		walker.elbows = folk.rooms()
+		if walker.fold_map(map_step):
+			_landing = false
+			walker.frozen = _main.overlay_open()
+			for index: int in range(mini(_friends.size(), map_step["friends"].size())):
+				_friends[index]["way"] = walker.beside_walls(map_step["friends"][index])
+			if map_step["help"]:
+				_show_help()
+			map_step = {}
+			return
 	_face_someone(STAND[clampi(main.link.seat, 0, STAND.size() - 1)])
 	if leaving:
 		walker.hero.visible = false
 		return
 	_land()
 	_show_help()
+
+
+func under_map() -> Dictionary:
+	if _landing:
+		return {}
+	var step: Dictionary = walker.mark_map()
+	step["place"] = _place
+	step["help"] = _main.hud.help_shown()
+	step["walls"] = walker.walls
+	step["folk"] = folk.mark_map()
+	step["friends"] = _friends.map(func(friend: Dictionary) -> Vector3: return friend["way"])
+	return step
 
 
 func on_state(_state: Dictionary) -> void:
@@ -1059,7 +1090,7 @@ func _raise_box() -> void:
 
 func _refresh_walls() -> void:
 	var spots: Array = world.walls()
-	spots.append({"flat": Vector2.ZERO, "radius": 4.2})
+	spots.append({"flat": Vector2.ZERO, "radius": SHIP_RADIUS})
 	if yard != null:
 		spots.append_array(yard.walls)
 	if _chest != null:
@@ -1078,7 +1109,7 @@ func _find_use() -> void:
 
 
 ## 여기서 할 수 있는 일들 [{kind, words, far}]. far 는 0 이면 바로 앞, 1 이면 겨우 닿는 거리다. 2 를 더한 것은 다른 할 일이 없을 때만 고른다.
-func _uses() -> Array:
+func _uses(pressed_ship: bool = false) -> Array:
 	var out: Array = []
 	if walker.frozen or _main.sheet() != null:
 		return out
@@ -1110,7 +1141,7 @@ func _uses() -> Array:
 				if _rack != null and LostMail.open(state, _session.worlds.world_ids()):
 					var found := _new_mails() > 0          # 꽂으러 온 것이니 곁에 누가 서 있어도 먼저다
 					out.append({"kind": "rack", "words": Say.t("찾은 봉투 꽂기") if found else Say.t("지워진 편지 살펴보기"), "far": far - 1.0 if found else far})
-	if here.length() < 17.0 and not _just_arrived():
+	if here.length() < SHIP_REACH and (pressed_ship or not _just_arrived()):
 		out.append({"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기"), "far": 2.0})
 	if world.landmark != Vector2.INF and here.distance_to(world.landmark) < 21.0:
 		out.append({"kind": "place", "words": Say.t("이곳 이야기 읽기"), "far": 3.0})
@@ -1213,7 +1244,24 @@ func _show_pins() -> void:
 			pins.append_array(crew.pins(walker))
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
-	_pins.show_pins(pins, walker.camera, _main.hud.covers())
+	var covers: Array = _main.hud.covers()
+	if not pins.is_empty() and walker.distance_to(Vector3.UP) < 100.0:
+		var hull := _ship_box(walker.camera, _ship.body.global_position)
+		if hull.has_area():
+			covers.append(hull)
+	_pins.show_pins(pins, walker.camera, covers)
+
+
+## 착륙장 너머에 있는 국장님을 가리킬 때도 로켓을 따로 누를 수 있게 비운다.
+static func _ship_box(camera: Camera3D, base: Vector3) -> Rect2:
+	var top := base + Vector3.UP * SHIP_HEIGHT
+	var middle := base.lerp(top, 0.5)
+	if not camera.is_position_in_frustum(middle) or camera.is_position_behind(base) or camera.is_position_behind(top):
+		return Rect2()
+	var side := camera.global_basis.x * SHIP_RADIUS
+	var box := Rect2(camera.unproject_position(base), Vector2.ZERO)
+	box = box.expand(camera.unproject_position(top))
+	return box.expand(camera.unproject_position(middle + side)).expand(camera.unproject_position(middle - side))
 
 
 # ───────────────────────── 할 일 ─────────────────────────
@@ -1768,7 +1816,11 @@ func _walk_to_pin(key: String) -> bool:
 			return false
 		_walk_to_person(_sought)
 	elif key == "ship":
-		_walk_and_use(Vector3.UP, "ship")
+		if walker.flat().length() < SHIP_REACH:
+			walker.stop()
+			_use_now.call_deferred("ship")
+		else:
+			_walk_and_use(Vector3.UP, "ship")
 	elif key == "wheel":
 		_walk_and_use(PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "wheel")
 	elif key == "road":
@@ -1803,7 +1855,8 @@ func _walk_and_use(way: Vector3, kind: String) -> void:
 func _use_now(kind: String) -> void:
 	if not is_inside_tree():
 		return
-	for one: Dictionary in _uses():          # 눌러서 찾아온 것이니, 곁에 더 가까운 이웃이 있어도 그것을 쓴다
+	# 로켓을 직접 눌렀을 때만 첫인사 전에도 M처럼 지도를 연다. 먼저 떠나라고 안내하지는 않는다.
+	for one: Dictionary in _uses(kind == "ship"):
 		if one["kind"] == kind:
 			_use = one
 			use()
@@ -1812,7 +1865,7 @@ func _use_now(kind: String) -> void:
 
 ## 이름표 말고 몸통을 눌러도 되는 물건들: [이름표 글쇠, 서 있는 평면 자리, 높이, 반 너비]
 func _bodies() -> Array:
-	var bodies: Array = [["ship", Vector2.ZERO, 19.0, 4.2], ["wheel", _wheel_flat, 12.0, 4.6], ["road", world.road_door, 14.0, 7.0], ["bundle", world.mat, 4.0, 4.2]]
+	var bodies: Array = [["ship", Vector2.ZERO, SHIP_HEIGHT, SHIP_RADIUS], ["wheel", _wheel_flat, 12.0, 4.6], ["road", world.road_door, 14.0, 7.0], ["bundle", world.mat, 4.0, 4.2]]
 	if world.landmark != Vector2.INF:
 		bodies.append(["place", world.landmark, 13.0, 6.0])
 	if _rack != null and LostMail.open(_session.state(), _session.worlds.world_ids()):
