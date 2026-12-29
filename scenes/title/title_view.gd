@@ -22,6 +22,7 @@ const Demo := preload("res://src/core/demo.gd")
 const WORLD_SEED := 73
 const HERO_SIZE := 3.2
 const GAP := 5.6
+const TAG_WORDS := 238.0        ## 꼬물 앞까지 남은 폭에서 종이 두께와 끈 자리를 뺀 것
 
 var _session: RefCounted
 var _main: Node
@@ -194,8 +195,8 @@ func _build_menu() -> void:
 		list.add_child(Ui.button(Say.t("끝내기"), func() -> void: get_tree().quit()))
 	for index: int in range(list.get_child_count()):
 		Plank.dress(list.get_child(index), list.get_child(index) == first, index)
-	var kept: int = _session.save_store.shelf().size()
-	if _session.save_store.worth(trip) or kept > 0:
+	var kept: Array = _session.save_store.shelf()
+	if _session.save_store.worth(trip) or not kept.is_empty():
 		first.add_child(_trip_tag(trip, beyond, kept))
 	_tongues = _tongue_row()
 	_ui.add_child(_tongues)
@@ -207,7 +208,7 @@ func _build_menu() -> void:
 
 
 ## 이정표 옆에 걸린 꼬리표. 누가 어디까지 간 여행인지 적혀 있고, 보관해 둔 지난 여행도 여기서 꺼낸다.
-func _trip_tag(trip: Dictionary, beyond: bool, kept: int) -> Control:
+func _trip_tag(trip: Dictionary, beyond: bool, kept: Array) -> Control:
 	var tag := Ui.paper(18, 10)
 	tag.mouse_filter = Control.MOUSE_FILTER_STOP
 	tag.get_theme_stylebox("panel").content_margin_left += 22.0         # 끈을 꿴 구멍 자리
@@ -220,13 +221,39 @@ func _trip_tag(trip: Dictionary, beyond: bool, kept: int) -> Control:
 	var column := Ui.column(4)
 	tag.add_child(column)
 	if _session.save_store.worth(trip):
-		column.add_child(Ui.text(_session.trip_name(trip), Ui.BODY, Ui.INK, true))
+		var row := Ui.row(10)
+		column.add_child(row)
+		var has_mark: bool = not trip["mark"].is_empty()
+		var room := TAG_WORDS - (66.0 if has_mark else 0.0)
+		row.add_child(_tag_name(_session.trip_name(trip), room))
+		if has_mark:
+			row.add_child(KeptSheet.drawing(trip["mark"], 56.0))
+		var no := KeptSheet.number_for(trip, kept)
+		if not no.is_empty():
+			column.add_child(Ui.text(no, Ui.SMALL, Ui.INK_SOFT))
 		if beyond:
-			column.add_child(Ui.text(Say.t("정식 게임에서 이어져요"), Ui.SMALL, Ui.INK_SOFT))
-	if kept > 0:
-		column.add_child(Ui.link(Say.t("지난 여행 꺼내기"), func() -> void: _main.open_sheet(KeptSheet.new().setup_shelf(_main))))
+			column.add_child(Ui.para(Say.t("정식 게임에서 이어져요"), TAG_WORDS, Ui.SMALL, Ui.INK_SOFT))
+	if not kept.is_empty():
+		var title := Say.t("지난 여행 꺼내기")
+		column.add_child(Ui.link(title, func() -> void: _main.open_sheet(KeptSheet.new().setup_shelf(_main)), Ui.fitted(title, "text", Ui.BODY, TAG_WORDS)))
 	tag.position = Vector2(384, -6)
 	return tag
+
+
+## 다 쓰기에 좁으면 편지 수를 한 줄에 모은다. 긴 외계행성 이름도 줄을 나누어 끝까지 보여 준다.
+static func _tag_name(words: String, room: float) -> Label:
+	var lines := words
+	if Ui.fitted(words, "bold", Ui.BODY, room - 4.0) < Ui.BODY:
+		var last := words.rfind(" · ")
+		if last >= 0:
+			lines = words.left(last + 2) + "\n" + words.substr(last + 3)
+	# 줄 끝에 놓인 가운뎃점이 다음 줄에 혼자 남지 않게 한다.
+	var name_ := Ui.text(Ui.keep(lines).replace(" ·", " " + String.chr(Ui.GLUE) + "·"), Ui.BODY, Ui.INK, true)
+	name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if name_.get_minimum_size().x > room - 4.0 or "\n" in lines:
+		name_.custom_minimum_size.x = room
+		name_.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return name_
 
 
 static func _is_low(tall: float) -> bool:

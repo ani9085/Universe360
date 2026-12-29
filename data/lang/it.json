@@ -6610,5 +6610,8 @@
 "위치 정보가 올바르지 않아요.": "I dati di posizione non sono validi.",
 "지금은 이 여행을 열 수 없어요. 잠시 뒤에 다시 해 봐요.": "Ora non puoi aprire questo viaggio. Riprova tra poco.",
 "저장된 여행이 바뀌었어요. 다시 골라 주세요.": "I viaggi salvati sono cambiati. Scegli di nuovo.",
-"새 여행을 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Non è stato possibile salvare il nuovo viaggio. Riprova tra poco."
+"새 여행을 저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.": "Non è stato possibile salvare il nuovo viaggio. Riprova tra poco.",
+"읽은 우주 편지 %d통 · 소인 %d개": "Lettere dallo spazio lette %d · Timbrate %d",
+"첫 편지가 가방에 있어요.": "La prima lettera è nella tua borsa.",
+"여행 번호 %d": "Viaggio n. %d"
 }

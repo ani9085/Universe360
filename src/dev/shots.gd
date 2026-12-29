@@ -124,7 +124,7 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable(), arriv
 
 
 ## 저장된 여행을 count 개 만든다. 마지막 것이 하던 여행이고 나머지는 보관함에 들어간다.
-func _keep(count: int) -> void:
+func _keep(count: int, same: String = "") -> void:
 	var store: RefCounted = _main.session.save_store
 	store.delete_all()
 	var trips := [["nabi", "sol.saturn.titan", 11, 14], ["bori", "sol.venus", 3, 7], ["dalgrak", "sol.earth.moon", 1, 2], ["haru", "sol.mercury", 4, 9]]
@@ -132,6 +132,14 @@ func _keep(count: int) -> void:
 		var trip: Array = trips[index + trips.size() - count]
 		store.put_away()
 		var state: Dictionary = Schema.new_state(7)
+		if same in ["marks", "twins", "plain", "far"]:
+			trip = ["dalgrak", "exo:WISEP J121756.91+162640.2 A b", 12, 3] if same == "far" else ["dalgrak", "sol.earth.moon", 3, 3]
+			state["world_seed"] = 738271 + index
+			match same:
+				"marks":
+					state["mark"] = ["hands", "steps", "rabbits", ""][index]
+				"twins", "far":
+					state["mark"] = "hands"
 		state.merge({"hero": trip[0], "mail": trip[2], "first_letter": true}, true)
 		state["ship"]["body_id"] = trip[1]
 		state["ship"]["mode"] = Schema.ORBIT
@@ -190,7 +198,9 @@ func _go(name_: String) -> void:
 		"title":
 			# title=1 은 하던 여행이 있는 첫 화면, title=4 는 보관함까지 찬 첫 화면
 			# 뒤에 +broken 은 망가진 파일 하나, +full 은 체험판이 열지 못하는 정식 게임의 여행 하나를 더 넣는다
-			_keep(int(value.get_slice("+", 0)))
+			# title=4/marks 는 가족이 다른 그림을 고른 경우, twins 는 다 같은 그림, plain 은 모두 미룬 경우다.
+			# title=4/far 는 자료에서 이름이 가장 긴 외계행성에 가 본 가족의 여행이다.
+			_keep(int(value.get_slice("+", 0)), parts[1] if parts.size() > 1 else "")
 			_add_kept(value.split("+").slice(1))
 			_main.show_title()
 			await wait(1.6)

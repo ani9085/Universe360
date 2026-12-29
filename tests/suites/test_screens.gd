@@ -39,6 +39,7 @@ static func run(t: RefCounted) -> void:
 	_crowded(t)
 	_in_turn(t)
 	_outside(t)
+	_family_marks(t)
 	_faces(t)
 	_pointing(t)
 	_welcome(t)
@@ -274,6 +275,90 @@ static func _outside(t: RefCounted) -> void:
 	main.news("친구가 왔어요!", "good")
 	t.ok("친구가 왔어요!" in _shown(main), "방에서는 소식이 곧 방의 일이라 바로 알린다")
 	_clear(main)
+	# 출발할 수 없던 까닭은 다시 떠난 뒤까지 남으면 안 된다. 다른 소식의 시간은 그대로다.
+	var again := _desk(t)
+	again._in_game = false
+	again._view_ui = Control.new()
+	again.toast("친구가 왔어요!", "good")
+	t.ok(not again.start_new("missing") and _shown(again).size() == 2, "출발할 수 없으면 그 자리에서 알린다")
+	again._enter_game()
+	t.eq(_shown(again) + again._late_toasts, ["친구가 왔어요!"], "출발하면 지난 출발의 실패만 거둔다")
+	again._in_game = false
+	t.ok(not again.start_new("missing"), "같은 실수면 한 번 더 알려 준다")
+	for line: String in ["가", "나", "다"]:
+		again.toast(line, "error")
+	t.ok(again._late_toasts.size() == 2, "못 읽은 출발 안내가 뒤로 밀렸다")
+	again._enter_game()
+	t.eq(again._late_toasts, [["친구가 왔어요!", "good"]], "기다리는 쪽지도 지난 출발의 실패만 거둔다")
+	again._view_ui.free()
+	_clear(again)
+
+
+static func _family_marks(t: RefCounted) -> void:
+	const Kept := preload("res://scenes/title/kept_sheet.gd")
+	const Say := preload("res://src/core/say.gd")
+	t.suite("screens — 가족이 같은 집배원으로 같은 곳까지 왔다")
+	var one := Schema.new_state(654321)
+	one["hero"] = "haru"
+	one["mail"] = 3
+	var two := one.duplicate(true)
+	two["world_seed"] = 241387
+	var family := [{"state": one}, {"state": two}, {"state": {}}]
+	t.eq(Kept.number_for({}, family), "", "읽을 수 없는 여행에 없는 그림이나 번호를 만들지 않는다")
+	for mark: String in ["", "rabbits"]:
+		one["mark"] = mark
+		two["mark"] = mark
+		t.ok("654321" in Kept.number_for(one, family) and "241387" in Kept.number_for(two, family), "그림을 모두 미루거나 같은 그림을 고르면 번호로 가른다")
+		family.reverse()
+		t.ok("241387" in Kept.number_for(two, family), "자리 순서가 바뀌어도 제 번호가 남는다")
+	for field: String in ["mail", "hero", "mark"]:
+		var old: Variant = two[field]
+		two[field] = {"mail": 2, "hero": "bori", "mark": "hands"}[field]
+		t.eq(Kept.number_for(one, family), "", "집배원, 통수, 그림으로 알아볼 수 있을 때는 더 쓰지 않는다(%s)" % field)
+		two[field] = old
+	two["ship"]["destination_id"] = "sol.mars"
+	t.eq(Kept.number_for(one, family), "", "가는 곳이 다르면 다르게 보인다")
+	var was: String = Say.tongue
+	const Title := preload("res://scenes/title/title_view.gd")
+	var title := Title.new()
+	var far := Schema.new_state(952807)
+	far["hero"] = "dalgrak"
+	far["mark"] = "rabbits"
+	far["mail"] = 12
+	far["ship"]["body_id"] = "exo:WISEP J121756.91+162640.2 A b"
+	var twin := far.duplicate(true)
+	twin["world_seed"] = 241387
+	for language: String in Say.TONGUES:
+		Say.use(language)
+		title._session = t.session(360, false)
+		var fresh := Schema.new_state(31)
+		fresh["first_letter"] = true
+		var words := [Kept._met(fresh)]
+		fresh["first_letter"] = false
+		fresh["letters"]["read"] = ["a"]
+		words.append(Kept._met(fresh))
+		fresh["letters"]["right"] = ["a"]
+		words.append(Kept._met(fresh))
+		t.ok(words[0] != words[1] and words[1] != words[2] and words[2] != words[0], "첫 봉투, 우주 편지, 맞힌 편지의 소인은 서로 다르다(%s)" % language)
+		# 첫 단추에서 384만큼 떨어진 곳에 건다. 그 자리에서 300을 넘기면 꼬물의 모자에 닿는다.
+		var tag: Control = title._trip_tag(far, true, [{"state": twin}])
+		(Engine.get_main_loop() as SceneTree).root.add_child(tag)
+		t.ok(tag.get_combined_minimum_size().x <= 300.0, "긴 별 이름과 그림이 있는 꼬리표도 꼬물을 덮지 않는다(%s, %.0f)" % [language, tag.get_combined_minimum_size().x])
+		var labels: Array = tag.find_children("*", "Label", true, false)
+		var title_words: String = labels[0].text.replace(String.chr(0x2060), "")
+		t.ok(title_words.replace("\n", " ") == title._session.trip_name(far) and title_words.ends_with("\n" + Say.t("편지 %d통") % 12), "긴 이름도 끝까지 쓰고 편지 수는 한 줄에 모은다(%s)" % language)
+		tag.free()
+		var near := far.duplicate(true)
+		near["mark"] = ""
+		near["ship"]["body_id"] = Schema.MOON
+		var paper: Control = title._trip_tag(near, false, [])
+		(Engine.get_main_loop() as SceneTree).root.add_child(paper)
+		var name_: Label = paper.find_children("*", "Label", true, false)[0]
+		name_.size = name_.get_combined_minimum_size()
+		t.ok(name_.get_line_count() <= 2, "가까운 달 이름에서 가운뎃점만 한 줄을 차지하지 않는다(%s, %d줄)" % [language, name_.get_line_count()])
+		paper.free()
+	title.free()
+	Say.use(was)
 
 
 ## 긴 편지가 화면을 많이 덮어도 둘의 얼굴이 종이 위에 다 보이는가. 모든 별의 이웃과 주인공을 짝지어 잰다.

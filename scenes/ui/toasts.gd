@@ -98,6 +98,16 @@ func show_message(words: String, kind: String = "info", late: bool = false) -> A
 	return pushed
 
 
+## 다음 화면에서 사실과 달라진 쪽지만 거둔다. 다른 소식은 끝까지 읽을 수 있게 둔다.
+func retract(words: String) -> void:
+	for slip: Control in get_children():
+		if slip.get_meta("told")[0] == words:
+			remove_child(slip)
+			slip.queue_free()
+	if _last_text == words:
+		_last_text = ""
+
+
 ## 종이를 펼치면 앞서 뜬 쪽지를 거둔다(제목을 가리지 않게). 거둔 것 가운데 아직 못 읽었을 것을 돌려준다 [[말, 종류], …]
 ## all: 방금 뜬 것까지 모두 거둔다. 여행하는 동안 펼치는 종이는 늘 이렇게 한다.
 ## 아니면 방금 뜬 것은 둔다. 여행 밖(첫 화면과 방)에서는 방금 뜬 쪽지가 곧 그 종이가 펼쳐진 까닭이다(친구가 돌아갔다, 방에 들어가고 있다).

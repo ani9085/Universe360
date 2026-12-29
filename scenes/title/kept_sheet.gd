@@ -5,6 +5,9 @@ extends "res://scenes/ui/sheet.gd"
 const Schema := preload("res://src/contracts/schema.gd")
 const Demo := preload("res://src/core/demo.gd")
 const FaceStamp := preload("res://scenes/ui/face_stamp.gd")
+const Crayon := preload("res://scenes/ui/crayon.gd")
+const Doodles := preload("res://src/content/doodles.gd")
+const MarkPick := preload("res://scenes/ui/mark_pick.gd")
 const Treasures := preload("res://src/content/treasures.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 
@@ -13,12 +16,15 @@ const FACE := 104.0
 const TALL := 640.0                ## 여행이 이보다 길게 늘어서면 종이 안에서 굴린다
 
 var _main: Node
+var _others: Array = []
 
 
 ## leave: 보관해 두고 새로 떠나는 일
 func setup_leaving(main: Node, trip: Dictionary, leave: Callable) -> Control:
 	_main = main
 	var store: RefCounted = main.session.save_store
+	_others = store.shelf()
+	_others.append({"state": trip})
 	setup(Say.t("하던 여행은 보관해 둘까요?"), WIDE)
 	body.add_child(_row(trip, Say.t("첫 화면의 '지난 여행 꺼내기'에서 언제든 다시 이어 할 수 있어요.")))
 	var out: Dictionary = store.pushed_out()
@@ -50,7 +56,9 @@ func setup_shelf(main: Node) -> Control:
 	var swaps: bool = store.worth(trip)
 	setup(Say.t("지난 여행"), WIDE, {"scroll": TALL, "subtitle": Say.t("하나를 꺼내면, 하던 여행은 여기에 넣어 둬요.") if swaps else Say.t("하나를 꺼내면 거기서부터 이어서 배달해요.")})
 	var first: Button
-	for kept: Dictionary in store.shelf():
+	var family: Array = store.shelf()
+	_others = family + [{"state": trip}]
+	for kept: Dictionary in family:
 		var state: Dictionary = kept["state"]
 		if kept["code"] == "READ_FAILED":
 			body.add_child(Ui.para(Say.t("지금은 이 여행을 열 수 없어요. 잠시 뒤에 다시 해 봐요."), WIDE - 80.0, Ui.BODY, Ui.INK_SOFT))
@@ -88,20 +96,61 @@ func _row(state: Dictionary, words: String) -> HBoxContainer:
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	told.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	told.add_child(Ui.text(_name(state), Ui.HEAD, Ui.INK, true))
+	var no := number_for(state, _others)
+	if not no.is_empty():
+		told.add_child(Ui.text(no, Ui.SMALL, Ui.INK_SOFT))
 	told.add_child(Ui.para(words, 0.0, Ui.BODY, Ui.INK_SOFT))
 	line.add_child(told)
+	# 같은 집배원으로 같은 곳까지 온 가족이 각자 그린 봉투를 알아보게 한다. 그리지 않은 그림은 비워 둔다.
+	var mark: String = state["mark"]
+	if not mark.is_empty():
+		line.add_child(drawing(mark, FACE))
 	return line
+
+
+static func drawing(mark: String, wide: float) -> Control:
+	var picture := Control.new()
+	picture.custom_minimum_size = Vector2(wide, wide * 0.72)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.tooltip_text = Say.t(MarkPick.NAMES[mark])
+	picture.draw.connect(func() -> void:
+		Crayon.doodle(picture, Doodles.mark(mark), picture.size * 0.5, picture.size, Ui.INK, 3.0, 3)
+	)
+	return picture
 
 
 func _name(state: Dictionary) -> String:
 	return _main.session.trip_name(state)
 
 
-func _met(state: Dictionary) -> String:
+## 그림과 걸어온 길까지 같은 때만 작은 번호를 쓴다. 보관함 자리를 바꿔도 처음 떠난 세계의 번호는 같다.
+static func number_for(state: Dictionary, trips: Array) -> String:
+	if state.is_empty():
+		return ""
+	for item: Dictionary in trips:
+		var other: Dictionary = item["state"]
+		if other.is_empty() or state["world_seed"] == other["world_seed"]:
+			continue
+		if state["hero"] == other["hero"] and state["mark"] == other["mark"] and state["mail"] == other["mail"] and _where(state) == _where(other) and _met(state) == _met(other):
+			return Say.fit(Say.t("여행 번호 %d") % int(state["world_seed"]))
+	return ""
+
+
+static func _where(state: Dictionary) -> String:
+	var ship: Dictionary = state["ship"]
+	return ship["destination_id"] if ship["destination_id"] != null else ship["body_id"]
+
+
+static func _met(state: Dictionary) -> String:
 	var met := 0
 	for bond: Dictionary in state["bonds"].values():
 		met += bond["greeted"].size()
-	return Say.t("별 %d곳을 다니며 이웃 %d명을 만났어요.") % [state["discovered"].size(), met]
+	if int(state["mail"]) == 0 and met == 0 and state["discovered"].size() == 1:
+		if not state["letters"]["read"].is_empty():
+			return Say.fit(Say.t("읽은 우주 편지 %d통 · 소인 %d개") % [state["letters"]["read"].size(), state["letters"]["right"].size()])
+		if state["first_letter"]:
+			return Say.t("첫 편지가 가방에 있어요.")
+	return Say.fit(Say.t("별 %d곳을 다니며 이웃 %d명을 만났어요.") % [state["discovered"].size(), met])
 
 
 func _take(number: int, state: Dictionary, trip: Dictionary) -> void:
@@ -112,4 +161,4 @@ func _take(number: int, state: Dictionary, trip: Dictionary) -> void:
 	else:
 		if done["code"] == "CHANGED":
 			_main.show_title()
-		_main.toast(done["message"], "error")
+		_main.trip_error(done["message"])

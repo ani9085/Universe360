@@ -109,6 +109,7 @@ var _ui: Control
 var _view_ui: Control
 var _sheet_layer: Control
 var _toasts: VBoxContainer
+var _trip_error := ""             ## 출발을 다시 시도해 성공하면 거둘 안내
 var _fade: ColorRect
 var _sheet: Control
 var _sheet_holds := false
@@ -937,11 +938,21 @@ func show_title(keep_link: bool = false) -> void:
 	_play_place("sol.earth", "title")
 
 
+## 지난 여행을 꺼내거나 새로 떠날 때 뜬 안내다. 이번에 성공했다면 지난 실수가 다시 보이지 않게 한다.
+func trip_error(words: String) -> void:
+	if not _trip_error.is_empty():
+		_forget(_trip_error)
+		_toasts.retract(_trip_error)
+	_trip_error = words
+	if not words.is_empty():
+		toast(words, "error")
+
+
 ## 하던 여행을 보관하고 새로 떠난다. 보관하지 못하면 첫 화면에 그대로 있는다.
 func start_new(hero_id: String, shown: Dictionary = {}) -> bool:
 	var kept: Dictionary = session.begin_saved(randi_range(1, 999999), hero_id, shown)
 	if not kept["ok"]:
-		toast(kept["message"], "error")
+		trip_error(kept["message"])
 		return false
 	_last_log_seq = 0
 	_away_told = -AWAY_NEWS_TICKS
@@ -965,6 +976,7 @@ func continue_game(from_backup: bool = false) -> void:
 
 
 func _enter_game() -> void:
+	trip_error("")
 	Demo.over = false
 	_capsule_told = -1
 	_drop_sheet()
