@@ -65,6 +65,7 @@ func prepare() -> void:
 func begin() -> void:
 	pips(_plan.size(), _marks_now)
 	_next_bolt()
+	say(Say.t("인사할 때처럼 실을 당겨 보일게. 순서를 봐 둬!"), 2.6)
 
 
 ## 파장(nm) → 천의 색. 어린이 눈에도 또렷하게 조금 진하다.
@@ -160,6 +161,7 @@ func play(delta: float) -> void:
 	_clock += delta
 	match _state:
 		"look":
+			_tug(delta)
 			if _clock > _look_seconds():
 				_state = "weave"
 				_clock = 0.0
@@ -178,6 +180,19 @@ func play(delta: float) -> void:
 					_finish()
 					return
 				_next_bolt()
+
+
+## 본보기를 보는 동안 이웃이 첫인사 때처럼 실을 하나씩 당겨 보인다. 북이 지나갈 때와 같은 박자라서, 본 순서대로 누르면 된다.
+func _tug(delta: float) -> void:
+	for nm: float in _lines:
+		var due := _tug_at(nm)
+		if _clock >= due and _clock - delta < due:
+			Sfx.note(1100.0 * 400.0 / nm, 0.3, 0.4)
+			stage.guest.look(lerpf(0.5, -0.5, _along(nm)), -0.1)
+
+
+func _tug_at(nm: float) -> float:
+	return 0.35 + _along(nm) * (_look_seconds() - 0.7)
 
 
 func _judge() -> void:
@@ -210,6 +225,12 @@ func paint(c: Control) -> void:
 		for nm: float in _lines:
 			var x := SAMPLE.position.x + SAMPLE.size.x * _along(nm)
 			c.draw_rect(Rect2(x - 4.0, SAMPLE.position.y, 8.0, SAMPLE.size.y), Color(Ui.INK, shown))
+			var since := _clock - _tug_at(nm) if _state == "look" else -1.0
+			if since >= 0.0 and since < 0.6:          # 방금 당긴 실
+				var pull := sin(minf(since / 0.6, 1.0) * PI)
+				var tip := SAMPLE.position + Vector2(SAMPLE.size.x * _along(nm), SAMPLE.size.y + 8.0)
+				c.draw_line(tip, tip + Vector2(0, 13.0 * pull + 4.0), Ui.INK, 5.0, true)
+				c.draw_circle(tip + Vector2(0, 13.0 * pull + 8.0), 9.0, Ui.STAR, true, -1.0, true)
 	else:
 		words_at(c, Say.t("외운 대로 짜 봐요"), SAMPLE.get_center(), 26)
 	# 자

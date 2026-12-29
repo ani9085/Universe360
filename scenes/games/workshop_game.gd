@@ -27,6 +27,7 @@ var _flame: MeshInstance3D
 var _cursor := 0
 var _wasted := 0
 var _streak := 0
+var _tried: Array = []                  ## 이번 판에서 안 되었던 짝. 같은 짝을 또 올리면 다음에 올릴 것을 바로 귀띔한다
 var _heard: Array = []                  ## 이번 판에서 이미 들은, 안 되는 까닭
 var _state := "pick"                      ## pick → strike → show
 var _clock := 0.0
@@ -76,6 +77,7 @@ func begin() -> void:
 	_wasted = 0
 	_streak = 0
 	_heard = []
+	_tried = []
 	_state = "pick"
 	_drag = ""
 	write(_title, Say.t(_wish["words"]))
@@ -488,6 +490,11 @@ func _forge() -> void:
 	_made = []
 	var recipe := Items.mix(_slots[0], _slots[1])
 	var near := Items.near(_slots[0], _slots[1])
+	var pair := _slots.duplicate()
+	pair.sort()
+	var twice: bool = recipe.is_empty() and pair in _tried
+	if recipe.is_empty() and not twice:
+		_tried.append(pair)
 	if recipe.is_empty() and not near.is_empty() and near not in _heard:
 		_heard.append(near)          # 처음 듣는 까닭은 헛손질이 아니다
 		write(_words, Say.t(near))
@@ -498,7 +505,7 @@ func _forge() -> void:
 		var both: String = Say.both(Korean.josa(Say.t(Items.NAMES[_slots[0]]), "와"), Say.t(Items.NAMES[_slots[1]])) if _slots[0] != _slots[1] else Say.t("%s 두 개") % Say.t(Items.NAMES[_slots[0]])
 		write(_words, Say.t("%s만으로는 아무 일도 일어나지 않아요.") % both if near.is_empty() else Say.t(near))
 		Sfx.play("miss")
-		if _streak >= 2:
+		if _streak >= 2 or twice:
 			_hint()
 	else:
 		_streak = 0

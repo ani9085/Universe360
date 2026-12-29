@@ -21,6 +21,9 @@ var _state := "ask"
 var _clock := 0.0
 var _limit := 5.0
 var _last := -1
+const AGAIN := 3.2                         ## 처음 틀린 고갯짓을 천천히 다시 보여 주는 시간(초)
+var _showed := false
+var _again := false
 var _missed: Array = []                    ## 마지막에 틀린 것 [시킨 말, 이웃의 손]
 var _nod := -1                             ## 이번 고갯짓: 0 끄덕끄덕, 1 도리도리, -1 이번에는 손을 낸다
 var _handed := false                       ## 지금 놓인 단추가 가위바위보인가
@@ -60,6 +63,8 @@ func begin() -> void:
 	_number = 0
 	_last = -1
 	_missed = []
+	_showed = false
+	_again = false
 	pips(PROMPTS, _marks_now)
 	_nod = -1
 	_handed = false
@@ -78,6 +83,7 @@ func _lay_choices(hands: bool) -> void:
 
 
 func _ask() -> void:
+	_again = false
 	_state = "ask"
 	_clock = 0.0
 	_limit = [5.0, 4.0, 3.0][tier] * (1.7 if easy else 1.0) * lerpf(1.0, 0.8, _number / float(PROMPTS))
@@ -140,6 +146,10 @@ func _answer_nod(picked: int) -> void:
 	_score(picked == 1 - _nod, fast, picked < 0)
 	if picked != 1 - _nod:
 		_missed = ["nod", _nod]
+		if not _showed:
+			_showed = true
+			_again = true
+			say(Say.t("이건 '아니요'야. 천천히 다시 볼래?") if _nod == 0 else Say.t("이건 '네'야. 천천히 다시 볼래?"), AGAIN)
 
 
 func _answer(picked: int) -> void:
@@ -193,14 +203,14 @@ func play(delta: float) -> void:
 	_hand.update(delta, calm)
 	_own_hand.update(delta, calm)
 	if _nod >= 0:
-		var swing := sin(_clock * NOD_SWING) if _state == "ask" else 0.0
+		var swing := sin(_clock * NOD_SWING) if _state == "ask" else (sin(_clock * NOD_SWING * 0.5) if _again else 0.0)
 		stage.guest.look(swing * 1.0 if _nod == 1 else 0.0, swing * 0.5 if _nod == 0 else 0.0)
 	if _state == "ask" and _clock >= _limit:
 		if _nod >= 0:
 			_answer_nod(-1)
 		else:
 			_answer(-1)
-	elif _state == "show" and _clock > 1.0:
+	elif _state == "show" and _clock > (AGAIN if _again else 1.0):
 		_number += 1
 		if _number >= PROMPTS:
 			var good := _marks_now.filter(func(mark: int) -> bool: return mark > 0).size()
@@ -216,7 +226,7 @@ func paint(c: Control) -> void:
 	var area := Rect2(at - Vector2(210, 70), Vector2(420, 140))
 	c.draw_style_box(_pip_paper(), area)
 	if _nod >= 0:
-		words_at(c, Say.t("네? 아니요?"), at + Vector2(0, -8), 60, Ui.INK, "title", Ui.CLEAR, 0, area.size.x - 48.0)
+		words_at(c, Say.t("네? 아니요?") if not _again else (Say.t("아니요!") if _nod == 0 else Say.t("네!")), at + Vector2(0, -8), 60, Ui.INK, "title", Ui.CLEAR, 0, area.size.x - 48.0)
 		_draw_swing(c)
 	elif _upside:
 		c.draw_set_transform(at, PI, Vector2.ONE)
@@ -238,14 +248,14 @@ func paint(c: Control) -> void:
 
 ## 이웃의 머리 곁에 고갯짓의 방향을 화살표로 그려 준다. 작은 화면에서도 끄덕임과 도리질이 헷갈리지 않는다.
 func _draw_swing(c: Control) -> void:
-	if _state != "ask":
+	if _state != "ask" and not _again:
 		return
 	var head: Vector2 = stage.head_of(stage.guest)
 	var way := Vector2(0, 1) if _nod == 0 else Vector2(1, 0)
 	# 도리질은 얼굴 양옆에 하나씩. 머리 위에 두면 말풍선에 가린다
 	var at := head + (Vector2(150, 70) if _nod == 0 else Vector2(0, 150))
 	var far := 46.0 if _nod == 0 else 200.0
-	var push := way * 16.0 * sin(_clock * NOD_SWING)
+	var push := way * 16.0 * sin(_clock * NOD_SWING * (0.5 if _again else 1.0))
 	for side: float in [-1.0, 1.0]:
 		var tip := at + way * far * side + push
 		var back := tip - way * 24.0 * side

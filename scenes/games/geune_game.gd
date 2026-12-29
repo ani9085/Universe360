@@ -20,6 +20,10 @@ var _rung := 0
 var _squat := 0.0
 var _rise := 0.0
 var _started := false
+const LIGHT := 1.1                         ## 짧게 누른 자국이 남는 시간(초)
+var _lights := 0                          ## 너무 짧게 누른 횟수
+var _light := 0.0
+var _light_part := 0.0                    ## 있어야 할 만큼에서 얼마나 눌렀는가 0~1
 var _streak := 0                          ## 잇달아 딱 맞춘 횟수. 이을수록 소리가 한 음씩 오른다
 var _best := 0.0
 var _record := 0                          ## 지금까지의 내 기록(cm)
@@ -136,6 +140,8 @@ func begin() -> void:
 	_rung = 0
 	_best = 0.0
 	_streak = 0
+	_lights = 0
+	_light = 0.0
 	_started = true
 	say(Say.t("맨 아래에서 벌떡 일어서 봐!"), 2.6)
 
@@ -163,9 +169,13 @@ func touch(_at: Vector2, kind: String) -> void:
 
 func _stand_up() -> void:
 	var gap: float = ride.due_in()
+	var long: float = ride.held
 	var q: float = ride.stand()
 	if q < 0.0:
+		if long >= 0.0 and long < Yard.Geune.CROUCH:
+			_too_light(long)
 		return
+	_light = 0.0
 	_rise = 1.0
 	var at: Vector2 = stage.head_of(stage.hero) + Vector2(0, -40)
 	Sfx.play("whoosh", 0.35 + 0.5 * q, 0.9 + 0.3 * q)
@@ -179,7 +189,18 @@ func _stand_up() -> void:
 		pop(Say.t("조금 일렀어요") if gap > 0.0 else Say.t("조금 늦었어요"), at, Ui.PAPER, 36)
 
 
+## 톡 누르고 말았다. 얼마나 더 눌러야 하는지 발판에 남기고, 처음 두 번은 말로도 일러 준다
+func _too_light(long: float) -> void:
+	_light = LIGHT
+	_light_part = clampf(long / Yard.Geune.CROUCH, 0.12, 0.9)
+	_lights += 1
+	Sfx.play("tick", 0.6)
+	if _lights <= 2:
+		pop(Say.t("조금 더 꾹!"), stage.head_of(stage.hero) + Vector2(0, -40), Ui.PAPER, 42)
+
+
 func play(delta: float) -> void:
+	_light = maxf(_light - delta, 0.0)
 	match ride.step(delta):
 		"front":
 			_best = maxf(_best, Yard.Geune.high_at(ride.wide))
@@ -250,6 +271,11 @@ func paint(c: Control) -> void:
 	if ride.held >= 0.0:
 		timing_ring(c, bottom, due, absf(due) <= Yard.Geune.BEST[tier] * ease_, "", 46.0, 1.1)
 		words_at(c, Say.t("떼요!") if due < 0.22 else Say.t("꾹…"), stage.head_of(stage.hero) + Vector2(0, -30), 40, Ui.STAR if due < 0.22 else Ui.PAPER, "title", Ui.INK, 12)
+	elif _light > 0.0:
+		var fade := minf(_light / 0.3, 1.0)
+		c.draw_circle(bottom, 46.0, Color(Ui.INK, 0.35 * fade), true, -1.0, true)
+		c.draw_arc(bottom, 46.0, 0, TAU, 48, Color(Ui.PAPER, 0.6 * fade), 4.0, true)
+		c.draw_arc(bottom, 46.0, -PI * 0.5, -PI * 0.5 + TAU * _light_part, 48, Color(Ui.STAR, fade), 11.0, true)
 	elif ride.pumped != ride.swings and due > 0.35:
 		key_at(c, "Space", stage.head_of(stage.hero) + Vector2(0, -34), fmod(time, 0.6) < 0.3)
 	var words: Array = []

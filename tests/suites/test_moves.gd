@@ -64,6 +64,10 @@ static func _moonjump(t: RefCounted) -> void:
 	earth.launch(1.0, 0.0)
 	t.ok(absf(moon.air / earth.air - Jump.EARTH / 1.624) < 0.001, "같은 힘이면 달에서 %.1f배 오래 떠 있다" % (moon.air / earth.air))
 	t.ok(absf(moon.length() / moon.on_earth() - Jump.EARTH / 1.624) < 0.001, "지구였다면의 길이는 중력의 비만큼 짧다")
+	var early: RefCounted = Jump.new().setup(0, false, 1.624)
+	early.launch(1.0, -4.0)
+	t.ok(absf(early.length() - (moon.length() - 4.0)) < 0.001, "구름선보다 4 m 일찍 뛰면 기록은 그만큼 짧다")
+	t.ok(absf(early.on_earth() - moon.on_earth()) < 0.001 and absf(early.flown() - moon.flown()) < 0.001, "지구와 견주는 길이는 발을 뗀 곳부터 재서, 일찍 뛰어도 0 이 되지 않는다")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	for tier: int in range(3):

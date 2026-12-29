@@ -246,8 +246,16 @@ func _check_hoops(before: float) -> void:
 				tween.parallel().tween_property(node, "transparency", 1.0, 0.35)
 		else:
 			hoop["state"] = -1
+			pop(_missed_by(_side - float(hoop["side"]), _high - float(hoop["high"])), stage.camera.unproject_position(_spot(_along, _side, _high)) + Vector2(0, -150), Ui.PAPER, 42)
 			node.set_instance_shader_parameter("warm_glow", 0.0)
 			node.set_instance_shader_parameter("tint", Color(0.62, 0.6, 0.58))
+
+
+## 고리의 가운데에서 비켜난 만큼 [오른쪽 +, 위 +] 을 보고, 더 많이 비켜난 쪽 하나만 일러 준다. 다음 고리에서 바로 고칠 수 있게 짧게 적는다
+static func _missed_by(aside: float, above: float) -> String:
+	if absf(above) >= absf(aside):
+		return Say.t("조금 더 위로!") if above < 0.0 else Say.t("조금 더 아래로!")
+	return Say.t("조금 더 오른쪽으로!") if aside < 0.0 else Say.t("조금 더 왼쪽으로!")
 
 
 ## 엎드린 자세와 날갯짓

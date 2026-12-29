@@ -469,9 +469,9 @@ func _draw_echo(c: Control) -> void:
 			Sfx.play("pop", 0.8)
 			var s := _line + maxf(landed, 0.2) * Jump.SHOW
 			_globe.global_transform = Transform3D(_frame(s, 2.4).scaled(Vector3.ONE * 1.7), _spot(s, 2.4, _ground(s, 2.4) + 0.05))
-		_draw_end(c, landed, 2.4, 13.0, Say.t("지구였다면 %s") % meters_of(jump.on_earth()), Color("#7cc4ff"))
+		_draw_end(c, landed, 2.4, 13.0, Say.t("지구였다면 %s 날았어요") % meters_of(jump.on_earth()), Color("#7cc4ff"))
 	if _far_back > 0.5:
-		_draw_end(c, jump.hops[-1]["to"], 0.0, 9.6, Say.t("여기서는 %s") % meters_of(jump.length()), Ui.STAR)
+		_draw_end(c, jump.hops[-1]["to"], 0.0, 9.6, Say.t("여기서는 %s 날았어요") % meters_of(jump.flown()), Ui.STAR)
 
 
 func _draw_end(c: Control, meters: float, side: float, high: float, words: String, color: Color) -> void:

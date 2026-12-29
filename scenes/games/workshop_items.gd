@@ -71,6 +71,12 @@ const NEARS: Array = [
 	[["iron", "hydrogen"], ["iron", "methane"], ["iron", "monoxide"], "연료를 태울 산소도 함께 있어야 로켓이 날아요."],
 	[["spark", "sand"], ["spark", "rock"], ["spark", "soil"], "마른 돌과 모래에는 전기가 잘 흐르지 않아요."],
 	[["lamp", "ice"], ["lamp", "soil"], "물이 있어야 채소가 자라요. 얼음을 녹여 볼까요?"],
+	[["sand", "ice"], ["sand", "sand"], "모래는 그대로예요. 모래는 아주 뜨거워야 모습이 바뀌어요."],
+	[["sand", "rock"], ["sand", "soil"], ["rock", "soil"], "모래도 흙도 잘게 부서진 돌이에요. 섞기만 해서는 그대로니, 뜨거운 것과 만나게 해 봐요."],
+	[["soil", "ice"], ["soil", "soil"], "꾹꾹 뭉쳐도 금방 부스러져요. 흙은 구워야 단단해져요."],
+	[["ice", "ice"], "얼음 두 덩이가 미끄러져요. 사이에 물을 바르면 얼면서 딱 붙을 거예요."],
+	[["air", "ice"], ["air", "sand"], ["air", "rock"], ["air", "soil"], ["air", "air"], "화성 공기는 너무 옅어서 스쳐 지나가기만 해요. 전기를 흘리면 달라질지도 몰라요."],
+	[["heat", "spark"], ["heat", "heat"], ["spark", "spark"], "번쩍이고 뜨겁기만 해요. 모습이 바뀔 재료가 하나 있어야 해요."],
 ]
 
 const ART := {

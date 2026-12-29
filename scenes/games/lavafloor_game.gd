@@ -23,6 +23,7 @@ var _turns: Array = [0.0, 0.0]
 var _spots: Array = [Vector3.ZERO, Vector3.ZERO]      ## 비키기 전의 자리
 var _asides: Array = [Vector3.ZERO, Vector3.ZERO]     ## 서로 부딪히지 않게 비켜 선 만큼
 var _told_wave := -9.0
+var _remind := -9.0                        ## 힘 모으기: 빠졌다가 둘 다 돌아온 때. 저마다 갈 돌을 한 번 더 짚어 준다
 var _swell: MeshInstance3D                ## 왼쪽에서 밀려와 돌을 삼키는 용암 물결
 
 
@@ -438,6 +439,8 @@ func _hear(told: Array) -> void:
 		"back":
 			seat_figure(told[1]).mood_home()
 			Sfx.play("pop", 0.6, 1.3)
+			if team and _over < 0.0:
+				_remind = lava.clock
 
 
 ## 쌍둥이 설탕을 함께 집었다.
@@ -539,7 +542,10 @@ func _draw_all(delta: float) -> void:
 			# 제 색의 고리. 한 사람이 먼저 서서 기다리면 두 고리가 함께 뛴다
 			var beat := 0.12 * absf(sin(clock * 6.0)) if lava.on_twin(0) or lava.on_twin(1) else 0.0
 			_homes[slot].position = _at(cell.x, cell.y, maxf(_top(n), 0.4) + 0.16)
-			_homes[slot].scale = Vector3(2.15 + beat * 2.0, 1.4, 2.15 + beat * 2.0)
+			var again := clampf(1.0 - (clock - _remind) / 2.2, 0.0, 1.0)
+			beat += 0.42 * again * absf(sin((clock - _remind) * 5.0))
+			_homes[slot].scale = Vector3(2.15 + beat * 2.0, 1.4 + 2.4 * again, 2.15 + beat * 2.0)
+			lump.scale *= 1.0 + 0.35 * again * absf(sin((clock - _remind) * 5.0))
 			if lava.on_twin(slot):
 				lump.position.y += 4.6
 	for who: int in range(2):
