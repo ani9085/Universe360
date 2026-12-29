@@ -1,12 +1,41 @@
 #!/usr/bin/env bash
 # 상점 예고편 50초 만들기.  tools/trailer.sh [말]     결과: build/film/trailer_<말>.mp4   (기본 ko)
 #   tools/trailer.sh look [장면,…]    녹화하지 않고 장면마다 네 장씩 찍어 본다: docs/evidence/_tmp/trailer/
+#   tools/trailer.sh post [파일 이름]   별도로 달 배달 5초만 찍는다. build/film/DearUniverse_night_5s.mp4 (무음)
 # 장면 열둘을 네 창씩 함께 찍은 다음(소리는 파일에만 담긴다) tools/music/trailer.py 가 구운 음악에 맞춰 이어 붙인다. ONLY="hand gaze" 로 고른 장면만 다시 찍는다.
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
 ALL="run words hand jump mars io titan mail race gaze title"
 SIZE="${SIZE:-1920x1080}"; JOBS="${JOBS:-4}"
 export GODOT SIZE
+if [ "${1:-}" = post ]; then
+	# 긴 예고편의 순서와 소리, 원래 창 크기 설정을 건드리지 않는다.
+	set -eu -o pipefail
+	name="${2:-DearUniverse_night_5s}"
+	[[ "$name" =~ ^[[:alnum:]_-]+$ ]] || { echo "확장자를 뺀 파일 이름을 적어 주세요."; exit 1; }
+	dest="build/film/$name.mp4"
+	[ ! -e "$dest" ] || { echo "$dest 파일이 있어요. 다른 이름을 적어 주세요."; exit 1; }
+	mkdir -p build/film docs/evidence/_tmp
+	one=$(mktemp -d docs/evidence/_tmp/post.XXXXXXXX)
+	mkdir "$one/save"
+	echo "촬영 기록 $one"
+	here=$(cygpath -am "$one")
+	APPDATA=$(cygpath -aw "$one/save")
+	export APPDATA
+	timeout "${LIMIT:-520}" "$GODOT" --path . --audio-driver Dummy --resolution 1280x720 --disable-vsync \
+		--fixed-fps 60 --write-movie "$here/post.avi" -- "--trailer=$here:post" --size=1280x720 --tongue=ko --seed=360 > "$one/post.log" 2>&1
+	if grep -aE 'SCRIPT ERROR|SHADER ERROR|Failed to link|모형( 조각)?이 없습니다' "$one/post.log"; then exit 1; fi
+	read -r from to < <(awk '/^컷 post /{print $3, $4 + 0}' "$one/post.log")
+	(( to - from >= 300 )) || { echo "다섯 초를 다 찍지 못했어요."; exit 1; }
+	# 마디 끝이 한 장 더 찍힐 수 있다. 시작 장부터 정확히 300장을 쓴다.
+	timeout 240 ffmpeg -nostdin -v error -n -ss "$(awk -v f="$from" 'BEGIN{print f / 60}')" -i "$one/post.avi" \
+		-frames:v 300 -an -vf scale=1280:720:flags=lanczos -c:v libx264 -threads 4 -preset medium -crf 16 -pix_fmt yuv420p -movflags +faststart "$dest"
+	count=$(timeout 60 ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "$dest")
+	[ "$count" = 300 ] || { echo "저장한 영상이 300장이 아니에요."; exit 1; }
+	rm -f "$one/post.avi"
+	echo "$dest (5초, 300장)"
+	exit 0
+fi
 if [ "${1:-}" = look ]; then
 	OUT="$(pwd -W)/docs/evidence/_tmp/trailer"; mkdir -p "$OUT"; export OUT
 	one() {

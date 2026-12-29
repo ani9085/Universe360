@@ -2,6 +2,7 @@ extends "res://src/dev/shots.gd"
 ## 상점 예고편의 장면 찍기. 장면마다 따로 돌려 이어 붙인다(tools/trailer.sh). 모두 게임 안에서 실제로 나오는 모습이고, 카메라와 자막만 따로 둔다.
 ##   --trailer=<폴더>:<장면>[,<장면>…]      녹화할 때는 자를 자리를 "컷 <장면> <첫 장> <끝 장>" 으로 적는다
 ##   --stills                                 녹화하지 않고 장면마다 네 장씩 찍어 본다
+##   tools/trailer.sh look post              긴 예고편과 별도로 볼 5초짜리 달 배달
 
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
@@ -218,6 +219,40 @@ func _film_run() -> void:
 			guest.skip()
 			guest.wave(3.4)
 			guest.feel("happy", 3.4))
+	)
+
+
+## 글을 읽지 않아도 한눈에 보이는 달 배달. 긴 예고편과 게임의 첫 장면은 그대로 둔다.
+func _film_post() -> void:
+	await _stand(MOON)
+	var view: Node = _main.view
+	var field := _field(44.0)
+	var up: Vector3 = field["up"]
+	var ahead: Vector3 = field["ahead"]
+	var side: Vector3 = field["side"]
+	var here := _to(up, side, -4.6)
+	var guest := _seat_guest(here)
+	var goal := _to(_to(up, ahead, 3.0), side, 4.5)
+	_seat_hero(_to(_to(up, ahead, 35.0), side, 5.3), goal)
+	_rolling = -1.4
+	_eye = func(time: float) -> Array:
+		var glide := smoothstep(0.0, 4.8, time)
+		var arc := smoothstep(1.75, 4.95, time)
+		var eye := _to(_to(up, ahead, lerpf(-18.0, -15.8, glide)), side, 8.9 * arc)
+		var centre := _to(_to(up, ahead, 10.0), side, -3.85 * arc)
+		return [_above(eye, lerpf(2.6, 3.6, glide)), _above(centre, lerpf(5.6, 6.9, arc)), lerpf(40.0, 43.5, arc)]
+	await wait(1.4)
+	await _roll("post", BAR * 2.0, func() -> void:
+		view.walker.walk_to(goal, func() -> void:
+			view._letter.offer(view.walker.hero)
+			guest.skip()
+			guest.wave(1.0)
+			guest.feel("happy", 1.6))
+		get_tree().create_timer(2.2).timeout.connect(func() -> void:
+			view.walker.turn_toward(here))
+		get_tree().create_timer(2.85).timeout.connect(func() -> void:
+			view._letter.give(view.walker.hero, guest, true)
+			guest.feel("wow", 1.6))
 	)
 
 
