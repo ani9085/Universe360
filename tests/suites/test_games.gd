@@ -23,6 +23,131 @@ static func run(t: RefCounted) -> void:
 	_again(t)
 	_rope(t)
 	_drum(t)
+	_faces_beside_board(t)
+	_bells(t)
+	_mortar(t)
+	_caps(t)
+
+
+## 얼굴만 아니라 투구 가장자리까지 화면에 남는다. 몸 둘레는 걸을 때와 같은 크기로 잰다.
+static func _caps(t: RefCounted) -> void:
+	t.suite("games — 태블릿과 카메라 구멍을 비킨 투구")
+	const Device := preload("res://src/ui/touch.gd")
+	const Footprint := preload("res://scenes/common/footprint.gd")
+	var before := [Device.on, Device.side]
+	Device.on = true
+	var game := preload("res://scenes/games/game_sheet.gd").new()
+	game._by_board = true
+	game.board = Control.new()
+	game.add_child(game.board)
+	game.board.size = game.board_size
+	var radius: float = Footprint.BODY.max()
+	for area: Vector2 in [Vector2(1920, 864), Vector2(1920, 960), Vector2(1920, 1080), Vector2(1920, 1200), Vector2(1920, 1440), Vector2(1920, 1728), Vector2(2560, 1080)]:
+		game.size = area
+		for side: float in [0.0, 82.0, 128.0]:
+			Device.side = side
+			var edge := game._beside_board()
+			var eye := game._seated_eye(40.0)
+			var view := Transform3D(Basis.IDENTITY, eye).looking_at(Vector3(0, 5.2, 0)).affine_inverse()
+			var margin := INF
+			for step: int in range(32):
+				var ring := Vector2.from_angle(TAU * step / 32.0) * radius
+				for high: float in [3.5, 4.7, 6.1]:
+					var head := view * Vector3(game.SEAT_X + ring.x, high, -1.0 + ring.y)
+					var x := area.x * 0.5 - head.x * area.y * 0.5 / (-head.z * tan(deg_to_rad(20.0)))
+					margin = minf(margin, minf(x - side, edge - x))
+			t.ok(margin > 0.0, "화면 %s 양옆 %.0f점씩 가려도 투구까지 보인다. 남은 폭 %.1f점" % [area, side, margin])
+			game._fit_board()
+			var paper := Rect2(game.board.position, game.board.size * game.board.scale).grow(30.0)
+			t.ok(game.board.scale.x >= 0.9 and paper.position.x >= side and paper.end.x <= area.x - side and paper.position.y >= game.PIPS and paper.end.y <= area.y, "화면 %s 양옆 %.0f점씩 가려도 놀이판과 가장자리가 다 보이고 원래 크기의 90%% 이상이다" % [area, side])
+	game.free()
+	Device.on = before[0]
+	Device.side = before[1]
+
+
+static func _mortar(t: RefCounted) -> void:
+	t.suite("games — 달방아의 금빛 고리는 찰떡일 때만 보여요")
+	var mill := preload("res://scenes/games/mill_game.gd").new()
+	mill._fall = 1.3
+	for level: int in range(3):
+		mill.tier = level
+		for slow: bool in [false, true]:
+			mill.easy = slow
+			var window := mill._window(1)
+			mill._hit = 0
+			for state: String in ["fall", "rest"]:
+				mill._state = state
+				for gap: float in [0.0, 0.5 * window, window + 0.01, 0.25]:
+					mill._clock = mill._fall - gap if state == "fall" else gap
+					t.eq(mill._gold_ring(), gap <= window, "누르면 찰떡일 때만 빛난다 %s %.2f" % [state, gap])
+			for mark: int in [-1, 1, 2]:
+				mill._hit = mark
+				for state: String in ["fall", "rest"]:
+					mill._state = state
+					mill._clock = mill._fall - 0.03 if state == "fall" else 0.03
+					t.eq(mill._gold_ring(), mark == 2, "이미 끝난 박의 표시가 판정과 맞다 %d" % mark)
+	mill.free()
+
+
+## 트라피스트-1. 눌러도 되는 순간이라는 글은 실제로 점수를 얻을 때만 보여 준다.
+static func _bells(t: RefCounted) -> void:
+	t.suite("games — 일곱 행성 연주의 종과 열 칸")
+	var game := preload("res://scenes/games/orbits_game.gd").new()
+	game._pips = Control.new()
+	game.add_child(game._pips)
+	game.phase = "play"
+	var p := {"start": 1.4, "period": 2.5, "rung": -9.0, "glow": 0.0, "judged": 0, "pitch": 0.0, "radius": 50.0, "reply": ""}
+	game._planets = [p]
+	for easy: bool in [false, true]:
+		game.easy = easy
+		for turn: int in [0, 4, 13]:
+			p["judged"] = turn
+			for offset: float in [-1.0, -0.3, -0.28, -0.2, -0.1, 0.0, 0.12, 0.21, 0.26, 0.32]:
+				var hit := game._crossing(p, turn)
+				game.time = hit + offset
+				var valid := absf(game.time - hit) <= (0.21 * 1.4 if easy else 0.21)
+				t.eq(game._bell_words(p) == Say.t("지금 울려요"), valid, "울리라는 글과 판정이 일치한다 %s %d %.2f" % [easy, turn, offset])
+	p["judged"] = 14
+	game.time = 34.0
+	t.ok(game._bell_words(p) != Say.t("지금 울려요"), "마지막 종을 치고 나면 더 누르라고 하지 않는다")
+	game._all = 14
+	game._score = 14.0
+	game._marks_now = [2, 2, 2, 2, 2, 2, 2, 2, 2]
+	game.time = 34.45
+	game.play(0.016)
+	t.eq(game._marks_now, [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], "34초 전에 마지막 종까지 맞혀도 열 번째 칸에 별을 찍는다")
+	game._marks_now = []
+	game.play(0.016)
+	t.eq(game._marks_now, [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], "늦게 한꺼번에 그려도 열 칸만 채운다")
+	p["pitch"] = 220.0
+	game.press("1")
+	t.eq(game._score, 14.0, "그 행성의 마지막 종을 친 뒤 한 번 더 눌러도 뺏지 않는다")
+	p["judged"] = 0
+	game.time = 0.3
+	game.press("1")
+	t.eq(game._bell_words(p), Say.t("조금 일렀어요"), "처음 울릴 때를 잘못 짚으면 일렀다고 알려 준다")
+	t.eq(game._score, 14.0, "끼어들기 전에는 점수를 빼지 않는다")
+	game.free()
+
+
+## 판을 넓힌 터치 기기와 가로로 긴 창에서도 양옆 인형의 머리를 덮지 않는다.
+static func _faces_beside_board(t: RefCounted) -> void:
+	t.suite("games — 판 양옆 얼굴과 화면 비율")
+	var game := preload("res://scenes/games/game_sheet.gd").new()
+	for area: Vector2 in [Vector2(1920, 864), Vector2(1920, 1080), Vector2(1920, 1200), Vector2(1920, 1440), Vector2(2560, 1080)]:
+		game.size = area
+		for edge: float in [game._beside_board(), (area.x - game.board_size.x - 60.0) * 0.5]:
+			var eye := game._board_eye(area, edge, 40.0)
+			var camera := Transform3D(Basis.IDENTITY, eye).looking_at(Vector3(0, 5.2, 0))
+			for side: int in [-1, 1]:
+				var shown := true
+				for high: float in [2.5, 7.0]:
+					var head := camera.affine_inverse() * Vector3(15.7 * side, high, -1.0)
+					var dots := area.y * 0.5 / (-head.z * tan(deg_to_rad(20.0)))
+					var x := area.x * 0.5 - absf(head.x) * dots
+					shown = shown and x > dots * 1.8 and x + dots * 1.8 < edge
+				t.ok(shown, "판 양옆에 얼굴이 다 보인다 %s, 여백 %.0f, 자리 %d" % [area, edge, side])
+	game.free()
 
 
 static func _drum(t: RefCounted) -> void:

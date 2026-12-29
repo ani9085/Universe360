@@ -74,6 +74,7 @@ var time := 0.0                ## 놀이를 시작한 뒤 흐른 시간
 var stage: Node3D              ## 3D 무대. 중계소에서는 null
 var board: Control             ## 그림판(style 이 board 일 때)
 var board_size := Vector2(1080, 700)
+var _by_board := false           ## 양옆에 앉은 놀이만 화면을 맞출 때 카메라도 옮긴다
 var board_heed := Rect2()      ## 그림판 안에서 지금 봐야 할 자리. 말풍선이 덮지 않는다
 var place := ""
 var _utter: Node
@@ -274,6 +275,8 @@ func _layout() -> void:
 			_fit_board()
 		else:
 			board.position = ((size - board_size) * 0.5 + Vector2(0, 14)).round()
+		if _by_board and board.visible:
+			_frame_board()
 	if _thumbs != null and not _thumbs.get_children().is_empty():
 		_set_thumbs()
 	_canvas.queue_redraw()
@@ -293,7 +296,12 @@ func _fit_board() -> void:
 
 ## 판 양옆에 비워 두는 폭
 func _beside_board() -> float:
-	return clampf((size.x - (board_size.x + 60.0) * clampf((size.y - PIPS - 12.0) / (board_size.y + 60.0), 0.8, 1.6)) * 0.5, 250.0, 420.0)
+	var gap := (size.x - (board_size.x + 60.0) * clampf((size.y - PIPS - 12.0) / (board_size.y + 60.0), 0.8, 1.6)) * 0.5
+	if not _by_board:
+		return clampf(gap, 250.0, 420.0)
+	# 양쪽에 인형이 서면 투구 지름과 카메라 구멍까지 비킨다. 양옆 여백의 가운데에 얼굴을 둔다.
+	var usable := maxf(0.0, size.x - 2.0 * Touch.side)
+	return Touch.side + clampf(gap - Touch.side, usable * 0.19, usable * 0.22)
 
 
 func _thumb_plan() -> Array:
@@ -1742,13 +1750,34 @@ func _take_early() -> void:
 
 # ───────────────────────── 판 놀이 도우미 ─────────────────────────
 
+const SEAT_X := 15.7
+
+
+## 가운데서 인형까지 화면에 비치는 폭이 판 옆 빈자리 한가운데가 되도록 맞춘다.
+## 인형은 가운데보다 1 m 뒤에 선다. 위에서 내려다볼 때는 투구 윗단까지 약 0.2 m 더 멀다.
+static func _board_eye(area: Vector2, edge: float, fov: float) -> Vector3:
+	var half := maxf((area.x - edge) * 0.5, 1.0)
+	var focal := area.y * 0.5 / tan(deg_to_rad(fov * 0.5))
+	return Vector3(0, 8.5, clampf(SEAT_X * focal / half - 1.2, 19.0, 65.0))
+
+
+func _seated_eye(fov: float) -> Vector3:
+	var edge := _beside_board() + Touch.side if Touch.on else (size.x - board_size.x - 60.0) * 0.5
+	return _board_eye(size, edge, fov)
+
+
+func _frame_board() -> void:
+	stage.view(_seated_eye(stage.camera.fov), Vector3(0, 5.2, 0))
+
+
 ## 판으로 하는 놀이: 주인공은 왼쪽, 이웃은 오른쪽에 서서 함께 본다.
 func sit_beside_board() -> void:
 	if stage == null:
 		return
-	stage.put(stage.hero, -15.7, -1.0, -5.0, 9.0)
-	stage.put(stage.guest, 15.7, -1.0, 5.0, 9.0)
-	stage.view(Vector3(0, 8.5, 31), Vector3(0, 5.2, 0))
+	_by_board = true
+	stage.put(stage.hero, -SEAT_X, -1.0, -5.0, 9.0)
+	stage.put(stage.guest, SEAT_X, -1.0, 5.0, 9.0)
+	_frame_board()
 
 
 ## 판 위에 놓는 글. 줄이 바뀌며, 바꿀 때는 write() 를 쓴다.

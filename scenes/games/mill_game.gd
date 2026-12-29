@@ -140,16 +140,19 @@ func _land() -> void:
 	Sfx.play("thud")
 
 
+## 공이가 떡에 닿는 순간까지 남은 시간, 또는 닿은 뒤 지난 시간.
+func _gap() -> float:
+	if _state == "fall":
+		return _fall - _clock
+	return _clock if _state == "rest" else INF
+
+
 func press(name_: String) -> void:
 	if name_ != "act":
 		return
 	if _hit != 0:
 		return
-	var off := INF
-	if _state == "fall":
-		off = _fall - _clock
-	elif _state == "rest":
-		off = _clock
+	var off := _gap()
 	if off > _window(0) * 2.4:
 		return        # 너무 이른 누름은 헛손질로 치지 않는다
 	_judge(2 if off <= _window(1) else (1 if off <= _window(0) else -1), Say.t("조금 일렀어요") if _state == "fall" else Say.t("조금 늦었어요"))
@@ -193,6 +196,11 @@ func _draw_beats(c: Control) -> void:
 
 
 ## 떡 위의 고리. 두 고리가 겹치는 때에 누른다.
+func _gold_ring() -> bool:
+	# 일찍 눌러 이미 판정이 난 박에는 공이가 내려와도 다시 누르라는 빛을 내지 않는다.
+	return _hit == 2 if _hit != 0 else _gap() <= _window(1)
+
+
 func paint(c: Control) -> void:
 	if phase != "play" or _state == "lift":
 		return
@@ -205,7 +213,7 @@ func paint(c: Control) -> void:
 	var shown := smoothstep(from, from + 0.12, part) if _state == "fall" else _ring
 	if shown <= 0.01:
 		return
-	var near: bool = _state == "rest" or _fall - _clock <= _window(1)
+	var near := _gold_ring()
 	var ink := Color(Ui.STAR if near else Ui.PAPER, shown)
 	var back := Color(Ui.NIGHT, 0.5 * shown)
 	for ring: Array in [[wide, 6.0], [wide * (1.0 + 2.4 * (1.0 - part)), 4.0]]:
