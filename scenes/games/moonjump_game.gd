@@ -16,6 +16,7 @@ var _turn := 0
 var _tries := 3
 var _done: Array = [0, 0]
 var _best: Array = [0.0, 0.0]
+var _broke := false
 var _goal := 16.0
 var _clock := 0.0
 var _ahead := 0.0                         ## 달려올 때는 카메라가 구름선 쪽을 더 내다본다
@@ -36,6 +37,7 @@ var _globe: Node3D
 func info() -> Dictionary:
 	return {
 		"style": "stage",
+		"finish_faces": true,
 		"goal": Say.t("세 걸음을 이어 뛰어 이웃의 깃발보다 멀리 가요."),
 		"how": [[["Space"], Say.t("달려가다 빨간 구름선에 닿을 때 눌러요.")], [["Space"], Say.t("내려앉을 때마다, 노란 고리가 딱 겹치는 순간 또 눌러요.")], Say.t("다 뛰면, 지구에서 똑같이 뛰었을 때 내려앉았을 자리도 파랗게 보여 줘요.")],
 		"keys": [[["Space"], Say.t("구르기")]],
@@ -46,7 +48,7 @@ func info() -> Dictionary:
 			"how": [Say.t("구름선에 닿을 때 한 번, 내려앉으며 고리가 겹칠 때 두 번 더 눌러요. 딱 맞출수록 높고 멀리 떠요.")],
 			"moves": [[["act"], Say.t("구르기")]],
 		},
-		"lines": {3: Say.t("이웃의 깃발을 넘었어요! 발자국 마을에 새 기록이 생겼어요."), 2: Say.t("깃발이 바로 코앞이었어요. 둥실 떠가는 기분, 좋았죠?"), 1: Say.t("첫 발자국을 남겼어요. 내려앉는 순간에 맞춰 구르면 훨씬 멀리 가요.")},
+		"lines": {3: Say.t("이웃의 깃발을 넘었어요!"), 2: Say.t("깃발이 바로 코앞이었어요. 둥실 떠가는 기분, 좋았죠?"), 1: Say.t("첫 발자국을 남겼어요. 내려앉는 순간에 맞춰 구르면 훨씬 멀리 가요.")},
 	}
 
 
@@ -81,6 +83,7 @@ func prepare() -> void:
 
 
 func begin() -> void:
+	_broke = false
 	_tries = 2 if duo else 3
 	_turn = first if duo else 0
 	_goal = Jump.mark(tier, easy)
@@ -324,7 +327,7 @@ func _measure() -> void:
 	if better:
 		_best[who] = far
 		_flag(who, far)
-	pop(meters_of(far), stage.head_of(seat_figure(who)) - Vector2(0, 90), Ui.STAR if better else Ui.PAPER, 76)
+	pop(Records.metres(roundi(far * 100.0)), stage.head_of(seat_figure(who)) - Vector2(0, 90), Ui.STAR if better else Ui.PAPER, 76)
 	_echo = [jump.hops.duplicate(true), jump.earth_hops()]
 	_echo_age = 0.0
 	Sfx.play("star" if better else "good")
@@ -352,13 +355,34 @@ func _next() -> void:
 			var gap: float = _best[0] - _best[1]
 			finish_duo(-1 if absf(gap) < 0.05 else (0 if gap > 0.0 else 1), absf(gap) <= maxf(_best[0], _best[1]) * 0.12)
 		else:
-			if place == MOON and not easy and not auto:
-				Records.keep("jump", roundi(_best[0] * 100.0))
+			_broke = _counts() and Records.keep("jump", roundi(_best[0] * 100.0))
 			finish_play(Jump.stars(_best[0], _goal))
 		return
 	if duo:
 		_turn = 1 - _turn
 	_start_turn()
+
+
+func _counts() -> bool:
+	return place == MOON and not duo and not easy and not auto
+
+
+## 둘이 뛰면 승부만으로는 얼마나 아까웠는지 알기 어렵다. 별 옆에 두 사람의 가장 먼 거리를 남긴다.
+func _duo_result(body: VBoxContainer) -> void:
+	super._duo_result(body)
+	var left := seat_name(0) + "  " + Records.metres(roundi(_best[0] * 100.0))
+	var right := seat_name(1) + "  " + Records.metres(roundi(_best[1] * 100.0))
+	body.add_child(Ui.para(left + "   ·   " + right, 600.0, Ui.BODY))
+
+
+func result_tip() -> String:
+	var centimetres := roundi(_best[0] * 100.0)
+	var words := Say.t("이번 판에 가장 멀리 뛴 거리는 구름선부터 %s예요.") % Records.metres(centimetres)
+	if _broke:
+		return words + " " + Say.t("새 기록이에요!")
+	if _counts() and Records.best("jump") > centimetres:
+		return words + " " + (Say.t("내 기록은 %s예요.") % Records.metres(Records.best("jump")))
+	return words
 
 
 # ───────────────────────── 그리기 ─────────────────────────
@@ -538,7 +562,8 @@ func _draw_board(c: Control) -> void:
 		var middle := c.size.x * 0.5 + (who - 0.5) * half
 		words_at(c, seat_name(who), Vector2(middle - 58.0, area.position.y + 30.0), Ui.BODY, Ui.INK, "bold", Ui.CLEAR, 0, 104.0)
 		var far: float = _best[who] if duo or who == 0 else _goal
-		words_at(c, meters_of(far) if far > 0.0 else "– m", Vector2(middle + 52.0, area.position.y + 32.0), 32)
+		var mark := Records.metres(roundi(far * 100.0)) if far > 0.0 else Say.metres("–")
+		words_at(c, mark, Vector2(middle + 52.0, area.position.y + 32.0), 32, Ui.INK, "bold", Ui.CLEAR, 0, 120.0)
 		# 날아간 길이와 다르다. 기록은 구름선에서 재고, 일찍 구른 만큼은 치지 않는다
 		words_at(c, Say.t("구름선부터"), Vector2(middle + 52.0, area.position.y + 63.0), Ui.SMALL, Ui.INK_SOFT, "body", Ui.CLEAR, 0, 124.0)
 		if duo or who == 0:

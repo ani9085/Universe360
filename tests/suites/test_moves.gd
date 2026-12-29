@@ -18,6 +18,8 @@ static func run(t: RefCounted) -> void:
 	t.suite("moves")
 	_places(t)
 	_moonjump(t)
+	_jump_card(t)
+	_above_card(t)
 	_lane(t)
 	_lavafloor(t)
 	_wingrun(t)
@@ -52,6 +54,106 @@ static func _leap(jump: RefCounted, rng: RandomNumberGenerator, spread: float) -
 			elif event[0] == "end":
 				return jump.length()
 	return -1.0
+
+
+class LastJump extends "res://scenes/games/moonjump_game.gd":
+	var stars := 0
+
+	func seat_name(who: int) -> String:
+		return ["하루", "꼬물"][who]
+
+	func finish_play(number: int) -> void:
+		stars = number
+
+
+## 이웃의 22 m 깃발과 내 최고 기록을 구분한다. 세 번째 시도가 짧아도 세 번 중 가장 멀리 간 곳을 보여 준다.
+static func _jump_card(t: RefCounted) -> void:
+	const Records := preload("res://src/ui/records.gd")
+	const Say := preload("res://src/core/say.gd")
+	var path: String = Records.path
+	var temp := "user://jump_card_%d_%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	Records.use(temp)
+	Records.keep("jump", 4098)
+	var game := LastJump.new()
+	game.place = game.MOON
+	game._goal = 22.0
+	game._done = [3, 0]
+	game._best = [31.7, 0.0]
+	game._next()
+	t.eq(game.stars, 3, "넘은 깃발은 별 셋")
+	t.eq(Records.best("jump"), 4098, "이전 기록이 더 길다")
+	t.ok("새 기록" not in game.info()["lines"][3], "깃발을 넘을 때마다 새 기록이라고 하지 않는다")
+	t.ok("31.70\u00a0m" in game.result_tip() and "40.98\u00a0m" in game.result_tip(), "이번 판의 거리와 내 기록을 구분하고 단위를 같은 줄에 적는다")
+	game._best[0] = 40.97
+	game._next()
+	t.ok("40.97\u00a0m" in game.result_tip() and "40.98\u00a0m" in game.result_tip(), "1 cm 차이도 순위표에 적는 단위까지 보인다")
+	for kind: String in ["easy", "auto", "other", "moon", "equal"]:
+		game.place = game.MOON if kind != "other" else "sol.earth"
+		game.auto = kind == "auto"
+		game.easy = kind == "easy"
+		game._best[0] = 41.1
+		game._next()
+		t.eq(Records.best("jump"), 4110 if kind in ["moon", "equal"] else 4098, "달에서 규칙에 맞게 직접 뛴 것만 기록 " + kind)
+		t.eq(Say.t("새 기록이에요!") in game.result_tip(), kind == "moon", "실제로 더 멀리 뛴 때만 갱신 " + kind)
+	game.duo = true
+	game._best = [22.11, 22.12]
+	var paper := VBoxContainer.new()
+	game._duo_result(paper)
+	var written := ""
+	for line: Label in paper.find_children("*", "Label", true, false):
+		written += line.text
+	var result := preload("res://src/ui/ui_kit.gd").keep("하루  22.11\u00a0m   ·   꼬물  22.12\u00a0m")
+	t.ok(result in written, "둘이 같은 별을 받아도 각자 뛴 거리를 이름과 나란히 남긴다")
+	paper.free()
+	game.free()
+	# 다른 두 곳의 거리도 순위에 맞춰 재고 느긋한 판을 내 기록이라고 말하지 않는다.
+	var swing := preload("res://scenes/games/geune_game.gd").new()
+	swing._best = 2.39
+	swing._record = 240
+	t.ok("2.39\u00a0m" in swing.result_tip() and "2.40\u00a0m" in swing.result_tip(), "그네의 1 cm 차이")
+	var wing := preload("res://scenes/games/wingrun_game.gd").new()
+	Records.keep("raft", 997)
+	wing._closest = 0.04
+	t.ok("0.04\u00a0m" in wing.result_tip() and "0.03\u00a0m" in wing.result_tip(), "뗏목의 한가운데까지 1 cm 차이")
+	for play: Control in [swing, wing]:
+		for how: String in ["easy", "auto"]:
+			play.easy = how == "easy"
+			play.auto = how == "auto"
+			t.ok("기록" not in play.result_tip(), "%s에서는 이번 판의 거리를 알려 준다" % how)
+		play.free()
+	DirAccess.remove_absolute(temp)
+	Records.use(path)
+
+
+## 지구 그네가 끝난 자리. 인형을 움직이지 않고 마지막 종이 위로 두 얼굴을 담는다.
+static func _above_card(t: RefCounted) -> void:
+	var stage := Stage.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(stage)
+	stage.add_child(stage.camera)
+	stage.add_child(stage.props)
+	stage.add_child(stage._lamp)
+	stage.hero = Stage.Figure.new().setup("haru", {"size": 3.6})
+	stage.guest = Stage.Figure.new().setup("bori", {"size": 3.6})
+	stage.add_child(stage.hero)
+	stage.add_child(stage.guest)
+	stage.hero.position = Vector3(-3.4, 0, 5.4)
+	stage.guest.position = Vector3(-7.6, 0, -3.4)
+	stage.view(Vector3(0.6, 11.0, 38.5), Vector3(0.6, 8.7, 0), 0.0, 44.0)
+	var first := stage.camera.transform
+	for edge: float in [0.8, 0.64, 0.31, 0.29]:
+		for tick: int in range(90):
+			stage.show_finish(edge, TICK)
+		for doll: Node3D in [stage.hero, stage.guest]:
+			var glass := stage.camera.to_local(doll.to_global(Vector3.UP * doll.crown()))
+			var chin := stage.camera.to_local(doll.to_global(Vector3.UP * doll.chin()))
+			var span := 2.0 * tan(deg_to_rad(stage.camera.fov * 0.5))
+			t.ok(0.5 + chin.y / chin.z / span <= edge, "종이 위로 턱이 보인다(%.2f)" % edge)
+			t.ok(0.5 + glass.y / glass.z / span >= 0.01, "고개를 숙여도 위로 잘리지 않는다(%.2f)" % edge)
+		if edge == 0.8:
+			t.ok(first.is_equal_approx(stage.camera.transform), "이미 잘 보이면 그대로 둔다")
+	stage.reset()
+	t.ok(stage.camera.transform.is_equal_approx(first), "다시 놀 때 결과를 보던 각도가 남지 않는다")
+	stage.free()
 
 
 static func _moonjump(t: RefCounted) -> void:

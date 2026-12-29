@@ -3941,7 +3941,6 @@
 "달의 중력은 지구의 6분의 1이에요. 똑같은 힘으로 굴러도 여섯 배 오래 떠 있어서 여섯 배쯤 멀리 가요. 달에 간 우주인들도 한 발씩 밀며 둥실 떠가는 걸음을 좋아했대요.": "La gravedad de la Luna es la sexta parte de la de la Tierra. Con el mismo impulso flotas seis veces más tiempo y llegas unas seis veces más lejos. A los astronautas también les gustaba avanzar así, flotando y empujando con un pie tras otro.",
 "번갈아 두 번씩 뛰어서 더 멀리 가요.": "Saltad por turnos, dos veces cada uno. Gana el salto más largo.",
 "구름선에 닿을 때 한 번, 내려앉으며 고리가 겹칠 때 두 번 더 눌러요. 딱 맞출수록 높고 멀리 떠요.": "Pulsa una vez en la línea roja y dos veces más al caer, cuando los aros se junten. Cuanto más justo, más alto y más lejos.",
-"이웃의 깃발을 넘었어요! 발자국 마을에 새 기록이 생겼어요.": "¡Pasaste la bandera de tu vecino! La Aldea de las Huellas tiene un nuevo récord.",
 "깃발이 바로 코앞이었어요. 둥실 떠가는 기분, 좋았죠?": "Tenías la bandera delante de la nariz. Flotar así da gusto, ¿verdad?",
 "첫 발자국을 남겼어요. 내려앉는 순간에 맞춰 구르면 훨씬 멀리 가요.": "Dejaste tus primeras huellas. Si te impulsas justo al caer, llegarás mucho más lejos.",
 "내 기록은 저 파란 깃발이야. 넘어 볼래?": "Mi récord es aquella bandera azul. ¿Quieres pasarla?",
@@ -6614,5 +6613,7 @@
 "읽은 우주 편지 %d통 · 소인 %d개": "Cartas del espacio leídas %d · Con matasellos %d",
 "첫 편지가 가방에 있어요.": "La primera carta está en tu bolsa.",
 "여행 번호 %d": "Viaje n.º %d",
-"맡은 편지는 %s에 전해요.": "La carta es para %s."
+"맡은 편지는 %s에 전해요.": "La carta es para %s.",
+"이웃의 깃발을 넘었어요!": "¡Pasaste la bandera de tu vecino!",
+"이번 판에 가장 멀리 뛴 거리는 구름선부터 %s예요.": "En tu mejor salto de esta ronda llegaste %s más allá de la línea."
 }

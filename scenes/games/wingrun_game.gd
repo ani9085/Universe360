@@ -35,6 +35,7 @@ var _auto_side := false
 func info() -> Dictionary:
 	return {
 		"style": "stage",
+		"finish_faces": true,
 		"goal": Say.t("나루를 달려 날아오른 다음, 뗏목 한가운데에 되도록 가까이 내려앉아요."),
 		"how": [[["←", "→"], Say.t("번갈아 눌러 달려요. 초속 6미터가 되면 저절로 떠요.")], [["Space"], Say.t("누르고 있으면 날갯짓을 해서 떠올라요. 놓으면 천천히 내려가요.")], Say.t("점선 끝의 고리가 이대로 내려앉을 자리예요. 빨간 한가운데에 닿으면 놓아요.")],
 		"keys": [[["←", "→"], Say.t("달리기")], [["Space"], Say.t("날갯짓")]],
@@ -415,7 +416,7 @@ func _come_down() -> void:
 
 
 static func _apart(gap: float) -> String:
-	return Say.metres("%.1f" % gap)
+	return Records.metres(roundi(gap * 100.0))
 
 
 ## 뗏목 한가운데에서 얼마나 떨어졌는지 재어 둔다. 기록은 가까울수록 큰 수로 적는다(1000 - cm).
@@ -430,11 +431,14 @@ func _measure() -> void:
 func result_tip() -> String:
 	if _closest < 0.0:
 		return ""
-	var words := Say.t("가장 가까웠던 착륙은 한가운데에서 %s였어요.") % _apart(_closest)
+	var cm := roundi(_closest * 100.0)
+	var words := Say.t("가장 가까웠던 착륙은 한가운데에서 %s였어요.") % Records.metres(cm)
+	if easy or auto:
+		return words
 	if _broke:
 		return words + " " + Say.t("새 기록이에요!")
 	var best := Records.best("raft")
-	return words + (" " + Say.t("내 기록은 %s예요.") % _apart((1000 - best) / 100.0) if best > 0 else "")
+	return words + (" " + Say.t("내 기록은 %s예요.") % Records.metres(1000 - best) if best > 0 and 1000 - best < cm else "")
 
 
 # ───────────────────────── 그리기 ─────────────────────────

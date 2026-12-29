@@ -1085,6 +1085,9 @@ func _process(delta: float) -> void:
 		_wait_for_rest(delta)
 	if stage != null:
 		stage.update(delta)
+		if _result != null and _info.get("finish_faces", false) and size.y > 0.0:
+			var paper := _result.get_child(0) as Control
+			stage.show_finish(paper.get_global_rect().position.y / size.y, delta)
 	if demo:
 		_light_caps(delta)
 	if _balloon_left > 0.0:

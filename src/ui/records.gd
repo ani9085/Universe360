@@ -13,6 +13,11 @@ static var _sent: Dictionary = {}
 static var _loaded := false
 
 
+## 기록은 1 cm 차이로도 바뀐다. 순위표와 판이 끝난 뒤의 기록 종이에서 같은 수를 보여 준다.
+static func metres(cm: int) -> String:
+	return preload("res://src/core/say.gd").metres("%.2f" % (cm / 100.0)).replace(" ", "\u00a0")
+
+
 static func best(board: String) -> int:
 	_ensure()
 	return int(_best.get(board, 0))

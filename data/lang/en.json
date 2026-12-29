@@ -3941,7 +3941,6 @@
 "달의 중력은 지구의 6분의 1이에요. 똑같은 힘으로 굴러도 여섯 배 오래 떠 있어서 여섯 배쯤 멀리 가요. 달에 간 우주인들도 한 발씩 밀며 둥실 떠가는 걸음을 좋아했대요.": "Gravity on the Moon is one sixth of Earth's. Push off just as hard and you stay up six times longer, so you go about six times farther. Astronauts on the Moon liked to push off one foot at a time and float along, too.",
 "번갈아 두 번씩 뛰어서 더 멀리 가요.": "Take turns, two jumps each. The longest jump wins.",
 "구름선에 닿을 때 한 번, 내려앉으며 고리가 겹칠 때 두 번 더 눌러요. 딱 맞출수록 높고 멀리 떠요.": "Press once at the red line, then twice more as you land and the rings meet. The better your timing, the higher and farther you float.",
-"이웃의 깃발을 넘었어요! 발자국 마을에 새 기록이 생겼어요.": "You passed your neighbor's flag! Footprint Village has a new record.",
 "깃발이 바로 코앞이었어요. 둥실 떠가는 기분, 좋았죠?": "The flag was right in front of your nose. Floating along felt good, didn't it?",
 "첫 발자국을 남겼어요. 내려앉는 순간에 맞춰 구르면 훨씬 멀리 가요.": "You left your first footprints. Push off just as you land and you'll go much farther.",
 "내 기록은 저 파란 깃발이야. 넘어 볼래?": "My record is that blue flag over there. Want to try to beat it?",
@@ -6614,5 +6613,7 @@
 "읽은 우주 편지 %d통 · 소인 %d개": "Space letters read %d · Postmarked %d",
 "첫 편지가 가방에 있어요.": "The first letter is in your bag.",
 "여행 번호 %d": "Trip no. %d",
-"맡은 편지는 %s에 전해요.": "Your letter goes to %s."
+"맡은 편지는 %s에 전해요.": "Your letter goes to %s.",
+"이웃의 깃발을 넘었어요!": "You passed your neighbor's flag!",
+"이번 판에 가장 멀리 뛴 거리는 구름선부터 %s예요.": "Your best jump this round was %s from the line."
 }

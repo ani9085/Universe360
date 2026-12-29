@@ -33,6 +33,10 @@ var _focus := Vector3.ZERO
 var _lamp := OmniLight3D.new()
 var _lean := 0.0               ## 화면 왼쪽을 이만큼(px) 가린 종이를 비켜 무대를 오른쪽에 보인다
 var _lean_goal := 0.0
+var _finish_edge := -1.0
+var _finish_camera: Transform3D
+var _finish_tilt := 0.0
+var _finish_goal := 0.0
 
 
 ## info: place, hero, helmet(bool), gravity(지구=1), person, index, people(이웃 목록)
@@ -380,7 +384,38 @@ func _aim_camera() -> void:
 	camera.transform = Transform3D(Basis.looking_at((_to - _from).normalized(), Vector3.UP), _from + jolt)
 
 
+## 결과 종이가 턱을 가릴 때만 그만큼 내려다본다. 새로 그릴 때마다 각도가 더해지지 않게 끝난 자리에서 잰다.
+func show_finish(edge: float, delta: float) -> void:
+	if _finish_edge < 0.0:
+		_finish_camera = camera.transform
+	if absf(edge - _finish_edge) > 0.002:
+		_finish_edge = edge
+		var half := tan(deg_to_rad(camera.fov * 0.5))
+		var bottom := atan((1.0 - 2.0 * (edge - 0.04)) * half)
+		var top := atan(0.92 * half)
+		var want := 0.0
+		var limit := INF
+		var lens := (global_transform * _finish_camera).affine_inverse()
+		for doll: Node3D in [hero, guest]:
+			if not doll.is_visible_in_tree():
+				continue
+			var here := lens * doll.global_transform
+			var chin := here * (Vector3.UP * float(doll.chin()))
+			var high := here * (Vector3.UP * float(doll.crown()))
+			if chin.z >= -camera.near or high.z >= -camera.near:
+				continue
+			want = maxf(want, bottom - atan2(chin.y, -chin.z))
+			limit = minf(limit, top - atan2(high.y, -high.z))
+		_finish_goal = clampf(want, 0.0, maxf(limit, 0.0))
+	_finish_tilt = lerpf(_finish_tilt, _finish_goal, 1.0 if Settings.value("calm") else 1.0 - exp(-7.0 * delta))
+	camera.transform = _finish_camera.rotated_local(Vector3.RIGHT, -_finish_tilt)
+
+
 func reset() -> void:
+	if _finish_edge >= 0.0:
+		camera.transform = _finish_camera
+		_finish_edge = -1.0
+		_finish_tilt = 0.0
 	for child: Node in props.get_children():
 		props.remove_child(child)
 		child.queue_free()

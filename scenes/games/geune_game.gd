@@ -38,6 +38,7 @@ func info() -> Dictionary:
 		words += " " + Say.t("이 그네는 지구에서 %s초, 여기서는 %s초에 한 번 갔다 와요.") % [Say.fit("%.1f" % Yard.Geune.period_of(Yard.EARTH)), Say.fit("%.1f" % Yard.Geune.period_of(g))]
 	return {
 		"style": "stage",
+		"finish_faces": true,
 		"goal": Say.t("방울 셋을 울리고, 내 기록의 리본보다 더 높이 올라요."),
 		"how": [[["Space"], Say.t("끝까지 올라갔을 때 꾹 눌러 웅크려요.")], [["Space"], Say.t("맨 아래를 지나는 순간 떼어 일어서요. 고리가 겹칠 때예요.")], Say.t("앞으로 갈 때도, 뒤로 갈 때도 구를 수 있어요. 가장 높이 오른 자리에 리본이 남아요.")],
 		"keys": [[["Space"], Say.t("꾹 눌러 웅크리고, 떼어 일어서기")]],
@@ -204,7 +205,7 @@ func play(delta: float) -> void:
 	match ride.step(delta):
 		"front":
 			_best = maxf(_best, Yard.Geune.high_at(ride.wide))
-			if _record > 0 and not _broke and roundi(_best * 100.0) > _record:
+			if not easy and not auto and _record > 0 and not _broke and roundi(_best * 100.0) > _record:
 				_broke = true
 				Sfx.play("star", 0.9)
 				pop(Say.t("새 기록이에요!"), stage.head_of(stage.hero) + Vector2(0, -90), Ui.STAR, 60)
@@ -223,7 +224,7 @@ func play(delta: float) -> void:
 	_pose(delta)
 	if ride.swings >= Yard.Geune.SWINGS:
 		if not easy and not auto:
-			Records.keep("swing", roundi(_best * 100.0))
+			_broke = Records.keep("swing", roundi(_best * 100.0))
 		stage.hero.arm_pose = []
 		stage.hero.crouching = 0.0
 		stage.put(stage.hero, -3.4, 5.4, -3.0, 20.0)
@@ -231,8 +232,13 @@ func play(delta: float) -> void:
 
 
 func result_tip() -> String:
-	var words := Say.t("오늘 가장 높이 오른 자리는 %s예요.") % meters_of(_best)
-	return words + " " + (Say.t("새 기록이에요!") if _broke else Say.t("내 기록은 %s예요.") % meters_of(maxf(_record / 100.0, _best)))
+	var best := roundi(_best * 100.0)
+	var words := Say.t("오늘 가장 높이 오른 자리는 %s예요.") % Records.metres(best)
+	if easy or auto:
+		return words
+	if _broke:
+		return words + " " + Say.t("새 기록이에요!")
+	return words + (" " + Say.t("내 기록은 %s예요.") % Records.metres(_record) if _record > best else "")
 
 
 func _pose(delta: float) -> void:
@@ -262,7 +268,9 @@ func paint(c: Control) -> void:
 	if phase not in ["play", "ready", "result"] or _result != null:
 		return
 	var left := maxi(Yard.Geune.SWINGS - int(ride.swings), 0)
-	cells_at(c, 26.0, [[Say.t("울린 방울"), "%d / 3" % _rung, false], [Say.t("가장 높이"), meters_of(_best) if _best > 0.0 else "–", _broke], [Say.t("내 기록"), meters_of(maxf(_record / 100.0, _best if _broke else 0.0)) if _record > 0 else "–", false], [Say.t("남은 구르기"), str(left), false]], 176.0)
+	var best := roundi(_best * 100.0)
+	var mine := best if _broke else _record
+	cells_at(c, 26.0, [[Say.t("울린 방울"), "%d / 3" % _rung, false], [Say.t("가장 높이"), Records.metres(best) if best > 0 else "–", _broke], [Say.t("내 기록"), Records.metres(mine) if mine > 0 else "–", false], [Say.t("남은 구르기"), str(left), false]], 176.0)
 	if phase != "play":
 		return
 	var due: float = ride.due_in()
