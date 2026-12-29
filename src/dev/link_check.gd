@@ -107,7 +107,7 @@ func _on_ground(place: String) -> bool:
 
 
 func _gap(seat: int, to: Vector3) -> float:
-	var crew: Node3D = _main.view.crew
+	var crew: Node3D = _main.view.get("crew")
 	return RADIUS * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
 
 
@@ -151,13 +151,18 @@ func _host() -> void:
 
 func _host_trip() -> void:
 	var link: Node = _main.link
-	_ok(_open("haru") == OK, "방을 연다")
+	var opened := _open("haru")
+	_ok(opened == OK, "방을 연다 (%s)" % error_string(opened))
+	if opened != OK:
+		return
 	_main.open_room()
-	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 들어왔다")
+	if not await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 들어왔다"):
+		return
 	var heroes: Array = link.crew.values()
 	_ok(heroes[0] != heroes[1] and heroes[1] != heroes[2] and heroes[0] != heroes[2], "모두 다른 집배원이다: %s" % [heroes])
 	_main.travel_together()
-	await _until(func() -> bool: return _on_ground(Schema.EARTH), "지구에 내렸다")
+	if not await _until(func() -> bool: return _on_ground(Schema.EARTH), "지구에 내렸다"):
+		return
 	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 2 and _main.view.crew.people.values().all(func(one: Dictionary) -> bool: return one["doing"] == Crew.WALK), "친구 둘이 곁에 섰다")
 	await _until(func() -> bool: return Schema.bond_of(_state(), Schema.EARTH)["greeted"].size() == 2, "친구들이 이웃 둘에게 한 인사가 내 여행에 적혔다", 40.0)
 	await _until(func() -> bool: return _gap(1, Vector3(0.5, 0.8, 0.33).normalized()) < 12.0, "첫째 친구가 걸어간 자리가 보인다", 40.0)
@@ -165,7 +170,8 @@ func _host_trip() -> void:
 	await _until(func() -> bool: return _main._slip != null, "첫째 친구의 놀이 쪽지가 왔다", 40.0)
 	if _main._slip != null:
 		_main._slip._answer(true)
-	await _until(func() -> bool: return _main.view.stage != null, "놀이 무대에 섰다")
+	if not await _until(func() -> bool: return _main.view.get("stage") != null, "놀이 무대에 섰다"):
+		return
 	await _play_along()
 	await _until(func() -> bool: return Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다", 60.0)
 	await _until(func() -> bool: return _main.view.stage == null, "마을로 돌아왔다")
@@ -203,9 +209,13 @@ func _host_trip() -> void:
 func _host_match() -> void:
 	var link: Node = _main.link
 	await _wait(1.0)
-	_ok(_open("nabi") == OK, "방을 다시 연다")
+	var opened := _open("nabi")
+	_ok(opened == OK, "방을 다시 연다 (%s)" % error_string(opened))
+	if opened != OK:
+		return
 	_main.open_room()
-	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 다시 들어왔다")
+	if not await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 다시 들어왔다"):
+		return
 	if _only in ["", "games"]:
 		for id: String in _singles():
 			link.begin("game", {"game": id, "seats": [0, 1], "seed": 41})
@@ -263,9 +273,9 @@ func _enter(hero: String) -> void:
 
 
 ## 선장이 아직 방을 열지 않았으면 열릴 때까지 다시 두드린다.
-func _knock(hero: String) -> void:
+func _knock(hero: String) -> bool:
 	var link: Node = _main.link
-	await _until(func() -> bool:
+	return await _until(func() -> bool:
 		if not link.on() and not link.knocking():
 			_enter(hero)
 		return link.on()
@@ -275,10 +285,15 @@ func _knock(hero: String) -> void:
 func _guest_trip(number: int) -> void:
 	var link: Node = _main.link
 	await _wait(1.0 + number * 0.4)
-	await _knock("haru")
-	await _until(func() -> bool: return link.on() and _main.sheet() is RoomSheet, "방에 들어왔다")
-	await _until(func() -> bool: return _on_ground(Schema.EARTH), "선장의 여행을 받아 지구에 내렸다", 40.0)
-	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.has(0), "선장이 보인다")
+	# 앞 단계에서 실패를 기록하면 첫 화면에 없는 마을 사람들을 계속 찾지 않는다.
+	if not await _knock("haru"):
+		return
+	if not await _until(func() -> bool: return link.on() and _main.sheet() is RoomSheet, "방에 들어왔다"):
+		return
+	if not await _until(func() -> bool: return _on_ground(Schema.EARTH), "선장의 여행을 받아 지구에 내렸다", 40.0):
+		return
+	if not await _until(func() -> bool: return _on_ground(Schema.EARTH) and _main.view.crew != null and _main.view.crew.people.has(0), "선장이 보인다"):
+		return
 	_ok(_gap(0, _main.view.walker.normal) > 3.4, "선장과 겹치지 않게 내렸다(%.1fm)" % _gap(0, _main.view.walker.normal))
 	_ok(_main.session.visiting() and _main.session.hero_id() == link.crew[link.seat], "나는 %s 로 걷는다" % _main.session.hero_id())
 	await _wait(1.0)
@@ -299,7 +314,8 @@ func _guest_trip(number: int) -> void:
 		await _play_along()
 		await _until(func() -> bool: return _main.view.stage == null, "마을로 돌아왔다")
 		_ok(Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다")
-	await _until(func() -> bool: return _on_ground(Schema.MOON), "선장을 따라 달에 내렸다", 200.0)
+	if not await _until(func() -> bool: return _on_ground(Schema.MOON), "선장을 따라 달에 내렸다", 200.0):
+		return
 	await _until(func() -> bool: return _moving(0)[1] == "love", "선장이 춤추며 하트 눈을 한 것이 보인다: %s" % [_moving(0)], 60.0)
 	_ok(not _moving(0)[0].is_empty(), "선장이 추는 춤이 보인다: %s" % _moving(0)[0])
 	if mine == 1:
@@ -324,8 +340,10 @@ func _guest_trip(number: int) -> void:
 func _guest_match(number: int) -> void:
 	var link: Node = _main.link
 	await _wait(2.0 + (number - 1) * 0.5)
-	await _knock("bori")
-	await _until(func() -> bool: return link.on(), "방에 다시 들어왔다")
+	if not await _knock("bori"):
+		return
+	if not await _until(func() -> bool: return link.on(), "방에 다시 들어왔다"):
+		return
 	if _only in ["", "games"]:
 		for id: String in _singles():
 			await _until(func() -> bool: return link.mode == "game", "선장이 %s 놀이를 골랐다" % id)

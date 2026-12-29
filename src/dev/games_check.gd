@@ -34,17 +34,30 @@ var _unseen := 0.0              ## 이번 판에서 주인공이 땅에 가려 �
 var _wrong := {}                ## 다른 말로 볼 때 남은 우리말과 잘린 글
 var _seed := 0                  ## --seed=<번호>. 없으면 켤 때마다 다른 세계다. 실패한 세계를 다시 부를 수 있게 늘 적어 둔다
 var _tiers := 3                 ## --tiers=1 이면 쉬운 것만. 여러 세계를 빨리 훑을 때 쓴다
+var _hero := ""                ## --hero=haru 처럼 실패한 판의 집배원도 그대로 고를 수 있다
 
 
 func setup(main: Node, argument: String) -> void:
 	_main = main
 	if "=" in argument:
-		_only = argument.get_slice("=", 1).split(",", false)
+		_only = argument.get_slice("=", 1).split(",")
 	for word: String in preload("res://src/dev/args.gd").list():
 		if word.begins_with("--seed="):
-			_seed = int(word.trim_prefix("--seed="))
+			var number := word.trim_prefix("--seed=")
+			_seed = int(number) if number.is_valid_int() and int(number) > 0 else -1
 		elif word.begins_with("--tiers="):
-			_tiers = int(word.trim_prefix("--tiers="))
+			var tiers := word.trim_prefix("--tiers=")
+			_tiers = int(tiers) if tiers.is_valid_int() else -1
+		elif word.begins_with("--hero="):
+			_hero = word.trim_prefix("--hero=")
+
+
+static func _known(part: String) -> bool:
+	if part in Games.GAMES or part in ["duo", "team", "demo", "pairmail", "race", "flag", "abroad"]:
+		return true
+	if part in ["duo1", "duo2", "duo3", "duo4", "demo1", "demo2", "demo3", "demo4", "demo5", "demo6"]:
+		return true
+	return (part.begins_with("demo_") and part.trim_prefix("demo_") in Games.GAMES) or (part.begins_with("duo_") and part.trim_prefix("duo_") in PAIRS)
 
 
 func _ready() -> void:
@@ -52,6 +65,16 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 60
 	await get_tree().create_timer(0.5).timeout
+	for part: String in _only:
+		if not _known(part):
+			print("실패  모르는 놀이 '%s'" % part)
+			_failed += 1
+	if _seed < 0 or _tiers < 1 or _tiers > 3 or (_hero != "" and _hero not in _main.session.worlds.hero_ids()):
+		print("실패  검사할 세계 번호나 집배원, 난이도가 잘못되었다")
+		_failed += 1
+	if _failed > 0:
+		_done()
+		return
 	Engine.time_scale = 4.0
 	for id: String in Games.GAMES:
 		if not _only.is_empty() and id not in _only:
@@ -94,6 +117,13 @@ func _ready() -> void:
 			for tier: int in range(3):
 				await _try(id, tier, place)
 	Engine.time_scale = 1.0
+	_done()
+
+
+func _done() -> void:
+	if _passed + _lost + _failed == 0:
+		print("실패  검사한 판이 없다")
+		_failed += 1
 	print("놀이 검사 끝: 통과 %d, 짐 %d, 실패 %d" % [_passed, _lost, _failed])
 	if watch.is_valid():
 		queue_free()
@@ -611,10 +641,10 @@ func _frames(count: int) -> void:
 ## 규칙을 건너뛰고 그 자리에 세운다(검사 전용).
 func _put(place: String, on_ground: bool) -> void:
 	if not _main._in_game:
-		_main.start_new(["haru", "bori", "nabi", "dalgrak", "kkomul"][randi() % 5])
+		_main.start_new(_main.session.worlds.hero_ids().pick_random() if _hero.is_empty() else _hero)
 		if _seed > 0:
 			_main.session.begin(_seed, _main.session.hero_id())
-		print("세계 번호 %d" % int(_main.session.state()["world_seed"]))
+		print("세계 번호 %d  집배원 %s" % [int(_main.session.state()["world_seed"]), _main.session.hero_id()])
 	var state: Dictionary = _main.session.state()
 	if state["ship"]["body_id"] == place and (state["ship"]["mode"] == Schema.SURFACE) == on_ground:
 		return
