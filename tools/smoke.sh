@@ -16,10 +16,15 @@ else
 	timeout "${LIMIT:-900}" "$GODOT" "${QUIET[@]}" --path . --resolution "${SIZE:-1920x1080}" -- "--smoke=$OUT" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" "${MORE[@]}" ${DEMO:+--demo} ${TOUCH:+"--touch=$TOUCH"} > "$OUT.log" 2>&1
 fi
 CODE=$?
-grep -E "실패|통과|■" "$OUT/result.txt"
+if [ -f "$OUT/result.txt" ]; then grep -E "실패|통과|■" "$OUT/result.txt"; fi
+# 말 바꾸기만 새 프로그램으로 다시 켜면서 끝난다. 나머지는 끝까지 간 기록이 있어야 한다.
+if [ "${ONLY:-}" != tongue ] && ! grep -qsE '^통과 [1-9][0-9]*, 실패 0$' "$OUT/result.txt"; then
+	echo "실패  검사를 마친 기록이 없거나 통과하지 못했다"
+	[ "$CODE" = 0 ] && CODE=5
+fi
 grep -E "ERROR|WARNING|   at:" "$OUT.log" | grep -v backtrace | sort | uniq -c | sort -rn | head -12
 # 스크립트 오류로 단계가 중간에 끊기면 실패 수에 잡히지 않으므로 따로 본다.
-if grep -q "SCRIPT ERROR" "$OUT.log"; then echo "스크립트 오류가 있어 실패로 본다"; [ "$CODE" = 0 ] && CODE=2; fi
+if grep -qE "SCRIPT ERROR|ERROR: Lambda capture" "$OUT.log"; then echo "스크립트 오류가 있어 실패로 본다"; [ "$CODE" = 0 ] && CODE=2; fi
 # 내보낸 앱에서 모형이 빠져도 단추는 다 눌리므로 이것도 따로 본다.
 if grep -q "SHADER ERROR\|Shader compilation failed\|Failed to link" "$OUT.log"; then echo "그림 코드(셰이더)가 깨져 실패로 본다"; [ "$CODE" = 0 ] && CODE=4; fi
 if grep -q "모형이 없습니다\|모형 조각이 없습니다" "$OUT.log"; then echo "모형이 빠져 실패로 본다"; [ "$CODE" = 0 ] && CODE=3; fi

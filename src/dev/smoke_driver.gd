@@ -469,26 +469,30 @@ func _walk_to(way: Vector3, near: float, seconds: float = 14.0) -> bool:
 # ───────────────────────── 처음부터 끝까지 ─────────────────────────
 
 func _run_smoke() -> void:
-	if "--only=takeover" in preload("res://src/dev/args.gd").list():
-		await _takeover()
+	var only := PackedStringArray()
+	for argument: String in preload("res://src/dev/args.gd").list():
+		if argument.begins_with("--only="):
+			only = argument.trim_prefix("--only=").split(",")
+	if only.size() == 1 and only[0].begins_with("takeover"):
+		await _takeover(only[0])
 		return
+	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+	for part: String in only:
+		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
+			_check(false, "모르는 검사 단계 '%s'" % part)
+			return
 	_session().save_store.delete_all()
 	_main.show_title()
 	await _wait(1.6)
 	await _shot("title")
 	# 말을 바꾸면 게임이 꺼졌다 다시 켜져서 이 검사도 끝난다. 그래서 따로 시킬 때만 한다: --only=tongue
-	if "--only=tongue" in preload("res://src/dev/args.gd").list():
+	if only == PackedStringArray(["tongue"]):
 		await _press("English")
 		return
-	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	if Demo.on:
 		await _demo()
 		return
-	var only := PackedStringArray()
-	for argument: String in preload("res://src/dev/args.gd").list():
-		if argument.begins_with("--only="):
-			only = argument.trim_prefix("--only=").split(",")
 	if only.is_empty() or "net" in only:
 		await _net()
 	await _begin()
@@ -577,24 +581,35 @@ func _demo() -> void:
 
 
 ## 앞서 다른 판(체험판)으로 하던 여행을 이어받는가. 저장을 지우지 않고 켠다(tools/takeover_check.sh).
-## 저장이 없는 폴더로 켜면, 다른 사람의 여행이 보이지 않는지만 본다.
-func _takeover() -> void:
+## 같은 사람의 저장이 사라졌을 때 '처음 온 사람'이 통과하면 안 된다. 어느 판에서 무엇을 기다리는지 먼저 정한다.
+func _takeover(part: String) -> void:
 	_note("■ 이어받기(%s)" % ("체험판" if Demo.on else "정식 게임"))
+	if not _check(part in ["takeover", "takeover_demo", "takeover_full", "takeover_saved", "takeover_empty"] and (part == "takeover" or Demo.on == (part == "takeover_demo")), "기대한 판과 검사 단계가 맞다(%s)" % part):
+		return
 	_main.show_title()
 	await _wait(1.6)
-	var kept: Dictionary = _session().save_store.current()
-	if kept.is_empty():
-		_check(_find("이어서 배달하기") == null and _find("지난 여행 꺼내기") == null, "처음 온 사람에게는 다른 사람의 여행이 보이지 않는다")
+	var store: RefCounted = _session().save_store
+	if part == "takeover_empty":
+		_check(not store.has_save() and store.shelf().is_empty() and _find("이어서 배달하기") == null and _find("지난 여행 꺼내기") == null, "처음 온 사람에게는 다른 사람의 여행이 보이지 않는다")
 		await _shot("takeover_nobody")
 		return
-	_check(int(kept["mail"]) == Demo.LETTERS and kept["mark"] == "rabbits", "체험판의 편지 세 통과 그림이 저장에 있다")
+	var kept: Dictionary = store.load_state()["state"]
+	var saved := part == "takeover_saved"
+	var expected := Demo.LETTERS + (1 if saved else 0)
+	if not _check(int(kept.get("mail", -1)) == expected and kept.get("mark") == "rabbits" and kept["ship"]["body_id"] == ("sol.mercury" if saved else Schema.MOON), "편지 %d통과 토끼 그림, 마지막 마을이 저장에 있다" % expected):
+		return
 	await _shot("takeover_title")
 	await _press("이어서 배달하기")
-	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 8.0), "하던 자리에서 이어진다")
-	_check(_state()["hero"] == kept["hero"] and int(_state()["mail"]) == Demo.LETTERS and _state()["bonds"].keys() == kept["bonds"].keys(), "집배원, 편지, 이웃이 그대로이다")
+	if not _check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 8.0), "하던 자리에서 이어진다"):
+		return
+	_check(_state()["hero"] == kept["hero"] and int(_state()["mail"]) == expected and _state()["bonds"] == kept["bonds"] and _state()["world_seed"] == kept["world_seed"] and _state()["mark"] == kept["mark"], "집배원, 편지, 이웃, 세계와 그림이 그대로이다")
 	await _landed()
 	await _wait(0.6)
+	if saved:
+		await _shot("takeover_saved")
+		return
 	if Demo.on:
+		_check(_session().missions.current(_state())["id"] == "show:demo", "체험판을 새로 켜면 달에서 끝 장면을 다시 볼 수 있다")
 		return
 	var post: Dictionary = _session().worlds.letter(Demo.LETTERS)
 	if not _session().navigation.quote(_state(), post["to"])["ok"]:
@@ -612,9 +627,9 @@ func _takeover() -> void:
 	await _press("답장 챙기기")
 	await _wait(0.8)
 	await _shot("takeover_letter")
-	var now: Dictionary = _session().save_store.current()
-	_check(int(_state()["mail"]) == Demo.LETTERS + 1 and int(now["mail"]) == Demo.LETTERS + 1, "정식 게임에서 네 번째 편지를 %s에게 전했고 저장됐다" % post["to_name"])
-	_check(now["mark"] == "rabbits", "체험판에서 고른 그림이 그대로이다")
+	var now: Dictionary = store.load_state()["state"]
+	_check(int(_state()["mail"]) == Demo.LETTERS + 1 and int(now.get("mail", -1)) == Demo.LETTERS + 1 and now["ship"]["body_id"] == "sol.mercury", "정식 게임에서 네 번째 편지를 %s에게 전했고 저장됐다" % post["to_name"])
+	_check(now.get("mark") == "rabbits", "체험판에서 고른 그림이 그대로이다")
 
 
 ## 다음 편지를 받을 곳으로 날아가 전하고, 이웃과 한 판 논다
@@ -849,9 +864,12 @@ func _finger(number: int, at: Vector2, down: bool) -> void:
 
 
 func _play_two(game: String, start: bool = true) -> Control:
-	var before: Node = _main.view
+	# 방을 열면 앞 화면이 사라진다. 기다리는 함수에 그림 자체를 남기지 않는다.
+	var before: int = _main.view.get_instance_id()
 	_main.enter_room({"heroes": ["haru", "kkomul"], "seed": 11, "game": game})
-	await _until(func() -> bool: return _main.view != before and is_instance_valid(_main.sheet()) and _main.sheet().get("phase") == "intro", 8.0)
+	_check(await _until(func() -> bool:
+		return is_instance_valid(_main.view) and _main.view.get_instance_id() != before and is_instance_valid(_main.sheet()) and _main.sheet().get("phase") == "intro"
+	, 8.0), "두 사람이 고른 놀이의 첫 종이가 열렸다(%s)" % game)
 	await _wait(0.8)
 	var sheet: Control = _main.sheet()
 	if start:

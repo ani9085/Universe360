@@ -8,6 +8,18 @@ cd "$(dirname "$0")/.." || exit 1
 OUT="$(pwd -W)/docs/evidence/_tmp/$1"
 mkdir -p "$OUT"; rm -f "$OUT"/*.png
 timeout "${LIMIT:-240}" "$GODOT" "${QUIET[@]}" ${ENGINE:-} --path . --resolution "${SIZE:-1920x1080}" --disable-vsync --max-fps 60 -- "--shots=$OUT:$2" "--tongue=${TONGUE:-ko}" "--size=${SIZE:-1920x1080}" ${TOUCH:+"--touch=$TOUCH"} "--seed=${SEED:-360}" ${DEMO:+--demo} ${STEP:+"--step=$STEP"} ${FOLD:+"--fold=$FOLD"} > "$OUT.log" 2>&1
-echo "끝남 $?"
+code=$?
+expected=$(awk -F, '{print NF}' <<< "$2")
+shopt -s nullglob
+pictures=("$OUT"/*.png)
+if [ "$code" = 0 ]; then
+  if [ "$expected" -lt 1 ] || [ "${#pictures[@]}" != "$expected" ] || [ "$(grep -c '^찍음 ' "$OUT.log")" != "$expected" ]; then
+    echo "그림 수가 맞지 않다. ${#pictures[@]}장 / $expected장"; code=5
+  elif grep -qE 'SCRIPT ERROR|SHADER ERROR|ERROR: Lambda capture|Failed to link|모형( 조각)?이 없습니다' "$OUT.log"; then
+    code=2
+  fi
+fi
+echo "끝남 $code"
 grep -E "찍음" "$OUT.log"
 grep -E "ERROR|WARNING|   at:" "$OUT.log" | grep -v "backtrace" | sort | uniq -c | sort -rn | head -14
+exit "$code"
