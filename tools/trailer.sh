@@ -4,7 +4,7 @@
 # 장면 열둘을 네 창씩 함께 찍은 다음(소리는 파일에만 담긴다) tools/music/trailer.py 가 구운 음악에 맞춰 이어 붙인다. ONLY="hand gaze" 로 고른 장면만 다시 찍는다.
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
 cd "$(dirname "$0")/.." || exit 1
-ALL="run hand words jump mars io titan mail race gaze title"
+ALL="run words hand jump mars io titan mail race gaze title"
 SIZE="${SIZE:-1920x1080}"; JOBS="${JOBS:-4}"
 export GODOT SIZE
 if [ "${1:-}" = look ]; then

@@ -22,6 +22,7 @@ const WORDS := {
 	"mail": ["둘이서 편지 한 통을 완성하고,", "Finish one letter together,"],
 	"race": ["나란히 앉아 겨뤄도 좋아요.", "or play side by side."],
 	"gaze": ["하루 끝에는 나란히 별을 봐요.", "At the end of the day, watch the stars together."],
+	"title": ["세 통을 전하고, 다시 달로.\n체험판에서 만나요.", "Three letters, then back to the Moon.\nSee you in the demo."],
 }
 
 var _stills := false
@@ -75,7 +76,7 @@ func _roll(name_: String, seconds: float, meanwhile: Callable = Callable()) -> v
 	var first := Engine.get_process_frames()
 	if meanwhile.is_valid():
 		meanwhile.call()
-	if WORDS.has(name_):
+	if WORDS.has(name_) and name_ != "title":
 		_say(WORDS[name_][1 if Say.tongue != "ko" else 0], name_ in ["words", "mail"], name_ not in ["io", "titan"])
 	if _stills:
 		for part: float in [0.12, 0.38, 0.64, 0.92]:
@@ -220,7 +221,7 @@ func _film_run() -> void:
 	)
 
 
-## 5~10초: 봉투를 두 손으로 건넨다
+## 10~15초: 봉투를 두 손으로 건넨다
 func _film_hand() -> void:
 	await _stand(MOON)
 	var view: Node = _main.view
@@ -243,7 +244,7 @@ func _film_hand() -> void:
 	)
 
 
-## 10~15초: 처음 듣는 말, 땅에 그린 그림, 첫 낱말
+## 5~10초: 처음 듣는 말, 땅에 그린 그림, 첫 낱말
 func _film_words() -> void:
 	await _stand(MOON)
 	await _act("talk=0")
@@ -254,7 +255,7 @@ func _film_words() -> void:
 
 ## 15~22.5초: 세 걸음 멀리뛰기
 func _film_jump() -> void:
-	await _play_game("moonjump", 8.3)
+	await _play_game("moonjump", 10.9)          # 셋째 걸음부터 틀어, 달과 지구의 길이를 견주는 그림이 3초는 머문다
 	await _roll("jump", BAR * 3.0)
 
 
@@ -316,4 +317,20 @@ func _film_title() -> void:
 	_main.view._skip.scale = Vector2.ZERO
 	while _main.view.at() < 33.0:
 		await get_tree().process_frame
-	await _roll("title", BAR * 2.0)
+	# 제목과 소인이 다 나온 다음에 체험판 이야기를 한 줄
+	await _roll("title", BAR * 2.0, func() -> void:
+		get_tree().create_timer(1.7).timeout.connect(func() -> void: _address(WORDS["title"][1 if Say.tongue != "ko" else 0])))
+
+
+## 봉투의 비어 있는 주소 줄부터 손글씨로 적는다. 소인과 겹치지 않는다
+func _address(words: String) -> void:
+	var cover: Control = _main.view._cover
+	var hand: Label = cover._to
+	var lines := words.split("\n")
+	for number: int in range(lines.size()):
+		var line := Ui.letter(lines[number], 0.0, 40, Ui.INK)
+		line.autowrap_mode = TextServer.AUTOWRAP_OFF
+		line.position = cover.position + (hand.position + Vector2(0, 72.0 * (number + 1) + 3.0)) * cover.scale.x
+		line.modulate.a = 0.0
+		_over.add_child(line)
+		create_tween().tween_property(line, "modulate:a", 1.0, 0.5).set_delay(0.45 * number)
