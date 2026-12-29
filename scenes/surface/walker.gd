@@ -66,6 +66,7 @@ var _print_count := 0
 var _stride := 0.0
 var _left_foot := false
 var _jump := 0.7
+var _hop_again := false
 var _pad_lift := 0.55
 var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
 var _guest: Node3D                ## 이야기하는 상대의 인형
@@ -124,6 +125,9 @@ func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
 	hero.landed.connect(func() -> void:
 		Sfx.play("land", 0.7)
 		_kick(9, 0.0, 0.5)
+		if _hop_again:
+			_hop_again = false
+			jump()
 	)
 	keep_prints = options.get("keep_prints", false)
 	camera = Camera3D.new()
@@ -142,6 +146,7 @@ func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
 
 
 func put(flat: Vector2, toward: Vector2) -> void:
+	_hop_again = false
 	normal = PlanetMap.normal_at(flat.x, flat.y)
 	heading = tangent(PlanetMap.to_sphere(flat.x + toward.x, flat.y + toward.y) - PlanetMap.to_sphere(flat.x, flat.y), normal)
 	ahead = heading
@@ -253,7 +258,11 @@ func is_leaping() -> bool:
 
 
 func jump() -> void:
+	if frozen or dancing or not _leap.is_empty():
+		return
 	if hero.is_hopping():
+		# 땅에 닿기 직전 눌렀다면 착지할 때 한 번만 이어 뛴다.
+		_hop_again = hero.landing_in() <= 0.10
 		return
 	hero.hop(_jump)
 	Sfx.play("hop")
@@ -263,6 +272,8 @@ func jump() -> void:
 
 func update(delta: float) -> void:
 	var walking := false
+	if frozen or dancing or not _leap.is_empty():
+		_hop_again = false
 	if not _leap.is_empty():
 		_fly_over(delta)
 		_follow(delta)
@@ -783,6 +794,16 @@ func _faces(middle: Vector3, up: Vector3) -> Vector3:
 			high = maxf(high, foot + size * one.crown())
 			peak = maxf(peak, foot + size * (one.crown() + one.spring()))
 	return Vector3(low, high, peak)
+
+
+## 이야기할 때는 카메라를 더 움직이지 않고 두 사람이 각자 뛸 수 있는 높이를 잰다.
+## 비탈에서 몸이 기울거나 한쪽이 더 가까워도, 인형의 발에서 위로 뻗은 선이 화면 윗변에 닿는 곳까지다.
+func cheer_in_view(doll: Node3D, seconds: float) -> void:
+	var here := camera.global_transform.affine_inverse() * doll.global_transform
+	var slope := tan(deg_to_rad(camera.fov * 0.5)) * (1.0 - 2.0 * TALK_SKY)
+	var room := -here.origin.z * slope - here.origin.y
+	var step := here.basis.y.y + here.basis.y.z * slope
+	doll.cheer(seconds, room / step if step > 0.0 else INF)
 
 
 ## 상대를 보던 몸을 카메라 쪽으로 얼마나 돌릴지. to_eye 는 상대 쪽에서 카메라 쪽까지의 각도.

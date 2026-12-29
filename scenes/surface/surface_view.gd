@@ -1296,8 +1296,8 @@ func talk_to(index: int) -> void:
 			return
 		node.feel(face, 3.0)
 		walker.hero.feel("happy", 2.4)
-		node.cheer(1.6)
-		walker.hero.cheer(1.2)
+		walker.cheer_in_view(node, 1.6)
+		walker.cheer_in_view(walker.hero, 1.2)
 	)
 	_chat_wait = 3.0
 	var bond: Dictionary = Schema.bond_of(_session.state(), _place)
@@ -1364,7 +1364,7 @@ func talk_to(index: int) -> void:
 			node.bob(0.6)
 		else:
 			walker.hero.bob(0.4)
-			node.cheer(1.6)
+			walker.cheer_in_view(node, 1.6)
 	)
 	sheet.wants_game.connect(func(id: String) -> void: play_game(index, -1, id))
 	sheet.wants_sky.connect(func() -> void: _main.blink(gaze.bind(index)))

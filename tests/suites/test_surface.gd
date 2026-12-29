@@ -25,6 +25,37 @@ static func run(t: RefCounted) -> void:
 	_elbow_room(t)
 	_company(t)
 	_bridge(t)
+	_hop_again(t)
+
+
+## 뜀의 길이가 달라도 마지막 한 박자 안에 누른 한 번만 받는다. 대화와 춤으로 넘어가면 버린다.
+static func _hop_again(t: RefCounted) -> void:
+	t.suite("surface — 발이 닿을 때 다시 뛰기")
+	for pull: float in [0.165, 1.0, 2.5]:
+		var walker := Walker.new()
+		walker.setup(null, "haru", {"gravity": pull})
+		walker.hero.visible = false
+		var seconds := 0.62 / sqrt(pull)
+		var times := [0]
+		walker.hero.landed.connect(func() -> void: times[0] += 1)
+		for what: String in ["너무 일찍", "마지막", "대화", "춤", "건너뛰기"]:
+			var early := 0.18 if what == "너무 일찍" else 0.09
+			times[0] = 0
+			walker.jump()
+			walker.hero._process(seconds - early)
+			walker.jump()
+			walker.jump()
+			walker.frozen = what == "대화"
+			walker.dancing = what == "춤"
+			walker._leap = {"seconds": 1.0} if what == "건너뛰기" else {}
+			walker.hero._process(early + 0.002)
+			t.eq(walker.hero.is_hopping(), what == "마지막", "발이 닿는 순간에 이어 뛴다(%s, 중력 %.3f)" % [what, pull])
+			walker.frozen = false
+			walker.dancing = false
+			walker._leap = {}
+			walker.hero._process(seconds + 0.01)
+			t.eq(times[0], 2 if what == "마지막" else 1, "연달아 여러 번 누르거나 멈추어도 묵은 입력이 남지 않는다(%s)" % what)
+		walker.free()
 
 
 static func _fold_map(t: RefCounted) -> void:

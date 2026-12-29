@@ -6,6 +6,8 @@ const Clay := preload("res://scenes/common/clay.gd")
 const Moves := preload("res://scenes/characters/dance_moves.gd")
 const Beat := preload("res://src/ui/beat.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const STRETCH := 0.10        ## 공중에서 허리 위로 몸이 늘어나는 비율
+const BREATH := 0.012        ## 숨을 들이쉴 때 더 늘어나는 비율
 
 ## 어깨에서 오른손 안쪽까지. tools/models/heroes.py 에서 각 집배원의 손을 빚은 자리다.
 const GRIP := {
@@ -340,11 +342,11 @@ func wave(seconds: float = 1.6) -> void:
 	_wave = seconds
 
 
-func cheer(seconds: float = 1.6) -> void:
+func cheer(seconds: float = 1.6, ceiling: float = INF) -> void:
 	_cheer = seconds
 	if _feel.is_empty():
 		feel("happy", seconds + 0.5)
-	skip()
+	skip(ceiling)
 
 
 ## 다시 하기에서 앞 판의 축하가 새 놀이의 표정이나 걸음을 덮지 않게 한다.
@@ -359,13 +361,29 @@ func end_cheer() -> void:
 
 
 ## 제자리에서 폴짝. 중력이 약한 곳에서도 화면 밖으로 날아가지 않을 만큼만 뛴다.
-func skip() -> void:
-	hop(minf(0.5, 1.1 * maxf(gravity_scale, 0.12)))
+func skip(ceiling: float = INF) -> void:
+	var lift := _skip_lift()
+	if ceiling < INF:
+		# 답장을 읽는 동안에는 팔만 들 자리가 남을 수도 있다.
+		lift = minf(lift, ceiling - crown() - _stretch())
+	if lift > 0.0:
+		hop(lift * clampf(gravity_scale, 0.12, 1.0))
 
 
-## skip 으로 가장 높이 떴을 때의 높이(발에서 정수리까지를 재는 crown 과 같은 자)
+func _skip_lift() -> float:
+	return minf(1.1, 0.5 / clampf(gravity_scale, 0.12, 1.0))
+
+
+## 제자리에서 뛸 때 정수리가 올라가는 높이. 발이 뜨는 만큼에 허리 위로 몸이 늘어나는 길이도 더한다.
 func spring() -> float:
-	return minf(0.5, 1.1 * maxf(gravity_scale, 0.12)) / (maxf(gravity_scale, 0.12) if gravity_scale < 1.0 else 1.0)
+	return _skip_lift() + _stretch()
+
+
+func _stretch() -> float:
+	var hip := _pivot(rig.get("pivots", {}), "body")
+	var above := crown() - hip.y - float(rig.get("hover", 0.0))
+	var stretch := STRETCH + (BREATH if lively else 0.0)
+	return maxf(above, 0.0) * stretch
 
 
 func talk(seconds: float) -> void:
@@ -395,6 +413,11 @@ func about_face(seconds: float = 2.4) -> void:
 
 func is_hopping() -> bool:
 	return _hop >= 0.0
+
+
+## 발이 다시 땅에 닿기까지 남은 시간(초). 중력마다 뜀의 길이가 다르다.
+func landing_in() -> float:
+	return maxf(_hop_seconds - _hop, 0.0) if is_hopping() else 0.0
 
 
 ## 기분: smile, open, oh, sad, cat. 바꿀 때까지 이어진다. 잠깐 짓는 표정은 feel() 이다.
@@ -779,7 +802,7 @@ func _process(delta: float) -> void:
 		stepped.emit(pace % 2 == 0)
 	var calm := 1.0 if lively else 0.0
 	var stride := sin(_phase) * 0.72 * minf(walking, 1.0)
-	var breathe := sin(_time * 2.1) * 0.012 * calm
+	var breathe := sin(_time * 2.1) * BREATH * calm
 
 	# 몸: 숨쉬기와 걸음의 오르내림
 	var bob := absf(sin(_phase)) * 0.055 * minf(walking, 1.0)
@@ -794,7 +817,7 @@ func _process(delta: float) -> void:
 			landed.emit()
 		else:
 			lift = 4.0 * _hop_height * t * (1.0 - t)
-			squash = -0.10 * sin(t * PI) + 0.16 * (smoothstep(0.86, 1.0, t))
+			squash = -STRETCH * sin(t * PI) + 0.16 * (smoothstep(0.86, 1.0, t))
 	var bouncy: bool = rig.get("walk", "") == "bob"
 	if bouncy:
 		# 통통 튀거나 꿈틀거리며 걷는 이웃

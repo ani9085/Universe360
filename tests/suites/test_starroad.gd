@@ -10,6 +10,7 @@ static func run(t: RefCounted) -> void:
 	_same(t)
 	_gravity(t)
 	_falling(t)
+	_when_pressed(t)
 	_finishing(t)
 	_together(t)
 
@@ -64,6 +65,63 @@ static func _falling(t: RefCounted) -> void:
 		one.advance(STEP)
 		told.append_array(one.run(0, STEP))
 	t.eq(told, ["jump", "land"], "때맞춰 뛰면 건넌다")
+
+
+## 누른 뒤 화면이 한 장 더 그려지기 전에 남았던 시간을 쓴다.
+static func _when_pressed(t: RefCounted) -> void:
+	for rate: int in [15, 24, 30, 60, 120]:
+		var delta := 1.0 / rate
+		for easy: bool in [false, true]:
+			var one := Road.new().setup(8, 0, 9.8, easy)
+			one.things = [{"kind": "gap", "from": 44.0, "to": 59.0}]
+			for who: int in range(2):
+				one.runners[who]["s"] = 44.0
+			# 보통 0.10초, 느긋하게 0.167초 안에 2번 자리만 누른다.
+			var frames := floori(float(rate) / (6.0 if easy else 10.0))
+			var events := [[], []]
+			# 느긋하게는 떨어지기 시작해 거품에서 내리기까지 두 초를 조금 넘길 수 있다.
+			for step: int in range(rate * 3):
+				if step == frames:
+					one.want_jump(1)
+				if step == frames + 3:
+					one.want_jump(0)
+				one.advance(delta)
+				for who: int in range(2):
+					events[who].append_array(one.run(who, delta))
+			var note := "초당 %d장, 느긋하게 %s" % [rate, easy]
+			t.eq(events[1], ["jump", "land"], "발을 헛디딘 직후에 누르면 틈을 건넌다. " + note)
+			t.eq(events[0], ["fall", "lift", "back"], "늦게 누른 것을 거품에서 내린 뒤까지 묵히지 않는다. " + note)
+		var lift := Road.new().setup(1, 0, 9.8)
+		lift.things = []
+		lift.keep_up(0, 70.0)
+		lift.keep_up(1, 70.0)
+		var heard := [[], []]
+		for tick: int in range(rate * 2):
+			if tick == 1:
+				lift.want_jump(0)
+			if tick == roundi((Road.LIFT - 0.1) * rate):
+				lift.want_jump(1)
+			lift.advance(delta)
+			for who: int in range(2):
+				var now: Array = lift.run(who, delta)
+				if who == 1 and "back" in now:
+					t.eq(now, ["back", "jump"], "내린 그 순간에 바로 뛴다(%d)" % rate)
+				heard[who].append_array(now)
+		t.eq(heard[0], ["back"], "친구를 따라잡기 시작할 때 누른 뜀은 남지 않는다(%d)" % rate)
+		t.eq(heard[1], ["back", "jump", "land"], "거품에서 내리기 직전에 누르면 딱 한 번 뛴다(%d)" % rate)
+		var down := Road.new().setup(1, 0, 9.8)
+		down.things = []
+		for who: int in range(2):
+			down.runners[who]["y"] = 1.0 if who == 0 else 2.8
+			down.runners[who]["vy"] = -8.0
+			down.want_jump(who)
+		var heard_down := [[], []]
+		for tick: int in range(rate * 2):
+			down.advance(delta)
+			for who: int in range(2):
+				heard_down[who].append_array(down.run(who, delta))
+		t.eq(heard_down[0], ["land", "jump", "land"], "착지 직전의 한 번은 받는다(%d)" % rate)
+		t.eq(heard_down[1], ["land"], "아직 높이 떠 있을 때 누른 것은 잊는다(%d)" % rate)
 
 
 static func _finishing(t: RefCounted) -> void:

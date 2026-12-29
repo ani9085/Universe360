@@ -43,6 +43,7 @@ static func run(t: RefCounted) -> void:
 	_outside(t)
 	_family_marks(t)
 	_faces(t)
+	_on_tiptoe(t)
 	_pointing(t)
 	_welcome(t)
 	_closest(t)
@@ -496,6 +497,46 @@ static func _faces(t: RefCounted) -> void:
 	t.eq(leaps, [], "가벼운 별에서 뛰어올라도 얼굴이 화면 밖으로 나가지 않는다")
 	t.eq(Walker.talk_room(0.3, 3.3, 7.6, 11.6, LENS), Walker.talk_view(0.3, 3.3, 7.6, LENS), "긴 편지를 읽을 때는 뛸 자리를 비워 두지 않는다")
 	t.eq(slopes, [], "비탈에서 높이 선 이의 헬멧도 잘리지 않고, 낮게 선 이의 턱도 종이에 가리지 않는다")
+
+
+## 6번 봉투를 찾아 반길 때 헬멧까지 화면에 담기는가. 키를 짐작하지 않고, 실제로 뛴 인형에서 유리의 맨 위를 잰다.
+static func _on_tiptoe(t: RefCounted) -> void:
+	t.suite("screens — 소인 찍고 반가워 뛰어도 유리 헬멧이 보인다")
+	var root := (Engine.get_main_loop() as SceneTree).root
+	for id: String in ["haru", "bori", "nabi"]:
+		var walker := Walker.new()
+		root.add_child(walker)
+		walker.setup(null, id, {"helmet": true, "gravity": 0.135})
+		var doll := walker.hero
+		doll.position = Vector3(-6, 0.6, 0)
+		var guest := Figure.new().setup("haru", {"size": Walker.SIZE, "helmet": true})
+		walker.add_child(guest)
+		guest.position = Vector3(6, -0.6, 0)
+		walker._guest = guest
+		var faces := walker._faces(Vector3.ZERO, Vector3.UP)
+		doll.cheer()
+		doll._process(0.5 * doll._hop_seconds)
+		var glass: MeshInstance3D = doll._bubble[0]
+		var top := glass.global_transform * (Vector3.UP * glass.mesh.get_aabb().end.y)
+		t.ok(faces.z >= top.y - 0.01, "뛰는 높이를 미리 비운다(%s 예상 %.2f, 유리 %.2f)" % [id, faces.z, top.y])
+		for edge: float in [0.44, 0.55, 0.6, 0.7]:
+			var seen := Walker.talk_room(edge, faces.x, faces.y, faces.z, LENS)
+			var row := Walker.talk_row(top.y, seen.x, seen.y, LENS)
+			t.ok(row >= 0.01, "%s, 종이 %.2f 위로 뛴 유리 %.3f" % [id, edge, row])
+			t.ok(Walker.talk_row(faces.x, seen.x, seen.y, LENS) < edge, "%s 이야기를 듣는 턱도 보여야 한다" % id)
+		# 가로로 긴 화면에서 종이 위로 남은 곳이 좁고 한 사람이 2 m 더 가까울 때
+		var camera: Camera3D = walker.camera
+		for near: float in [Walker.TALK_NEAR, Walker.TALK_NEAR * 0.8]:
+			doll.end_cheer()
+			doll.position.z = 2.0
+			var seen := Walker.talk_room(0.408, faces.x, faces.y, faces.z, LENS, near)
+			camera.look_at_from_position(Vector3(0, Walker.TALK_EYE, seen.x), Vector3.UP * seen.y, Vector3.UP)
+			walker.cheer_in_view(doll, 1.2)
+			doll._process(0.5 * doll._hop_seconds)
+			var tip := camera.to_local(glass.global_transform * (Vector3.UP * glass.mesh.get_aabb().end.y))
+			var where := 0.5 + 0.5 * tip.y / tip.z / tan(deg_to_rad(LENS * 0.5))
+			t.ok(where >= 0.01 and doll.is_hopping(), "%s 가까이서 폴짝 뛸 때도 유리가 보인다(%.1f m, 위 %.1f%%)" % [id, near, where * 100.0])
+		walker.free()
 
 
 static func _pointing(t: RefCounted) -> void:
