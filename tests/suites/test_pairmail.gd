@@ -276,11 +276,38 @@ static func _stands(t: RefCounted) -> void:
 	var tight := 0
 	for slot: int in range(Game.SPOTS.size()):
 		var at: Vector2 = Game._beside(slot)
+		if slot == 0 or slot == Game.SPOTS.size() - 1:
+			var edge := Game._inside_yard(Game._spot(slot))
+			t.ok(absf(edge.x - Game._spot(slot).x) >= 4.6 and absf(at.x - Game._spot(slot).x) >= 4.6, "끝까지 걷거나 눌러도 양 끝 이웃의 얼굴을 비킨다")
+		t.ok(Game._inside_yard(at).is_equal_approx(at), "걷는 쪽과 다른 기기에 보낸 %d번 자리도 같다" % (slot + 1))
+		var clear := INF
 		for other: int in range(Game.SPOTS.size()):
+			clear = minf(clear, at.distance_to(Game._spot(other)))
+			if other != slot:
+				t.ok(at.distance_to(Game._spot(other)) > at.distance_to(Game._spot(slot)), "%d번에게 걸어간 뒤에도 그 이웃이 제일 가깝다" % (slot + 1))
 			if at.distance_to(Game._spot(other)) < Game.ROOM:
 				tight += 1
+		t.ok(clear >= 5.75, "%d번과 두 팔을 벌리고 기뻐할 자리 %.2f m" % [slot + 1, clear])
 		t.ok(at.distance_to(Game._spot(slot)) < Game.NEAR, "%d번째 이웃 앞에서는 말을 걸 수 있다" % (slot + 1))
 	t.eq(tight, 0, "이웃마다 그 앞에 설 자리가 있다")
+	var least := INF
+	var bias := 0.0
+	var drift := 0.0
+	for x: int in range(-86, 87):
+		for y: int in range(-16, 29):
+			var aim := Vector2(x, y) / 4.0
+			var stop := Game._off_folk(aim)
+			bias = maxf(bias, stop.distance_to(Game._off_folk(aim * Vector2(-1, 1)) * Vector2(-1, 1)))
+			drift = maxf(drift, stop.distance_to(Game._off_folk(stop)))
+			for other: int in range(Game.SPOTS.size()):
+				least = minf(least, stop.distance_to(Game._spot(other)))
+	t.ok(least >= Game.ROOM - 0.001 and least >= 5.749, "가장 좁은 틈에서도 두 이웃 몫을 함께 비운다. %.2f m" % least)
+	t.ok(bias < 0.001, "왼쪽과 오른쪽을 같은 거리만큼 비킨다. 차이 %.2f m" % bias)
+	t.ok(drift < 0.001, "멈추고 나서 또 밀리지 않는다. 차이 %.2f m" % drift)
+	for sorter: int in range(2):
+		var desk: Vector2 = Game._desk(sorter)
+		var reached: Vector2 = Game._off_folk(Game._inside_yard(desk))
+		t.ok(reached.distance_to(desk) >= 5.75, "분류하는 %d번 집배원을 향해 계속 걸어도 부딪치지 않는다" % sorter)
 
 
 static func _shelf(t: RefCounted) -> void:

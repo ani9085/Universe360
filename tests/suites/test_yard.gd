@@ -5,6 +5,7 @@ const Yard := preload("res://src/content/yard.gd")
 const Plays := preload("res://src/content/plays.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const TuhoWay := preload("res://scenes/games/tuho_way.gd")
+const TuhoGame := preload("res://scenes/games/tuho_game.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -128,6 +129,36 @@ static func _slow_hand(part: int, tier: int) -> int:
 
 static func _tuho(t: RefCounted) -> void:
 	t.suite("yard — 투호")
+	var line := Vector2(TuhoGame.HAND_X - 1.3, TuhoGame.LANE)
+	var gap := line.distance_to(TuhoGame.BENCH)
+	for coming: bool in [false, true]:
+		t.ok(TuhoGame._spot(0.0, coming).is_equal_approx(line), "던지는 자리는 그대로다")
+		t.ok(TuhoGame._spot(1.0, coming).is_equal_approx(TuhoGame.BENCH), "기다리는 자리도 그대로다")
+	var least := INF
+	for tick: int in range(101):
+		var at := tick / 100.0
+		var leaving := TuhoGame._spot(at, false)
+		var arriving := TuhoGame._spot(1.0 - at, true)
+		least = minf(least, leaving.distance_to(arriving))
+	t.ok(least >= gap - 0.01, "차례를 바꾸는 동안에도 떨어져 있다. 가장 가까운 때 %.2f m" % least)
+	t.ok(TuhoGame._spot(0.5, false).y < TuhoGame._spot(0.5, true).y, "던지고 물러나는 쪽이 뒤로 비킨다")
+	const Figure := preload("res://scenes/characters/figure.gd")
+	for id: String in ["kkomul", "haru", "nabi", "bori", "dalgrak"]:
+		var hero: Node3D = Figure.new().setup(id, {"size": 3.5, "seed": 0.3})
+		(Engine.get_main_loop() as SceneTree).root.add_child(hero)
+		hero.gravity_scale = MOON_G / Yard.EARTH
+		TuhoGame._celebrate(hero, true)
+		for frame: int in range(61):
+			hero._process(1.0 / 60.0)
+		var hand := hero.to_local(hero.right_hand())
+		t.ok(hand.x > 0.37, "%s · 달에서 맞힌 직후 다음 화살을 쥘 때 손을 뺨 바깥에 둔다 %s" % [id, hand])
+		hero.free()
+	var grip := Vector3(-7.15, 3.6, 4.5)
+	var origin := Vector3(TuhoGame.HAND_X, Yard.Tuho.HAND * TuhoWay.SHOW, TuhoGame.LANE)
+	t.ok((origin + TuhoGame._from_hand(grip, 0.0)).is_equal_approx(grip), "집배원의 손에서 떠난다")
+	t.ok(is_equal_approx(TuhoGame._from_hand(grip, 0.21).z, grip.z - origin.z), "뺨을 지날 때까지 손에서 놓은 깊이를 지킨다")
+	for ratio: float in [0.4, 0.6, 1.0, 1.4]:
+		t.ok(TuhoGame._from_hand(grip, ratio).is_zero_approx(), "촉과 항아리를 재는 길은 그대로다")
 	for g: float in [Yard.EARTH, MOON_G, 3.71, 0.27, 24.8]:
 		for spot: float in Yard.Tuho.SPOTS + Yard.Tuho.DUO_SPOTS:
 			var power: float = Yard.Tuho.power_for(spot, g)

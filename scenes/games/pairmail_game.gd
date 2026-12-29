@@ -16,7 +16,8 @@ const DESK := Vector2(23.0, 1.5)                            ## 분류 담당이 
 const START := Vector2(0, 5.0)
 const PACE := 15.0
 const NEAR := 6.4                      ## 이만큼 다가가면 무엇이 필요한지 보인다
-const ROOM := 4.6             ## 이웃의 몸을 뚫지 않게 떨어지는 거리
+const ROOM := 5.8                      ## 양쪽이 기뻐서 팔을 벌려도 겹치지 않는 거리
+const ASIDE := 4.7                     ## 마당 가장자리에서 앞에 선 집배원의 모자가 이웃의 표정을 가리지 않게
 const TOLD := 0.1                      ## 친구 기기에 자리를 알리는 틈(초)
 const HIGH := 316.0                    ## 봉투 반쪽의 키
 const TOP_EDGE := 96.0                 ## 가운데 별과 몇 번째 편지인지 알려 주는 종이 아래
@@ -166,10 +167,11 @@ func _dress_folk() -> void:
 
 ## 이웃을 가리지 않게 가운데 쪽으로 비켜서 말을 거는 자리. 맨 가운데 둘은 사이가 좁아서 그 앞에 선다
 static func _beside(slot: int) -> Vector2:
-	return _spot(slot) + (Vector2(-4.4 * signf(SPOTS[slot]), 2.4) if absf(SPOTS[slot]) > 4.0 else Vector2(-SPOTS[slot], 3.1))
+	var side := signf(SPOTS[slot])
+	return _spot(slot) + (Vector2(-ASIDE * side, 3.52) if absf(SPOTS[slot]) > 4.0 else Vector2(-3.45 * side, 4.92))
 
 
-func _desk(who: int) -> Vector2:
+static func _desk(who: int) -> Vector2:
 	return Vector2(DESK.x * (-1.0 if who == 0 else 1.0), DESK.y)
 
 
@@ -404,8 +406,9 @@ func _ground_at(at: Vector2) -> Vector2:
 	return Vector2(hit.x, hit.z)
 
 
-func _inside_yard(at: Vector2) -> Vector2:
-	return Vector2(clampf(at.x, -21.5, 21.5), clampf(at.y, -4.0, 7.0))
+static func _inside_yard(at: Vector2) -> Vector2:
+	var edge := minf(DESK.x - ROOM, SPOTS[-1] - ASIDE)
+	return Vector2(clampf(at.x, -edge, edge), clampf(at.y, -4.0, 7.0))
 
 
 # ───────────────────────── 하는 일 ─────────────────────────
@@ -757,12 +760,13 @@ func _walk_both(delta: float) -> void:
 		_stand(who)
 
 
-## 이웃의 몸을 뚫고 지나가지 않게 비켜 세운다
-func _off_folk(at: Vector2) -> Vector2:
-	for slot: int in range(_folk.size()):
-		var gap := at - _spot(slot)
-		if gap.length() < ROOM:
-			at = _spot(slot) + (gap.normalized() if gap.length() > 0.01 else Vector2.DOWN) * ROOM
+## 이웃들은 마당 뒤에 한 줄로 서 있다. 옆으로 밀면 다른 이웃과 겹치니, 같은 가로 자리에서 모두에게서 떨어진다.
+static func _off_folk(at: Vector2) -> Vector2:
+	for slot: int in range(SPOTS.size()):
+		var spot := _spot(slot)
+		var gap := at.x - spot.x
+		if absf(gap) < ROOM:
+			at.y = maxf(at.y, spot.y + sqrt(ROOM * ROOM - gap * gap))
 	return at
 
 

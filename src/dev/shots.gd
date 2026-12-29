@@ -395,12 +395,22 @@ func _go(name_: String) -> void:
 			push_error("찍기용 장면을 찾지 못했습니다. %s" % head)
 
 
-## room=<놀이>[/pad=<게임패드>][/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
+## room=<놀이>[/seed=<세계>][/pad=<게임패드>][/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
 func _room(kind: String, value: String, parts: PackedStringArray) -> void:
 	_main.show_title()
 	await wait(0.4)
 	var heroes: Array = ["haru", "kkomul"]
-	_main.enter_room({"heroes": heroes, "seed": 11, "rounds": int(value)} if kind == "race" else {"heroes": heroes, "seed": 11, "game": value})
+	var options := {"heroes": heroes, "seed": 11}
+	if kind == "race":
+		options["rounds"] = int(value)
+	else:
+		options["game"] = value
+	# room=pairmail/seed=360/t=34.2 처럼 겹침을 잰 판과 같은 땅·같은 편지로 들어간다.
+	for word: String in parts:
+		if word.begins_with("seed="):
+			options["seed"] = int(word.get_slice("=", 1))
+			options["test_world"] = options["seed"]
+	_main.enter_room(options)
 	await wait(2.6)
 	var sheet: Control = _main.sheet()
 	for index: int in range(1, parts.size()):

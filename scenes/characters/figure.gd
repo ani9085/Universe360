@@ -7,6 +7,14 @@ const Moves := preload("res://scenes/characters/dance_moves.gd")
 const Beat := preload("res://src/ui/beat.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
+## 어깨에서 오른손 안쪽까지. tools/models/heroes.py 에서 각 집배원의 손을 빚은 자리다.
+const GRIP := {
+	"haru": Vector3(0.265, -0.285, -0.065),
+	"bori": Vector3(0.17, -0.24, -0.08),
+	"nabi": Vector3(0.16, -0.25, -0.07),
+	"dalgrak": Vector3(0.215, -0.265, -0.045),
+	"kkomul": Vector3(0.22, -0.16, -0.12),
+}
 const BLINK_SECONDS := 0.13
 const HOLDING: Array = [Vector3(1.25, 0, -0.3), Vector3(1.25, 0, 0.3)]      ## 가슴 앞에서 두 손으로 물건을 드는 팔
 ## 표정: eyes 갈아 끼울 눈, mouth 입, blush 볼, mark 머리 위 표시, grow 눈 크기, one 한쪽 눈만
@@ -715,6 +723,13 @@ func palm(far: float = 0.0) -> Vector3:
 	if _ring != null:
 		return Vector3(0.0, chin() + 0.14, -front - 0.16 - far)        # 허리에 고리를 두른 이웃은 고리 위로 들어 올린다
 	return Vector3(0.0, chin() - (0.2 if _mouth != null else 0.42), -front - 0.08 - far)        # 부리는 눈보다 한참 아래까지 내려온다
+
+
+## 손에 들되 기울기는 놀이가 정하는 물건을 위한 세계 좌표. 팔의 흔들림도 따라간다.
+func right_hand() -> Vector3:
+	if _arms.is_empty() or not GRIP.has(model):
+		return to_global(palm())
+	return _arms[0].to_global(GRIP[model])
 
 
 func hold(node: Node3D) -> void:
