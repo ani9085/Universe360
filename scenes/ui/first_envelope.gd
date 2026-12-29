@@ -76,15 +76,7 @@ func _draw() -> void:
 ## 받는 이를 칸 안에 적는다. 긴 말에서는 두 줄로 나누고, 그래도 넘치면 글자를 줄인다
 func _address(words: String, box: Rect2) -> void:
 	var font := Ui.font("letter")
-	var high := 25
-	var size_ := Vector2.ZERO
-	while high > 14:
-		size_ = font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, high)
-		var longest := 0.0
-		for word: String in words.split(" "):
-			longest = maxf(longest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x)
-		if size_.y <= box.size.y and longest <= box.size.x:
-			break
-		high -= 1
+	var high := Ui.penned(words, box.size, 25, 14)
+	var size_ := font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, high)
 	var top := box.position.y + (box.size.y - size_.y) * 0.5 + font.get_ascent(high)
 	draw_multiline_string(font, Vector2(box.position.x, top), words, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, high, -1, BLACK)

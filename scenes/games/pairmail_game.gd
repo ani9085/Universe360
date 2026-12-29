@@ -21,6 +21,7 @@ const TOLD := 0.1                      ## 친구 기기에 자리를 알리는 �
 const HIGH := 316.0                    ## 봉투 반쪽의 키
 const OPEN_SECONDS := 7.5              ## 받는 이가 편지를 여는 장면
 const CARD_SECONDS := 5.2
+const TURNED := 3.6                    ## 역할이 바뀐 쪽의 테두리를 밝혀 두는 시간(초)
 
 const WRONG := {"face": "제 표정이랑 우표가 달라요!", "home": "제 고향은 거기가 아니에요!", "thing": "저는 그 물건이 필요 없어요!"}
 const TOLD_GAP := {"home": "제 편지예요! 제 고향은 바로 여기예요.", "thing": "제 편지예요! 저는 이게 필요했어요.", "face": "제 편지예요! 지금 제 마음은 이래요."}
@@ -216,6 +217,7 @@ func _new_letter() -> void:
 		made.closed = sorts and duo and not is_mine(who)
 		made.title = "%s · %s" % [seat_name(who), Say.t("분류 담당") if sorts else Say.t("배달 담당")]
 		made.cursor = Vector2i(0, 0) if sorts and not made.closed and not Touch.on else Vector2i(-1, -1)
+		made.turned = TURNED if sorts and mail.round > 0 else 0.0
 	var marks: Array = []
 	for number: int in range(Mail.LETTERS):
 		marks.append(2 if number < mail.round else 0)
@@ -637,7 +639,7 @@ func _take_photo() -> void:
 
 func play(delta: float) -> void:
 	_clock += delta
-	if Touch.on and _tag_goal.visible and (_clock > 5.0 or mail.met or mail.round > 0):      # 낮은 화면에서 왼쪽 이웃의 쪽지를 가리지 않게 이름만 남긴다
+	if _tag_goal.visible and (_clock > 5.0 or not mail.pasted.is_empty() or mail.round > 0):      # 왼쪽 이웃의 얼굴을 가리지 않게, 첫 우표를 고르면 이름만 남긴다
 		_tag_goal.visible = false
 		_tag.reset_size()
 	_flash = move_toward(_flash, 0.0, delta * 2.2)

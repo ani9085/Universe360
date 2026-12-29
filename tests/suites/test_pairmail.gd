@@ -8,6 +8,9 @@ const Race := preload("res://src/content/race.gd")
 const Wire := preload("res://src/link/wire.gd")
 
 const Game := preload("res://scenes/games/pairmail_game.gd")
+const Half := preload("res://scenes/games/pairmail_half.gd")
+const Say := preload("res://src/core/say.gd")
+const Ui := preload("res://src/ui/ui_kit.gd")
 
 const SEEDS := 300
 
@@ -21,6 +24,28 @@ static func run(t: RefCounted) -> void:
 	_art(t)
 	_stands(t)
 	_shelf(t)
+	_readable(t)
+
+
+## 봉투에 적히는 글은 어느 말에서나 읽을 만한 크기로 남는다(1920×1080 의 가장 좁은 칸)
+static func _readable(t: RefCounted) -> void:
+	var was: String = Say.tongue
+	for tongue: String in Say.TONGUES:
+		Say.use(tongue)
+		var small: Array = []
+		for table: Dictionary in [Mail.FACE_WORDS, Mail.THING_WORDS, Mail.HOME_WORDS]:
+			for id: String in table:
+				var told: String = Ui.keep(Say.t(table[id]))
+				if Ui.penned(told, Vector2(168, 102), 27) < 17:
+					small.append(told)
+		for table: Dictionary in [Mail.FACE_NAMES, Mail.THING_NAMES]:
+			for id: String in table:
+				var pair: Array = Half.halves(Say.t(table[id]))
+				var two := mini(Ui.fitted(pair[0], "bold", 20, 104.0), Ui.fitted(pair[1], "bold", 20, 104.0)) if pair.size() == 2 else 0
+				if maxi(Ui.fitted(Say.t(table[id]), "bold", 22, 104.0), two) < 18:
+					small.append(Say.t(table[id]))
+		t.eq(small, [], "%s: 단서와 우표 이름이 읽을 만한 크기" % Say.TONGUES[tongue])
+	Say.use(was)
 
 
 ## 씨앗마다 세 통 모두 답이 하나이고, 단서 하나만으로는 고를 수 없다

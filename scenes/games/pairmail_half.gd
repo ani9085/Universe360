@@ -32,6 +32,7 @@ var stamped := false                   ## 도장 반쪽이 찍혔는가
 var other_stamped := false
 var asks_seal := false                 ## 도장 자리를 보일 때인가
 var joined := false                    ## 두 쪽이 붙었는가
+var turned := 0.0                      ## 역할이 바뀌어 이번에는 이쪽이 고른다고 테두리를 밝히는 남은 시간(초)
 
 
 func setup(seat: int) -> Control:
@@ -45,8 +46,9 @@ func sorting() -> bool:
 
 
 func _process(delta: float) -> void:
-	if shaking.is_empty():
+	if shaking.is_empty() and turned <= 0.0:
 		return
+	turned = maxf(turned - delta, 0.0)
 	for key: String in shaking.keys():
 		shaking[key] -= delta
 		if shaking[key] <= 0.0:
@@ -128,6 +130,9 @@ func _draw() -> void:
 	else:
 		_draw_slots()
 	_draw_seal()
+	if turned > 0.0:
+		var glow := minf(turned / 0.5, 1.0) * (0.55 + 0.45 * absf(sin(turned * 4.0)))
+		draw_rect(Rect2(Vector2.ZERO, size).grow(5.0), Color(Seats.INKS[who], glow), false, 9.0)
 
 
 ## 두 쪽을 맞대면 들어맞는 찢어진 금. 왼쪽 것과 오른쪽 것이 같은 셈을 쓴다
@@ -217,16 +222,8 @@ func _letter(told_: String, room: Rect2, most: int = 27, ink: Color = Ui.INK) ->
 	Say.drawn(told_)
 	var kept := Ui.keep(told_)
 	var font := Ui.font("letter")
-	var high := most
-	var tall := 0.0
-	while high > 13:
-		tall = font.get_multiline_string_size(kept, HORIZONTAL_ALIGNMENT_LEFT, room.size.x, high).y
-		var longest := 0.0
-		for word: String in kept.split(" "):
-			longest = maxf(longest, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x)
-		if tall <= room.size.y and longest <= room.size.x:
-			break
-		high -= 1
+	var high := Ui.penned(kept, room.size, most)
+	var tall := font.get_multiline_string_size(kept, HORIZONTAL_ALIGNMENT_LEFT, room.size.x, high).y
 	draw_multiline_string(font, Vector2(room.position.x, room.position.y + (room.size.y - tall) * 0.5 + font.get_ascent(high)), kept, HORIZONTAL_ALIGNMENT_LEFT, room.size.x, high, -1, ink)
 
 
@@ -308,10 +305,31 @@ func _word(key: String, id: String) -> String:
 	return Say.t((Mail.FACE_NAMES if key == "face" else Mail.THING_NAMES)[id])
 
 
+## 우표 밑의 이름. 한 줄에 맞추면 옆 이름보다 눈에 띄게 작아지는 긴 이름은 두 줄로 적는다
 func _name(told_: String, at: Vector2, most: float, ink: Color) -> void:
 	Say.drawn(told_)
+	var one := Ui.fitted(told_, "bold", words, most)
+	var pair := halves(told_)
+	if one < words - 2 and pair.size() == 2:
+		var two := mini(words - 2, mini(Ui.fitted(pair[0], "bold", words, most), Ui.fitted(pair[1], "bold", words, most)))
+		if two > one:
+			_write(pair[0], at + Vector2(0, -two * 0.42), two, ink)
+			_write(pair[1], at + Vector2(0, two * 0.52), two, ink)
+			return
+	_write(told_, at, maxi(one, 12), ink)
+
+
+## 가운데에 가장 가까운 빈칸이나 붙임표에서 나눈 두 줄. 나눌 데가 없으면 그대로 한 줄
+static func halves(told_: String) -> Array:
+	var cut := -1
+	for index: int in range(1, told_.length() - 1):
+		if told_[index] in [" ", "-"] and (cut < 0 or absf(index - told_.length() * 0.5) < absf(cut - told_.length() * 0.5)):
+			cut = index
+	return [told_] if cut < 0 else [told_.left(cut + 1).strip_edges(), told_.substr(cut + 1)]
+
+
+func _write(told_: String, at: Vector2, high: int, ink: Color) -> void:
 	var font := Ui.font("bold")
-	var high := maxi(Ui.fitted(told_, "bold", words, most), 12)
 	var wide := font.get_string_size(told_, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
 	draw_string(font, at + Vector2(-wide * 0.5, high * 0.36), told_, HORIZONTAL_ALIGNMENT_LEFT, -1, high, ink)
 

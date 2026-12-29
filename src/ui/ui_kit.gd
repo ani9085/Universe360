@@ -229,6 +229,22 @@ static func fitted(words: String, kind: String, size: int, width: float) -> int:
 	return size if wide <= width else int(size * width / wide)
 
 
+## 손글씨 여러 줄이 칸에 들어가는 글자 크기. 낱말이 두 줄로 끊기지 않을 만큼 줄인다.
+## 띄어 쓰지 않는 말(일본말, 중국말)은 어느 글자에서나 줄을 바꾸므로 높이만 본다.
+static func penned(words: String, room: Vector2, most: int, least: int = 13) -> int:
+	var pen := font("letter")
+	var high := most
+	while high > least:
+		var longest := 0.0
+		if Say.tongue not in Say.SQUARE:
+			for word: String in words.split(" "):
+				longest = maxf(longest, pen.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x)
+		if longest <= room.x and pen.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, room.x, high).y <= room.y:
+			break
+		high -= 1
+	return high
+
+
 ## 나란히 설 단추들이 한 줄에 다 들어가는 글자 크기. 모두 같은 크기를 쓴다. pad: 단추 하나의 여백과 사이
 static func even(words: Array, size: int, width: float, pad: float = 62.0) -> int:
 	return maxi(17, fitted("".join(PackedStringArray(words)), "bold", size, width - words.size() * pad))
