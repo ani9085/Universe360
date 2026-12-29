@@ -1747,6 +1747,36 @@ func _start_over() -> void:
 	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == old["hero"], 8.0), "지난 여행이 이어진다")
 	_check(int(_state()["mail"]) == int(old["mail"]) and str(_state()["mark"]) == str(old["mark"]) and _state()["bonds"].keys() == old["bonds"].keys(), "편지, 그림, 이웃이 그대로이다")
 	await _landed()
+	await _full_shelf()
+
+
+## 보관함이 가득 찬 채로 새로 떠나려 할 때: 무엇이 지워지는지 적혀 있고, 그냥 Enter 를 누르면 아무것도 지워지지 않는다.
+func _full_shelf() -> void:
+	await _to_title()
+	var store: RefCounted = _session().save_store
+	var mine: Dictionary = store.current()
+	while store.shelf().size() < store.SHELF:
+		var state := Schema.new_state(store.shelf().size() + 1)
+		state["mail"] = store.shelf().size() + 1
+		var file := FileAccess.open(store.shelf_path(store.shelf().size() + 5), FileAccess.WRITE)
+		file.store_string(JSON.stringify(state))
+		file.close()
+	var files := func() -> Array: return store.shelf().map(func(one: Dictionary) -> Array: return [one["number"], FileAccess.get_md5(store.shelf_path(one["number"]))])
+	var before: Array = files.call()
+	_main.show_title()
+	await _wait(1.6)
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	_check(before.size() == store.SHELF and _reads("보관함이 가득 찼어요. 새로 떠나면 아래 여행은 지워지고, 되돌릴 수 없어요."), "가득 찼으면 여행 하나가 지워진다고 먼저 말한다")
+	_check(_reads(_session().trip_name(store.pushed_out()["state"])), "지워질 여행이 누구의 어떤 여행인지 적혀 있다")
+	_check(_find("보관하고 떠나기") == null, "지워지는데 보관한다고 말하지 않는다")
+	await _shot("title_full")
+	await _key(KEY_ENTER)
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == mine["hero"] and int(_state()["mail"]) == int(mine["mail"]), 8.0), "그냥 Enter 를 누르면 하던 여행이 이어진다")
+	_check(files.call() == before, "보관함의 여행 셋이 그대로 있다")
+	await _landed()
 
 
 ## 날다가 끄고, 다시 켜서 이어 난다.

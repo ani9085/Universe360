@@ -144,6 +144,22 @@ func _keep(count: int) -> void:
 			push_error("찍기용 저장이 올바르지 않습니다: %s" % saved["message"])
 
 
+## 보관함에 꺼낼 수 없는 것을 더 넣는다.
+func _add_kept(kinds: PackedStringArray) -> void:
+	var store: RefCounted = _main.session.save_store
+	for kind: String in kinds:
+		var file := FileAccess.open(store.shelf_path(store.shelf().size() + 3), FileAccess.WRITE)
+		if kind == "broken":
+			file.store_string("{ 망가진 저장")
+		else:
+			var state: Dictionary = Schema.new_state(9)
+			state.merge({"hero": "kkomul", "mail": 12, "first_letter": true}, true)
+			state["ship"].merge({"body_id": "sol.neptune", "mode": Schema.ORBIT}, true)
+			state["discovered"].append_array(_main.session.worlds.world_ids().filter(func(id: String) -> bool: return id != Schema.EARTH).slice(0, 12))
+			file.store_string(JSON.stringify(state))
+		file.close()
+
+
 ## 지금 상태를 고쳐 그대로 이어 간다.
 func _change(change: Callable) -> void:
 	var state: Dictionary = _main.session.router.snapshot()
@@ -173,7 +189,9 @@ func _go(name_: String) -> void:
 	match head.get_slice("=", 0):
 		"title":
 			# title=1 은 하던 여행이 있는 첫 화면, title=4 는 보관함까지 찬 첫 화면
-			_keep(int(value))
+			# 뒤에 +broken 은 망가진 파일 하나, +full 은 체험판이 열지 못하는 정식 게임의 여행 하나를 더 넣는다
+			_keep(int(value.get_slice("+", 0)))
+			_add_kept(value.split("+").slice(1))
 			_main.show_title()
 			await wait(1.6)
 		"kept", "leaving":
@@ -613,7 +631,7 @@ func _act(word: String) -> void:
 			await wait(maxf(0.6, float(value)))
 		"press":
 			var sheet: Control = _main.sheet()
-			var buttons: Array = sheet.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return value in button.text or Say.t(value) in button.text)
+			var buttons: Array = sheet.find_children("*", "BaseButton", true, false).filter(func(button: BaseButton) -> bool: return value in str(button.get("text")) or Say.t(value) in str(button.get("text")))
 			if not buttons.is_empty():
 				buttons[0].pressed.emit()
 			await wait(1.0)
@@ -980,9 +998,20 @@ func _game(value: String, parts: PackedStringArray) -> void:
 		elif act == "ribbon":
 			game.Records._best["swing"] = 240   # 지구: 그네에 내 기록이 매달린 모습
 			game._hang_ribbon()
+		elif act.begins_with("say="):
+			game.say(Say.t(act.trim_prefix("say=")), 9.0)   # 이웃의 말풍선이 어디에 놓이는지
+			await wait(0.4)
 		elif act == "nod":
 			await wait(1.0)
 			game._ask_nod()                 # 금성: 고갯짓을 묻는 장면
+		elif act == "wrong":
+			if value == "reverse":              # 금성: 고갯짓을 거꾸로 답한 직후. nod 다음에 쓴다
+				await wait(1.0)
+				game._answer_nod(game._nod)
+			else:                               # 일곱 자매: 다른 아이를 가리킨 직후
+				while game._state != "ask":
+					await get_tree().process_frame
+				game._point(range(7).filter(func(seat: int) -> bool: return game._seats[seat] not in game._targets)[0])
 		elif act.begins_with("wish="):
 			await wait(1.0)                 # 화성: 그 부탁부터
 			game._wish = game.Items.WISHES[int(act.get_slice("=", 1))]
@@ -1057,6 +1086,8 @@ func _map(value: String, parts: PackedStringArray) -> void:
 	_stage(place, options.has("ground"), func(state: Dictionary) -> void:
 		state["mail"] = int(options.get("mail", 1))
 		state["ship"]["fuel"] = int(options.get("fuel", 40))
+		if options.has("lost"):              # lost=<지워진 편지>를 들고 지도를 본다
+			state["lost"]["held"] = str(options["lost"])
 		if options.has("ready"):             # ready=<편지를 맡긴 마을>: 거기서 우표 도움을 받을 만큼 했다
 			state["bonds"][str(options["ready"])] = Schema.new_bond().merged({"greeted": [0, 1], "plays": 1, "best": 1}, true)
 		if options.has("fly"):
