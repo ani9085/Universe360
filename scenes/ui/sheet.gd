@@ -16,6 +16,7 @@ var panel: PanelContainer
 var closable := true
 var _side := "center"
 var heading: Label             ## 제목 글. 종이를 그대로 두고 내용을 바꿀 때 고친다
+var subheading: Label          ## 제목 아래의 짧은 설명. subtitle을 줄 때만 있다
 var _head: HBoxContainer
 var _scroll: ScrollContainer
 var _scroll_limit := 0.0
@@ -84,7 +85,8 @@ func setup(title: String, width: float, options: Dictionary = {}) -> Control:
 			heading = Ui.title(title)
 			names.add_child(heading)
 		if options.has("subtitle"):
-			names.add_child(Ui.para(options["subtitle"], 0.0, Ui.SMALL, Ui.INK_SOFT))
+			subheading = Ui.para(options["subtitle"], 0.0, Ui.SMALL, Ui.INK_SOFT)
+			names.add_child(subheading)
 		_head.add_child(names)
 		if closable:
 			var shut := Ui.icon_button("close", Say.t("닫기 (Esc)"), close)

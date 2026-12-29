@@ -198,6 +198,13 @@ func _host_trip() -> void:
 	_main.close_sheet()
 	_ok(_main.view.floor_.id.is_empty(), "춤을 그친다")
 	await _until(func() -> bool: return not Schema.bond_of(_state(), Schema.MOON)["found"].is_empty(), "둘째 친구가 숨은 물건을 찾았다", 60.0)
+	_ok(_main.session.dispatch({"type": "DELIVER", "place_id": Schema.MOON})["ok"], "선장이 첫 편지를 전했다")
+	_main.open_envelope()
+	var envelope: Control = _main.sheet()
+	var before: String = envelope.subheading.text
+	if await _until(func() -> bool: return _state()["mark"] == "hands", "첫째 친구가 봉투에 그린 그림이 왔다"):
+		_ok(_main.sheet() == envelope and envelope.subheading.text != before and "1" in envelope.subheading.text and envelope._acts.get_child(0) is Button, "펼쳐 둔 봉투에 첫 그림이 생기고 고르기가 접혔다")
+	_main.close_sheet()
 	await _wait(3.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
 	print("지문  %d  %s" % [_state()["tick"], Wire.digest(_state())])
@@ -333,6 +340,16 @@ func _guest_trip(number: int) -> void:
 	else:
 		var before: int = _main.view._hidden.size()
 		await _until(func() -> bool: return _main.view._hidden.size() < before, "친구가 찾은 물건이 내 화면에서도 사라졌다", 60.0)
+	if await _until(func() -> bool: return _state()["mail"] == 1, "선장이 절구에게 첫 편지를 전했다"):
+		if mine == 1:
+			_main.open_envelope()
+			var pick: Node = _main.sheet()._acts.get_child(0)
+			if pick.has_signal("picked"):
+				pick.picked.emit("hands")
+			_ok(_state()["mark"] == "hands" and "1" in _main.sheet().subheading.text, "손잡은 두 사람을 고른 즉시 한 장이 보인다")
+			_main.close_sheet()
+		else:
+			await _until(func() -> bool: return _state()["mark"] == "hands", "내가 고르지 않아도 첫째 친구와 같은 그림이다")
 	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 40.0)
 	_ok(not _main.session.save_store.has_save(), "내 저장 파일에는 아무것도 적지 않았다")
 

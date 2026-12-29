@@ -841,7 +841,9 @@ func _come_home() -> void:
 			await _key(KEY_SPACE)
 		if beat == 24:
 			await _shot("home_back")
-	_check(story.done() and _reads("이렇게 많은 별이 기억하고 있었어요."), "눌러서 끝까지 볼 수 있다")
+	# 번역은 두 줄이 한 문장이다. 뒷줄만 따로 옮기면 검사 자체가 빠진 글을 만든다.
+	var last_words := Say.tight(Say.t("할머니가 잊어버린 소원을\n이렇게 많은 별이 기억하고 있었어요."))
+	_check(story.done() and story._words.is_visible_in_tree() and story._words.text == last_words, "눌러서 끝까지 읽고 마지막 두 줄을 모두 본다")
 	await _wait(1.6)
 	await _shot("home_picture")
 	await _press("마음껏 여행하기")
@@ -852,11 +854,58 @@ func _come_home() -> void:
 	await _press("서윤의 봉투 보기")
 	await _wait(0.8)
 	await _shot("home_envelope")
+	_check(_envelope_visible(), "모든 편지를 보낸 뒤에도 봉투와 세 단추가 보인다")
 	await _press("앞면 보기")
 	await _wait(0.4)
 	_check(_find("뒷면 보기") != null and _find("봉투가 돌아간 날 다시 보기") != null, "봉투의 앞뒤를 보고 그날을 다시 볼 수 있다")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
+	var saved: Dictionary = _session().router.snapshot()
+	var earlier := saved.duplicate(true)
+	earlier["mail"] = 2
+	earlier["mark"] = ""
+	if _check(_session().router.restore(earlier), "그림을 미루고 두 통을 전했을 때"):
+		await _late_envelope()
+		if _main.sheet() != null:
+			_main.close_sheet()
+		_check(_session().router.restore(saved), "마지막 편지를 보낸 여행으로 돌아간다")
+
+
+## 자동으로 굴려서 단추를 찾기 전에, 처음 보이는 그대로 잰다.
+func _envelope_visible() -> bool:
+	var page: Control = _main.sheet()
+	if page == null or not page.has_method("setup_envelope"):
+		return false
+	var area := get_viewport().get_visible_rect().intersection(page.panel.get_global_rect())
+	if is_instance_valid(page._scroll):
+		area = area.intersection(page._scroll.get_global_rect())
+	for part: Control in [page._holder, page._words, page._acts]:
+		if not part.is_visible_in_tree() or not area.grow(1.0).encloses(part.get_global_rect()):
+			return false
+	return true
+
+
+func _late_envelope() -> void:
+	await _key(KEY_B)
+	await _wait(0.8)
+	await _press("봉투에 그림 그리기")
+	await _wait(0.8)
+	var page: Control = _main.sheet()
+	if not _check(page != null and page.has_method("setup_envelope"), "우표첩에서 미룬 그림을 고른다"):
+		return
+	var old: String = page.subheading.text
+	await _shot("envelope_pick")
+	_check(_envelope_visible(), "봉투와 설명과 세 그림이 굴리지 않아도 보인다")
+	await _press("토끼 두 마리", page)
+	await _wait(0.6)
+	if not _check(_state()["mark"] == "rabbits" and _main.sheet() == page, "그 자리에서 토끼 두 마리를 그렸다"):
+		return
+	_check(page.subheading.text != old and "2" in page.subheading.text, "닫지 않아도 방금 보탠 그림까지 두 장을 센다")
+	_check(_envelope_visible(), "고른 뒤에도 앞면 보기와 우표첩이 보인다")
+	await _shot("envelope_picked")
+	await _press("앞면 보기", page)
+	await _wait(0.5)
+	_check(_find("뒷면 보기", page) != null and _envelope_visible(), "서윤의 그림에서도 뒤집는 단추가 보인다")
 
 
 func _send_pad(device: int, button: JoyButton, down: bool) -> void:
@@ -921,6 +970,7 @@ func _thumbs_of(sheet: Control) -> Array:
 func _pads() -> void:
 	const PAD := 5
 	_note("■ 한 사람은 게임패드로")
+	_note("  검사 전 Godot이 보고 있는 게임패드 %d개. 아래 입력은 검사에서 보낸다." % Input.get_connected_joypads().size())
 	_main.show_title()
 	await _wait(1.2)
 	var first := get_viewport().gui_get_focus_owner()
@@ -1062,7 +1112,11 @@ func _names(world: RefCounted) -> void:
 	await _wait(0.8)
 	await _press("유럽")
 	await _wait(0.4)
-	_check(_find("폴란드") != null and _find("칠레") == null, "대륙을 고르면 그 대륙의 나라만 보인다")
+	const Countries := preload("res://src/content/countries.gd")
+	var poland := Countries.name_of("PL")
+	var chile := Countries.name_of("CL")
+	_check(not poland.is_empty() and not chile.is_empty() and poland != chile and _find(poland) != null and _find(chile) == null, "유럽 목록에 %s가 있고 %s는 없다" % [poland, chile])
+	await _shot("regions")
 	await _press("지구")
 	await _wait(1.0)
 	await _press("순위표에 올리기")

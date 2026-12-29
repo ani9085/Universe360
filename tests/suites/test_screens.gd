@@ -45,6 +45,7 @@ static func run(t: RefCounted) -> void:
 	_in_turn(t)
 	_outside(t)
 	_family_marks(t)
+	_late_picture(t)
 	_faces(t)
 	_on_tiptoe(t)
 	_pointing(t)
@@ -512,6 +513,64 @@ static func _outside(t: RefCounted) -> void:
 	t.eq(again._late_toasts, [["친구가 왔어요!", "good"]], "기다리는 쪽지도 지난 출발의 실패만 거둔다")
 	again._view_ui.free()
 	_clear(again)
+
+
+## 그림을 미뤘다가 나중에 고른 순간. 닫았다가 다시 편 봉투와 같은 수, 같은 그림이어야 한다.
+static func _late_picture(t: RefCounted) -> void:
+	const Say := preload("res://src/core/say.gd")
+	const Paper := preload("res://scenes/ui/envelope_sheet.gd")
+	t.suite("screens — 미룬 그림을 보태면 장수도 함께 바뀐다")
+	var saved: String = Say.tongue
+	var main := _desk(t)
+	for language: String in Say.TONGUES:
+		Say.use(language)
+		for mail: int in [1, 2, 3]:
+			t.patch(main.session, func(state: Dictionary) -> void:
+				state["mail"] = mail
+				state["mark"] = "")
+			var paper := Paper.new()
+			paper.setup_envelope(main)
+			var count := paper.subheading
+			var before := count.text
+			var pick: Node = paper._acts.get_child(0)
+			var mark: String = Schema.MARKS[mail - 1]
+			pick.picked.emit(mark)
+			t.eq(main.session.state()["mark"], mark, "그림이 남는다(%s)" % language)
+			var again := Paper.new()
+			again.setup_envelope(main)
+			var now := again.subheading
+			t.ok(before != now.text and count.text == now.text, "고른 직후와 다시 열었을 때 장수가 같다(%s %d)" % [language, mail])
+			paper._show(false)
+			paper._show(true)
+			t.eq(count.text, now.text, "앞뒤를 바꾸어도 장수가 맞다(%s %d)" % [language, mail])
+			again.free()
+			paper.free()
+	Say.use(saved)
+	t.patch(main.session, func(state: Dictionary) -> void: state["mark"] = "")
+	var waiting := Paper.new()
+	waiting.setup_envelope(main)
+	var old := waiting.subheading.text
+	t.ok(main.session.dispatch({"type": "MARK", "mark": "hands"})["ok"], "다른 자리에서 먼저 고른다")
+	t.ok(waiting.subheading.text != old and waiting._acts.get_child(0) is Button, "이미 뜬 고르기도 접고 같은 그림을 내놓는다")
+	waiting._show(false)
+	t.patch(main.session, func(state: Dictionary) -> void: state["mail"] = 4)
+	t.ok(not waiting._back and waiting.subheading.text.contains("4"), "다른 자리에서 전해도 앞면을 유지하고 그림 수만 올린다")
+	var still := waiting._face
+	t.fuel(main.session, 50)
+	t.ok(waiting._face == still, "봉투가 같으면 다시 만들지 않는다")
+	t.patch(main.session, func(state: Dictionary) -> void: state["mark"] = "")
+	t.ok(waiting._back and waiting._acts.get_child_count() == 1 and waiting._acts.get_child(0) is Paper.MarkPick, "아직 고르지 않았던 여행을 받으면 처음 한 줄만 남긴다")
+	waiting.free()
+	var ending := Paper.new()
+	var chosen := []
+	ending.setup_envelope(main, func() -> void: chosen.append(main.session.state()["mark"]))
+	var last: Node = ending._acts.get_child(0)
+	last.picked.emit("bad")
+	t.ok(chosen.is_empty() and main.session.state()["mark"] == "", "선택이 받아들여지기 전에는 끝 장면으로 넘어가지 않는다")
+	last.picked.emit("rabbits")
+	t.eq(chosen, ["rabbits"], "끝 장면에는 방금 고른 그림이 한 번만 간다")
+	ending.free()
+	_clear(main)
 
 
 static func _family_marks(t: RefCounted) -> void:
