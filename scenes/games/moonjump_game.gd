@@ -27,6 +27,7 @@ var _stride := 0.0
 var _echo: Array = []                     ## 방금 뛴 길을 지구였을 때의 길과 나란히 보여 주는 그림 [달의 걸음들, 지구의 걸음들]
 var _echo_age := 0.0
 var _far_back := 0.0                      ## 두 길이 한눈에 들어오게 카메라가 물러선 만큼
+var _raise := 0.0                         ## 솟은 땅 너머를 보려고 카메라를 더 든 높이. 물러선 자리에 언덕이 있는 달에서는 언덕 속에서 보고 있었다
 var _globe: Node3D
 
 
@@ -51,7 +52,7 @@ func prepare() -> void:
 	var real: Variant = _main.session.catalog.get_body(place).get("surface_gravity_ms2")
 	jump = Jump.new().setup(tier, easy, float(real) if real != null else 1.624)
 	var long := (Jump.RUN + FAR) * Jump.SHOW
-	var found: Array = stage.pick_run(long, 15.0)
+	var found: Array = stage.pick_run(long, 15.0, 28.0, 28.0 + 30.0 * Jump.SHOW * 0.55)          # 물러서서 견줄 때의 카메라 자리까지(_aim)
 	_take_way(found[0])
 	_line = float(found[1]) + Jump.RUN * Jump.SHOW
 	# 뛰는 길과, 옆에서 따라가는 카메라의 길을 비운다
@@ -67,6 +68,7 @@ func prepare() -> void:
 	_flags = []
 	_echo = []
 	_far_back = 0.0
+	_raise = 0.0
 	_build()
 	_stand(stage.hero, _line - 9.0, 1.0, PI * 0.5 + 2.7)
 	_stand(stage.guest, _line - 2.0, -4.0, PI * 0.5 + 2.4)
@@ -426,14 +428,19 @@ func _aim(delta: float) -> void:
 	_far_back = move_toward(_far_back, 1.0 if jump.state == "done" and not _echo.is_empty() else 0.0, delta * (0.9 if jump.state == "done" else 1.8))
 	var part := smoothstep(0.0, 1.0, _far_back)
 	var focus := _spot(_eye_s, 0.0, floor_)
+	var marks: Array = [_spot(s, 0.0, _ground(s, 0.0) + 3.0 + jump.y * Jump.SHOW)]
 	if part > 0.0:
+		for at: float in [_line, lerpf(_line, s, 0.35), lerpf(_line, s, 0.7)]:
+			marks.append(_spot(at, 0.0, _ground(at, 0.0) + 2.0).lerp(marks[0], 1.0 - part))
 		var span: float = maxf(float(_best[_turn]) if _echo.is_empty() else jump.length(), 14.0) * Jump.SHOW
 		var middle := _line + span * 0.5
 		# 둘이 할 때는 출발선 뒤에서 기다리는 친구가 둥근 땅에 가리지 않게 더 높은 데서 본다
 		eye = eye.lerp(_spot(middle, 28.0 + span * 0.55, _ground(middle, 0.0) + (24.0 if duo else 14.0) + span * (0.30 if duo else 0.17)), part)
 		aim = aim.lerp(_spot(middle, -4.0, _ground(middle, 0.0) - span * 0.03), part)
 		focus = focus.lerp(_spot(middle, 0.0, _ground(middle, 0.0)), part)
-	_look(eye, aim, focus, 46.0)
+	var need := _over_hills(eye, marks)
+	_raise = need if need > _raise else lerpf(_raise, need, 1.0 - exp(-delta * 1.6))
+	_look(eye + eye.normalized() * _raise, aim, focus, 46.0)
 
 
 func paint(c: Control) -> void:

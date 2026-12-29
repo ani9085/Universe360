@@ -115,7 +115,9 @@ func pick_lap(room: float = 16.0, swept: bool = false) -> Vector3:
 
 ## 한쪽으로 long m 를 달려 나가는 놀이의 길 [방향(전역), 착륙장에서 그 길로 얼마 간 데서 시작하는가(m)].
 ## 행성을 빙 둘러보며 햇빛이 들고, 산·강이 room 안에 없고, 길에서 오른쪽으로 eye m 떨어진 카메라까지 집이 가리지 않는 곳을 고른다.
-func pick_run(long: float, room: float, eye: float = 28.0) -> Array:
+## 카메라가 길을 한눈에 보려고 더 물러서는 놀이는 far 를 준다. 길 오른쪽으로 far m 까지 산이 없는 곳을 먼저 고른다.
+func pick_run(long: float, room: float, eye: float = 28.0, far: float = 0.0) -> Array:
+	const HILL := 0.6     # 산이 길과 나란히 1 m 를 차지할 때마다
 	const GAP := 14.0
 	const WAYS := 40
 	const ASIDE := 12.0   # 지붕과 장식은 막는 자리보다 넓다
@@ -138,8 +140,18 @@ func pick_run(long: float, room: float, eye: float = 28.0) -> Array:
 					if near > wall[2]:
 						cost += maxf((room if share == 0.0 else ASIDE) - (acos(minf(near, 1.0)) * PlanetMap.RADIUS - float(wall[1])), 0.0) * 4.0
 			costs.append(cost)
+		var hills: Array = []     # [길을 따라 어디부터 어디까지]
+		for hill: Dictionary in world.scenery.hills if far > 0.0 else []:
+			var top: Vector3 = hill["way"]
+			var wide := float(hill["radius"])
+			var side := asin(clampf(top.dot(right), -1.0, 1.0)) * PlanetMap.RADIUS
+			if side + wide > 0.0 and side - wide < far:
+				var middle := fposmod(atan2(top.dot(way), top.y), TAU) * PlanetMap.RADIUS
+				hills.append([middle - wide, middle + wide])
 		for from: int in range(cells - many):
 			var total := from * 0.02
+			for hill: Array in hills:
+				total += maxf(minf(hill[1], 20.0 + from * GAP + long) - maxf(hill[0], 20.0 + from * GAP), 0.0) * HILL
 			for number: int in range(many):
 				total += float(costs[from + number])
 			tries.append([total, step, from])
