@@ -20,6 +20,79 @@ static func run(t: RefCounted) -> void:
 	_threads(t)
 	_swaps(t)
 	_again(t)
+	_rope(t)
+	_drum(t)
+
+
+static func _drum(t: RefCounted) -> void:
+	t.suite("games — 줄다리기의 북소리와 건너편 손")
+	const Tug := preload("res://scenes/games/tug_game.gd")
+	var game := Tug.new()
+	game._state = "pull"
+	game._clock = 200.0
+	game._beat = 0.66
+	game._write_notes()
+	t.eq(game._bars, 18, "혼자 북에 맞춰 당기는 시간은 같다")
+	game.duo = true
+	game.here = [true, false]
+	for tier: int in range(3):
+		for easy: bool in [false, true]:
+			game._bars = 0
+			game._notes = []
+			game._written = 0.0
+			game.tier = tier
+			game._beat = [0.66, 0.60, 0.54][tier] * (1.12 if easy else 1.0)
+			game._write_notes()
+			var last: float = game._notes.back()["at"] + Tug.LANE / Tug.SPEED + 0.2 + 0.9 + 1.9
+			t.ok(last <= 24.0 and game._notes.size() >= 12, "팽팽한 두 사람도 북을 열두 번 이상 치고 24초 안에 한 판이 끝난다 %.1f초" % last)
+	var good := {"pull": 0.10, "heave": 1.0, "round": 0, "beat": 0}
+	game.do_deed(1, good)
+	t.eq(game._notes[0]["state"], ["", "hit"], "오른쪽이 맞히면 왼쪽 화면에도 오른쪽 북만 사라진다")
+	t.ok(is_equal_approx(game._pull, -0.10), "상대가 한 번 당긴 만큼 움직인다")
+	game.do_deed(1, good)
+	t.ok(is_equal_approx(game._pull, -0.10), "같은 손이 같은 북을 다시 맞혀도 한 번만 당긴다")
+	game._notes[1]["state"][1] = "miss"
+	game.do_deed(1, {"round": 0, "beat": 1, "pull": 0.05, "heave": 0.6})
+	t.eq(game._notes[1]["state"], ["", "near"], "늦게 와도 원래 맞힌 북에 그린다")
+	game._state = "over"
+	var old: float = game._pull
+	game.do_deed(1, {"round": 0, "beat": 2, "pull": 0.10, "heave": 1.0})
+	t.eq(game._pull, old, "끝나서 인사할 때 줄을 다시 당기지 않는다")
+	t.ok(not game.can_take(0, {"round": 1, "pull": 0.10, "heave": 1.0}), "다음 판의 첫 박은 인사가 끝나고 받는다")
+	game._own = 1
+	game._state = "pull"
+	game._pull = 0.0
+	game.do_deed(1, good)
+	t.eq(game._pull, 0.0, "지난 판의 마지막 박이 새 판을 당기지 않는다")
+	game.free()
+
+
+static func _rope(t: RefCounted) -> void:
+	t.suite("games — 줄다리기에서 손으로 당기기")
+	const Figure := preload("res://scenes/characters/figure.gd")
+	const Tug := preload("res://scenes/games/tug_game.gd")
+	var root: Node = (Engine.get_main_loop() as SceneTree).root
+	for look: Array in [["haru", 3.5], ["bori", 3.5], ["nabi", 3.5], ["kkomul", 3.5], ["dalgrak", 3.5], ["wolfpup", 3.5], ["wolfpup", 3.01], ["wolfpup", 3.71]]:
+		var one: Node3D = Figure.new().setup(look[0], {"size": look[1], "seed": 0.3})
+		root.add_child(one)
+		var closest := INF
+		var reach := INF
+		var missed := 0.0
+		for way: float in [-1.0, 1.0]:
+			one.position = Vector3(4.6 * way, 0, Tug._lane(one))
+			closest = minf(closest, absf(one.position.z))
+			one.rotation.y = way * PI / 2.0
+			for strain: float in [0.5, 0.62, 1.12]:
+				for frame: int in range(30):
+					Tug._lean(one, strain)
+					one._process(1.0 / 60.0)
+				var hand: Vector3 = one.hand_point(way < 0.0)
+				reach = minf(reach, -way * (hand.x - one.position.x))
+				missed = maxf(missed, Vector2(hand.y - Tug.ROPE, hand.z).length())
+		t.ok(closest >= 1.2, "%s, 줄을 몸 옆에 둔다. %.2f m" % [look[0], closest])
+		t.ok(reach >= 0.1, "%s, 손을 앞으로 뻗는다. %.2f m" % [look[0], reach])
+		t.ok(missed <= 0.53, "%s의 손이 줄에 닿는다. 손과 줄 중심 %.2f m" % [look[0], missed])
+		one.free()
 
 
 ## 다시 하기. 판을 차릴 때 벌써 어느 쪽부터 시작하는지 알아야 한다.

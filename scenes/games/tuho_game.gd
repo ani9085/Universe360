@@ -332,7 +332,7 @@ func _pose() -> void:
 		else:
 			one.arm_pose = [Vector3(1.9 * _arm, 0, -0.2), Vector3(-0.2, 0, -0.5)]
 	if _state in ["ready", "draw"] and is_instance_valid(_dart):
-		_dart.position = stage.to_local(doll.right_hand())
+		_dart.position = stage.to_local(doll.hand_point())
 		_dart.rotation = Vector3(0, 0, lerpf(0.25, Yard.Tuho.RISE * 0.8, 1.0 if _state == "draw" else 0.0))
 
 

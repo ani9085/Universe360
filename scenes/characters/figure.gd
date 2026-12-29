@@ -9,13 +9,14 @@ const Settings := preload("res://src/ui/settings.gd")
 const STRETCH := 0.10        ## 공중에서 허리 위로 몸이 늘어나는 비율
 const BREATH := 0.012        ## 숨을 들이쉴 때 더 늘어나는 비율
 
-## 어깨에서 오른손 안쪽까지. tools/models/heroes.py 에서 각 집배원의 손을 빚은 자리다.
+## 어깨에서 오른손 안쪽까지. tools/models/heroes.py, starfolk.py 에서 손을 빚은 자리다.
 const GRIP := {
 	"haru": Vector3(0.265, -0.285, -0.065),
 	"bori": Vector3(0.17, -0.24, -0.08),
 	"nabi": Vector3(0.16, -0.25, -0.07),
 	"dalgrak": Vector3(0.215, -0.265, -0.045),
 	"kkomul": Vector3(0.22, -0.16, -0.12),
+	"wolfpup": Vector3(0.17, -0.26, -0.08),
 }
 const BLINK_SECONDS := 0.13
 const HOLDING: Array = [Vector3(1.25, 0, -0.3), Vector3(1.25, 0, 0.3)]      ## 가슴 앞에서 두 손으로 물건을 드는 팔
@@ -749,10 +750,34 @@ func palm(far: float = 0.0) -> Vector3:
 
 
 ## 손에 들되 기울기는 놀이가 정하는 물건을 위한 세계 좌표. 팔의 흔들림도 따라간다.
-func right_hand() -> Vector3:
-	if _arms.is_empty() or not GRIP.has(model):
+func hand_point(right: bool = true) -> Vector3:
+	var index := 0 if right else 1
+	if _arms.size() <= index or not GRIP.has(model):
 		return to_global(palm())
-	return _arms[0].to_global(GRIP[model])
+	var where: Vector3 = GRIP[model]
+	if not right:
+		where.x = -where.x
+	return _arms[index].to_global(where)
+
+
+## 줄을 몸 옆에 끼고 잡을 때 어깨부터 손까지의 너비. 크기가 다른 이웃도 같은 줄을 잡는다.
+func rope_side() -> float:
+	if _arms.is_empty() or not GRIP.has(model):
+		return 0.5 * scale.x
+	var grip: Vector3 = GRIP[model]
+	return (_arms[0].position.x + grip.x) * scale.x
+
+
+## 손을 줄 높이로 내민다. 몸이 젖혀진 만큼은 팔에서 빼고, 짧은 팔도 앞으로 향할 만큼 남긴다.
+func grasp(height: float) -> void:
+	if _arms.is_empty() or not GRIP.has(model):
+		arm_pose = [Vector3(1.3, 0, 0), Vector3(1.3, 0, 0)]
+		return
+	var grip: Vector3 = GRIP[model]
+	var reach := Vector2(grip.y, grip.z).length()
+	var rise := height / scale.y - to_local(_arms[0].global_position).y
+	var tilt := acos(clampf(-rise / reach, -0.85, 0.85)) - atan2(-grip.z, -grip.y) - _body.rotation.x
+	arm_pose = [Vector3(tilt, 0, 0), Vector3(tilt, 0, 0)]
 
 
 func hold(node: Node3D) -> void:

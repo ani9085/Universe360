@@ -3622,7 +3622,6 @@
 "이번엔 꼭 넘긴다!": "Teraz na pewno się odwróci!",
 "넘어갔다!": "Odwrócona!",
 "내 딱지가!": "Moja ddakji!",
-"아깝다!": "Tak blisko!",
 "휴, 버텼다!": "Uff, wytrzymała!",
 "놀이 그만하기 (Esc)": "Zakończ grę (Esc)",
 "%s 하기": "Ty i %s",
@@ -6615,5 +6614,8 @@
 "여행 번호 %d": "Podróż nr %d",
 "맡은 편지는 %s에 전해요.": "List czeka na doręczenie. Adres to %s.",
 "이웃의 깃발을 넘었어요!": "Flaga sąsiada jest już za tobą!",
-"이번 판에 가장 멀리 뛴 거리는 구름선부터 %s예요.": "Twój najdłuższy skok w tej rundzie to %s od linii."
+"이번 판에 가장 멀리 뛴 거리는 구름선부터 %s예요.": "Twój najdłuższy skok w tej rundzie to %s od linii.",
+"가운데를 겨눠요!": "Celuj w środek!",
+"조금 더 세게 쳐요!": "Uderz trochę mocniej!",
+"조금 살살 쳐요!": "Uderz trochę lżej!"
 }
