@@ -9,6 +9,7 @@ const Home := preload("res://src/home/home.gd")
 const Ground := preload("res://src/content/home_ground.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Laid := preload("res://scenes/surface/laid.gd")
+const Stargate := preload("res://scenes/surface/stargate.gd")
 const Korean := preload("res://src/core/korean.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
@@ -106,6 +107,9 @@ func mine() -> bool:
 func sync(state: Dictionary, lively: bool = true) -> void:
 	var home: Dictionary = state["home"]
 	var now := str(home.get("things", [])) + str(home.get("lines", []))
+	for id: int in things:
+		if things[id]["kind"] == Stargate.MODEL:
+			Stargate.light(things[id]["node"], not home.get("gates", []).is_empty())
 	if now == shape:
 		return
 	shape = now
@@ -157,6 +161,8 @@ func _stand(thing: Dictionary, lively: bool) -> void:
 	var node := Clay.prop(made["model"])
 	if thing["kind"] == "pond":
 		Ground.fill(node, laid.brook_kind())
+	elif thing["kind"] == Stargate.MODEL:
+		Stargate.light(node, not _session.state()["home"]["gates"].is_empty())
 	add_child(node)
 	var stood: Transform3D = _seat(thing["kind"], spot, thing["turn"])[0]
 	node.transform = stood
@@ -256,6 +262,8 @@ func _call(what: String) -> String:
 			return Say.t("방명록 펴기")
 		"playstand":
 			return Say.t("놀이 푯말 보기")
+		"stargate":
+			return Say.t("별문 노선도 펴기")
 	return (Say.t("%s 살펴보기") if Things.is_dug(what) else Say.t("%s 옮기기")) % name_of(what)
 
 

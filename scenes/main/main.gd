@@ -62,6 +62,7 @@ const Nearby := preload("res://src/link/nearby.gd")
 const SteamFriends := preload("res://src/link/steam_friends.gd")
 const EpicRooms := preload("res://src/link/epic_rooms.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
+const Gates := preload("res://src/home/gates.gd")
 const FirstLetterSheet := preload("res://scenes/ui/first_letter_sheet.gd")
 const Calls := preload("res://src/content/calls.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -126,6 +127,7 @@ var _level_told := {}             ## 곳 → 마지막으로 알린 친밀도 �
 var _answer := ""                 ## 방금 누른 것의 대답
 var _delivered := ""              ## 편지를 전한 대답. 답장을 읽으며 이미 안 것이다
 var _view_kind := ""
+var _here := ""                    ## 지난번에 본 배의 자리
 var _map_open := false
 var _under_map := {}              ## 지도를 펼 때 서 있던 자리. 접거나 떠나면 잊는다.
 var _back_at := -1000             # 뒤로 가기를 마지막으로 들은 때(ms)
@@ -1171,6 +1173,22 @@ func depart(target: String, short: bool = false, read: bool = false) -> void:
 	view.call("depart", go)
 
 
+## 별문으로 건너간다. 문 속의 빛이 화면을 덮은 사이에 그곳으로 옮겨 선다
+func pass_gate(target: String) -> void:
+	var problem := Shared.refusal("CAPTAIN_ONLY") if session.visiting() else Gates.why_not(session.state(), target)
+	if not problem.is_empty():
+		toast(problem, "error")
+		Sfx.play("error")
+		return
+	if session.shared != null and not _friends_ready():
+		return
+	_drop_sheet()
+	hud.set_quiet(0)
+	view.call("enter_gate", func() -> void:
+		blink(func() -> void: session.dispatch({"type": "GATE", "body_id": target}), false, true)
+	)
+
+
 func close_map() -> void:
 	# 땅에 내려 있지 않으면 지도가 곧 바깥 풍경이라 접을 곳이 없다.
 	if not _map_open or session.state()["ship"]["mode"] != Schema.SURFACE:
@@ -1237,8 +1255,11 @@ func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = 
 	elif not _was_on_ground:
 		_map_open = false
 	_was_on_ground = on_ground
-	if ship["mode"] == Schema.FLIGHT:
+	if ship["mode"] == Schema.FLIGHT or ship["body_id"] != _here:
 		greeted_again.clear()
+	if on_ground and ship["body_id"] != _here:
+		_map_open = false          # 별문으로 건너왔다. 앞의 마을에서 펴 둔 지도는 접는다
+	_here = ship["body_id"]
 	var kind := "surface:%s" % ship["body_id"] if on_ground and not _map_open else "cosmos"
 	if kind == _view_kind and view != null:
 		view.call("on_state", state)
@@ -1252,6 +1273,7 @@ func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = 
 		_drop_sheet()
 		hush(false)
 		hud.set_quiet(0)
+	var passing := view is SurfaceView and kind.begins_with("surface")          # 땅에서 땅으로 곧장 옮기는 길은 별문뿐이다
 	_free_view()
 	_view_kind = kind
 	view = SurfaceView.new() if kind.begins_with("surface") else CosmosView.new()
@@ -1260,9 +1282,10 @@ func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = 
 		view.set("leaving", true)
 	elif view is SurfaceView:
 		view.map_step = step
+		view.passing = passing
 	hud.set_place(kind)
 	view.call("setup", session, _view_ui, self)
-	_curtain()
+	_curtain(passing)
 	_load_parcels.call_deferred()
 	_play_place(str(ship["body_id"]) if on_ground else "space")
 
@@ -1291,20 +1314,21 @@ func hush(on: bool) -> void:
 	ambience.hush(on)
 
 
-## 화면이 바뀔 때 짧게 어두워졌다 밝아진다.
-func _curtain() -> void:
-	_fade.color.a = 1.0
-	_fade.create_tween().tween_property(_fade, "color:a", 0.0, 0.5).set_ease(Tween.EASE_OUT)
+## 화면이 바뀔 때 짧게 어두워졌다 밝아진다. bright 면 별문의 빛처럼 종이 빛으로 덮는다
+func _curtain(bright: bool = false) -> void:
+	_fade.color = Color(Ui.PAPER if bright else Ui.NIGHT, 1.0)
+	_fade.create_tween().tween_property(_fade, "color:a", 0.0, 0.8 if bright else 0.5).set_ease(Tween.EASE_OUT)
 
 
 ## 눈을 한 번 감았다 뜨는 사이에 장면을 바꾼다.
 ## must: 눈을 감고 있던 중이면 버리지 않고 이어서 한 번 더 감는다(다른 컴퓨터에서 온 일).
-func blink(change: Callable, must: bool = false) -> void:
+func blink(change: Callable, must: bool = false, bright: bool = false) -> void:
 	if _blinking:
 		if must:
 			_next_blink = change
 		return
 	_blinking = true
+	_fade.color = Color(Ui.PAPER if bright else Ui.NIGHT, _fade.color.a)
 	var tween := _fade.create_tween()
 	tween.tween_property(_fade, "color:a", 1.0, 0.25).set_ease(Tween.EASE_IN)
 	tween.tween_callback(func() -> void:

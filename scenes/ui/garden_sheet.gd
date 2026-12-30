@@ -9,6 +9,9 @@ const Things := preload("res://src/content/home_things.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Ground := preload("res://src/content/home_ground.gd")
 const Home := preload("res://src/home/home.gd")
+const Gates := preload("res://src/home/gates.gd")
+const GateSheet := preload("res://scenes/ui/gate_sheet.gd")
+const Sfx := preload("res://src/ui/sfx.gd")
 
 const MODES: Array = [["put", "물건 놓기"], ["draw", "길 그리기"], ["dig", "땅 파기"]]
 const EACH := 8
@@ -447,6 +450,11 @@ func _card(kind: String, state: Dictionary) -> Button:
 	elif not mine and Things.of(kind).has("made"):
 		words = "%s + ?" % Ground.name_of(Things.of(kind)["made"][0])
 		why = Say.t("가마에 재료 둘을 넣어서 만들어요.")
+	elif not mine and kind == Gates.KIND:
+		words = Say.t("별문 짓기")
+		made.disabled = false          # 재료를 모으는 물건이라, 얼마나 모았는지 언제든 볼 수 있다
+		made.pressed.disconnect(hold.bind(kind))
+		made.pressed.connect(show_plan)
 	elif not mine:
 		why = Say.t("땅을 처음 파면 생겨요.")
 	var art := _dress(made, "home_" + kind, words, Ui.INK if mine else Ui.INK_SOFT)
@@ -455,6 +463,55 @@ func _card(kind: String, state: Dictionary) -> Button:
 	if used:
 		art.modulate.a = 0.45
 	return made
+
+
+## 별문 짓기. 쇠와 수정을 모으면 짓고, 지으면 바로 들고 놓을 자리를 고른다
+func show_plan() -> void:
+	_mode = "put"
+	_garden.drop()
+	Ui.clear(_box)
+	var home: Dictionary = _main.session.state()["home"]
+	var cost: Dictionary = _main.session.home.gate_cost()
+	var line := Ui.row(24)
+	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_box.add_child(line)
+	line.add_child(_art("home_" + Gates.KIND, 150.0))
+	var words := Ui.column(6)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(words)
+	words.add_child(Ui.title(Say.t("별문 짓기"), 34))
+	words.add_child(Ui.para(Say.t("이웃 마을과 곧장 이어지는 문이에요. 우주선 창문에는 수정과 같은 성분으로 만든 유리를 많이 써요."), 560.0))
+	var need := GateSheet.cost_row(cost, home["stock"].merged({"": 0}))
+	words.add_child(need)
+	var acts := Ui.row(12)
+	acts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(acts)
+	var make := _act(acts, Say.t("짓기"), "", build_gate, true)
+	make.disabled = not Gates.affords(home["stock"], cost)
+	if make.disabled:
+		_act(acts, Say.t("땅 파러 가기"), "", show_mode.bind("dig"))
+	_act(acts, Say.t("그만두기"), "", show_shelf)
+
+
+func build_gate() -> void:
+	var done: Dictionary = _main.session.dispatch({"type": "HOME_GATE"})
+	if not done["ok"]:
+		_main.toast(done["message"], "error")
+		Sfx.play("error")
+		return
+	Sfx.play("jingle")
+	hold(Gates.KIND)
+
+
+func _art(name_: String, side: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = Icons.thing(name_)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.custom_minimum_size = Vector2(side, side)
+	return art
 
 
 ## 물건을 들었다. id 를 주면 놓여 있던 것을 옮긴다. 판 자리는 옮기는 대신 들여다본다
@@ -471,13 +528,7 @@ func hold(kind: String, id: int = -1) -> void:
 	var line := Ui.row(24)
 	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_box.add_child(line)
-	var art := TextureRect.new()
-	art.texture = Icons.thing("home_" + kind)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	art.custom_minimum_size = Vector2(120, 120)
-	line.add_child(art)
+	line.add_child(_art("home_" + kind, 120.0))
 	var words := Ui.column(6)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -1,6 +1,6 @@
 extends RefCounted
 ## 항법 모듈. 계약: apply(state, command) -> {ok, code, message, state}, step(state) -> state
-## 명령: TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE, GOAL, GOAL_TOLD
+## 명령: TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, GATE(별문으로 건너가기), RESUPPLY, SET_TARGET, SET_POSE, GOAL, GOAL_TOLD
 ## 입력 상태는 수정하지 않는다. 실패하면 원래 상태를 그대로 돌려준다.
 
 const Say := preload("res://src/core/say.gd")
@@ -12,6 +12,7 @@ const Postage := preload("res://src/navigation/postage.gd")
 const Goal := preload("res://src/navigation/goal.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const Own := preload("res://src/content/own_world.gd")
+const Gates := preload("res://src/home/gates.gd")
 
 var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
 var postage: RefCounted                  ## 편지를 전하러 가는 길에 우체국이 우표값을 돕는 규칙
@@ -103,6 +104,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _land(state, command)
 		"TAKEOFF":
 			return _takeoff(state)
+		"GATE":
+			return _gate(state, command)
 		"RESUPPLY":
 			return _resupply(state)
 		"SET_TARGET":
@@ -124,27 +127,45 @@ func step(state: Dictionary) -> Dictionary:
 		drift.stopped(next)
 	if ship["travel_ticks_remaining"] <= 0:
 		var arrived: String = ship["destination_id"]
-		ship["body_id"] = arrived
 		ship["destination_id"] = null
 		ship["origin_id"] = null
 		ship["travel_ticks_remaining"] = 0
 		ship["travel_ticks_total"] = 0
 		ship["mode"] = Schema.ORBIT
-		if ship["target_id"] == arrived:
-			ship["target_id"] = null
-		var discovered: Array = next["discovered"]
-		var first_visit := arrived not in discovered
-		if first_visit:
-			discovered.append(arrived)
-		var gift: String = drift.arrived(next)
-		Schema.add_log(next, "ARRIVAL", Say.t("%s 도착했어요.") % (Say.named(_catalog.short_name(arrived)) + Say.t("에")), arrived)
-		if not gift.is_empty():
-			Schema.add_log(next, "HELP", gift, arrived)
-		if Goal.arrive(next, arrived):
-			Schema.add_log(next, "GOAL", Say.t("목표로 꽂아 둔 곳에 닿았어요! 엽서에 오늘의 소인을 찍었어요."), arrived)
-		if _letters != null:
-			_letters.grant(next, "arrive:%s" % arrived)
+		_arrive(next, arrived)
 	return next
+
+
+## 그곳에 닿았다. 로켓으로 날아왔든 별문으로 건너왔든 똑같이 적는다
+func _arrive(next: Dictionary, arrived: String) -> void:
+	var ship: Dictionary = next["ship"]
+	ship["body_id"] = arrived
+	if ship["target_id"] == arrived:
+		ship["target_id"] = null
+	if arrived not in next["discovered"]:
+		next["discovered"].append(arrived)
+	var gift: String = drift.arrived(next)
+	Schema.add_log(next, "ARRIVAL", Say.t("%s 도착했어요.") % (Say.named(_catalog.short_name(arrived)) + Say.t("에")), arrived)
+	if not gift.is_empty():
+		Schema.add_log(next, "HELP", gift, arrived)
+	if Goal.arrive(next, arrived):
+		Schema.add_log(next, "GOAL", Say.t("목표로 꽂아 둔 곳에 닿았어요! 엽서에 오늘의 소인을 찍었어요."), arrived)
+	if _letters != null:
+		_letters.grant(next, "arrive:%s" % arrived)
+
+
+## 별문으로 건너간다. 땅에서 땅으로 곧장 가고 연료를 쓰지 않는다. 로켓도 함께 지나간다
+func _gate(state: Dictionary, command: Dictionary) -> Dictionary:
+	var target: Variant = command.get("body_id")
+	if state["ship"]["mode"] != Schema.SURFACE:
+		return _error(state, "INVALID_MODE", Say.t("내려 있을 때만 별문으로 건너갈 수 있어요."))
+	var problem: String = Gates.why_not(state, target)
+	if not problem.is_empty() or not _catalog.has_body(target):
+		return _error(state, "NO_GATE", problem)
+	var next := state.duplicate(true)
+	next["lost"]["spent"] = 0
+	_arrive(next, target)
+	return Schema.result(true, "OK", _unload(next, target), next)
 
 
 func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
@@ -206,14 +227,18 @@ func _land(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_MODE", Say.t("이미 %s에 내려 있어요.") % name)
 	var next := state.duplicate(true)
 	next["ship"]["mode"] = Schema.SURFACE
-	# 어디에 내렸는지는 화면이 큰 글씨로 알려 주므로, 쪽지에는 새로 생긴 일만 적는다.
+	return Schema.result(true, "OK", _unload(next, target), next)
+
+
+## 땅에 발을 디뎠다. 지구면 우체국이 짐을 채워 준다. 어디에 내렸는지는 화면이 큰 글씨로 알려 주므로, 쪽지에 띄울 글(돌려주는 값)에는 새로 생긴 일만 적는다.
+func _unload(next: Dictionary, target: String) -> String:
 	var message := ""
 	if target == _balance.resupply_body():
 		var added := _refill(next)
 		if not added.is_empty():
 			message = Say.t("우체국에서 짐을 채웠어요: %s.") % Say.listed(added)
-	Schema.add_log(next, "LANDING", (Say.t("%s에 내렸어요. %s") % [name, message]).strip_edges(), target)
-	return Schema.result(true, "OK", message, next)
+	Schema.add_log(next, "LANDING", (Say.t("%s에 내렸어요. %s") % [_catalog.short_name(target), message]).strip_edges(), target)
+	return message
 
 
 func _takeoff(state: Dictionary) -> Dictionary:

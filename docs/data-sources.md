@@ -401,6 +401,8 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - **감람석 운석**(팔라사이트)이 핵과 맨틀 사이에서 왔다는 것은 아직 이야기가 갈려 "왔을지 몰라요"라고 적습니다: [런던 자연사박물관](https://www.nhm.ac.uk/discover/types-of-meteorites.html), [NASA NTRS](https://ntrs.nasa.gov/citations/19840045323).
 - **나침반**: 핵에서 녹은 쇠가 흐르며 지구의 자기장을 만듭니다: NASA의 [Earth's Magnetosphere](https://science.nasa.gov/science-research/earth-science/earths-magnetosphere-protecting-our-planet-from-harmful-space-energy/). **망원경**과 갈릴레이의 1610년: [NASA](https://www.nasa.gov/general/415-years-ago-astronomer-galileo-discovers-jupiters-moons/).
 
+- **별문**(`scenes/ui/garden_sheet.gd`, `gate_sheet.gd`): 석영 유리가 수정과 같은 이산화 규소로 된 유리인 것은 위키백과의 [Fused quartz](https://en.wikipedia.org/wiki/Fused_quartz), 아폴로부터 우주 정거장까지 우주선 창문에 가장 많이 쓰인 투명한 재료인 것은 NASA NTRS의 [20160010278](https://ntrs.nasa.gov/citations/20160010278)과 [20170005664](https://ntrs.nasa.gov/citations/20170005664). 다른 재료를 쓴 창문도 있어 "많이 써요"라고 적습니다. **웜홀**이 일반 상대성 이론에서 나온 가설인 것은 위키백과의 [Wormhole](https://en.wikipedia.org/wiki/Wormhole), 관측된 증거가 없는 것은 [포츠머스 대학교의 글](https://www.port.ac.uk/news-events-and-blogs/blogs/academic-expertise/wormholes-may-not-exist-weve-found-they-reveal-something-deeper-about-time-and-the-universe)(2026-01-15). 별문과 짝문, 드는 재료의 수는 게임이 지은 것입니다.
+
 ### 손님의 이야기
 
 내 행성에 놀러 온 이웃이 하는 말(`src/content/home_guests.gd`)에 새로 들어간 것을 확인한 곳입니다(2026-12-31). 수성의 온도, 목성의 하루, 이오의 화산, 시리우스의 50년, 플레이아데스가 한 구름에서 태어난 것, 두 해와 두 그림자, 박자를 맞춰 도는 일곱 행성, 1초에 160번 도는 별, 안드로메다의 250만 광년은 다른 절에서 이미 확인한 것입니다. 부탁과 물건은 게임이 지은 것입니다.

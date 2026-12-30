@@ -30,6 +30,7 @@ const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
 const SeatSheet := preload("res://scenes/ui/seat_sheet.gd")
 const VisitorsSheet := preload("res://scenes/ui/visitors_sheet.gd")
 const PlaySheet := preload("res://scenes/ui/play_sheet.gd")
+const GateSheet := preload("res://scenes/ui/gate_sheet.gd")
 const PlaySlip := preload("res://scenes/ui/play_slip.gd")
 const GameSheet := preload("res://scenes/games/game_sheet.gd")
 const Stand := preload("res://src/home/stand.gd")
@@ -522,7 +523,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1214,6 +1215,102 @@ func _dig_down() -> void:
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
 	_check(_main.sheet() == null and garden.hole < 0 and garden.kind.is_empty(), "종이를 접는다")
+
+
+## 별문을 짓고, 세우고, 짝문을 부치고, 건너갔다가 돌아온다
+func _through_gate() -> void:
+	_note("■ 별문")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["world_seed"] = 11
+		state["ship"]["fuel"] = 30
+		state["colonies"].erase(Own.PLANET)
+		state["bonds"] = {"sol.earth.moon": Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true), "sol.mars": Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)}
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+		state["home"]["stock"] = {"iron": 5, "quartz": 9})
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var garden: Node3D = view.garden
+	view.decorate()
+	await _wait(0.3)
+	_main.sheet()._page = 1
+	_main.sheet().show_shelf()
+	await _wait(0.3)
+	await _click(_marked("kind", "stargate").get_global_rect().get_center())
+	await _wait(0.3)
+	if not _check(_marked("act", "짓기").disabled and _find("땅 파러 가기") != null, "재료가 모자라면 얼마나 모았는지 보여 주고, 땅을 파러 갈 수 있다"):
+		return
+	await _shot("gate_plan")
+	var rich: Dictionary = _state().duplicate(true)
+	rich["home"]["stock"] = {"iron": 8, "quartz": 8}
+	_main.session.router.restore(rich)
+	_main.sheet().show_plan()
+	await _wait(0.3)
+	await _press("짓기")
+	await _wait(0.3)
+	_check(_state()["home"]["gate"] and garden.kind == "stargate" and _state()["home"]["stock"] == {"iron": 2, "quartz": 4}, "지으면 바로 들고 놓을 자리를 고른다: %s" % [_state()["home"]["stock"]])
+	var way := _dry_field(view.world)
+	view.walker.put(Vector2.from_angle(way) * 34.0, Vector2.from_angle(way))
+	_check(await _until(func() -> bool: return garden.problem.is_empty(), 3.0), "세울 수 있는 자리다: %s" % garden.problem)
+	await _press("놓기")
+	await _wait(0.6)
+	var id := -1
+	for one: int in garden.things:
+		if garden.things[one]["kind"] == "stargate":
+			id = one
+	if not _check(id >= 0, "별문을 세웠다"):
+		return
+	_main.close_sheet()
+	await _wait(0.4)
+	_check(not garden.things[id]["node"].get_node("disc").visible, "짝문이 없으면 문 안이 비어 있다")
+	_beside_thing(view, id)
+	await _wait(0.6)
+	_check(view._use.get("kind", "") == "thing" and view._use.get("index", -1) == id, "문 앞에 서면 노선도를 펼 수 있다고 알려 준다: %s" % [view._use])
+	await _press_use()
+	await _wait(0.5)
+	if not _check(_main.sheet() is GateSheet, "별문 노선도가 펴진다"):
+		return
+	await _click(_marked("act", "join").get_global_rect().get_center())
+	await _wait(0.4)
+	_check(_marked("act", "send").disabled, "마을을 고르기 전에는 부치기 단추가 쉰다")
+	await _click(_marked("place", "sol.mars").get_global_rect().get_center())
+	await _wait(0.2)
+	await _shot("gate_pick")
+	await _press("부치기")
+	await _wait(1.0)
+	_check(_state()["home"]["gates"] == ["sol.mars"] and garden.things[id]["node"].get_node("disc").visible, "짝문을 부치면 문 안에 빛이 돈다")
+	await _shot("gate_map")
+	await _click(_marked("act", "part").get_global_rect().get_center())
+	await _wait(0.3)
+	await _click(_marked("place", "sol.mars").get_global_rect().get_center())
+	await _wait(0.3)
+	_check(_state()["home"]["gates"].is_empty() and int(_state()["home"]["stock"]["iron"]) == 2, "거두면 재료가 돌아온다")
+	await _click(_marked("act", "join").get_global_rect().get_center())
+	await _wait(0.3)
+	await _click(_marked("place", "sol.mars").get_global_rect().get_center())
+	await _press("부치기")
+	await _wait(1.0)
+	var fuel: int = _state()["ship"]["fuel"]
+	var before := view.get_instance_id()          # 건너가면 앞의 화면은 사라지므로 번호로만 견준다
+	await _click(_marked("place", "sol.mars").get_global_rect().get_center())
+	_check(await _until(func() -> bool: return _state()["ship"]["body_id"] == "sol.mars" and _main.view.get_instance_id() != before and _main.view.get("walker") != null, 5.0), "문으로 뛰어들면 화성이다")
+	view = _main.view
+	_check(await _until(func() -> bool: return not view._landing and not view.walker.frozen and view.walker.perch == null, 6.0), "로켓이 내리는 장면 없이 문에서 걸어 나온다")
+	_check(_state()["ship"]["fuel"] == fuel, "연료를 쓰지 않는다")
+	_check(view._gate != null and view.walker.flat().distance_to(view.world.gate) < 12.0, "짝문 앞에 선다")
+	await _wait(0.5)
+	await _shot("gate_there")
+	var stood: Vector2 = view.walker.flat()
+	await _hold(KEY_W, 0.8)
+	_check(view.walker.flat().distance_to(stood) > 1.5, "나와서 바로 걸을 수 있다")
+	view._walk_to_pin("gate")
+	var there := view.get_instance_id()
+	_check(await _until(func() -> bool: return _state()["ship"]["body_id"] == Own.PLANET and _main.view.get_instance_id() != there and _main.view.get("garden") != null, 15.0), "문의 이름표를 누르면 걸어가서 내 행성으로 돌아온다")
+	view = _main.view
+	_check(await _until(func() -> bool: return not view._landing and not view.walker.frozen, 6.0) and view.walker.flat().distance_to(view.garden.things[id]["flat"]) < 14.0, "내 행성의 별문 앞에 선다")
+	await _shot("gate_back")
 
 
 func _hang_plays() -> void:
@@ -2863,7 +2960,7 @@ func _base() -> void:
 	_check(found, "E 로 둘러보면 더미가 보인다")
 	await _wait(0.6)
 	var placed := false
-	for turn: int in range(4):                       # 돌던 카메라가 멈추며 더미가 지평선 뒤로 넘어갔으면 조금 되돌아본다
+	for turn: int in range(14):                      # 돌던 카메라가 멈추며 더미가 지평선 뒤로 넘어갔으면 조금씩 되돌아본다. 바쁜 컴퓨터에서는 많이 지나친다
 		# 눈에 보인 바로 그 자리를 먼저 누른다. 멀리 납작하게 보이는 더미는 화면을 듬성듬성 훑으면 놓친다
 		var spots: Array = [[PlanetMap.cell_of(PlanetMap.from_sphere(seen_at.normalized())), seen_at]] if found else []
 		for cell: Vector2i in _cells_on_screen(view):
@@ -2890,7 +2987,7 @@ func _base() -> void:
 			break
 		await _hold(KEY_Q, 0.12)
 		await _wait(0.5)
-	_check(placed, "더미를 눌러 채굴기를 짓는다")
+	_check(placed, "더미를 눌러 채굴기를 짓는다%s" % ("" if placed else " (땅 번호 %d)" % int(_state()["world_seed"])))
 	await _click(Vector2(700, 420), MOUSE_BUTTON_RIGHT)
 	_check(view.yard.build_type.is_empty(), "오른쪽 단추로 짓기를 그만둔다")
 	await _press("살림", _main.sheet())

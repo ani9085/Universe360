@@ -8,6 +8,7 @@ extends Node
 ## 재는 법: 한쪽 모형의 꼭짓점이 다른 쪽 모형의 속에 들어 있으면, 겉까지 가장 가까운 거리를 파고든 깊이(m)로 본다.
 
 const Shots := preload("res://src/dev/shots.gd")
+const Schema := preload("res://src/contracts/schema.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
@@ -297,7 +298,9 @@ func _world(place: String) -> void:
 	if place.begins_with(MINE):
 		await _shots._mine("land", PackedStringArray(["land", "reach=" + place.trim_prefix(MINE), "things=%d" % Things.order().size(), "holes=6", "all"] + (["draw"] if not OS.has_environment("BARE") else [])))      # BARE=1 이면 선을 긋지 않은 땅을 재어 견준다
 	else:
-		_shots._stage(place, true)
+		_shots._stage(place, true, func(state: Dictionary) -> void:              # 마을에는 별문의 짝문도 세워 두고 잰다
+			state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+			state["home"].merge({"gate": true, "gates": [place]}, true))
 	await get_tree().create_timer(0.3).timeout
 	var view: Node = _main.view
 	for _wait: int in range(900):
@@ -366,6 +369,8 @@ func _things(view: Node, place: String) -> Array:
 	if view.garden == null:
 		out.append(_gather("돌림판", view._wheel))
 		out.append(_gather("놀이 보따리", view._mat))
+	if view._gate != null:
+		out.append(_gather("짝문", view._gate))
 	else:
 		out.append(_gather("행성 오르골", view.garden.fixed[0]))
 		out.append(_gather("햇빛 모으개", view.garden.fixed[1]))

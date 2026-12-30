@@ -7,6 +7,7 @@ const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
 const Stand := preload("res://src/home/stand.gd")
+const Gates := preload("res://src/home/gates.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Ground := preload("res://src/content/home_ground.gd")
 const Guests := preload("res://src/content/home_guests.gd")
@@ -36,6 +37,7 @@ static func run(t: RefCounted) -> void:
 	_kiln(t)
 	_guests(t)
 	_plays(t)
+	_gates(t)
 	_sunlight(t)
 	_names(t)
 	_saves(t)
@@ -74,6 +76,96 @@ static func _landed(star: String = "yellow", reach: int = 2) -> RefCounted:
 
 static func _put(session: RefCounted, kind: String, at: Array, turn: int = 0) -> Dictionary:
 	return session.dispatch({"type": "HOME_PUT", "kind": kind, "at": at, "turn": turn})
+
+
+## 별문: 재료로 짓고, 아는 마을에 짝문을 부치고, 연료 없이 오간다
+static func _gates(t: RefCounted) -> void:
+	var mars := "sol.mars"
+	var moon := "sol.earth.moon"
+	var session := _landed()
+	var full := {"iron": 40, "quartz": 40}
+	var give := func(change: Dictionary) -> void:
+		var state: Dictionary = session.state()
+		state["home"].merge(change, true)
+		session.router.restore(state)
+	var know := func(place: String, points: int) -> void:
+		var state: Dictionary = session.state()
+		state["bonds"][place] = Schema.new_bond()
+		state["bonds"][place]["points"] = points
+		session.router.restore(state)
+	t.eq([session.state()["home"]["gate"], session.state()["home"]["gates"]], [false, []], "처음에는 별문도 짝문도 없다")
+	t.eq(session.dispatch({"type": "HOME_GATE"})["code"], "EMPTY", "재료가 없으면 짓지 못한다")
+	t.ok(not Things.owned(session.state(), Gates.KIND, session.balance) and not _put(session, Gates.KIND, [900, 0])["ok"], "짓기 전에는 세울 수 없다")
+	give.call({"stock": full.duplicate()})
+	t.ok(session.dispatch({"type": "HOME_GATE"})["ok"], "쇠와 수정으로 짓는다")
+	var cost: Dictionary = session.home.gate_cost()
+	t.eq(session.state()["home"]["stock"], {"iron": 40 - int(cost["iron"]), "quartz": 40 - int(cost["quartz"])}, "든 만큼만 줄어든다")
+	t.eq(session.dispatch({"type": "HOME_GATE"})["code"], "KNOWN", "두 번 짓지 않는다")
+	know.call(mars, 20)
+	t.eq(session.dispatch({"type": "HOME_JOIN", "place": mars})["code"], "LOCKED", "별문을 세우기 전에는 짝문을 부치지 못한다")
+	t.ok(_put(session, Gates.KIND, [900, 0])["ok"], "세운다")
+	t.ok(not _put(session, Gates.KIND, [0, 900])["ok"], "별문은 하나뿐이다")
+	know.call(moon, 19)
+	for wrong: Variant in [moon, "sol.venus", Own.PLANET, "없는 곳", 3, null]:
+		t.eq(session.dispatch({"type": "HOME_JOIN", "place": wrong})["code"], "INVALID_TARGET", "아는 사이가 된 마을에만 부친다: %s" % str(wrong))
+	t.eq(session.dispatch({"type": "GATE", "body_id": mars})["code"], "NO_GATE", "짝문이 없는 곳에는 가지 못한다")
+	var before: Dictionary = session.state()["home"]["stock"].duplicate()
+	t.ok(session.dispatch({"type": "HOME_JOIN", "place": mars})["ok"], "아는 마을에 부친다")
+	t.eq(session.dispatch({"type": "HOME_JOIN", "place": mars})["code"], "INVALID_TARGET", "같은 곳에 두 번 부치지 않는다")
+	t.ok(session.dispatch({"type": "HOME_PART", "place": mars})["ok"], "거둔다")
+	t.eq([session.state()["home"]["stock"], session.state()["home"]["gates"]], [before, []], "거두면 재료가 모두 돌아온다")
+	t.eq(session.dispatch({"type": "HOME_PART", "place": mars})["code"], "INVALID_TARGET", "없는 짝문은 거두지 못한다")
+	session.dispatch({"type": "HOME_JOIN", "place": mars})
+	# 건너가기
+	var fuel: int = session.state()["ship"]["fuel"]
+	var went: Dictionary = session.dispatch({"type": "GATE", "body_id": mars})
+	var there: Dictionary = session.state()
+	t.ok(went["ok"] and there["ship"]["body_id"] == mars and there["ship"]["mode"] == Schema.SURFACE, "땅에서 땅으로 곧장 건너간다")
+	t.eq(there["ship"]["fuel"], fuel, "연료를 쓰지 않는다")
+	t.ok(mars in there["discovered"] and there["colonies"].has(mars), "처음 온 곳이면 발견으로 적고 기지 터를 잡는다")
+	t.ok(Schema.validate_state(there).is_empty(), "건너온 상태가 올바르다: %s" % str(Schema.validate_state(there)))
+	know.call(moon, 20)
+	t.eq(session.dispatch({"type": "GATE", "body_id": moon})["code"], "NO_GATE", "마을에서 다른 마을로는 이어지지 않는다")
+	t.ok(session.dispatch({"type": "GATE", "body_id": Own.PLANET})["ok"] and session.state()["ship"]["body_id"] == Own.PLANET, "내 행성으로 돌아온다")
+	t.eq(session.dispatch({"type": "GATE", "body_id": Own.PLANET})["code"], "NO_GATE", "선 자리에서 제자리로 가지는 않는다")
+	for wrong: Variant in [3, null, {}]:
+		t.eq(session.dispatch({"type": "GATE", "body_id": wrong})["code"], "NO_GATE", "이상한 값: %s" % str(wrong))
+	# 거두어 넣은 문
+	var id := -1
+	for thing: Dictionary in session.state()["home"]["things"]:
+		if thing["kind"] == Gates.KIND:
+			id = thing["id"]
+	session.dispatch({"type": "GATE", "body_id": mars})
+	give.call({"things": session.state()["home"]["things"].filter(func(thing: Dictionary) -> bool: return thing["id"] != id)})
+	t.eq(session.dispatch({"type": "GATE", "body_id": Own.PLANET})["code"], "NO_GATE", "내 행성의 문을 거두어 넣었으면 건너오지 못한다")
+	t.ok(session.dispatch({"type": "TAKEOFF"})["ok"], "그래도 로켓으로 떠날 수 있다")
+	t.eq(session.dispatch({"type": "GATE", "body_id": Own.PLANET})["code"], "INVALID_MODE", "하늘에서는 문으로 가지 못한다")
+	# 지구로 건너가면 우체국이 짐을 채워 준다
+	var home_again := _landed()
+	var state: Dictionary = home_again.state()
+	state["home"].merge({"gate": true, "gates": ["sol.earth"], "things": [{"id": 1, "kind": Gates.KIND, "at": [900, 0], "turn": 0}]}, true)
+	state["ship"]["fuel"] = 1
+	home_again.router.restore(state)
+	t.ok(home_again.dispatch({"type": "GATE", "body_id": "sol.earth"})["ok"] and int(home_again.state()["ship"]["fuel"]) > 1, "지구로 건너가도 우체국이 연료를 채워 준다")
+	# 몇 곳까지
+	var many := _landed()
+	state = many.state()
+	state["home"].merge({"gate": true, "stock": {"iron": 90, "quartz": 90}, "things": [{"id": 1, "kind": Gates.KIND, "at": [900, 0], "turn": 0}]}, true)
+	var places: Array = many.worlds.world_ids().filter(func(one: String) -> bool: return one != Own.PLANET).slice(0, many.home.gates_most() + 1)
+	for place: String in places:
+		state["bonds"][place] = Schema.new_bond()
+		state["bonds"][place]["points"] = 40
+	many.router.restore(state)
+	for place: String in places.slice(0, -1):
+		t.ok(many.dispatch({"type": "HOME_JOIN", "place": place})["ok"], "부친다: %s" % place)
+	t.eq(many.dispatch({"type": "HOME_JOIN", "place": places[-1]})["code"], "FULL", "%d곳까지" % many.home.gates_most())
+	# 저장
+	state = many.state()
+	t.eq(Schema.validate_state(state), "", "저장할 수 있다")
+	for wrong: Dictionary in [{"gate": 1}, {"gates": {}}, {"gates": [mars, mars]}, {"gates": [3]}, {"gates": range(Schema.GATES + 1).map(func(one: int) -> String: return str(one))}]:
+		var broken: Dictionary = many.state()
+		broken["home"].merge(wrong, true)
+		t.ok(not Schema.validate_state(broken).is_empty(), "틀린 저장을 받지 않는다: %s" % str(wrong).left(40))
 
 
 ## 손님: 누가 오는지, 부탁이 이루어졌는지, 답례와 다음 손님
@@ -334,8 +426,8 @@ static func _stars(t: RefCounted) -> void:
 
 
 static func _table(t: RefCounted) -> void:
-	t.eq(Things.THINGS.size(), 45, "물건은 마흔다섯 가지")
-	var first: Array = Things.order().filter(func(kind: String) -> bool: return not Things.of(kind).has("from") and not Things.of(kind).has("made") and kind != "kiln")
+	t.eq(Things.THINGS.size(), 46, "물건은 마흔여섯 가지")
+	var first: Array = Things.order().filter(func(kind: String) -> bool: return not Things.of(kind).has("from") and not Things.of(kind).has("made") and kind not in ["kiln", Gates.KIND])
 	t.eq(first.size(), 13, "처음부터 있는 것은 여덟과 손님맞이 다섯")
 	var shown: Array = []
 	for page: Array in Things.pages():

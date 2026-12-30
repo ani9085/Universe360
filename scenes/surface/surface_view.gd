@@ -24,6 +24,8 @@ const ChiefSlip := preload("res://scenes/ui/chief_slip.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const LightMail := preload("res://src/content/light_mail.gd")
 const LostRack := preload("res://scenes/surface/lost_rack.gd")
+const Stargate := preload("res://scenes/surface/stargate.gd")
+const Gates := preload("res://src/home/gates.gd")
 const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 const BaseSheet := preload("res://scenes/ui/base_sheet.gd")
 const Games := preload("res://scenes/games/registry.gd")
@@ -65,6 +67,7 @@ const WHEEL_REACH := 8.5
 const ROAD_REACH := 9.5
 const MAT_REACH := 8.5
 const RACK_REACH := 8.5
+const GATE_REACH := 10.5
 const SHIP_REACH := 17.0
 const SHIP_HEIGHT := 19.0
 const SHIP_RADIUS := 4.2
@@ -82,6 +85,7 @@ const Guest := preload("res://scenes/surface/guest.gd")
 const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
 const SeatSheet := preload("res://scenes/ui/seat_sheet.gd")
 const VisitorsSheet := preload("res://scenes/ui/visitors_sheet.gd")
+const GateSheet := preload("res://scenes/ui/gate_sheet.gd")
 const StandPlay := preload("res://scenes/surface/stand_play.gd")
 const Stand := preload("res://src/home/stand.gd")
 const PlaySheet := preload("res://scenes/ui/play_sheet.gd")
@@ -138,6 +142,7 @@ var _mat: Node3D              ## 멍석에 펴 둔 놀이 보따리
 var _rack: Node3D             ## 주소가 지워진 편지를 모으는 분류대. 지구에만 있다
 var _idle := 0.0              ## 아무 일 없이 걷거나 서 있은 시간(초)
 var _road_door: Node3D        ## 별길 달리기를 하는 문
+var _gate: Node3D             ## 내 행성에서 부친 짝문
 var _use: Dictionary = {}     ## 지금 할 수 있는 일 {kind, words, index}
 var _began := 0                    ## 지금 놀이를 시작한 시각(tick)
 var _waded := Vector3.INF         ## 냇물이나 다리 위에서 말을 걸어 마른 자리로 비켜서기 시작한 곳
@@ -166,6 +171,7 @@ var _told_doing := -1
 var _lift := 0.0              ## 땅에서 떠 있는 높이(m). 용암을 뛰어넘는 동안 친구에게도 그렇게 보인다
 var leaving := false          ## 떠나는 장면만 보여 주려고 연 화면
 var map_step := {}            ## 이 마을에서 지도만 보고 돌아온 자리
+var passing := false          ## 별문으로 건너온 화면. 로켓이 내리는 장면 대신 문에서 걸어 나온다
 var announcing: bool:         ## 도착한 곳의 이름이 하늘에 떠 있는 동안
 	get:
 		return is_instance_valid(_title) and not _title.is_queued_for_deletion()
@@ -185,7 +191,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	add_child(world)
 	world.build(_place, {"catalog": session.catalog, "ephemeris": session.ephemeris, "jd": session.current_jd()},
 			{"seed": land.get("seed", 1), "version": land.get("generator_version", Terrain.GENERATOR_VERSION), "deposits": land.get("deposits", []),
-			"buildings": land.get("buildings", []).map(BaseYard._center)})
+			"buildings": land.get("buildings", []).map(BaseYard._center), "gate": Gates.at(state, _place)})
 	_boxed = session.balance.has_box(_place, Schema.bond_of(state, _place))
 	if _boxed:
 		world.change_symbol("starbox")
@@ -228,6 +234,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		_lay_mat()
 		_stand_road_door()
 		_stand_rack()
+		_stand_gate()
 	_bring_friends(state)
 	_build_ship()
 	for home: Dictionary in world.homes:
@@ -235,7 +242,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	if world.symbol != null:
 		_see.add(world.symbol)
 	_see.add(_ship.body)
-	for made: Node3D in [_wheel, _mat, _rack]:
+	for made: Node3D in [_wheel, _mat, _rack, _gate]:
 		if made != null:
 			_see.add(made)
 	for piece: Node3D in (_road_door.get_children() if _road_door != null else []):
@@ -274,6 +281,10 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 				_show_help()
 			map_step = {}
 			return
+	if passing and not _door().is_empty():
+		_come_through()
+		_show_help()
+		return
 	_face_someone(STAND[clampi(main.link.seat, 0, STAND.size() - 1)])
 	if leaving:
 		walker.hero.visible = false
@@ -589,6 +600,110 @@ func _step_out() -> void:
 	walker.reach = 50.0
 	walker.tilt = 0.27
 	walker.frozen = _main.overlay_open()
+
+
+## 별문이 선 자리와 곁의 넓이. 이곳에 문이 없으면 빈 것
+func _door() -> Dictionary:
+	if garden == null:
+		return {} if _gate == null else {"at": _gate.global_transform}
+	for id: int in garden.things:
+		if garden.things[id]["kind"] == Stargate.MODEL:
+			return {"at": garden.things[id]["stood"]}
+	return {}
+
+
+## 문의 앞(-1)과 뒤(1) 가운데 주인공이 선 쪽, 또는 걸어 나오기 좋은 쪽
+func _door_side(at: Transform3D, coming: bool) -> float:
+	if not coming:
+		return -1.0 if (at.affine_inverse() * walker.hero.global_position).z < 0.0 else 1.0
+	var best := -1.0
+	var least := INF
+	for side: float in [-1.0, 1.0]:
+		var spot := Stargate.on_way(at, side, 0.0)
+		var way := spot.normalized()
+		var flat := PlanetMap.from_sphere(way)
+		var cost: float = RADIUS * way.angle_to(walker.beside_walls(way)) * 4.0 + flat.length() * 0.05 + (100.0 if world.is_wet(flat) else 0.0)
+		if cost < least:
+			least = cost
+			best = side
+	return best
+
+
+## 별문으로 뛰어든다. 문 속의 빛이 화면을 덮을 즈음에 done 을 부른다
+func enter_gate(done: Callable) -> void:
+	var door := _door()
+	_hide_title()
+	_landing = true
+	walker.stop()
+	walker.frozen = true
+	Sfx.play("whoosh")
+	if door.is_empty() or Settings.value("calm"):
+		done.call()
+		return
+	var at: Transform3D = door["at"]
+	var side := _door_side(at, false)
+	var from: Vector3 = walker.hero.global_position
+	var up := at.basis.y.normalized()
+	var face := Walker.tangent(at.origin - from, up)
+	walker.perch_middle = at * Vector3(0.0, 0.6, 0.0)
+	walker.reach = minf(walker.reach, 34.0)
+	walker.hero.feel("happy", 3.0)
+	walker.hero.bob()
+	var move := func(part: float) -> void:
+		var spot := from.lerp(Stargate.on_way(at, side, part), smoothstep(0.0, 0.5, part)) if part < 0.5 else Stargate.on_way(at, side, part)
+		walker.perch = Transform3D(Basis.looking_at(face, up), spot)
+	move.call(0.0)
+	var tween := create_tween()
+	tween.tween_method(move, 0.0, 1.0, 0.75).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_callback(done).set_delay(0.45)
+	tween.tween_callback(func() -> void: walker.hero.visible = false)
+
+
+## 별문에서 걸어 나온다. 여럿이면 저마다 옆으로 비켜 선다
+func _come_through() -> void:
+	var at: Transform3D = _door()["at"]
+	var side := _door_side(at, true)
+	var aside: float = [0.0, 3.0, -3.0, 5.6][clampi(_main.link.seat, 0, 3)]
+	var end: Vector3 = walker.beside_walls(Stargate.on_way(at, side, 0.0, aside).normalized())
+	var flat := PlanetMap.from_sphere(end)
+	var door := PlanetMap.from_sphere(at.origin.normalized())
+	walker.put(flat, flat - door)
+	# 카메라는 문 앞쪽 비스듬한 데서 문과 걸어 나오는 얼굴을 함께 본다
+	var out: Vector3 = walker.heading
+	var look := out
+	var most := -INF
+	for turn: float in [2.3, -2.3, 1.9, -1.9, 2.7, -2.7]:
+		walker.ahead = out.rotated(walker.normal, turn)
+		var worth: float = minf(walker.room_behind(), 4.0) - absf(absf(turn) - 2.3)
+		if worth > most + 0.01:
+			most = worth
+			look = walker.ahead
+	walker.ahead = look
+	walker.reach = 44.0
+	walker.tilt = 0.24
+	walker.hero.visible = true
+	_show_title(false)
+	if Settings.value("calm"):
+		_step_out()
+		return
+	walker.frozen = true
+	var up := at.basis.y.normalized()
+	var face := Walker.tangent(end * at.origin.length() - at.origin, up)
+	walker.perch_middle = end * at.origin.length()
+	var move := func(part: float) -> void:
+		walker.perch = Transform3D(Basis.looking_at(face, up), Stargate.on_way(at, side, 1.0 - part, aside))
+	move.call(0.0)
+	var tween := create_tween()
+	tween.tween_interval(0.35)
+	tween.tween_callback(func() -> void: walker.hero.bob())
+	tween.tween_method(move, 0.0, 1.0, 0.75).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(func() -> void:
+		walker.perch = null
+		walker.put(flat, flat - door)
+		walker.ahead = look
+		walker.glide()
+		_step_out()
+	)
 
 
 ## 이륙 장면을 보여 준 뒤 done 을 부른다.
@@ -934,6 +1049,15 @@ func _stand_rack() -> void:
 	_rack.fill(_session.state(), _session.worlds.world_ids())
 
 
+## 내 행성에서 부친 짝문
+func _stand_gate() -> void:
+	if world.gate == Vector2.INF:
+		return
+	_gate = Stargate.make(true)
+	add_child(_gate)
+	_gate.transform = world.gate_at
+
+
 ## 주인을 찾은 봉투를 꽂거나, 다음 편지를 꺼내 본다
 func open_rack() -> void:
 	_hide_title()
@@ -1242,7 +1366,7 @@ func _uses(pressed_ship: bool = false) -> Array:
 		out.append({"kind": "talk", "index": near, "words": words, "far": -1.0 if first else far})
 	if garden != null:
 		out.append_array(garden.uses(here))
-	for stand: Array in [["wheel", _wheel_flat, WHEEL_REACH], ["road", world.road_door, ROAD_REACH], ["bundle", world.mat, MAT_REACH], ["rack", world.rack, RACK_REACH]] if garden == null else []:
+	for stand: Array in [["wheel", _wheel_flat, WHEEL_REACH], ["road", world.road_door, ROAD_REACH], ["bundle", world.mat, MAT_REACH], ["rack", world.rack, RACK_REACH], ["gate", world.gate, GATE_REACH]] if garden == null else []:
 		var far: float = here.distance_to(stand[1]) / float(stand[2])
 		if far >= 1.0:
 			continue
@@ -1250,6 +1374,7 @@ func _uses(pressed_ship: bool = false) -> Array:
 			"wheel": out.append({"kind": "wheel", "words": Say.t("행성 돌림판 돌리기"), "far": far})
 			"road": out.append({"kind": "road", "words": Games.verb("starroad"), "far": far})
 			"bundle": out.append({"kind": "bundle", "words": Say.t("놀이 보따리 풀기"), "far": far})
+			"gate": out.append({"kind": "gate", "words": Say.t("별문으로 내 행성에 가기"), "far": far})
 			"rack":
 				if _rack != null and LostMail.open(state, _session.worlds.world_ids()):
 					var found := _new_mails() > 0          # 꽂으러 온 것이니 곁에 누가 서 있어도 먼저다
@@ -1289,6 +1414,7 @@ func use() -> void:
 		"road": open_road()
 		"bundle": open_bundle()
 		"rack": open_rack()
+		"gate": _main.pass_gate(Own.PLANET)
 		"music": ride()
 		"sun": _gather_sun()
 		"thing": use_thing(_use["index"])
@@ -1350,6 +1476,8 @@ func _show_pins() -> void:
 			pins.append({"key": "wheel", "at": PlanetMap.to_sphere(_wheel_flat.x, _wheel_flat.y, 12.6), "up": PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "words": Say.t("행성 돌림판")})
 		if not starting and walker.flat().distance_to(world.road_door) < 38.0:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
+		if _gate != null and walker.flat().distance_to(world.gate) < 40.0:
+			pins.append({"key": "gate", "at": _gate.transform * Vector3(0.0, Stargate.TALL + 0.35, 0.0), "up": PlanetMap.normal_at(world.gate.x, world.gate.y), "words": Say.t("별문")})
 		if garden != null:
 			pins.append_array(garden.pins(walker))
 			pins.append_array(guest.pins(walker))
@@ -1817,7 +1945,7 @@ func _leave_gaze() -> void:
 
 func _stage_hides() -> Array:
 	var all: Array = [_ship, walker, folk]
-	for made: Node3D in [_wheel, _mat, _road_door]:
+	for made: Node3D in [_wheel, _mat, _road_door, _gate]:
 		if made != null:
 			all.append(made)
 	if yard != null:
@@ -2150,6 +2278,8 @@ func _walk_to_pin(key: String) -> bool:
 		_walk_and_use(PlanetMap.normal_at(world.mat.x, world.mat.y), "bundle")
 	elif key == "rack" and _rack != null:
 		_walk_and_use(world.rack_at.origin.normalized(), "rack")
+	elif key == "gate" and _gate != null:
+		_walk_and_use(PlanetMap.normal_at(world.gate.x, world.gate.y), "gate")
 	elif key == "place":
 		_walk_and_use(PlanetMap.normal_at(world.landmark.x, world.landmark.y), "place")
 	elif key in ["music", "sun", "home"] and garden != null:
@@ -2242,6 +2372,8 @@ func use_thing(id: int) -> void:
 			rest_on(id)
 		"playstand":
 			open_stand(id)
+		"stargate":
+			open_gates(id)
 		"guestbook":
 			_hide_title()
 			var sheet := VisitorsSheet.new()
@@ -2253,6 +2385,19 @@ func use_thing(id: int) -> void:
 			_main.open_sheet(sheet)
 		_:
 			decorate(id)
+
+
+## 별문 노선도
+func open_gates(id: int) -> void:
+	_hide_title()
+	var sheet := GateSheet.new()
+	sheet.setup_gates(_main)
+	sheet.wants_go.connect(func(place: String) -> void: _main.pass_gate(place))
+	sheet.wants_move.connect(func() -> void:
+		_main.close_sheet()
+		decorate(id)
+	)
+	_main.open_sheet(sheet)
 
 
 ## 의자나 돗자리에 앉는다. 손님이 앉아 있으면 그 곁이다
@@ -2535,6 +2680,8 @@ func put_down() -> void:
 		_main.toast(trouble)
 		return
 	walker.hero.feel("happy", 1.6)
+	if garden.kind == Stargate.MODEL and Gates.links(_session.state()).is_empty():
+		_main.toast(Say.t("별문 앞에 서면 이웃 마을에 짝문을 부칠 수 있어요."))
 	if _main.sheet() is GardenSheet:
 		_main.sheet().placed()
 
@@ -2606,6 +2753,8 @@ func _bodies() -> Array:
 		bodies.append(["place", world.landmark, 13.0, 6.0])
 	if _rack != null and LostMail.open(_session.state(), _session.worlds.world_ids()):
 		bodies.append(["rack", world.rack, LostRack.TALL, 5.0])
+	if _gate != null:
+		bodies.append(["gate", world.gate, Stargate.TALL * Stargate.SIZE, 5.0])
 	return bodies
 
 

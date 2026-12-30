@@ -123,7 +123,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 		return _failure(response["code"], response["message"])
 	var candidate: Dictionary = response["state"]
 	var message: String = response["message"]
-	if type == "LAND":
+	if type == "LAND" or type == "GATE":
 		var founded := _create_colony_if_missing(candidate)
 		if founded < 0:
 			return _failure("INVALID_STATE", Say.t("착륙 지점을 준비하지 못했어요. 다시 내려 보세요."))

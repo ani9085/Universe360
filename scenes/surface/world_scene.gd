@@ -19,6 +19,7 @@ const BodyStyle := preload("res://scenes/space/body_style.gd")
 const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const LandingPad := preload("res://scenes/surface/landing_pad.gd")
 const LostRack := preload("res://scenes/surface/lost_rack.gd")
+const Stargate := preload("res://scenes/surface/stargate.gd")
 const Cover := preload("res://scenes/surface/ground_cover.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const SceneryView := preload("res://scenes/surface/scenery_view.gd")
@@ -64,6 +65,8 @@ var landmark_radius := 0.0
 var symbol: Node3D             ## 상징물 모형
 var wheel := Vector2.INF       ## 행성 돌림판을 세울 자리
 var wheel_at := Transform3D.IDENTITY
+var gate := Vector2.INF        ## 별문의 짝문이 선 자리. 부치지 않았으면 INF
+var gate_at := Transform3D.IDENTITY
 var mat := Vector2.INF         ## 놀이 보따리를 펴 둔 자리
 var mat_at := Transform3D.IDENTITY
 var road_door := Vector2.INF   ## 별길 문을 세울 자리
@@ -142,7 +145,11 @@ func build(world_id: String, setup: Dictionary, land: Dictionary) -> void:
 	_build_sky(float(setup.get("jd", 2461406.5)))
 	_build_village()
 	_find_wheel(plan_["stands"], deposits, land.get("buildings", []))
+	if land.get("gate", false):
+		_find_gate(plan_["stands"], deposits, land.get("buildings", []))
 	_scatter(seed, deposits)
+	if gate != Vector2.INF:
+		make_room([{"flat": gate, "radius": 6.4}])
 	_build_ambience()
 
 
@@ -1060,6 +1067,24 @@ func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 	if id == Schema.EARTH and landmark != Vector2.INF:
 		busy.append({"flat": mat, "radius": 12.0})
 		_find_rack(busy.filter(func(spot: Dictionary) -> bool: return spot["flat"] != landmark), plants, stands.get("rack", Vector2.INF))
+
+
+## 내 행성에서 부친 짝문. 맡아 둔 칸에 시설이 먼저 들어선 기지(전에 저장한 것)에서는 옆에서 빈 자리를 찾는다. 앞면은 착륙장을 본다
+func _find_gate(stands: Dictionary, deposits: Array, buildings: Array) -> void:
+	var toward := landmark.normalized() if landmark != Vector2.INF else Vector2(0, -1)
+	var busy: Array = homes.map(func(home: Dictionary) -> Dictionary: return {"flat": home["flat"], "radius": 13.0})
+	for spot: Array in [[landmark, landmark_radius + 7.0], [wheel, 12.0], [road_door, 13.0], [road_door + road_way * 14.0, 9.0], [mat, 12.0], [rack, 11.0]]:
+		if spot[0] != Vector2.INF:
+			busy.append({"flat": spot[0], "radius": spot[1]})
+	for deposit: Dictionary in deposits:
+		busy.append({"flat": PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"])), "radius": 10.0})
+	var plants: Array = buildings.map(func(flat: Vector2) -> Dictionary: return {"flat": flat, "radius": 7.0})
+	gate = stands.get("gate", Vector2.INF)
+	if gate == Vector2.INF or _near(gate, plants, 5.4):
+		gate = _free_way(toward, [118.0, 130.0, 105.0, 145.0, -130.0, -145.0, 160.0, 180.0, -160.0, 90.0, -115.0, 45.0, -45.0, 30.0, -30.0], [28.0, 37.0, 47.0, 58.0, 70.0],
+				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 6.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 5.4) and not _on_trail(flat, 4.0))
+	gate_at = seat(Stargate.MODEL, gate, 0.0, -gate, 0.0, Stargate.SIZE)[0]
+	_block(Stargate.MODEL, gate_at, Stargate.SIZE)
 
 
 ## 우체국 가까이, 착륙장에서 걸어올 때 우체국에 가려지지 않는 쪽. 그런 자리가 없을 때만 우체국 뒤쪽도 본다

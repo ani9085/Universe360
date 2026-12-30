@@ -26,10 +26,11 @@ const CELL_M := 16.0
 const LOG_LIMIT := 40
 const HELLOS: Array = ["wave", "echo", "draw", "dance"]      ## 말이 통하지 않을 때의 첫인사 몸짓
 const CAPSULE_LENGTH := 60
+const GATES := 16                  ## 저장 파일이 담을 수 있는 짝문의 수(놀이의 한도는 balance.json 의 gates_most)
 const SLIPS: Array = ["neighbour", "lost", "light", "home"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
 const MARKS: Array = ["steps", "rabbits", "hands"]      ## 서윤의 봉투 한가운데에 그릴 수 있는 그림: 두 발자국, 토끼 두 마리, 손잡은 두 사람
 
-const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE", "GOAL", "GOAL_TOLD"]
+const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "GATE", "RESUPPLY", "SET_TARGET", "SET_POSE", "GOAL", "GOAL_TOLD"]
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
@@ -38,7 +39,7 @@ const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
 const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN", "HOME_PARCEL"]
 ## 내 별과 내 행성(src/home/home.gd)
-const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE", "HOME_HOST", "HOME_THANK", "HOME_BYE", "HOME_HANG", "HOME_FILL", "HOME_PLAY", "HOME_TRY", "HOME_PARCEL"]
+const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE", "HOME_HOST", "HOME_THANK", "HOME_BYE", "HOME_HANG", "HOME_FILL", "HOME_PLAY", "HOME_TRY", "HOME_PARCEL", "HOME_GATE", "HOME_JOIN", "HOME_PART"]
 const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
@@ -141,7 +142,7 @@ static func add_log(state: Dictionary, kind: String, text: String, body_id: Stri
 
 ## 갓 빚은 내 행성에 비어 있는 것들. 새 일이 생기면 여기에 더한다. 그전에 빚은 행성도 이것으로 채워 읽는다
 static func home_blank() -> Dictionary:
-	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": [], "guest": {}, "guest_at": 0, "guest_last": "", "book": {}, "plays": []}
+	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": [], "guest": {}, "guest_at": 0, "guest_last": "", "book": {}, "plays": [], "gate": false, "gates": []}
 
 
 ## JSON 에서 읽은 상태를 메모리 형식으로 맞춘다(local_pose 숫자는 float).
@@ -376,6 +377,8 @@ static func _validate_home(home: Variant) -> String:
 		seen[line["id"]] = true
 	if not home.get("plays") is Array or home["plays"].size() > 16 or not home["plays"].all(Stand.sound):
 		return Say.t("내 행성의 놀이가 올바르지 않습니다.")
+	if typeof(home.get("gate")) != TYPE_BOOL or not home.get("gates") is Array or home["gates"].size() > GATES or not home["gates"].all(func(place: Variant) -> bool: return place is String and home["gates"].count(place) == 1):
+		return Say.t("내 행성의 별문이 올바르지 않습니다.")
 	return ""
 
 

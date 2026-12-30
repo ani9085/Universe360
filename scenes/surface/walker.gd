@@ -748,6 +748,11 @@ func sit(seat: Transform3D, middle: Vector3, far: float) -> void:
 	hero.seated = 1.0
 
 
+## 카메라가 새 자리로 뛰지 않고 있던 자리에서 미끄러져 가게 한다
+func glide() -> void:
+	_snap = false
+
+
 ## 일어나서 그 자리에 선다
 func rise(flat_: Vector2) -> void:
 	if perch == null:

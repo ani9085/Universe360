@@ -1234,6 +1234,7 @@ func _stir(birth: Control, heap: float) -> void:
 ## 뒤에 붙이는 말: star= reach= tilt= moons= season= (고른 것), new(아직 별이 없다), name=<적은 이름>, page=<쪽>,
 ## things=<놓을 개수>, shelf=<쪽>, hold=<물건>, near=<물건>, sun, ride=<초>, pad(착륙장에서 물러나 본다)
 func _mine(value: String, parts: PackedStringArray) -> void:
+	get_tree().paused = false
 	var options := {}
 	for index: int in range(1, parts.size()):
 		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1) if "=" in parts[index] else ""
@@ -1244,6 +1245,7 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 		if options.has("dig") or options.has("kiln") or options.has("all"):
 			home.merge({"dug": 4, "stock": {"clay": 5, "sand": 3, "quartz": 2, "olivine": 4, "iron": 2}, "tried": ["clay+olivine"],
 					"made": Things.crafts() if options.has("all") else ["jar", "igloo", "telescope", "compass"]}, true)
+		home["gate"] = options.has("all")
 		if Own.facing(home):
 			home.merge({"tilt": 0, "moons": 0}, true)
 	if _main._in_game:
@@ -1379,6 +1381,8 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 					_main.sheet()._look(str(options["look"]))
 			if options.has("stand"):
 				await _hang_play(garden, options)
+			if options.has("gate"):
+				await _gateway(garden, options)
 			if options.has("hold"):
 				_main.view.decorate()
 				_main.sheet().hold(options["hold"])
@@ -1444,6 +1448,62 @@ func _hang_play(garden: Node3D, options: Dictionary) -> void:
 			if options.has("late"):
 				_main.sheet().begin_now()
 				await wait(float(options["late"]))
+
+
+## gate=plan(짓기 전) · stand(문 앞) · map(노선도) · take(거두기) · pick(부칠 마을 고르기) · join(부치는 중) · go(뛰어드는 중) · there(건너가서) · back(돌아와서).
+## joined=<짝문이 선 마을+마을> knows=<아는 마을 수> stock=<쇠와 수정의 수> to=<갈 마을> at= turn= late=<초>
+func _gateway(garden: Node3D, options: Dictionary) -> void:
+	var view: Node = _main.view
+	var act: String = options["gate"]
+	var joined: Array = Array(str(options.get("joined", "")).split("+", false))
+	var state: Dictionary = _main.session.state()
+	var many := int(options.get("stock", 20))
+	state["home"].merge({"stock": {"iron": many, "quartz": many}, "gate": act != "plan", "gates": joined}, true)
+	for place: String in joined + _main.session.worlds.world_ids().filter(func(one: String) -> bool: return one != Own.PLANET).slice(0, int(options.get("knows", 6))):
+		if not state["bonds"].has(place):
+			state["bonds"][place] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
+	_main.session.router.restore(state)
+	if act == "plan":
+		view.decorate()
+		_main.sheet().show_plan()
+		return
+	var at := Vector2.from_angle(float(options.get("at", 1.9)))
+	var id := -1
+	for step: int in range(80):
+		var spot := at.rotated(step * 0.13) * (44.0 + step * 0.2)
+		if garden.why_not("stargate", spot, int(options.get("turn", 0))).is_empty():
+			id = int(state["home"]["next"])
+			_main.session.dispatch({"type": "HOME_PUT", "kind": "stargate", "at": garden.Home.pack(spot), "turn": int(options.get("turn", 0))})
+			break
+	await wait(0.4)
+	var door: Vector2 = garden.things[id]["flat"]
+	var side: Vector2 = Vector2.from_angle(float(options.get("side", 0.6)))
+	view.walker.put(door + side * 9.0, -side)
+	view.walker.step_aside()
+	await wait(0.8)
+	var late := float(options.get("late", 0.4))
+	match act:
+		"map", "take", "pick", "join":
+			view.open_gates(id)
+			if act == "take":
+				_main.sheet().show_map(true)
+			elif act != "map":
+				_main.sheet().show_picks()
+				_main.sheet().pick(_main.sheet()._open_places()[int(options.get("one", 0))])
+			if act == "join":
+				await wait(0.4)
+				_main.sheet().join(_main.sheet()._picked)
+				await wait(late)
+		"go":
+			_main.pass_gate(str(options.get("to", joined[0])))
+			await wait(late)
+			get_tree().paused = true              # 뛰어드는 순간에 멈춰 세우고 찍는다
+		"there", "back":
+			_main.pass_gate(str(options.get("to", joined[0])))
+			await wait(late if act == "there" else 3.5)
+			if act == "back":
+				_main.pass_gate(Own.PLANET)
+				await wait(late)
 
 
 ## act=come(내려오는 중) · here(기다린다) · talk(부탁) · met(이루어졌다) · gift(선물 받기 전) · thanks(받은 다음) · sit(나란히 앉기) · book(방명록).  late=<초>

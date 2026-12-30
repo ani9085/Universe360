@@ -234,6 +234,8 @@ func _host_mine() -> void:
 	kept["ship"]["fuel"] = 40
 	kept["slips"] = ["neighbour", "lost", "light", "home"]
 	kept["home"] = {"star": "orange", "reach": 2, "tilt": 1, "moons": 2, "words": 312, "name": TYPED, "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+	kept["home"]["stock"] = {"iron": 20, "quartz": 20}
+	kept["bonds"]["sol.mars"] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
 	_ok(_main.session.save_store.save(kept)["ok"], "내 별이 있는 여행을 저장해 두었다")
 	if _open("haru") != OK:
 		_ok(false, "방을 연다")
@@ -304,6 +306,17 @@ func _host_mine() -> void:
 	await _until(func() -> bool: return Stand.of(_state(), stand)["tries"] == 2, "친구 둘이 놀이를 했다", 40.0)
 	var play := Stand.of(_state(), stand)
 	_ok(play["wins"] == 1 and play["fuel"] == 0 and play["top"] == {"mark": 250, "who": play["top"].get("who", "")}, "이긴 친구가 상을 받아 가고 가장 빠른 기록이 남았다: %s" % [play])
+	await _wait(3.0)
+	# 별문을 짓고 화성에 짝문을 부쳐, 친구들과 함께 건너갔다가 돌아온다
+	_ok(_main.session.dispatch({"type": "HOME_GATE"})["ok"] and _put("stargate") and _main.session.dispatch({"type": "HOME_JOIN", "place": "sol.mars"})["ok"], "별문을 세우고 화성에 짝문을 부친다")
+	await _wait(1.0)
+	var fuel: int = _state()["ship"]["fuel"]
+	_main.pass_gate("sol.mars")
+	await _until(func() -> bool: return _on_ground("sol.mars") and _main.view._gate != null and not _main.view._landing and _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들과 별문을 지나 화성에 섰다", 30.0)
+	_ok(int(_state()["ship"]["fuel"]) == fuel, "연료를 쓰지 않았다")
+	await _wait(6.0)
+	_main.pass_gate(Own.PLANET)
+	await _until(func() -> bool: return _on_ground(Own.PLANET) and not _main.view._landing and _main.view.crew != null and _main.view.crew.people.size() == 2, "함께 내 행성으로 돌아왔다", 30.0)
 	await _wait(3.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
@@ -499,7 +512,7 @@ func _guest_mine(number: int) -> void:
 	for command: Dictionary in [{"type": "HOME_PUT", "kind": "bell", "at": [400, 0], "turn": 0}, {"type": "HOME_FUEL"}, {"type": "HOME_SIGN", "name": "내 것"},
 			{"type": "HOME_DRAW", "kind": "stones", "points": [[400, 0], [600, 0]]}, {"type": "HOME_ERASE", "id": 1},
 			{"type": "HOME_DIG", "at": [400, 0], "turn": 0}, {"type": "HOME_FIRE", "one": "iron", "two": "iron"},
-			{"type": "HOME_HOST"}, {"type": "HOME_THANK"}, {"type": "HOME_BYE"},
+			{"type": "HOME_HOST"}, {"type": "HOME_THANK"}, {"type": "HOME_BYE"}, {"type": "HOME_GATE"}, {"type": "HOME_JOIN", "place": "sol.mars"}, {"type": "GATE", "body_id": "sol.mars"},
 			{"type": "HOME_MAKE", "star": "red", "reach": 0, "tilt": 0, "moons": 0, "words": 3}]:
 		var result: Dictionary = _main.session.dispatch(command)
 		_ok(not result["ok"] and "선장" in str(result["message"]), "손님은 할 수 없다: %s" % command["type"])
@@ -545,6 +558,17 @@ func _guest_mine(number: int) -> void:
 		await _wait(0.5)
 		_ok(Records.parcels() - had == (prize if number == 1 else 0), "이긴 친구만 상을 꾸러미로 받는다(%d)" % (Records.parcels() - had))
 		_main.close_sheet()
+	if await _until(func() -> bool: return _on_ground("sol.mars") and _main.view.passing and not _main.view._landing and _main.view.walker.perch == null, "선장을 따라 별문에서 걸어 나왔다", 60.0):
+		_ok(_main.view._gate != null and _main.view.walker.flat().distance_to(_main.view.world.gate) < 14.0, "짝문 곁에 섰다")
+		await _wait(1.5)
+		var least := INF
+		for one: Dictionary in _main.view.crew.people.values():
+			least = minf(least, one["node"].global_position.distance_to(_main.view.walker.hero.global_position))
+		_ok(least > 1.6, "서로 겹쳐 서지 않는다(%.1f m)" % least)
+		_main.pass_gate(Own.PLANET)
+		await _wait(0.5)
+		_ok(_on_ground("sol.mars"), "손님은 혼자 문으로 떠나지 못한다")
+	await _until(func() -> bool: return _on_ground(Own.PLANET) and not _main.view._landing, "선장을 따라 돌아왔다", 40.0)
 	await _wait(1.0)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 60.0)

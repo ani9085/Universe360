@@ -11,6 +11,8 @@ extends RefCounted
 ##   HOME_HANG{id, kind, of, tier, ease, mark, spots} · HOME_FILL{id}   푯말에 놀이를 걸고, 햇빛 연료를 상자에 옮겨 담는다(stand.gd)
 ##   HOME_PLAY{id, mark, who}                     손님(친구)이 푯말의 놀이를 하고 난 기록. 이기면 상자가 빈다
 ##   HOME_TRY{id}                                 놀러 온 이웃이 푯말의 놀이를 해 본다
+##   HOME_GATE{}                                  쇠와 수정으로 별문을 짓는다. 가방에 들어오고, 세우는 것은 HOME_PUT(gates.gd)
+##   HOME_JOIN{place} · HOME_PART{place}          아는 마을에 짝문을 부치고, 도로 거둔다(재료도 돌아온다)
 ##   HOME_PARCEL{fuel}                            친구의 행성에서 이겨 받은 연료를 내 배에 싣는다. 어디에서든 된다
 ## 먼저 자리 잡은 사람(여행을 연 선장)만 빚고 꾸민다. 함께 온 친구는 구경한다(손님이 할 수 있는 일은 link/wire.gd 의 GUEST_COMMANDS).
 
@@ -26,6 +28,7 @@ const Scenery := preload("res://src/colony/scenery.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Demo := preload("res://src/core/demo.gd")
 const Stand := preload("res://src/home/stand.gd")
+const Gates := preload("res://src/home/gates.gd")
 
 const EDGE := 4700            ## 착륙장에서 이만큼(0.1 m)까지. 그 너머는 행성의 반대쪽 끝이라 평면 좌표가 찌그러진다
 const TURNS := 24             ## 한 바퀴를 나눈 걸음(15도씩)
@@ -69,6 +72,12 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _dig(state, command)
 		"HOME_FIRE":
 			return _fire(state, command)
+		"HOME_GATE":
+			return _gate(state)
+		"HOME_JOIN":
+			return _join(state, command)
+		"HOME_PART":
+			return _part(state, command)
 		"HOME_FUEL":
 			return _collect(state)
 		"HOME_HOST":
@@ -487,6 +496,68 @@ func _scenery(state: Dictionary) -> Dictionary:
 		if land["body_id"] == Own.PLANET:
 			return Scenery.of(Own.PLANET, land["seed"], land["generator_version"], 0, land.get("deposits", []))
 	return {}
+
+
+## 별문을 짓는 데, 짝문 하나를 부치는 데 드는 재료 {재료: 수}
+func gate_cost() -> Dictionary:
+	return _rules().get("gate", {})
+
+
+func pair_cost() -> Dictionary:
+	return _rules().get("gate_pair", {})
+
+
+func gates_most() -> int:
+	return int(_rules().get("gates_most", 5))
+
+
+## 짝문을 부칠 수 있는 마을: 아는 사이가 되었고 아직 짝문이 없는 곳
+func can_join(state: Dictionary, place: Variant) -> bool:
+	return place is String and state["bonds"].has(place) and place != Own.PLANET and not Gates.at(state, place) and _bond.level(state, place) >= int(_rules().get("gate_level", 1))
+
+
+func _gate(state: Dictionary) -> Dictionary:
+	var home: Dictionary = state["home"]
+	if home["gate"]:
+		return _error(state, "KNOWN", Say.t("별문은 벌써 지었어요. 손님맞이 쪽에서 골라 놓아요."))
+	if not Gates.affords(home["stock"], gate_cost()):
+		return _error(state, "EMPTY", Say.t("재료가 모자라요. 땅을 더 파 보세요."))
+	var next := state.duplicate(true)
+	_spend(next["home"]["stock"], gate_cost(), -1)
+	next["home"]["gate"] = true
+	return Schema.result(true, "OK", "", next)
+
+
+func _join(state: Dictionary, command: Dictionary) -> Dictionary:
+	var place: Variant = command.get("place")
+	if not Gates.stands(state):
+		return _error(state, "LOCKED", Say.t("내 행성에 별문이 없어요. 가방에 있는 별문을 먼저 세워요."))
+	if not can_join(state, place):
+		return _error(state, "INVALID_TARGET", Say.t("이웃과 아는 사이가 된 마을에만 짝문을 부칠 수 있어요."))
+	if Gates.links(state).size() >= gates_most():
+		return _error(state, "FULL", Say.t("짝문은 %d곳까지 부칠 수 있어요. 하나를 거두고 부쳐요.") % gates_most())
+	if not Gates.affords(state["home"]["stock"], pair_cost()):
+		return _error(state, "EMPTY", Say.t("재료가 모자라요. 땅을 더 파 보세요."))
+	var next := state.duplicate(true)
+	_spend(next["home"]["stock"], pair_cost(), -1)
+	next["home"]["gates"].append(place)
+	return Schema.result(true, "OK", "", next)
+
+
+func _part(state: Dictionary, command: Dictionary) -> Dictionary:
+	var place: Variant = command.get("place")
+	if not place is String or not Gates.at(state, place):
+		return _error(state, "INVALID_TARGET", Say.t("그곳에는 짝문이 없어요."))
+	var next := state.duplicate(true)
+	_spend(next["home"]["stock"], pair_cost(), 1)
+	next["home"]["gates"].erase(place)
+	return Schema.result(true, "OK", "", next)
+
+
+## 재료를 덜거나(-1) 돌려준다(1)
+static func _spend(stock: Dictionary, cost: Dictionary, way: int) -> void:
+	for stuff: String in cost:
+		stock[stuff] = clampi(int(stock.get(stuff, 0)) + int(cost[stuff]) * way, 0, Ground.MOST)
 
 
 ## 놀이 푯말의 수와 상자 하나에 담는 연료
