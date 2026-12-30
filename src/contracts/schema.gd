@@ -25,7 +25,7 @@ const CELL_M := 16.0
 const LOG_LIMIT := 40
 const HELLOS: Array = ["wave", "echo", "draw", "dance"]      ## 말이 통하지 않을 때의 첫인사 몸짓
 const CAPSULE_LENGTH := 60
-const SLIPS: Array = ["neighbour", "lost", "light"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
+const SLIPS: Array = ["neighbour", "lost", "light", "home"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
 const MARKS: Array = ["steps", "rabbits", "hands"]      ## 서윤의 봉투 한가운데에 그릴 수 있는 그림: 두 발자국, 토끼 두 마리, 손잡은 두 사람
 
 const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
@@ -35,7 +35,10 @@ const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "LOST_SHOW"]
 const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP", "TAKE_LETTER", "READ_SLIP", "MARK", "LOST_TAKE", "LOST_SHELVE", "LIGHT_SEND", "LIGHT_READ"]
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
-const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ"]
+const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN"]
+## 내 별과 내 행성(src/home/home.gd)
+const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_FUEL"]
+const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
 
@@ -56,7 +59,7 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
-		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {},
+		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {}, "home": {},
 		"first_letter": body_id != EARTH, "slips": [], "mark": "",
 		"cards": [], "stamps": {},
 		"voyage": new_voyage(), "lost": new_lost(),
@@ -155,7 +158,7 @@ static func normalize(state: Dictionary) -> Dictionary:
 	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
 	if state.get("schema_version") == VERSION:
 		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전, mark 는 서윤의 봉투에 그림을 남기기 전
-		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}})
+		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}})
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
@@ -320,6 +323,24 @@ static func _validate_bonds(state: Dictionary) -> String:
 		if not place_id is String or not letter is Dictionary or not _strings(letter.get("stamps")) or letter["stamps"].size() != 3 \
 				or not _ints(letter, ["who", "sent", "back", "trips"]) or typeof(letter.get("read")) != TYPE_BOOL:
 			return Say.t("빛 편지가 올바르지 않습니다.")
+	return _validate_home(state.get("home"))
+
+
+## 내 별. 아직 고르지 않았으면 빈 사전이다. 별의 종류와 물건의 이름은 규칙 모듈이 살핀다.
+static func _validate_home(home: Variant) -> String:
+	if not home is Dictionary:
+		return Say.t("home 이 사전 형식이 아닙니다.")
+	if home.is_empty():
+		return ""
+	if not _ids(home, ["star"]) or not _ints(home, ["reach", "tilt", "moons", "words", "since", "fuel_at"]) or not _ints(home, ["next"], 1) or home["reach"] > 4 or home["tilt"] > 3 \
+			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array:
+		return Say.t("내 별이 올바르지 않습니다.")
+	var seen := {}
+	for thing: Variant in home["things"]:
+		if not thing is Dictionary or not _ids(thing, ["kind"]) or not _ints(thing, ["id"], 1) or not _ints(thing, ["turn"]) or thing["turn"] > 23 or seen.has(thing["id"]) \
+				or not thing.get("at") is Array or thing["at"].size() != 2 or typeof(thing["at"][0]) != TYPE_INT or typeof(thing["at"][1]) != TYPE_INT:
+			return Say.t("내 행성의 물건이 올바르지 않습니다.")
+		seen[thing["id"]] = true
 	return ""
 
 
@@ -333,6 +354,7 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 	state["trips"] = {}
 	state["capsule"] = null
 	state["light"] = {}
+	state["home"] = {}
 	state["cards"] = []
 	state["stamps"] = {}
 	state["letters"] = {"received": [], "read": [], "right": []}

@@ -179,7 +179,7 @@ static func _secret(t: RefCounted) -> void:
 	var packed: Array = Wire.pack_state(session.state())
 	t.eq(Wire.open_state(packed[0], packed[1])["light"], {}, "친구에게 가는 여행에는 빛 편지가 없다")
 	for type: String in Schema.OWN_COMMANDS:
-		t.ok(type not in Wire.GUEST_COMMANDS and type in Schema.BOND_COMMANDS, "%s 는 친구가 부탁할 수 없는 일이다" % type)
+		t.ok(type not in Wire.GUEST_COMMANDS and type in Schema.BOND_COMMANDS + Schema.HOME_COMMANDS, "%s 는 친구가 부탁할 수 없는 일이다" % type)
 
 
 static func _dates(t: RefCounted) -> void:

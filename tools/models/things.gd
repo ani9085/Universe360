@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --path . --resolution 640x360 --script res://tools/models/things.gd [-- 이름 이름 …]     이름을 적으면 그것만 찍는다
 
 const Clay := preload("res://scenes/common/clay.gd")
+const HomeThings := preload("res://src/content/home_things.gd")
 const OUT := "res://assets/things"
 const SIDE := 512                 ## 크게 찍어 줄인다
 const LAST := 176
@@ -109,10 +110,13 @@ func _run() -> void:
 	camera.fov = 14.0
 	view.add_child(camera)
 	var only := OS.get_cmdline_user_args()
-	for name_: String in LIST:
-		if not only.is_empty() and name_ not in only:
+	var all := LIST.duplicate()
+	for kind: String in HomeThings.THINGS:          # 내 행성에 놓는 물건 스물네 가지
+		all["home_" + kind] = [HomeThings.THINGS[kind]["model"], Vector2(12, -24), 0.0, true]
+	for name_: String in all:
+		if not only.is_empty() and name_ not in only and not ("home" in only and name_.begins_with("home_")):
 			continue
-		var spec: Array = LIST[name_]
+		var spec: Array = all[name_]
 		var node: Node3D = _set_out(str(spec[0]).trim_prefix("+")) if str(spec[0]).begins_with("+") else Clay.prop(spec[0])
 		view.add_child(node)
 		var wide: float = spec[2]

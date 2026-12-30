@@ -51,6 +51,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **light**: `{곳: {stamps[마음, 오늘, 만나면], who, sent, back, read, trips}}` — 빛 편지. `sent`와 `back`은 **진짜 날짜**(유닉스 초)이고 게임 시각이 아닙니다. 친구에게 상태를 보낼 때는 뺍니다
+- **home**: `{}` 또는 `{star, reach(0~4), tilt(0~3), moons(0~3), words, name, since, fuel_at, next, things[{id, kind, at[x, y (0.1m)], turn(0~23)}]}` — 내 별. 비어 있으면 아직 없음. `words`는 이름표와 같은 낱말 번호, `name`은 직접 적은 이름(친구에게 상태를 보낼 때는 비웁니다)
 - **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`, `lost`) · **lost**: 주소가 지워진 편지 `{held: 들고 있는 편지|"", asked{편지: [보여 줬지만 아니었던 곳]}, spent: 마지막 여행에 쓴 연료, done[주인을 찾은 편지], shelf: 분류대에 꽂은 수}`. 이 칸이 없는 저장은 `Schema.normalize`가 빈 것으로 채웁니다
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -77,6 +78,9 @@ Bond.level(state, place_id) -> int             0 낯선 사이 … 4 식구
 Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
 Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 합
+
+Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL
+Home.open(state) / why_not(…) -> String        내 별을 가질 수 있는지 / 물건을 놓지 못하는 까닭(놓을 수 있으면 빈 글)
 
 Letters.apply(state, command) -> Result        READ_LETTER
 Letters.grant(state, trigger) -> String        도착·단계·별 3개가 편지를 부른다
@@ -165,7 +169,7 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 - 친구의 컴퓨터는 자기 명령을 먼저 적용해 보고(기다리지 않게), 선장의 차례와 다르면 되돌려 다시 맞춥니다.
 - 오가는 것은 사전 하나이고 `Wire`가 크기·종류·범위를 검사합니다. 모르는 모양은 조용히 버리므로, 놀이에서 보내는 `deed`의 값은 두 겹을 넘지 않는 수와 짧은 글이어야 합니다(어기면 보내는 쪽에서 오류가 납니다).
 - 춤과 표정은 `move`로 자리, 춤 번호, 표정 번호 셋만 보냅니다. 번호는 `src/content/dances.gd`의 `LIST`와 `FACES`의 차례이므로 새 춤은 끝에 더합니다. 추는 동안 4초마다 다시 알리고, 받는 쪽은 9초 동안 소식이 없으면 그친 것으로 봅니다.
-- 친구가 할 수 없는 명령: 떠나기·착륙·이륙·속도·시간 우체통·빛 편지·집배원 바꾸기. 친구가 할 수 있는 명령은 `src/link/wire.gd`의 `GUEST_COMMANDS`에 있습니다.
+- 친구가 할 수 없는 명령: 떠나기·착륙·이륙·속도·시간 우체통·빛 편지·내 별(HOME_…)·집배원 바꾸기. 친구가 할 수 있는 명령은 `src/link/wire.gd`의 `GUEST_COMMANDS`에 있습니다.
 - 잇는 길은 `MultiplayerPeer` 하나로 갈아 끼웁니다. 같은 와이파이는 ENet, 인터넷은 에픽 플러그인의 `EOSGMultiplayerPeer`, 스팀 플러그인이 있으면 `SteamMultiplayerPeer`입니다.
 - 인터넷 방(`src/link/epic_rooms.gd`)은 플러그인과 `epic_keys.txt`가 있을 때만 깨어납니다. 방을 열거나 들어가기 전에는 에픽을 부르지 않습니다. 방 번호가 에픽의 방 이름(`DU` + 여덟 자리)이고, 방에는 선장의 번호를 적은 이름표(`CAPTAIN`) 하나만 붙입니다. 플러그인의 클래스를 이름으로만 부르므로 플러그인이 없어도 게임이 열립니다.
 - 검사에서는 `src/dev/epic_double.gd`(가짜 에픽)와 `src/dev/late_peer.gd`(늦게 닿는 길)를 끼웁니다.

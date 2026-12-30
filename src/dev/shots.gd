@@ -13,6 +13,8 @@ const LightMail := preload("res://src/content/light_mail.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Own := preload("res://src/content/own_world.gd")
+const Things := preload("res://src/content/home_things.gd")
 
 var _main: Node
 var _folder := ""
@@ -308,6 +310,8 @@ func _go(name_: String) -> void:
 			await _gaze(value, parts)
 		"map":
 			await _map(value, parts)
+		"mine":
+			await _mine(value, parts)
 		"planets":
 			_stage("sol.earth", true, func(state: Dictionary) -> void:
 				var bond: Dictionary = Schema.new_bond()
@@ -1229,6 +1233,98 @@ func _open_slingshot(place: String, tier: int) -> void:
 
 ## map=<지금 있는 곳>[/ground][/mail=<편지 번호>][/pick=<고를 것>][/leave: 고른 곳으로 떠나기를 누른 모습(mail=0 이면 국장님이 첫 편지를 건넨다)][/frame][/stop=<0~7>][/zoom=<광년 자릿수>][/yaw=][/tilt=][/reach=<배>][/bare][/wait=]
 ## map=<떠난 곳>/fly=<갈 곳>[/p=<0~1>][/off=<x>+<y>][/catch=<통>][/drift[=ask|swingby|sail|friend]][/after=<고른 뒤 지난 틱>][/friend=<친구가 사는 곳>]
+## 별 모으기에서 구름을 크게 저어 원하는 만큼 모은다
+func _stir(birth: Control, heap: float) -> void:
+	var angle := 0.0
+	while birth._dust.heap < heap:
+		angle += 0.13
+		var move := InputEventMouseMotion.new()
+		move.position = birth._box.size * Vector2(0.5 + 0.24 * cos(angle) * (0.4 + 0.6 * absf(sin(angle * 0.23))), 0.4 + 0.3 * sin(angle))
+		birth._feel(move)
+		await get_tree().process_frame
+
+
+## 내 별과 내 행성.  mine=birth 별 모으기(heap= 모은 만큼 0~1, lit= 켜고 나서 몇 초) · mine=ask 별을 빚는 종이 · mine=map 지도의 내 별 · mine=slip 국장님의 쪽지 · mine=land 내 행성의 땅
+## 뒤에 붙이는 말: star= reach= tilt= moons= season= (고른 것), new(아직 별이 없다), name=<적은 이름>, page=<쪽>,
+## things=<놓을 개수>, shelf=<쪽>, hold=<물건>, near=<물건>, sun, ride=<초>, pad(착륙장에서 물러나 본다)
+func _mine(value: String, parts: PackedStringArray) -> void:
+	var options := {}
+	for index: int in range(1, parts.size()):
+		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1) if "=" in parts[index] else ""
+	var home := {}
+	if not options.has("new"):
+		home = {"star": str(options.get("star", "yellow")), "reach": int(options.get("reach", 2)), "tilt": int(options.get("tilt", 1)), "moons": int(options.get("moons", 1)),
+				"words": 312, "name": str(options.get("name", "")), "since": 0, "fuel_at": 0, "next": 1, "things": []}
+		if Own.facing(home):
+			home.merge({"tilt": 0, "moons": 0}, true)
+	if _main._in_game:
+		_main._free_view()
+	_stage(Own.PLANET if value == "land" else "sol.earth", value in ["land", "slip"], func(state: Dictionary) -> void:
+		state["mail"] = 6
+		state["ship"]["fuel"] = 60
+		state["home"] = home
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["tick"] = int(state["tick"]) + 400
+		if not home.is_empty():
+			var hours: float = _main.session.balance.hours_per_tick()
+			var past := roundi(Own.year_days(home) * 24.0 / hours * (float(options.get("season", 0)) + 0.4) / 4.0)
+			state["tick"] = maxi(int(state["tick"]), past)
+			home["since"] = int(state["tick"]) - past
+			home["fuel_at"] = int(state["tick"]) - 130
+		var givers: Array = Things.order().map(func(kind: String) -> String: return str(Things.of(kind).get("from", ""))).filter(func(from: String) -> bool: return not from.is_empty())
+		for from: String in givers if options.has("all") else ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury"]:
+			state["bonds"][from] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
+	)
+	await wait(4.4 if value == "land" else 1.0)
+	match value:
+		"slip":
+			await wait(7.4)
+		"birth":                              # 별 모으기. heap: 모은 만큼(0~1), lit: 켜고 나서 몇 초
+			_main.gather_star()
+			await wait(0.6)
+			await _stir(_main.sheet(), float(options.get("heap", 0.0)))
+			if options.has("lit"):
+				_main.sheet()._light()
+				await wait(float(options["lit"]))
+		"ask":
+			_main.shape_home()
+			await wait(0.4)
+			if options.has("typed"):
+				_main.sheet()._typing = true
+			_main.sheet().turn_to(str(options.get("page", "star")))
+		"map":
+			_main.view.select(Own.PLANET, true)
+			await wait(2.2)
+		"land":
+			var garden: Node3D = _main.view.garden
+			var kinds: Array = Things.all_owned(_main.session.state(), _main.session.balance)
+			var left := int(options.get("things", 0))
+			for step: int in range(400):
+				if left <= 0:
+					break
+				var kind: String = kinds[left % kinds.size()]
+				var spot := Vector2.from_angle(step * 2.4) * (34.0 + step * 0.55)
+				if garden.why_not(kind, spot).is_empty() and _main.session.dispatch({"type": "HOME_PUT", "kind": kind, "at": garden.Home.pack(spot), "turn": step % 24})["ok"]:
+					left -= 1
+			await wait(0.6)
+			var here: Vector2 = {"sun": _main.view.world.mat, "music": _main.view.world.wheel, "home": _main.view.world.landmark}.get(str(options.get("by", "")), Vector2.ZERO)
+			if here != Vector2.ZERO:
+				_main.view.walker.put(here - here.normalized() * 9.0, here.normalized())
+			if options.has("far"):
+				_main.view.walker.put(Vector2.from_angle(float(options["far"])) * 60.0, Vector2.from_angle(float(options["far"])))
+			if options.has("shelf"):
+				_main.view.decorate()
+				_main.sheet()._page = int(options["shelf"])
+				_main.sheet().show_shelf()
+			if options.has("hold"):
+				_main.view.decorate()
+				_main.sheet().hold(options["hold"])
+			if options.has("ride"):
+				_main.view.ride()
+				await wait(float(options["ride"]))
+	await wait(1.2)
+
+
 func _map(value: String, parts: PackedStringArray) -> void:
 	var place := "sol.earth" if value.is_empty() else value
 	var options := {}

@@ -27,6 +27,7 @@ These are saved on your device so that you can keep playing. The developer canno
 | Your trip (neighbors met, letters, fuel, chosen mail carrier) | To continue where you left off |
 | Words you write in the "time mailbox" | To show them to you again later |
 | Picture stamps you choose for a "light letter", the date you sent it and the date the reply arrives | To show the reply after the time real light would take |
+| The name you type for your own planet, how you shaped it and the things you placed | To show your planet the way you left it |
 | Game records and name tag | To show you your own records |
 | Settings (language, sound, display) | To keep them for next time |
 | An error log (it may contain the name of your graphics hardware) | So that you can look into a problem yourself |
@@ -45,7 +46,7 @@ If you press "Keep the receipt as a picture", the game puts one picture in your 
 The game uses the network only when you open a room or look for one. Devices on the same Wi-Fi exchange data directly with each other. Nothing passes through a server run by the developer, because there isn't one.
 
 - While a room is open, it announces to the same Wi-Fi: the chosen mail carrier, the number of players, the word numbers of the name tag, and the game's version number.
-- Devices playing together exchange: the host's trip, character movement, game results and the word numbers of name tags. Words written in the "time mailbox" and your "light letters" are left out.
+- Devices playing together exchange: the host's trip (including how the host's own planet looks and what was placed there), character movement, game results and the word numbers of name tags. Words written in the "time mailbox", your "light letters" and the name you typed for your planet are left out. Friends see a name made from set words instead.
 - Connecting requires each device's address on the local network (IP address). The game does not save it after you leave the room.
 - There is no text or voice chat. Players can send only preset picture cards, dances and expressions.
 

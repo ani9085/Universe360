@@ -69,11 +69,11 @@ static func tall(name: String) -> float:
 
 
 ## 들어가지 못하게 막을 원들 [[가운데(모형의 x, z. m), 반지름(m)], …]. 둥근 것은 하나, 긴 집은 몇 개로 덮는다.
-static func circles(name: String, size: float) -> Array:
+static func circles(name: String, size: float, most: int = MOST) -> Array:
 	var near := snappedf(size, 0.25)
-	var key := "%s|%.2f" % [name, near]
+	var key := "%s|%.2f|%d" % [name, near, most]
 	if not _circles.has(key):
-		_circles[key] = _cover(_shade(points(name), near))
+		_circles[key] = _cover(_shade(points(name), near), most)
 	return _circles[key]
 
 
@@ -124,7 +124,7 @@ static func _fill(cells: Dictionary) -> Dictionary:
 
 
 ## 큰 원부터 하나씩 놓아 칸들을 덮는다
-static func _cover(cells: Dictionary) -> Array:
+static func _cover(cells: Dictionary, most: int) -> Array:
 	var rim: Array = []
 	for cell: Vector2i in cells:
 		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
@@ -139,7 +139,7 @@ static func _cover(cells: Dictionary) -> Array:
 		room[cell] = sqrt(least)
 	var left := cells.duplicate()
 	var out: Array = []
-	while out.size() < MOST and left.size() > cells.size() * 0.035:
+	while out.size() < most and left.size() > cells.size() * 0.28 / most:
 		var best: Vector2i = left.keys()[0]
 		for cell: Vector2i in left:
 			if room[cell] > room[best]:

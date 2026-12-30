@@ -18,6 +18,8 @@ const Touch := preload("res://src/ui/touch.gd")
 const WalkPad := preload("res://scenes/ui/walk_pad.gd")
 const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Own := preload("res://src/content/own_world.gd")
+const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 
 const HUNT: Array = ["차가워요", "미지근해요", "따뜻해요", "뜨거워요", "바로 여기예요!"]      ## 보물까지의 거리를 온도로
 
@@ -403,6 +405,10 @@ func set_place(kind: String) -> void:
 
 ## 기지 단추는 배달 길에 익숙해진 다음에 나온다(글쇠 C 와 '이곳은' 종이에서는 언제나 열 수 있다)
 func _base_shows(state: Dictionary) -> bool:
+	var mine: bool = _kind == "surface:" + Own.PLANET
+	_base_tool.swap("home_potted" if mine else "base", Say.t("꾸미기") if mine else Say.t("기지"))
+	if mine:
+		return not _session.visiting()
 	return _kind.begins_with("surface") and not _dueling and _session.worlds.allows_base(_kind.trim_prefix("surface:")) and _session.missions.shows_base(state)
 
 
@@ -432,6 +438,12 @@ func _refresh_bond(state: Dictionary, place: String) -> void:
 	var balance: RefCounted = _session.balance
 	_place_name.text = _session.catalog.short_name(place)
 	_place_title.text = _session.worlds.title(place)
+	_hearts.visible = place != Own.PLANET
+	if place == Own.PLANET:
+		_face.visible = false
+		_bond_name.text = Say.t("한 해 %s") % HomeSheet.year_text(Own.year_days(Own.now()))
+		_bond_count.text = Say.t("놓은 물건 %d") % state["home"]["things"].size()
+		return
 	var points: int = Schema.bond_of(state, place)["points"]
 	var level: int = balance.bond_level(points)
 	var next: int = balance.next_level_points(points)

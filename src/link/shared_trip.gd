@@ -132,6 +132,8 @@ static func refusal(code: String, type: String = "") -> String:
 		return Say.t("시간 우체통은 이 여행을 시작한 선장만 쓸 수 있어요.")
 	if type.begins_with("LIGHT_"):
 		return Say.t("빛 편지는 내 여행으로 돌아가면 부칠 수 있어요.")
+	if type.begins_with("HOME_"):
+		return Say.t("이 행성은 먼저 자리 잡은 선장이 꾸며요. 마음껏 구경해요.")
 	if code == "CAPTAIN_ONLY":
 		return Say.t("떠날 곳은 방을 연 선장이 정해요. 가고 싶은 곳이 있으면 말해 주세요.")
 	return Say.t("친구가 먼저 했거나 그사이에 달라졌어요. 다시 해 보세요.")

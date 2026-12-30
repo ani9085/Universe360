@@ -9,6 +9,7 @@ extends RefCounted
 const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Own := preload("res://src/content/own_world.gd")
 const DEFAULT_PATH := "res://data/catalog/bodies.json"
 const STATUSES: Array = ["observed", "modelled", "generated"]
 const KINDS: Array = ["star", "planet", "moon", "dwarf", "pulsar", "blackhole", "galaxy", "imagined"]
@@ -61,6 +62,8 @@ func has_body(id: Variant) -> bool:
 func _find(id: String) -> bool:
 	if _bodies.has(id):
 		return true
+	if Own.is_own(id):
+		return Own.has(id)
 	if not id.begins_with(Exo.PLANET) and not id.begins_with(Exo.STAR):
 		return false
 	var at := Exo.host_index(id)
@@ -84,7 +87,12 @@ func _open_family(at: int) -> void:
 func get_body(id: String) -> Dictionary:
 	if not _find(id):
 		return {}
-	return _bodies[id].duplicate(true)
+	return _of(id).duplicate(true)
+
+
+## 내 별의 식구는 언제든 다시 빚을 수 있어서 여기에 담아 두지 않는다.
+func _of(id: String) -> Dictionary:
+	return Own.body(id) if Own.is_own(id) else _bodies[id]
 
 
 ## parent_id 바로 아래 천체들. 최상위(태양·인근 항성)는 빈 문자열로 조회한다.
@@ -107,7 +115,7 @@ func system_of(id: String) -> String:
 	for _depth: int in range(8):
 		if not _find(current):
 			return ""
-		var parent: Variant = _bodies[current].get("parent_id")
+		var parent: Variant = _of(current).get("parent_id")
 		if parent == null:
 			return current
 		current = parent
@@ -116,6 +124,8 @@ func system_of(id: String) -> String:
 
 ## 한 계에 속한 모든 천체 id (뿌리 포함, 카탈로그 순서).
 func system_bodies(root_id: String) -> Array:
+	if root_id == Own.STAR:
+		return Own.family()
 	var own := _order.filter(func(id: String) -> bool: return system_of(id) == root_id)
 	if root_id.begins_with(Exo.STAR):
 		_find(root_id)
@@ -129,7 +139,7 @@ func distance_ly(id: String) -> float:
 	var root := system_of(id)
 	if root.is_empty():
 		return 0.0
-	var value: Variant = _bodies[root].get("distance_ly")
+	var value: Variant = _of(root).get("distance_ly")
 	return 0.0 if value == null else float(value)
 
 
@@ -140,13 +150,13 @@ func is_imagined(id: String) -> bool:
 func display_name(id: String) -> String:
 	if not _find(id):
 		return id
-	return str(_bodies[id].get("name", id))
+	return str(_of(id).get("name", id))
 
 
 func short_name(id: String) -> String:
 	if not _find(id):
 		return id
-	return str(_bodies[id].get("name_ko", _bodies[id].get("name", id)))
+	return str(_of(id).get("name_ko", _of(id).get("name", id)))
 
 
 func constants() -> Dictionary:
@@ -161,7 +171,7 @@ func source(key: String) -> Dictionary:
 func provenance(id: String, field: String) -> Dictionary:
 	if not _find(id):
 		return {}
-	var key: Variant = _bodies[id].get("provenance", {}).get(field)
+	var key: Variant = _of(id).get("provenance", {}).get(field)
 	if not key is String or not _sources.has(key):
 		return {}
 	var record: Dictionary = _sources[key].duplicate(true)
@@ -200,7 +210,7 @@ func problems_of(id: String) -> Array:
 	var problems: Array = []
 	if not _find(id):
 		return [Say.t("%s: 천체가 없습니다.") % id]
-	for body: Dictionary in [_bodies[id]]:
+	for body: Dictionary in [_of(id)]:
 		var parent: Variant = body.get("parent_id")
 		if parent != null and not _find(parent):
 			problems.append(Say.t("%s: 부모 %s 가 없습니다.") % [id, parent])

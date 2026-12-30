@@ -8,6 +8,7 @@ extends RefCounted
 ## 화면 표시 전용이며 게임 시뮬레이션 상태에는 쓰지 않는다.
 
 const Cosmos := preload("res://src/catalog/cosmos.gd")
+const Own := preload("res://src/content/own_world.gd")
 const J2000_JD := 2451545.0
 const DAYS_PER_CENTURY := 36525.0
 const DAYS_PER_YEAR := 365.25
@@ -16,6 +17,7 @@ var _catalog: RefCounted
 var _au_km := 149597870.7
 var _obliquity_rad := deg_to_rad(23.43929111)
 var _elements: Dictionary = {}
+var _own_turn := -1              ## 내 별을 다시 빚으면 궤도도 다시 읽는다
 
 
 func _init(catalog: RefCounted) -> void:
@@ -35,9 +37,14 @@ func au_km() -> float:
 
 ## 궤도 요소가 있는지. 외계행성은 처음 물어볼 때 카탈로그에서 꺼내 온다.
 func _known(body_id: String) -> bool:
+	var own: bool = Own.is_own(body_id)
+	if own and _own_turn != Own.turn:
+		_own_turn = Own.turn
+		for id: String in [Own.PLANET] + Own.MOONS:
+			_elements.erase(id)
 	if _elements.has(body_id):
 		return true
-	if not body_id.begins_with("exo:"):
+	if not own and not body_id.begins_with("exo:"):
 		return false
 	var body: Dictionary = _catalog.get_body(body_id)
 	if not body.get("elements") is Dictionary:

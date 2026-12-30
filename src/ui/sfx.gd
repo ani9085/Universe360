@@ -208,6 +208,23 @@ static func note(frequency: float, seconds: float = 0.42, loud: float = 0.42) ->
 	_start(_stream(key, [{"from": frequency, "long": seconds, "loud": loud, "fade": 3.2, "tones": [[1.0, 1.0], [2.0, 0.28], [3.0, 0.1]]}]), "Field", 1.0, 1.0)
 
 
+## 행성 오르골의 한 음. voice: 물건의 악기(home_things.gd), degree: 그 행성의 으뜸음에서 다섯음계로 몇 칸 위인가
+static func pluck(voice_: String, degree: int, loud: float = 1.0) -> void:
+	if not enabled or _players.is_empty():
+		return
+	const FIVE: Array = [0, 2, 4, 7, 9]
+	var midi := 48 + posmod(_root, 12) + int(FIVE[degree % 5]) + 12 * (degree / 5)
+	var hertz := 440.0 * pow(2.0, (midi - 69) / 12.0)
+	var made: Dictionary = {
+		"bell": {"long": 1.3, "loud": 0.36, "fade": 3.4, "tones": BELL}, "wood": {"long": 0.42, "loud": 0.6, "fade": 5.0, "tones": WOOD},
+		"glass": {"long": 0.9, "loud": 0.34, "fade": 4.4, "tones": GLASS}, "round": {"long": 0.7, "loud": 0.5, "attack": 0.02, "fade": 2.6, "tones": ROUND},
+		"pluck": {"long": 0.6, "loud": 0.46, "fade": 4.8, "tones": [[1.0, 1.0], [2.0, 0.5], [3.0, 0.28], [4.0, 0.12]]},
+		"drum": {"to": hertz * 0.25, "long": 0.3, "loud": 0.8, "fade": 4.0, "tones": [[1.0, 1.0], [1.59, 0.3]]},
+	}[voice_]
+	made["from"] = hertz * (0.5 if voice_ == "drum" else 1.0)
+	_start(_stream("home|%s|%d" % [voice_, midi], [made]), "Field", loud, 1.0)
+
+
 ## 이웃이 말할 때의 웅얼거림 한 토막. height: 목소리 높이(1 = 보통)
 static func voice(height: float) -> void:
 	if not enabled or _players.is_empty():

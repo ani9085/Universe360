@@ -20,7 +20,7 @@
 |---|---|
 | 아무것도 보내지 않는다 | `src`와 `scenes`에 웹 요청, 기기 번호 읽기, 분석 도구가 없음. 빌드한 윈도우 게임을 빈 폴더에서 첫 화면에 42초 켜 두고 0.7초마다 보았을 때 TCP 연결과 UDP 창구가 하나도 없음 |
 | 방을 열거나 찾을 때만 네트워크를 쓴다 | `src/link/nearby.gd`, `src/link/link.gd`. 진짜 와이파이의 두 기기 사이에서 오가는 것을 엿보아 확인하지는 않음 |
-| '시간 우체통'의 글과 '빛 편지'는 빼고 보낸다 | `src/link/wire.gd`의 `_without_letter` |
+| '시간 우체통'의 글, '빛 편지', 직접 적은 내 행성의 이름은 빼고 보낸다 | `src/link/wire.gd`의 `_without_letter` |
 | 그림은 누를 때만 사진 폴더에 넣는다 | `scenes/ui/light_sheet.gd`의 `_keep`, `src/ui/gallery.gd`. 넣기만 하고 읽는 코드는 없음. 안드로이드의 권한은 늘지 않음(가상 휴대폰에서 확인) |
 | 손님의 기기에는 함께한 여행이 남지 않는다 | `src/core/session.gd`의 `save_game` |
 | 권한 네 가지 | 빌드한 APK에서 읽음 |

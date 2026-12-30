@@ -5,6 +5,7 @@ extends RefCounted
 
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Own := preload("res://src/content/own_world.gd")
 
 const RADIUS := 160.0            ## 행성 반지름. 화면의 PlanetMap.RADIUS 와 같다
 const HALF := 256.0
@@ -75,13 +76,15 @@ static var _cache: Dictionary = {}
 static func plan(place: String) -> Dictionary:
 	if PLANS.has(place):
 		return PLANS[place]
+	if place == Own.PLANET:
+		return CLIMATES[Own.traits()["climate"]]
 	return CLIMATES.get(Exo.traits(place)["climate"], {}) if Exo.has(place) else {}
 
 
 ## {hills: [{flat, radius, high, kind}], streams: [{kind, points, wide, lake}], bridges: [{flat, way, long, stream}],
 ##  cottages: [{flat, door, size}], cells: {칸 번호: true}, stands: {wheel: 평면 좌표, road: 평면 좌표, road_way: 문 뒤쪽, rack: 지구 우체국의 편지 분류대, cells: {칸 번호: true}}}
 static func of(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
-	var key := "%s|%d|%d|%d" % [place, seed, version, count]
+	var key := "%s|%d|%d|%d" % [Own.key(place), seed, version, count]
 	if _cache.has(key):
 		return _cache[key]
 	var made := {"hills": [], "streams": [], "bridges": [], "cottages": [], "cells": {}, "stands": {"wheel": Vector2.INF, "road": Vector2.INF, "road_way": Vector2.ZERO, "rack": Vector2.INF, "cells": {}}}
@@ -98,7 +101,7 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 	_raise_hills(made, here, wish["hills"], random)
 	for index: int in range(wish["streams"].size()):
 		_lead_stream(made, here, str(wish["streams"][index]), index, random)
-	_settle(made, here, random, 2 if Exo.has(place) else 3)
+	_settle(made, here, random, 0 if place == Own.PLANET else (2 if Exo.has(place) else 3))      # 내 행성에는 이웃 마을이 없다
 	made["cells"] = _cells(made)
 	_reserve_stands(made, here, Terrain.buildable_mask(place, seed, version))
 	if place == "sol.earth" and here["landmark"] != Vector2.INF:

@@ -15,18 +15,20 @@ var _colony: RefCounted
 var _governor: RefCounted
 var _bond: RefCounted
 var _letters: RefCounted
+var _home: RefCounted
 var _held := false                ## 여러 일을 한꺼번에 옮기는 동안 화면에 알리지 않는다
 var _late := false
 
 
 func _init(game: RefCounted, navigation: RefCounted, colony: RefCounted, governor: RefCounted = null,
-		bond: RefCounted = null, letters: RefCounted = null) -> void:
+		bond: RefCounted = null, letters: RefCounted = null, home: RefCounted = null) -> void:
 	_game = game
 	_navigation = navigation
 	_colony = colony
 	_governor = governor
 	_bond = bond
 	_letters = letters
+	_home = home
 
 
 func snapshot() -> Dictionary:
@@ -109,6 +111,8 @@ func dispatch(command: Dictionary) -> Dictionary:
 		response = _bond.apply(current, command.duplicate(true))
 	elif type in Schema.BOND_COMMANDS:
 		response = _bond.apply(current, command.duplicate(true))
+	elif type in Schema.HOME_COMMANDS and _home != null:
+		response = _home.apply(current, command.duplicate(true))
 	elif type in Schema.LETTER_COMMANDS:
 		response = _letters.apply(current, command.duplicate(true))
 	elif type in Schema.REMOTE_COLONY_COMMANDS:

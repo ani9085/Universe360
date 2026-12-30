@@ -39,6 +39,14 @@ func setup(thing: String, name_: String, key: String, callback: Callable) -> But
 	return self
 
 
+## 같은 자리의 단추를 다른 물건으로 바꾼다(내 행성에서는 기지 대신 꾸미기)
+func swap(thing: String, name_: String) -> void:
+	if words == Say.tight(name_):
+		return
+	_thing = Icons.thing(thing)
+	words = name_
+
+
 func _fit() -> void:
 	var wide := Ui.font("bold").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
 	custom_minimum_size = Vector2(maxf(ceilf(wide) + 16.0, ART + 8.0), ART + LINE)
