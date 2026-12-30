@@ -295,7 +295,7 @@ func _crew(place: String) -> bool:
 
 func _world(place: String) -> void:
 	if place.begins_with(MINE):
-		await _shots._mine("land", PackedStringArray(["land", "reach=" + place.trim_prefix(MINE), "things=%d" % Things.order().size(), "all"] + (["draw"] if not OS.has_environment("BARE") else [])))      # BARE=1 이면 선을 긋지 않은 땅을 재어 견준다
+		await _shots._mine("land", PackedStringArray(["land", "reach=" + place.trim_prefix(MINE), "things=%d" % Things.order().size(), "holes=6", "all"] + (["draw"] if not OS.has_environment("BARE") else [])))      # BARE=1 이면 선을 긋지 않은 땅을 재어 견준다
 	else:
 		_shots._stage(place, true)
 	await get_tree().create_timer(0.3).timeout

@@ -97,7 +97,7 @@ func setup(session: RefCounted, main: Node) -> void:
 ## 왼손 엄지는 걷는 막대, 오른손 엄지는 뛰기 도장과 '지금 할 일'
 func _build_thumbs() -> void:
 	_pad = WalkPad.new()
-	_pad.blocked = _covered
+	_pad.blocked = func(at: Vector2) -> bool: return _covered(at) or _under_sheet(at)
 	_pad.tapped.connect(func(at: Vector2) -> void:
 		if _main.view.has_method("tap"):
 			_main.view.call("tap", at)
@@ -453,7 +453,7 @@ func _refresh_bond(state: Dictionary, place: String) -> void:
 	if place == Own.PLANET:
 		_face.visible = false
 		_bond_name.text = Say.t("한 해 %s") % HomeSheet.year_text(Own.year_days(Own.now()))
-		_bond_count.text = Say.t("놓은 물건 %d") % state["home"]["things"].size()
+		_bond_count.text = Say.t("놓은 물건 %d") % _session.home.placed(state)
 		return
 	var points: int = Schema.bond_of(state, place)["points"]
 	var level: int = balance.bond_level(points)

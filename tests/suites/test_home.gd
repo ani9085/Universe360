@@ -7,6 +7,7 @@ const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
 const Lines := preload("res://src/content/home_lines.gd")
+const Ground := preload("res://src/content/home_ground.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Trip := preload("res://src/link/shared_trip.gd")
@@ -28,6 +29,8 @@ static func run(t: RefCounted) -> void:
 	_reshape(t)
 	_things(t)
 	_lines(t)
+	_digging(t)
+	_kiln(t)
 	_sunlight(t)
 	_names(t)
 	_saves(t)
@@ -108,8 +111,8 @@ static func _stars(t: RefCounted) -> void:
 
 
 static func _table(t: RefCounted) -> void:
-	t.eq(Things.THINGS.size(), 24, "물건은 스물네 가지")
-	var first: Array = Things.order().filter(func(kind: String) -> bool: return not Things.of(kind).has("from"))
+	t.eq(Things.THINGS.size(), 40, "물건은 마흔 가지")
+	var first: Array = Things.order().filter(func(kind: String) -> bool: return not Things.of(kind).has("from") and not Things.of(kind).has("made") and kind != "kiln")
 	t.eq(first.size(), 8, "처음부터 있는 것은 여덟")
 	var session := _session()
 	var givers := {}
@@ -122,6 +125,10 @@ static func _table(t: RefCounted) -> void:
 			t.ok(session.worlds.has_world(thing["from"]) and not givers.has(thing["from"]), "선물하는 곳이 있고 겹치지 않는다: %s" % kind)
 			givers[thing["from"]] = true
 			t.eq(Things.gift_of(thing["from"]), kind, "그곳의 선물")
+	for kind: String in Things.DUG:
+		t.ok(Clay.has_model(Things.of(kind)["model"]) and not Things.has(kind), "판 자리의 모형이 있고, 놓는 물건은 아니다: %s" % kind)
+		t.ok(float(Things.of(kind)["room"]) * 0.1 >= Footprint.girth(Things.of(kind)["model"]) * float(Things.of(kind)["size"]) * 0.85, "비워 둘 자리가 모형보다 넓다: %s" % kind)
+		t.eq(Things.of(kind)["room"], Things.of("pit")["room"], "깊어져도 자리는 같다: %s" % kind)
 	t.eq(Things.gift_of("sol.earth"), "", "선물이 없는 곳")
 	t.eq(Things.all_owned(session.state(), session.balance).size(), 8, "처음에는 여덟 가지를 가진다")
 	var state: Dictionary = session.state()
@@ -308,6 +315,111 @@ static func _lines(t: RefCounted) -> void:
 	t.eq([Lines.brook_of("ice"), Lines.brook_of(""), Lines.brook_of("lava"), Lines.brook_of("dry")], ["frozen", "water", "lava", "dry"], "시내는 그 행성의 강을 따른다")
 
 
+static func _dig(session: RefCounted, at: Array) -> Dictionary:
+	return session.dispatch({"type": "HOME_DIG", "at": at, "turn": 0})
+
+
+static func _digging(t: RefCounted) -> void:
+	for share: Array in Ground.SHARE:
+		t.eq([share.size(), share.reduce(func(sum: int, one: int) -> int: return sum + one)], [Ground.CRUST.size(), 100], "겉껍질의 몫을 합치면 백")
+	# 땅속은 셈으로 정해져 있고, 별까지의 거리가 겉껍질을 바꾼다
+	var most: Array = []
+	var even := true
+	var right := true
+	for reach: int in range(5):
+		var seen := {}
+		for x: int in range(-18, 18):
+			for y: int in range(-18, 18):
+				var layers := Ground.under({"reach": reach}, [x * 240 + 7, y * 240 + 230])
+				even = even and layers == Ground.under({"reach": reach}, [x * 240 + 200, y * 240 + 3])
+				right = right and layers[1] == {"olivine": 2} and layers[2] == {"iron": 2} and layers[0].size() == 2
+				for stuff: String in layers[0]:
+					seen[stuff] = int(seen.get(stuff, 0)) + int(layers[0][stuff])
+		t.eq(seen.size(), Ground.CRUST.size(), "어느 행성에서도 다섯 가지를 다 찾을 수 있다: %d" % reach)
+		var top: String = seen.keys().reduce(func(best: String, one: String) -> String: return one if seen[one] > seen[best] else best)
+		most.append(top)
+	t.ok(even, "한 칸 안에서는 땅속이 같다")
+	t.ok(right, "맨틀에는 감람석, 핵에는 쇠, 겉껍질에는 두 가지")
+	t.eq(most, ["obsidian", "sand", "clay", "ice", "ice"], "가까우면 흑요석과 모래, 멀면 얼음이 가장 많다")
+	# 파기
+	var away := _session()
+	_make(away)
+	t.eq(_dig(away, [500, 0])["code"], "INVALID_MODE", "내려 있을 때만 판다")
+	var session := _landed()
+	t.ok(not Things.owned(session.state(), "kiln", session.balance), "파기 전에는 가마가 없다")
+	t.ok(not _put(session, "pit", [500, 0], 0)["ok"], "구덩이는 물건처럼 놓을 수 없다")
+	t.ok(_dig(session, [500, 0])["ok"], "판다")
+	var home: Dictionary = session.state()["home"]
+	var under := Ground.under(home, [500, 0])
+	t.eq([home["things"], home["stock"], home["dug"]], [[{"id": 1, "kind": "pit", "at": [500, 0], "turn": 0}], under[0], 1], "구덩이가 생기고 겉껍질의 재료가 담긴다")
+	t.ok(Things.owned(session.state(), "kiln", session.balance), "처음 파면 가마가 생긴다")
+	t.eq(_dig(session, [520, 0])["code"], "BLOCKED", "겹쳐서 팔 수 없다")
+	t.eq(session.dispatch({"type": "HOME_MOVE", "id": 1, "at": [900, 0], "turn": 0})["code"], "BLOCKED", "구덩이는 옮기지 않는다")
+	for step: Array in [["shaft", "olivine"], ["pond", "iron"]]:
+		t.ok(session.dispatch({"type": "HOME_DIG", "id": 1})["ok"], "더 판다")
+		home = session.state()["home"]
+		t.eq([home["things"][0]["kind"], home["stock"][step[1]]], [step[0], 2], "깊어지고 그 층의 재료가 담긴다: %s" % step[0])
+	t.eq(session.dispatch({"type": "HOME_DIG", "id": 1})["code"], "FULL", "핵보다 깊이는 없다")
+	for wrong: Variant in [{"id": 9}, {"id": "1"}, {"id": null}, {"at": [500], "turn": 0}, {"at": [900, 0], "turn": 99}, {}]:
+		t.ok(not session.dispatch({"type": "HOME_DIG"}.merged(wrong))["ok"], "이상한 파기: %s" % str(wrong))
+	_put(session, "tree", [900, 0], 0)
+	t.eq(session.dispatch({"type": "HOME_DIG", "id": 2})["code"], "INVALID_TARGET", "나무를 파지는 않는다")
+	t.ok(session.dispatch({"type": "HOME_TAKE", "id": 1})["ok"], "메운다")
+	t.eq(session.state()["home"]["stock"], home["stock"], "메워도 재료는 남는다")
+	t.eq(Schema.validate_state(session.state()), "", "계약에 맞는다")
+	# 물건의 수와 따로 센다
+	var many := _landed()
+	var dug := 0
+	for index: int in range(16):
+		var flat := Vector2.from_angle(TAU * index / 16.0) * 60.0
+		dug += 1 if _dig(many, Home.pack(flat))["ok"] else 0
+	t.eq([dug, many.home.pits(many.state()), many.home.placed(many.state())], [12, 12, 0], "열두 곳까지 파고, 물건의 수에 넣지 않는다")
+	var rich: Dictionary = many.state()
+	rich["home"]["stock"] = {"iron": 98}
+	many.router.restore(rich)
+	many.dispatch({"type": "HOME_DIG", "id": 1})
+	many.dispatch({"type": "HOME_DIG", "id": 1})
+	t.eq(many.state()["home"]["stock"]["iron"], Ground.MOST, "재료는 아흔아홉까지")
+
+
+static func _kiln(t: RefCounted) -> void:
+	var crafts := Things.crafts()
+	t.eq(crafts.size(), 15, "가마에서 만드는 것은 열다섯")
+	var pairs := {}
+	var used := {}
+	for kind: String in crafts:
+		var made: Array = Things.of(kind)["made"]
+		t.ok(Ground.has(made[0]) and Ground.has(made[1]) and not pairs.has(Ground.pair(made[0], made[1])), "재료가 있고 짝이 겹치지 않는다: %s" % kind)
+		pairs[Ground.pair(made[0], made[1])] = kind
+		used[made[0]] = true
+		used[made[1]] = true
+		t.eq([Things.craft(made[0], made[1]), Things.craft(made[1], made[0])], [kind, kind], "넣는 차례는 상관없다: %s" % kind)
+		t.ok(not Things.tale_of(kind).is_empty(), "이야기가 있다: %s" % kind)
+	t.eq(used.size(), Ground.STUFF.size(), "모든 재료가 어딘가에 쓰인다")
+	var session := _landed()
+	var fire := func(one: Variant, two: Variant) -> Dictionary: return session.dispatch({"type": "HOME_FIRE", "one": one, "two": two})
+	t.eq(fire.call("clay", "sand")["code"], "EMPTY", "가마가 없으면 굽지 못한다")
+	var state: Dictionary = session.state()
+	state["home"].merge({"dug": 1, "stock": {"clay": 2, "sand": 2, "olivine": 1}}, true)
+	session.router.restore(state)
+	t.eq(fire.call("olivine", "olivine")["code"], "EMPTY", "하나뿐인 재료를 둘 넣지 못한다")
+	t.eq(fire.call("iron", "clay")["code"], "EMPTY", "없는 재료")
+	for wrong: Variant in [null, 3, "gold"]:
+		t.eq(fire.call("clay", wrong)["code"], "INVALID_TARGET", "이상한 재료: %s" % str(wrong))
+	t.ok(fire.call("olivine", "clay")["ok"], "모르는 짝도 넣어 볼 수 있다")
+	t.eq([session.state()["home"]["stock"], session.state()["home"]["tried"], session.state()["home"]["made"]], [{"clay": 2, "sand": 2, "olivine": 1}, ["clay+olivine"], []], "재료는 돌아오고 넣어 봤다는 것만 남는다")
+	fire.call("clay", "olivine")
+	t.eq(session.state()["home"]["tried"].size(), 1, "같은 짝을 두 번 적지 않는다")
+	t.ok(not _put(session, "jar", [600, 0], 0)["ok"], "만들기 전에는 놓지 못한다")
+	t.ok(fire.call("sand", "clay")["ok"], "아는 짝")
+	t.eq([session.state()["home"]["stock"], session.state()["home"]["made"]], [{"clay": 1, "sand": 1, "olivine": 1}, ["jar"]], "재료를 하나씩 쓰고 장독을 만들 줄 알게 된다")
+	t.eq(fire.call("sand", "clay")["code"], "KNOWN", "이미 아는 것은 다시 굽지 않는다")
+	t.eq(session.state()["home"]["stock"]["clay"], 1, "재료도 쓰지 않는다")
+	t.ok(_put(session, "jar", [600, 0], 0)["ok"] and _put(session, "jar", [800, 0], 0)["ok"], "만든 것은 몇 개든 놓는다")
+	t.ok(_put(session, "kiln", [0, 600], 0)["ok"] and not _put(session, "kiln", [0, 800], 0)["ok"], "가마는 하나만 놓는다")
+	t.eq(Schema.validate_state(session.state()), "", "계약에 맞는다")
+
+
 static func _sunlight(t: RefCounted) -> void:
 	var session := _landed()
 	var start := int(session.state()["ship"]["fuel"])
@@ -355,9 +467,11 @@ static func _saves(t: RefCounted) -> void:
 	t.eq(Schema.validate_state(back), "", "저장했다 읽어도 맞는 상태")
 	t.eq(back["home"], session.state()["home"], "내 행성이 그대로")
 	var before: Dictionary = session.state()
-	before["home"].erase("lines")
+	for key: String in ["lines", "dug", "stock", "made", "tried"]:
+		before["home"].erase(key)
 	t.ok(not Schema.validate_state(before).is_empty(), "선이 빠진 저장은 그대로 쓰지 않는다")
-	t.eq(Schema.normalize(before)["home"]["lines"], [], "선을 긋기 전에 빚은 행성에는 빈 줄을 넣어 읽는다")
+	Schema.normalize(before)
+	t.eq([before["home"]["lines"], before["home"]["dug"], before["home"]["stock"], before["home"]["made"], before["home"]["tried"]], [[], 0, {}, [], []], "선을 긋고 땅을 파기 전에 빚은 행성에는 빈 것을 넣어 읽는다")
 	t.eq(Schema.validate_state(before), "", "넣고 나면 맞는 상태")
 	var old: Dictionary = session.state()
 	old.erase("home")
@@ -366,7 +480,7 @@ static func _saves(t: RefCounted) -> void:
 		var bad: Dictionary = session.state()
 		bad["home"] = wrong
 		t.ok(not Schema.validate_state(bad).is_empty(), "망가진 저장은 알아본다: %s" % str(wrong).left(20))
-	for change: Dictionary in [{"reach": 7}, {"next": 0}, {"name": "가나다라마바사아자차카타파하거"}, {"things": [{"id": 1}]}, {"lines": "길"}, {"lines": [{"id": 3, "kind": "stones", "pts": [[0, 0]]}]}, {"lines": [{"id": 3, "kind": "stones", "pts": [[0, 0], [0, 1.5]]}]}, {"lines": [{"id": 1, "kind": "stones", "pts": [[0, 0], [0, 50]]}]}, {"things": [{"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}, {"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}]}]:
+	for change: Dictionary in [{"reach": 7}, {"next": 0}, {"name": "가나다라마바사아자차카타파하거"}, {"things": [{"id": 1}]}, {"lines": "길"}, {"dug": -1}, {"stock": []}, {"stock": {"clay": -1}}, {"stock": {"clay": 1.5}}, {"made": "jar"}, {"made": [3]}, {"tried": [null]}, {"lines": [{"id": 3, "kind": "stones", "pts": [[0, 0]]}]}, {"lines": [{"id": 3, "kind": "stones", "pts": [[0, 0], [0, 1.5]]}]}, {"lines": [{"id": 1, "kind": "stones", "pts": [[0, 0], [0, 50]]}]}, {"things": [{"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}, {"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}]}]:
 		var bad: Dictionary = session.state()
 		bad["home"].merge(change, true)
 		t.ok(not Schema.validate_state(bad).is_empty(), "틀린 값은 알아본다: %s" % str(change).left(30))

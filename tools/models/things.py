@@ -325,6 +325,86 @@ def t_puck():
     return thing(f)
 
 
+# ── 가마에 넣는 재료 ──
+
+def _crystals(f, spots, color, light, sides=6):
+    for x, z, h, r, tilt, turn in spots:
+        def shape(p, h=h, r=r):
+            a = np.arctan2(p[:, 2], p[:, 0])
+            wedge = np.cos((a + np.pi / sides) % (2 * np.pi / sides) - np.pi / sides) * np.hypot(p[:, 0], p[:, 2])
+            return np.maximum(np.maximum(wedge - r, (p[:, 1] - h) * 0.75 + (wedge - r * 0.15) * 0.62), -p[:, 1] - 0.3) - 0.02
+        f.add(move(rot(shape, (tilt * np.cos(turn), 0, tilt * np.sin(turn))), (x, -0.62, z)), color, 0.02, 0.02)
+    f.fade(light, -0.1, 0.95, 0.85)
+
+
+def t_clay():
+    f = Field(0.010)
+    f.add(bump(ell((-0.12, -0.28, 0.05), (0.86, 0.50, 0.66)), 0.05, 2.6, 1.0), '#c4744c', 0.04, 0.02)
+    f.add(bump(ell((0.52, -0.40, -0.44), (0.44, 0.34, 0.38)), 0.04, 3.4, 4.0), '#b5653f', 0.05, 0.02)
+    f.add(bump(ell((-0.22, 0.22, 0.02), (0.44, 0.32, 0.40)), 0.03, 3.4, 2.0), '#cf8259', 0.08, 0.02)
+    for x, y in ((-0.44, -0.10), (-0.20, -0.02), (0.05, -0.08)):
+        f.cut(ell((x, y, -0.62), (0.10, 0.15, 0.10)), 0.06)
+    return thing(f)
+
+
+def t_sand():
+    f = Field(0.006)
+    f.add(lambda p: (p[:, 1] + 0.62 - 1.12 * np.exp(-(p[:, 0] ** 2 * 1.5 + p[:, 2] ** 2 * 2.0)) - 0.035 * np.sin(p[:, 0] * 9 + p[:, 2] * 5 + np.sin(p[:, 2] * 4))) * 0.55, '#ecc987', 0)
+    f.cut(lambda p: 1.02 - np.hypot(p[:, 0], p[:, 2] * 1.15), 0.10)
+    f.cut(below(-0.72), 0.02)
+    f.speck('#c99a55', 9.0, 0.55, 0.6, 2.0)
+    return thing(f)
+
+
+def t_iron():
+    f = Field(0.004)
+    f.add(slab(poly2([(-0.92, -0.62), (0.52, -0.62), (0.38, -0.12), (-0.78, -0.12)]), (0, 0, 0.18), 0.42, 0.04), '#8d99a6', 0)
+    f.add(slab(poly2([(-0.40, -0.12), (0.92, -0.12), (0.78, 0.36), (-0.26, 0.36)]), (0, 0, -0.02), 0.40, 0.04), '#a5b0bb', 0.0, 0.006)
+    f.fade('#d5dde4', 0.18, 0.40, 0.6)
+    f.speck('#a4552f', 3.6, 0.62, 0.55, 5.0)
+    return thing(f)
+
+
+def t_olivine():
+    f = Field(0.006)
+    f.add(bump(ell((0, -0.60, 0), (0.86, 0.24, 0.70)), 0.05, 3.0, 1.0), '#5c564f', 0, 0.03)
+    _crystals(f, ((-0.05, 0.0, 1.30, 0.34, 4, 0.5), (0.50, -0.20, 0.95, 0.25, 24, 4.2), (-0.52, -0.14, 1.02, 0.26, 22, 1.9), (0.10, -0.46, 0.60, 0.20, 26, 3.1)), '#7da626', '#d3e67a', 4)
+    return thing(f)
+
+
+def t_quartz():
+    f = Field(0.006)
+    f.add(bump(ell((0, -0.60, 0), (0.86, 0.24, 0.70)), 0.05, 3.0, 1.0), '#6f6a7c', 0, 0.03)
+    _crystals(f, ((0.0, 0.0, 1.50, 0.26, 4, 0.5), (0.46, -0.22, 1.02, 0.19, 24, 4.2), (-0.46, -0.16, 1.14, 0.20, 22, 1.9), (0.12, -0.48, 0.70, 0.16, 26, 3.1), (-0.30, 0.42, 0.80, 0.17, 26, 0.9)), '#8f7fc0', '#e4dbfa')
+    return thing(f)
+
+
+def t_obsidian():
+    f = Field(0.0)
+    cuts = ((0.62, 0.30, -0.72, 0.60), (-0.70, 0.40, -0.55, 0.62), (0.10, 0.92, -0.35, 0.60), (0.75, 0.55, 0.30, 0.66), (-0.45, 0.80, 0.35, 0.62), (0.15, -0.30, -0.95, 0.52), (-0.95, -0.15, 0.10, 0.80), (0.95, -0.20, -0.10, 0.84))
+    def rock(p):
+        d = ell((0, 0, 0), (1.05, 0.85, 0.85))(p)
+        for x, y, z, w in cuts:
+            n = np.array([x, y, z]) / np.linalg.norm([x, y, z])
+            d = np.maximum(d, p @ n - w)
+        return d
+    f.add(rock, '#2b2838', 0)
+    f.fade('#6a6385', 0.10, 0.75, 0.75)
+    for x, y, z, r in ((0.80, -0.52, -0.42, 0.24), (-0.72, -0.56, -0.50, 0.20)):
+        f.add(box((x, y, z), (r, r * 0.6, r * 0.8), 0.02), '#38344a', 0.0, 0.004)
+    f.cut(below(-0.70), 0.0)
+    return thing(f)
+
+
+def t_ice():
+    f = Field(0.006)
+    for x, y, z, s, a in ((-0.30, -0.22, 0.05, 0.44, 14), (0.52, -0.34, -0.20, 0.32, -22), (0.02, 0.44, 0.02, 0.27, 38)):
+        f.add(rot(box((x, y, z), (s, s, s), 0.09), (0, a, 0), (x, y, z)), '#a9d8ee', 0.02, 0.02)
+        f.paint(box((x, y + s, z), (s * 0.8, 0.05, s * 0.8), 0.02), '#ffffff', 0.06, 0.9)
+    return thing(f)
+
+
 MODELS = {name: globals()[name] for name in
           ['t_map', 't_starbook', 't_planet', 't_album', 't_note', 't_home', 't_bag', 'skyletter', 't_heart', 'starface', 't_fuel', 't_clock', 't_crate', 't_lock', 't_nose', 't_tail', 't_dance',
-           't_bell', 't_knob', 't_inkpad', 't_puck']}
+           't_bell', 't_knob', 't_inkpad', 't_puck',
+           't_clay', 't_sand', 't_ice', 't_quartz', 't_olivine', 't_iron', 't_obsidian']}

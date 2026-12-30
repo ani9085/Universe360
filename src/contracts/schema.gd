@@ -37,7 +37,7 @@ const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
 const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN"]
 ## 내 별과 내 행성(src/home/home.gd)
-const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL"]
+const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE"]
 const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
@@ -138,6 +138,11 @@ static func add_log(state: Dictionary, kind: String, text: String, body_id: Stri
 	state["log"] = entries
 
 
+## 갓 빚은 내 행성에 비어 있는 것들. 새 일이 생기면 여기에 더한다. 그전에 빚은 행성도 이것으로 채워 읽는다
+static func home_blank() -> Dictionary:
+	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": []}
+
+
 ## JSON 에서 읽은 상태를 메모리 형식으로 맞춘다(local_pose 숫자는 float).
 static func normalize(state: Dictionary) -> Dictionary:
 	var ship: Variant = state.get("ship")
@@ -160,7 +165,7 @@ static func normalize(state: Dictionary) -> Dictionary:
 		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전, mark 는 서윤의 봉투에 그림을 남기기 전
 		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}, "goal": {}, "reached": {}})
 		if state["home"] is Dictionary and not state["home"].is_empty():
-			state["home"].merge({"lines": []})          # 땅에 선을 긋기 전에 빚은 내 행성
+			state["home"].merge(home_blank())          # 땅에 선을 긋고 땅속을 파기 전에 빚은 내 행성
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
@@ -343,8 +348,14 @@ static func _validate_home(home: Variant) -> String:
 	if home.is_empty():
 		return ""
 	if not _ids(home, ["star"]) or not _ints(home, ["reach", "tilt", "moons", "words", "since", "fuel_at"]) or not _ints(home, ["next"], 1) or home["reach"] > 4 or home["tilt"] > 3 \
-			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array or not home.get("lines") is Array:
+			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array or not home.get("lines") is Array \
+			or not _ints(home, ["dug"]) or not home.get("stock") is Dictionary or not home.get("made") is Array or not home.get("tried") is Array:
 		return Say.t("내 별이 올바르지 않습니다.")
+	for stuff: Variant in home["stock"]:
+		if not stuff is String or typeof(home["stock"][stuff]) != TYPE_INT or home["stock"][stuff] < 0:
+			return Say.t("내 행성의 재료가 올바르지 않습니다.")
+	if not (home["made"] + home["tried"]).all(func(word: Variant) -> bool: return word is String and word.length() <= 32) or home["made"].size() > 64 or home["tried"].size() > 64:
+		return Say.t("내 행성의 재료가 올바르지 않습니다.")
 	var seen := {}
 	for thing: Variant in home["things"]:
 		if not thing is Dictionary or not _ids(thing, ["kind"]) or not _ints(thing, ["id"], 1) or not _ints(thing, ["turn"]) or thing["turn"] > 23 or seen.has(thing["id"]) \

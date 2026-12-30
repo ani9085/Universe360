@@ -229,7 +229,7 @@ func _host_mine() -> void:
 	kept["first_letter"] = true
 	kept["ship"]["fuel"] = 40
 	kept["slips"] = ["neighbour", "lost", "light", "home"]
-	kept["home"] = {"star": "orange", "reach": 2, "tilt": 1, "moons": 2, "words": 312, "name": TYPED, "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []}
+	kept["home"] = {"star": "orange", "reach": 2, "tilt": 1, "moons": 2, "words": 312, "name": TYPED, "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
 	_ok(_main.session.save_store.save(kept)["ok"], "내 별이 있는 여행을 저장해 두었다")
 	if _open("haru") != OK:
 		_ok(false, "방을 연다")
@@ -265,8 +265,14 @@ func _host_mine() -> void:
 		_ok(_main.session.dispatch({"type": "HOME_DRAW", "kind": line[0], "points": points})["ok"], "선을 긋는다: %s" % line[0])
 	_ok(_main.session.dispatch({"type": "HOME_ERASE", "id": _state()["home"]["lines"][-1]["id"]})["ok"], "울타리를 지운다")
 	await _wait(0.5)
-	print("선  %d" % _main.view.garden.laid.print_of())
 	_ok(_main.view.garden.laid.decks.size() == 1, "길이 시내를 건너는 자리에 다리가 선다")
+	# 핵까지 파서 얻은 쇠 둘로 나침반을 만든다
+	_ok(_main.view.garden.dig({"at": Home.pack(Vector2.from_angle(out) * 50.0), "turn": 0}).is_empty(), "땅을 판다")
+	var pit: int = _state()["home"]["things"][-1]["id"]
+	_ok(_main.view.garden.dig({"id": pit}).is_empty() and _main.view.garden.dig({"id": pit}).is_empty(), "핵까지 판다")
+	_ok(_main.session.dispatch({"type": "HOME_FIRE", "one": "iron", "two": "iron"})["ok"] and _state()["home"]["made"] == ["compass"], "가마에서 나침반을 만든다")
+	await _wait(0.5)
+	print("선  %d" % _main.view.garden.laid.print_of())            # 연못이 앉은 자리의 징검돌까지 비킨 다음
 	_ok(_main.session.dispatch({"type": "HOME_FUEL"})["ok"], "햇빛 연료를 담는다(%d)" % int(_state()["ship"]["fuel"]))
 	await _wait(6.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
@@ -462,12 +468,16 @@ func _guest_mine(number: int) -> void:
 	_ok(not _main.hud._base_tool.visible and not _main.view.garden.mine(), "손님에게는 꾸미기 단추가 없다")
 	for command: Dictionary in [{"type": "HOME_PUT", "kind": "bell", "at": [400, 0], "turn": 0}, {"type": "HOME_FUEL"}, {"type": "HOME_SIGN", "name": "내 것"},
 			{"type": "HOME_DRAW", "kind": "stones", "points": [[400, 0], [600, 0]]}, {"type": "HOME_ERASE", "id": 1},
+			{"type": "HOME_DIG", "at": [400, 0], "turn": 0}, {"type": "HOME_FIRE", "one": "iron", "two": "iron"},
 			{"type": "HOME_MAKE", "star": "red", "reach": 0, "tilt": 0, "moons": 0, "words": 3}]:
 		var result: Dictionary = _main.session.dispatch(command)
 		_ok(not result["ok"] and "선장" in str(result["message"]), "손님은 할 수 없다: %s" % command["type"])
 	await _until(func() -> bool: return _main.view.garden.things.size() == 3, "선장이 놓는 물건이 내 화면에도 선다", 60.0)
 	await _until(func() -> bool: return _state()["home"]["things"].size() == 3 and _state()["home"]["things"][0]["turn"] == 7, "돌려 놓은 것도 보인다", 40.0)
 	await _until(func() -> bool: return _state()["home"]["lines"].size() == 2 and _main.view.garden.laid.decks.size() == 1, "선장이 낸 시내와 길과 다리가 내 화면에도 있다", 40.0)
+	await _until(func() -> bool: return _state()["home"]["things"].size() == 4 and _state()["home"]["things"][3]["kind"] == "pond" and _state()["home"]["made"] == ["compass"], "선장이 판 연못과 만든 물건이 내 게임에도 있다", 40.0)
+	await _wait(0.4)
+	_ok(_main.view.garden.things.values().any(func(one: Dictionary) -> bool: return one["kind"] == "pond"), "연못이 내 화면에도 보인다")
 	var deck: Dictionary = _main.view.garden.laid.decks[0] if not _main.view.garden.laid.decks.is_empty() else {}
 	if not deck.is_empty() and number == 2:
 		_main.view.walker.put(PlanetMap.from_sphere(deck["way"]), Vector2.RIGHT)

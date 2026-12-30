@@ -5,6 +5,7 @@ extends SceneTree
 const Clay := preload("res://scenes/common/clay.gd")
 const HomeThings := preload("res://src/content/home_things.gd")
 const Laid := preload("res://scenes/surface/laid.gd")
+const HomeGround := preload("res://src/content/home_ground.gd")
 const OUT := "res://assets/things"
 const SIDE := 512                 ## 크게 찍어 줄인다
 const LAST := 176
@@ -26,6 +27,12 @@ const LIST := {
 	"line_stones": ["+line_stones", Vector2(38, -26), 0.0, true], "line_fence": ["+line_fence", Vector2(16, -30), 0.0, true], "line_lights": ["+line_lights", Vector2(6, -16), 0.0, true],
 	"line_water": ["+line_water", Vector2(46, 0), 0.0, true], "line_frozen": ["+line_frozen", Vector2(46, 0), 0.0, true], "line_dry": ["+line_dry", Vector2(46, 0), 0.0, true],
 	"line_lava": ["+line_lava", Vector2(46, 0), 0.0, true], "line_rub": ["+line_rub", Vector2(34, -34), 0.0, true],
+	"stuff_clay": ["t_clay", Vector2(14, -20), 0.0, true], "stuff_sand": ["t_sand", Vector2(16, -20), 0.0, true], "stuff_ice": ["t_ice", Vector2(16, -26), 0.0, true],
+	"stuff_quartz": ["t_quartz", Vector2(12, -16), 0.0, true], "stuff_olivine": ["t_olivine", Vector2(12, -16), 0.0, true], "stuff_iron": ["t_iron", Vector2(20, -28), 0.0, true],
+	"stuff_obsidian": ["t_obsidian", Vector2(14, -20), 0.0, true], "mole": ["mole", Vector2(8, -18), 0.0, true],
+	"dug_pit": ["pit", Vector2(34, -20), 0.0, true], "dug_shaft": ["shaft", Vector2(34, -20), 0.0, true],
+	"dug_water": ["+pond_water", Vector2(36, -20), 0.0, true], "dug_frozen": ["+pond_frozen", Vector2(36, -20), 0.0, true], "dug_dry": ["+pond_dry", Vector2(36, -20), 0.0, true],
+	"dug_lava": ["+pond_lava", Vector2(36, -20), 0.0, true],
 	"neol": ["+neol", Vector2(12, -24), 0.0, true], "geune": ["+geune", Vector2(6, -24), 0.0, true], "bundle": ["yardmat", Vector2(24, -18), 0.0, true],
 }
 
@@ -45,6 +52,10 @@ func _set_out(name_: String) -> Node3D:
 		return node
 	if name_.begins_with("line_"):
 		return _draw_line(name_.trim_prefix("line_"))
+	if name_.begins_with("pond_"):
+		var pool := Clay.prop("pond")
+		HomeGround.fill(pool, name_.trim_prefix("pond_"))
+		return pool
 	match name_:
 		"tops":
 			put.call("tops", "mine", Vector3(0, 0, 0), Vector3(0, 0, 0.12))
@@ -202,7 +213,7 @@ func _run() -> void:
 	view.add_child(camera)
 	var only := OS.get_cmdline_user_args()
 	var all := LIST.duplicate()
-	for kind: String in HomeThings.THINGS:          # 내 행성에 놓는 물건 스물네 가지
+	for kind: String in HomeThings.THINGS:          # 내 행성에 놓는 물건 마흔 가지
 		all["home_" + kind] = [HomeThings.THINGS[kind]["model"], Vector2(12, -24), 0.0, true]
 	for name_: String in all:
 		if not only.is_empty() and name_ not in only and not ("home" in only and name_.begins_with("home_")):

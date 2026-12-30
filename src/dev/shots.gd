@@ -1239,7 +1239,10 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 	var home := {}
 	if not options.has("new"):
 		home = {"star": str(options.get("star", "yellow")), "reach": int(options.get("reach", 2)), "tilt": int(options.get("tilt", 1)), "moons": int(options.get("moons", 1)),
-				"words": 312, "name": str(options.get("name", "")), "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []}
+				"words": 312, "name": str(options.get("name", "")), "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+		if options.has("dig") or options.has("kiln") or options.has("all"):
+			home.merge({"dug": 4, "stock": {"clay": 5, "sand": 3, "quartz": 2, "olivine": 4, "iron": 2}, "tried": ["clay+olivine"],
+					"made": Things.crafts() if options.has("all") else ["jar", "igloo", "telescope", "compass"]}, true)
 		if Own.facing(home):
 			home.merge({"tilt": 0, "moons": 0}, true)
 	if _main._in_game:
@@ -1291,10 +1294,22 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 				var spot := Vector2.from_angle(step * 2.4) * (34.0 + step * 0.55)
 				if garden.why_not(kind, spot).is_empty() and _main.session.dispatch({"type": "HOME_PUT", "kind": kind, "at": garden.Home.pack(spot), "turn": step % 24})["ok"]:
 					left -= 1
+			for step: int in range(int(options.get("holes", 0)) * 12):          # holes=n 은 깊이가 저마다 다른 구덩이 n 곳
+				var dug: int = _main.session.home.pits(_main.session.state())
+				if dug >= int(options["holes"]):
+					break
+				var spot := Vector2.from_angle(step * 1.7 + 0.5) * (30.0 + step * 1.3)
+				if garden.why_not("pit", spot).is_empty() and _main.session.dispatch({"type": "HOME_DIG", "at": garden.Home.pack(spot), "turn": step % 24})["ok"]:
+					var id: int = _main.session.state()["home"]["things"][-1]["id"]
+					for deep: int in range(dug % 3):
+						_main.session.dispatch({"type": "HOME_DIG", "id": id})
 			await wait(0.6)
 			var here: Vector2 = {"sun": _main.view.world.mat, "music": _main.view.world.wheel, "home": _main.view.world.landmark}.get(str(options.get("by", "")), Vector2.ZERO)
 			if here != Vector2.ZERO:
 				_main.view.walker.put(here - here.normalized() * 9.0, here.normalized())
+			if options.has("spot"):                                              # spot=<가로>_<세로> 자리에 서서 가운데를 본다
+				var flat := Vector2(float(str(options["spot"]).get_slice("_", 0)), float(str(options["spot"]).get_slice("_", 1)))
+				_main.view.walker.put(flat, Vector2.from_angle(deg_to_rad(float(options.get("face", rad_to_deg((-flat).angle()))))))
 			if options.has("far"):
 				_main.view.walker.put(Vector2.from_angle(float(options["far"])) * 60.0, Vector2.from_angle(float(options["far"])))
 			if options.has("draw"):              # draw=<걸음>: 시내, 울타리, 등불 줄, 징검돌 길을 차례로 긋는다. pen=<붓>이면 그 붓을 든 종이를 편다. night 는 밤인 쪽에 긋는다
@@ -1321,14 +1336,35 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 				if options.has("pen"):
 					_main.view.decorate()
 					_main.sheet()._pen = str(options["pen"])
-					_main.sheet()._page = 3
-					_main.sheet().show_shelf()
+					_main.sheet().show_mode("draw")
 				_main.view.walker.tilt = float(options.get("tilt_", 0.75))
 				_main.view.walker.reach = float(options.get("reach_", 40.0))
 			if options.has("shelf"):
 				_main.view.decorate()
 				_main.sheet()._page = int(options["shelf"])
 				_main.sheet().show_shelf()
+			if options.has("dig"):               # dig=0 은 자리를 고르는 중, 1~3 은 그만큼 판 자리
+				_main.view.decorate()
+				_main.sheet().show_mode("dig")
+				for step: int in range(40):
+					await wait(0.12)
+					if garden.problem.is_empty():
+						break
+					_main.view.walker.put(Vector2.from_angle(step * 0.7 + 0.3) * 46.0, Vector2.from_angle(step * 0.7))
+				if int(options["dig"]) > 0:
+					_main.view.put_down()
+					for step: int in range(int(options["dig"]) - 1):
+						_main.sheet().deeper()
+					await wait(float(options.get("late", 1.6)) - 1.2 if options.has("late") else 1.6)
+			if options.has("kiln"):
+				_main.view.stoke()
+				for stuff: String in str(options["kiln"]).split("+", false):
+					_main.sheet().add_stuff(stuff)
+				if options.has("burn"):
+					_main.sheet().burn()
+					await wait(1.4)
+				if options.has("look"):
+					_main.sheet()._look(str(options["look"]))
 			if options.has("hold"):
 				_main.view.decorate()
 				_main.sheet().hold(options["hold"])

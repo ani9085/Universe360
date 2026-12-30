@@ -4,6 +4,8 @@ extends RefCounted
 ##   HOME_SIGN{name}                              내가 직접 적은 이름. 이 기기에만 남고 친구에게는 낱말로 지은 이름이 보인다
 ##   HOME_PUT{kind, at, turn} · HOME_MOVE{id, at, turn} · HOME_TAKE{id}   그곳에 내려서 물건을 놓고, 옮기고, 도로 넣는다
 ##   HOME_DRAW{kind, points} · HOME_ERASE{id}      땅에 선을 긋고 지운다. points 는 [[x, y], …](0.1 m)
+##   HOME_DIG{at, turn} · HOME_DIG{id}            땅을 파거나, 파던 자리를 한 층 더 판다(겉껍질 → 맨틀 → 핵). 메우기는 HOME_TAKE
+##   HOME_FIRE{one, two}                          가마에 재료 둘을 넣는다. 모르는 짝이면 재료는 그대로 남는다
 ##   HOME_FUEL{}                                  햇빛 모으개에 모인 연료를 배에 담는다
 ## 먼저 자리 잡은 사람(여행을 연 선장)만 빚고 꾸민다. 함께 온 친구는 구경한다(손님이 할 수 있는 일은 link/wire.gd 의 GUEST_COMMANDS).
 
@@ -12,6 +14,7 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Lines := preload("res://src/content/home_lines.gd")
+const Ground := preload("res://src/content/home_ground.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const Demo := preload("res://src/core/demo.gd")
@@ -50,6 +53,10 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _draw(state, command)
 		"HOME_ERASE":
 			return _erase(state, command)
+		"HOME_DIG":
+			return _dig(state, command)
+		"HOME_FIRE":
+			return _fire(state, command)
 		"HOME_FUEL":
 			return _collect(state)
 	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
@@ -71,7 +78,7 @@ func _make(state: Dictionary, command: Dictionary) -> Dictionary:
 	var fresh := home.is_empty()
 	var tick := int(state["tick"])
 	if fresh:
-		home.merge({"since": tick, "name": "", "fuel_at": tick, "next": 1, "things": [], "lines": []})
+		home.merge({"since": tick, "name": "", "fuel_at": tick, "next": 1}.merged(Schema.home_blank()))
 	elif home["star"] != star or home["reach"] != command["reach"]:
 		home["since"] = tick          # 한 해의 길이가 달라졌으니 봄부터 다시 센다
 	home.merge({"star": star, "reach": command["reach"], "tilt": command["tilt"], "moons": command["moons"], "words": command["words"]}, true)
@@ -98,7 +105,7 @@ func _put(state: Dictionary, command: Dictionary) -> Dictionary:
 	if not Things.has(kind) or not Things.owned(state, kind, _balance):
 		return _error(state, "LOCKED", Say.t("아직 받지 못한 물건이에요."))
 	var things: Array = state["home"]["things"]
-	if things.size() >= most():
+	if placed(state) >= most():
 		return _error(state, "FULL", Say.t("물건은 %d개까지 놓을 수 있어요. 하나를 넣고 다시 놓아 보세요.") % most())
 	if Things.of(kind).get("one", false) and things.any(func(thing: Dictionary) -> bool: return thing["kind"] == kind):
 		return _error(state, "FULL", Say.t("이 물건은 하나만 놓을 수 있어요."))
@@ -116,6 +123,8 @@ func _move(state: Dictionary, command: Dictionary) -> Dictionary:
 	var at := _find(state, command.get("id"))
 	if at < 0:
 		return _error(state, "INVALID_TARGET", Say.t("그 물건은 여기 없어요."))
+	if Things.is_dug(state["home"]["things"][at]["kind"]):
+		return _error(state, "BLOCKED", Say.t("판 자리는 옮길 수 없어요. 메우고 다른 곳을 파요."))
 	var problem := why_not(state, state["home"]["things"][at]["kind"], command.get("at"), command.get("turn"), command["id"])
 	if not problem.is_empty():
 		return _error(state, "BLOCKED", problem)
@@ -130,6 +139,63 @@ func _take(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_TARGET", Say.t("그 물건은 여기 없어요."))
 	var next := state.duplicate(true)
 	next["home"]["things"].remove_at(at)
+	return Schema.result(true, "OK", "", next)
+
+
+## 땅을 판다. 새 자리는 물건을 놓을 때와 같은 규칙을 따르고, 파던 자리는 한 층씩 깊어진다. 나온 재료는 가방에 담긴다.
+func _dig(state: Dictionary, command: Dictionary) -> Dictionary:
+	var deep := 0
+	var index := -1
+	var at: Variant = command.get("at")
+	if command.has("id"):
+		index = _find(state, command["id"])
+		if index < 0 or not Things.is_dug(state["home"]["things"][index]["kind"]):
+			return _error(state, "INVALID_TARGET", Say.t("그 구덩이는 여기 없어요."))
+		var old: Dictionary = state["home"]["things"][index]
+		if Ground.next_stage(old["kind"]).is_empty():
+			return _error(state, "FULL", Say.t("핵까지 다 팠어요."))
+		deep = Ground.STAGES.find(old["kind"]) + 1
+		at = old["at"]
+	else:
+		if pits(state) >= pits_most():
+			return _error(state, "FULL", Say.t("%d곳까지 팔 수 있어요. 하나를 메우고 다시 파요.") % pits_most())
+		var problem := why_not(state, Ground.STAGES[0], at, command.get("turn"), -1)
+		if not problem.is_empty():
+			return _error(state, "BLOCKED", problem)
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	if index >= 0:
+		home["things"][index]["kind"] = Ground.STAGES[deep]
+	else:
+		home["things"].append({"id": home["next"], "kind": Ground.STAGES[0], "at": at.duplicate(), "turn": command["turn"]})
+		home["next"] += 1
+	home["dug"] += 1
+	var found: Dictionary = Ground.under(home, at)[deep]
+	for stuff: String in found:
+		home["stock"][stuff] = mini(int(home["stock"].get(stuff, 0)) + int(found[stuff]), Ground.MOST)
+	return Schema.result(true, "OK", "", next)
+
+
+## 가마에 재료 둘을 넣는다. 아는 짝이면 새 물건을 만들 줄 알게 되고, 모르는 짝이면 넣어 봤다는 것만 적고 재료를 돌려준다.
+func _fire(state: Dictionary, command: Dictionary) -> Dictionary:
+	var one: Variant = command.get("one")
+	var two: Variant = command.get("two")
+	if not Ground.has(one) or not Ground.has(two):
+		return _error(state, "INVALID_TARGET", Say.t("재료 둘을 골라 주세요."))
+	if not Things.owned(state, "kiln", _balance) or not Ground.enough(state["home"]["stock"], one, two):
+		return _error(state, "EMPTY", Say.t("재료가 모자라요. 땅을 더 파 보세요."))
+	var kind := Things.craft(one, two)
+	if kind in state["home"]["made"]:
+		return _error(state, "KNOWN", Say.t("이미 만들 줄 아는 물건이에요. 재료는 그대로 있어요."))
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	if kind.is_empty():
+		if not Ground.pair(one, two) in home["tried"]:
+			home["tried"].append(Ground.pair(one, two))
+		return Schema.result(true, "OK", "", next)
+	home["stock"][one] -= 1
+	home["stock"][two] -= 1
+	home["made"].append(kind)
 	return Schema.result(true, "OK", "", next)
 
 
@@ -182,6 +248,19 @@ func _collect(state: Dictionary) -> Dictionary:
 
 func most() -> int:
 	return int(_rules().get("most", 40))
+
+
+## 놓아 둔 물건의 수. 판 자리는 따로 센다
+func placed(state: Dictionary) -> int:
+	return state["home"].get("things", []).size() - pits(state)
+
+
+func pits(state: Dictionary) -> int:
+	return state["home"].get("things", []).filter(func(thing: Dictionary) -> bool: return Things.is_dug(thing["kind"])).size()
+
+
+func pits_most() -> int:
+	return int(_rules().get("pits_most", 12))
 
 
 func lines_most() -> int:

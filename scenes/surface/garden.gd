@@ -6,6 +6,7 @@ const Say := preload("res://src/core/say.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
+const Ground := preload("res://src/content/home_ground.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Laid := preload("res://scenes/surface/laid.gd")
 const Korean := preload("res://src/core/korean.gd")
@@ -22,6 +23,7 @@ const AHEAD := 10.0                ## 걷는 이의 앞, 이만큼 떨어진 곳
 const TILT := 0.9                  ## 물건을 든 동안 카메라가 내려다보는 각도. 낮게 보면 놓을 자리가 걷는 이의 등에 가린다
 const SUNK := [0.6, 0.9]           ## 비탈에서 키의 5분의 1보다 깊이 묻히면 놓지 않는다. 그 깊이의 가장 작은 값과 큰 값(m). 집이 더 기울면 위쪽에서 다가온 머리가 지붕에 닿는다
 const CIRCLES := 14                ## 물건 하나를 막는 원의 수. 등대처럼 울퉁불퉁한 것도 귀퉁이까지 막는다
+const BESIDE := 5.0              ## 물건 곁에 선 이의 발이 놓이는 거리(m). 여기 땅이 더 높으면 그만큼 위까지 막는다
 const LEANS := 0.35
 const SNAP := 5.0                  ## 같은 선의 끝에서 이만큼 가까이 긋기 시작하거나 끝내면 거기에 잇는다(m)
 const LAZY := 1.3                  ## 붓이 손끝을 이만큼 늦게 따라온다. 손이 떨려도 선은 매끈하다(m)
@@ -60,6 +62,7 @@ var _held_from := Vector2.INF
 var _spin: Array = []
 var _resting := false
 var _tilt := -1.0                  ## 물건을 들기 전에 내려다보던 각도
+var hole := -1                     ## 들여다보는 구덩이의 번호. 없으면 -1
 var shape := ""                    ## 놓인 물건들의 짜임새. 이것이 바뀌면 지나갈 수 없는 자리도 다시 잰다
 
 
@@ -111,7 +114,7 @@ func sync(state: Dictionary, lively: bool = true) -> void:
 		var old: Dictionary = things.get(id, {})
 		if old.is_empty():
 			_stand(thing, lively)
-		elif old["at"] != thing["at"] or old["turn"] != thing["turn"]:
+		elif old["at"] != thing["at"] or old["turn"] != thing["turn"] or old["kind"] != thing["kind"]:
 			old["node"].queue_free()
 			_stand(thing, lively)
 	for id: int in left:
@@ -146,6 +149,8 @@ func _stand(thing: Dictionary, lively: bool) -> void:
 	if _world.is_wet(spot):
 		spot = _world.dry_near(spot)          # 다시 빚은 행성에서 그 자리가 물이 되었으면 가까운 마른 땅에 세운다
 	var node := Clay.prop(made["model"])
+	if thing["kind"] == "pond":
+		Ground.fill(node, laid.brook_kind())
 	add_child(node)
 	var stood: Transform3D = _seat(thing["kind"], spot, thing["turn"])[0]
 	node.transform = stood
@@ -175,9 +180,21 @@ static func _tall(node: Node3D) -> float:
 
 func _circles(one: Dictionary) -> Array:
 	var bare := Transform3D(one["stood"].basis.orthonormalized(), one["stood"].origin)
-	return Footprint.circles(Things.of(one["kind"])["model"], float(Things.of(one["kind"])["size"]), CIRCLES).map(func(circle: Array) -> Dictionary:
-		var at := PlanetMap.from_sphere(bare * Vector3(circle[0].x, 0.0, circle[0].y))
-		return {"flat": at, "way": PlanetMap.normal_at(at.x, at.y), "radius": float(circle[1]), "small": false, "item": {}}
+	var rise := -INF
+	var uphill := Vector2.ZERO
+	for step: int in range(8):
+		var way := Vector2.from_angle(TAU * step / 8.0)
+		var high: float = _world.foothold(one["flat"] + way * BESIDE)[1]
+		if high > rise:
+			rise = high
+			uphill = way
+	rise -= bare.origin.length() - RADIUS
+	if rise < 0.6:
+		rise = 0.0
+	var lean := rise * 0.3                       # 비탈에 선 이는 아래쪽으로 몸이 기운다. 비탈 쪽으로만 그만큼 더 비운다
+	return Footprint.circles(Things.of(one["kind"])["model"], float(Things.of(one["kind"])["size"]), CIRCLES, rise).map(func(circle: Array) -> Dictionary:
+		var at := PlanetMap.from_sphere(bare * Vector3(circle[0].x, 0.0, circle[0].y)) + uphill * lean
+		return {"flat": at, "way": PlanetMap.normal_at(at.x, at.y), "radius": float(circle[1]) + lean, "small": false, "item": {}}
 	)
 
 
@@ -217,10 +234,21 @@ func uses(here: Vector2) -> Array:
 	var near := nearest(here)
 	if near >= 0:
 		var one: Dictionary = things[near]
-		out.append({"kind": "thing", "index": near, "words": Say.t("%s 옮기기") % Things.name_of(one["kind"]), "far": 0.5 + _rim(one, here) / REACH * 0.5})
+		out.append({"kind": "thing", "index": near, "words": _call(one["kind"]), "far": 0.5 + _rim(one, here) / REACH * 0.5})
 	if _world.landmark != Vector2.INF and here.distance_to(_world.landmark) < 14.0:
 		out.append({"kind": "home", "words": Say.t("별과 행성 다시 빚기"), "far": 1.5})
 	return out
+
+
+func _call(what: String) -> String:
+	if what == "kiln":
+		return Say.t("가마에 불 넣기")
+	return (Say.t("%s 살펴보기") if Things.is_dug(what) else Say.t("%s 옮기기")) % name_of(what)
+
+
+## 연못은 그 행성에 따라 다르게 부른다
+func name_of(what: String) -> String:
+	return Ground.pond_name(laid.brook_kind()) if what == "pond" else Things.name_of(what)
 
 
 ## 물건의 가장자리까지 남은 거리(m)
@@ -297,6 +325,7 @@ func take(what: String, id: int = -1) -> void:
 
 ## 들고 있던 것을 내려놓지 않고 그만둔다. 옮기던 것은 제자리에 남는다
 func drop() -> void:
+	hole = -1
 	if moving >= 0 and things.has(moving):
 		things[moving]["node"].visible = true
 	if _ghost != null:
@@ -346,7 +375,11 @@ func aim(walker: Node3D) -> void:
 		_aim_pen(walker)
 		return
 	if _ghost == null:
-		if _tilt >= 0.0:
+		if hole >= 0:                      # 구덩이를 들여다보는 동안에도 위에서 본다
+			if _tilt < 0.0:
+				_tilt = walker.tilt
+				walker.tilt = maxf(walker.tilt, TILT)
+		elif _tilt >= 0.0:
 			walker.tilt = _tilt
 			_tilt = -1.0
 		return
@@ -416,12 +449,70 @@ func put() -> String:
 	if not problem.is_empty():
 		Sfx.play("error", 0.6)
 		return problem
+	if Things.is_dug(kind):
+		return dig({"at": Home.pack(flat), "turn": turn})
 	var command := {"type": "HOME_PUT", "kind": kind, "at": Home.pack(flat), "turn": turn} if moving < 0 else {"type": "HOME_MOVE", "id": moving, "at": Home.pack(flat), "turn": turn}
 	var done: Dictionary = _session.dispatch(command)
 	if not done["ok"]:
 		return done["message"]
 	Sfx.play("wood")
 	return ""
+
+
+## 땅을 판다. where 는 새 자리 {at, turn} 이거나 파던 자리 {id}. 팠으면 빈 글이고 hole 이 그 자리의 번호가 된다
+func dig(where: Dictionary) -> String:
+	var done: Dictionary = _session.dispatch({"type": "HOME_DIG"}.merged(where))
+	if not done["ok"]:
+		return done["message"]
+	var list: Array = _session.state()["home"]["things"]
+	var id: int = where["id"] if where.has("id") else int(list[-1]["id"])
+	drop()
+	hole = id
+	sync(_session.state())
+	_send_mole(things[id])
+	return ""
+
+
+## 두더지가 드릴 모자를 돌리며 솟아올라 흙을 튀기고 다시 들어간다
+func _send_mole(one: Dictionary) -> void:
+	for beat: int in range(3):
+		get_tree().create_timer(0.16 * beat + 0.02).timeout.connect(func() -> void: Sfx.play("stone", 0.6, 0.8 + 0.12 * beat))
+	if Settings.value("calm"):
+		return
+	var base: Transform3D = Transform3D(one["stood"].basis.orthonormalized(), one["stood"].origin)
+	var mole := Clay.prop("mole")
+	add_child(mole)
+	_see.add(mole)
+	var low := base * Transform3D(Basis.from_scale(Vector3.ONE * 1.9), Vector3(0, -6.4, 0))
+	var high := base * Transform3D(Basis.from_scale(Vector3.ONE * 1.9), Vector3(0, 0.5, 0))
+	mole.transform = low
+	var spin: Node3D = mole.get_node("spin")
+	var go := mole.create_tween()
+	go.tween_property(mole, "transform", high, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	go.tween_interval(0.75)
+	go.tween_property(mole, "transform", low, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	go.tween_callback(mole.queue_free)
+	mole.create_tween().tween_property(spin, "rotation:y", TAU * 7.0, 1.4)
+	var clod := SphereMesh.new()
+	clod.radius = 0.30
+	clod.height = 0.52
+	clod.radial_segments = 8
+	clod.rings = 4
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Ui.WOOD_DEEP.lerp(Ui.SOIL, 0.35)
+	for index: int in range(12):
+		var bit := MeshInstance3D.new()
+		bit.mesh = clod
+		bit.material_override = paint
+		add_child(bit)
+		var way := Vector2.from_angle(TAU * index / 12.0 + randf() * 0.4) * randf_range(2.4, 5.0)
+		var up := randf_range(3.0, 5.6)
+		var big := randf_range(0.6, 1.3)
+		var fly := bit.create_tween()
+		fly.tween_method(func(t: float) -> void: bit.transform = base * Transform3D(Basis.from_scale(Vector3.ONE * big * (1.0 - t * t * 0.7)), Vector3(way.x * t, 0.6 + up * 4.0 * t * (1.0 - t), way.y * t))
+		, 0.0, 1.0, randf_range(0.5, 0.8)).set_delay(0.06 * (index % 4))
+		fly.tween_callback(bit.queue_free)
+		bit.transform = base
 
 
 func put_away(id: int) -> void:

@@ -76,6 +76,7 @@ const Garden := preload("res://scenes/surface/garden.gd")
 const MusicRide := preload("res://scenes/surface/music_ride.gd")
 const HomeThings := preload("res://src/content/home_things.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
+const KilnSheet := preload("res://scenes/ui/kiln_sheet.gd")
 const RideSheet := preload("res://scenes/ui/ride_sheet.gd")
 const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
 const POSE_EVERY := 0.08       ## 걷는 동안 내 자리를 친구들에게 알리는 사이(초)
@@ -1824,6 +1825,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		put_down()
 	elif garden != null and not garden.pen.is_empty() and event.is_action_pressed("u360_use"):
 		garden.pace(walker)
+	elif garden != null and garden.hole >= 0 and _main.sheet() is GardenSheet and event.is_action_pressed("u360_use"):
+		_main.sheet().deeper()
 	elif event.is_action_pressed("u360_use"):
 		use()
 	elif event is InputEventMouseButton:
@@ -2098,12 +2101,32 @@ func decorate(id: int = -1) -> void:
 		_main.toast(Shared.refusal("HOME_PUT"))
 		return
 	_hide_title()
+	if garden.things.has(id) and garden.things[id]["kind"] == "kiln":
+		stoke()
+		return
 	var sheet := GardenSheet.new()
 	sheet.setup_garden(_main, garden)
 	sheet.wants_put.connect(put_down)
 	_main.open_sheet(sheet, false)
 	if garden.things.has(id):
 		sheet.hold(garden.things[id]["kind"], id)
+
+
+## 가마를 연다
+func stoke() -> void:
+	garden.drop()
+	var sheet := KilnSheet.new()
+	sheet.setup_kiln(_main)
+	sheet.wants_thing.connect(func(kind: String) -> void:
+		var stands := -1
+		for one: int in garden.things:
+			if kind == "kiln" and garden.things[one]["kind"] == kind:
+				stands = one
+		_main.close_sheet()
+		decorate()
+		_main.sheet().hold(kind, stands)
+	)
+	_main.open_sheet(sheet)
 
 
 ## 바다 위로 놓은 길을 지웠을 때 그 위에 서 있던 이를 가까운 뭍으로 옮긴다

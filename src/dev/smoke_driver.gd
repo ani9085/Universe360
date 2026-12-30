@@ -25,6 +25,7 @@ const LightSheet := preload("res://scenes/ui/light_sheet.gd")
 const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 const StarBirth := preload("res://scenes/ui/star_birth.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
+const KilnSheet := preload("res://scenes/ui/kiln_sheet.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
@@ -513,7 +514,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1001,7 +1002,7 @@ func _draw_paths() -> void:
 		state["slips"] = ["neighbour", "lost", "light"]
 		state["world_seed"] = 11                 # 강과 언덕의 자리를 늘 같게 한다
 		state["colonies"].erase(Own.PLANET)
-		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []})
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
 	_move(Own.PLANET, true)
 	await _landed()
 	await _wait(0.6)
@@ -1096,6 +1097,115 @@ func _draw_paths() -> void:
 	await _landed()
 	await _wait(0.6)
 	_check(str(_state()["home"]["lines"]) == before and _main.view.garden.laid.decks.size() == 1, "돌아와도 그은 것이 그대로 있다")
+
+
+## 캐기와 가마: 흙심을 보고 땅을 파서 핵까지 내려가고, 재료 둘을 구워 만든 것을 놓는지, 판 자리와 가마를 다시 쓰는지 본다.
+func _dig_down() -> void:
+	_note("■ 캐기와 가마")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["world_seed"] = 11
+		state["colonies"].erase(Own.PLANET)
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var garden: Node3D = view.garden
+	var way := _dry_field(view.world)
+	if not _check(way >= 0.0, "팔 마른 들이 있다"):
+		return
+	view.walker.put(Vector2.from_angle(way) * 40.0, Vector2.from_angle(way))
+	view.walker.step_aside()
+	await _wait(0.4)
+	await _tap_cell(_main.hud._base_tool) if Touch.on else await _key(KEY_C)
+	await _wait(0.8)
+	var shelf: Control = _main.sheet()
+	if not _check(shelf is GardenSheet, "꾸미기 종이가 펼쳐진다"):
+		return
+	await _press("땅 파기", shelf)
+	await _wait(0.8)
+	await _near_free(garden, view)
+	var under: Array = garden.Ground.under(_state()["home"], garden.Home.pack(garden.flat))
+	_check(garden.problem.is_empty() and str(under) == shelf._shown and _find("가마 열기", shelf) == null, "파기 전에 세 층의 재료가 보인다: %s" % [under])
+	await _shot("dig_aim")
+	await _tap_cell(shelf._put) if Touch.on else await _key(KEY_F)            # '땅 파기' 와 헷갈리지 않게 단추를 짚는다
+	await _wait(1.0)
+	await _shot("dig_mole")
+	var home: Dictionary = _state()["home"]
+	_check(home["things"].size() == 1 and home["things"][0]["kind"] == "pit" and home["stock"] == under[0] and garden.hole == 1, "땅을 파고 겉껍질의 재료를 얻는다: %s" % [home["stock"]])
+	for name_: String in ["shaft", "pond"]:
+		await _press("더 깊이 파기", shelf) if Touch.on else await _key(KEY_F)
+		await _wait(0.6)
+		_check(_state()["home"]["things"][0]["kind"] == name_ and garden.things[1]["kind"] == name_, "더 깊이 판다: %s" % name_)
+	await _wait(1.0)
+	var pool: Node3D = garden.things[1]["node"]
+	var full: Array = ["water", "ice", "lava", "dry"].filter(func(part: String) -> bool: return pool.get_node(part).visible)
+	_check(full == ["water"] and _find("더 깊이 파기", shelf) == null, "핵까지 파면 물이 고여 연못이 된다: %s" % [full])
+	await _shot("dig_pond")
+	if not Touch.on:
+		await _key(KEY_F)
+		await _wait(0.3)
+		_check(_state()["home"]["things"].size() == 1 and _main.sheet() == shelf, "다 판 자리에서 F 를 더 눌러도 그대로다")
+
+	# 가마: 맞지 않는 짝은 돌아오고, 쇠 둘은 나침반이 된다
+	await _press("다른 곳 파기", shelf)
+	await _wait(0.4)
+	await _press("가마 열기", shelf)
+	await _wait(0.9)
+	var kiln: Control = _main.sheet()
+	if not _check(kiln is KilnSheet, "가마를 연다"):
+		return
+	await _shot("kiln_open")
+	for pair_: Array in [["olivine", "olivine"], ["iron", "iron"]]:
+		for stuff: String in pair_:
+			await _tap_cell(kiln._cards[stuff]["button"])
+			await _wait(0.25)
+		_check(kiln._slots == pair_, "재료 둘을 넣는다: %s" % [kiln._slots])
+		await _press("굽기", kiln)
+		await _wait(1.6)
+		home = _state()["home"]
+		if pair_[0] == "olivine":
+			_check(home["stock"]["olivine"] == 2 and home["made"].is_empty() and home["tried"].size() == 1, "맞지 않는 짝이면 재료가 돌아온다")
+		else:
+			_check(home["stock"]["iron"] == 0 and home["made"] == ["compass"] and kiln._picked == "compass", "쇠 둘로 나침반을 만든다")
+	await _shot("kiln_made")
+	await _press("놓으러 가기", kiln)
+	await _wait(0.8)
+	shelf = _main.sheet()
+	_check(shelf is GardenSheet and garden.kind == "compass", "만든 나침반을 바로 든다")
+	await _near_free(garden, view)
+	await _press("놓기", shelf) if Touch.on else await _key(KEY_F)
+	await _wait(0.6)
+	_check(_state()["home"]["things"].size() == 2 and _state()["home"]["things"][1]["kind"] == "compass", "나침반을 놓는다")
+	shelf.hold("kiln")
+	await _wait(0.3)
+	view.walker.put(Vector2.from_angle(way) * 60.0 + Vector2.from_angle(way + PI * 0.5) * 16.0, Vector2.from_angle(way))
+	await _near_free(garden, view)
+	await _press("놓기", shelf) if Touch.on else await _key(KEY_F)
+	await _wait(0.6)
+	_check(_state()["home"]["things"].size() == 3 and _state()["home"]["things"][2]["kind"] == "kiln", "가마를 놓는다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+
+	# 놓은 가마와 판 자리에서 F
+	for one: Array in [[3, "가마 앞에서 F 로 가마를 연다"], [1, "연못 앞에서 F 로 땅속 이야기를 본다"]]:
+		var stands: Dictionary = garden.things[one[0]]
+		var out: Vector2 = stands["flat"].normalized()
+		view.walker.put(stands["flat"] - out * (float(garden.Things.of(stands["kind"])["room"]) * 0.1 + 1.6), out)
+		await _wait(0.5)
+		await _key(KEY_F)
+		await _wait(0.8)
+		_check(_main.sheet() is KilnSheet if one[0] == 3 else _main.sheet() is GardenSheet and garden.hole == 1, one[1])
+		if one[0] == 3:
+			await _key(KEY_ESCAPE)
+			await _wait(0.5)
+	await _press("메우기")
+	await _wait(0.5)
+	_check(not garden.things.has(1) and _state()["home"]["stock"]["olivine"] == 2 and _main.sheet() is GardenSheet, "메우면 자리가 사라지고 재료는 남는다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	_check(_main.sheet() == null and garden.hole < 0 and garden.kind.is_empty(), "종이를 접는다")
 
 
 ## 바뀐 선만 다시 셈해 놓은 모습이, 모두 걷고 처음부터 놓은 모습과 같은가
@@ -3344,7 +3454,7 @@ func _measure_mine(each: float, lines: bool = false) -> void:
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
 		state["world_seed"] = 11
 		state["colonies"].erase(Own.PLANET)
-		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []})
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
 	_move(Own.PLANET, true)
 	await _wait(3.4)
 	_main.view.walker.put(Vector2(-20, -30), Vector2(0.7, 0.7))
@@ -3362,7 +3472,7 @@ func _measure_things(each: float) -> void:
 	await _measure("별 모으기: 먼지 %d덩이" % _main.sheet()._dust._count, each)
 	_main.close_sheet()
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
-		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []})
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
 	_move(Own.PLANET, true)
 	await _wait(3.4)
 	var kinds: Array = Things.all_owned(_session().state(), _session().balance)

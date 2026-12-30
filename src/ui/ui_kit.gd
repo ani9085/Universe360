@@ -40,6 +40,9 @@ const THICK := 4                      ## 단추의 두께
 const WOOD := Color("#dfae72")         ## 놀이의 자와 판
 const WOOD_DEEP := Color("#9a6430")
 const PAINT_BLUE := Color("#86b3d6")   ## 나무 자에 칠한 파란 칸
+const SOIL := Color("#e3bf9c")          ## 땅속의 세 층(흙심). 위에 INK 로 글을 쓴다
+const ROCK := Color("#c9d3a0")
+const METAL := Color("#c6cfd9")
 const POSTBOX_DEEP := Color("#7f1a13")
 const AIRBLUE_DEEP := Color("#173c69")
 
@@ -261,11 +264,15 @@ const SMALL_KANA := "ぁぃぅぇぉっゃゅょァィゥェォッャュョー" 
 
 
 const GLUE := 0x2060
+static var _unit: RegEx
 
 
 ## 낱말 가운데서 줄이 바뀌지 않게, 붙어 있는 한글 사이에 '이음표(U+2060)'를 넣는다.
 static func keep(words: String) -> String:
 	words = Say.tight(words)
+	if _unit == null:
+		_unit = RegEx.create_from_string("(\\d) (km|cm|mm|m|kg|t|\\d{3})(?![A-Za-z\\d])")
+	words = _unit.sub(words, "$1\u00a0$2", true)          # 수와 단위, 세 자리씩 띄운 수는 줄이 바뀌어도 떨어지지 않는다
 	var out := PackedStringArray()
 	var before := 0
 	for index: int in range(words.length()):
