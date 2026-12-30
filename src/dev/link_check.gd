@@ -13,6 +13,7 @@ const RoomSheet := preload("res://scenes/together/room_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
 const DuelSheet := preload("res://scenes/together/duel_sheet.gd")
 const LatePeer := preload("res://src/dev/late_peer.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Home := preload("res://src/home/home.gd")
 const RADIUS := 160.0
@@ -254,6 +255,18 @@ func _host_mine() -> void:
 		await _wait(1.0)
 	var first: Dictionary = _state()["home"]["things"][0]
 	_ok(_main.session.dispatch({"type": "HOME_MOVE", "id": first["id"], "at": first["at"], "turn": 7})["ok"], "종을 돌려 놓는다")
+	# 시내를 내고 그 위로 길을 긋는다. 울타리는 그었다가 지운다
+	var out := _dry_way()
+	for line: Array in [["brook", 60.0, -16.0, 60.0, 16.0], ["stones", 44.0, 0.0, 76.0, 0.0], ["fence", 70.0, -14.0, 70.0, 14.0]]:
+		var points: Array = []
+		for step: int in range(9):
+			var share := step / 8.0
+			points.append(Home.pack(Vector2.from_angle(out) * lerpf(line[1], line[3], share) + Vector2.from_angle(out + PI * 0.5) * lerpf(line[2], line[4], share)))
+		_ok(_main.session.dispatch({"type": "HOME_DRAW", "kind": line[0], "points": points})["ok"], "선을 긋는다: %s" % line[0])
+	_ok(_main.session.dispatch({"type": "HOME_ERASE", "id": _state()["home"]["lines"][-1]["id"]})["ok"], "울타리를 지운다")
+	await _wait(0.5)
+	print("선  %d" % _main.view.garden.laid.print_of())
+	_ok(_main.view.garden.laid.decks.size() == 1, "길이 시내를 건너는 자리에 다리가 선다")
 	_ok(_main.session.dispatch({"type": "HOME_FUEL"})["ok"], "햇빛 연료를 담는다(%d)" % int(_state()["ship"]["fuel"]))
 	await _wait(6.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
@@ -261,6 +274,20 @@ func _host_mine() -> void:
 	await _wait(6.0)
 	_main.show_title()
 	_ok(not link.on(), "여행을 마치고 방을 닫았다")
+
+
+## 시내와 길을 그어 볼 만한 마른 들이 있는 쪽
+func _dry_way() -> float:
+	for step: int in range(48):
+		var way := step * TAU / 48.0
+		var dry := true
+		for ahead: int in range(40, 81, 5):
+			for side: int in range(-20, 21, 5):
+				if _main.view.world.is_wet(Vector2.from_angle(way) * ahead + Vector2.from_angle(way + PI * 0.5) * side):
+					dry = false
+		if dry:
+			return way
+	return 0.0
 
 
 ## 행성을 빙 돌며 처음으로 놓을 수 있는 자리에 놓는다.
@@ -434,11 +461,19 @@ func _guest_mine(number: int) -> void:
 		return
 	_ok(not _main.hud._base_tool.visible and not _main.view.garden.mine(), "손님에게는 꾸미기 단추가 없다")
 	for command: Dictionary in [{"type": "HOME_PUT", "kind": "bell", "at": [400, 0], "turn": 0}, {"type": "HOME_FUEL"}, {"type": "HOME_SIGN", "name": "내 것"},
+			{"type": "HOME_DRAW", "kind": "stones", "points": [[400, 0], [600, 0]]}, {"type": "HOME_ERASE", "id": 1},
 			{"type": "HOME_MAKE", "star": "red", "reach": 0, "tilt": 0, "moons": 0, "words": 3}]:
 		var result: Dictionary = _main.session.dispatch(command)
 		_ok(not result["ok"] and "선장" in str(result["message"]), "손님은 할 수 없다: %s" % command["type"])
 	await _until(func() -> bool: return _main.view.garden.things.size() == 3, "선장이 놓는 물건이 내 화면에도 선다", 60.0)
 	await _until(func() -> bool: return _state()["home"]["things"].size() == 3 and _state()["home"]["things"][0]["turn"] == 7, "돌려 놓은 것도 보인다", 40.0)
+	await _until(func() -> bool: return _state()["home"]["lines"].size() == 2 and _main.view.garden.laid.decks.size() == 1, "선장이 낸 시내와 길과 다리가 내 화면에도 있다", 40.0)
+	var deck: Dictionary = _main.view.garden.laid.decks[0] if not _main.view.garden.laid.decks.is_empty() else {}
+	if not deck.is_empty() and number == 2:
+		_main.view.walker.put(PlanetMap.from_sphere(deck["way"]), Vector2.RIGHT)
+		await _wait(0.4)
+		_ok(_main.view.walker.hero.global_position.length() > 160.0 + _main.view.garden.laid._ground(deck["way"]) + 1.0, "손님도 다리 위에 선다")
+	print("선  %d" % _main.view.garden.laid.print_of())
 	if number == 1:
 		_main.view.ride()
 		await _wait(2.0)

@@ -42,9 +42,9 @@ for part in $PARTS; do
 			bad=1
 		fi
 	done
-	a="$(grep -E '^(승부|한판|시합|깃발|꾸밈)' "$OUT/$part.host.log")"; b="$(grep -E '^(승부|한판|시합|깃발|꾸밈)' "$OUT/$part.guest1.log")"
+	a="$(grep -E '^(승부|한판|시합|깃발|꾸밈|선)' "$OUT/$part.host.log")"; b="$(grep -E '^(승부|한판|시합|깃발|꾸밈|선)' "$OUT/$part.guest1.log")"
 	# 먼저 들어온 친구가 겨루므로, 둘째 친구의 컴퓨터가 겨뤘을 수도 있다
-	[ -n "$b" ] || b="$(grep -E '^(승부|한판|시합|깃발|꾸밈)' "$OUT/$part.guest2.log")"
+	[ -n "$b" ] || b="$(grep -E '^(승부|한판|시합|깃발|꾸밈|선)' "$OUT/$part.guest2.log")"
 	echo "$a" | sed "s/^/  /"
 	[ -n "$a" ] && [ "$a" = "$b" ] || { echo "  두 컴퓨터의 결과가 다르다: $b"; bad=1; }
 done
