@@ -13,6 +13,7 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const RADIUS := PlanetMap.RADIUS
 const STEP := 1.5                 ## 선을 재는 걸음(m)
 const CELL := 6.0
+const ROOM := 13.0                ## 나무와 돌을 치울 때 쓰는 큰 칸(m)
 const PATH := 2.3                 ## 징검돌 길 너비의 절반(m)
 const STONE_GAP := 3.4
 const RAISED := 0.34              ## 물 위의 징검돌이 물낯보다 높은 만큼
@@ -40,6 +41,7 @@ var _world: Node3D
 var _lines: Array = []            ## 놓은 선 {id, kind, ways, flats, high, water, top, shut, half, level}
 var _blocks: Array = []
 var _known: Dictionary = {}
+var _rooms: Dictionary = {}
 var _cells: Dictionary = {}       ## 종류 → 칸 → [Vector2i(선, 걸음)]
 var _pieces: Dictionary = {}      ## 모형 이름 → [[자리, 빛깔, 열쇠, 선 번호]]
 var _many: Dictionary = {}        ## 모형 이름 → MultiMeshInstance3D
@@ -296,7 +298,9 @@ func _on_deck(way: Vector3) -> float:
 func _lay_stones(number: int) -> void:
 	var line: Dictionary = _lines[number]
 	var root: int = line["root"]
-	var inks: Array = _world.look["bank"]
+	var inks: Array = _world.scenery.look["bank"]
+	var bright := Color(str(inks[0])).get_luminance() > 0.62
+	var slab := Color("#8f9bab") if bright else Color("#d3c5b1")          # 눈밭에서는 짙은 돌, 풀밭과 흙에서는 밝은 돌이라야 길이 보인다
 	var spans := decks.filter(func(deck: Dictionary) -> bool: return deck["line"] == number)
 	var last := float(line["ways"].size() - 1)
 	var placed: Array = _pieces.get("stone_a", []) + _pieces.get("stone_b", []) + _pieces.get("stone_c", [])
@@ -329,7 +333,7 @@ func _lay_stones(number: int) -> void:
 		var basis := PlanetMap.basis_for(up, ahead).rotated(up, _roll(root, turn + 500) * TAU)
 		var size := 0.88 + 0.22 * _roll(root, turn + 900)
 		basis = basis * Basis.from_scale(Vector3(size, tall, size * (0.9 + 0.2 * _roll(root, turn + 1300))))
-		var ink := Color(str(inks[0])).lerp(Color(str(inks[1])), _roll(root, turn + 1700)).lightened(0.16)
+		var ink := Color(str(inks[0])).lerp(Color(str(inks[1])), _roll(root, turn + 1700)).lightened(0.16).lerp(slab, 0.55)
 		_put(["stone_a", "stone_b", "stone_c"][turn % 3], Transform3D(basis, spot + way * high), ink, "%d|s%d" % [root, turn], line["id"])
 
 
@@ -360,7 +364,7 @@ func _build_decks() -> void:
 		_planks = null
 	if decks.is_empty():
 		return
-	var tint := Color(str(_world.look["bridge"]))
+	var tint := Color(str(_world.scenery.look["bridge"]))
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for deck: Dictionary in decks:
@@ -397,7 +401,7 @@ func _fence(number: int) -> void:
 	var line: Dictionary = _lines[number]
 	var root: int = line["root"]
 	var last := float(line["ways"].size() - 1)
-	var wood := Color(str(_world.look["bridge"])).lightened(0.12)
+	var wood := Color(str(_world.scenery.look["bridge"])).lightened(0.12)
 	var gaps: Array = []                       # [시작, 끝, 문인가]
 	var stands: Array = []                     # [자리, 이름]
 	for hit: Dictionary in _meet(number, "stones"):
@@ -490,7 +494,7 @@ func _hang(number: int) -> void:
 	var line: Dictionary = _lines[number]
 	var root: int = line["root"]
 	var last := float(line["ways"].size() - 1)
-	var wood := Color(str(_world.look["bridge"])).darkened(0.28)
+	var wood := Color(str(_world.scenery.look["bridge"])).darkened(0.28)
 	var step := POLE_GAP / STEP
 	var spots: Array = range(int(last / step) + 1).map(func(index: int) -> float: return index * step)
 	if last - spots[-1] > step * 0.4 or spots.size() == 1:
@@ -574,12 +578,14 @@ func _pour(number: int, flowing: Dictionary) -> void:
 	var shut: PackedByteArray = line["shut"].duplicate()
 	for index: int in range(count):
 		shut[index] = 1
+	var flows: Array = []
 	for one: Array in runs:
-		_shape(line, one, half, level)
+		flows.append(_shape(line, one, half, level))
 		for index: int in one:
 			shut[index] = 0
 	line["half"] = half
 	line["level"] = level
+	line["flows"] = flows
 	var closed: PackedByteArray = line["shut"]
 	line["shut"] = shut
 	_note(number)
@@ -587,14 +593,14 @@ func _pour(number: int, flowing: Dictionary) -> void:
 	var key := "%s%s" % [line["key"], hash(shut)]
 	flowing[key] = true
 	if not _flows.has(key) and not runs.is_empty():
-		_flows[key] = _build_brook(line, runs)
+		_flows[key] = _build_brook(line, flows)
 		add_child(_flows[key])
 	if _flows.has(key):
 		_flows[key].set_meta("id", line["id"])
 
 
-## 토막 하나의 너비와 물낯
-func _shape(line: Dictionary, run: Array, half: PackedFloat32Array, level: PackedFloat32Array) -> void:
+## 토막 하나의 너비와 물낯. 두 끝은 둥글다: 위쪽 끝은 샘, 아래쪽 끝은 못. 강이나 바다로 이어지는 끝은 그대로 열어 둔다
+func _shape(line: Dictionary, run: Array, half: PackedFloat32Array, level: PackedFloat32Array) -> Dictionary:
 	var raw: Array = []
 	for index: int in run:
 		var way: Vector3 = line["ways"][index]
@@ -612,10 +618,10 @@ func _shape(line: Dictionary, run: Array, half: PackedFloat32Array, level: Packe
 	var down: bool = raw[0] >= raw[-1]
 	var long := (run.size() - 1) * STEP
 	var pond := minf(POND, long * 0.3)
-	var head: bool = line["water"][run[0]] == 0
-	var tail: bool = line["water"][run[-1]] == 0
+	var flow := {"run": run, "long": long, "down": down, "root": float(line["root"] % 7),
+			"head": 0.0 if line["water"][run[0]] != 0 else (BROOK if down else pond), "tail": 0.0 if line["water"][run[-1]] != 0 else (pond if down else BROOK)}
 	# 못의 물낯은 평평하다
-	if (tail if down else head):
+	if float(flow["tail"] if down else flow["head"]) > 0.0:
 		var order: Array = range(raw.size() - 1, -1, -1) if down else range(raw.size())
 		var still := -1000.0
 		for index: int in order:
@@ -625,80 +631,84 @@ func _shape(line: Dictionary, run: Array, half: PackedFloat32Array, level: Packe
 			var far := absf(float(index - order[0])) * STEP
 			raw[index] = lerpf(maxf(still, raw[index]) if far <= pond * 2.0 else raw[index], raw[index], smoothstep(pond * 1.6, pond * 2.6, far))
 	for order: int in range(run.size()):
-		var from := order * STEP
-		var to := long - from
-		var wide := BROOK * (0.92 + 0.1 * sin(order * 0.8 + float(line["root"] % 7)))
-		for edge: Array in [[from, head, not down], [to, tail, down]]:
-			if not edge[1]:
-				continue
-			if edge[2]:                                   # 아래쪽 끝의 못
-				if edge[0] < pond:
-					wide = sqrt(maxf(pond * pond - (pond - edge[0]) * (pond - edge[0]), 0.0))
-				elif edge[0] < pond * 2.0:
-					wide = maxf(wide, sqrt(maxf(pond * pond - (edge[0] - pond) * (edge[0] - pond), 0.0)))
-			elif edge[0] < BROOK * 1.4:                   # 위쪽 끝의 샘
-				wide = minf(wide, BROOK * sqrt(edge[0] / (BROOK * 1.4)))
-		half[run[order]] = wide
+		half[run[order]] = _wide(flow, order * STEP, 0.0)
 		level[run[order]] = raw[order]
+	return flow
 
 
-func _build_brook(line: Dictionary, runs: Array) -> Node3D:
+## 위쪽 끝에서 at m 내려온 자리에서, 물가보다 out m 바깥에 있는 금까지의 거리. 두 끝에서는 둥글게 오므라든다
+static func _wide(flow: Dictionary, at: float, out: float) -> float:
+	var wide := BROOK * (0.92 + 0.1 * sin(at * 0.533 + float(flow["root"]))) + out
+	for end: Array in [[at, flow["head"]], [float(flow["long"]) - at, flow["tail"]]]:
+		var round_: float = end[1]
+		if round_ <= 0.0:
+			continue
+		var arc := sqrt(maxf(pow(round_ + out, 2.0) - pow(round_ - float(end[0]), 2.0), 0.0))
+		wide = arc if end[0] < round_ else maxf(wide, arc)
+	return wide
+
+
+func _build_brook(line: Dictionary, flows: Array) -> Node3D:
 	var made := Node3D.new()
 	made.name = "Brook"
 	var kind := brook_kind()
-	for run: Array in runs:
+	var ways: PackedVector3Array = line["ways"]
+	for flow: Dictionary in flows:
 		var top := Scenery._Strip.new()
 		var curb := Scenery._Strip.new()
-		var down: bool = line["level"][run[0]] >= line["level"][run[-1]]
-		var rows: Array = []                         # [방향, 앞쪽, 반너비, 물낯, 둑이 남은 몫, 따라간 길이]
-		for order: int in range(run.size()):
-			var index: int = run[order]
-			rows.append([line["ways"][index], _ahead(line, index), line["half"][index], line["level"][index], 1.0, order * STEP])
-		# 두 끝은 둑이 둥글게 아물도록 줄을 더 놓는다
-		for end: Array in [[0, -1.0, line["water"][run[0]]], [rows.size() - 1, 1.0, line["water"][run[-1]]]]:
-			if end[2] != 0:
+		var from: int = flow["run"][0]
+		var long: float = flow["long"]
+		# 둥근 끝에는 줄을 촘촘히 놓는다. 자갈둑의 금마다 끝나는 자리가 다르다
+		var spots: Array = range(flow["run"].size()).map(func(order: int) -> float: return order * STEP)
+		for end: Array in [[flow["head"], 0.0, 1.0], [flow["tail"], long, -1.0]]:
+			if float(end[0]) <= 0.0:
 				continue
-			var edge: Array = rows[end[0]]
-			var caps: Array = []
-			for share: float in [0.35, 0.7, 0.9, 1.0]:
-				var past: float = share * float(BANK[-1][0]) * float(end[1])
-				caps.append([(edge[0] + edge[1] * past / RADIUS).normalized(), edge[1], 0.0, edge[3], sqrt(maxf(1.0 - share * share, 0.0)), edge[5] + past])
-			if end[1] < 0.0:
-				caps.reverse()
-				rows = caps + rows
-				rows[4][2] = 0.0
-			else:
-				rows[-1][2] = 0.0
-				rows += caps
-		var total := (run.size() - 1) * STEP
-		for row: Array in rows:
-			var up: Vector3 = row[0]
-			var side: Vector3 = (row[1] as Vector3).cross(up).normalized()
-			var half: float = row[2]
-			var left: float = row[4]
-			var along: float = row[5] if down else total - float(row[5])
-			var at := func(off: float, lift_: float) -> Vector3: return (up + side * off / RADIUS).normalized() * (RADIUS + float(row[3]) + lift_)
+			for ring: Array in BANK + [[0.0, 0.0]]:
+				for past: float in [0.0, 0.1, 0.35, 0.8]:
+					spots.append(float(end[1]) + float(end[2]) * (past - float(ring[0])))
+		spots.sort()
+		var last := -INF
+		for at: float in spots:
+			if at - last < 0.05:
+				continue
+			last = at
+			var inside := clampf(at, 0.0, long)
+			var pos := from + inside / STEP
+			var ahead := _ahead(line, pos)
+			var up := (_at(line, pos) + ahead * (at - inside) / RADIUS).normalized()
+			var side := ahead.cross(up).normalized()
+			var level := _value(line["level"], pos)
+			var along: float = at if flow["down"] else long - at
+			var seat := func(off: float, lift_: float) -> Vector3: return (up + side * off / RADIUS).normalized() * (RADIUS + level + lift_)
+			var half := _wide(flow, at, 0.12)
 			var water: Array = []
 			for step: int in range(-2, 3):
 				var across := step / 2.0
-				water.append([at.call(across * (half + 0.15), 0.0 if left >= 1.0 else -0.5), Vector2(across * maxf(half, 0.4), along), 1.0 - absf(across)])
-			top.add(water)
+				water.append([seat.call(across * half, 0.0), Vector2(across * maxf(half, 0.4), along), 1.0 - absf(across)])
+			if half > 0.0:
+				top.add(water)
 			var bank: Array = []
 			for sign_: float in [-1.0, 1.0]:
 				var part: Array = []
 				for step: int in range(BANK.size()):
+					var out: float = BANK[step][0]
 					var jag := 0.13 * sin(along * 1.1 + step * 1.7 + sign_) + 0.08 * sin(along * 0.43 + 2.0)
-					var off: float = maxf(half + (float(BANK[step][0]) + (jag if step > 0 else 0.0)) * left, 0.0)
-					var high: float = lerpf(-0.6, float(BANK[step][1]), left)
-					var spot: Vector3 = at.call(sign_ * off, high)
+					var off := _wide(flow, at, out)
+					if step > 0 and off > 0.6:
+						off += jag
+					var spot: Vector3 = seat.call(sign_ * off, float(BANK[step][1]) if off > 0.0 or step == BANK.size() - 1 else -0.6)
 					if step >= BANK.size() - 2:
 						spot = _sunk(spot, 0.6 if step == BANK.size() - 1 else -0.12)
-					part.append([spot, Vector2(sign_ * (half + float(BANK[step][0])), along), 1.0])
+					part.append([spot, Vector2(sign_ * (BROOK + out), along), 1.0])
+				# 물이 없는 줄에서는 안쪽 금들이 가장 안쪽에 남은 금에 모인다
+				for step: int in range(BANK.size() - 2, -1, -1):
+					if _wide(flow, at, BANK[step][0]) <= 0.0:
+						part[step][0] = part[step + 1][0]
 				if sign_ < 0.0:
 					part.reverse()
 				bank.append_array(part)
 				if sign_ < 0.0:
-					bank.append([at.call(0.0, -1.3 if left >= 1.0 else -0.6), Vector2(0.0, along), 1.0])
+					bank.append([seat.call(0.0, -1.3) if half > 0.0 else part[-1][0], Vector2(0.0, along), 1.0])
 			curb.add(bank)
 		for piece: Array in [[top, _paint(kind, true)], [curb, _paint(kind, false)]]:
 			var mesh: ArrayMesh = piece[0].mesh()
@@ -915,15 +925,30 @@ func blocked(way: Vector3, room: float) -> bool:
 	return false
 
 
-## 나무와 돌을 치울 만큼 가까이 지나가는 선이 있는가
-func covers(way: Vector3, room: float) -> bool:
+## 선들이 차지한 자리를 칸에 적어 둔다. 나무와 돌을 치우기 바로 앞에 한 번 부른다
+func map_room() -> void:
+	_rooms = {}
 	for line: Dictionary in _lines:
-		var ways: PackedVector3Array = line["ways"]
-		var wide: float = room + {"stones": PATH, "fence": 0.4, "lights": 1.6, "brook": BROOK + 1.6}[line["kind"]]
-		var least := cos((wide + 0.8) / RADIUS)
-		for index: int in range(0, ways.size(), 1):
-			if ways[index].dot(way) > least and line["shut"][index] == 0:
-				return true
+		for index: int in range(0, line["ways"].size(), 2):
+			if line["shut"][index] == 1:
+				continue
+			var way: Vector3 = line["ways"][index]
+			var wide: float = {"stones": PATH, "fence": 0.4, "lights": 1.6, "brook": maxf(BROOK, line["half"][index]) + 1.6 if line.has("half") else 0.0}[line["kind"]]
+			var here := Vector3i((way * RADIUS / ROOM).floor())
+			for x: int in range(-1, 2):
+				for y: int in range(-1, 2):
+					for z: int in range(-1, 2):
+						var key := here + Vector3i(x, y, z)
+						if not _rooms.has(key):
+							_rooms[key] = []
+						_rooms[key].append([way, wide, line["kind"] in ["stones", "brook"]])
+
+
+## 비켜 주어야 할 만큼 가까이 지나가는 선이 있는가. low 는 풀포기처럼 낮은 것: 울타리와 등불 줄 밑에는 그대로 둔다
+func covers(way: Vector3, room: float, low: bool = false) -> bool:
+	for spot: Array in _rooms.get(Vector3i((way * RADIUS / ROOM).floor()), []):
+		if (spot[2] or not low) and way.distance_to(spot[0]) * RADIUS < room + float(spot[1]) + (0.0 if low else 0.8):
+			return true
 	return false
 
 
@@ -967,7 +992,7 @@ static func _disc(tool: SurfaceTool, at: float, wide: float, thick: float) -> vo
 		for face: Array in [[thick * 0.5, 1.0], [-thick * 0.5, -1.0]]:
 			var a := Vector3(cos(TAU * index / 7.0), 0.0, sin(TAU * index / 7.0)) * wide
 			var b := Vector3(cos(TAU * (index + 1) / 7.0), 0.0, sin(TAU * (index + 1) / 7.0)) * wide
-			var up := Vector3.UP * (at + face[0])
+			var up: Vector3 = Vector3.UP * (at + float(face[0]))
 			for corner: Vector3 in ([up, up + a, up + b] if face[1] > 0.0 else [up, up + b, up + a]):
 				tool.set_color(Color.WHITE)
 				tool.set_normal(Vector3.UP * face[1])

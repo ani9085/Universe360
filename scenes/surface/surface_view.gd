@@ -133,6 +133,8 @@ var _asked := -1              ## 이웃이 알려 준 숨은 물건
 var _sought := -1             ## 우표값을 풀러 찾아가는, 아직 인사하지 않은 이웃
 var _press := Vector2.INF
 var _dragging := false
+var _button := MOUSE_BUTTON_NONE       ## 지금 누르고 있는 단추
+var _inking := false                  ## 내 행성의 땅에 선을 긋는 중
 var _landing := true
 var _dirty := false
 var _boxed := false           ## 외계행성에 우체통이 서 있는지
@@ -226,6 +228,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	_refresh_walls()
 	if garden != null:
 		garden.changed.connect(_refresh_walls)
+		garden.changed.connect(_keep_dry)
 	if Schema.bond_of(state, _place)["dug"]:
 		_put_chest(_buried, true)
 	_letter = LetterAct.new()
@@ -1065,6 +1068,8 @@ func _process(delta: float) -> void:
 	_offer(delta)
 	_look_for_things()
 	if garden != null:
+		if _inking and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_lift_pen()                   # 종이 위에서 손을 떼어 뗀 소식이 여기까지 오지 않았다
 		garden.aim(walker)
 	world.follow(walker.camera.global_transform, walker.normal if arrival == null else arrival.up, walker.hero.global_position, delta)
 	var feet: Array = [Vector4(walker.hero.global_position.x, walker.hero.global_position.y, walker.hero.global_position.z, 2.5)]
@@ -1817,6 +1822,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if garden != null and not garden.kind.is_empty() and event.is_action_pressed("u360_use"):
 		put_down()
+	elif garden != null and not garden.pen.is_empty() and event.is_action_pressed("u360_use"):
+		garden.pace(walker)
 	elif event.is_action_pressed("u360_use"):
 		use()
 	elif event is InputEventMouseButton:
@@ -1843,7 +1850,11 @@ func _on_button(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 			if event.pressed:
 				_press = event.position
+				_button = event.button_index
 				_dragging = false
+				return
+			if _inking:
+				_lift_pen()
 				return
 			var clicked := not _dragging and _press != Vector2.INF
 			_press = Vector2.INF
@@ -1855,6 +1866,8 @@ func _on_button(event: InputEventMouseButton) -> void:
 					garden.rotate_ghost()
 				elif event.button_index == MOUSE_BUTTON_LEFT:
 					_garden_click(event.position)
+			elif garden != null and garden.pen == garden.RUB and event.button_index == MOUSE_BUTTON_LEFT:
+				_rub_at(event.position)
 			elif yard != null and not yard.build_type.is_empty():
 				if event.button_index == MOUSE_BUTTON_RIGHT:
 					_choose_build("")
@@ -1868,7 +1881,16 @@ func _on_button(event: InputEventMouseButton) -> void:
 func pinch(times: float) -> void:
 	if not _landing and gazing == null and riding == null:
 		_dragging = true                  # 손가락을 뗄 때 땅을 누른 것으로 치지 않는다
+		_drop_pen()
 		walker.zoom(times)
+
+
+## 땅에 선을 긋는 동안에는 한 손가락이 붓이라, 두 손가락을 나란히 끌어 둘러본다
+func look_around(by: Vector2) -> void:
+	if garden != null and not garden.pen.is_empty() and not _landing and riding == null:
+		_dragging = true
+		_drop_pen()
+		walker.drag(by)
 
 
 ## 걸어 다닐 수 있는 때인가. 화면의 걷는 막대와 뛰기 도장을 이때만 놓는다
@@ -1882,6 +1904,8 @@ func tap(at: Vector2) -> void:
 		return
 	if garden != null and not garden.kind.is_empty():
 		_garden_click(at)
+	elif garden != null and garden.pen == garden.RUB:
+		_rub_at(at)
 	elif yard != null and not yard.build_type.is_empty():
 		_build_click(at)
 	else:
@@ -1907,8 +1931,21 @@ func _on_motion(event: InputEventMouseMotion) -> void:
 	if _press != Vector2.INF:
 		if not _dragging and event.position.distance_to(_press) > (Touch.mm(1.6) if Touch.on else 8.0):
 			_dragging = true
-		if _dragging:
+			_inking = garden != null and not garden.pen.is_empty() and _button == MOUSE_BUTTON_LEFT and not garden.pacing
+			if _inking:
+				var from := _ground_under(_press)
+				if from != Vector3.INF:
+					garden.touch_brush(PlanetMap.from_sphere(from))
+		if _inking:
+			var to := _ground_under(event.position)
+			if to != Vector3.INF:
+				garden.draw_to(PlanetMap.from_sphere(to))
+		elif _dragging:
 			walker.drag(event.relative)
+	elif garden != null and not garden.pen.is_empty():
+		var under := Vector3.INF if Touch.on else _ground_under(event.position)
+		if under != Vector3.INF:
+			garden.hover(PlanetMap.from_sphere(under))
 	elif garden != null and not garden.kind.is_empty():
 		var hit := Vector3.INF if Touch.on else _ground_under(event.position)
 		if hit != Vector3.INF:
@@ -1917,6 +1954,28 @@ func _on_motion(event: InputEventMouseMotion) -> void:
 		var cell := _cell_under(event.position)
 		if cell != yard.hover:
 			yard.show_hover(cell)
+
+
+## 붓을 뗐다. 그은 것을 땅에 남긴다
+func _lift_pen() -> void:
+	_inking = false
+	_press = Vector2.INF
+	_dragging = false
+	if garden.lift_brush():
+		walker.hero.feel("happy", 1.2)
+
+
+## 긋던 손가락에 다른 손가락이 더해졌다. 둘러보려는 것이라 긋던 것은 버린다
+func _drop_pen() -> void:
+	if _inking:
+		_inking = false
+		garden.forget_stroke()
+
+
+func _rub_at(at: Vector2) -> void:
+	var hit := _ground_under(at)
+	if hit != Vector3.INF:
+		garden.rub(PlanetMap.from_sphere(hit))
 
 
 func _choose_build(type: String) -> void:
@@ -2040,6 +2099,14 @@ func decorate(id: int = -1) -> void:
 	_main.open_sheet(sheet, false)
 	if garden.things.has(id):
 		sheet.hold(garden.things[id]["kind"], id)
+
+
+## 바다 위로 놓은 길을 지웠을 때 그 위에 서 있던 이를 가까운 뭍으로 옮긴다
+func _keep_dry() -> void:
+	var here: Vector2 = walker.flat()
+	if not _landing and world.is_deep(here):
+		var land: Vector2 = world.dry_near(here)
+		walker.put(land, here - land)
 
 
 ## 들고 있는 물건을 지금 자리에 놓는다.

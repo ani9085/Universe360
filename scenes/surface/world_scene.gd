@@ -75,6 +75,7 @@ var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}
 var clear_spots: Array = []    ## [{flat, radius, small}] 걸어 들어갈 수 없는 곳. small 은 치워도 되는 작은 것
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
+var _cover: Array = []          ## 내 행성의 풀포기 [묶음, 번호, 자리, 길에 가려 숨겼는가]
 var laid: Node3D                ## 내 행성에 그은 선들(laid.gd). 길은 물 위로 발을 받치고 시내는 발을 적신다. 다른 행성에서는 null
 var _shore := 0.0               ## 바다가 시작되는 거리. 0이면 look 에 적힌 대로
 var _farthest := 0.0
@@ -275,7 +276,7 @@ func _flatten(flat: Vector2, radius: float, high: float) -> void:
 func foot_at(x: float, z: float, over: bool = true) -> float:
 	var way := PlanetMap.normal_at(x, z)
 	var flat := Vector2(x, z)
-	var high := scenery.footing(way, flat, height_at(x, z))
+	var high: float = scenery.footing(way, flat, height_at(x, z))
 	return high if laid == null else laid.foot(way, flat, high, over)
 
 
@@ -385,7 +386,7 @@ func dry_near(flat: Vector2) -> Vector2:
 ## 발밑의 강 이름("water", "lava" …). 강이 아니면 ""
 func stream_at(flat: Vector2) -> String:
 	var way := PlanetMap.normal_at(flat.x, flat.y)
-	var kind := scenery.liquid(way, flat)
+	var kind: String = scenery.liquid(way, flat)
 	if laid == null:
 		return kind
 	if not kind.is_empty():
@@ -1295,6 +1296,8 @@ func _cover_ground(random: RandomNumberGenerator, keep_out: Array) -> void:
 			many.instance_count = groups[facet].size()
 			for index: int in range(groups[facet].size()):
 				many.set_instance_transform(index, groups[facet][index])
+				if id == Own.PLANET:
+					_cover.append([many, index, groups[facet][index], false])
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind in ["peg", "shard"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1395,6 +1398,14 @@ func _clear(item: Dictionary) -> void:
 
 ## 내 행성에서 놓아 둔 물건 자리의 나무와 돌을 치우고, 물건을 거둔 자리에는 되돌려 놓는다. spots: [{flat, radius}]
 func make_room(spots: Array) -> void:
+	if laid != null:
+		laid.map_room()
+		for tuft: Array in _cover:
+			var full: Transform3D = tuft[2]
+			var under: bool = laid.covers(full.origin.normalized(), 0.0, true)
+			if under != tuft[3]:
+				tuft[3] = under
+				(tuft[0] as MultiMesh).set_instance_transform(tuft[1], Transform3D(full.basis * 0.0001, full.origin) if under else full)
 	for item: Dictionary in _props:
 		var away: bool = spots.any(func(spot: Dictionary) -> bool: return gap(item["flat"], spot["flat"]) < float(spot["radius"]) + minf(float(item["wide"]), 5.5)) \
 				or laid != null and laid.covers(PlanetMap.normal_at(item["flat"].x, item["flat"].y), minf(float(item["wide"]), 5.5))

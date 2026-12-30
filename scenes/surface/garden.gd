@@ -8,7 +8,6 @@ const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Laid := preload("res://scenes/surface/laid.gd")
-const Scenery := preload("res://src/colony/scenery.gd")
 const Korean := preload("res://src/core/korean.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
@@ -89,8 +88,8 @@ func setup(session: RefCounted, world: Node3D, see: RefCounted) -> void:
 	laid = Laid.new()
 	add_child(laid)
 	laid.setup(world)
-	sync(session.state(), false)
 	world.laid = laid
+	sync(session.state(), false)
 
 
 ## 이 행성을 꾸밀 수 있는 사람인가. 함께 온 친구는 구경만 한다

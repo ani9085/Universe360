@@ -5,8 +5,10 @@ signal wants_put
 
 const Icons := preload("res://src/ui/icons.gd")
 const Things := preload("res://src/content/home_things.gd")
+const Lines := preload("res://src/content/home_lines.gd")
 
 const GROUPS: Array = ["처음부터 있는 물건", "가까운 이웃의 선물", "먼 이웃의 선물"]
+const DRAW := 3                    ## 네 번째 쪽은 땅에 선을 긋는 곳
 const EACH := 8
 const WIDE := 1240.0
 const CARD := Vector2(136, 138)
@@ -22,6 +24,9 @@ var _box: VBoxContainer
 var _tell: Label
 var _put: Button
 var _told := ""
+var _pen := "stones"               ## 마지막에 쓴 붓
+var _left: Label
+var _pace: Button
 
 
 func setup_garden(main: Node, garden: Node3D) -> void:
@@ -31,18 +36,21 @@ func setup_garden(main: Node, garden: Node3D) -> void:
 	_box = Ui.column(14)
 	_box.custom_minimum_size = Vector2(WIDE, TALL)
 	body.add_child(_box)
+	_garden.drawn.connect(_measure)
 	show_shelf()
 
 
 ## 물건을 고르는 쪽
 func show_shelf() -> void:
 	_tell = null
+	_left = null
+	_pace = null
 	_garden.drop()
 	Ui.clear(_box)
 	var state: Dictionary = _main.session.state()
 	var top := Ui.row(10)
-	for index: int in range(GROUPS.size()):
-		var tab := Ui.choice(Say.t(GROUPS[index]), index == _page, func() -> void:
+	for index: int in range(GROUPS.size() + 1):
+		var tab := Ui.choice(Say.t(GROUPS[index]) if index < DRAW else Say.t("길 그리기"), index == _page, func() -> void:
 			_page = index
 			show_shelf()
 		, Ui.SMALL)
@@ -50,15 +58,105 @@ func show_shelf() -> void:
 		tab.set_meta("tab", index)
 		top.add_child(tab)
 	top.add_child(Ui.spring())
-	top.add_child(Ui.text(Say.t("놓은 물건 %d / %d") % [state["home"]["things"].size(), _main.session.home.most()], Ui.SMALL, Ui.INK_SOFT))
+	if _page == DRAW:
+		_left = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
+		top.add_child(_left)
+	else:
+		top.add_child(Ui.text(Say.t("놓은 물건 %d / %d") % [state["home"]["things"].size(), _main.session.home.most()], Ui.SMALL, Ui.INK_SOFT))
 	var shut := Ui.icon_button("close", Say.t("닫기 (Esc)"), close)
 	shut.focus_mode = Control.FOCUS_NONE
 	top.add_child(shut)
 	_box.add_child(top)
+	if _page == DRAW:
+		_show_pens()
+		return
 	var line := Ui.row(int((WIDE - CARD.x * EACH) / (EACH - 1)))
 	for kind: String in Things.order().slice(_page * EACH, (_page + 1) * EACH):
 		line.add_child(_card(kind, state))
 	_box.add_child(line)
+
+
+## 붓 네 자루와 지우개. 고르면 곧바로 땅에 그을 수 있다
+func _show_pens() -> void:
+	var line := Ui.row(12)
+	for kind: String in Lines.order() + [_garden.RUB]:
+		line.add_child(_pen_card(kind))
+	var side := Ui.column(10)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	_told = "?"
+	_tell = Ui.para("", WIDE - CARD.x * 5 - 12.0 * 5 - 12.0)
+	_tell.custom_minimum_size.y = 62.0
+	side.add_child(_tell)
+	var acts := Ui.row(10)
+	_pace = Ui.button(Say.t("걸으며 긋기"), func() -> void: _garden.pace(_main.view.walker))
+	_pace.focus_mode = Control.FOCUS_NONE
+	_pace.set_meta("act", "pace")
+	acts.add_child(_pace)
+	if not Touch.on:
+		var key := Ui.key("F")
+		key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		acts.add_child(key)
+	side.add_child(acts)
+	line.add_child(side)
+	_box.add_child(line)
+	_garden.hold_pen(_pen)
+	_measure()
+
+
+func _pen_card(kind: String) -> Button:
+	var made := Ui.choice("", kind == _pen, func() -> void:
+		_pen = kind
+		show_shelf()
+	)
+	made.focus_mode = Control.FOCUS_NONE
+	made.custom_minimum_size = CARD
+	made.set_meta("pen", kind)
+	_dress(made, "line_" + (kind if kind != "brook" else _garden.laid.brook_kind()), Say.t("지우개") if kind == _garden.RUB else (Lines.name_of(kind) if kind != "brook" else Lines.brook_name(_garden.laid.brook_kind())), Ui.PAPER if kind == _pen else Ui.INK)
+	return made
+
+
+## 카드에 그림과 이름을 얹는다
+func _dress(made: Button, picture: String, words: String, ink: Color = Ui.INK) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = Icons.thing(picture)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.size = Vector2(ART, ART)
+	art.position = Vector2((CARD.x - ART) * 0.5, 10)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_child(art)
+	var tag := Ui.text(words, Ui.fitted(words, "bold", Ui.SMALL, CARD.x - 14.0), ink, true)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.position = Vector2(4, 100)
+	tag.size = Vector2(CARD.x - 8.0, 30)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.add_child(tag)
+	return art
+
+
+func _measure() -> void:
+	if _left != null:
+		_left.text = Say.t("더 그을 수 있는 길이 %d m") % int(_main.session.home.line_left(_main.session.state()))
+
+
+## 붓을 든 동안의 한 줄 도움말
+func _pen_words() -> String:
+	if _garden.pacing:
+		return Say.t("걸은 자리를 따라 놓여요. 다 되었으면 멈춰요.")
+	if _pen == _garden.RUB:
+		return Say.t("지울 선을 눌러요. 선 하나가 통째로 지워져요.")
+	var how := Say.t("손가락으로 땅을 문지르면 그어져요. 두 손가락으로 끌면 둘러봐요.") if Touch.on else Say.t("땅을 누른 채 끌면 그어져요. 오른쪽 단추로 끌면 둘러봐요.")
+	if _pen == "brook":
+		match _garden.laid.brook_kind():
+			"dry":
+				return Say.t("별에 가까워서 물이 말라 있어요.") + " " + how
+			"frozen":
+				return Say.t("별에서 멀어서 물이 얼어 있어요.") + " " + how
+			"lava":
+				return Say.t("별에 바짝 붙어서 바위가 녹아 흘러요.") + " " + how
+	return how
 
 
 func _card(kind: String, state: Dictionary) -> Button:
@@ -70,24 +168,10 @@ func _card(kind: String, state: Dictionary) -> Button:
 	var mine: bool = Things.owned(state, kind, balance)
 	var used: bool = mine and Things.of(kind).get("one", false) and state["home"]["things"].any(func(thing: Dictionary) -> bool: return thing["kind"] == kind)
 	made.disabled = not mine or used
-	var art := TextureRect.new()
-	art.texture = Icons.thing("home_" + kind)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	art.size = Vector2(ART, ART)
-	art.position = Vector2((CARD.x - ART) * 0.5, 10)
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.modulate = Color.WHITE if mine else Color(0.62, 0.72, 0.80, 0.55)
-	made.add_child(art)
 	# 아직 받지 못한 것에는 누가 주는지 적는다
 	var words: String = Things.name_of(kind) if mine else _main.session.catalog.short_name(Things.of(kind)["from"])
-	var tag := Ui.text(words, Ui.fitted(words, "bold", Ui.SMALL, CARD.x - 14.0), Ui.INK if mine else Ui.INK_SOFT, true)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.position = Vector2(4, 100)
-	tag.size = Vector2(CARD.x - 8.0, 30)
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	made.add_child(tag)
+	var art := _dress(made, "home_" + kind, words, Ui.INK if mine else Ui.INK_SOFT)
+	art.modulate = Color.WHITE if mine else Color(0.62, 0.72, 0.80, 0.55)
 	made.tooltip_text = "" if Touch.on or mine else Say.t("%s의 이웃과 아는 사이가 되면 받아요.") % Say.named(words)
 	if used:
 		art.modulate.a = 0.45
@@ -153,6 +237,14 @@ func placed() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _pace != null and _tell != null and is_instance_valid(_garden):
+		var help := _pen_words()
+		if help != _told:
+			_told = help
+			_tell.text = help
+			_pace.text = Say.t("그만 긋기") if _garden.pacing else Say.t("걸으며 긋기")
+			_pace.disabled = _pen == _garden.RUB
+		return
 	if _tell == null or not is_instance_valid(_garden) or _garden.kind.is_empty():
 		return
 	var now: String = _garden.problem

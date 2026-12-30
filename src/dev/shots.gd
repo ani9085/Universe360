@@ -1297,6 +1297,28 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 				_main.view.walker.put(here - here.normalized() * 9.0, here.normalized())
 			if options.has("far"):
 				_main.view.walker.put(Vector2.from_angle(float(options["far"])) * 60.0, Vector2.from_angle(float(options["far"])))
+			if options.has("draw"):              # draw=<걸음>: 시내, 울타리, 등불 줄, 징검돌 길을 차례로 긋는다. pen=<붓>이면 그 붓을 든 종이를 편다
+				var turn := float(options.get("at", 0.6))
+				var spot := func(ahead: float, side: float) -> Vector2: return Vector2.from_angle(turn) * ahead + Vector2.from_angle(turn + PI * 0.5) * side
+				_main.view.walker.put(spot.call(float(options.get("back", 34.0)), float(options.get("side", 0.0))), Vector2.from_angle(turn + float(options.get("face", 0.0))))
+				var plans: Array = [["brook", [[62, -46], [56, -24], [64, -4], [58, 18], [66, 44]]], ["fence", [[82, -34], [80, -12], [84, 10], [80, 32]]],
+						["lights", [[40, -36], [44, -14], [42, 8], [46, 30]]], ["stones", [[26, 2], [44, -4], [62, 2], [84, -2], [104, 8], [112, 26]]]]
+				for plan: Array in plans.slice(0, int(options["draw"]) if not str(options["draw"]).is_empty() else 4):
+					garden.hold_pen(plan[0])
+					garden.touch_brush(spot.call(plan[1][0][0], plan[1][0][1]))
+					for index: int in range(1, plan[1].size()):
+						for part: int in range(1, 9):
+							var from: Vector2 = spot.call(plan[1][index - 1][0], plan[1][index - 1][1])
+							garden.draw_to(from.lerp(spot.call(plan[1][index][0], plan[1][index][1]), part / 8.0))
+					garden.lift_brush()
+				garden.hold_pen("")
+				if options.has("pen"):
+					_main.view.decorate()
+					_main.sheet()._pen = str(options["pen"])
+					_main.sheet()._page = 3
+					_main.sheet().show_shelf()
+				_main.view.walker.tilt = float(options.get("tilt_", 0.75))
+				_main.view.walker.reach = float(options.get("reach_", 40.0))
 			if options.has("shelf"):
 				_main.view.decorate()
 				_main.sheet()._page = int(options["shelf"])

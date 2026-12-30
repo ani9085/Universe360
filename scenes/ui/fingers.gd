@@ -6,6 +6,7 @@ extends Node
 
 const Touch := preload("res://src/ui/touch.gd")
 
+signal panned(by: Vector2)         ## 두 손가락을 나란히 끌었다. 둘러보기
 signal pinched(times: float)       ## 두 손가락을 벌리거나 오므렸다. 1보다 작으면 벌린 것(다가가기)
 
 const TWICE := 0.35                ## 이 안에 같은 자리를 또 누르면 두 번 누르기(초)
@@ -136,6 +137,7 @@ func _move(finger: int, at: Vector2, by: Vector2) -> void:
 	if _pinching:
 		if before > 20.0 and _gap() > 20.0:
 			pinched.emit(clampf(before / _gap(), 0.7, 1.4))
+		panned.emit(by / _free.size())
 	elif finger == _pointer:
 		_slide(at + _shift, by)
 

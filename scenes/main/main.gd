@@ -161,6 +161,10 @@ func _ready() -> void:
 			if view != null and view.has_method("pinch") and not overlay_open():
 				view.call("pinch", times)
 		)
+		fingers.panned.connect(func(by: Vector2) -> void:
+			if view != null and view.has_method("look_around") and not overlay_open():
+				view.call("look_around", by)
+		)
 	_register_actions()
 	Input.joy_connection_changed.connect(_on_pad_plugged)
 	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다. 말도 따로 고르지 않으면 우리말로 본다.
