@@ -2,7 +2,7 @@
 # 진짜 창에서 처음부터 끝까지 눌러 보는 검사.  사용: tools/smoke.sh   결과: docs/evidence/_tmp/smoke/
 #   EXE=build/windows/DearUniverse.exe tools/smoke.sh   내보낸 실행 파일로 검사한다.
 #   TONGUE=en tools/smoke.sh                          영어로 해 보며 남은 우리말과 잘린 글도 찾는다.
-#   ONLY=halfway,far tools/smoke.sh                    고른 단계만 해 본다(net earth chart fly deliver gaze dance hidden outing yard base album save halfway drift trip exo relay far home lost light sought land opening pads tour).
+#   ONLY=halfway,far tools/smoke.sh                    고른 단계만 해 본다(net earth chart fly deliver gaze dance hidden outing yard base album save halfway drift trip exo relay far home lost light mine sought land opening pads tour).
 #   TOUCH=phone SIZE=2400x1080 tools/smoke.sh          휴대폰(태블릿은 TOUCH=pad SIZE=1920x1200)의 화면에서 모든 단추를 손가락으로 누른다.
 #   SEED=102583 ONLY=land tools/smoke.sh               같은 지형에서 다리를 다시 건넌다.
 #   SEED=755524 ONLY=earth tools/smoke.sh              화면 밖 이웃이 가리던 풀밭을 누른다.
