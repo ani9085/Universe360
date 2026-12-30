@@ -9,6 +9,8 @@ const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
+const LightMail := preload("res://src/content/light_mail.gd")
+const WallClock := preload("res://src/core/wall_clock.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
@@ -843,6 +845,43 @@ func _act(word: String) -> void:
 			if value.contains("+"):
 				await wait(0.3)
 				_main.sheet()._compare(value.get_slice("+", 1))
+			await wait(1.0)
+		"beam":
+			# 빛 우체통. beam=list | beam=few | beam=offer | beam=card+<곳> | beam=write+<곳>[+우표 셋] | beam=way+<곳>+<지나간 만큼 0~1>[+keep] | beam=reply+<곳>+<우표 셋>
+			var parts := value.split("+")
+			var where := parts[1] if parts.size() > 1 else ""
+			var now := WallClock.now()
+			_change(func(state: Dictionary) -> void:
+				for place: String in LightMail.PLACES.slice(0, 4 if parts[0] == "few" else 13):
+					var bond := Schema.new_bond()
+					bond["greeted"] = [0]
+					state["bonds"][place] = bond
+				state["mail"] = 2
+				state["slips"] = [] if parts[0] == "offer" else ["neighbour", "lost", "light"]
+				var made := func(stamps: Array, sent: int, back: int, read: bool) -> Dictionary: return {"stamps": stamps, "who": 0, "sent": sent, "back": back, "read": read, "trips": 1 if read else 0}
+				state["light"] = {}
+				if parts[0] == "list":
+					state["light"] = {"sol.earth.moon": made.call(["hum", "umbrella", "dance"], now - 90, now - 87, true), "sol.mars": made.call(["love", "scope", "kite"], now - 300, now + 620, false),
+							"sol.venus": made.call(["love", "scope", "kite"], now - 900, now - 200, false), "sol.jupiter": made.call(["love", "scope", "kite"], now - 900, now + 4000, false),
+							"proxima.b": made.call(["love", "scope", "kite"], now - 900, now + 268000000, false), "sol.pluto": made.call(["love", "scope", "kite"], now - 90000, now - 20, false)}
+				elif parts[0] == "way":
+					var trip: float = _main.session.bond.light_trip(where, now)
+					state["light"][where] = made.call(["hum", "sprout", "hug"], now - int(trip * float(parts[2])), now + int(trip * (1.0 - float(parts[2]))), false)
+				elif parts[0] == "reply":
+					state["light"][where] = made.call(Array(parts.slice(2, 5)), now - 900, now - 1, false))
+			match parts[0]:
+				"offer":
+					await wait(7.4)
+				"card":
+					_main.open_card(where)
+				_:
+					_main.open_light(where)
+					for index: int in range(2, parts.size() if parts[0] == "write" else 2):
+						_main.sheet()._choose(index - 2, parts[index])
+					if parts[-1] == "keep":
+						if not OS.has_feature("android"):          # 가상 휴대폰에서는 진짜 사진 폴더에 들어가는지 본다
+							preload("res://scenes/ui/light_sheet.gd").folder = _folder.get_base_dir()
+						await _main.sheet()._keep()
 			await wait(1.0)
 		"rack":
 			# 지구의 분류대 앞. rack=put 이면 찾은 봉투를 꽂는다

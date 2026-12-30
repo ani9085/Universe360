@@ -107,7 +107,7 @@ static func may_ask(command: Dictionary) -> bool:
 
 # ───────────────────────── 여행 상태 ─────────────────────────
 
-## 시간 우체통에 쓴 글은 선장이 저에게 보낸 편지라 남에게 보내지 않는다.
+## 시간 우체통에 쓴 글은 선장이 저에게 보낸 편지라 남에게 보내지 않는다. 빛 편지도 진짜 날짜가 적혀 있어 보내지 않는다.
 static func pack_state(state: Dictionary) -> Array:
 	var bytes := var_to_bytes(_without_letter(state))
 	return [bytes.size(), bytes.compress(FileAccess.COMPRESSION_ZSTD)]
@@ -136,6 +136,7 @@ static func _without_letter(state: Dictionary) -> Dictionary:
 	if out.get("capsule") is Dictionary:
 		out["capsule"] = (out["capsule"] as Dictionary).duplicate()
 		out["capsule"]["text"] = "…"
+	out["light"] = {}
 	return out
 
 

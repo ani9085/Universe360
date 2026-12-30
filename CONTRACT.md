@@ -50,6 +50,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 - **voyage**: `{drifts, swingby, sail, friend, helpers[]}` — 연료가 떨어졌던 횟수와 고른 방법
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
+- **light**: `{곳: {stamps[마음, 오늘, 만나면], who, sent, back, read, trips}}` — 빛 편지. `sent`와 `back`은 **진짜 날짜**(유닉스 초)이고 게임 시각이 아닙니다. 친구에게 상태를 보낼 때는 뺍니다
 - **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`, `lost`) · **lost**: 주소가 지워진 편지 `{held: 들고 있는 편지|"", asked{편지: [보여 줬지만 아니었던 곳]}, spent: 마지막 여행에 쓴 연료, done[주인을 찾은 편지], shelf: 분류대에 꽂은 수}`. 이 칸이 없는 저장은 `Schema.normalize`가 빈 것으로 채웁니다
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -71,7 +72,7 @@ Navigation.apply(state, command) -> Result     TRAVEL, CHOOSE_WAY, LAND, TAKEOFF
 Navigation.step(state) -> state
 Drift.is_adrift(state) -> bool                 가는 길에 연료가 떨어져 떠 있는지. 고를 때까지 남은 시간이 줄지 않는다
 
-Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DANCE, TAKE_LETTER, DELIVER, READ_SLIP, LOST_TAKE, LOST_SHOW, LOST_SHELVE, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
+Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DANCE, TAKE_LETTER, DELIVER, READ_SLIP, LOST_TAKE, LOST_SHOW, LOST_SHELVE, LIGHT_SEND, LIGHT_READ, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
 Bond.level(state, place_id) -> int             0 낯선 사이 … 4 식구
 Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
@@ -120,6 +121,8 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"LOST_TAKE","letter":"l01"}                      주소가 지워진 편지 한 통을 꺼내 든다(받는 이를 이미 만난 편지만)
 {"type":"LOST_SHOW","place_id":"sol.mars"}               들고 있는 봉투를 그곳 이웃에게 보여 준다. 맞으면 친밀도를 받는다. 아니면, 떠날 때 이미 만난 마을이었던 경우에만 그 여행에 쓴 연료를 돌려받는다
 {"type":"LOST_SHELVE"}                                   지구에서 주인을 찾은 봉투를 분류대에 꽂는다
+{"type":"LIGHT_SEND","place_id":"sol.mars","stamps":["hum","umbrella","dance"],"now":1798600000}   빛 편지 부치기. now 는 화면이 읽은 진짜 시각(초). 답장 오는 때는 규칙이 그 순간의 거리로 셈한다
+{"type":"LIGHT_READ","place_id":"sol.mars","now":1798601000}   답장 읽기. 빛이 닿은 다음에만
 {"type":"PLAY","place_id":"sol.earth.moon","stars":3,"began":120}   놀이 결과(별 0~3). began(생략 가능)은 놀이를 시작한 시각. 이웃이 쉬기 전에 시작한 판은 늦게 끝나도 받아 준다
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}
@@ -162,7 +165,7 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 - 친구의 컴퓨터는 자기 명령을 먼저 적용해 보고(기다리지 않게), 선장의 차례와 다르면 되돌려 다시 맞춥니다.
 - 오가는 것은 사전 하나이고 `Wire`가 크기·종류·범위를 검사합니다. 모르는 모양은 조용히 버리므로, 놀이에서 보내는 `deed`의 값은 두 겹을 넘지 않는 수와 짧은 글이어야 합니다(어기면 보내는 쪽에서 오류가 납니다).
 - 춤과 표정은 `move`로 자리, 춤 번호, 표정 번호 셋만 보냅니다. 번호는 `src/content/dances.gd`의 `LIST`와 `FACES`의 차례이므로 새 춤은 끝에 더합니다. 추는 동안 4초마다 다시 알리고, 받는 쪽은 9초 동안 소식이 없으면 그친 것으로 봅니다.
-- 친구가 할 수 없는 명령: 떠나기·착륙·이륙·속도·시간 우체통·집배원 바꾸기. 친구가 할 수 있는 명령은 `src/link/wire.gd`의 `GUEST_COMMANDS`에 있습니다.
+- 친구가 할 수 없는 명령: 떠나기·착륙·이륙·속도·시간 우체통·빛 편지·집배원 바꾸기. 친구가 할 수 있는 명령은 `src/link/wire.gd`의 `GUEST_COMMANDS`에 있습니다.
 - 잇는 길은 `MultiplayerPeer` 하나로 갈아 끼웁니다. 같은 와이파이는 ENet, 인터넷은 에픽 플러그인의 `EOSGMultiplayerPeer`, 스팀 플러그인이 있으면 `SteamMultiplayerPeer`입니다.
 - 인터넷 방(`src/link/epic_rooms.gd`)은 플러그인과 `epic_keys.txt`가 있을 때만 깨어납니다. 방을 열거나 들어가기 전에는 에픽을 부르지 않습니다. 방 번호가 에픽의 방 이름(`DU` + 여덟 자리)이고, 방에는 선장의 번호를 적은 이름표(`CAPTAIN`) 하나만 붙입니다. 플러그인의 클래스를 이름으로만 부르므로 플러그인이 없어도 게임이 열립니다.
 - 검사에서는 `src/dev/epic_double.gd`(가짜 에픽)와 `src/dev/late_peer.gd`(늦게 닿는 길)를 끼웁니다.

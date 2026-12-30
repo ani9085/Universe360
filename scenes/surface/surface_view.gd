@@ -22,6 +22,7 @@ const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const TalkSheet := preload("res://scenes/ui/talk_sheet.gd")
 const ChiefSlip := preload("res://scenes/ui/chief_slip.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
+const LightMail := preload("res://src/content/light_mail.gd")
 const LostRack := preload("res://scenes/surface/lost_rack.gd")
 const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 const BaseSheet := preload("res://scenes/ui/base_sheet.gd")
@@ -1034,7 +1035,7 @@ func _process(delta: float) -> void:
 	_walk_friends(delta)
 	floor_.update(delta)
 	_chat(delta)
-	_offer_lost(delta)
+	_offer(delta)
 	_look_for_things()
 	world.follow(walker.camera.global_transform, walker.normal if arrival == null else arrival.up, walker.hero.global_position, delta)
 	var feet: Array = [Vector4(walker.hero.global_position.x, walker.hero.global_position.y, walker.hero.global_position.z, 2.5)]
@@ -1518,9 +1519,10 @@ func _send_slip() -> void:
 	_main.open_sheet(sheet, false)
 
 
-## 주소가 지워진 편지를 처음 맡긴다. 여기서 전할 편지가 없고 한동안 아무 일이 없을 때 국장님이 쪽지를 보낸다.
-func _offer_lost(delta: float) -> void:
-	if _landing or _digging or _talking >= 0 or _main.overlay_open() or _main.duel != null or _session.just_for_fun or _session.visiting():
+## 주소가 지워진 편지를 처음 맡기거나 빛 우체통을 알려 준다. 여기서 전할 편지가 없고 한동안 아무 일이 없을 때 국장님이 쪽지를 보낸다.
+func _offer(delta: float) -> void:
+	var busy: bool = _use.get("kind", "") not in ["", "ship", "place"]      # 분류대나 돌림판 앞에 서서 막 누르려는 참이면 끼어들지 않는다
+	if busy or _landing or _digging or _talking >= 0 or _main.overlay_open() or _main.duel != null or _session.just_for_fun or _session.visiting():
 		_idle = 0.0
 		return
 	_idle += delta
@@ -1529,7 +1531,11 @@ func _offer_lost(delta: float) -> void:
 	_idle = 0.0
 	var state: Dictionary = _session.state()
 	var letter := LostMail.first(state, _session.worlds.world_ids())
-	if letter.is_empty() or _wanted() >= 0 or _session.navigation.postage.stuck(state):
+	if _wanted() >= 0 or _session.navigation.postage.stuck(state):
+		return
+	if letter.is_empty():
+		if LightMail.first(state):
+			_offer_light()
 		return
 	_session.dispatch({"type": "READ_SLIP", "slip": "lost"})
 	var sheet := ChiefSlip.new()
@@ -1538,6 +1544,14 @@ func _offer_lost(delta: float) -> void:
 			_main.open_lost("letter")
 	)
 	sheet.setup_slip(_session, "lost")
+	_main.open_sheet(sheet, false)
+
+
+func _offer_light() -> void:
+	_session.dispatch({"type": "READ_SLIP", "slip": "light"})
+	var sheet := ChiefSlip.new()
+	sheet.looks.connect(func() -> void: _main.open_light(Schema.MOON))
+	sheet.setup_slip(_session, "light")
 	_main.open_sheet(sheet, false)
 
 

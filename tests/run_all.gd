@@ -12,6 +12,7 @@ const SUITES := {
 	"colony": preload("res://tests/suites/test_colony.gd"),
 	"scenery": preload("res://tests/suites/test_scenery.gd"),
 	"bond": preload("res://tests/suites/test_bond.gd"),
+	"light": preload("res://tests/suites/test_light.gd"),
 	"envelope": preload("res://tests/suites/test_envelope.gd"),
 	"outing": preload("res://tests/suites/test_outing.gd"),
 	"dances": preload("res://tests/suites/test_dances.gd"),

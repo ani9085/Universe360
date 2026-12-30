@@ -126,6 +126,11 @@
 블랙홀 네 곳(가이아 BH1, 백조자리 X-1, 궁수자리 A*, M87*)은 내릴 수 없는 중계소입니다.
 중력으로 편지를 휘어 보내는 **편지 새총**과, 느리게 가는 시간에 맡기는 **시간 우체통**이 있습니다.
 
+### 빛 편지
+
+만난 이웃에게 그림 우표 세 장을 부치면, 진짜 빛이 그 순간의 거리를 다녀오는 만큼 뒤에 답장이 옵니다.
+달은 3초, 화성은 그날의 거리에 따라 6분에서 45분, 프록시마 b는 8년 반입니다. 게임을 꺼 두어도 빛은 갑니다. 우표첩에서 부칩니다.
+
 ### 우주 지도
 
 태양계에서 관측 가능한 우주의 끝까지 여덟 넓이를 이어서 볼 수 있습니다.
@@ -266,7 +271,7 @@ tools/trailer.sh ko                    # 52초 예고편(build/film/trailer_ko.m
 |---|---|
 | `src/contracts/schema.gd` | 게임 상태 v3: 기본값·검증·옛 저장 옮기기·명령 결과 형식 |
 | `src/core/` | 고정 tick 시계, 상태 보관소, 명령 라우터, 저장소, 세션(조립 지점), 밸런스, 한국어 조사, 다른 말로 옮기기(`say.gd`) |
-| `src/bond/` | 이웃과의 친밀도, 편지 배달, 놀이 보상, 중계소와 시간 우체통, 탐험(카드·보물·돌림판·도장), 춤 배우기 |
+| `src/bond/` | 이웃과의 친밀도, 편지 배달, 놀이 보상, 중계소와 시간 우체통, 빛 편지, 탐험(카드·보물·돌림판·도장), 춤 배우기 |
 | `src/letters/` | 우주 이론 편지 99통과 추측 문제 |
 | `src/content/` | 행성마다의 개념·이웃·말·부탁·숨은 물건과 주인공, 외계행성의 마을, 별자리 길, 행성 카드, 보물, 이웃의 말, 산과 강 이야기, 춤과 표정, 놀이 설명(`plays.gd`), 마당 놀이의 셈(`yard.gd`), 깃발 대결(`duel.gd`) |
 | `src/catalog/` | 천체 카탈로그(출처 포함), 궤도 모델, 은하 지도 자료 |
@@ -285,7 +290,7 @@ tools/trailer.sh ko                    # 52초 예고편(build/film/trailer_ko.m
 | `assets/music/`, `tools/music/` | 진짜 악기 녹음으로 구운 곡과 그 악보, 굽고 재는 스크립트 |
 | `assets/models/`, `tools/models/` | 점토 모형과 그것을 빚고, 삼각형을 줄이고, 앞뒤를 견주는 스크립트 |
 | `tests/` | 헤드리스 테스트와 JPL Horizons 기준값 |
-| `docs/` | [설계](docs/design.md), [데이터 출처](docs/data-sources.md), [검증 기록](docs/verification.md), [출시 절차](docs/release.md), 원본 명세(`spec/`) |
+| `docs/` | [설계](docs/design.md), [데이터 출처](docs/data-sources.md), [검증 기록](docs/verification.md), [출시 절차](docs/release.md), [상점 글](docs/store.md), [개인정보처리방침 초안](docs/privacy.md), [새 아이디어](docs/ideas.md), 원본 명세(`spec/`) |
 
 모든 상태 변경은 `Session.dispatch(command)`와 고정 1초 tick으로만 일어납니다. 화면은 상태를 읽기만 합니다. 인터페이스는 [CONTRACT.md](CONTRACT.md)에 정리했습니다.
 
