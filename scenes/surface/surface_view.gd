@@ -1775,17 +1775,7 @@ func _on_button(event: InputEventMouseButton) -> void:
 				if event.button_index == MOUSE_BUTTON_RIGHT:
 					_choose_build("")
 				elif event.button_index == MOUSE_BUTTON_LEFT:
-					var cell := _cell_under(event.position)
-					if Touch.on and Touch.fingers() and cell != _aimed:
-						_aimed = cell                 # 손끝이 자리를 가리므로 한 번은 보여 주고, 한 번 더 누르면 짓는다
-						yard.show_hover(cell)
-						Sfx.play("tick")
-					elif cell.x >= 0:
-						_aimed = Vector2i(-1, -1)
-						if yard.build_at(cell):
-							_all_feel("wow", 2.6)
-							walker.hero.cheer()
-						yard.show_hover(cell)
+					_build_click(event.position)
 			elif event.button_index == MOUSE_BUTTON_LEFT:
 				_walk_to_click(event.position)
 
@@ -1802,10 +1792,29 @@ func on_foot() -> bool:
 	return not _landing and gazing == null
 
 
-## 걷는 막대 쪽에서 톡 누른 것
+## 걷는 막대 쪽에서 톡 누른 것. 지을 시설을 골라 두었으면 화면 왼쪽의 땅에서도 자리를 고른다.
 func tap(at: Vector2) -> void:
-	if not _landing and gazing == null and not _main.overlay_open():
+	if _landing or gazing != null or _main.overlay_open():
+		return
+	if yard != null and not yard.build_type.is_empty():
+		_build_click(at)
+	else:
 		_walk_to_click(at)
+
+
+## 지을 시설을 골라 둔 채로 땅을 눌렀다.
+func _build_click(at: Vector2) -> void:
+	var cell := _cell_under(at)
+	if Touch.on and Touch.fingers() and cell != _aimed:
+		_aimed = cell                 # 손끝이 자리를 가리므로 한 번은 보여 주고, 한 번 더 누르면 짓는다
+		yard.show_hover(cell)
+		Sfx.play("tick")
+	elif cell.x >= 0:
+		_aimed = Vector2i(-1, -1)
+		if yard.build_at(cell):
+			_all_feel("wow", 2.6)
+			walker.hero.cheer()
+		yard.show_hover(cell)
 
 
 func _on_motion(event: InputEventMouseMotion) -> void:

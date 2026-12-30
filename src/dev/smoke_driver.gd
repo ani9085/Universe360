@@ -1876,6 +1876,7 @@ func _base() -> void:
 				await _click(at)
 				if Touch.on:                             # 손끝이 자리를 가리므로 한 번 누르면 자리만 보이고, 한 번 더 눌러야 짓는다
 					_check(view.yard.land()["buildings"].size() == 1, "한 번 누르면 지을 자리만 보인다")
+					_check(view._aimed == cell and view.walker.goal == Vector3.INF, "화면 어디를 눌러도 걸어가지 않고 그 자리를 고른다")
 					await _wait(0.4)
 					await _click(at)
 				placed = view.yard.land()["buildings"].size() == 2
