@@ -350,6 +350,58 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - 모스 부호의 SOS, 크레셴도, 우리 시조의 네 박자, 앞뒤로 읽어도 같은 낱말, 코를 막으면 콧소리가 나지 않는 것, 터지는 소리와 입술 모양, 무전기로 말하는 차례
 - 춤의 까닭 가운데 고양이의 발끝 걸음, 떨면 열이 나는 것, 가스 행성에 디딜 땅이 없는 것, 별에서 알맞게 떨어져야 물이 흐른다는 것
 
+### 주소가 지워진 편지
+
+봉투가 왜 지워졌는지 적은 한 줄(`data/post/lost.json`의 `why`)을 확인한 곳입니다(2026-12-28).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 달 먼지가 까끌까끌해서 무엇이든 긁음 | [NASA, Dust](https://www.nasa.gov/humans-in-space/dust-an-out-of-this-world-problem/), [NASA, Lunar Regolith](https://science.nasa.gov/biological-physical/what-hazards-are-caused-by-lunar-regolith/) |
+| 금성의 구름이 황산임 | [NASA NTRS 19730059639](https://ntrs.nasa.gov/search.jsp?R=19730059639) |
+| 명왕성의 하트가 질소 얼음임 | [NASA, Pluto's Icy Heart](https://www.nasa.gov/missions/scientists-probe-mystery-of-plutos-icy-heart/), [NASA SVS](https://science.nasa.gov/svs/plutos-heart-a-cosmic-lava-lamp-2/) |
+| TRAPPIST-1의 잦은 플레어 | [arXiv 2310.03792](https://arxiv.org/html/2310.03792v1), [콜로라도 대학교](https://www.colorado.edu/today/2023/10/09/new-observations-flares-distant-star-could-help-search-habitable-planets) |
+| PSR B1257+12의 엑스선 | [Pavlov+ 2007](https://arxiv.org/pdf/0704.2079) |
+| 자외선이 잉크를 바래게 함 | [미국 의회도서관](https://www.loc.gov/preservation/care/light.html) |
+| 종이가 저절로 타기 시작하는 온도(약 218~246 ℃) | [미국 산림청](https://research.fs.usda.gov/download/treesearch/50136.pdf) |
+
+닮은 마을에 잘못 보여 주었을 때 그곳 이웃이 짚어 주는 말(`alike`의 `says`와 `more`)도 확인했습니다(2026-12-29).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 명왕성이 발견된 뒤 처음으로 한 바퀴를 마치는 해가 2178년임 | [Live Science](https://livescience.com/33390-pluto-first-complete-orbit.html), [NBC News](https://www.nbcnews.com/id/wbna43730547) |
+| 해왕성의 한 철이 마흔 해가 넘고, 축이 28도 기울었고, 2011년에 발견된 뒤 첫 바퀴를 마침 | [NASA, Neptune](https://science.nasa.gov/neptune/facts) |
+| 토성의 하루가 10.7시간 | [NASA, Saturn](https://science.nasa.gov/saturn/facts) |
+
+금성에서 해가 다시 뜨기까지 117일(한 해 225일의 반), 수성의 176일(한 해 88일의 두 배), 목성의 열 시간이 안 되는 하루, 시리우스 두 별의 쉰 해, 케플러-16 두 별의 마흔하루, 프록시마 b의 열하루, 북극성의 나흘은 이웃의 말과 행성 카드에 쓴 것과 같고 확인한 곳도 같습니다.
+
+타이탄의 메탄 비, 유로파의 얼음, 천왕성의 긴 겨울, 해왕성의 바람은 "행성 카드" 절에 적은 자료를 그대로 썼습니다. 목성의 바람이 줄무늬마다 반대로 분다는 말은 널리 알려진 대로 적었고 이번에 따로 찾아보지 않았습니다.
+편지를 쓴 이와 받는 이, 봉투가 그곳을 지나온 이야기는 상상입니다.
+
+### 화성의 뚝딱 공방
+
+재료를 두드렸을 때 나오는 한 줄(`scenes/games/workshop_items.gd`)을 확인한 곳입니다(2026-12-28). 부탁과 재료의 짝, 걸리는 시간은 놀이로 정한 것입니다.
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 스코스비가 얼음 렌즈로 불을 붙임 | [Nunatsiaq News](https://nunatsiaq.com/stories/article/taissumani_april_8/) (스코스비의 글을 옮겨 적은 기사. 원문의 쪽은 찾지 못함) |
+| 갈릴레이가 1609년에 망원경으로 달의 산을 봄 | [NASA](https://solarsystem.nasa.gov/news/2009/02/25/our-solar-system-galileos-observations-of-the-moon-jupiter-venus-and-the-sun), [시데레우스 눈치우스](https://en.wikipedia.org/wiki/Sidereus_Nuncius) |
+| 갈릴레이 때는 젖은 금강사(단단한 돌가루)로 렌즈를 갊 | [Museo Galileo, Lens-making](https://catalogue.museogalileo.it/multimedia/LensmakingBis.html). 화면에서는 모래와 유리의 짝이지만, 옛사람이 모래로 갈았다고는 적지 않음 |
+| 화성 공기에서 산소를 떼어 냄(MOXIE, 2021~2023년에 모두 122 g) | [NASA](https://www.nasa.gov/missions/mars-2020-perseverance/nasas-oxygen-generating-experiment-moxie-completes-mars-mission/) |
+| 이산화탄소와 수소에서 메탄과 물(사바티에 반응) | [NASA NTRS 20170007818](https://ntrs.nasa.gov/citations/20170007818), [Sabatier reaction](https://en.wikipedia.org/wiki/Sabatier_reaction) |
+| 일산화탄소와 산소도 로켓 연료가 되지만 메탄보다 힘이 약함(비추력 292초와 379초) | [NASA NTRS 19910014990](https://ntrs.nasa.gov/citations/19910014990), [20120001775](https://ntrs.nasa.gov/api/citations/20120001775/downloads/20120001775.pdf) |
+| 적어도 260만 년 전의 석기 | [Smithsonian Magazine](https://www.smithsonianmag.com/smart-news/humans-have-been-crafting-stone-tools-26-million-years-180972346/), [Nature 1997](https://www.doi.org/10.1038/385333a0) |
+| 달군 벽돌을 천에 싸서 잠자리를 데움 | [Low-tech Magazine](https://solar.lowtechmagazine.com/2022/01/the-revenge-of-the-hot-water-bottle/) |
+| 화성에 얼음집을 짓자는 연구와 방사선을 막는 얼음 | [Space.com, Mars Ice Home](https://www.space.com/35101-mars-ice-home-design.html) |
+| 우주정거장에서 기른 상추를 2015년 8월에 맛봄 | [NPR](https://www.npr.org/sections/thesalt/2015/08/10/431343624/this-salad-is-outta-this-world-astronauts-eat-greens-grown-in-space), [Scientific American](https://www.scientificamerican.com/article/astronauts-take-first-bites-of-lettuce-grown-in-space/). 러시아 우주비행사들이 먼저 다른 채소를 먹은 적이 있어 "처음"이라고 적지 않음 |
+| 화성의 햇빛이 지구의 0.431배 | [NASA NSSDC](https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html) |
+
+### 거꾸로 놀이와 등대 박자
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 불가리아에서는 고개를 끄덕이면 "아니요" | [Head shake](https://en.wikipedia.org/wiki/Head_shake), [불가리아 국영 라디오](https://bnr.bg/en/post/101645013/7-bulgarian-idiosyncrasies-that-are-puzzling-to-foreigners). 도시의 젊은이는 다르게 하기도 함 |
+| 펄서가 갑자기 빨라지는 일(글리치)과 별 지진 | [arXiv astro-ph/0001365](https://arxiv.org/abs/astro-ph/0001365), [arXiv 2106.12604](https://arxiv.org/abs/2106.12604v2). 별 지진은 까닭으로 꼽히는 후보 가운데 하나라, 화면에는 "별이 갑자기 빨라진 자국"이라고만 적음 |
+
 ### 놀이마다의 설명과 마당 놀이
 
 놀이를 열면 나오는 "어떤 놀이인지" 한 문단(`src/content/plays.gd`)과 놀면서 읽는 까닭을 확인한 곳입니다(2026-12-26).

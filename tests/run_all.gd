@@ -21,6 +21,10 @@ const SUITES := {
 	"content": preload("res://tests/suites/test_content.gd"),
 	"games": preload("res://tests/suites/test_games.gd"),
 	"moves": preload("res://tests/suites/test_moves.gd"),
+	"deep": preload("res://tests/suites/test_deep.gd"),
+	"pairmail": preload("res://tests/suites/test_pairmail.gd"),
+	"lost": preload("res://tests/suites/test_lost.gd"),
+	"demo": preload("res://tests/suites/test_demo.gd"),
 	"together": preload("res://tests/suites/test_together.gd"),
 	"link": preload("res://tests/suites/test_link.gd"),
 	"ranks": preload("res://tests/suites/test_ranks.gd"),
@@ -44,6 +48,7 @@ func _init() -> void:
 
 func _run() -> void:
 	var filters: PackedStringArray = OS.get_cmdline_user_args()
+	preload("res://src/ui/settings.gd").set_aside()       # 시험이 사람의 설정 파일을 고쳐 쓰지 않게 한다
 	var harness := Harness.new()
 	for name: String in SUITES:
 		var wanted := filters.is_empty()

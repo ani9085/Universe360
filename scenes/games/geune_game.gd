@@ -1,7 +1,9 @@
 extends "res://scenes/games/yard_sheet.gd"
 ## 그네뛰기. 끝에서 웅크렸다가 맨 아래를 지날 때 일어서면 점점 높이 오른다. 앞쪽 장대에 매단 방울 셋을 차례로 울린다.
+## 혼자서 기록을 세우는 놀이다. 방울을 다 울려도 남은 구르기로 더 높이 올라, 이 기기에 남은 내 기록(리본)을 넘어 본다.
 ## 한 번 갔다 오는 시간은 줄의 길이와 그 천체의 중력이 정한다.
 
+const Records := preload("res://src/ui/records.gd")
 const FRAME := 3.0
 const TOP := 16.4                         ## 줄을 맨 높이
 const LONG := Yard.Geune.ROPE * SHOW
@@ -18,8 +20,15 @@ var _rung := 0
 var _squat := 0.0
 var _rise := 0.0
 var _started := false
+const LIGHT := 1.1                         ## 짧게 누른 자국이 남는 시간(초)
+var _lights := 0                          ## 너무 짧게 누른 횟수
+var _light := 0.0
+var _light_part := 0.0                    ## 있어야 할 만큼에서 얼마나 눌렀는가 0~1
 var _streak := 0                          ## 잇달아 딱 맞춘 횟수. 이을수록 소리가 한 음씩 오른다
 var _best := 0.0
+var _record := 0                          ## 지금까지의 내 기록(cm)
+var _broke := false
+var _ribbon: Node3D                       ## 그 높이에 매단 리본
 
 
 func info() -> Dictionary:
@@ -29,8 +38,9 @@ func info() -> Dictionary:
 		words += " " + Say.t("이 그네는 지구에서 %s초, 여기서는 %s초에 한 번 갔다 와요.") % [Say.fit("%.1f" % Yard.Geune.period_of(Yard.EARTH)), Say.fit("%.1f" % Yard.Geune.period_of(g))]
 	return {
 		"style": "stage",
-		"goal": Say.t("그네를 점점 높이 굴러 방울 셋을 모두 울려요."),
-		"how": [[["Space"], Say.t("끝까지 올라갔을 때 꾹 눌러 웅크려요.")], [["Space"], Say.t("맨 아래를 지나는 순간 떼어 일어서요. 고리가 겹칠 때예요.")], Say.t("앞으로 갈 때도, 뒤로 갈 때도 구를 수 있어요.")],
+		"finish_faces": true,
+		"goal": Say.t("방울 셋을 울리고, 내 기록의 리본보다 더 높이 올라요."),
+		"how": [[["Space"], Say.t("끝까지 올라갔을 때 꾹 눌러 웅크려요.")], [["Space"], Say.t("맨 아래를 지나는 순간 떼어 일어서요. 고리가 겹칠 때예요.")], Say.t("앞으로 갈 때도, 뒤로 갈 때도 구를 수 있어요. 가장 높이 오른 자리에 리본이 남아요.")],
 		"keys": [[["Space"], Say.t("꾹 눌러 웅크리고, 떼어 일어서기")]],
 		"why_title": Say.t("그네는 왜 늘 같은 박자로 흔들릴까요?"),
 		"why": words,
@@ -77,12 +87,43 @@ func prepare() -> void:
 		bell.position = Vector3(at.x, at.y + 0.4, -1.7)
 		_yard.add_child(bell)
 		_bells.append(bell)
+	_ribbon = _make_ribbon()
+	_yard.add_child(_ribbon)
 	_started = false
 	_squat = 0.0
 	_best = 0.0
+	_hang_ribbon()
 	stage.put(stage.guest, -7.6, -3.4, 2.0, 6.0)
 	stage.view(Vector3(0.6, 11.0, 38.5), Vector3(0.6, 8.7, 0))
 	_pose(0.0)
+
+
+func _make_ribbon() -> Node3D:
+	var root := Node3D.new()
+	var stick := rod(0.09, 1.0, Color(Ui.WOOD_DEEP), 0.15)
+	root.add_child(stick)
+	stretch(stick, Vector3(0, 0, 0), Vector3(0, 0, -3.0))
+	for side: float in [-1.0, 1.0]:
+		var tail := MeshInstance3D.new()
+		var cloth := PrismMesh.new()
+		cloth.size = Vector3(1.0, 2.0, 0.16)
+		tail.mesh = cloth
+		tail.material_override = Clay.material("clay")
+		tail.set_instance_shader_parameter("tint", Ui.AIRBLUE)
+		tail.set_instance_shader_parameter("warm_glow", 0.4)
+		tail.position = Vector3(side * 0.45, -1.0, 0)
+		tail.rotation.z = side * 0.22
+		root.add_child(tail)
+	return root
+
+
+## 내 기록의 높이에 리본을 매단다. 아직 기록이 없으면 보이지 않는다.
+func _hang_ribbon() -> void:
+	_record = Records.best("swing")
+	_broke = false
+	_ribbon.visible = _record > 0
+	var angle := acos(clampf(1.0 - _record / 100.0 / Yard.Geune.ROPE, -1.0, 1.0)) + 0.10
+	_ribbon.position = Vector3(sin(angle), -cos(angle), 0) * (LONG - 4.2) + Vector3(0, TOP + 1.0, -1.4)
 
 
 ## 그 각으로 올랐을 때 가슴께가 닿는 자리에 방울을 매단다
@@ -100,6 +141,8 @@ func begin() -> void:
 	_rung = 0
 	_best = 0.0
 	_streak = 0
+	_lights = 0
+	_light = 0.0
 	_started = true
 	say(Say.t("맨 아래에서 벌떡 일어서 봐!"), 2.6)
 
@@ -127,9 +170,13 @@ func touch(_at: Vector2, kind: String) -> void:
 
 func _stand_up() -> void:
 	var gap: float = ride.due_in()
+	var long: float = ride.held
 	var q: float = ride.stand()
 	if q < 0.0:
+		if long >= 0.0 and long < Yard.Geune.CROUCH:
+			_too_light(long)
 		return
+	_light = 0.0
 	_rise = 1.0
 	var at: Vector2 = stage.head_of(stage.hero) + Vector2(0, -40)
 	Sfx.play("whoosh", 0.35 + 0.5 * q, 0.9 + 0.3 * q)
@@ -143,10 +190,26 @@ func _stand_up() -> void:
 		pop(Say.t("조금 일렀어요") if gap > 0.0 else Say.t("조금 늦었어요"), at, Ui.PAPER, 36)
 
 
+## 톡 누르고 말았다. 얼마나 더 눌러야 하는지 발판에 남기고, 처음 두 번은 말로도 일러 준다
+func _too_light(long: float) -> void:
+	_light = LIGHT
+	_light_part = clampf(long / Yard.Geune.CROUCH, 0.12, 0.9)
+	_lights += 1
+	Sfx.play("tick", 0.6)
+	if _lights <= 2:
+		pop(Say.t("조금 더 꾹!"), stage.head_of(stage.hero) + Vector2(0, -40), Ui.PAPER, 42)
+
+
 func play(delta: float) -> void:
+	_light = maxf(_light - delta, 0.0)
 	match ride.step(delta):
 		"front":
 			_best = maxf(_best, Yard.Geune.high_at(ride.wide))
+			if not easy and not auto and _record > 0 and not _broke and roundi(_best * 100.0) > _record:
+				_broke = true
+				Sfx.play("star", 0.9)
+				pop(Say.t("새 기록이에요!"), stage.head_of(stage.hero) + Vector2(0, -90), Ui.STAR, 60)
+				stage.cheer_crowd()
 	while _rung < 3 and ride.angle() >= Yard.Geune.mark(_rung, tier, easy) - 0.01:
 		_swing[_rung] = 1.0
 		Sfx.note([659.3, 784.0, 1046.5][_rung], 0.9, 0.5)
@@ -157,12 +220,25 @@ func play(delta: float) -> void:
 		if _rung == 3:
 			stage.cheer_crowd()
 			stage.hero.feel("wow", 3.0)
+			say(Say.t("방울은 다 울렸어! 이제 얼마나 높이 가나 볼까?"), 2.6)
 	_pose(delta)
-	if ride.swings >= Yard.Geune.SWINGS or (_rung >= 3 and ride.angle() < 0.0):
+	if ride.swings >= Yard.Geune.SWINGS:
+		if not easy and not auto:
+			_broke = Records.keep("swing", roundi(_best * 100.0))
 		stage.hero.arm_pose = []
 		stage.hero.crouching = 0.0
 		stage.put(stage.hero, -3.4, 5.4, -3.0, 20.0)
 		finish_play(maxi(_rung, 1))
+
+
+func result_tip() -> String:
+	var best := roundi(_best * 100.0)
+	var words := Say.t("오늘 가장 높이 오른 자리는 %s예요.") % Records.metres(best)
+	if easy or auto:
+		return words
+	if _broke:
+		return words + " " + Say.t("새 기록이에요!")
+	return words + (" " + Say.t("내 기록은 %s예요.") % Records.metres(_record) if _record > best else "")
 
 
 func _pose(delta: float) -> void:
@@ -192,7 +268,9 @@ func paint(c: Control) -> void:
 	if phase not in ["play", "ready", "result"] or _result != null:
 		return
 	var left := maxi(Yard.Geune.SWINGS - int(ride.swings), 0)
-	cells_at(c, 26.0, [[Say.t("울린 방울"), "%d / 3" % _rung, false], [Say.t("가장 높이"), meters_of(_best) if _best > 0.0 else "–", false], [Say.t("남은 구르기"), str(left), false]], 176.0)
+	var best := roundi(_best * 100.0)
+	var mine := best if _broke else _record
+	cells_at(c, 26.0, [[Say.t("울린 방울"), "%d / 3" % _rung, false], [Say.t("가장 높이"), Records.metres(best) if best > 0 else "–", _broke], [Say.t("내 기록"), Records.metres(mine) if mine > 0 else "–", false], [Say.t("남은 구르기"), str(left), false]], 176.0)
 	if phase != "play":
 		return
 	var due: float = ride.due_in()
@@ -201,6 +279,11 @@ func paint(c: Control) -> void:
 	if ride.held >= 0.0:
 		timing_ring(c, bottom, due, absf(due) <= Yard.Geune.BEST[tier] * ease_, "", 46.0, 1.1)
 		words_at(c, Say.t("떼요!") if due < 0.22 else Say.t("꾹…"), stage.head_of(stage.hero) + Vector2(0, -30), 40, Ui.STAR if due < 0.22 else Ui.PAPER, "title", Ui.INK, 12)
+	elif _light > 0.0:
+		var fade := minf(_light / 0.3, 1.0)
+		c.draw_circle(bottom, 46.0, Color(Ui.INK, 0.35 * fade), true, -1.0, true)
+		c.draw_arc(bottom, 46.0, 0, TAU, 48, Color(Ui.PAPER, 0.6 * fade), 4.0, true)
+		c.draw_arc(bottom, 46.0, -PI * 0.5, -PI * 0.5 + TAU * _light_part, 48, Color(Ui.STAR, fade), 11.0, true)
 	elif ride.pumped != ride.swings and due > 0.35:
 		key_at(c, "Space", stage.head_of(stage.hero) + Vector2(0, -34), fmod(time, 0.6) < 0.3)
 	var words: Array = []

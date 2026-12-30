@@ -105,6 +105,7 @@ var _place: Array = QUIET
 var _waits: Array = []
 var _goal := 0.0
 var _hushed := false
+var _jobs: Array[int] = []
 
 
 func _ready() -> void:
@@ -146,7 +147,12 @@ func play_place(place: String) -> void:
 	_waits = []
 	for call_: Array in _place[2]:
 		_waits.append(randf_range(1.5, 2.0 + float(call_[1])))
-	WorkerThreadPool.add_task(_prepare.bind(place))
+	_jobs.append(WorkerThreadPool.add_task(_prepare.bind(place)))
+
+
+func _exit_tree() -> void:
+	_key = ""
+	Sfx.finish_jobs(_jobs, true)
 
 
 ## 소리를 귀 기울여 듣는 놀이와 별 보기에서는 낮춘다.
@@ -181,6 +187,8 @@ func _start(place: String, bed: AudioStreamWAV) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _jobs.is_empty():
+		Sfx.finish_jobs(_jobs)
 	if _key.is_empty():
 		return
 	var loud := float(_place[1]) * (0.25 if _hushed else 1.0) if Sfx.enabled else 0.0

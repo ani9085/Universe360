@@ -3,6 +3,7 @@ extends PanelContainer
 
 const Say := preload("res://src/core/say.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Duel := preload("res://src/content/duel.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
@@ -18,11 +19,13 @@ var _shown: Dictionary = {}
 
 func setup_strip(run: Node) -> void:
 	_run = run
-	add_theme_stylebox_override("panel", Ui.paper(26, 16).get_theme_stylebox("panel"))
+	add_theme_stylebox_override("panel", Ui.paper_style("paper", 26, 16))
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	offset_top = 32
-	offset_right = -36
+	if Touch.on:
+		add_to_group(Touch.FITS)
+	refit()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var stack := Ui.column(8)
 	add_child(stack)
@@ -40,6 +43,12 @@ func setup_strip(run: Node) -> void:
 	_road.draw.connect(_draw_road)
 	stack.add_child(_road)
 	_process(0.0)
+
+
+func refit() -> void:
+	var edge := -36.0 - Touch.side
+	offset_left = edge - size.x
+	offset_right = edge
 
 
 func _process(delta: float) -> void:

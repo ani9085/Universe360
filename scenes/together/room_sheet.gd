@@ -3,6 +3,7 @@ extends "res://scenes/ui/sheet.gd"
 
 const Sfx := preload("res://src/ui/sfx.gd")
 const GameShelf := preload("res://scenes/together/game_shelf.gd")
+const HalfMail := preload("res://scenes/ui/half_mail.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Portrait := preload("res://scenes/ui/portrait.gd")
 const Nearby := preload("res://src/link/nearby.gd")
@@ -13,7 +14,7 @@ const NamePlate := preload("res://scenes/together/name_plate.gd")
 const LENGTHS: Array = [3, 5, 7]
 const PLANETS: Array = [1, 3, 5]
 
-static var _mode := "trip"           ## 무엇을 할지: trip | duel | race | game
+static var _mode := "trip"           ## 무엇을 할지: trip | mail | duel | race | game
 static var _rounds := 5
 static var _planets := 3
 static var _wheel := true            ## 깃발 대결에서 돌림판과 도전장을 쓰는가
@@ -141,7 +142,7 @@ func _captain_acts() -> void:
 	modes.add_theme_constant_override("h_separation", 12)
 	modes.add_theme_constant_override("v_separation", 10)
 	_modes = {}
-	var names := [["trip", Say.t("함께 여행하기")], ["duel", Say.t("행성 깃발 대결")], ["race", Say.t("멀리 가기 시합")], ["game", Say.t("놀이 하나만 하기")]]
+	var names := [["trip", Say.t("함께 여행하기")], ["mail", Say.t("둘이서 한 통")], ["duel", Say.t("행성 깃발 대결")], ["race", Say.t("멀리 가기 시합")], ["game", Say.t("놀이 하나만 하기")]]
 	var size_ := Ui.even(names.map(func(one: Array) -> String: return one[1]), 24, body.custom_minimum_size.x)
 	for one: Array in names:
 		_modes[one[0]] = Ui.choice(one[1], one[0] == _mode, _choose_mode.bind(one[0]), size_)
@@ -163,6 +164,7 @@ func _choose_mode(mode: String) -> void:
 	Ui.clear(_page)
 	let_go()
 	match mode:
+		"mail": _mail_page()
 		"duel": _duel_page()
 		"race": _race_page()
 		"game": _game_page()
@@ -173,6 +175,18 @@ func _trip_page() -> void:
 	var saved: bool = _main.session.save_store.has_save()
 	_page.add_child(_about_page(Say.t("내가 하던 여행을 이어서, 같은 별을 함께 걸어요. 연료와 편지는 모두의 것이에요.") if saved else Say.t("지구에서 함께 떠나요. 연료와 편지는 모두의 것이에요.")))
 	_add_go([], Say.t("함께 떠나기"), _travel)
+
+
+## 봉투의 반쪽이 저마다의 기기에 놓인다. 서로 말로 알려 주어야 풀린다.
+func _mail_page() -> void:
+	var line := Ui.row(32)
+	line.add_child(HalfMail.new())
+	var words := Ui.para(Say.t("봉투의 반쪽이 저마다의 화면에 놓여요. 단서는 한 사람에게만, 이웃들은 다른 사람에게만 보이니까 말로 알려 주며 세 통을 완성해요."), minf(body.custom_minimum_size.x, 1240.0) - HalfMail.wide().x - 60.0)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(words)
+	_page.add_child(line)
+	_add_rivals(Say.t("함께 배달할 친구"))
+	_add_go([], Say.t("배달 시작하기"), func() -> void: _begin("game", {"game": "pairmail"}))
 
 
 func _duel_page() -> void:
@@ -198,11 +212,11 @@ func _about_page(words: String) -> Control:
 
 
 ## 친구가 둘 넘게 있을 때, 둘이 하는 놀이를 누구와 할지
-func _add_rivals() -> void:
+func _add_rivals(words: String = Say.t("둘이 겨룰 친구")) -> void:
 	if _link.others().size() < 2:
 		return
 	var line := Ui.row(12)
-	line.add_child(Ui.text(Say.t("둘이 겨룰 친구"), Ui.BODY, Ui.INK, true))
+	line.add_child(Ui.text(words, Ui.BODY, Ui.INK, true))
 	var made := {}
 	for who: int in _link.others():
 		made[who] = Ui.choice(_link.seat_name(who), who == _rival, func() -> void:

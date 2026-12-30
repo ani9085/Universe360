@@ -83,7 +83,7 @@ static func name_of(board: String) -> String:
 
 
 static func value_words(board: String, value: int) -> String:
-	return Say.metres("%.2f" % (value / 100.0)) if board == "jump" else Say.t("%d곳") % value
+	return Records.metres(value) if board == "jump" else Say.t("%d곳") % value
 
 
 ## 순위표에 적을 나라. 고른 적이 없으면 이 기기의 설정에서 짐작한다.

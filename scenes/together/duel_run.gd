@@ -51,7 +51,7 @@ func setup(main: Node, options: Dictionary) -> Node:
 func start() -> void:
 	_strip = DuelStrip.new()
 	_strip.setup_strip(self)
-	_main.hud.add_child(_strip)
+	_main.hud.show_score(_strip)
 	_show_card([], true)
 
 

@@ -3,6 +3,7 @@ extends "res://scenes/ui/sheet.gd"
 
 const Settings := preload("res://src/ui/settings.gd")
 const Wire := preload("res://src/link/wire.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const OPTIONS: Array = [
 	["fullscreen", "전체 화면으로 보기"],
@@ -110,6 +111,8 @@ func _show_keys() -> void:
 		group.add_child(Ui.text(Say.t(entry[1]), Ui.SMALL))
 		keys.add_child(group)
 	for entry: Array in KEYS if not Touch.on else []:
+		if Demo.on and entry[1] == "별자리 책":        # 체험판에서는 펼 수 없다
+			continue
 		var group := Ui.row(5)
 		for key: String in entry[0]:
 			group.add_child(Ui.key(Say.t(key), 16))

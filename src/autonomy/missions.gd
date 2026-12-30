@@ -55,8 +55,19 @@ func _post(state: Dictionary) -> Array:
 		var here: bool = state["ship"]["body_id"] == place and state["ship"]["mode"] != Schema.FLIGHT
 		if index > 0 or place != Schema.EARTH:
 			var reached: bool = mail > index or (mail == index and here)
-			missions.append(_mission("go:%s" % post["id"], Say.t("%s 떠나요") % Korean.josa(name, "으로"), _travel_hint(state, place), reached, place))
+			var stop: String = _navigation.stopover(state) if mail == index and not reached else ""
+			if mail == index and state["ship"]["mode"] == Schema.FLIGHT and state["ship"]["destination_id"] != place:
+				# 가는 길에 다른 마을로 들러도 큰 글은 지금 향하는 곳, 작은 글은 맡은 편지다.
+				missions.append(_mission("go:%s" % post["id"], _travel_hint(state, place), Say.t("맡은 편지는 %s에 전해요.") % Say.named(name), false, place))
+			elif stop.is_empty():
+				missions.append(_mission("go:%s" % post["id"], Say.t("%s 떠나요") % Korean.josa(name, "으로"), _travel_hint(state, place), reached, place))
+			else:
+				missions.append(_mission("go:%s" % post["id"], Say.t("%s에 들러요") % Say.named(_catalog.short_name(stop)), _stop_hint(state, name), false, place))
 		var landed: bool = here and state["ship"]["mode"] == Schema.SURFACE
+		if post.get("shows", false):
+			missions.append(_mission("show:%s" % post["id"], Say.t("%s에게 봉투를 보여 줘요") % post["to_name"],
+					Say.t("이웃들의 그림이 모인 서윤의 봉투를 꺼내요. %s 기다리고 있어요.") % Korean.josa(post["to_name"], "이"), false, place))
+			continue
 		var hint := Say.t("%s에 내려서 %s 찾아요.") % [name, Korean.josa(post["to_name"], "을")]
 		if landed:
 			hint = Say.t("%s에게 걸어가서 '%s' 편지를 건네요.") % [post["to_name"], post["title"]]
@@ -67,6 +78,13 @@ func _post(state: Dictionary) -> Array:
 			missions.append(_mission("play:%s" % post["id"], Say.t("%s 한 판 놀아요") % Korean.josa(post["to_name"], "과"),
 					Say.t("마음에 드는 놀이를 골라요. 친해진 만큼 연료가 차요. 놀고 나면 다음 편지를 볼 수 있어요."), free, place))
 	return missions
+
+
+## 편지를 맡긴 마을에 먼저 들를 때. 가던 곳은 작은 글씨로 남긴다
+func _stop_hint(state: Dictionary, name: String) -> String:
+	var words := Say.t("%s에 가기 전이에요. 새 이웃과 인사하면 모자란 우표값은 우체국이 내요.") if _navigation.postage.played(state) \
+			else Say.t("%s에 가기 전이에요. 한 판 놀고 새 이웃과도 인사하면 모자란 우표값은 우체국이 내요.")
+	return Say.tight(words % Say.named(name))
 
 
 func _travel_hint(state: Dictionary, place: String) -> String:

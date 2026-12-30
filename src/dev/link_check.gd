@@ -15,7 +15,7 @@ const DuelSheet := preload("res://scenes/together/duel_sheet.gd")
 const LatePeer := preload("res://src/dev/late_peer.gd")
 const RADIUS := 160.0
 const ROUNDS := 7                 ## 시합 한 번에 일곱 놀이를 모두 해 본다
-const SINGLES := ["moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
+const SINGLES := ["pairmail", "moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
 
 var _main: Node
 var _role := ""
@@ -27,13 +27,18 @@ var _late := int(OS.get_environment("LATE"))                    ## 인터넷처�
 var _slow := maxf(1.0, float(OS.get_environment("SLOW")))      ## 일부러 바쁘게 한 컴퓨터에서 돌릴 때는 SLOW=4 처럼 더 기다린다
 
 
+## GAME=pairmail 처럼 하나만 고를 수 있다
+func _singles() -> Array:
+	return SINGLES if not OS.has_environment("GAME") else [OS.get_environment("GAME")]
+
+
 ## 이름 뒤에 +trip, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 넷을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
 func setup(main: Node, argument: String) -> void:
 	_main = main
 	var words := argument.trim_prefix("--link=").split("+")
 	_role = words[0]
 	_only = words[1] if words.size() > 1 else ""
-	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel"].find(_only))
+	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel"].find(_only)) + (50 if OS.has_environment("LATE") else 0)      # 보통 길과 늦은 길을 함께 돌려도 방이 섞이지 않는다
 
 
 func _ready() -> void:
@@ -102,7 +107,7 @@ func _on_ground(place: String) -> bool:
 
 
 func _gap(seat: int, to: Vector3) -> float:
-	var crew: Node3D = _main.view.crew
+	var crew: Node3D = _main.view.get("crew")
 	return RADIUS * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
 
 
@@ -146,13 +151,19 @@ func _host() -> void:
 
 func _host_trip() -> void:
 	var link: Node = _main.link
-	_ok(_open("haru") == OK, "방을 연다")
+	var opened := _open("haru")
+	_ok(opened == OK, "방을 연다 (%s)" % error_string(opened))
+	if opened != OK:
+		return
 	_main.open_room()
-	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 들어왔다")
+	if not await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 들어왔다"):
+		return
 	var heroes: Array = link.crew.values()
 	_ok(heroes[0] != heroes[1] and heroes[1] != heroes[2] and heroes[0] != heroes[2], "모두 다른 집배원이다: %s" % [heroes])
 	_main.travel_together()
-	await _until(func() -> bool: return _on_ground(Schema.EARTH), "지구에 내렸다")
+	if not await _until(func() -> bool: return _on_ground(Schema.EARTH), "지구에 내렸다"):
+		return
+	print("함께 내린 지구의 세계 번호 %d" % _state()["world_seed"])
 	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.size() == 2 and _main.view.crew.people.values().all(func(one: Dictionary) -> bool: return one["doing"] == Crew.WALK), "친구 둘이 곁에 섰다")
 	await _until(func() -> bool: return Schema.bond_of(_state(), Schema.EARTH)["greeted"].size() == 2, "친구들이 이웃 둘에게 한 인사가 내 여행에 적혔다", 40.0)
 	await _until(func() -> bool: return _gap(1, Vector3(0.5, 0.8, 0.33).normalized()) < 12.0, "첫째 친구가 걸어간 자리가 보인다", 40.0)
@@ -160,7 +171,8 @@ func _host_trip() -> void:
 	await _until(func() -> bool: return _main._slip != null, "첫째 친구의 놀이 쪽지가 왔다", 40.0)
 	if _main._slip != null:
 		_main._slip._answer(true)
-	await _until(func() -> bool: return _main.view.stage != null, "놀이 무대에 섰다")
+	if not await _until(func() -> bool: return _main.view.get("stage") != null, "놀이 무대에 섰다"):
+		return
 	await _play_along()
 	await _until(func() -> bool: return Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다", 60.0)
 	await _until(func() -> bool: return _main.view.stage == null, "마을로 돌아왔다")
@@ -187,6 +199,13 @@ func _host_trip() -> void:
 	_main.close_sheet()
 	_ok(_main.view.floor_.id.is_empty(), "춤을 그친다")
 	await _until(func() -> bool: return not Schema.bond_of(_state(), Schema.MOON)["found"].is_empty(), "둘째 친구가 숨은 물건을 찾았다", 60.0)
+	_ok(_main.session.dispatch({"type": "DELIVER", "place_id": Schema.MOON})["ok"], "선장이 첫 편지를 전했다")
+	_main.open_envelope()
+	var envelope: Control = _main.sheet()
+	var before: String = envelope.subheading.text
+	if await _until(func() -> bool: return _state()["mark"] == "hands", "첫째 친구가 봉투에 그린 그림이 왔다"):
+		_ok(_main.sheet() == envelope and envelope.subheading.text != before and "1" in envelope.subheading.text and envelope._acts.get_child(0) is Button, "펼쳐 둔 봉투에 첫 그림이 생기고 고르기가 접혔다")
+	_main.close_sheet()
 	await _wait(3.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
 	print("지문  %d  %s" % [_state()["tick"], Wire.digest(_state())])
@@ -198,11 +217,15 @@ func _host_trip() -> void:
 func _host_match() -> void:
 	var link: Node = _main.link
 	await _wait(1.0)
-	_ok(_open("nabi") == OK, "방을 다시 연다")
+	var opened := _open("nabi")
+	_ok(opened == OK, "방을 다시 연다 (%s)" % error_string(opened))
+	if opened != OK:
+		return
 	_main.open_room()
-	await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 다시 들어왔다")
+	if not await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 다시 들어왔다"):
+		return
 	if _only in ["", "games"]:
-		for id: String in SINGLES:
+		for id: String in _singles():
 			link.begin("game", {"game": id, "seats": [0, 1], "seed": 41})
 			await _single(id)
 			link.back_to_room()
@@ -258,9 +281,9 @@ func _enter(hero: String) -> void:
 
 
 ## 선장이 아직 방을 열지 않았으면 열릴 때까지 다시 두드린다.
-func _knock(hero: String) -> void:
+func _knock(hero: String) -> bool:
 	var link: Node = _main.link
-	await _until(func() -> bool:
+	return await _until(func() -> bool:
 		if not link.on() and not link.knocking():
 			_enter(hero)
 		return link.on()
@@ -270,11 +293,21 @@ func _knock(hero: String) -> void:
 func _guest_trip(number: int) -> void:
 	var link: Node = _main.link
 	await _wait(1.0 + number * 0.4)
-	await _knock("haru")
-	await _until(func() -> bool: return link.on() and _main.sheet() is RoomSheet, "방에 들어왔다")
-	await _until(func() -> bool: return _on_ground(Schema.EARTH), "선장의 여행을 받아 지구에 내렸다", 40.0)
-	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people.has(0), "선장이 보인다")
-	_ok(_gap(0, _main.view.walker.normal) > 3.4, "선장과 겹치지 않게 내렸다(%.1fm)" % _gap(0, _main.view.walker.normal))
+	# 앞 단계에서 실패를 기록하면 첫 화면에 없는 마을 사람들을 계속 찾지 않는다.
+	if not await _knock("haru"):
+		return
+	if not await _until(func() -> bool: return link.on() and _main.sheet() is RoomSheet, "방에 들어왔다"):
+		return
+	if not await _until(func() -> bool: return _on_ground(Schema.EARTH), "선장의 여행을 받아 지구에 내렸다", 40.0):
+		return
+	if not await _until(func() -> bool: return _on_ground(Schema.EARTH) and _main.view.crew != null and _main.view.crew.people.has(0), "선장이 보인다"):
+		return
+	var feet: Vector3 = _main.view.walker.normal
+	var gap := _gap(0, feet)
+	_ok(is_finite(gap) and gap > 3.4, "선장과 겹치지 않게 내렸다(%.1fm)" % gap)
+	var across: Vector3 = _main.view.walker.heading.cross(feet).normalized()
+	var side := absf(across.dot(_main.view.crew.people[0]["way"] - feet)) * RADIUS
+	_ok(side >= 2.9, "내 앞에 선장과 나란히 보일 틈이 있다(옆으로 %.1fm)" % side)
 	_ok(_main.session.visiting() and _main.session.hero_id() == link.crew[link.seat], "나는 %s 로 걷는다" % _main.session.hero_id())
 	await _wait(1.0)
 	var mine: int = link.seat
@@ -294,9 +327,11 @@ func _guest_trip(number: int) -> void:
 		await _play_along()
 		await _until(func() -> bool: return _main.view.stage == null, "마을로 돌아왔다")
 		_ok(Schema.bond_of(_state(), Schema.EARTH)["best"] > 0, "함께 딴 별이 적혔다")
-	await _until(func() -> bool: return _on_ground(Schema.MOON), "선장을 따라 달에 내렸다", 200.0)
-	await _until(func() -> bool: return _moving(0)[1] == "love", "선장이 춤추며 하트 눈을 한 것이 보인다: %s" % [_moving(0)], 60.0)
-	_ok(not _moving(0)[0].is_empty(), "선장이 추는 춤이 보인다: %s" % _moving(0)[0])
+	if not await _until(func() -> bool: return _on_ground(Schema.MOON), "선장을 따라 달에 내렸다", 200.0):
+		return
+	await _until(func() -> bool: return _moving(0)[1] == "love", "선장이 하트 눈을 한 것이 보인다", 60.0)
+	var shown := _moving(0)
+	_ok(not shown[0].is_empty() and shown[1] == "love", "선장의 춤과 하트 눈이 함께 보인다: %s" % [shown])
 	if mine == 1:
 		await _until(func() -> bool: return not _main.view._landing, "로켓에서 내렸다")
 		_main.view.toggle_dance()
@@ -312,6 +347,16 @@ func _guest_trip(number: int) -> void:
 	else:
 		var before: int = _main.view._hidden.size()
 		await _until(func() -> bool: return _main.view._hidden.size() < before, "친구가 찾은 물건이 내 화면에서도 사라졌다", 60.0)
+	if await _until(func() -> bool: return _state()["mail"] == 1, "선장이 절구에게 첫 편지를 전했다"):
+		if mine == 1:
+			_main.open_envelope()
+			var pick: Node = _main.sheet()._acts.get_child(0)
+			if pick.has_signal("picked"):
+				pick.picked.emit("hands")
+			_ok(_state()["mark"] == "hands" and "1" in _main.sheet().subheading.text, "손잡은 두 사람을 고른 즉시 한 장이 보인다")
+			_main.close_sheet()
+		else:
+			await _until(func() -> bool: return _state()["mark"] == "hands", "내가 고르지 않아도 첫째 친구와 같은 그림이다")
 	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 40.0)
 	_ok(not _main.session.save_store.has_save(), "내 저장 파일에는 아무것도 적지 않았다")
 
@@ -319,10 +364,12 @@ func _guest_trip(number: int) -> void:
 func _guest_match(number: int) -> void:
 	var link: Node = _main.link
 	await _wait(2.0 + (number - 1) * 0.5)
-	await _knock("bori")
-	await _until(func() -> bool: return link.on(), "방에 다시 들어왔다")
+	if not await _knock("bori"):
+		return
+	if not await _until(func() -> bool: return link.on(), "방에 다시 들어왔다"):
+		return
 	if _only in ["", "games"]:
-		for id: String in SINGLES:
+		for id: String in _singles():
 			await _until(func() -> bool: return link.mode == "game", "선장이 %s 놀이를 골랐다" % id)
 			if link.seat == 1:
 				await _single(id)
@@ -369,9 +416,32 @@ func _single(id: String) -> void:
 	var game: Control = _main.view._sheet
 	game.auto = true
 	game.begin_now()
-	if not await _until(func() -> bool: return not is_instance_valid(game) or game.phase == "result", "%s 끝까지 했다" % id, 200.0):
+	if not await _until(func() -> bool: return not is_instance_valid(game) or game.phase == "result", "%s 끝까지 했다" % id, 200.0 if not OS.has_environment("GAME") else 75.0):
+		print("멈춤  %s  %s" % [id, ["phase", "_step", "_inbox", "_goals", "_at", "_asked", "here", "first"].map(func(key: String) -> String: return "%s=%s" % [key, game.get(key)])])
+		if game.get("mail") != null:
+			print("멈춤  %s" % [["round", "pasted", "met", "halves", "misses", "slips"].map(func(key: String) -> String: return "%s=%s" % [key, game.mail.get(key)])])
 		return
-	print("한판  %s  %d" % [id, game.winner()])
+	# 둘이서 한 통은 이긴 쪽이 없으므로 봉투가 두 컴퓨터에서 똑같이 채워졌는지 견준다
+	print("한판  %s  %d%s" % [id, game.winner(), "  %d통, 어긋남 %d번, 별 %d, 받는 이 %s" % [game.mail.round, game.mail.slips, game._earned, game._met_list] if id == "pairmail" else ""])
+	await _wait(2.0)
+	if id == "pairmail":
+		await _again(game)
+
+
+## 먼저 누른 쪽은 친구를 기다린다. 두 번째에도 엇갈린 말이 섞이지 않고 세 통이 같아야 한다.
+func _again(game: Control) -> void:
+	var before: RefCounted = game.mail
+	if _role != "host":
+		await _wait(0.9)
+	game.restart()
+	if not await _until(func() -> bool: return is_instance_valid(game) and game.phase in ["ready", "play"], "둘이서 한 통을 다시 시작했다"):
+		return
+	_ok(game.mail.first == 1 - before.first, "분류 담당이 바뀌었다")
+	_ok(game.mail.letters != before.letters, "새 편지를 받았다")
+	if not await _until(func() -> bool: return is_instance_valid(game) and game.phase == "result", "두 번째 판도 끝냈다", 100.0):
+		return
+	_ok(game.mail.round == 3, "다시 세 통을 보냈다")
+	print("한판  pairmail 다시  분류 %d, 편지 %d, 어긋남 %d번, 별 %d, 받는 이 %s" % [game.mail.first, hash([game.mail.cast, game.mail.letters]), game.mail.slips, game._earned, game._met_list])
 	await _wait(2.0)
 
 

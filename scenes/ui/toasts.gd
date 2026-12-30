@@ -42,6 +42,11 @@ func full() -> bool:
 	return get_children().filter(func(slip: Node) -> bool: return not slip.get_meta("leaving", false)).size() >= LIMIT
 
 
+## 떠 있는 쪽지를 아직 읽는 중인가. 그동안에는 다음 소식을 내지 않는다(글을 천천히 읽는 어린이도 한 장씩 따라오게)
+func reading() -> bool:
+	return get_children().any(_unread)
+
+
 ## 아직 다 읽지 못했을 쪽지인가
 func _unread(slip: Control) -> bool:
 	return not slip.get_meta("leaving", false) and _clock - float(slip.get_meta("since")) < stay(slip.get_meta("told")[0]) * READ
@@ -91,6 +96,16 @@ func show_message(words: String, kind: String = "info", late: bool = false) -> A
 	tween.tween_property(slip, "modulate:a", 0.0, 0.15)
 	tween.tween_callback(slip.queue_free)
 	return pushed
+
+
+## 다음 화면에서 사실과 달라진 쪽지만 거둔다. 다른 소식은 끝까지 읽을 수 있게 둔다.
+func retract(words: String) -> void:
+	for slip: Control in get_children():
+		if slip.get_meta("told")[0] == words:
+			remove_child(slip)
+			slip.queue_free()
+	if _last_text == words:
+		_last_text = ""
 
 
 ## 종이를 펼치면 앞서 뜬 쪽지를 거둔다(제목을 가리지 않게). 거둔 것 가운데 아직 못 읽었을 것을 돌려준다 [[말, 종류], …]

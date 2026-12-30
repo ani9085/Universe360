@@ -21,9 +21,10 @@ const Governor := preload("res://src/autonomy/governor.gd")
 const Missions := preload("res://src/autonomy/missions.gd")
 const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
-const Bond := preload("res://src/bond/outing.gd")
+const Bond := preload("res://src/bond/lost_post.gd")
 
-const AUTOSAVE_COMMANDS: Array = ["LAND", "TAKEOFF", "TRAVEL", "CHOOSE_WAY", "DELIVER", "PLAY", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "DIG", "SPIN", "YARD", "STAMP", "TAKE_LETTER"]
+## 이것들 말고는 할 때마다 저절로 저장한다. 저장할 것을 하나씩 적어 두었더니 첫인사와 봉투의 그림이 빠져 있었다.
+const PASSING_COMMANDS: Array = ["CHOOSE_HERO", "SET_SPEED", "SET_PAUSED", "SET_POSE", "SET_TARGET"]
 
 var catalog: RefCounted
 var balance: RefCounted
@@ -61,7 +62,7 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	game = GameState.new(360, balance.start())
 	router = CommandRouter.new(game, navigation, colony, governor, bond, letters)
 	router.state_changed.connect(_on_state_changed)
-	save_store = SaveStore.new(save_path)
+	save_store = SaveStore.new(save_path, worlds.hero_ids(), catalog)
 
 
 func new_game(world_seed: int) -> void:
@@ -72,13 +73,40 @@ func new_game(world_seed: int) -> void:
 ## 화면에서 새 게임을 시작한다: 집배원을 고르고 지구 우체국 앞마당에 선다.
 func begin(world_seed: int, hero_id: String) -> void:
 	new_game(world_seed)
-	router.dispatch({"type": "CHOOSE_HERO", "hero_id": hero_id})
-	router.dispatch({"type": "LAND", "body_id": Schema.EARTH})
+	_arrive(router, hero_id)
+
+
+static func _arrive(trip: RefCounted, hero_id: String) -> Dictionary:
+	var picked: Dictionary = trip.dispatch({"type": "CHOOSE_HERO", "hero_id": hero_id})
+	if not picked["ok"]:
+		return picked
+	return trip.dispatch({"type": "LAND", "body_id": Schema.EARTH})
+
+
+## 출발을 확인했을 때만 부른다. 첫 저장과 교체가 끝나기 전에는 하던 여행과 화면에 손대지 않는다.
+func begin_saved(world_seed: int, hero_id: String, shown: Dictionary = {}) -> Dictionary:
+	var first := GameState.new(world_seed, balance.start())
+	var fresh := CommandRouter.new(first, navigation, colony, governor, bond, letters)
+	var arrived := _arrive(fresh, hero_id)
+	if not arrived["ok"]:
+		return arrived
+	var done: Dictionary = save_store.put_away(shown, first.peek())
+	if done["ok"]:
+		active = true
+		router.restore(first.peek())
+	return done
 
 
 ## 주인공의 이름과 글. 아직 고르지 않았으면 빈 사전.
 func hero() -> Dictionary:
 	return worlds.hero(hero_id())
+
+
+## 저장된 여행을 한 줄로 부르는 말: 하루 · 달 · 편지 3통
+func trip_name(saved: Dictionary) -> String:
+	var ship: Dictionary = saved["ship"]
+	var place: String = ship["destination_id"] if ship["destination_id"] != null else ship["body_id"]
+	return " · ".join([worlds.hero(saved["hero"]).get("name", ""), catalog.short_name(place), Say.t("편지 %d통") % int(saved["mail"])])
 
 
 ## 이 컴퓨터 앞에 앉은 사람의 집배원
@@ -108,7 +136,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 	else:
 		result = shared.ask(command) if visiting() else shared.lead(command)
 	if result["ok"]:
-		if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled and not visiting() and not just_for_fun:
+		if command.get("type") not in PASSING_COMMANDS and autosave_enabled and not visiting() and not just_for_fun:
 			var saved: Dictionary = save_store.save(router.peek())
 			if not saved["ok"]:
 				notice.emit(Say.t("저절로 저장하지 못했어요. %s") % saved["message"], "error")
@@ -122,7 +150,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 
 ## 손님이 한 일도 선장의 컴퓨터에 저절로 저장한다.
 func keep(command: Dictionary) -> void:
-	if command.get("type") in AUTOSAVE_COMMANDS and autosave_enabled:
+	if command.get("type") not in PASSING_COMMANDS and autosave_enabled:
 		save_store.save(router.peek())
 
 
@@ -156,12 +184,12 @@ func save_game() -> Dictionary:
 	return saved
 
 
-func load_game() -> Dictionary:
-	return _restore(save_store.load_state())
+func load_game(shown: Variant = null) -> Dictionary:
+	return _restore(save_store.load_state(shown))
 
 
-func load_backup() -> Dictionary:
-	return _restore(save_store.load_backup())
+func load_backup(shown: Variant = null) -> Dictionary:
+	return _restore(save_store.load_backup(shown))
 
 
 ## 게임 속 현재 시각(율리우스일). 화면 보간을 위해 tick 사이 진행분을 포함한다.

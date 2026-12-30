@@ -163,13 +163,14 @@ func play(delta: float) -> void:
 			_fly(delta)
 		"show":
 			if _clock > 2.2:
-				_round += 1
-				if _round >= 3:
+				# 결과 종이가 올라온 뒤에도 마지막 행성과 그 옆을 지난 길을 함께 보여 준다.
+				if _round == _planets.size() - 1:
 					var good := 0
 					for mark: int in _marks_now:
 						good += maxi(mark, 0)
 					finish_play(3 if good >= 5 else (2 if good >= 3 else 1))
 				else:
+					_round += 1
 					_next_planet()
 
 
@@ -300,7 +301,7 @@ func paint(c: Control) -> void:
 func _draw_planet(c: Control, at: Vector2, alpha: float) -> void:
 	for dash: int in range(40):
 		c.draw_arc(at, REACH, TAU * dash / 40.0, TAU * (dash + 0.5) / 40.0, 4, Color(Ui.PAPER, 0.2 * alpha), 2.0, true)
-	var made: Dictionary = _planets[_round % 3]
+	var made: Dictionary = _planets[_round]
 	var paint_: Color = made["colors"][0]
 	c.draw_circle(at, _body, paint_, true, -1.0, true)
 	for band: int in range(3):

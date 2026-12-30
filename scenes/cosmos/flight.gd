@@ -242,8 +242,9 @@ func _build_paper(ui: Control) -> void:
 	var top := Ui.row(14)
 	column.add_child(top)
 	_title = Ui.title("", 30)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_title)
-	top.add_child(Ui.spring())
 	_count = Ui.row(4)
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(_count)
@@ -403,6 +404,10 @@ func update(delta: float) -> void:
 	var p := progress()
 	_gauge.show_value(p)
 	_paper.visible = _main.sheet() == null      # 종이는 한 번에 한 장만
+	if _paper.visible:
+		var room: Vector2 = _main.hud.flight_room()
+		var middle := (_paper.get_parent_area_size().x - _paper.size.x) * 0.5
+		_paper.position.x = roundf(clampf(middle, room.x, maxf(room.x, room.y - _paper.size.x)))
 	var idle := 1.0 if _adrift or not _way.is_empty() else 0.0
 	_idle = move_toward(_idle, idle, delta * 1.4)
 	_fold(delta)

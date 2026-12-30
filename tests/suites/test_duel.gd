@@ -14,6 +14,85 @@ static func run(t: RefCounted) -> void:
 	_dares(t)
 	_leaving(t)
 	_landing(t)
+	_strip(t)
+	_choices(t)
+
+
+## 한 화면을 건넬 때 먼저 누른 사람의 두 번째 손짓이 다음 사람의 대답이 되지 않는다.
+static func _choices(t: RefCounted) -> void:
+	t.suite("duel — 손을 바꿀 때의 두 번 누르기")
+	const Hand := preload("res://src/ui/touch.gd")
+	var before := [Hand.on, Hand.grow, Hand.dots]
+	Hand.on = true
+	Hand.grow = 1.3
+	Hand.dots = 12.8
+	var port := SubViewport.new()
+	port.size = Vector2i(1920, 864)
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	var desk := Control.new()
+	port.add_child(desk)
+	desk.size = Vector2(1920, 864)
+	var main := preload("res://scenes/main/main.gd").new()
+	main.session = t.session(18, false)
+	var race := preload("res://scenes/together/duel_run.gd").new()
+	race._session = main.session
+	race._main = main
+	race.heroes = {0: "haru", 1: "kkomul"}
+	for send: bool in [true, false]:
+		race.rules = Duel.new().setup([0, 1], ["sol.jupiter.io", "sol.mars"], true, 8)
+		var sheet := preload("res://scenes/together/duel_sheet.gd").new()
+		main._sheet = sheet
+		sheet.setup_duel(main, race, [], true)
+		desk.add_child(sheet)
+		t.ok(is_instance_valid(sheet._kept) and sheet._kept.is_ancestor_of(sheet._button), "작은 화면에서 첫 행성 단추가 안내문 밑으로 숨지 않는다")
+		sheet._arrive()
+		t.ok(not is_instance_valid(sheet._kept), "돌림판으로 바꾸면 앞쪽 단추는 치운다")
+		sheet._wheel.done = true
+		sheet.tell_dare()
+		sheet._process(0.6)
+		race.choose("dare" if send else "skip", 1 if send else 0, race.rules.asker)
+		if send:
+			_choices_after(t, sheet, "받기와 거절")
+			race.choose("answer", 0, race.rules.waiting()[0])
+		_choices_after(t, sheet, "출발과 그만두기")
+		sheet.free()
+	port.free()
+	race.free()
+	main.free()
+	Hand.on = before[0]
+	Hand.grow = before[1]
+	Hand.dots = before[2]
+
+
+static func _choices_after(t: RefCounted, sheet: Control, what: String) -> void:
+	var row: Array = sheet._spot.find_children("*", "Button", true, false)
+	t.eq(row.size(), 2, what + " 두 가지를 내놓는다")
+	var elapsed := 0.0
+	for step: float in [0.09, 0.07, 0.12, 0.15]:
+		elapsed += step
+		sheet._process(step)
+		for key: Button in row:
+			t.eq(key.disabled, elapsed < 0.35, "%s, 0.28초까지는 쉬고 0.43초에는 누를 수 있다" % what)
+
+
+## 대결을 다시 할 때마다 화면 밖에 종이 틀이 하나씩 남지 않아야 한다.
+static func _strip(t: RefCounted) -> void:
+	var race := preload("res://scenes/together/duel_run.gd").new()
+	race.rules = Duel.new().setup([0, 1], ["sol.mars"])
+	const Touch := preload("res://src/ui/touch.gd")
+	var saved := [Touch.on, Touch.side]
+	Touch.on = true
+	var before := Node.get_orphan_node_ids().size()
+	for turn: int in range(3):
+		Touch.side = [0.0, 82.0, 128.0][turn]
+		var strip := preload("res://scenes/together/duel_strip.gd").new()
+		strip.setup_strip(race)
+		t.ok(strip.offset_right <= -36.0 - Touch.side, "점수판 오른쪽도 카메라 구멍을 비킨다")
+		strip.free()
+	Touch.on = saved[0]
+	Touch.side = saved[1]
+	t.eq(Node.get_orphan_node_ids().size(), before, "점수판을 세 번 열고 닫아도 주인 없는 종이가 남지 않는다")
+	race.free()
 
 
 static func _routes(t: RefCounted) -> void:

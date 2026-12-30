@@ -17,6 +17,7 @@ const Settings := preload("res://src/ui/settings.gd")
 const Touch := preload("res://src/ui/touch.gd")
 const WalkPad := preload("res://scenes/ui/walk_pad.gd")
 const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const HUNT: Array = ["차가워요", "미지근해요", "따뜻해요", "뜨거워요", "바로 여기예요!"]      ## 보물까지의 거리를 온도로
 
@@ -53,6 +54,7 @@ const BADGE_GAP := 12.0
 var reading := false           ## 편지를 읽는 동안. 하트와 연료가 차오르는 것은 다 읽은 다음에 보여 준다
 var _album_badge: Label
 var _album_tool: Button
+var _lost_tool: Button          ## 주소가 지워진 편지를 들고 있을 때만 보인다
 var _stamps_tool: Button
 var _base_tool: Button
 var _dance_tool: Button
@@ -60,6 +62,7 @@ var _map_tool: Button
 var _trips_tool: Button
 var _planets_tool: Button
 var _dueling := false              ## 깃발 대결 중. 편지·연료 이름표와 여행 단추를 치운다
+var _score: Control
 var _kind := ""
 var _task_key := ""
 var _coming: Tween
@@ -104,6 +107,8 @@ func _build_thumbs() -> void:
 
 ## 그 자리에 이름표가 있는가. 걷는 막대가 그 위에서 시작되지 않게 한다
 func _covered(at: Vector2) -> bool:
+	if _score_shown() and _score.get_global_rect().has_point(at):
+		return true
 	for tag: Control in [_place, _hunt, _help, _prompt]:
 		if tag.is_visible_in_tree() and tag.mouse_filter != Control.MOUSE_FILTER_IGNORE and tag.get_rect().has_point(at):
 			return true
@@ -157,6 +162,8 @@ func _process(_delta: float) -> void:
 ## 여기가 어디인지, 그리고 얼마나 친한지: 이웃의 얼굴 우표와 차오르는 하트
 func _build_place() -> void:
 	_place = Ui.paper(20, 16)
+	# 긴 마을 이름 뒤 짧은 곳으로 옮겨도 종이가 늘어난 채로 하늘을 가리지 않는다.
+	_place.minimum_size_changed.connect(_place.reset_size)
 	_place.position = home
 	_place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_place)
@@ -182,9 +189,17 @@ func _build_place() -> void:
 	column.add_child(_bond_count)
 
 
+## 오른쪽 종이는 줄어도 끝이 그 자리에 머물러야 한다.
+func _fit_task() -> void:
+	var right := _task.offset_right
+	_task.reset_size()
+	_task.position.x += right - _task.offset_right
+
+
 ## 지금 전할 편지는 항공 봉투로, 연료는 별빛이 차오르는 유리 로켓으로
 func _build_task() -> void:
 	_task = Ui.column(10)
+	_task.minimum_size_changed.connect(_fit_task)
 	_task.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_task.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_task.offset_top = 32
@@ -312,6 +327,7 @@ func _build_tools() -> void:
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
 	_planets_tool = _tool("planet", Say.t("행성 도감"), "P", func() -> void: _main.open_planets())
+	_lost_tool = _tool("letter", Say.t("지워진 편지"), "L", func() -> void: _main.open_lost())
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
 	_stamps_tool = _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
 	_base_tool = _tool("base", Say.t("기지"), "C", func() -> void: _main.view.call("toggle_base"))
@@ -372,7 +388,7 @@ func set_place(kind: String) -> void:
 	_base_tool.visible = _base_shows(_session.state())
 	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_dance_tool.visible = on_ground
-	_trips_tool.visible = not on_ground
+	_trips_tool.visible = not on_ground and not Demo.on
 	_planets_tool.visible = not on_ground
 	if on_ground:
 		_place.position = home          # 앞서 들어오던 움직임이 끝나지 않았어도 제자리에서 다시 시작한다
@@ -397,16 +413,18 @@ func refresh(state: Dictionary) -> void:
 	_base_tool.visible = _base_shows(state)
 	_map_tool.visible = not _dueling and (_kind.begins_with("surface") or ship["mode"] == Schema.SURFACE)
 	for tool: Button in [_trips_tool, _planets_tool]:
-		tool.visible = not _kind.begins_with("surface") and ship["mode"] != Schema.FLIGHT
+		tool.visible = not _kind.begins_with("surface") and ship["mode"] != Schema.FLIGHT and not (Demo.on and tool == _trips_tool)
 	if _kind.begins_with("surface"):
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
+	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
-	_album_badge.visible = unread > 0
+	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다
+	_album_badge.visible = unread > 0 and begun
 	_album_badge.text = Say.t("새 편지 %d") % unread
 	var ready: int = _session.bond.waiting_count(state)
-	_stamp_badge.visible = ready > 0
+	_stamp_badge.visible = ready > 0 and begun
 	_stamp_badge.text = Say.t("찍을 도장 %d") % ready
 
 
@@ -448,17 +466,22 @@ func _refresh_task(state: Dictionary) -> void:
 	var asks: bool = not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
 	var giver: String = postage.giver(state)
 	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [], "" if giver == state["ship"]["body_id"] else _session.catalog.short_name(giver))
-	var key := "%s|%s" % [task.get("id", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
+	var key := "%s|%s|%s" % [task.get("id", ""), task.get("title", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
 	if key == _task_key:
 		return
 	var changed := not _task_key.is_empty() and _task_key.get_slice("|", 0) != str(task.get("id", ""))
 	_task_key = key
-	if task.is_empty():
+	# 먼 외계행성 주소는 한 줄에 적으면 가운데 소식 쪽지 밑으로 들어간다.
+	_task_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if state["ship"]["mode"] == Schema.FLIGHT else TextServer.AUTOWRAP_OFF
+	if task.is_empty() and Demo.on:
+		_task_title.text = Say.t("체험판의 편지를 모두 전했어요")
+		_task_hint.text = Ui.keep(Say.t("네 별에서 마음껏 놀아요. 다음 편지는 정식 게임에서 이어져요."))
+	elif task.is_empty():
 		_task_title.text = Say.t("편지를 모두 전했어요")
 		var boxes: int = _session.balance.boxes(state).size()
 		_task_hint.text = Ui.keep(Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes)
 	else:
-		_task_title.text = Say.tight(task["title"])
+		_task_title.text = Ui.keep(task["title"]) if state["ship"]["mode"] == Schema.FLIGHT else Say.tight(task["title"])
 		_task_hint.text = Ui.keep(task["hint"])
 	if changed and not Settings.value("calm"):
 		var tween := _task_title.create_tween()
@@ -480,11 +503,32 @@ func _refresh_fuel(state: Dictionary) -> void:
 			need > fuel and _session.navigation.postage.ready(state, post["to"]))
 
 
+func show_score(strip: Control) -> void:
+	_score = strip
+	add_child(strip)
+
+
+func _score_shown() -> bool:
+	return is_instance_valid(_score) and _score.visible and not _score.is_queued_for_deletion()
+
+
 func set_duel(on: bool) -> void:
 	_dueling = on
 	_task.visible = not on
 	for tool: Button in [_album_tool, _stamps_tool, _base_tool, _map_tool]:
 		tool.visible = not on
+
+
+## 비행 중 왼쪽(손가락)과 오른쪽(글쇠)의 물건 단추와 쪽지를 빼고 남는 가로 자리.
+func flight_room() -> Vector2:
+	var tools := _tools.get_global_rect()
+	for badge: Control in [_album_badge, _stamp_badge]:
+		if badge.is_visible_in_tree():
+			tools = tools.merge(badge.get_global_rect())
+	var rim := 24.0 + Touch.side
+	if Touch.on:
+		return Vector2(tools.end.x + 24.0, size.x - rim)
+	return Vector2(rim, tools.position.x - 24.0)
 
 
 ## 오른쪽 위 이름표의 아랫변. 지도의 목적지 종이가 그 밑에 붙는다.
@@ -494,12 +538,14 @@ func task_bottom() -> float:
 
 ## 위쪽 두 종이(이름표와 할 일) 사이의 빈 하늘 [왼쪽 끝, 오른쪽 끝]
 func sky() -> Vector2:
-	var to: float = size.x + _task.offset_right - _task.get_combined_minimum_size().x * _task.scale.x if _task.visible else size.x
+	var to: float = _task.get_global_rect().position.x if _task.visible else size.x
+	if _score_shown():
+		to = minf(to, _score.get_global_rect().position.x)
 	# 지도에는 이름표 대신 눈금자가 있다
 	var from: float = size.x - to
 	var ruler: Variant = _main.view.get("ruler") if _main.view != null and is_instance_valid(_main.view) else null
 	if _place.visible:
-		from = _place.position.x + _place.get_combined_minimum_size().x * _place.scale.x
+		from = _place.get_global_rect().end.x
 	elif ruler is Control and ruler.visible:
 		from = ruler.position.x + ruler.size.x * ruler.scale.x
 	return Vector2(from, to)
@@ -508,6 +554,8 @@ func sky() -> Vector2:
 ## 화면을 덮고 있는 종이들. 지도의 이름표가 그 밑으로 들어가지 않게 알려 준다.
 func papers() -> Array:
 	var out: Array = []
+	if _score_shown():
+		out.append(_score.get_rect())
 	for tag: Control in [_task, _tools, _help, _prompt]:
 		if tag.visible:
 			out.append(tag.get_rect())
@@ -578,6 +626,15 @@ func _centre(tag: Control, lift: float = 44.0) -> void:
 		var room: float = size.x - from
 		if paper is Control:                  # 글이 긴 말에서는 목적지 종이까지 닿으므로 그 앞에서 멈추게 줄인다
 			room = size.x - 36.0 - Touch.side - paper.size.x * Touch.grow - 16.0 - from
+		if tag == _help and _help.get_child_count() > 0:
+			# 0.8배로 줄여도 다 못 들어가면 뒤의 것부터 뺀다. 줄만 줄이면 떠나기 단추를 덮는다
+			var groups: Array = _help.get_child(-1).get_children()
+			for group: Control in groups:
+				group.visible = true
+			for index: int in range(groups.size() - 1, 0, -1):
+				if tag.get_combined_minimum_size().x * 0.8 <= room:
+					break
+				groups[index].visible = false
 		tag.scale = Vector2.ONE * clampf(room / maxf(tag.get_combined_minimum_size().x, 1.0), 0.8, 1.0)
 		tag.offset_left = from + tag.get_combined_minimum_size().x * tag.scale.x * 0.5 - size.x * 0.5
 		tag.offset_right = tag.offset_left

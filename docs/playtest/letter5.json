@@ -1,0 +1,2112 @@
+{
+	"bonds": {
+		"altair.isle": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 436,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"andromeda.library": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 749,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"betelgeuse.isle": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 664,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"kepler16.moon": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 546,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"pleiades.isle": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 585,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"polaris.isle": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 624,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"proxima.b": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 328,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"psr1257.c": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 704,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sirius.isle": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 364,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.earth": {
+			"best": 0,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0
+			],
+			"hello": {},
+			"last_game": -1,
+			"last_spin": -1,
+			"plays": 0,
+			"points": 8,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.earth.moon": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 12,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.jupiter": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 116,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.jupiter.europa": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 140,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.jupiter.io": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 128,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.mars": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 36,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.mercury": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 86,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.neptune": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 254,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.pluto": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 292,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.saturn": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 172,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.saturn.titan": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 184,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.uranus": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 218,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"sol.venus": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 60,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"tauceti.isle": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 400,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"trappist1.e": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 508,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		},
+		"vega.isle": {
+			"best": 3,
+			"danced": false,
+			"dug": false,
+			"found": [],
+			"gazed": false,
+			"gift": false,
+			"greeted": [
+				0,
+				1,
+				2
+			],
+			"hello": {},
+			"last_game": 472,
+			"last_spin": -1,
+			"plays": 1,
+			"points": 79,
+			"spins": 0,
+			"yard": {}
+		}
+	},
+	"capsule": null,
+	"cards": [],
+	"colonies": {
+		"altair.isle": {
+			"autopilot": false,
+			"body_id": "altair.isle",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "altair.isle",
+			"inventory": {},
+			"research": 9,
+			"seed": 547708618,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"andromeda.library": {
+			"autopilot": false,
+			"body_id": "andromeda.library",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "andromeda.library",
+			"inventory": {},
+			"research": 9,
+			"seed": 1431202556,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"betelgeuse.isle": {
+			"autopilot": false,
+			"body_id": "betelgeuse.isle",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "betelgeuse.isle",
+			"inventory": {},
+			"research": 9,
+			"seed": 33441613,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"kepler16.moon": {
+			"autopilot": false,
+			"body_id": "kepler16.moon",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "kepler16.moon",
+			"inventory": {},
+			"research": 9,
+			"seed": 2096402995,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"pleiades.isle": {
+			"autopilot": false,
+			"body_id": "pleiades.isle",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "pleiades.isle",
+			"inventory": {},
+			"research": 9,
+			"seed": 567918491,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"polaris.isle": {
+			"autopilot": false,
+			"body_id": "polaris.isle",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "polaris.isle",
+			"inventory": {},
+			"research": 9,
+			"seed": 906534400,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"proxima.b": {
+			"autopilot": false,
+			"body_id": "proxima.b",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 15,
+					"grid_y": 11,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 5,
+					"grid_y": 13,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 18,
+					"grid_y": 2,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 27,
+					"grid_y": 22,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 26,
+					"grid_y": 10,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 24,
+					"grid_y": 6,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 14,
+					"grid_y": 20,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 15,
+					"grid_y": 3,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 10,
+					"grid_y": 25,
+					"id": "d9",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "proxima.b",
+			"inventory": {},
+			"research": 9,
+			"seed": 1189038672,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"psr1257.c": {
+			"autopilot": false,
+			"body_id": "psr1257.c",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 20,
+					"grid_y": 16,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 24,
+					"grid_y": 19,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 18,
+					"grid_y": 4,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 12,
+					"grid_y": 8,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 28,
+					"grid_y": 19,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 11,
+					"grid_y": 15,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 12,
+					"grid_y": 27,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 28,
+					"grid_y": 14,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 25,
+					"grid_y": 23,
+					"id": "d9",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "psr1257.c",
+			"inventory": {},
+			"research": 9,
+			"seed": 39059632,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sirius.isle": {
+			"autopilot": false,
+			"body_id": "sirius.isle",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "sirius.isle",
+			"inventory": {},
+			"research": 9,
+			"seed": 1935439810,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.earth": {
+			"autopilot": false,
+			"body_id": "sol.earth",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "sol.earth",
+			"inventory": {},
+			"research": 3,
+			"seed": 504730185,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.earth.moon": {
+			"autopilot": false,
+			"body_id": "sol.earth.moon",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 22,
+					"grid_y": 13,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 24,
+					"grid_y": 19,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 17,
+					"grid_y": 27,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 11,
+					"grid_y": 27,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 2,
+					"grid_y": 18,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 4,
+					"grid_y": 27,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 21,
+					"grid_y": 19,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 18,
+					"grid_y": 14,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.earth.moon",
+			"inventory": {},
+			"research": 9,
+			"seed": 1815344453,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.jupiter": {
+			"autopilot": false,
+			"body_id": "sol.jupiter",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "sol.jupiter",
+			"inventory": {},
+			"research": 9,
+			"seed": 436672302,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.jupiter.europa": {
+			"autopilot": false,
+			"body_id": "sol.jupiter.europa",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 12,
+					"grid_y": 22,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 17,
+					"grid_y": 4,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 17,
+					"grid_y": 19,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 28,
+					"grid_y": 28,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 28,
+					"grid_y": 12,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 6,
+					"grid_y": 8,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 9,
+					"grid_y": 5,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 29,
+					"grid_y": 23,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.jupiter.europa",
+			"inventory": {},
+			"research": 9,
+			"seed": 1524782035,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.jupiter.io": {
+			"autopilot": false,
+			"body_id": "sol.jupiter.io",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 9,
+					"grid_y": 12,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 21,
+					"grid_y": 13,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 7,
+					"grid_y": 5,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 12,
+					"grid_y": 4,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 4,
+					"grid_y": 3,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 14,
+					"grid_y": 9,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 20,
+					"grid_y": 3,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 4,
+					"grid_y": 16,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 10,
+					"grid_y": 20,
+					"id": "d9",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.jupiter.io",
+			"inventory": {},
+			"research": 9,
+			"seed": 874958226,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.mars": {
+			"autopilot": false,
+			"body_id": "sol.mars",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 13,
+					"grid_y": 22,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 8,
+					"grid_y": 11,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 28,
+					"grid_y": 27,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 7,
+					"grid_y": 26,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 19,
+					"grid_y": 10,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 29,
+					"grid_y": 23,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 3,
+					"grid_y": 2,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 18,
+					"grid_y": 18,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.mars",
+			"inventory": {},
+			"research": 9,
+			"seed": 234359210,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.mercury": {
+			"autopilot": false,
+			"body_id": "sol.mercury",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 9,
+					"grid_y": 21,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 6,
+					"grid_y": 16,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 3,
+					"grid_y": 11,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 26,
+					"grid_y": 7,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 3,
+					"grid_y": 21,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 27,
+					"grid_y": 23,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 24,
+					"grid_y": 16,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 18,
+					"grid_y": 21,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.mercury",
+			"inventory": {},
+			"research": 9,
+			"seed": 559944282,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.neptune": {
+			"autopilot": false,
+			"body_id": "sol.neptune",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "sol.neptune",
+			"inventory": {},
+			"research": 9,
+			"seed": 1023281439,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.pluto": {
+			"autopilot": false,
+			"body_id": "sol.pluto",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 21,
+					"grid_y": 11,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 6,
+					"grid_y": 15,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 21,
+					"grid_y": 22,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 10,
+					"grid_y": 10,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 2,
+					"grid_y": 6,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 21,
+					"grid_y": 14,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 5,
+					"grid_y": 3,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 13,
+					"grid_y": 9,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 19,
+					"grid_y": 7,
+					"id": "d9",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.pluto",
+			"inventory": {},
+			"research": 9,
+			"seed": 1267026616,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.saturn": {
+			"autopilot": false,
+			"body_id": "sol.saturn",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 22,
+					"grid_y": 17,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 9,
+					"grid_y": 7,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 10,
+					"grid_y": 15,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 25,
+					"grid_y": 9,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 4,
+					"grid_y": 23,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 7,
+					"grid_y": 14,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 2,
+					"grid_y": 29,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 18,
+					"grid_y": 21,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 14,
+					"grid_y": 25,
+					"id": "d9",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.saturn",
+			"inventory": {},
+			"research": 9,
+			"seed": 5249661,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.saturn.titan": {
+			"autopilot": false,
+			"body_id": "sol.saturn.titan",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 16,
+					"grid_y": 9,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 2,
+					"grid_y": 4,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 27,
+					"grid_y": 5,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 4,
+					"grid_y": 24,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 29,
+					"grid_y": 21,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 26,
+					"grid_y": 28,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 6,
+					"grid_y": 10,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 13,
+					"grid_y": 6,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.saturn.titan",
+			"inventory": {},
+			"research": 9,
+			"seed": 867805978,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.uranus": {
+			"autopilot": false,
+			"body_id": "sol.uranus",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "sol.uranus",
+			"inventory": {},
+			"research": 9,
+			"seed": 573121544,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"sol.venus": {
+			"autopilot": false,
+			"body_id": "sol.venus",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 11,
+					"grid_y": 17,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 19,
+					"grid_y": 22,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 8,
+					"grid_y": 13,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 13,
+					"grid_y": 27,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 27,
+					"grid_y": 25,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 4,
+					"grid_y": 25,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 2,
+					"grid_y": 9,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 8,
+					"grid_y": 18,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "sol.venus",
+			"inventory": {},
+			"research": 9,
+			"seed": 1988970456,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"tauceti.isle": {
+			"autopilot": false,
+			"body_id": "tauceti.isle",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "tauceti.isle",
+			"inventory": {},
+			"research": 9,
+			"seed": 565138235,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"trappist1.e": {
+			"autopilot": false,
+			"body_id": "trappist1.e",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [
+				{
+					"grid_x": 16,
+					"grid_y": 13,
+					"id": "d1",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 18,
+					"grid_y": 8,
+					"id": "d2",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 12,
+					"grid_y": 13,
+					"id": "d3",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 11,
+					"grid_y": 26,
+					"id": "d4",
+					"remaining": 1000,
+					"resource": "ore"
+				},
+				{
+					"grid_x": 28,
+					"grid_y": 6,
+					"id": "d5",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 14,
+					"grid_y": 18,
+					"id": "d6",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 8,
+					"grid_y": 9,
+					"id": "d7",
+					"remaining": 1000,
+					"resource": "ice"
+				},
+				{
+					"grid_x": 25,
+					"grid_y": 8,
+					"id": "d8",
+					"remaining": 1000,
+					"resource": "silicon"
+				},
+				{
+					"grid_x": 29,
+					"grid_y": 15,
+					"id": "d9",
+					"remaining": 1000,
+					"resource": "silicon"
+				}
+			],
+			"generator_version": 2,
+			"id": "trappist1.e",
+			"inventory": {},
+			"research": 9,
+			"seed": 936769460,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		},
+		"vega.isle": {
+			"autopilot": false,
+			"body_id": "vega.isle",
+			"buildings": [],
+			"capacity": 100,
+			"deposits": [],
+			"generator_version": 2,
+			"id": "vega.isle",
+			"inventory": {},
+			"research": 9,
+			"seed": 1146998934,
+			"upgrades": [
+				"mining_efficiency_1",
+				"advanced_industry",
+				"autonomous_construction",
+				"fuel_synthesis"
+			]
+		}
+	},
+	"discovered": [
+		"sol.earth",
+		"sol.earth.moon",
+		"sol.mars",
+		"sol.venus",
+		"sol.mercury",
+		"sol.jupiter",
+		"sol.jupiter.io",
+		"sol.jupiter.europa",
+		"sol.saturn",
+		"sol.saturn.titan",
+		"sol.uranus",
+		"sol.neptune",
+		"sol.pluto",
+		"proxima.b",
+		"sirius.isle",
+		"tauceti.isle",
+		"altair.isle",
+		"vega.isle",
+		"trappist1.e",
+		"kepler16.moon",
+		"pleiades.isle",
+		"polaris.isle",
+		"betelgeuse.isle",
+		"psr1257.c",
+		"andromeda.library"
+	],
+	"first_letter": true,
+	"hero": "haru",
+	"letters": {
+		"read": [],
+		"received": [
+			"light_letter",
+			"giant_impact",
+			"time_arrow",
+			"water",
+			"stardust",
+			"habitable",
+			"ion",
+			"antimatter",
+			"sun_fusion",
+			"neutrino",
+			"nebular",
+			"migration",
+			"star_colors",
+			"first_minutes",
+			"ocean_world",
+			"cmb",
+			"gold",
+			"low_energy",
+			"roche",
+			"star_birth",
+			"dark_energy",
+			"expansion",
+			"tipped",
+			"dark_matter",
+			"planet_nine",
+			"interstellar",
+			"inflation",
+			"tidal_lock",
+			"drake",
+			"companion",
+			"twinkle",
+			"ozma",
+			"wobble",
+			"fast_spin",
+			"eighty_eight",
+			"spectrum",
+			"magnitude",
+			"resonance",
+			"starshot",
+			"exoplanet_count",
+			"first_stars",
+			"strings",
+			"siblings",
+			"reflection",
+			"precession",
+			"cepheid",
+			"short_life",
+			"star_size",
+			"pulsar_lgm",
+			"neutron_star",
+			"andromeda",
+			"cosmic_web"
+		],
+		"right": []
+	},
+	"log": [
+		{
+			"body_id": "",
+			"kind": "LETTER",
+			"seq": 258,
+			"text": "'숨이 느릴수록 밝아' 편지가 도착했어요.",
+			"tick": 624
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "DEPARTURE",
+			"seq": 259,
+			"text": "베텔게우스 정거장으로 떠나요. 모자란 우표값은 우체국이 냈어요.",
+			"tick": 624
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "ARRIVAL",
+			"seq": 260,
+			"text": "베텔게우스 정거장에 도착했어요.",
+			"tick": 663
+		},
+		{
+			"body_id": "",
+			"kind": "LETTER",
+			"seq": 261,
+			"text": "'크게 타면 짧게 타' 편지가 도착했어요.",
+			"tick": 663
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "LANDING",
+			"seq": 262,
+			"text": "베텔게우스 정거장에 내렸어요.",
+			"tick": 664
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "GREET",
+			"seq": 263,
+			"text": "후우와 인사했어요. 친밀도 +8, 연료 +8.",
+			"tick": 664
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "GREET",
+			"seq": 264,
+			"text": "촛불과 인사했어요. 친밀도 +8, 연료 +8.",
+			"tick": 664
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "LEVEL",
+			"seq": 265,
+			"text": "숨 고르는 언덕 이웃과 이제 아는 사이예요. 연료 탱크가 470으로 커졌어요.",
+			"tick": 664
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "GREET",
+			"seq": 266,
+			"text": "가물이와 인사했어요. 친밀도 +8, 연료 +12.",
+			"tick": 664
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "DELIVER",
+			"seq": 267,
+			"text": "후우에게 편지를 전했어요. 친밀도 +25, 연료 +37.",
+			"tick": 664
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "LEVEL",
+			"seq": 268,
+			"text": "숨 고르는 언덕 이웃과 이제 친구예요. 연료 탱크가 480으로 커졌어요.",
+			"tick": 664
+		},
+		{
+			"body_id": "betelgeuse.isle",
+			"kind": "PLAY",
+			"seq": 269,
+			"text": "별 3개! 친밀도 +30, 연료 +60.",
+			"tick": 664
+		},
+		{
+			"body_id": "",
+			"kind": "LETTER",
+			"seq": 270,
+			"text": "'자로 잰 첫 별' 편지가 도착했어요.",
+			"tick": 664
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "DEPARTURE",
+			"seq": 271,
+			"text": "폴터가이스트로 떠나요. 모자란 우표값은 우체국이 냈어요.",
+			"tick": 664
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "ARRIVAL",
+			"seq": 272,
+			"text": "폴터가이스트에 도착했어요.",
+			"tick": 703
+		},
+		{
+			"body_id": "",
+			"kind": "LETTER",
+			"seq": 273,
+			"text": "'작은 초록 사람?' 편지가 도착했어요.",
+			"tick": 703
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "LANDING",
+			"seq": 274,
+			"text": "폴터가이스트에 내렸어요.",
+			"tick": 704
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "GREET",
+			"seq": 275,
+			"text": "깜빡과 인사했어요. 친밀도 +8, 연료 +8.",
+			"tick": 704
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "GREET",
+			"seq": 276,
+			"text": "첫째와 인사했어요. 친밀도 +8, 연료 +8.",
+			"tick": 704
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "LEVEL",
+			"seq": 277,
+			"text": "등대지기 섬 이웃과 이제 아는 사이예요. 연료 탱크가 490으로 커졌어요.",
+			"tick": 704
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "GREET",
+			"seq": 278,
+			"text": "으스스와 인사했어요. 친밀도 +8, 연료 +12.",
+			"tick": 704
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "DELIVER",
+			"seq": 279,
+			"text": "첫째에게 편지를 전했어요. 친밀도 +25, 연료 +37.",
+			"tick": 704
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "LEVEL",
+			"seq": 280,
+			"text": "등대지기 섬 이웃과 이제 친구예요. 연료 탱크가 500으로 커졌어요.",
+			"tick": 704
+		},
+		{
+			"body_id": "psr1257.c",
+			"kind": "PLAY",
+			"seq": 281,
+			"text": "별 3개! 친밀도 +30, 연료 +60.",
+			"tick": 704
+		},
+		{
+			"body_id": "",
+			"kind": "LETTER",
+			"seq": 282,
+			"text": "'도시만 한 별' 편지가 도착했어요.",
+			"tick": 704
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "DEPARTURE",
+			"seq": 283,
+			"text": "맨뒷장으로 떠나요. 모자란 우표값은 우체국이 냈어요.",
+			"tick": 704
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "ARRIVAL",
+			"seq": 284,
+			"text": "맨뒷장에 도착했어요.",
+			"tick": 748
+		},
+		{
+			"body_id": "",
+			"kind": "LETTER",
+			"seq": 285,
+			"text": "'언젠가 만날 이웃' 편지가 도착했어요.",
+			"tick": 748
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "LANDING",
+			"seq": 286,
+			"text": "맨뒷장에 내렸어요.",
+			"tick": 749
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "GREET",
+			"seq": 287,
+			"text": "첫장과 인사했어요. 친밀도 +8, 연료 +8.",
+			"tick": 749
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "GREET",
+			"seq": 288,
+			"text": "목차와 인사했어요. 친밀도 +8, 연료 +8.",
+			"tick": 749
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "LEVEL",
+			"seq": 289,
+			"text": "맨뒷장 도서관 이웃과 이제 아는 사이예요. 연료 탱크가 510으로 커졌어요.",
+			"tick": 749
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "GREET",
+			"seq": 290,
+			"text": "각주와 인사했어요. 친밀도 +8, 연료 +12.",
+			"tick": 749
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "DELIVER",
+			"seq": 291,
+			"text": "목차에게 편지를 전했어요. 친밀도 +25, 연료 +37.",
+			"tick": 749
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "LEVEL",
+			"seq": 292,
+			"text": "맨뒷장 도서관 이웃과 이제 친구예요. 연료 탱크가 520으로 커졌어요.",
+			"tick": 749
+		},
+		{
+			"body_id": "andromeda.library",
+			"kind": "PLAY",
+			"seq": 293,
+			"text": "별 3개! 친밀도 +30, 연료 +60.",
+			"tick": 749
+		},
+		{
+			"body_id": "",
+			"kind": "LETTER",
+			"seq": 294,
+			"text": "'은하들의 거미줄' 편지가 도착했어요.",
+			"tick": 749
+		},
+		{
+			"body_id": "sol.earth",
+			"kind": "DEPARTURE",
+			"seq": 295,
+			"text": "지구로 떠나요. 연료를 5 썼어요.",
+			"tick": 749
+		},
+		{
+			"body_id": "sol.earth",
+			"kind": "ARRIVAL",
+			"seq": 296,
+			"text": "지구에 도착했어요.",
+			"tick": 772
+		},
+		{
+			"body_id": "sol.earth",
+			"kind": "LANDING",
+			"seq": 297,
+			"text": "지구에 내렸어요.",
+			"tick": 773
+		}
+	],
+	"log_seq": 297,
+	"lost": {
+		"asked": {},
+		"done": [],
+		"held": "l05",
+		"shelf": 0,
+		"spent": 0
+	},
+	"mail": 24,
+	"mark": "",
+	"next_entity_id": 1,
+	"paused": false,
+	"relays": {},
+	"research": 219,
+	"schema_version": 3,
+	"ship": {
+		"body_id": "sol.earth",
+		"cargo": {
+			"ice": 20,
+			"metal": 50,
+			"ore": 0,
+			"parts": 20,
+			"silicon": 0
+		},
+		"destination_id": null,
+		"drift_at": 0,
+		"fuel": 120,
+		"helper": null,
+		"local_pose": {
+			"position": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"rotation": [
+				0.0,
+				0.0,
+				0.0
+			]
+		},
+		"mode": "SURFACE",
+		"origin_id": null,
+		"slow": null,
+		"target_id": null,
+		"travel_ticks_remaining": 0,
+		"travel_ticks_total": 0,
+		"way": ""
+	},
+	"slips": [],
+	"speed": 1,
+	"stamps": {},
+	"tick": 773,
+	"trips": {},
+	"voyage": {
+		"drifts": 0,
+		"friend": 0,
+		"helpers": [],
+		"sail": 0,
+		"swingby": 0
+	},
+	"world_seed": 2027
+}

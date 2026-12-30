@@ -711,7 +711,9 @@
    "gaze": 10,
    "dance": 10,
    "treasure": 12,
-   "yard_star": 3
+   "yard_star": 3,
+   "lost": 15,
+   "lost_star": 5
   },
   "research": {
    "greet": 3,

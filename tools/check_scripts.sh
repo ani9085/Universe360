@@ -8,8 +8,14 @@ check_one() {
   out=$(timeout "${LIMIT:-60}" "$GODOT" --headless --path . --check-only --script "res://$1" 2>&1)
   code=$?
   bad=$(echo "$out" | grep -E "SCRIPT ERROR|Parse Error|Compile Error|at: GDScript" | grep -v "Failed to compile depended")
-  # 문법이 틀리면 엔진이 끝나지 않을 때가 있다. 시간이 다 된 것도 틀린 것으로 본다
-  [ $code -eq 124 ] && bad="$bad ${LIMIT:-60}초 안에 끝나지 않음"
+  # 문법 오류로 멈출 때도, 엔진이 켜지지 않거나 결과를 내기 전에 꺼질 때도 통과가 아니다.
+  if [ "$code" -eq 124 ]; then
+    bad="$bad ${LIMIT:-60}초 안에 끝나지 않음"
+  elif [ "$code" -ne 0 ]; then
+    bad="$bad 검사 프로그램이 코드 $code 로 끝남"
+  elif [ -z "$out" ]; then
+    bad="검사 프로그램이 아무 기록도 남기지 않음"
+  fi
   if [ -n "$bad" ]; then echo "### $1"; echo "$bad"; else echo "ok"; fi
 }
 export -f check_one

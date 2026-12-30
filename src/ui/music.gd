@@ -44,6 +44,12 @@ func _ready() -> void:
 	_leaving = _make_player()
 
 
+## 급히 닫아도 읽어 달라고 한 곡은 모두 돌려받고, 새 곡을 시작하지 않는다.
+func _exit_tree() -> void:
+	_waiting = ""
+	_collect(true)
+
+
 func _make_player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.bus = "Music"
@@ -154,10 +160,10 @@ func _process(delta: float) -> void:
 
 
 ## 다 읽은 곡을 거둔다. 그새 다른 곳으로 떠났으면 틀지 않고 버린다.
-func _collect() -> void:
+func _collect(closing: bool = false) -> void:
 	for path: String in _asked.keys():
 		var state := ResourceLoader.load_threaded_get_status(path)
-		if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if not closing and state == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		_asked.erase(path)
 		var stream := ResourceLoader.load_threaded_get(path) as AudioStream

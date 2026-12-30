@@ -4,6 +4,9 @@ extends RefCounted
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Greetings := preload("res://src/content/greetings.gd")
+const Doodles := preload("res://src/content/doodles.gd")
+const Envelope := preload("res://scenes/ui/memory_envelope.gd")
+const Picture := preload("res://scenes/ui/homecoming_picture.gd")
 const Talk := preload("res://scenes/ui/talk_sheet.gd")
 
 const EARTH := "sol.earth"
@@ -91,8 +94,21 @@ static func _hello(t: RefCounted) -> void:
 		t.ok(game.worlds.has_world(place), "%s 에 이웃이 산다" % place)
 		t.eq(Greetings.HERE[place].keys(), Schema.HELLOS, "%s 의 대답이 몸짓마다 있다" % place)
 		for kind: String in Schema.HELLOS:
-			t.eq(Greetings.answer(place, kind).count("%s"), 1, "%s · %s 대답에 이웃 이름이 한 번 들어간다" % [place, kind])
-	t.eq(Greetings.answer("sol.pluto", "wave"), Greetings.KINDS["wave"][1], "다른 곳에서는 어디서나 통하는 대답")
+			t.eq(Greetings.HERE[place][kind].count("%s"), 1, "%s · %s 대답에 이웃 이름이 한 번 들어간다" % [place, kind])
+	var said := {}
+	for place: String in game.worlds.world_ids():
+		if place == Schema.EARTH:
+			continue
+		t.ok(Doodles.has(place), "%s 에 손그림이 있다" % place)
+		t.ok(Greetings.HERE.has(place) or Greetings.THEIRS.has(place), "%s 만의 대답이 있다" % place)
+		for kind: String in Schema.HELLOS:
+			var words := Greetings.told(place, kind, "아무개가")
+			t.ok(words.contains("아무개가") and not words.contains("%s"), "%s · %s 대답에 이웃 이름이 들어간다" % [place, kind])
+			t.ok(not said.has(words), "%s · %s 대답은 다른 곳과 겹치지 않는다" % [place, kind])
+			said[words] = true
+	for theirs: String in Greetings.THEIRS:
+		for kind: String in Greetings.THEIRS[theirs]:
+			t.eq(Greetings.THEIRS[theirs][kind].count("%s"), 1, "%s · %s 대답에 이름 자리가 하나다" % [theirs, kind])
 
 
 static func _play(t: RefCounted) -> void:
@@ -154,6 +170,8 @@ static func _rest(t: RefCounted) -> void:
 	stub.session = game
 	var talk: Control = Talk.new()
 	talk.setup_talk(stub, MOON, 0)
+	t.eq(talk._acts.get_child_count(), 2, "전할 편지가 있으면 고를 것은 편지와 '다른 이야기' 둘뿐이다")
+	talk._show_choices(true)
 	var before: Array = talk._acts.get_children()
 	var play: Button = before.filter(func(one: Node) -> bool: return one.has_meta("wait"))[0]
 	t.ok(play.disabled, "쉬는 동안에는 놀이 단추가 꺼져 있다")
@@ -281,7 +299,15 @@ static func _deliver(t: RefCounted) -> void:
 	t.ok(str(refused["message"]).contains("절구"), "누구에게 갈 편지인지 알려 준다")
 	t.eq(game.router.snapshot(), before, "거부 후 상태 불변")
 	t.teleport(game, MOON)
+	t.code(game.dispatch({"type": "MARK", "mark": "hands"}), "INVALID_TARGET", "첫 편지를 전하기 전에는 봉투에 그리지 않는다")
 	t.ok(game.dispatch({"type": "DELIVER", "place_id": MOON})["ok"], "절구에게 첫 편지")
+	t.code(game.dispatch({"type": "MARK", "mark": "모르는 그림"}), "INVALID_TARGET", "모르는 그림은 그리지 않는다")
+	t.eq(Envelope.gather(game)[0]["lines"], [], "고르기 전에는 한가운데가 비어 있다")
+	t.eq(Envelope.drawn(game), 0, "빈칸은 그림으로 세지 않는다")
+	t.ok(game.dispatch({"type": "MARK", "mark": "hands"})["ok"], "봉투 한가운데의 그림을 고른다")
+	t.eq(game.state()["mark"], "hands", "고른 그림이 남는다")
+	t.eq(Envelope.drawn(game), 1, "고르면 한 장이 된다")
+	t.code(game.dispatch({"type": "MARK", "mark": "steps"}), "INVALID_TARGET", "그림은 한 번만 고른다")
 	t.eq(game.state()["mail"], 1, "다음 편지를 맡는다")
 	t.eq(Schema.bond_of(game.state(), MOON)["points"], 25, "친밀도 +25")
 	t.code(game.dispatch({"type": "DELIVER", "place_id": MOON}), "INVALID_TARGET", "같은 편지를 두 번 전하지 않는다")
@@ -293,6 +319,17 @@ static func _deliver(t: RefCounted) -> void:
 	t.eq(game.state()["ship"]["body_id"], EARTH, "마지막 편지는 지구로 돌아온다")
 	t.code(game.dispatch({"type": "DELIVER", "place_id": EARTH}), "INVALID_TARGET", "더 전할 편지는 없다")
 	t.ok(game.missions.current(game.state()).is_empty(), "배달 길의 할 일을 모두 마쳤다")
+	var drawn: Array = Envelope.gather(game)
+	t.eq(drawn.size(), 24, "봉투에는 국장님을 뺀 스물네 이웃의 그림이 있다")
+	t.ok(drawn.all(func(one: Dictionary) -> bool: return not one["lines"].is_empty()), "빈 그림이 없다")
+	t.ok(range(1, 24).all(func(one: int) -> bool: return range(one + 1, 24).all(func(other: int) -> bool:
+		return Envelope._seat(one).distance_to(Envelope._seat(other)) > 30.0 and Picture.star_seat(one).distance_to(Picture.star_seat(other)) > 60.0)), "그림끼리 겹치지 않는다")
+	var state: Dictionary = game.state().duplicate(true)
+	state.erase("mark")
+	t.ok(not Schema.validate_state(state).is_empty(), "그림 자리가 없으면 옛 저장이다")
+	t.eq(Schema.normalize(state)["mark"], "", "옛 저장은 빈 봉투로 이어 한다")
+	state["mark"] = "별"
+	t.ok(not Schema.validate_state(state).is_empty(), "모르는 그림은 걸러진다")
 
 
 static func _letters(t: RefCounted) -> void:

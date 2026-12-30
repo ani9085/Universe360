@@ -62,6 +62,11 @@ func setup(session: RefCounted) -> Node:
 	return self
 
 
+func _exit_tree() -> void:
+	# 여럿이 여행하던 중 창을 닫아도 여행과 세션이 서로 붙잡지 않게 한다.
+	_drop_shared()
+
+
 func on() -> bool:
 	return seat >= 0
 

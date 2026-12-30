@@ -50,12 +50,25 @@ func ready(state: Dictionary, target: String) -> bool:
 	return covers(state, target) and played(state) and ways(state).any(func(way: Array) -> bool: return way[1])
 
 
-## 연료는 모자란데 다른 일은 하지 않고 같은 마을에서 거듭 놀고 있는지. 그러면 국장님이 쪽지를 한 번 보낸다.
-func stuck(state: Dictionary) -> bool:
+## 도움받을 일을 마저 하러 편지를 맡긴 마을로 돌아가는 길인지. 이 길도 모자란 우표값을 우체국이 낸다.
+## 이것이 없으면, 뒤쪽 편지에서 다른 곳에 들른 사람이 돌아갈 연료를 모으려고 같은 놀이를 되풀이해야 한다. 가도 연료가 남지 않으니 이득을 볼 수는 없다.
+func returning(state: Dictionary, target: String) -> bool:
+	var post: Dictionary = _worlds.delivery(int(state["mail"]))
+	var home: String = _balance.emergency_body()          # 지구로는 언제나 천천히 떠서 갈 수 있다
+	return not post.is_empty() and home not in [target, post["to"]] and target == giver(state) and not ready(state, post["to"])
+
+
+## 편지를 맡긴 마을에서 놀이는 했고, 연료가 모자라 다른 일을 하나 더 하면 되는 때인지. 화면이 새 이웃을 빨간 이름표로 가리킨다.
+func one_more(state: Dictionary) -> bool:
 	var place := giver(state)
 	var post: Dictionary = _worlds.delivery(int(state["mail"]))
-	if "neighbour" in state["slips"] or post.is_empty() or state["ship"]["body_id"] != place or post["to"] == _balance.emergency_body():
+	if post.is_empty() or state["ship"]["body_id"] != place or post["to"] == _balance.emergency_body():
 		return false
-	if int(Schema.bond_of(state, place)["plays"]) < AGAIN or ready(state, post["to"]):
+	if not played(state) or ready(state, post["to"]):
 		return false
 	return int(state["ship"]["fuel"]) < int(_balance.route(place, post["to"], str(state["hero"])).get("fuel", 0))
+
+
+## 다른 일은 하지 않고 같은 마을에서 거듭 놀고 있는지. 그러면 국장님이 쪽지를 한 번 보낸다.
+func stuck(state: Dictionary) -> bool:
+	return "neighbour" not in state["slips"] and int(Schema.bond_of(state, giver(state))["plays"]) >= AGAIN and one_more(state)

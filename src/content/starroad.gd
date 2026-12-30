@@ -183,6 +183,9 @@ func want_jump(who: int) -> void:
 func run(who: int, delta: float) -> Array:
 	var one: Dictionary = runners[who]
 	var told: Array = []
+	# 떨어지거나 거품을 탄 동안에도 눌렀던 때는 멀어진다.
+	var elapsed := minf(delta, one["left"]) if one["state"] == "lift" else delta
+	one["wish"] = maxf(one["wish"] - elapsed, 0.0)
 	match one["state"]:
 		"run": _run(one, delta, told)
 		"fall":
@@ -202,6 +205,7 @@ func run(who: int, delta: float) -> Array:
 			if one["left"] <= 0.0:
 				one.merge({"state": "run", "y": 0.0, "vy": 0.0, "vx": 0.0, "off": 0.0, "dizzy": 0.0, "boost": 0.0}, true)
 				told.append("back")
+				_take_jump(one, told)
 		"done":
 			one["s"] += speed * 0.5 * delta * clampf((LAP + 2.0 - one["s"]) / 10.0, 0.0, 1.0)
 			one["vy"] -= PULL * gravity * delta
@@ -210,11 +214,19 @@ func run(who: int, delta: float) -> Array:
 	return told
 
 
+## 땅을 밟은 바로 그 장에서 한 번만 뛴다. 거품에서 내려올 때도 같다.
+static func _take_jump(one: Dictionary, told: Array) -> void:
+	if one["wish"] > 0.0 and one["y"] <= 0.0 and one["vy"] <= 0.0:
+		one["vy"] = JUMP
+		one["wish"] = 0.0
+		one["off"] = 0.0
+		told.append("jump")
+
+
 func _run(one: Dictionary, delta: float, told: Array) -> void:
 	var before: float = one["s"]
 	one["boost"] = maxf(one["boost"] - delta, 0.0)
 	one["dizzy"] = maxf(one["dizzy"] - delta, 0.0)
-	one["wish"] = maxf(one["wish"] - delta, 0.0)
 	var pace := speed * (1.45 if one["boost"] > 0.0 else 1.0) * (0.45 if one["dizzy"] > 0.0 else 1.0)
 	one["s"] += pace * delta
 	var flying: bool = one["y"] > 0.0 or one["vy"] > 0.0
@@ -236,7 +248,8 @@ func _run(one: Dictionary, delta: float, told: Array) -> void:
 				return
 	elif not held:
 		one["off"] += delta
-		if one["off"] > COYOTE * (1.6 if easy else 1.0):
+		# 이 걸음 전에 뛸 수 있을 때 눌렀다면, 한 장 더 그리느라 늦어져도 뛰게 한다.
+		if one["wish"] <= 0.0 and one["off"] > COYOTE * (1.6 if easy else 1.0):
 			_fall(one, told)
 			return
 	else:
@@ -245,11 +258,7 @@ func _run(one: Dictionary, delta: float, told: Array) -> void:
 		var next := next_thing(one["s"])
 		if next.is_empty() or one["s"] < float(next["from"]) - 18.0:
 			one["safe"] = one["s"]
-	if one["wish"] > 0.0 and one["y"] <= 0.0 and one["vy"] <= 0.0:
-		one["vy"] = JUMP
-		one["wish"] = 0.0
-		one["off"] = 0.0
-		told.append("jump")
+	_take_jump(one, told)
 	_touch(one, told)
 	for number: int in range(one["gate"], GATES):
 		if before < gates[number] and one["s"] >= gates[number]:

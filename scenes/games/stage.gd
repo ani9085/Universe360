@@ -33,6 +33,10 @@ var _focus := Vector3.ZERO
 var _lamp := OmniLight3D.new()
 var _lean := 0.0               ## 화면 왼쪽을 이만큼(px) 가린 종이를 비켜 무대를 오른쪽에 보인다
 var _lean_goal := 0.0
+var _finish_edge := -1.0
+var _finish_camera: Transform3D
+var _finish_tilt := 0.0
+var _finish_goal := 0.0
 
 
 ## info: place, hero, helmet(bool), gravity(지구=1), person, index, people(이웃 목록)
@@ -84,10 +88,13 @@ func _pick_way() -> Vector2:
 
 
 ## 행성을 한 바퀴 도는 놀이의 길. 집과 상징물이 길을 막지 않는 쪽을 고른다(전역 방향).
-func pick_lap(room: float = 16.0) -> Vector3:
+## swept: 길을 땅에 그리며 나무·바위와 딸린 집을 치우는 놀이(show_lap). 치워질 것은 따지지 않고, 치울 수 없는 마을 집과 상징물만 피한다.
+func pick_lap(room: float = 16.0, swept: bool = false) -> Vector3:
 	var best := Vector3.FORWARD
 	var least := INF
 	var walls: Array = world.big_spots()
+	if swept:
+		walls = walls.filter(func(spot: Dictionary) -> bool: return (spot.get("item", {}) as Dictionary).is_empty() and not spot.get("hut", false))
 	for step: int in range(90):
 		var flat := ahead.rotated(deg_to_rad(30.0 + step * 4.0))
 		var way := Vector3(flat.x, 0, flat.y)
@@ -112,7 +119,9 @@ func pick_lap(room: float = 16.0) -> Vector3:
 
 ## 한쪽으로 long m 를 달려 나가는 놀이의 길 [방향(전역), 착륙장에서 그 길로 얼마 간 데서 시작하는가(m)].
 ## 행성을 빙 둘러보며 햇빛이 들고, 산·강이 room 안에 없고, 길에서 오른쪽으로 eye m 떨어진 카메라까지 집이 가리지 않는 곳을 고른다.
-func pick_run(long: float, room: float, eye: float = 28.0) -> Array:
+## 카메라가 길을 한눈에 보려고 더 물러서는 놀이는 far 를 준다. 길 오른쪽으로 far m 까지 산이 없는 곳을 먼저 고른다.
+func pick_run(long: float, room: float, eye: float = 28.0, far: float = 0.0) -> Array:
+	const HILL := 0.6     # 산이 길과 나란히 1 m 를 차지할 때마다
 	const GAP := 14.0
 	const WAYS := 40
 	const ASIDE := 12.0   # 지붕과 장식은 막는 자리보다 넓다
@@ -135,8 +144,18 @@ func pick_run(long: float, room: float, eye: float = 28.0) -> Array:
 					if near > wall[2]:
 						cost += maxf((room if share == 0.0 else ASIDE) - (acos(minf(near, 1.0)) * PlanetMap.RADIUS - float(wall[1])), 0.0) * 4.0
 			costs.append(cost)
+		var hills: Array = []     # [길을 따라 어디부터 어디까지]
+		for hill: Dictionary in world.scenery.hills if far > 0.0 else []:
+			var top: Vector3 = hill["way"]
+			var wide := float(hill["radius"])
+			var side := asin(clampf(top.dot(right), -1.0, 1.0)) * PlanetMap.RADIUS
+			if side + wide > 0.0 and side - wide < far:
+				var middle := fposmod(atan2(top.dot(way), top.y), TAU) * PlanetMap.RADIUS
+				hills.append([middle - wide, middle + wide])
 		for from: int in range(cells - many):
 			var total := from * 0.02
+			for hill: Array in hills:
+				total += maxf(minf(hill[1], 20.0 + from * GAP + long) - maxf(hill[0], 20.0 + from * GAP), 0.0) * HILL
 			for number: int in range(many):
 				total += float(costs[from + number])
 			tries.append([total, step, from])
@@ -365,7 +384,38 @@ func _aim_camera() -> void:
 	camera.transform = Transform3D(Basis.looking_at((_to - _from).normalized(), Vector3.UP), _from + jolt)
 
 
+## 결과 종이가 턱을 가릴 때만 그만큼 내려다본다. 새로 그릴 때마다 각도가 더해지지 않게 끝난 자리에서 잰다.
+func show_finish(edge: float, delta: float) -> void:
+	if _finish_edge < 0.0:
+		_finish_camera = camera.transform
+	if absf(edge - _finish_edge) > 0.002:
+		_finish_edge = edge
+		var half := tan(deg_to_rad(camera.fov * 0.5))
+		var bottom := atan((1.0 - 2.0 * (edge - 0.04)) * half)
+		var top := atan(0.92 * half)
+		var want := 0.0
+		var limit := INF
+		var lens := (global_transform * _finish_camera).affine_inverse()
+		for doll: Node3D in [hero, guest]:
+			if not doll.is_visible_in_tree():
+				continue
+			var here := lens * doll.global_transform
+			var chin := here * (Vector3.UP * float(doll.chin()))
+			var high := here * (Vector3.UP * float(doll.crown()))
+			if chin.z >= -camera.near or high.z >= -camera.near:
+				continue
+			want = maxf(want, bottom - atan2(chin.y, -chin.z))
+			limit = minf(limit, top - atan2(high.y, -high.z))
+		_finish_goal = clampf(want, 0.0, maxf(limit, 0.0))
+	_finish_tilt = lerpf(_finish_tilt, _finish_goal, 1.0 if Settings.value("calm") else 1.0 - exp(-7.0 * delta))
+	camera.transform = _finish_camera.rotated_local(Vector3.RIGHT, -_finish_tilt)
+
+
 func reset() -> void:
+	if _finish_edge >= 0.0:
+		camera.transform = _finish_camera
+		_finish_edge = -1.0
+		_finish_tilt = 0.0
 	for child: Node in props.get_children():
 		props.remove_child(child)
 		child.queue_free()

@@ -20,6 +20,9 @@ const Leftovers := preload("res://src/dev/leftovers.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
+const Demo := preload("res://src/core/demo.gd")
+const Seats := preload("res://scenes/games/seats.gd")
 
 const SLOWEST := 8.0 / 60.0      ## 엔진이 한 장에 나아가게 하는 가장 긴 시간(초)
 
@@ -136,7 +139,10 @@ func _frame() -> float:
 	var took := (Time.get_ticks_usec() - before) * 0.000001
 	if took > SLOWEST:
 		_slow += 1
-	return minf(took, SLOWEST)
+	# 초당 장수를 고정하면 실제 걸린 시간과 게임에서 흐른 시간이 다르다.
+	# 세 배로 돌리는 놀이의 기다림은 예전처럼 원래 빠르기로 센다.
+	var step := get_process_delta_time() / Engine.time_scale if Engine.time_scale > 0.0 else took
+	return minf(step, SLOWEST)
 
 
 func _shot(name_: String) -> void:
@@ -365,6 +371,7 @@ func _meet(shot_name: String = "") -> void:
 	await _press("그림 그려 보이기" if draws else "손 흔들기", talk)
 	await _wait(1.0)
 	_check(talk._page == "understood", "몸짓으로 마음이 통한다")
+	_check(talk._index in Schema.bond_of(_state(), talk._where)["greeted"], "몸짓이 통하자마자 인사한 것으로 적힌다")
 	if draws:
 		_check(is_instance_valid(_main.view._drawing), "땅에 우체통을 그린다")
 		await _wait(4.0)
@@ -381,6 +388,18 @@ func _state() -> Dictionary:
 	return _main.session.state()
 
 
+## 로켓에서 내려 걸을 수 있을 때까지 기다린다. 처음 온 별이면 명물과 이웃을 비추는 장면을 넘긴다
+func _landed() -> bool:
+	for turn: int in range(160):
+		var view: Node = _main.view
+		if view.get("_landing") == false:
+			return true
+		if view.get("arrival") != null:
+			await _key(KEY_SPACE)
+		await _wait(0.05)
+	return false
+
+
 ## 옮김: 검사 시간을 줄이려고 상태를 손대는 곳
 ## 앞 단계 없이 골라 할 때는 지구에 서 있으므로 달로 옮긴다.
 func _on_moon() -> void:
@@ -388,7 +407,7 @@ func _on_moon() -> void:
 	if _main.view.get("world") != null and _state()["ship"]["body_id"] == MOON and _state()["ship"]["mode"] == Schema.SURFACE:
 		return
 	_move(MOON, true)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	await _wait(0.6)
 
 
@@ -422,12 +441,19 @@ func _bare_ground(view: Node) -> Vector2:
 		var whole := tag.get_global_rect()
 		if tag.is_visible_in_tree() and tag.mouse_filter == Control.MOUSE_FILTER_STOP and whole.size.x < 900.0:
 			covers.append(whole.grow(12.0))
-	for spot: Vector2 in [Vector2(1240, 610), Vector2(680, 610), Vector2(1340, 740), Vector2(580, 740), Vector2(960, 560)]:
+	var spots: Array[Vector2] = [Vector2(1240, 610), Vector2(680, 610), Vector2(1340, 740), Vector2(580, 740), Vector2(960, 560)]
+	for y: int in range(540, 801, 65):
+		for x: int in range(440, 1481, 130):
+			spots.append(Vector2(x, y))
+	for spot: Vector2 in spots:
 		if covers.any(func(cover: Rect2) -> bool: return cover.has_point(spot)):
 			continue
-		if view._pins.key_at(spot).is_empty() and view._body_at(spot).is_empty() and view._ground_under(spot) != Vector3.INF:
+		var hit: Vector3 = view._ground_under(spot)
+		if hit == Vector3.INF or view.walker.distance_to(hit.normalized()) < 5.0:
+			continue
+		if view._pins.key_at(spot).is_empty() and view._body_at(spot).is_empty():
 			return spot
-	return Vector2(960, 800)
+	return Vector2.INF
 
 
 ## 카메라가 멈추기를 기다린다. 움직이는 동안 고른 자리는 누를 때 이미 다른 곳이다.
@@ -438,6 +464,25 @@ func _steady(camera: Camera3D) -> void:
 		last[0] = camera.global_position
 		return still
 	, 3.0)
+
+
+## 걸음을 떼고 나서 이웃도 움직인다. 처음 섰던 자리만 스쳐 지나간 채로 F를 누르지 않는다.
+## 지금 거리와 실제 안내를 함께 보고, 손으로 조작하듯 가까이 왔을 때 발을 멈춘다.
+func _walk_to_neighbour(index: int, near: float, seconds: float = 14.0) -> bool:
+	var view: Node = _main.view
+	if index < 0 or index >= view.folk.people.size():
+		return false
+	var walker: Node = view.walker
+	walker.walk_to(view.folk.way_of(index))
+	return await _until(func() -> bool:
+		var here: Vector3 = view.folk.way_of(index)
+		if walker.distance_to(here) < near and not walker.is_leaping() and view._use.get("index", -1) == index:
+			walker.stop()
+			return true
+		if walker.goal == Vector3.INF or here.angle_to(walker.goal) * PlanetMap.RADIUS > 2.0:
+			walker.walk_to(here)
+		return false
+	, seconds)
 
 
 func _walk_to(way: Vector3, near: float, seconds: float = 14.0) -> bool:
@@ -453,26 +498,579 @@ func _walk_to(way: Vector3, near: float, seconds: float = 14.0) -> bool:
 # ───────────────────────── 처음부터 끝까지 ─────────────────────────
 
 func _run_smoke() -> void:
+	var only := PackedStringArray()
+	for argument: String in preload("res://src/dev/args.gd").list():
+		if argument.begins_with("--only="):
+			only = argument.trim_prefix("--only=").split(",")
+	if only.size() == 1 and only[0].begins_with("takeover"):
+		await _takeover(only[0])
+		return
+	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+	for part: String in only:
+		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
+			_check(false, "모르는 검사 단계 '%s'" % part)
+			return
 	_session().save_store.delete_all()
 	_main.show_title()
 	await _wait(1.6)
 	await _shot("title")
 	# 말을 바꾸면 게임이 꺼졌다 다시 켜져서 이 검사도 끝난다. 그래서 따로 시킬 때만 한다: --only=tongue
-	if "--only=tongue" in preload("res://src/dev/args.gd").list():
+	if only == PackedStringArray(["tongue"]):
 		await _press("English")
 		return
-	var steps := {"earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "exo": _exo, "relay": _relay, "far": _far, "land": _land, "opening": _opening, "tour": _tour}
-	var only := PackedStringArray()
-	for argument: String in preload("res://src/dev/args.gd").list():
-		if argument.begins_with("--only="):
-			only = argument.trim_prefix("--only=").split(",")
+	if Demo.on:
+		await _demo()
+		return
 	if only.is_empty() or "net" in only:
 		await _net()
 	await _begin()
 	for step: String in steps:
 		if only.is_empty() or step in only:
+			if step == "gaze" and not only.is_empty() and "deliver" not in only:
+				# 따로 시험할 때만 첫 배달 뒤 별을 볼 수 있는 달을 준비한다.
+				_move(Schema.MOON, true, func(state: Dictionary) -> void:
+					state["mail"] = 1
+					state["bonds"][Schema.MOON] = Schema.new_bond().merged({"points": 20}, true))
+				await _landed()
+				await _wait(0.6)
 			await (steps[step] as Callable).call()
+
+
+## 체험판(--demo): 상태를 손대지 않고, 지구 → 달 → 화성 → 금성 → 달을 단추만 눌러 끝 장면까지 간다.
+func _demo() -> void:
+	_note("■ 체험판")
+	_check(_reads("체험판"), "첫 화면에 체험판이라고 적혀 있다")
+	await _press("같이 놀기")
+	await _wait(0.8)
+	_check(_find("배달 시작하기") != null and _find("행성 깃발 대결") == null and _find("같은 와이파이에서") == null, "같이 놀기에는 '둘이서 한 통'만 있다")
+	await _shot("demo_together")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	await _begin()
+	var began := Time.get_ticks_msec()
+	await _landed()
+	await _wait(0.6)
+	_check(await _walk_to_neighbour(0, 11.0), "국장님 앞까지 간다")
+	await _wait(0.3)
+	await _key(KEY_F)
+	await _wait(1.4)
+	await _press("첫 편지 받기")
+	await _wait(0.8)
+	await _press("가방에 넣기")
+	await _wait(0.5)
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	await _key(KEY_M)
+	await _wait(1.2)
+	_main.view.select("sol.mercury", true)
+	await _wait(0.8)
+	var go := _find(_go_to("sol.mercury"))
+	_check(go != null and go.disabled and _reads("이곳은 정식 게임에서 갈 수 있어요. 체험판에서는 지구, 달, 화성, 금성을 다녀요."), "수성으로는 떠날 수 없고 까닭이 적혀 있다")
+	_check(not _main.hud._trips_tool.visible, "별자리 책은 보이지 않는다")
+	await _shot("demo_map")
+	for index: int in range(Demo.LETTERS):
+		if not await _demo_letter(index):
+			return
+	_note("  세 통을 전하고 놀기까지 %d초(놀이는 저절로 한 것)" % ((Time.get_ticks_msec() - began) / 1000))
+	_check(_session().missions.current(_state())["id"] == "go:demo", "다음 할 일은 달로 돌아가는 것이다")
+	if not await _demo_fly("sol.earth.moon"):
+		return
+	var view: Node = _main.view
+	# 첫 그림을 달에서도 화성에서도 미루고 돌아왔다. 봉투에는 이웃들이 그린 두 장뿐이다
+	var told: Dictionary = _session().missions.current(_state())
+	_check(told["id"] == "show:demo" and str(_state()["mark"]).is_empty() and "세 장" not in told["hint"], "그림을 미뤘는데 세 장이 모였다고 하지 않는다")
+	_check(await _walk_to_neighbour(view.folk.find("절구"), 11.0, 24.0), "절구 앞까지 걸어간다")
+	await _wait(0.3)
+	await _key(KEY_F)
+	await _wait(4.0)
+	_check(is_instance_valid(view._drawing), "절구가 처음 만난 날의 그림을 먼저 그린다")
+	await _shot("demo_again")
+	await _press("봉투 보여 주기")
+	await _wait(1.0)
+	_check(_find("토끼 두 마리") != null and _find("봉투 돌려받기") == null, "한가운데가 비어 있으면 절구가 먼저 무엇을 그릴지 묻는다")
+	await _shot("demo_mark")
+	await _press("토끼 두 마리")
+	await _wait(2.0)
+	_check(_session().save_store.current().get("mark", "") == "rabbits", "고른 그림은 바로 저장된다")
+	await _press("봉투 보여 주기")
+	await _wait(3.4)
+	_check(view._letter.holder() == view.folk.people[view._talking]["node"], "절구가 봉투를 들고 본다")
+	_check(_reads("벌써 셋이나 모였네! 육각형 나사는 망치가 그렸고, 서쪽에서 뜨는 해는 뒤죽이 그렸지? 한가운데 그림이 이제 외롭지 않겠다."), "언제 누구와 고른 그림이든 맞는 말을 한다")
+	await _shot("demo_show")
+	await _press("봉투 돌려받기")
+	_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().has_method("done"), 4.0), "끝 장면이 펼쳐진다")
+	await _until(func() -> bool: return _main.sheet().done(), 40.0)
+	await _wait(1.4)
+	_check(_reads("체험판은 여기까지예요. 함께 배달해 줘서 고마워요."), "끝까지 저절로 흘러간다")
+	_check(is_equal_approx(_main.sheet()._back.shown, 3.0), "봉투에 그림 세 장이 모두 있다")
+	_check(_main.sheet()._back.pictures[0]["lines"] == preload("res://src/content/doodles.gd").mark("rabbits"), "한가운데에는 고른 그림(토끼 두 마리)이 있다")
+	await _shot("demo_end")
+	await _press("마을을 더 둘러보기")
+	await _wait(0.8)
+	_check(_main.sheet() == null and _reads("체험판의 편지를 모두 전했어요"), "덮으면 달에서 더 놀 수 있다")
+	await _shot("demo_after")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	_check(Touch.on or (_reads("행성 도감") and not _reads("별자리 책")), "쉬어 가는 종이의 글쇠에도 별자리 책은 없다")
+	await _shot("demo_pause")
+	await _press("처음 화면으로 가기")
+	await _wait(1.6)
+	await _press("이어서 배달하기")
+	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "다시 켜도 이어진다")
+	_check(_session().missions.current(_state())["id"] == "show:demo", "다시 켜면 끝 장면을 다시 볼 수 있다")
+	_check(int(_state()["mail"]) == Demo.LETTERS, "전한 편지는 세 통으로 남는다")
+
+
+## 앞서 다른 판(체험판)으로 하던 여행을 이어받는가. 저장을 지우지 않고 켠다(tools/takeover_check.sh).
+## 같은 사람의 저장이 사라졌을 때 '처음 온 사람'이 통과하면 안 된다. 어느 판에서 무엇을 기다리는지 먼저 정한다.
+func _takeover(part: String) -> void:
+	_note("■ 이어받기(%s)" % ("체험판" if Demo.on else "정식 게임"))
+	if not _check(part in ["takeover", "takeover_demo", "takeover_full", "takeover_saved", "takeover_empty"] and (part == "takeover" or Demo.on == (part == "takeover_demo")), "기대한 판과 검사 단계가 맞다(%s)" % part):
+		return
+	_main.show_title()
+	await _wait(1.6)
+	var store: RefCounted = _session().save_store
+	if part == "takeover_empty":
+		_check(not store.has_save() and store.shelf().is_empty() and _find("이어서 배달하기") == null and _find("지난 여행 꺼내기") == null, "처음 온 사람에게는 다른 사람의 여행이 보이지 않는다")
+		await _shot("takeover_nobody")
+		return
+	var kept: Dictionary = store.load_state()["state"]
+	var saved := part == "takeover_saved"
+	var expected := Demo.LETTERS + (1 if saved else 0)
+	if not _check(int(kept.get("mail", -1)) == expected and kept.get("mark") == "rabbits" and kept["ship"]["body_id"] == ("sol.mercury" if saved else Schema.MOON), "편지 %d통과 토끼 그림, 마지막 마을이 저장에 있다" % expected):
+		return
+	await _shot("takeover_title")
+	await _press("이어서 배달하기")
+	if not _check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 8.0), "하던 자리에서 이어진다"):
+		return
+	_check(_state()["hero"] == kept["hero"] and int(_state()["mail"]) == expected and _state()["bonds"] == kept["bonds"] and _state()["world_seed"] == kept["world_seed"] and _state()["mark"] == kept["mark"], "집배원, 편지, 이웃, 세계와 그림이 그대로이다")
+	await _landed()
+	await _wait(0.6)
+	if saved:
+		await _shot("takeover_saved")
+		return
+	if Demo.on:
+		_check(_session().missions.current(_state())["id"] == "show:demo", "체험판을 새로 켜면 달에서 끝 장면을 다시 볼 수 있다")
+		return
+	var post: Dictionary = _session().worlds.letter(Demo.LETTERS)
+	if not _session().navigation.quote(_state(), post["to"])["ok"]:
+		await _play_here("takeover_game")
+	if not await _demo_fly(post["to"]):
+		return
+	var view: Node = _main.view
+	_check(await _walk_to_neighbour(view.folk.find(post["to_name"]), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
+	await _wait(0.3)
+	await _meet("")
+	await _press("편지 건네기")
+	await _wait(1.0)
+	await _press("답장 받기")
+	await _wait(1.0)
+	await _press("답장 챙기기")
+	await _wait(0.8)
+	await _shot("takeover_letter")
+	var now: Dictionary = store.load_state()["state"]
+	_check(int(_state()["mail"]) == Demo.LETTERS + 1 and int(now.get("mail", -1)) == Demo.LETTERS + 1 and now["ship"]["body_id"] == "sol.mercury", "정식 게임에서 네 번째 편지를 %s에게 전했고 저장됐다" % post["to_name"])
+	_check(now.get("mark") == "rabbits", "체험판에서 고른 그림이 그대로이다")
+
+
+## 다음 편지를 받을 곳으로 날아가 전하고, 이웃과 한 판 논다
+func _demo_letter(index: int) -> bool:
+	var post: Dictionary = _session().worlds.letter(index)
+	_note("■ 체험판: %s에게 가는 편지" % post["to_name"])
+	if not await _demo_fly(post["to"]):
+		return false
+	var view: Node = _main.view
+	_check(await _walk_to_neighbour(view.folk.find(post["to_name"]), 11.0, 24.0), "%s 앞까지 걸어간다" % post["to_name"])
+	await _wait(0.3)
+	await _meet("demo_meet" if index == 0 else "")
+	await _press("편지 건네기")
+	await _wait(1.0)
+	await _press("답장 받기")
+	await _wait(1.0)
+	if not _check(int(_state()["mail"]) == index + 1, "편지를 전했다(%d통)" % (index + 1)):
+		return false
+	await _press("답장 챙기기")
+	await _wait(0.6)
+	# 그림을 고르지 않고 세 번 모두 덮고 지나간다. 그래도 끝 장면에는 고르지 않은 그림이 나오지 않아야 한다
+	_check(_find("토끼 두 마리") != null, "봉투에 그릴 그림을 묻는다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and str(_state()["mark"]).is_empty(), "고르지 않고 덮을 수 있다")
+	await _key(KEY_F)
+	await _wait(1.0)
+	if index == 0:
+		_check(_find("봉투에 그림 그리기") != null, "절구에게 다시 말을 걸면 그림부터 권한다")
+		await _shot("demo_blank")
+		await _press("다른 이야기 하기")
+		await _wait(0.5)
+	await _play_here("demo_game_%d" % index)
+	var next: String = _session().bond.delivery(_state())["to"]
+	if not _session().navigation.quote(_state(), next)["ok"]:
+		# 안내대로 다른 이웃 하나와 인사하면 우체국이 우표값을 낸다
+		_check(await _walk_to_neighbour(1 if view.folk.find(post["to_name"]) != 1 else 2, 9.0, 24.0), "새 이웃에게 간다")
+		await _wait(0.3)
+		await _key(KEY_F)
+		await _wait(1.0)
+		await _key(KEY_ESCAPE)
+		await _wait(0.6)
+	return _check(_session().navigation.quote(_state(), next)["ok"], "다음 곳으로 떠날 수 있다(%s, 연료 %d)" % [next, int(_state()["ship"]["fuel"])])
+
+
+func _demo_fly(target: String) -> bool:
+	if _main.view.get("folk") != null and not _main.map_open():
+		await _key(KEY_M)
+		await _wait(1.2)
+	_main.view.select(target, true)
+	await _wait(0.8)
+	await _leave(target)
+	if not _check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.FLIGHT, 6.0), "%s: 떠난다" % target):
+		return false
+	await _wait(1.2)
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 20.0), "%s: 닿는다" % target)
+	await _wait(1.4)
+	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name(target)))
+	var landed := await _until(func() -> bool: return _main._view_kind == "surface:" + target, 6.0)
+	await _landed()
+	await _wait(0.8)
+	return _check(landed, "%s: 내린다" % target)
+
+
+## 주소가 지워진 편지: 국장님의 쪽지로 맡아서, 가방 속 이웃들과 견주고, 엉뚱한 곳과 맞는 곳에 차례로 보여 준 다음 우체국의 분류대에 꽂는다.
+func _lost() -> void:
+	_note("■ 주소가 지워진 편지")
+	var greet := func(state: Dictionary) -> void:
+		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus"]:
+			var bond := Schema.new_bond()
+			bond.merge({"greeted": range(_session().balance.native_count(place)), "plays": 1}, true)
+			state["bonds"][place] = bond
+			if place not in state["discovered"]:
+				state["discovered"].append(place)
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		greet.call(state)
+		state["mail"] = 4
+		state["slips"] = []
+		state["lost"] = Schema.new_lost())
+	await _landed()
+	_check(await _until(func() -> bool: return _find("편지 살펴보기") != null, 14.0), "국장님이 지워진 편지를 맡아 달라는 쪽지를 보낸다")
+	await _wait(0.4)
+	await _shot("lost_slip")
+	await _press("편지 살펴보기")
+	await _wait(1.0)
+	var held: String = _state()["lost"]["held"]
+	if not _check(not held.is_empty(), "지워진 편지를 맡았다"):
+		return
+	var to: String = LostMail.of(held)["to"]
+	await _shot("lost_letter")
+	await _tap_cell(_main.sheet()._cards[to])
+	await _wait(0.4)
+	await _press("지도에서 찾아가기")
+	await _wait(1.0)
+	_check(_main.map_open(), "지도에서 고른 이웃을 보여 준다")
+	_main.close_map()
+	await _wait(0.4)
+	for place: String in [["sol.mars", "sol.venus"][int(to == "sol.mars")], to]:
+		_move(place, true)
+		await _landed()
+		_check(await _walk_to_neighbour(0, 11.0, 30.0), "%s 이웃 앞까지 걸어간다" % place)
+		await _wait(0.3)
+		await _key(KEY_F)
+		await _wait(1.0)
+		await _press("지워진 봉투 보여 주기")
+		await _wait(1.8)
+		var found: bool = held in _state()["lost"]["done"]
+		_check(found == (place == to), "받는 이가 %s" % ("맞다" if place == to else "아니다"))
+		await _shot("lost_right" if place == to else "lost_wrong")
+		if place == to:
+			var sheet: Control = _main.sheet()
+			var room: float = sheet.panel.global_position.y / sheet.get_viewport_rect().size.y
+			_check(room >= _main.view.walker.TALK_LONG, "소인이 찍힐 때 둘이 기뻐 뛸 자리가 있다(위쪽 %.1f%%)" % (room * 100.0))
+			await _press("편지 읽어 주기")
+			await _wait(0.8)
+			await _press("답장 받기")
+			await _wait(0.8)
+			await _shot("lost_reply")
+			await _press("답장 챙기기")
+			await _wait(0.4)
+		else:
+			_check(_reads("이곳의 그림과 글자"), "그곳의 그림과 글자를 보여 준다")
+		_main.close_sheet()
+		await _wait(0.4)
+	_move(Schema.EARTH, true)
+	await _landed()
+	_check(await _walk_to(_main.view.world.rack_at.origin.normalized(), 5.0, 40.0), "우체국 옆 분류대까지 걸어간다")
+	await _wait(0.4)
+	if Touch.on:
+		_main.view._walk_to_pin("rack")          # 손가락으로 분류대를 누른 것처럼
+	else:
+		await _key(KEY_F)
+	_check(await _until(func() -> bool: return int(_state()["lost"]["shelf"]) == 1, 3.0), "찾은 봉투를 분류대에 꽂는다")
+	await _wait(1.6)
+	await _shot("lost_rack")
+	await _wait(1.6)
+	_main.view.use()
+	await _wait(1.0)
+	await _shot("lost_shelf")
+	_check(_reads("오는 길에 주소가 지워진 편지들이에요. 하나를 꺼내 주인을 찾아 줘요."), "분류대에서 다음 편지를 고른다")
+	_main.close_sheet()
+	await _wait(0.4)
+
+
+## 마지막 편지를 국장님께 전하면 이웃들의 그림이 가득한 첫 봉투가 돌아온다. 우표첩에서 다시 꺼내 볼 수 있다.
+func _come_home() -> void:
+	_note("■ 첫 편지가 돌아오는 날")
+	var last: int = _session().worlds.delivery_count() - 1
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		var bond := Schema.new_bond()
+		bond.merge({"greeted": range(_session().balance.native_count(Schema.EARTH)), "plays": 1}, true)
+		state["bonds"][Schema.EARTH] = bond
+		state["mail"] = last
+		state["mark"] = "hands")
+	var view: Node = _main.view
+	await _landed()
+	var who: int = view.folk.find(_session().worlds.delivery(last)["to_name"])
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "국장님 앞까지 걸어간다")
+	await _wait(0.3)
+	await _key(KEY_F)
+	await _wait(1.0)
+	await _press("편지 건네기")
+	await _wait(0.6)
+	await _press("답장 받기")
+	await _wait(0.6)
+	_check(int(_state()["mail"]) == last + 1, "마지막 편지를 전했다")
+	await _press("돌아온 봉투 열기")
+	await _wait(1.2)
+	var story: Control = _main.sheet()
+	if not _check(story != null and story.has_method("hurry"), "서윤의 봉투가 돌아온다"):
+		return
+	await _shot("home_front")
+	for beat: int in range(90):
+		if story.done():
+			break
+		if beat % 2 == 0:
+			await _click(Vector2(960, 420))
+		else:
+			await _key(KEY_SPACE)
+		if beat == 24:
+			await _shot("home_back")
+	# 번역은 두 줄이 한 문장이다. 뒷줄만 따로 옮기면 검사 자체가 빠진 글을 만든다.
+	var last_words := Say.tight(Say.t("할머니가 잊어버린 소원을\n이렇게 많은 별이 기억하고 있었어요."))
+	_check(story.done() and story._words.is_visible_in_tree() and story._words.text == last_words, "눌러서 끝까지 읽고 마지막 두 줄을 모두 본다")
+	await _wait(1.6)
+	await _shot("home_picture")
+	await _press("마음껏 여행하기")
+	await _wait(0.6)
+	_check(_main.sheet() == null and _session().missions.current(_state()).is_empty(), "덮으면 자유롭게 다닌다")
+	await _key(KEY_B)
+	await _wait(0.8)
+	await _press("서윤의 봉투 보기")
+	await _wait(0.8)
+	await _shot("home_envelope")
+	_check(_envelope_visible(), "모든 편지를 보낸 뒤에도 봉투와 세 단추가 보인다")
+	await _press("앞면 보기")
+	await _wait(0.4)
+	_check(_find("뒷면 보기") != null and _find("봉투가 돌아간 날 다시 보기") != null, "봉투의 앞뒤를 보고 그날을 다시 볼 수 있다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	var saved: Dictionary = _session().router.snapshot()
+	var earlier := saved.duplicate(true)
+	earlier["mail"] = 2
+	earlier["mark"] = ""
+	if _check(_session().router.restore(earlier), "그림을 미루고 두 통을 전했을 때"):
+		await _late_envelope()
+		if _main.sheet() != null:
+			_main.close_sheet()
+		_check(_session().router.restore(saved), "마지막 편지를 보낸 여행으로 돌아간다")
+
+
+## 자동으로 굴려서 단추를 찾기 전에, 처음 보이는 그대로 잰다.
+func _envelope_visible() -> bool:
+	var page: Control = _main.sheet()
+	if page == null or not page.has_method("setup_envelope"):
+		return false
+	var area := get_viewport().get_visible_rect().intersection(page.panel.get_global_rect())
+	if is_instance_valid(page._scroll):
+		area = area.intersection(page._scroll.get_global_rect())
+	for part: Control in [page._holder, page._words, page._acts]:
+		if not part.is_visible_in_tree() or not area.grow(1.0).encloses(part.get_global_rect()):
+			return false
+	return true
+
+
+func _late_envelope() -> void:
+	await _key(KEY_B)
+	await _wait(0.8)
+	await _press("봉투에 그림 그리기")
+	await _wait(0.8)
+	var page: Control = _main.sheet()
+	if not _check(page != null and page.has_method("setup_envelope"), "우표첩에서 미룬 그림을 고른다"):
+		return
+	var old: String = page.subheading.text
+	await _shot("envelope_pick")
+	_check(_envelope_visible(), "봉투와 설명과 세 그림이 굴리지 않아도 보인다")
+	await _press("토끼 두 마리", page)
+	await _wait(0.6)
+	if not _check(_state()["mark"] == "rabbits" and _main.sheet() == page, "그 자리에서 토끼 두 마리를 그렸다"):
+		return
+	_check(page.subheading.text != old and "2" in page.subheading.text, "닫지 않아도 방금 보탠 그림까지 두 장을 센다")
+	_check(_envelope_visible(), "고른 뒤에도 앞면 보기와 우표첩이 보인다")
+	await _shot("envelope_picked")
+	await _press("앞면 보기", page)
+	await _wait(0.5)
+	_check(_find("뒷면 보기", page) != null and _envelope_visible(), "서윤의 그림에서도 뒤집는 단추가 보인다")
+
+
+func _send_pad(device: int, button: JoyButton, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _pad(device: int, button: JoyButton) -> void:
+	for down: bool in [true, false]:
+		_send_pad(device, button, down)
+		for _frame_: int in range(3):
+			await get_tree().process_frame
+
+
+func _tilt(device: int, push: Vector2) -> void:
+	for axis: Array in [[JOY_AXIS_LEFT_X, push.x], [JOY_AXIS_LEFT_Y, push.y]]:
+		var event := InputEventJoypadMotion.new()
+		event.device = device
+		event.axis = axis[0]
+		event.axis_value = axis[1]
+		Input.parse_input_event(event)
+	for _frame_: int in range(3):
+		await get_tree().process_frame
+
+
+func _finger(number: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = number
+	event.position = get_viewport().get_final_transform() * at
+	event.pressed = down
+	Input.parse_input_event(event)
+	for _frame_: int in range(3):
+		await get_tree().process_frame
+
+
+func _play_two(game: String, start: bool = true) -> Control:
+	# 방을 열면 앞 화면이 사라진다. 기다리는 함수에 그림 자체를 남기지 않는다.
+	var before: int = _main.view.get_instance_id()
+	_main.enter_room({"heroes": ["haru", "kkomul"], "seed": 11, "game": game})
+	_check(await _until(func() -> bool:
+		return is_instance_valid(_main.view) and _main.view.get_instance_id() != before and is_instance_valid(_main.sheet()) and _main.sheet().get("phase") == "intro"
+	, 8.0), "두 사람이 고른 놀이의 첫 종이가 열렸다(%s)" % game)
+	await _wait(0.8)
+	var sheet: Control = _main.sheet()
+	if start:
+		sheet.start_play()
+		await _until(func() -> bool: return sheet.phase == "play", 6.0)
+	return sheet
+
+
+## 화면에 보이는 엄지 단추들. [자리, 단추]
+func _thumbs_of(sheet: Control) -> Array:
+	if sheet._thumbs == null or not sheet._thumbs.is_visible_in_tree():
+		return []
+	return sheet._thumbs._parts.filter(func(made: Control) -> bool: return made.is_visible_in_tree()).map(func(made: Control) -> Array: return [made.get_meta("who"), made])
+
+
+## 한 기기에 둘이 앉아 한 사람은 화면(컴퓨터에서는 글쇠판)으로, 한 사람은 게임패드로 한다. 진짜 게임패드 대신 같은 소식을 보낸다.
+func _pads() -> void:
+	const PAD := 5
+	_note("■ 한 사람은 게임패드로")
+	_note("  검사 전 Godot이 보고 있는 게임패드 %d개. 아래 입력은 검사에서 보낸다." % Input.get_connected_joypads().size())
+	_main.show_title()
+	await _wait(1.2)
+	var first := get_viewport().gui_get_focus_owner()
+	await _pad(PAD, JOY_BUTTON_DPAD_DOWN)
+	var next := get_viewport().gui_get_focus_owner()
+	_check(first != null and next != null and next != first, "게임패드로 다음 단추로 옮겨 간다")
+	_main.open_together("here")
+	await _wait(0.8)
+	await _shot("pads_before")
+	var paper: Control = _main.sheet()
+	await _pad(PAD, JOY_BUTTON_A)
+	_check(_main.sheet() == paper, "게임패드를 처음 만지면 자리만 맡고, 종이의 단추는 누르지 않는다")
+	_check(Seats.by_pad(1) and not Seats.by_pad(0), "게임패드를 만지면 오른쪽 자리를 맡는다")
+	_check(_reads("게임패드"), "같이 놀기 종이에 게임패드라고 적힌다")
+	await _shot("pads_seated")
+	var sheet := await _play_two("tops", false)
+	await _shot("pads_intro")
+	await _pad(PAD, JOY_BUTTON_A)
+	_check(sheet.phase != "intro", "게임패드로 시작하기를 누른다")
+	if sheet.phase == "intro":
+		sheet.start_play()
+	await _until(func() -> bool: return sheet.phase == "play", 6.0)
+	await _shot("pads_tops")
+	# 둘이 한꺼번에: 왼쪽은 화면의 막대나 D, 오른쪽은 게임패드의 막대
+	var seen := _thumbs_of(sheet)
+	if Touch.on:
+		_check(seen.size() == 2 and seen.all(func(one: Array) -> bool: return one[0] == 0), "화면에는 손가락으로 하는 사람의 단추만 남는다")
+		var pad: Control = seen[0][1]
+		await _finger(1, pad.home() + Vector2(Touch.mm(7.0), 0), true)
+	else:
+		_send_key(KEY_D, true)
+	await _tilt(PAD, Vector2(-1, 0))
+	_check(sheet.held_by[0].has("right") and sheet.held_by[1].has("left"), "두 사람이 한꺼번에 서로 다른 쪽으로 움직인다")
+	_check(not Touch.on or _thumbs_of(sheet).size() == 2, "한 사람이 게임패드를 써도 옆 사람의 화면 단추는 그대로 있다")
+	# 기울인 채로 게임패드가 끊긴다
+	Input.joy_connection_changed.emit(PAD, false)
+	await _wait(0.4)
+	_check(sheet.held_by[1].is_empty() and sheet.held_by[0].has("right"), "기울인 채 끊긴 막대만 놓이고, 옆 사람이 누르던 것은 이어진다")
+	_check(_reads("게임패드가 끊겼어요. 화면의 단추로 이어서 해요." if Touch.on else "게임패드가 끊겼어요. 글쇠로 이어서 해요."), "끊긴 것과 이어서 하는 법을 알려 준다")
+	_check(not Touch.on or _thumbs_of(sheet).size() == 4, "두 사람의 화면 단추가 모두 돌아온다")
+	await _shot("pads_lost")
+	if Touch.on:
+		await _finger(1, Vector2(400, 900), false)
+	else:
+		_send_key(KEY_D, false)
+	# 하는 가운데 다시 잡으면 옆 사람의 단추는 움직이지 않는다
+	seen = _thumbs_of(sheet)
+	var places := seen.filter(func(one: Array) -> bool: return one[0] == 0).map(func(one: Array) -> Vector2: return one[1].global_position)
+	await _pad(PAD, JOY_BUTTON_LEFT_SHOULDER)
+	seen = _thumbs_of(sheet)
+	_check(not Touch.on or (seen.size() == 2 and seen.map(func(one: Array) -> Vector2: return one[1].global_position) == places), "놀이하는 가운데 잡아도 옆 사람의 단추는 제자리에 있다")
+	# 누르기만 하는 놀이: 화면 어디를 눌러도 손가락으로 하는 사람의 것이다
+	sheet = await _play_two("tug")
+	await _wait(1.0)
+	if Touch.on:
+		await _finger(1, get_viewport().get_visible_rect().size * Vector2(0.7, 0.5), true)
+		_check(sheet.held_by[0].has("act") and not sheet.held_by[1].has("act"), "화면을 혼자 쓰는 사람은 어디를 눌러도 된다")
+		await _finger(1, Vector2(400, 500), false)
+	_send_pad(PAD, JOY_BUTTON_A, true)
+	await _wait(0.1)
+	_check(sheet.held_by[1].has("act") and not sheet.held_by[0].has("act"), "게임패드의 아래쪽 단추는 오른쪽 사람의 것이다")
+	_send_pad(PAD, JOY_BUTTON_A, false)
+	await _shot("pads_tug")
+	# 둘 다 게임패드로
+	await _pad(PAD + 1, JOY_BUTTON_LEFT_SHOULDER)
+	_check(Seats.by_pad(0) and Seats.by_pad(1) and Seats.seat_of(PAD) == 1, "두 번째 게임패드는 남은 자리를 맡고, 첫 번째는 옮겨 앉지 않는다")
+	_check(_thumbs_of(sheet).is_empty(), "둘 다 게임패드면 화면의 단추가 없다")
+	Input.joy_connection_changed.emit(PAD + 1, false)
+	# 둘이서 한 통: 게임패드로 우표를 고르는 사람에게는 고르는 자리가 보인다
+	for game: String in ["pairmail", "rps"]:
+		sheet = await _play_two(game)
+		if game == "pairmail":
+			await _until(func() -> bool: return sheet._step == "work", 12.0)
+			var sorter: int = sheet.mail.sorter()
+			_check((sheet._halves[sorter].cursor.x >= 0) == (not Touch.on or sorter == 1), "고르는 자리는 게임패드나 글쇠로 하는 사람에게만 보인다")
+		await _wait(0.6)
+		await _shot("pads_" + game)
+	_main.open_together("here")
+	await _wait(0.8)
+	await _pad(PAD, JOY_BUTTON_LEFT_SHOULDER)
+	await _pad(PAD, JOY_BUTTON_B)
+	await _wait(0.4)
+	_check(_main.sheet() == null, "게임패드의 오른쪽 단추로 종이를 닫는다")
+	Input.joy_connection_changed.emit(PAD, false)
+	Seats.clear()
+	_main.show_title()
+	await _wait(1.0)
 
 
 ## 오프닝: 설정에서 다시 보고, 단추로 건너뛰고, 끝까지 두면 저절로 첫 화면이 된다.
@@ -527,7 +1125,11 @@ func _names(world: RefCounted) -> void:
 	await _wait(0.8)
 	await _press("유럽")
 	await _wait(0.4)
-	_check(_find("폴란드") != null and _find("칠레") == null, "대륙을 고르면 그 대륙의 나라만 보인다")
+	const Countries := preload("res://src/content/countries.gd")
+	var poland := Countries.name_of("PL")
+	var chile := Countries.name_of("CL")
+	_check(not poland.is_empty() and not chile.is_empty() and poland != chile and _find(poland) != null and _find(chile) == null, "유럽 목록에 %s가 있고 %s는 없다" % [poland, chile])
+	await _shot("regions")
 	await _press("지구")
 	await _wait(1.0)
 	await _press("순위표에 올리기")
@@ -607,18 +1209,55 @@ func _begin() -> void:
 	await _press(Say.t("%s 함께 떠나기") % Korean.josa(_session().worlds.hero(hero)["name"], "와"))
 	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "지구에 내려선다")
 	_check(_session().hero_id() == hero, "고른 집배원으로 시작한다")
+	_note("  시작 세계 번호 %d" % int(_state()["world_seed"]))
+
+
+## 처음에는 국장님만 가리킨다. 그래도 로켓을 직접 누르면 M과 같은 지도가 열려야 한다.
+func _rocket() -> void:
+	_note("■ 로켓을 눌러 지도만 보고 돌아오기")
+	if not _check(await _landed(), "지도 검사 전에 지구에 내려선다"):
+		return
+	var view: Node = _main.view
+	var camera: Camera3D = view.walker.camera
+	await _steady(camera)
+	_check(view._use.get("kind", "") != "ship" and not _state()["first_letter"], "먼저 떠나라고 재촉하지 않는다")
+	var free := true
+	for y: float in [6.0, 8.5, 11.0, 14.0]:
+		var spot := camera.unproject_position(PlanetMap.to_sphere(0, 0, y))
+		if view._body_at(spot) == "ship" and not view._pins.key_at(spot).is_empty():
+			_note("  로켓 %.1f m에 %s 이름표가 겹친다" % [y, view._pins.key_at(spot)])
+			free = false
+	_check(free, "로켓 몸통과 국장님 이름표를 따로 누를 수 있다")
+	var tap := Vector2.INF
+	for height: float in [8.5, 6.0, 11.0, 14.0]:
+		var at := camera.unproject_position(PlanetMap.to_sphere(0, 0, height))
+		if view._body_at(at) == "ship" and view._pins.key_at(at).is_empty() and get_viewport().get_visible_rect().has_point(at):
+			tap = at
+			break
+	if not _check(tap != Vector2.INF, "로켓 몸통이 보인다"):
+		return
+	await _shot("rocket_first")
+	await _click(tap)
+	if not _check(await _until(func() -> bool: return _main._view_kind == "cosmos", 5.0), "로켓 몸통 %s을 직접 누르면 지도가 열린다" % tap):
+		return
+	await _wait(0.8)
+	_check(_main.view.pick == "sol.earth.moon" and not _state()["first_letter"], "달이 먼저 보이고 아직 첫 편지를 받지 않았다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.8)
+	_check(_main.view.get("_landing") == false and not _state()["first_letter"], "Esc로 지도를 접으면 착륙 장면 없이 지구다")
 
 
 func _earth() -> void:
 	_note("■ 지구: 걷기, 인사, 가위바위보")
 	var view: Node = _main.view
-	_check(await _until(func() -> bool: return not view._landing, 6.0), "로켓에서 내린다")
+	_check(await _landed(), "로켓에서 내린다")
 	await _wait(0.6)
 	_check(_main.hud.help_shown(), "처음에는 조작법이 보인다")
 	await _shot("earth")
 	var start: float = view.walker.walked
 	await _hold(KEY_W, 0.9)
 	_check(view.walker.walked - start > 12.0, "W 로 걷는다(%.0f m)" % (view.walker.walked - start))
+	_check(view.walker.walked - start <= view.walker.SPEED * (0.9 + SLOWEST * 2.0), "W를 놓은 뒤까지 계속 걷지 않는다")
 	await _key(KEY_SPACE)
 	_check(view.walker.hero.is_hopping(), "Space 로 뛴다")
 	await _wait(0.8)
@@ -630,11 +1269,17 @@ func _earth() -> void:
 	_check(view.walker.reach > reach * 1.2, "휠로 멀리 본다")
 	await _wheel(Vector2(960, 420), false, 3)
 	await _steady(view.walker.camera)
+	await _shot("earth_aim")
 	start = view.walker.walked
-	await _click(_bare_ground(view))
+	var tap := _bare_ground(view)
+	if not _check(tap != Vector2.INF, "화면에서 손으로 누를 맨땅을 찾는다"):
+		return
+	await _click(tap)
 	await _wait(1.0)
+	await _shot("earth_walk")
+	_check(_main.sheet() == null, "맨땅 %s을 누르면 다른 종이가 열리지 않는다" % tap)
 	_check(view.walker.walked > start + 2.0, "땅을 누르면 걸어간다(%.0f m)" % (view.walker.walked - start))
-	_check(await _walk_to(view.folk.way_of(0), 11.0), "국장님 앞까지 간다")
+	_check(await _walk_to_neighbour(0, 11.0), "국장님 앞까지 간다")
 	await _wait(0.3)
 	_check(_main.hud._prompt.visible, "가까이 가면 할 일이 뜬다")
 	await _key(KEY_F)
@@ -650,7 +1295,7 @@ func _earth() -> void:
 	await _shot("talk_again")
 	await _press("첫 편지 받기")
 	await _wait(1.2)
-	_check(_main.sheet()._page == "hand" and _main.hud.modulate.a < 0.05, "국장님이 서윤의 편지를 건네고, 그동안 이름표는 물러난다")
+	_check(_main.sheet() != null and _main.sheet().get("_page") == "hand" and _main.hud.modulate.a < 0.05, "국장님이 서윤의 편지를 건네고, 그동안 이름표는 물러난다")
 	await _shot("first_letter")
 	await _press("가방에 넣기")
 	await _wait(0.6)
@@ -662,6 +1307,8 @@ func _earth() -> void:
 
 ## 펼쳐진 이야기 종이에서 놀이를 열어 끝까지 해 본다.
 func _play_here(name_: String) -> void:
+	if not _check(_main.sheet() != null and _main.sheet().get("_acts") != null, "놀이를 고를 대화가 열렸다"):
+		return
 	var play: Button = null
 	for child: Node in _main.sheet()._acts.get_children():
 		if child is Button and child.has_meta("wait"):
@@ -695,6 +1342,15 @@ func _play_out(name_: String) -> void:
 
 func _chart() -> void:
 	_note("■ 지도: 여덟 넓이와 고르기")
+	await _landed()
+	var here: Vector3 = _main.view.walker.normal
+	var facing: Vector3 = _main.view.walker.ahead
+	var reach: float = _main.view.walker.reach
+	var tilt: float = _main.view.walker.tilt
+	var walked: float = _main.view.walker.walked
+	var prints: int = _main.view.walker._print_count
+	var tracks: PackedFloat32Array = _main.view.walker._prints.buffer
+	var people: Array = _main.view.folk.ways()
 	await _key(KEY_M)
 	await _wait(1.6)
 	var view: Node = _main.view
@@ -749,12 +1405,23 @@ func _chart() -> void:
 	await _shot("map_host")
 	await _key(KEY_M)
 	await _wait(1.0)
-	_check(str(_main._view_kind).begins_with("surface"), "M 으로 지도를 접고 땅으로 돌아온다")
+	if not _check(str(_main._view_kind).begins_with("surface"), "M 으로 지도를 접고 땅으로 돌아온다"):
+		return
+	var back: Node = _main.view.walker
+	_check(not _main.view._landing, "지도만 접었으면 다시 착륙하지 않는다")
+	_check(back.distance_to(here) < 0.5 and is_equal_approx(back.walked, walked), "걷던 자리에 바로 선다(차이 %.2f m)" % back.distance_to(here))
+	_check(facing.angle_to(back.ahead) < 0.01 and is_equal_approx(back.reach, reach) and is_equal_approx(back.tilt, tilt), "둘러보던 방향·거리·기울기를 그대로 둔다")
+	_check(prints == back._print_count and (prints == 0 or back._prints.buffer == tracks), "걸어온 발자국 %d개가 같은 자리에 남는다" % prints)
+	for index: int in range(people.size()):
+		var gap: float = PlanetMap.RADIUS * people[index].angle_to(_main.view.folk.way_of(index))
+		if (people[index] as Vector3).angle_to(here) * PlanetMap.RADIUS < 20.0:
+			_check(gap < 0.1, "곁의 이웃 %d이 집 앞으로 순간이동하지 않는다(%.2f m)" % [index, gap])
+	await _shot("map_fold")
 
 
 func _fly_to_moon() -> void:
 	_note("■ 달까지 날기")
-	await _until(func() -> bool: return not _main.view._landing, 5.0)
+	await _landed()
 	await _key(KEY_M)
 	await _wait(1.4)
 	var fuel: int = int(_state()["ship"]["fuel"])
@@ -816,14 +1483,14 @@ func _deliver() -> void:
 	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name("sol.earth.moon")))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:sol.earth.moon", 4.0), "달에 내린다")
 	var view: Node = _main.view
-	await _until(func() -> bool: return not view._landing, 6.0)
+	await _landed()
 	await _wait(0.8)
 	await _shot("moon")
 	var post: Dictionary = _session().bond.delivery(_state())
 	var who: int = view.folk.find(post["to_name"])
 	if not _check(who >= 0, "받는 이가 이곳에 있다(%s)" % post["to_name"]):
 		return
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "받는 이 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "받는 이 앞까지 걸어간다")
 	await _wait(0.3)
 	await _meet("first_contact")
 	await _press("편지 건네기")
@@ -836,6 +1503,13 @@ func _deliver() -> void:
 	var held: int = _main._late_toasts.size()
 	_check(_main._toasts.get_child_count() == 0 and _main.hud.modulate.a < 0.05 and held > 0, "답장을 읽는 동안에는 알림(%d장)과 이름표가 하늘을 가리지 않는다" % held)
 	await _press("답장 챙기기")
+	await _wait(0.5)
+	await _shot("mark")
+	await _press("토끼 두 마리")
+	await _wait(1.8)
+	_check(_state()["mark"] == "rabbits", "서윤의 봉투에 그릴 그림을 절구와 함께 고른다")
+	await _shot("mark_drawn")
+	await _press("봉투 챙기기")
 	await _wait(0.4)
 	_check(_main._toasts.get_child_count() == 0 and _main.hud.modulate.a < 0.05, "이웃이 놀자고 할 때도 둘의 얼굴이 가려지지 않는다")
 	_check(_session().missions.current(_state())["id"] == "play:d01", "답장을 챙기면 다음 편지보다 먼저 이웃이 놀자고 한다")
@@ -855,8 +1529,13 @@ func _deliver() -> void:
 func _gaze() -> void:
 	_note("■ 이웃과 별 보기")
 	var view: Node = _main.view
+	if not _check(_state()["ship"]["body_id"] == Schema.MOON and view.get("yard") != null, "달에서 별을 본다"):
+		return
+	var piles: Array = view.yard.piles.duplicate()
+	var positions := piles.map(func(pile: Node3D) -> Transform3D: return pile.transform)
+	_check(not piles.is_empty() and piles.all(func(pile: Node3D) -> bool: return pile.is_visible_in_tree()), "달에 내려 걸을 때는 광물 더미가 보인다")
 	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "이웃 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "이웃 앞까지 걸어간다")
 	await _wait(0.4)
 	await _meet()
 	var before: Dictionary = Schema.bond_of(_state(), "sol.earth.moon")
@@ -865,6 +1544,7 @@ func _gaze() -> void:
 		return
 	await _wait(1.0)
 	_check(get_viewport().get_camera_3d() == view.gazing.camera and not view.walker.visible, "카메라가 돗자리 뒤로 옮겨 간다")
+	_check(piles.all(func(pile: Node3D) -> bool: return not pile.is_visible_in_tree()), "별을 볼 때는 광물 더미가 돗자리를 비킨다")
 	await _press("첫 별자리 보기")
 	_check(await _until(func() -> bool: return view.gazing.drawn(), 9.0), "이웃의 별자리가 끝까지 이어진다")
 	await _shot("gaze")
@@ -880,6 +1560,34 @@ func _gaze() -> void:
 	_check(await _until(func() -> bool: return view.gazing == null, 3.0), "별 보기를 마친다")
 	await _wait(0.7)
 	_check(get_viewport().get_camera_3d() == view.walker.camera and view.walker.visible and _main.sheet() == null, "걷던 자리로 돌아온다")
+	# 별 보기를 덮고 같은 장면 안에서 무대로 옮길 때 이전 카메라가 뒤늦게 돌아오지 않는다.
+	view.gaze(who)
+	await _wait(0.6)
+	_main.close_sheet()
+	view.gaze(who)
+	await _wait(0.8)
+	_check(view.gazing != null and get_viewport().get_camera_3d() == view.gazing.camera and not view.walker.visible, "별 보기를 곧바로 다시 열어도 새 돗자리가 남는다")
+	_main.close_sheet()
+	await _wait(0.7)
+	view.gaze(who)
+	await _wait(0.6)
+	_main.close_sheet()
+	view.play_game(who, 0, "tuho")
+	await _wait(1.1)
+	_check(view.gazing == null and view.stage != null and get_viewport().get_camera_3d() == view.stage.camera and not view.walker.visible, "별 보기 직후 투호로 바꾸면 무대가 보인다")
+	_check(piles.all(func(pile: Node3D) -> bool: return not pile.is_visible_in_tree()), "곧바로 놀이를 해도 더미가 발밑에 나타나지 않는다")
+	await _shot("gaze_tuho")
+	_main.close_sheet()
+	await _wait(0.8)
+	_check(view.stage == null and view.walker.visible and get_viewport().get_camera_3d() == view.walker.camera, "놀이까지 마치면 걷던 자리로 돌아온다")
+	_check(piles == view.yard.piles and piles.all(func(pile: Node3D) -> bool: return pile.is_visible_in_tree())
+			and positions == piles.map(func(pile: Node3D) -> Transform3D: return pile.transform), "놀이를 접으면 같은 광물 더미가 제자리에 보인다")
+	view.gaze(who)
+	_main.close_sheet()
+	view.gaze(who)
+	_main.close_sheet()
+	await _wait(0.8)
+	_check(view.gazing == null and view.walker.visible and get_viewport().get_camera_3d() == view.walker.camera, "다시 펼친 돗자리까지 곧바로 접으면 걷는다")
 
 
 ## 이웃 곁에서 춤추기: 이웃이 보여 주는 춤을 배우고, 박자를 치고, 표정을 짓고, 걸으면 그친다.
@@ -888,7 +1596,7 @@ func _dance() -> void:
 	var view: Node = _main.view
 	var place: String = _state()["ship"]["body_id"]
 	var who: int = maxi(view.folk.nearest(view.walker.normal, 60.0), 0)
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 24.0), "이웃 앞까지 걸어간다")
+	_check(await _walk_to_neighbour(who, 11.0, 24.0), "이웃 앞까지 걸어간다")
 	await _wait(0.3)
 	var before: Dictionary = Schema.bond_of(_state(), place)
 	var here: String = Dances.of_place(place)
@@ -936,7 +1644,7 @@ func _outing() -> void:
 	await _on_moon()
 	var view: Node = _main.view
 	var who: int = _session().bond.map_keeper(MOON)
-	_check(await _walk_to(view.folk.way_of(who), 11.0, 30.0), "보물 지도를 가진 이웃 앞까지 간다")
+	_check(await _walk_to_neighbour(who, 11.0, 30.0), "보물 지도를 가진 이웃 앞까지 간다")
 	await _wait(0.4)
 	await _meet()
 	if _find("이야기 듣기") != null:
@@ -1034,8 +1742,8 @@ func _yard() -> void:
 	await _press("시범 보기")
 	_check(await _until(func() -> bool: return game.demo and game.phase == "play" and game._thrown >= 1, 20.0), "시범이 스스로 던져 보인다")
 	await _shot("yard_how")
+	var shown := game.get_instance_id()      # 시범 화면은 닫히며 사라지므로, 누르기 전에 번호를 적어 두고 견준다
 	await _key(KEY_SPACE)
-	var shown := game.get_instance_id()      # 시범 화면은 닫히며 사라지므로 번호로 견준다
 	_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().get_instance_id() != shown and _main.sheet().get("phase") == "intro", 6.0), "아무 글쇠나 누르면 설명으로 돌아온다")
 	await _wait(1.0)
 	await _play_out("yard_play")
@@ -1043,10 +1751,39 @@ func _yard() -> void:
 
 
 ## 지구의 산에 오르고 다리를 건넌다.
+## 놀이는 했고 연료가 모자란 때: 새 이웃 한 명을 빨간 이름표로 가리키고, 누르면 걸어가 인사하고, 인사하면 떠날 수 있다.
+func _seek() -> void:
+	_note("■ 새 이웃을 가리키는 이름표 (옮김)")
+	_move(Schema.MOON, true, func(state: Dictionary) -> void:
+		state["bonds"][Schema.MOON] = Schema.new_bond().merged({"greeted": [0], "plays": 1, "best": 1}, true)
+		state["mail"] = 1
+		state["ship"]["fuel"] = 0)
+	await _landed()
+	await _wait(0.6)
+	var view: Node = _main.view
+	var who: int = view._sought
+	if not _check(who > 0, "아직 인사하지 않은 이웃을 가리킨다"):
+		return
+	_check(not _session().navigation.quote(_state(), "sol.mars")["ok"], "아직은 떠날 수 없다")
+	view._walk_to_pin("sought")
+	_check(await _until(func() -> bool: return _main.sheet() != null, 20.0), "빨간 이름표를 누르면 그 이웃에게 걸어가 말을 건다")
+	if _main.sheet() == null:
+		return
+	if _main.sheet().get("_page") == "first":
+		await _press("손 흔들기", _main.sheet())
+	await _wait(1.0)
+	_check(who in Schema.bond_of(_state(), Schema.MOON)["greeted"], "인사가 적힌다")
+	_check(_session().navigation.quote(_state(), "sol.mars")["ok"], "연료가 하나도 없어도 우체국의 도움으로 떠날 수 있다")
+	_main.close_sheet()
+	await _wait(0.6)
+	_check(view._sought < 0, "다 했으면 더 가리키지 않는다")
+
+
 func _land() -> void:
 	_note("■ 산에 오르고 다리 건너기 (옮김)")
 	_move(Schema.EARTH, true)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	_note("  지구의 세계 번호 %d" % int(_state()["world_seed"]))
+	await _landed()
 	await _wait(0.6)
 	var view: Node = _main.view
 	var made: Object = view.world.scenery
@@ -1057,8 +1794,11 @@ func _land() -> void:
 		var step: Vector2 = bridge["way"].normalized() * (float(bridge["long"]) * 0.5 + 6.0)
 		view.walker.put(bridge["flat"] - step, bridge["way"])
 		var over: Vector2 = bridge["flat"] + step
-		# 건너편 끝에서 6 m 나간 자리로 간다. 그 자리에 이웃이 서 있으면 5.2 m 앞에서 멈추므로 5.8 m 안이면 건넌 것이다.
-		_check(await _walk_to(PlanetMap.normal_at(over.x, over.y), 5.8, 12.0), "다리를 건넌다")
+		# 건너편 끝에서 6 m 나간 자리로 간다. 다리 밖으로 나왔는지와 목표까지 남은 거리를 함께 본다.
+		var way := PlanetMap.normal_at(over.x, over.y)
+		var crossed := await _walk_to(way, 5.8, 12.0)
+		var beyond: float = (view.walker.flat() - bridge["flat"]).dot(bridge["way"]) - float(bridge["long"]) * 0.5
+		_check(crossed and beyond > 0.0, "다리를 건넌다(다리 끝에서 %+.2f m, 목표까지 %.2f m)" % [beyond, view.walker.distance_to(way)])
 		await _shot("bridge")
 	var topped := false
 	for hill: Dictionary in made.hills:
@@ -1222,7 +1962,248 @@ func _save_and_load() -> void:
 	for id: String in before["colonies"]:
 		kept = kept and before["colonies"][id]["buildings"].size() == now["colonies"][id]["buildings"].size()
 	_check(kept and int(now["mail"]) == int(before["mail"]) and int(now["tick"]) - int(before["tick"]) < 4, "배달·친밀도·기지가 그대로이다")
-	await _until(func() -> bool: return not _main.view._landing, 6.0)
+	await _landed()
+	await _start_over()
+
+
+func _to_title() -> void:
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	await _press("처음 화면으로 가기")
+	await _wait(1.6)
+
+
+## 새로 시작해도 하던 여행은 남는다: 물을 때 그만두기, 보관하고 떠나기, 두 번 저장한 다음 지난 여행을 꺼내기.
+func _start_over() -> void:
+	_note("■ 새로 시작하고 지난 여행 꺼내기")
+	if not _session().save_store.worth(_state()):          # 이 단계만 돌리면 아직 아무도 만나지 않은 여행이다
+		_session().dispatch({"type": "GREET", "place_id": Schema.EARTH, "neighbour_id": 0})
+	await _to_title()
+	var store: RefCounted = _session().save_store
+	var old: Dictionary = store.current()
+	_check(_reads(_session().trip_name(old)), "첫 화면에 하던 여행이 적혀 있다(%s)" % _session().trip_name(old))
+	await _shot("title_kept")
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	await _key(KEY_RIGHT)
+	await _wait(0.6)
+	var hero: Dictionary = _main.view._heroes[_main.view._index]
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	_check(_find("보관하고 떠나기") != null, "떠나기 앞에서 하던 여행을 보관할지 묻는다")
+	await _shot("title_leaving")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and not _main._in_game and store.current() == old, "그만두면 하던 여행이 그대로 있다")
+	_check(get_viewport().gui_get_focus_owner() == _main.view._go, "보관을 취소하면 고른 집배원과 떠날 단추로 돌아온다")
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	await _press("보관하고 떠나기")
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == hero["id"] and int(_state()["mail"]) == 0, 8.0), "새 집배원으로 떠난다")
+	await _landed()
+	for time: int in range(2):
+		_main.save_now()
+	_check(store.current()["hero"] == hero["id"] and store.load_backup()["state"]["hero"] == hero["id"], "저장과 예비 저장이 모두 새 여행이 되었다")
+	await _to_title()
+	await _press("지난 여행 꺼내기")
+	await _wait(1.0)
+	await _shot("title_shelf")
+	await _key(KEY_ESCAPE)
+	await _wait(0.7)
+	_check(_main.sheet() == null and get_viewport().gui_get_focus_owner() == _find("지난 여행 꺼내기"), "보관함을 덮어도 꼬리표에서 다시 열 수 있다")
+	await _press("지난 여행 꺼내기")
+	await _wait(0.8)
+	await _press("꺼내기", _main.sheet())
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == old["hero"], 8.0), "지난 여행이 이어진다")
+	_check(int(_state()["mail"]) == int(old["mail"]) and str(_state()["mark"]) == str(old["mark"]) and _state()["bonds"].keys() == old["bonds"].keys(), "편지, 그림, 이웃이 그대로이다")
+	await _landed()
+	await _full_shelf()
+
+
+## 한 자리가 비었는데 백신이나 동기화 프로그램이 하던 여행의 파일을 붙들고 있을 때. 놓아주면 끄지 않고 바로 다시 눌러도 된다.
+func _held_start(store: RefCounted, mine: Dictionary) -> void:
+	_main.show_title()
+	await _wait(1.6)
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	var held := FileAccess.open(store.path, FileAccess.READ)
+	for time: int in range(2):
+		await _press(_main.view._go.text)
+		await _wait(1.0)
+		_check(_find("보관하고 떠나기") != null and not _reads("보관함이 가득 찼어요. 새로 떠나면 아래 여행은 지워지고, 되돌릴 수 없어요."), "빈자리가 하나 있으면 %d번째 눌러도 지울 여행을 묻지 않는다" % (time + 1))
+		await _press("보관하고 떠나기")
+		await _wait(1.5)
+		_check(not _main._in_game and store.current() == mine and store.shelf().size() == store.SHELF - 1, "파일이 붙들려 있으면 떠나지 않고, 지난 여행도 그대로다")
+		if time == 0:
+			await _shot("title_held")
+	held.close()
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	_check(_find("보관하고 떠나기") != null and store.pushed_out().is_empty(), "놓아준 다음에도 지울 여행을 묻지 않는다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.7)
+
+
+## 보관함이 가득 찬 채로 새로 떠나려 할 때: 무엇이 지워지는지 적혀 있고, 그냥 Enter 를 누르면 아무것도 지워지지 않는다.
+func _full_shelf() -> void:
+	await _to_title()
+	var store: RefCounted = _session().save_store
+	var mine: Dictionary = store.current()
+	while store.shelf().size() < store.SHELF:
+		if store.shelf().size() == store.SHELF - 1:
+			await _held_start(store, mine)
+		var state := Schema.new_state(store.shelf().size() + 1)
+		state["hero"] = ["dalgrak", "nabi", "kkomul"][store.shelf().size()]
+		state["first_letter"] = true
+		state["mail"] = store.shelf().size() + 1
+		var file := FileAccess.open(store.shelf_path(store.shelf().size() + 5), FileAccess.WRITE)
+		file.store_string(JSON.stringify(state))
+		file.close()
+	var files := func() -> Array: return store.shelf().map(func(one: Dictionary) -> Array: return [one["number"], FileAccess.get_md5(store.shelf_path(one["number"]))])
+	var before: Array = files.call()
+	_main.show_title()
+	await _wait(1.6)
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	_check(before.size() == store.SHELF and _reads("보관함이 가득 찼어요. 새로 떠나면 아래 여행은 지워지고, 되돌릴 수 없어요."), "가득 찼으면 여행 하나가 지워진다고 먼저 말한다")
+	_check(_reads(_session().trip_name(store.pushed_out()["state"])), "지워질 여행이 누구의 어떤 여행인지 적혀 있다")
+	_check(_find("보관하고 떠나기") == null, "지워지는데 보관한다고 말하지 않는다")
+	var who: String = _session().worlds.hero(store.pushed_out()["state"]["hero"]).get("name", "")
+	var drop := Say.t("%s의 여행을 지우고 떠나기") % Say.named(who)
+	if not _check(not who.is_empty() and _find(drop) != null, "지우는 단추에도 그 집배원의 이름이 있다(%s)" % who):
+		return
+	await _shot("title_full")
+	await _press(drop)
+	await _wait(0.10)
+	await _key(KEY_ESCAPE)
+	await _wait(1.1)
+	if not _check(not _main._in_game and _find("새로 시작하기") != null and store.current() == mine and files.call() == before, "출발 춤 도중 취소하면 첫 화면과 네 여행이 그대로 남는다"):
+		return
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	await _press(_main.view._go.text)
+	await _wait(0.8)
+	await _press(drop)
+	await _wait(0.10)
+	var pick: int = _main.view._index
+	await _key(KEY_RIGHT)
+	await _wait(1.1)
+	if not _check(not _main._in_game and _main.view._index != pick and not _main.view._go.disabled and store.current() == mine and files.call() == before, "출발 춤 도중 집배원을 바꾸면 새로 확인하기 전에는 떠나지 않는다"):
+		return
+	_check(get_viewport().gui_get_focus_owner() == _main.view._go, "출발 중 집배원을 바꿔도 떠나기 단추에서 다시 고른다")
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	# 첫 저장을 못 하는 동안은 확인까지 마쳐도 지우지 않는다. 풀리면 글쇠로 다시 시도한다.
+	var temp := ProjectSettings.globalize_path(store.temp_path)
+	if not _check(DirAccess.make_dir_absolute(temp) == OK, "시험용 임시 저장만 막는다"):
+		return
+	await _press(drop)
+	await _wait(1.5)
+	_check(DirAccess.remove_absolute(temp) == OK, "시험용 임시 저장 잠금을 푼다")
+	if not _check(not _main._in_game and store.current() == mine and files.call() == before, "첫 저장이 안 되면 출발하지 않고 네 여행이 남는다"):
+		return
+	await _shot("title_retry")
+	_check(not _main.view._go.disabled and get_viewport().gui_get_focus_owner() == _main.view._go, "떠나기 단추에서 다시 누를 수 있다")
+	await _key(KEY_ENTER)
+	await _wait(0.8)
+	if not _check(_find(drop) != null and files.call() == before, "다시 누르면 누구의 여행이 지워질지 다시 묻는다"):
+		return
+	await _key(KEY_ENTER)
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == mine["hero"] and int(_state()["mail"]) == int(mine["mail"]), 8.0), "그냥 Enter 를 누르면 하던 여행이 이어진다")
+	_check(files.call() == before, "보관함의 여행 셋이 그대로 있다")
+	await _landed()
+	await _recover()
+
+
+## 주소 한 곳만 틀려도 예비 파일까지 덮지 않고, 그 파일을 쓸지 먼저 묻는다.
+func _recover() -> void:
+	_note("■ 없는 주소에서 예비 여행 꺼내기")
+	await _to_title()
+	var store: RefCounted = _session().save_store
+	var shown: Dictionary = store.current()
+	if not _check(not shown.is_empty() and store.save(shown)["ok"] and store.load_backup()["state"] == shown, "시험할 예비 여행을 남겼다"):
+		return
+	var wrong := shown.duplicate(true)
+	wrong["ship"]["body_id"] = "sol.moon"
+	var file := FileAccess.open(store.path, FileAccess.WRITE)
+	if not _check(file != null, "시험용 저장만 열었다"):
+		return
+	file.store_string(JSON.stringify(wrong))
+	file.close()
+	var original := FileAccess.get_file_as_bytes(store.path)
+	var backup := FileAccess.get_file_as_bytes(store.backup_path)
+	var restore := "하나 전 저장에서 이어 하기"
+	await _press("이어서 배달하기")
+	await _wait(1.2)
+	if not _check(not _main._in_game and _main.sheet() != null and _find(restore, _main.sheet()) != null, "없는 주소로 떠나지 않고 복구를 묻는다"):
+		return
+	_check(get_viewport().gui_get_focus_owner() == _find(restore, _main.sheet()), "글쇠로도 예비 여행을 이어갈 수 있다")
+	await _shot("title_recover")
+	await _key(KEY_ESCAPE)
+	await _wait(0.8)
+	if not _check(not _main._in_game and _main.sheet() == null and original == FileAccess.get_file_as_bytes(store.path) and backup == FileAccess.get_file_as_bytes(store.backup_path), "거절하면 어느 쪽 파일도 건드리지 않는다"):
+		return
+	_check(get_viewport().gui_get_focus_owner() == _find("이어서 배달하기"), "복구를 취소하면 이어서 배달하기 단추로 돌아온다")
+	await _press("이어서 배달하기")
+	await _wait(1.2)
+	if not await _press(restore, _main.sheet()):
+		return
+	_check(await _until(func() -> bool: return _main._in_game and _state()["hero"] == shown["hero"] and _state()["world_seed"] == shown["world_seed"] and _state()["mail"] == shown["mail"] and _state()["ship"]["body_id"] == shown["ship"]["body_id"], 8.0), "예비 저장의 같은 세계·집배원·배달 수·행성에서 이어진다")
+	await _landed()
+
+
+## 지워진 편지를 들고 새 마을로 가는 지도. 우표값을 내는 세 가지 방법에서 쪽지와 출발 단추까지 본다.
+func _fees() -> void:
+	_note("■ 처음 만나는 마을의 우표값 안내 (옮김)")
+	var towns := ["proxima.b", "sol.neptune", "sol.mercury"]
+	_move(Schema.EARTH, false, func(state: Dictionary) -> void:
+		state["mail"] = 12
+		state["ship"]["fuel"] = 50
+		state["lost"] = Schema.new_lost()
+		state["lost"]["held"] = "l07"
+		for place: String in ["sol.pluto", "sol.venus", "sol.mars", "sol.uranus"]:
+			state["bonds"][place] = Schema.new_bond().merged({"points": 185, "greeted": [0, 1], "plays": 1, "best": 1}, true)
+			if place not in state["discovered"]:
+				state["discovered"].append(place)
+		for place: String in towns:
+			state["bonds"].erase(place)
+			state["discovered"].erase(place))
+	await _wait(1.2)
+	var paper: Control = _main.view.card
+	for place: String in towns:
+		_main.view.select(place, true)
+		await _wait(0.9)
+		var quote: Dictionary = _session().navigation.quote(_state(), place)
+		_check(quote["short"] == (place == "sol.neptune") and (quote["help"] > 0) == (place == "proxima.b"), "%s 우표값을 대는 방법이 다르다" % place)
+		_check(_reads("처음 가는 곳이에요. 지워진 편지를 보여 주면 단서만 받고, 우표값은 돌려받지 않아요."), "%s 첫 방문에는 단서만 얻는다고 적혀 있다" % place)
+		var box := paper.get_global_rect()
+		_check(paper.visible and box.position.y >= _main.hud.task_bottom() and paper.get_viewport_rect().encloses(box), "%s 목적지 종이 전체가 보인다 %s" % [place, box])
+		_check(absf(box.end.x - paper.get_viewport_rect().end.x + 36.0 + Touch.side) <= 1.0, "%s 짧은 종이도 긴 종이와 오른쪽 끝이 같다" % place)
+		if Touch.on:
+			_check(box.end.y <= paper.get_viewport_rect().end.y - 27.0, "%s 손가락으로 떠날 때도 지도의 아래 여백이 남는다" % place)
+			_check(not _main.hud._tools.get_global_rect().intersects(box), "%s 아래쪽 도구와 종이가 겹치지 않는다" % place)
+		var leave: BaseButton = _find("그래도 떠나기" if quote["short"] else _go_to(place), paper)
+		_check(leave != null and not leave.disabled and box.grow(1.0).encloses(leave.get_global_rect()), "%s 출발 단추까지 누를 수 있다" % place)
+		await _shot("fee_" + place.get_slice(".", 1))
+	# 본편은 프록시마, 이번에 찍은 곳은 수성. 도중에 길을 바꿔도 두 곳이 바뀌지 않아야 한다.
+	await _leave("sol.mercury")
+	if not _check(await _until(func() -> bool: return _main.view.get("flight") != null, 6.0), "고른 수성으로 떠난다"):
+		return
+	await _wait(1.3)
+	var hud: Control = _main.hud
+	var trip: Control = _main.view.flight._paper
+	var title: String = hud._task_title.text.replace(String.chr(0x2060), "")
+	_check(title.contains(Say.named(_session().catalog.short_name("sol.mercury"))), "지금 가는 수성이 큰 글로 보인다")
+	_check(hud._task_hint.text.replace(String.chr(0x2060), "").contains(Say.named(_session().catalog.short_name("proxima.b"))), "맡은 편지의 목적지는 작은 글로 보인다")
+	_check(not trip.get_global_rect().intersects(hud._tools.get_global_rect()), "봉투를 든 채 떠나도 메뉴가 비행 쪽지와 겹치지 않는다")
+	_check(trip.get_viewport_rect().encloses(trip.get_global_rect()), "비행 쪽지가 화면 안에 남는다")
+	await _shot("fee_flight")
+	await _key(KEY_F)
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 20.0), "수성에 닿는다")
+	await _wait(1.0)
+	_check(_state()["ship"]["body_id"] == "sol.mercury" and int(_state()["ship"]["fuel"]) == 20 and int(_state()["lost"]["spent"]) == 0, "수성에서 처음 만난 이웃은 우표값 30을 돌려주지 않는다")
 
 
 ## 날다가 끄고, 다시 켜서 이어 난다.
@@ -1378,15 +2359,20 @@ func _exo() -> void:
 	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name(EXO)))
 	_check(await _until(func() -> bool: return _main._view_kind == "surface:" + EXO, 5.0), "외계행성에 내린다")
 	var view: Node = _main.view
-	await _until(func() -> bool: return not view._landing, 8.0)
+	await _landed()
 	await _wait(1.0)
 	await _shot("exo_ground")
 	var fuel := int(_state()["ship"]["fuel"])
 	var tank: int = _session().balance.fuel_capacity_for(_state())
+	_note("  케플러의 세계 번호 %d" % int(_state()["world_seed"]))
 	for index: int in range(view.folk.people.size()):
-		_check(await _walk_to(view.folk.way_of(index), 11.0, 30.0), "%d번째 이웃 앞까지 간다" % (index + 1))
+		var target: Vector3 = view.folk.way_of(index)
+		_check(await _walk_to_neighbour(index, 11.0, 30.0), "%d번째 이웃 앞까지 간다" % (index + 1))
 		await _wait(0.3)
+		_note("  이웃 %d · 처음 자리 %.2f m · 지금 자리 %.2f m · %s" % [index + 1, view.walker.distance_to(target), view.walker.distance_to(view.folk.way_of(index)), view._use.get("words", "")])
 		await _meet("exo_contact" if index == 0 else "")
+		if not _check(_main.sheet() != null and _main.sheet().get("_index") == index, "%d번째 이웃과 직접 이야기한다" % (index + 1)):
+			await _shot("exo_missing_%d" % (index + 1))
 		if index + 1 < view.folk.people.size():
 			_check(_main.sheet() != null, "이야기를 나눈다")
 			_main.close_sheet()
@@ -1404,7 +2390,7 @@ func _exo() -> void:
 func _trip() -> void:
 	_note("■ 별자리 편지 길")
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void: state["ship"]["fuel"] = 10)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	var view: Node = _main.view
 	await _key(KEY_K)
 	await _wait(0.8)
@@ -1463,7 +2449,7 @@ func _far() -> void:
 			state["bonds"][id]["gift"] = true
 		state["ship"]["fuel"] = _session().balance.fuel_capacity_for(state)
 	)
-	await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+	await _landed()
 	await _hold(KEY_W, 2.2)
 	var friends: Array = _main.view._friends
 	var beside := func() -> int: return friends.filter(func(friend: Dictionary) -> bool: return _main.view.walker.distance_to(friend["way"]) < 32.0).size()
@@ -1556,7 +2542,7 @@ func _tour() -> void:
 	_note("■ 모든 세계 돌아보기 (옮김)")
 	for place: String in _session().worlds.world_ids():
 		_move(place, true)
-		await _until(func() -> bool: return not _main.view.get("_landing"), 6.0)
+		await _landed()
 		await _wait(0.7)
 		var view: Node = _main.view
 		var folk: int = view.folk.people.size() if view.get("folk") != null else 0

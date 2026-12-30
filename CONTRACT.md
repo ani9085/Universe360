@@ -7,7 +7,7 @@ v0.1(`docs/spec/CONTRACT.md`)을 단일 개발 구조와 "우주 우체국" 방�
 ```
 project.godot, export_presets.cfg, run_game.bat
 src/contracts/      상태 스키마 v3 (schema.gd)
-src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd)
+src/core/           시계, 상태, 라우터, 저장소, 세션(조립 지점), 밸런스, JSON·한국어 도우미, 옮긴 글(say.gd), 체험판(demo.gd)
 src/catalog/        천체 카탈로그, 궤도 모델, 은하 지도 자료
 src/navigation/     이동·연료·착륙, 연료가 떨어졌을 때(drift.gd)
 src/bond/           친밀도, 배달, 놀이 보상, 중계소, 시간 우체통, 탐험(outing.gd: 카드·보물·돌림판·놀이 보따리·도장), 춤
@@ -17,13 +17,13 @@ src/content/        행성마다의 이야기와 주인공, 외계행성의 마�
 src/colony/         지형 생성기, 산·강·다리·외딴집의 자리(scenery.gd), 기지 경제
 src/autonomy/       추천, 자율 건설, 할 일
 src/ui/             종이 화면 부품, 아이콘, 소리, 음악, 설정
-src/dev/            자동 검사와 화면 찍기 (게임 규칙에는 쓰이지 않음)
+src/dev/            자동 검사, 화면 찍기, 플레이 영상과 예고편 (게임 규칙에는 쓰이지 않음)
 scenes/title, main  시작 화면, 화면 전환
 scenes/surface      걸어 다니는 꼬마 행성, 이웃, 기지
 scenes/characters   캐릭터 움직임
 src/link/           친구와 잇기: 글 검사(wire), 방(link), 같은 와이파이 찾기(nearby), 함께하는 여행(shared_trip), 둘이 하는 놀이(pal), 인터넷 방 번호(epic_rooms), 스팀(steam_friends)
 scenes/together     같이 놀기 종이, 방, 멀리 가기 시합, 행성 깃발 대결
-scenes/games        놀이 33가지 (registry.gd 가 이름을 잇는다)
+scenes/games        놀이 38가지 (registry.gd 가 이름을 잇는다)
 scenes/cosmos       여덟 넓이 우주 지도, 비행
 scenes/space        천체·하늘 셰이더, 로켓
 scenes/common       점토 재질, 별 하늘, 화면 찍기
@@ -44,13 +44,13 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 
 모든 값은 Dictionary/Array/int/bool/String이며 `local_pose`만 float입니다. 검증은 `Schema.validate_state`, 옛 저장은 `Schema.migrate_v2`가 옮깁니다.
 
-- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, trips{별자리: {best(1~3)}}, cards[카드를 읽은 곳], stamps{곳: [도장]}, voyage, mail, first_letter, slips[], capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
+- **State**: `{schema_version: 3, world_seed, tick, speed(1|10|60), paused, ship, hero, bonds{곳: Bond}, relays{곳: {best, last_game}}, trips{별자리: {best(1~3)}}, cards[카드를 읽은 곳], stamps{곳: [도장]}, voyage, mail, first_letter, slips[], lost, capsule|null, letters{received[], read[], right[]}, colonies{id: Colony}, research, next_entity_id, discovered[], log[], log_seq}`
 - **Ship**: `{body_id, mode(ORBIT|FLIGHT|SURFACE), destination_id|null, origin_id|null, travel_ticks_remaining, travel_ticks_total, target_id|null, drift_at, way, helper|null, slow|null, fuel, cargo{}, local_pose{position[3], rotation[3]}}`
   - `drift_at` 연료가 떨어져 배가 멈추는 때(0이면 멈추지 않음), `way` 고른 방법(`"" | swingby | sail | friend`), `helper` 도와준 이웃이 사는 곳, `slow {from, base, ticks}` 천천히 가는 구간
 - **voyage**: `{drifts, swingby, sail, friend, helpers[]}` — 연료가 떨어졌던 횟수와 고른 방법
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
-- **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`)
+- **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`, `lost`) · **lost**: 주소가 지워진 편지 `{held: 들고 있는 편지|"", asked{편지: [보여 줬지만 아니었던 곳]}, spent: 마지막 여행에 쓴 연료, done[주인을 찾은 편지], shelf: 분류대에 꽂은 수}`. 이 칸이 없는 저장은 `Schema.normalize`가 빈 것으로 채웁니다
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
 - **Log**: `{seq, tick, kind, text, body_id}` — 최근 40개
@@ -71,7 +71,7 @@ Navigation.apply(state, command) -> Result     TRAVEL, CHOOSE_WAY, LAND, TAKEOFF
 Navigation.step(state) -> state
 Drift.is_adrift(state) -> bool                 가는 길에 연료가 떨어져 떠 있는지. 고를 때까지 남은 시간이 줄지 않는다
 
-Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DANCE, TAKE_LETTER, DELIVER, READ_SLIP, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
+Bond.apply(state, command) -> Result           CHOOSE_HERO, GREET, GIFT, COLLECT, PLAY, GAZE, DANCE, TAKE_LETTER, DELIVER, READ_SLIP, LOST_TAKE, LOST_SHOW, LOST_SHELVE, SLINGSHOT, TRIP, WRITE_CAPSULE, OPEN_CAPSULE
 Bond.level(state, place_id) -> int             0 낯선 사이 … 4 식구
 Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
@@ -117,6 +117,9 @@ INSUFFICIENT_RESOURCE, CAPACITY_EXCEEDED, INVALID_PLACEMENT, INVALID_MODE, LOCKE
 {"type":"TAKE_LETTER"}                                  첫 편지를 가방에 넣는다. 로켓이 지구에 있을 때만(땅이든 둘레든). 이미 받았으면 아무 일 없이 ok
 {"type":"DELIVER","place_id":"sol.earth.moon"}          지금 편지의 받는 곳에서만. 첫 편지를 받지 않았으면 NO_LETTER
 {"type":"READ_SLIP","slip":"neighbour"}                 국장님의 쪽지를 받아 보았다(한 번만 오도록 적어 둔다)
+{"type":"LOST_TAKE","letter":"l01"}                      주소가 지워진 편지 한 통을 꺼내 든다(받는 이를 이미 만난 편지만)
+{"type":"LOST_SHOW","place_id":"sol.mars"}               들고 있는 봉투를 그곳 이웃에게 보여 준다. 맞으면 친밀도를 받는다. 아니면, 떠날 때 이미 만난 마을이었던 경우에만 그 여행에 쓴 연료를 돌려받는다
+{"type":"LOST_SHELVE"}                                   지구에서 주인을 찾은 봉투를 분류대에 꽂는다
 {"type":"PLAY","place_id":"sol.earth.moon","stars":3,"began":120}   놀이 결과(별 0~3). began(생략 가능)은 놀이를 시작한 시각. 이웃이 쉬기 전에 시작한 판은 늦게 끝나도 받아 준다
 {"type":"GIFT","place_id":"sol.earth.moon"}             부탁 들어주기: 로켓 짐 → 기지 순으로 내고 답례를 받는다
 {"type":"COLLECT","place_id":"sol.earth.moon","item_id":3}
@@ -146,8 +149,12 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 - 매 tick: `Navigation.step → Colony.step(모든 기지, ID 정렬) → Governor.step → tick 증가`. 스텝은 네트워크·시스템 시각·난수를 쓰지 않습니다.
 - 기지 처리 순서: 발전 → 채굴 → 정제 → 부품 → 연료 → 연구, 같은 종류는 시설 ID 숫자 오름차순. 전기·재료·공간이 모자라면 그 시설은 통째로 멈춥니다.
 - 저장: `user://save_v3.json`. 임시 파일에 쓰고 → 다시 읽어 검증하고 → 기존 정상 파일을 `.bak`으로 돌린 뒤 교체합니다. 실패하면 기존 파일을 지킵니다.
+  `Session.PASSING_COMMANDS`에 적힌 명령(고르는 중, 배속, 자세) 말고는 명령을 하나 마칠 때마다 저절로 저장합니다.
+- 지난 여행: 새로 시작하면 하던 여행을 `save_v3.trip1.json`~`trip3.json` 가운데 빈자리로 옮깁니다(`put_away`). 옮긴 것을 다시 읽어 본 다음에야 있던 자리를 비우고, 옮기지 못하면 새 여행을 시작하지 않습니다.
+  자리가 셋 다 찼으면 편지를 가장 적게 전한 여행이 나가며, 그 이름을 먼저 보여 줍니다. `take_out`은 하던 여행과 자리를 바꿉니다. 체험판도 정식 게임과 같은 보관함을 씁니다.
   더 새로운 스키마 파일은 불러오지도 덮어쓰지도 않습니다. 꺼져 있던 동안의 시간은 반영하지 않습니다.
 - 게임 시각: 1 tick = 게임 속 1시간, 시작 시각 2027-01-01 00:00(JD 2461406.5). 이동 시간은 게임 규칙이며 실제 비행 시간이 아닙니다.
+- 체험판(`Demo.on`)은 규칙과 저장이 정식 게임과 같고, 갈 수 있는 곳만 `Demo.PLACES`로 좁힙니다. 그래서 체험판의 저장을 정식 게임이 그대로 읽습니다.
 
 ## 친구와 잇기
 

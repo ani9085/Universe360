@@ -1,13 +1,20 @@
 extends "res://scenes/games/lap_sheet.gd"
-## 달려서 날아오르기(타이탄). 나루를 달려 저절로 떠오른 다음, 메탄 호수에 떠 있는 우편 뗏목에 내려앉는다.
+## 뗏목 착륙(타이탄). 나루를 달려 저절로 떠오른 다음, 메탄 호수에 떠 있는 우편 뗏목에 내려앉는다.
+## 날개 학교의 졸업 시험이다. 얼마나 멀리가 아니라 한가운데에 얼마나 가까이 내렸는지를 재고, 가장 가까웠던 거리가 내 기록으로 남는다.
 ## 규칙은 src/content/wingrun.gd
 
 const Run := preload("res://src/content/wingrun.gd")
+const Records := preload("res://src/ui/records.gd")
 const DECK := 2.4                         ## 호수 겉면에서 나루까지
 const WIDE := 11.0
+const WING_SIDE := 12.5                   ## 나란히 나는 날개콩은 나루 오른쪽(m)
+const LIGHT_HIGH := 31.0
+const LIGHT_SIZE := 2.1
+const GRADE := 0.22                       ## 한 걸음(1 m)에 오르내리는 높이의 한도(m)
 
 var run: RefCounted
 var _end := 262.0                         ## 나루의 끝(착륙장에서 길을 따라, m)
+var _boards := PackedFloat32Array()        ## 첫 널빤지부터 빨간 끝까지 1 m마다 잰 윗면
 var _wings: Array = []
 var _marks_got: Array = []
 var _raft: Node3D
@@ -17,6 +24,8 @@ var _trail: Array = []                    ## 그 자리까지 이어지는 점�
 var _ripple: MeshInstance3D
 var _buoy: Node3D                         ## 지난번에 퐁당한 자리에 꽂는 작은 깃발
 var _fell := 0.0
+var _closest := -1.0                      ## 이번 판에서 한가운데에 가장 가까이 내린 거리(m)
+var _broke := false
 var _sock: Node3D
 var _beat := 0.0
 var _spread := 0.0
@@ -24,6 +33,7 @@ var _rest := 0.0                          ## 내려앉고 나서, 또는 나루 
 var _ripple_age := 9.0
 var _eye_s := 0.0
 var _eye_high := 0.0
+var _raise := 0.0                         ## 나루 뒤 언덕에 가리지 않도록 더 들어 올린 높이
 var _auto_foot := 0.0
 var _auto_side := false
 
@@ -31,8 +41,9 @@ var _auto_side := false
 func info() -> Dictionary:
 	return {
 		"style": "stage",
-		"goal": Say.t("나루를 달려 날아오른 다음, 호수의 뗏목에 내려앉아요."),
-		"how": [[["←", "→"], Say.t("번갈아 눌러 달려요. 초속 6미터가 되면 저절로 떠요.")], [["Space"], Say.t("누르고 있으면 날갯짓을 해서 떠올라요. 놓으면 천천히 내려가요.")], Say.t("점선 끝의 고리가 이대로 내려앉을 자리예요. 뗏목에 닿으면 놓아요.")],
+		"finish_faces": true,
+		"goal": Say.t("나루를 달려 날아오른 다음, 뗏목 한가운데에 되도록 가까이 내려앉아요."),
+		"how": [[["←", "→"], Say.t("번갈아 눌러 달려요. 초속 6미터가 되면 저절로 떠요.")], [["Space"], Say.t("누르고 있으면 날갯짓을 해서 떠올라요. 놓으면 천천히 내려가요.")], Say.t("점선 끝의 고리가 이대로 내려앉을 자리예요. 빨간 한가운데에 닿으면 놓아요.")],
 		"keys": [[["←", "→"], Say.t("달리기")], [["Space"], Say.t("날갯짓")]],
 		"why_title": Say.t("정말 달리기만 해도 뜰까요?"),
 		"why": Say.t("타이탄은 공기가 짙고 중력이 약해요. 영국 레스터 대학교 학생들이 셈해 보니, 커다란 날개옷을 입고 초속 6미터로 달리면 몸이 떴어요. 보통 날개옷이라면 초속 11미터는 되어야 해요. 영하 179도라 따뜻한 우주복은 꼭 필요하고요."),
@@ -66,7 +77,7 @@ func prepare() -> void:
 	_flap(0.0)
 	var s := _end - Run.PIER * Run.SHOW
 	stage.hero.global_transform = Transform3D((_frame(s, 1.5) * Basis(Vector3.UP, PI - 0.5)).scaled(Vector3.ONE * 3.5), _spot(s, 1.5, _deck(s)))
-	_stand(stage.guest, s - 1.0, -WIDE * 0.5 - 4.5, PI - 0.2)
+	_follow(0.0, s, _deck(s))
 	for number: int in range(stage.crowd.size()):
 		_seat(stage.crowd[number], s + 22.0 + number * 15.0, 1.0 if number % 2 == 0 else -1.0)
 	_look(_spot(s + 25.0, 5.0, _deck(s) + 9.0), _spot(s - 2.0, -1.5, _deck(s) + 4.5), _spot(s, 0.0, _deck(s)), 44.0)
@@ -75,6 +86,8 @@ func prepare() -> void:
 func begin() -> void:
 	run.setup(tier, easy)
 	_marks_got = []
+	_closest = -1.0
+	_broke = false
 	pips(Run.TRIES, [])
 	_next(0)
 	say(Say.t("왼발, 오른발! 빨라지면 저절로 떠."), 2.6)
@@ -86,7 +99,7 @@ func begin() -> void:
 func _seat(node: Node3D, s: float, hand: float) -> void:
 	node.visible = false
 	for tried: Array in [[0.0, 1.0], [0.0, -1.0], [6.0, 1.0], [6.0, -1.0], [-6.0, 1.0], [-6.0, -1.0]]:
-		var side: float = (WIDE * 0.5 + 9.0) * hand * tried[1]
+		var side: float = WING_SIDE + 9.0 if hand * tried[1] > 0.0 else -WIDE * 0.5 - 9.0
 		if _ground(s + tried[0], side) > stage.world.level + 0.2 and _roomy(_out(s + tried[0], side), 3.0):
 			_stand(node, s + tried[0], side, signf(side) * PI * 0.5)
 			node.visible = true
@@ -142,8 +155,24 @@ func _find_shore() -> void:
 	_take_way(kept)
 
 
+## 물가의 웅덩이도 다리로 건넌다. 가운데만 재면 비탈이 옆구리를 뚫는다.
+## 양쪽에서 한 번씩 짚어 솟은 곳 앞뒤로 완만하게 잇는다. 발과 널빤지, 날아오른 높이도 이 길을 따른다.
+func _lay_pier(start: float) -> void:
+	_boards.resize(ceili(_end - start) + 1)
+	for i: int in range(_boards.size()):
+		var high: float = stage.world.level + DECK
+		for side: int in range(-2, 3):
+			high = maxf(high, _ground(start + i, side * WIDE * 0.25) + 0.55)
+		_boards[i] = maxf(high, _boards[i - 1] - GRADE) if i > 0 else high
+	for i: int in range(_boards.size() - 2, -1, -1):
+		_boards[i] = maxf(_boards[i], _boards[i + 1] - GRADE)
+
+
 func _deck(s: float) -> float:
-	return maxf(stage.world.level + DECK, _ground(s, 0.0) + 0.35)
+	var last := _boards.size() - 1
+	var here := clampf(last + s - _end, 0.0, last)
+	var i := int(here)
+	return lerpf(_boards[i], _boards[mini(i + 1, last)], here - i)
 
 
 func _build() -> void:
@@ -153,15 +182,16 @@ func _build() -> void:
 	world.clear_band(PlanetMap.from_sphere(_out(_end)), PlanetMap.from_sphere(_out(_end + 130.0)), 20.0)
 	world.clear_band(PlanetMap.from_sphere(_out(_end + 130.0)), PlanetMap.from_sphere(_out(_end + 260.0)), 20.0)
 	# 널빤지 나루
+	_lay_pier(start)
 	var s := start
 	var number := 0
-	var before := _deck(start)
 	while s < _end:
-		var high := lerpf(before, _deck(s), 0.35)
-		before = high
+		var high := _deck(s)
+		var slope := atan2(_deck(s + 1.0) - _deck(s - 1.0), 2.0)
 		var plank := _box(Vector3(WIDE + 0.5 * sin(number * 2.4), 0.5, 1.85), Color("#c98f55").lerp(Color("#8d5a30"), fposmod(number * 0.618, 1.0) * 0.7), 0.14)
 		stage.props.add_child(plank)
-		plank.global_transform = Transform3D(_frame(s) * Basis(Vector3.UP, 0.02 * sin(number * 1.7)), _spot(s, 0.0, high - 0.25))
+		var grain := _frame(s) * Basis(Vector3.RIGHT, slope) * Basis(Vector3.UP, 0.02 * sin(number * 1.7))
+		plank.global_transform = Transform3D(grain, _spot(s, 0.0, high) - grain.y * 0.25)
 		if number % 5 == 2:
 			for side: float in [-1.0, 1.0]:
 				var post := _rod(0.42, 6.0, Color("#6d4526"), 0.1)
@@ -232,9 +262,9 @@ func _make_raft() -> Node3D:
 		var pole := _rod(0.4, 30.0, Ui.STAMP_PAPER, 0.25)
 		pole.position = Vector3(side * (big - 1.5), 15.0, 0)
 		_mast.add_child(pole)
-		var lamp := _ball(2.1, Ui.STAR)
+		var lamp := _ball(LIGHT_SIZE, Ui.STAR)
 		lamp.set_instance_shader_parameter("warm_glow", 0.8)
-		lamp.position = Vector3(side * (big - 1.5), 31.0, 0)
+		lamp.position = Vector3(side * (big - 1.5), LIGHT_HIGH, 0)
 		_mast.add_child(lamp)
 	# 두 깃대 사이의 가랜드
 	for step: int in range(1, 12):
@@ -250,7 +280,9 @@ func _make_raft() -> Node3D:
 ## 깃대는 멀리서 뗏목을 찾게 해 주는 것이다. 가까이 오면 물속으로 내려가 앞을 가리지 않는다.
 func _sink_mast() -> void:
 	var gap: float = run.target - run.s
-	_mast.position.y = -22.0 * (1.0 - smoothstep(7.0, 22.0, gap))
+	# 뗏목을 띄운 높이와 가장자리에서 수면이 휘어 내려간 만큼 더 내린다.
+	var depth := LIGHT_HIGH + LIGHT_SIZE + 2.0
+	_mast.position.y = -depth * (1.0 - smoothstep(7.0, 22.0, gap))
 
 
 ## 바람 주머니
@@ -317,6 +349,8 @@ func _next(turn: int) -> void:
 	stage.hero.mood_home()
 	_eye_s = run.s * Run.SHOW
 	_eye_high = 0.0
+	_raise = 0.0
+	_follow(0.0, _end + _eye_s, _deck(_end + _eye_s))
 	if turn > 0:
 		if run.wind > 0.1:
 			say(Say.t("뒤에서 바람이 밀어. 더 멀리 날아가!"), 2.6)
@@ -392,11 +426,12 @@ func _come_down() -> void:
 	_hide_trail()
 	var at: Vector2 = stage.head_of(stage.hero) - Vector2(0, 80)
 	if mark > 0:
+		_measure()
 		Sfx.play("land", 0.9)
 		Sfx.play("star" if mark == 2 else "good")
 		stage.hero.cheer(1.6)
 		stage.guest.cheer(1.6)
-		pop(Say.t("한가운데!") if mark == 2 else Say.t("뗏목에 내렸어요!"), at)
+		pop(Say.t("한가운데!") if mark == 2 else Say.t("한가운데에서 %s") % _apart(absf(run.s - run.target)), at)
 	else:
 		Sfx.play("splash", 1.0)
 		stage.hero.set_mood("oh")
@@ -405,6 +440,32 @@ func _come_down() -> void:
 		_fell = run.s
 		var gap: float = run.s - run.target
 		say(Say.t("조금 짧았어. 날갯짓을 조금만 더!") if gap < 0.0 else Say.t("조금 멀리 갔어. 일찍 놓아 봐."), 2.0)
+
+
+static func _apart(gap: float) -> String:
+	return Records.metres(roundi(gap * 100.0))
+
+
+## 뗏목 한가운데에서 얼마나 떨어졌는지 재어 둔다. 기록은 가까울수록 큰 수로 적는다(1000 - cm).
+func _measure() -> void:
+	var gap: float = absf(run.s - run.target)
+	if _closest < 0.0 or gap < _closest:
+		_closest = gap
+	if not easy and not auto:
+		_broke = Records.keep("raft", 1000 - roundi(gap * 100.0)) or _broke
+
+
+func result_tip() -> String:
+	if _closest < 0.0:
+		return ""
+	var cm := roundi(_closest * 100.0)
+	var words := Say.t("가장 가까웠던 착륙은 한가운데에서 %s였어요.") % Records.metres(cm)
+	if easy or auto:
+		return words
+	if _broke:
+		return words + " " + Say.t("새 기록이에요!")
+	var best := Records.best("raft")
+	return words + (" " + Say.t("내 기록은 %s예요.") % Records.metres(1000 - best) if best > 0 and 1000 - best < cm else "")
 
 
 # ───────────────────────── 그리기 ─────────────────────────
@@ -481,18 +542,19 @@ func _pose(delta: float, flap: bool = false) -> void:
 	arm.rotation = Vector3(-1.25 + absf(run.wind) * 1.25 + 0.06 * sin(time * 3.0), 0.0 if run.wind >= 0.0 else PI, 0)
 
 
-## 날개콩도 나란히 날아 준다.
+## 나루에서 달릴 때도 함께 간다. 두 번째 출발에 지난 뗏목에서 쫓아오거나 구경꾼을 가로지르지 않는다.
 func _follow(delta: float, s: float, high: float) -> void:
 	var guest: Node3D = stage.guest
-	if run.state == "run":
-		return
-	var side := 12.5
-	var pull := 1.0 - exp(-delta * 3.0)
-	var goal := _spot(s + 5.0, side, maxf(high, maxf(stage.world.level, _ground(s + 9.0, side) + 3.0)) + 2.4 + 0.6 * sin(time * 2.0))
-	if guest.global_position.distance_to(goal) > 60.0:
-		guest.global_position = _spot(s - 20.0, side + 6.0, high + 6.0)
+	var running: bool = run.state == "run"
+	var speed := smoothstep(0.0, Run.LIFT, run.v) if running else 1.0
+	var along := s + lerpf(-1.0, 5.0, speed)
+	var floor_ := maxf(stage.world.level, _ground(along, WING_SIDE))
+	var roof := maxf(high, floor_ + 1.0)
+	var goal := _spot(along, WING_SIDE, roof + lerpf(0.3, 2.4, speed) + 0.5 * sin(time * 2.0))
+	var pull := 1.0 if delta == 0.0 else 1.0 - exp(-delta * 5.0)
+	var turn := _frame(along, WING_SIDE) * Basis(Vector3.UP, (1.0 - speed) * PI * 0.5) * Basis(Vector3.RIGHT, -0.7 * speed)
 	guest.flying = 1.0
-	guest.global_transform = Transform3D((_frame(s, side) * Basis(Vector3.RIGHT, -0.7)).scaled(Vector3.ONE * 3.5), guest.global_position.lerp(goal, pull))
+	guest.global_transform = Transform3D(turn.scaled(Vector3.ONE * 3.5), guest.global_position.lerp(goal, pull))
 
 
 func _flap(spread: float) -> void:
@@ -504,14 +566,17 @@ func _flap(spread: float) -> void:
 
 func _aim(delta: float) -> void:
 	var s: float = _end + run.s * Run.SHOW
-	var floor_: float = maxf(stage.world.level, _deck(s) if s < _end else stage.world.level)
+	var floor_ := lerpf(_deck(s), stage.world.level, smoothstep(0.0, 10.0, run.s))
 	_eye_s = lerpf(_eye_s, run.s * Run.SHOW, 1.0 - exp(-delta * 6.0))
 	_eye_high = lerpf(_eye_high, run.y * Run.SHOW, 1.0 - exp(-delta * 3.5))
 	var at := _end + _eye_s
 	var air := smoothstep(0.0, 10.0, run.s)
 	var eye := _spot(at - 23.0 - 2.0 * air, 6.5 + 2.0 * air, floor_ + 13.5 + 11.0 * air + _eye_high * 0.95)
 	var aim := _spot(at + 24.0, 0.5, floor_ + 1.0 - 3.0 * air + _eye_high * 0.42)
-	_look(eye, aim, _spot(s, 0.0, floor_ + 2.0), 54.0)
+	# 언덕 바로 앞에서 출발하기도 한다. 달의 멀리뛰기처럼 가린 만큼만 올리고 천천히 내린다.
+	var need := _over_hills(eye, [stage.hero.to_global(Vector3.UP * 0.65)])
+	_raise = maxf(need, lerpf(_raise, need, 1.0 - exp(-delta * 2.4)))
+	_look(eye + eye.normalized() * _raise, aim, _spot(s, 0.0, floor_ + 2.0), 54.0)
 
 
 func paint(c: Control) -> void:

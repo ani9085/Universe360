@@ -21,7 +21,7 @@ func info() -> Dictionary:
 	return {
 		"style": "board",
 		"goal": Say.t("행성이 줄을 지날 때 그 행성의 종을 울려요."),
-		"how": [[["1", "2", "3"], Say.t("행성마다 종이 하나씩 있어요.")], Say.t("안쪽부터 1번이에요. 행성이 가로줄에 닿는 순간에 눌러요."), Say.t("행성은 하나씩 늘어나요. 소리를 들으며 박자를 타 봐요.")],
+		"how": [[["1", "2", "3"], Say.t("행성마다 종이 하나씩 있어요.")], Say.t("안쪽부터 1번이에요. 행성이 가로줄에 닿는 순간에 눌러요."), Say.t("이번에는 세 행성부터 해요. 하나씩 늘어나니 소리를 들으며 박자를 타 봐요.") if tier == 0 else Say.t("행성은 하나씩 늘어나요. 소리를 들으며 박자를 타 봐요.")],
 		"why_title": Say.t("행성이 정말 박자를 맞출까요?"),
 		"why": Say.t("트라피스트-1의 일곱 행성은 서로 박자를 맞춰 돌아요. e가 세 바퀴 도는 동안 f는 두 바퀴, f가 네 바퀴 도는 동안 g는 세 바퀴를 돌아요. 이 놀이의 빠르기는 실제 주기의 비율 그대로예요."),
 		"lines": {3: Say.t("행성들과 한 몸처럼 연주했어요!"), 2: Say.t("멋진 합주였어요. 방울이들이 손뼉을 쳐요."), 1: Say.t("박자가 조금씩 엇갈렸지만 재미있는 노래가 됐어요.")},
@@ -51,7 +51,7 @@ func begin() -> void:
 			"letter": band[number]["letter"], "days": days, "period": days * beat * (1.35 if easy else 1.0),
 			"radius": float(band[number]["away"]) / far * REACH,
 			"start": 1.4 + [0.0, 7.0, 14.0, 19.0, 23.0][_order(number, band.size())],
-			"judged": 0, "rung": -9.0, "slip": 0.0, "pitch": BASE * slow / days, "glow": 0.0,
+			"judged": 0, "rung": -9.0, "reply": "", "pitch": BASE * slow / days, "glow": 0.0,
 		})
 	_score = 0.0
 	_all = 0
@@ -91,12 +91,25 @@ func _window() -> float:
 	return 0.21 * (1.4 if easy else 1.0)
 
 
+## 종을 치라는 표시와 실제 판정은 같은 순간에 켜지고 꺼진다.
+func _can_ring(planet: Dictionary) -> bool:
+	var moment := _crossing(planet, planet["judged"])
+	return moment < LENGTH and absf(time - moment) <= _window()
+
+
 func play(_delta: float) -> void:
 	for planet: Dictionary in _planets:
 		planet["glow"] = move_toward(planet["glow"], 0.0, _delta * 3.0)
 		var moment := _crossing(planet, planet["judged"])
 		if moment < LENGTH and time > moment + _window():
 			_mark(planet, 0.0)
+	# 마지막 종을 제때 맞히면 34초가 지난 뒤에는 새 판정이 없다. 그때도 마지막 칸을 찍는다.
+	var part := mini(int(time / LENGTH * 10.0), 10 if time >= LENGTH + _window() else 9)
+	if part > _marks_now.size():
+		var so_far := _score / maxf(_all, 1.0)
+		while _marks_now.size() < part:
+			_marks_now.append(2 if so_far >= 0.78 else (1 if so_far >= 0.5 else -1))
+		pips(10, _marks_now)
 	if time > LENGTH + 0.6:
 		var ratio := _score / maxf(_all, 1.0)
 		finish_play(3 if ratio >= 0.78 else (2 if ratio >= 0.5 else 1))
@@ -110,13 +123,18 @@ func press(name_: String) -> void:
 	planet["glow"] = 1.0
 	planet["rung"] = time
 	Sfx.note(planet["pitch"], 0.55, 0.5)
-	if time < planet["start"] - _window():
+	var next := _crossing(planet, planet["judged"])
+	if next >= LENGTH:
 		return
-	var off := absf(time - _crossing(planet, planet["judged"]))
-	if off <= _window() and _crossing(planet, planet["judged"]) < LENGTH:
-		_mark(planet, 1.0 if off <= _window() * 0.45 else 0.7)
+	if _can_ring(planet):
+		var exact := absf(time - next) <= _window() * 0.45
+		planet["reply"] = Say.t("딱!") if exact else Say.t("좋아요")
+		_mark(planet, 1.0 if exact else 0.7)
 	else:
-		_score = maxf(_score - 0.25, 0.0)
+		var late := time > next or (int(planet["judged"]) > 0 and next - time > float(planet["period"]) * 0.5)
+		planet["reply"] = Say.t("조금 늦었어요") if late else Say.t("조금 일렀어요")
+		if time >= planet["start"] - _window():
+			_score = maxf(_score - 0.25, 0.0)
 
 
 func _mark(planet: Dictionary, points: float) -> void:
@@ -127,14 +145,7 @@ func _mark(planet: Dictionary, points: float) -> void:
 	if points >= 1.0:
 		pop(Say.t("딱!"), at, Ui.STAR, 40)
 	elif points > 0.0:
-		pop(Say.t("좋아"), at, Ui.PAPER, 34)
-	planet["last"] = points
-	# 진행 칸은 노래의 열 도막. 그 도막까지의 솜씨로 찍는다
-	var part := int(time / LENGTH * 10.0)
-	while _marks_now.size() < mini(part, 10):
-		var ratio := _score / maxf(_all, 1.0)
-		_marks_now.append(2 if ratio >= 0.78 else (1 if ratio >= 0.5 else -1))
-	pips(10, _marks_now)
+		pop(Say.t("좋아요"), at, Ui.PAPER, 34)
 
 
 func touch(at: Vector2, kind: String) -> void:
@@ -159,6 +170,18 @@ func _row(number: int) -> Rect2:
 	return Rect2(744, 56 + number * (tall + 14.0), 300, tall)
 
 
+func _bell_words(planet: Dictionary) -> String:
+	if _can_ring(planet):
+		return Say.t("지금 울려요")
+	if _crossing(planet, planet["judged"]) >= LENGTH:
+		return Say.t("연주를 마쳤어요")
+	if time - float(planet["rung"]) < 0.6:
+		return planet["reply"]
+	if time < float(planet["start"]) - 2.2:
+		return Say.t("곧 끼어들어요")
+	return Say.t("줄에 닿으면 눌러요")
+
+
 func paint(c: Control) -> void:
 	c.draw_rect(Rect2(0, 0, 716, board_size.y), Ui.NIGHT)
 	if _planets.is_empty():
@@ -181,15 +204,15 @@ func paint(c: Control) -> void:
 	for number: int in range(_planets.size()):
 		var planet: Dictionary = _planets[number]
 		var spot := STAR_AT + Vector2(planet["radius"], 0)
-		var glow: float = planet["glow"]
+		var glow: float = 1.0 if phase == "play" and _can_ring(planet) else planet["glow"]
 		c.draw_circle(spot, 13.0 + 12.0 * glow, Color(Ui.STAR, 0.25 + 0.6 * glow), true, -1.0, true)
 		c.draw_arc(spot, 13.0, 0, TAU, 32, Ui.STAR, 3.0, true)
 	# 오른쪽 종 이름표
 	for number: int in range(_planets.size()):
 		var planet: Dictionary = _planets[number]
 		var area := _row(number)
-		var on := time > float(planet["start"]) - 2.2 and phase == "play"
-		paper_box(c, area, Color(Ui.STAR, 1.0) if planet["glow"] > 0.5 else Ui.STAMP_PAPER, Ui.INK, 3 if on else 2)
+		var on := phase == "play" and _can_ring(planet)
+		paper_box(c, area, Ui.STAR if on else Ui.STAMP_PAPER, Ui.INK, 4 if on else 2)
 		key_at(c, str(number + 1), area.position + Vector2(40, area.size.y * 0.5))
 		c.draw_circle(area.position + Vector2(100, area.size.y * 0.5), 19.0, _color(planet["letter"]), true, -1.0, true)
 		words_at(c, str(planet["letter"]), area.position + Vector2(100, area.size.y * 0.5 - 1), 22, Ui.STAMP_PAPER)
@@ -197,7 +220,7 @@ func paint(c: Control) -> void:
 		var room := area.size.x - 138.0 - 14.0
 		var turn := _days(planet["days"])
 		c.draw_string(font, area.position + Vector2(138, area.size.y * 0.5 - 2), turn, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fitted(turn, "bold", 20, room), Ui.INK)
-		var told := (Say.t("지금 울려요") if on else Say.t("곧 끼어들어요")) if phase == "play" else Say.t("종 %d번") % (number + 1)
+		var told := _bell_words(planet) if phase == "play" else Say.t("종 %d번") % (number + 1)
 		c.draw_string(Ui.font(), area.position + Vector2(138, area.size.y * 0.5 + 24), told, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fitted(told, "text", Ui.SMALL, room), Ui.INK_SOFT)
 
 

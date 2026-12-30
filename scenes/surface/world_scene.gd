@@ -4,6 +4,7 @@ extends Node3D
 ## 해는 우주에 고정되어 있어서, 걸어서 행성을 돌면 저녁이 오고 밤이 된다.
 
 const Say := preload("res://src/core/say.gd")
+const Schema := preload("res://src/contracts/schema.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
@@ -15,6 +16,7 @@ const Cosmos := preload("res://src/catalog/cosmos.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const LandingPad := preload("res://scenes/surface/landing_pad.gd")
+const LostRack := preload("res://scenes/surface/lost_rack.gd")
 const Cover := preload("res://scenes/surface/ground_cover.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const SceneryView := preload("res://scenes/surface/scenery_view.gd")
@@ -44,6 +46,7 @@ const MAT_SCALE := 2.7
 const DOORSTEP := 0.5           ## 집은 이보다 깊이 내려앉히지 않는다(문이 묻히지 않게, m)
 const LIP_REACH := 1.4          ## 강 가장자리에서 이만큼까지는 얕은 여울이다
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
+const LANDING_CLEAR := 17.0     ## 네 사람이 내리도록 바위와 나무를 비우는 반지름(m)
 const SKY_REACH := 6000.0
 const STAR_REACH := 7000.0
 const HOST_REACH := 4200.0
@@ -62,6 +65,8 @@ var wheel_at := Transform3D.IDENTITY
 var mat := Vector2.INF         ## 놀이 보따리를 펴 둔 자리
 var mat_at := Transform3D.IDENTITY
 var road_door := Vector2.INF   ## 별길 문을 세울 자리
+var rack := Vector2.INF        ## 주소가 지워진 편지를 모으는 분류대의 자리. 지구 우체국 옆에만 있다
+var rack_at := Transform3D.IDENTITY
 var road_way := Vector2(0, -1) ## 문을 지나 봉투 계단이 뻗는 쪽
 var scenery: Node3D               ## 산과 강(scenery_view)
 var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}]
@@ -77,6 +82,7 @@ var clear_sky := 0.0             ## 1 이면 구름과 안개를 걷어 낸 하�
 var bodies: Array = []           ## 하늘에 뜬 천체 [{node, way, degrees}]
 var _soil: ShaderMaterial        ## 땅의 재질
 var _lap_by: Object
+var _huts: Array = []            ## 딸린 집 [{way, radius, refs: [[묶음, 번호, 제자리]]}]. 길을 빌린 놀이가 잠깐 치운다
 var ring_up := Vector3.ZERO      ## 고리에 선 마을에서 고리 판의 위쪽. 다른 곳은 0
 
 var _raised := false             ## 산을 얹었는가
@@ -1007,6 +1013,31 @@ func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 				func(flat: Vector2) -> bool: return not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 4.0) and not _on_trail(flat, 2.4))
 	mat_at = seat("yardmat", mat, 1.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - mat, 0.0, MAT_SCALE)[0]
 	_block("yardmat", mat_at, MAT_SCALE)
+	if id == Schema.EARTH and landmark != Vector2.INF:
+		busy.append({"flat": mat, "radius": 12.0})
+		_find_rack(busy.filter(func(spot: Dictionary) -> bool: return spot["flat"] != landmark), plants, stands.get("rack", Vector2.INF))
+
+
+## 우체국 가까이, 착륙장에서 걸어올 때 우체국에 가려지지 않는 쪽. 그런 자리가 없을 때만 우체국 뒤쪽도 본다
+func _find_rack(busy: Array, plants: Array, kept: Vector2) -> void:
+	var home := -landmark.normalized()
+	var spots: Array[Vector2] = []
+	if kept != Vector2.INF:
+		for off: Vector2 in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
+			spots.append(kept + off)          # 시설을 지을 수 없게 맡아 둔 칸(scenery.gd)
+	for turns: Array in [[72.0, 58.0, 88.0, 44.0], [104.0, 122.0, 145.0]]:
+		for far: float in [5.0, 6.5, 8.0, 10.0, 12.5, 15.0, 18.0, 22.0, 26.0, 31.0]:
+			for degrees: float in turns:
+				for side: float in [1.0, -1.0]:
+					spots.append(landmark + home.rotated(deg_to_rad(degrees) * side) * (landmark_radius + far))
+	for flat: Vector2 in spots:
+		if not is_wet(flat) and open_at(flat, 5.0) and not _near(flat, busy, 0.0) and not _near(flat, plants, 5.0) and not _on_trail(flat, 6.0) and not _near(flat, clear_spots, 5.2):
+			rack = flat
+			rack_at = stand(flat, 0.0, -flat.normalized())
+			for block: Array in LostRack.BLOCKS:
+				var spot := PlanetMap.from_sphere(rack_at * Vector3(block[0].x, 0.0, block[0].y))
+				clear_spots.append({"flat": spot, "way": PlanetMap.normal_at(spot.x, spot.y), "radius": float(block[1]) + Footprint.FEET, "small": false, "item": {}})
+			return
 
 
 ## 땅의 셰이더. 그 세계의 무늬와 길과 산만 담는다(까닭은 ground.gdshaderinc). hill 이 -1 이면 산이 없다.
@@ -1034,7 +1065,7 @@ static func _free_way(toward: Vector2, turns: Array, rings: Array, free: Callabl
 func _scatter(seed: int, deposits: Array) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = seed + 99
-	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": 17.0}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}, {"flat": mat, "radius": 7.5}]
+	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": LANDING_CLEAR}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}, {"flat": mat, "radius": 7.5}]
 	if landmark != Vector2.INF:
 		keep_out.append({"flat": landmark, "radius": 17.0})
 	for home: Dictionary in homes:
@@ -1122,8 +1153,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 			var shift := Clay.to_vector(pivots[part]) if pivots.has(part) else Vector3.ZERO
 			for index: int in range(items.size()):
 				many.set_instance_transform(index, (items[index]["transform"] as Transform3D).translated_local(shift) if hut else items[index]["transform"])
-				if not hut:
-					items[index]["refs"].append([many, index])
+				items[index]["refs"].append([many, index, many.get_instance_transform(index)] if hut else [many, index])
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = many
 			var kind: String = bundle["materials"][part]
@@ -1170,8 +1200,15 @@ func _add_cottages(groups: Dictionary) -> void:
 		if not groups.has(key):
 			groups[key] = []
 		var at: Transform3D = seat(str(look["house"]), flat, 0.0, house["door"], 0.0, house["size"])[0]
-		groups[key].append({"transform": at, "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false})
+		var item := {"transform": at, "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false}
+		groups[key].append(item)
+		var from := clear_spots.size()
 		_block(str(look["house"]), at, float(house["size"]))
+		var wide := 0.0
+		for spot: Dictionary in clear_spots.slice(from):
+			spot["hut"] = true
+			wide = maxf(wide, float(spot["radius"]))
+		_huts.append({"way": PlanetMap.normal_at(flat.x, flat.y), "radius": wide, "refs": item["refs"]})
 
 
 ## 발치의 풀포기·조약돌·얼음 조각. 몇 개씩 모여 난다.
@@ -1306,6 +1343,7 @@ func _clear(item: Dictionary) -> void:
 
 
 ## 행성을 한 바퀴 도는 길을 땅에 그리고 그 위의 것들을 치운다. axis 는 길이 도는 축, by 는 길을 빌린 놀이.
+## 길에 걸리는 딸린 집은 놀이하는 동안만 비켜 두었다가 hide_lap 에서 제자리에 돌려놓는다. 치우지 않으면 주인공이 집 속으로 달린다.
 func show_lap(axis: Vector3, by: Object) -> void:
 	_lap_by = by
 	_soil.set_shader_parameter("lap", axis)
@@ -1313,6 +1351,14 @@ func show_lap(axis: Vector3, by: Object) -> void:
 		var way := PlanetMap.normal_at(item["flat"].x, item["flat"].y)
 		if absf(asin(clampf(way.dot(axis), -1.0, 1.0))) * RADIUS < 11.0 + minf(float(item["wide"]), 5.0):
 			_clear(item)
+	for hut: Dictionary in _huts:
+		_tuck(hut, absf(asin(clampf((hut["way"] as Vector3).dot(axis), -1.0, 1.0))) * RADIUS < 11.0 + float(hut["radius"]))
+
+
+func _tuck(hut: Dictionary, away: bool) -> void:
+	for spot: Array in hut["refs"]:
+		var full: Transform3D = spot[2]
+		(spot[0] as MultiMesh).set_instance_transform(spot[1], Transform3D(full.basis * 0.0001, full.origin) if away else full)
 
 
 ## 빌린 놀이가 끝나면 길을 지운다. 그사이 다른 놀이가 빌렸으면 그대로 둔다.
@@ -1320,6 +1366,8 @@ func hide_lap(by: Object) -> void:
 	if _lap_by == by:
 		_lap_by = null
 		_soil.set_shader_parameter("lap", Vector3.ZERO)
+		for hut: Dictionary in _huts:
+			_tuck(hut, false)
 
 
 ## 카메라와 인형들(ends) 사이를 가리는 나무와 바위를 잠깐 움츠린다. 비켜나면 다시 자란다.

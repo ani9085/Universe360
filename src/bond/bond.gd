@@ -2,7 +2,7 @@ extends RefCounted
 ## 이웃과의 사이(친밀도)·배달·중계소 놀이 규칙.
 ## 계약: apply(state, command) -> {ok, code, message, state}. 입력 상태는 고치지 않는다.
 ##   CHOOSE_HERO{hero_id}  GREET{place_id, neighbour_id}  GIFT{place_id}  COLLECT{place_id, item_id}
-##   PLAY{place_id, stars}  GAZE{place_id}  TAKE_LETTER{}  DELIVER{place_id}  READ_SLIP{slip}  SLINGSHOT{place_id, stars}  TRIP{trip_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
+##   PLAY{place_id, stars}  GAZE{place_id}  TAKE_LETTER{}  DELIVER{place_id}  READ_SLIP{slip}  MARK{mark}  SLINGSHOT{place_id, stars}  TRIP{trip_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
 ##
 ## 규칙(모두 게임 설정):
 ##  * 얻은 점수 × 지금 단계의 배율만큼 연료가 바로 찬다. 단계가 오르면 연료 탱크도 커진다.
@@ -51,6 +51,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _deliver(state, command)
 		"READ_SLIP":
 			return _read_slip(state, command)
+		"MARK":
+			return _mark(state, command)
 		"SLINGSHOT":
 			return _slingshot(state, command)
 		"TRIP":
@@ -281,11 +283,23 @@ func _read_slip(state: Dictionary, command: Dictionary) -> Dictionary:
 	return Schema.result(true, "OK", "", next)
 
 
+## 첫 편지의 봉투 한가운데에 그릴 그림을 고른다. 절구의 답장을 받은 뒤에 한 번만 고른다.
+func _mark(state: Dictionary, command: Dictionary) -> Dictionary:
+	var mark: Variant = command.get("mark")
+	if mark not in Schema.MARKS:
+		return _error(state, "INVALID_TARGET", Say.t("알 수 없는 명령이에요."))
+	if int(state["mail"]) < 1 or not str(state["mark"]).is_empty():
+		return _error(state, "INVALID_TARGET", Say.t("봉투에는 그림이 이미 있어요.") if int(state["mail"]) > 0 else Say.t("첫 편지를 전한 다음에 그릴 수 있어요."))
+	var next := state.duplicate(true)
+	next["mark"] = mark
+	return Schema.result(true, "OK", "", next)
+
+
 ## 지금 들고 있는 편지를 받는 이에게 전한다. 답장과 함께 다음 편지를 맡는다.
 func _deliver(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var post := delivery(state)
-	if post.is_empty():
+	if post.is_empty() or post.get("shows", false):          # 체험판의 마지막 할 일은 전하는 편지가 아니다
 		return _error(state, "INVALID_TARGET", Say.t("전할 편지를 모두 전했어요."))
 	if post["to"] != place_id:
 		return _error(state, "INVALID_TARGET", Say.t("이 편지는 %s에 있는 %s에게 가는 편지예요.") % [_worlds.title(post["to"]), post["to_name"]])

@@ -5,6 +5,7 @@ const Yard := preload("res://src/content/yard.gd")
 const Plays := preload("res://src/content/plays.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const TuhoWay := preload("res://scenes/games/tuho_way.gd")
+const TuhoGame := preload("res://scenes/games/tuho_game.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -20,6 +21,7 @@ static func run(t: RefCounted) -> void:
 	_jegi(t)
 	_bisa(t)
 	_tuho(t)
+	_ddakji(t)
 	_neol(t)
 	_geune(t)
 	_bundle(t)
@@ -30,7 +32,7 @@ static func _plays(t: RefCounted) -> void:
 	t.suite("yard — 놀이마다 어떤 놀이인지 알려 준다")
 	for id: String in Games.GAMES:
 		t.ok(Plays.has(id) and Plays.KINDS.has(Plays.ALL[id][0]) and str(Plays.ALL[id][1]).ends_with("요."), "%s 의 설명" % id)
-	t.eq(Plays.ALL.keys().filter(func(id: String) -> bool: return not Games.GAMES.has(id)), [], "없는 놀이의 설명은 없다")
+	t.eq(Plays.ALL.keys().filter(func(id: String) -> bool: return not Games.GAMES.has(id) and not Games.TOGETHER.has(id)), [], "없는 놀이의 설명은 없다")
 	for id: String in Yard.BUNDLE:
 		t.ok(Games.has(id) and Plays.ALL[id][0] == "earth" and Icons.has_thing(id), "%s 는 보따리에 넣을 수 있는 지구의 놀이다" % id)
 	t.ok(Yard.LIST.all(func(id: String) -> bool: return id in Yard.BUNDLE), "새로 만든 다섯은 모두 보따리에 있다")
@@ -126,8 +128,122 @@ static func _slow_hand(part: int, tier: int) -> int:
 	return got
 
 
+class CardTable extends Node3D:
+	const Figure := preload("res://scenes/characters/figure.gd")
+	var hero := Figure.new().setup("haru")
+	var guest := Figure.new().setup("bori")
+
+	func _init() -> void:
+		add_child(hero)
+		add_child(guest)
+
+
+static func _ddakji(t: RefCounted) -> void:
+	t.suite("yard — 딱지를 겨냥하는 두 사람")
+	const Game := preload("res://scenes/games/ddakji_game.gd")
+	for mine: bool in [true, false]:
+		var ready := Game._held_card(mine, 0.52)
+		var height := 0.0
+		for side: float in [-1.0, 1.0]:
+			var rim := ready * Vector3(0, 0.1 * Game.SIZE, side * 0.78 * Game.SIZE)
+			height = maxf(height, rim.y)
+		t.ok(height < 3.75, "겨냥할 때 딱지 윗변이 눈에 닿지 않는다 %.2f m" % height)
+		var root := Vector3(-7.4 if mine else 7.6, 0, -1.6)
+		t.ok(Vector2(root.x, root.z).distance_to(Vector2(ready.origin.x, ready.origin.z)) > 3.6, "머리와 모서리가 겹치지 않는다")
+		var goal := Game.SPOT + Vector3(0.9 if mine else -0.9, 0.25 * Game.SIZE, 1.7)
+		var first := Game._smack(ready.origin, goal, 0.0, mine)
+		var end := Game._smack(ready.origin, goal, 1.0, mine)
+		t.ok(first.is_equal_approx(ready), "던진 순간 위로 건너뛰지 않는다")
+		t.ok(end.origin.is_equal_approx(goal) and end.basis.y.is_equal_approx(Vector3.UP), "겨눈 곳에 평평하게 떨어진다")
+	var game := Game.new()
+	game.stage = CardTable.new()
+	game.add_child(game.stage)
+	game._ring = MeshInstance3D.new()
+	game._mine = Node3D.new()
+	game._theirs = Node3D.new()
+	for item: Node3D in [game._ring, game._mine, game._theirs]:
+		game.stage.add_child(item)
+	game.duo = true
+	for mine: bool in [false, true]:
+		game._my_turn = mine
+		game._center = 0.62
+		for aim: float in [-3.0, -2.4, -2.39, 1.5, 1.49, 0.0]:
+			game._aim = aim
+			for easy: bool in [false, true]:
+				game.easy = easy
+				var band := (0.182 if easy else 0.13) if absf(aim) < 1.5 else (0.055 if absf(aim) < 2.4 else 0.0)
+				t.ok(is_equal_approx(game._power_band(), band), "겨냥 %.2f에 맞는 힘 칸 %.3f" % [aim, band])
+				for delta: float in [-0.20, -0.14, -0.07, 0.0, 0.07, 0.14, 0.20]:
+					game._state = "power"
+					game._power = game._center + delta
+					game._halt()
+					t.eq(game._flips, absf(delta) < band, "힘 칸과 실제 판정이 같다")
+					if not game._flips:
+						var next := "가운데를 겨눠요!" if band == 0.0 else ("조금 더 세게 쳐요!" if delta < 0.0 else "조금 살살 쳐요!")
+						t.eq(game._miss_tip(), next, "두 번 누른 뒤 다음 차례에 바꿀 것")
+		game.here[game._thrower()] = false
+		t.eq(game._miss_tip(), "휴, 버텼다!", "건너편의 힘은 이쪽에서 짐작하지 않는다")
+		game.here[game._thrower()] = true
+		game._aim = 2.1
+		game._power = 0.8
+		game._start_turn()
+		t.eq([game._aim, game._power], [0.0, 0.0], "첫 화면에서 바로 눌러도 앞사람의 힘과 겨냥이 남지 않는다")
+		t.ok(not game.seat_figure(game._thrower()).arm_pose.is_empty() and game.seat_figure(1 - game._thrower()).arm_pose.is_empty(), "던질 사람이 딱지를 쥔다")
+		game._throw(0.1, true, 0.95)
+		var top: Node3D = game._mine if mine else game._theirs
+		var below: Node3D = game._theirs if mine else game._mine
+		t.ok(game._to.y - below.position.y >= Game.SIZE * 0.135, "내려친 두 딱지가 서로 파고들지 않는다")
+		top.transform = Game._smack(game._from, game._to, 1.0, mine)
+		game._state = "hop"
+		var duration := 2.0 * sqrt(2.0 * 0.95 / 0.62)
+		var low := INF
+		var spread := INF
+		for tick: int in range(99):
+			game.play(duration / 100.0)
+			for sign_: float in [-1.0, 1.0]:
+				for face: float in [-1.0, 1.0]:
+					var rim := below.transform * (Vector3(0, face * 0.08, sign_ * 0.78) * Game.SIZE)
+					low = minf(low, rim.y)
+			if game._clock > 0.24:
+				var top_reach := (absf(top.basis.x.z) + absf(top.basis.z.z)) * Game.SIZE * 0.78
+				spread = minf(spread, top.position.z - top_reach - (below.position.z + Game.SIZE * 0.78))
+		t.ok(low >= 0.0, "뒤집힌 딱지의 모서리가 땅에 묻히지 않는다 %.2f m" % low)
+		t.ok(spread > 0.0 and below.basis.y.y < -0.99, "떨어진 뒤 두 장이 비켜나서 별이 보인다 %.2f m" % spread)
+	game.free()
+
+
 static func _tuho(t: RefCounted) -> void:
 	t.suite("yard — 투호")
+	var line := Vector2(TuhoGame.HAND_X - 1.3, TuhoGame.LANE)
+	var gap := line.distance_to(TuhoGame.BENCH)
+	for coming: bool in [false, true]:
+		t.ok(TuhoGame._spot(0.0, coming).is_equal_approx(line), "던지는 자리는 그대로다")
+		t.ok(TuhoGame._spot(1.0, coming).is_equal_approx(TuhoGame.BENCH), "기다리는 자리도 그대로다")
+	var least := INF
+	for tick: int in range(101):
+		var at := tick / 100.0
+		var leaving := TuhoGame._spot(at, false)
+		var arriving := TuhoGame._spot(1.0 - at, true)
+		least = minf(least, leaving.distance_to(arriving))
+	t.ok(least >= gap - 0.01, "차례를 바꾸는 동안에도 떨어져 있다. 가장 가까운 때 %.2f m" % least)
+	t.ok(TuhoGame._spot(0.5, false).y < TuhoGame._spot(0.5, true).y, "던지고 물러나는 쪽이 뒤로 비킨다")
+	const Figure := preload("res://scenes/characters/figure.gd")
+	for id: String in ["kkomul", "haru", "nabi", "bori", "dalgrak"]:
+		var hero: Node3D = Figure.new().setup(id, {"size": 3.5, "seed": 0.3})
+		(Engine.get_main_loop() as SceneTree).root.add_child(hero)
+		hero.gravity_scale = MOON_G / Yard.EARTH
+		TuhoGame._celebrate(hero, true)
+		for frame: int in range(61):
+			hero._process(1.0 / 60.0)
+		var hand := hero.to_local(hero.hand_point())
+		t.ok(hand.x > 0.37, "%s · 달에서 맞힌 직후 다음 화살을 쥘 때 손을 뺨 바깥에 둔다 %s" % [id, hand])
+		hero.free()
+	var grip := Vector3(-7.15, 3.6, 4.5)
+	var origin := Vector3(TuhoGame.HAND_X, Yard.Tuho.HAND * TuhoWay.SHOW, TuhoGame.LANE)
+	t.ok((origin + TuhoGame._from_hand(grip, 0.0)).is_equal_approx(grip), "집배원의 손에서 떠난다")
+	t.ok(is_equal_approx(TuhoGame._from_hand(grip, 0.21).z, grip.z - origin.z), "뺨을 지날 때까지 손에서 놓은 깊이를 지킨다")
+	for ratio: float in [0.4, 0.6, 1.0, 1.4]:
+		t.ok(TuhoGame._from_hand(grip, ratio).is_zero_approx(), "촉과 항아리를 재는 길은 그대로다")
 	for g: float in [Yard.EARTH, MOON_G, 3.71, 0.27, 24.8]:
 		for spot: float in Yard.Tuho.SPOTS + Yard.Tuho.DUO_SPOTS:
 			var power: float = Yard.Tuho.power_for(spot, g)

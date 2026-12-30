@@ -25,14 +25,15 @@ const CELL_M := 16.0
 const LOG_LIMIT := 40
 const HELLOS: Array = ["wave", "echo", "draw", "dance"]      ## 말이 통하지 않을 때의 첫인사 몸짓
 const CAPSULE_LENGTH := 60
-const SLIPS: Array = ["neighbour"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
+const SLIPS: Array = ["neighbour", "lost"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
+const MARKS: Array = ["steps", "rabbits", "hands"]      ## 서윤의 봉투 한가운데에 그릴 수 있는 그림: 두 발자국, 토끼 두 마리, 손잡은 두 사람
 
 const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
-const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD"]
-const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP", "TAKE_LETTER", "READ_SLIP"]
+const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "LOST_SHOW"]
+const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP", "TAKE_LETTER", "READ_SLIP", "MARK", "LOST_TAKE", "LOST_SHELVE"]
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
 
@@ -54,9 +55,9 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
 		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null,
-		"first_letter": body_id != EARTH, "slips": [],
+		"first_letter": body_id != EARTH, "slips": [], "mark": "",
 		"cards": [], "stamps": {},
-		"voyage": new_voyage(),
+		"voyage": new_voyage(), "lost": new_lost(),
 		"letters": {"received": [], "read": [], "right": []},
 		"colonies": {}, "research": 0, "next_entity_id": 1,
 		"discovered": [body_id], "log": [], "log_seq": 0,
@@ -68,6 +69,12 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 static func left_with_letter(state: Dictionary) -> bool:
 	var ship: Variant = state.get("ship")
 	return (typeof(state.get("mail")) == TYPE_INT and state["mail"] > 0) or (ship is Dictionary and (ship.get("body_id") != EARTH or ship.get("mode") == FLIGHT))
+
+
+## 주소가 지워진 편지(글과 단서는 lost_mail.gd). held 들고 있는 편지, asked 편지마다 보여 준 곳들, spent 그 편지를 들고 마지막으로 날아온 연료,
+## done 주인을 찾은 편지, shelf 분류대에 꽂은 수.
+static func new_lost() -> Dictionary:
+	return {"held": "", "asked": {}, "spent": 0, "done": [], "shelf": 0}
 
 
 ## 연료가 떨어졌던 횟수와 그때 고른 방법들. helpers 는 구하러 와 준 이웃이 사는 곳(처음에는 연료를 더 많이 나눠 준다).
@@ -145,8 +152,8 @@ static func normalize(state: Dictionary) -> Dictionary:
 		state["voyage"] = new_voyage()
 	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
 	if state.get("schema_version") == VERSION:
-		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전
-		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": []})
+		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전, mark 는 서윤의 봉투에 그림을 남기기 전
+		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost()})
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
@@ -179,9 +186,15 @@ static func validate_state(value: Variant) -> String:
 		return Say.t("hero/mail 이 올바르지 않습니다.")
 	if typeof(state.get("first_letter")) != TYPE_BOOL or not _strings(state.get("slips")):
 		return Say.t("first_letter/slips 가 올바르지 않습니다.")
+	if not state.get("mark") is String or (not state["mark"].is_empty() and state["mark"] not in MARKS):
+		return Say.t("mark 가 올바르지 않습니다.")
 	var voyage: Variant = state.get("voyage")
 	if not voyage is Dictionary or not _ints(voyage, ["drifts", "swingby", "sail", "friend"]) or not _strings(voyage.get("helpers")):
 		return Say.t("voyage 가 올바르지 않습니다.")
+	var lost: Variant = state.get("lost")
+	if not lost is Dictionary or not lost.get("held") is String or not _ints(lost, ["spent", "shelf"]) or not _strings(lost.get("done")) \
+			or not lost.get("asked") is Dictionary or lost["asked"].keys().any(func(id: Variant) -> bool: return not id is String or not _strings(lost["asked"][id])):
+		return Say.t("lost 가 올바르지 않습니다.")
 	var bond_problem := _validate_bonds(state)
 	if not bond_problem.is_empty():
 		return bond_problem

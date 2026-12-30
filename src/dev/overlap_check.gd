@@ -3,7 +3,7 @@ extends Node
 ##   godot --path . -- --overlap=<폴더>[:<할 일>+<할 일>…[:<세계>+<세계>…]]
 ## 할 일: stand(땅과의 틈), things(물건끼리), walk(주인공이 닿는 데까지 다가가 보기), folk(이웃이 혼자 노닐 때),
 ##       trip(주인공이 돌아다닐 때), dance(함께 출 때), pose(모든 이웃 × 모든 춤을 평지에서),
-##       games(모든 놀이를 스스로 하는 동안. 세계 자리에 놀이 이름을 적는다), base(기지를 키운 다음에 나머지를 잰다)
+##       games(모든 놀이를 스스로 하는 동안. 세계 자리에 놀이 이름을 적는다), base(기지를 키운 다음에 나머지를 잰다), crew(네 사람이 함께 내렸을 때)
 ## 재는 법: 한쪽 모형의 꼭짓점이 다른 쪽 모형의 속에 들어 있으면, 겉까지 가장 가까운 거리를 파고든 깊이(m)로 본다.
 
 const Shots := preload("res://src/dev/shots.gd")
@@ -112,17 +112,36 @@ func _ready() -> void:
 	_shots.setup(_main, "--shots=%s:x" % _folder)
 	add_child(_shots)
 	await get_tree().create_timer(0.8).timeout
+	for job: String in _jobs:
+		if (job not in ALL.split("+") and job not in ["base", "games", "crew"]) or ("games" in _jobs and job not in ["games", "pose"]) or ("crew" in _jobs and _jobs.size() != 1):
+			print("실패  겹침 검사 이름이나 묶음을 확인한다: %s" % job)
+			get_tree().quit(1)
+			return
 	if "pose" in _jobs:
 		await _pose()
 	if "games" in _jobs:
-		await _games()
+		if not await _games():
+			print("실패  놀이를 끝까지 확인하지 못했다")
+			get_tree().quit(1)
+			return
 		_sum_up()
 		get_tree().quit()
 		return
 	var places: Array = Array(_places) if not _places.is_empty() else _main.session.worlds.world_ids() + ["exo~Kepler-186_f", "exo~HD_189733_b", "exo~TOI-700_d", "exo~55_Cnc_e"]
 	if _jobs != PackedStringArray(["pose"]):
 		for place: String in places:
-			await _world(place.replace("~", ":").replace("_", " ") if place.begins_with("exo") else place)
+			var id := place.replace("~", ":").replace("_", " ") if place.begins_with("exo") else place
+			if not _main.session.worlds.has_world(id):
+				print("실패  모르는 마을 %s" % id)
+				get_tree().quit(1)
+				return
+			if "crew" in _jobs:
+				if not await _crew(id):
+					print("실패  네 사람이 함께 내리지 못했다: %s" % id)
+					get_tree().quit(1)
+					return
+			else:
+				await _world(id)
 	_sum_up()
 	get_tree().quit()
 
@@ -239,6 +258,35 @@ func _above(point: Vector3) -> float:
 
 
 # ───────────────────────── 한 세계 ─────────────────────────
+
+## 걸음을 떼기 전, 같은 로켓에서 내린 네 사람의 몸과 둘레의 물건을 잰다.
+func _crew(place: String) -> bool:
+	await _shots._go("friends=%s/land" % place.replace(":", "~").replace(" ", "_"))
+	var view: Node = _main.view
+	if view.crew == null or view.crew.people.size() != 3:
+		return false
+	var bodies := [_gather("선장", view.walker.hero)]
+	for seat: int in range(1, 4):
+		if not view.crew.people.has(seat):
+			return false
+		bodies.append(_gather("친구%d" % seat, view.crew.people[seat]["node"]))
+	var things := _things(view, place)
+	var gap := INF
+	for index: int in range(bodies.size()):
+		var body: Dictionary = bodies[index]
+		if body["parts"].is_empty():
+			return false
+		var near := _near(things, body["middle"], body["reach"])
+		for next: int in range(index + 1, bodies.size()):
+			gap = minf(gap, RADIUS * (body["foot"] as Vector3).angle_to(bodies[next]["foot"]))
+			near.append(bodies[next])
+		for other: Dictionary in near:
+			var met := _touch(body, other)
+			if met[0] > LOW:
+				_note("함께 내림", "%s × %s" % [body["name"], other["name"]], met[0], place)
+	_say("함께 내림 %s 네 자리의 가장 짧은 간격 %.2f m" % [place, gap])
+	return true
+
 
 func _world(place: String) -> void:
 	_shots._stage(place, true)
@@ -572,13 +620,14 @@ func _check_dance(place: String, view: Node, things: Array) -> void:
 
 # ───────────────────────── 놀이하는 동안 ─────────────────────────
 
-func _games() -> void:
+func _games() -> bool:
 	var names: Array = Array(_places) if not _places.is_empty() else Games.GAMES.keys()
 	var check := GamesCheck.new()
 	check.setup(_main, "--games=" + ",".join(names))
 	check.watch = _look_at_game
 	add_child(check)
-	await check.tree_exited
+	await check.tree_exiting
+	return check._failed == 0 and check._passed + check._lost > 0
 
 
 ## 무대에 선 인형끼리, 인형과 둘레의 집·나무, 인형과 놀이 물건이 파고드는지 본다.
@@ -599,7 +648,9 @@ func _look_at_game(game: Control) -> void:
 		if stage.camera.global_position.distance_to(doll.global_position) < 1.0:
 			continue
 		var role := "주인공" if doll == stage.hero else "상대" if doll == stage.guest else "진행하는 이웃" if doll == stage.host else "구경꾼" if doll in stage.crowd else "다른 이"
-		bodies.append(_gather(role, doll))
+		var body := _gather(role, doll)
+		body["model"] = doll.model
+		bodies.append(body)
 	var toys: Array = []
 	for skin: MeshInstance3D in stage.find_children("*", "MeshInstance3D", true, false):
 		if skin.mesh == null or skin.mesh is QuadMesh or skin.mesh is PlaneMesh or not skin.is_visible_in_tree() or dolls.any(func(doll: Node) -> bool: return doll.is_ancestor_of(skin)):
@@ -622,9 +673,9 @@ func _look_at_game(game: Control) -> void:
 		for two: int in range(one + 1, bodies.size()):
 			var met := _touch(body, bodies[two])
 			if met[0] > LOW:
-				_note("놀이", "%s: %s × %s" % [who, body["name"], bodies[two]["name"]], met[0], "", "%.1f초" % float(game.time))
+				_note("놀이", "%s: %s × %s" % [who, body["name"], bodies[two]["name"]], met[0], "", "%.1f초 %s × %s, 무대 %s" % [float(game.time), body["model"], bodies[two]["model"], stage.to_local(met[1]).snapped(Vector3.ONE * 0.01)])
 		for thing: Dictionary in _near(_game_things[1], body["middle"], body["reach"]):
-			if thing["name"] in world.SOFT or thing["name"] in ["숨은 물건", "로켓", "광물 더미"]:
+			if thing["name"] in world.SOFT or thing["name"] in ["숨은 물건", "로켓"]:
 				continue
 			var met := _touch(body, thing)
 			if met[0] > LOW:
@@ -632,7 +683,7 @@ func _look_at_game(game: Control) -> void:
 		for toy: Dictionary in _near(toys, body["middle"], body["reach"]):
 			var met := _touch(body, toy)
 			if met[0] > 0.6:
-				_note("놀이 물건", "%s: %s × %s" % [who, body["name"], toy["name"]], met[0], "", "%.1f초" % float(game.time))
+				_note("놀이 물건", "%s: %s × %s" % [who, body["name"], toy["name"]], met[0], "", "%.1f초 %s, 무대 %s" % [float(game.time), body["model"], stage.to_local(met[1]).snapped(Vector3.ONE * 0.01)])
 
 
 # ───────────────────────── 모든 이웃 × 모든 춤 ─────────────────────────

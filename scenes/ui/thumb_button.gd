@@ -9,11 +9,13 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Say := preload("res://src/core/say.gd")
 const Fingers := preload("res://scenes/ui/fingers.gd")
+const Touch := preload("res://src/ui/touch.gd")
 const TURNS := {"up": 0.0, "right": PI * 0.5, "down": PI, "left": -PI * 0.5}
 
 var words := "":
 	set(value):
 		words = Say.tight(value)
+		name_area = Rect2()
 		queue_redraw()
 var lit := false:                  ## 지금 눌러야 하는 단추. 둘레가 빨갛게 빛난다
 	set(value):
@@ -28,6 +30,7 @@ var _ring := Color.TRANSPARENT
 var _across := 160.0
 var _touching: Dictionary = {}
 var _down := 0.0
+var name_area := Rect2()      ## 실제로 그린 이름표. 둥근 단추 밖이라도 누를 수 있다.
 
 
 ## thing: bell | puck | dance …, sign_: up | down | left | right | undo | "" , ring: 자리마다 다른 색
@@ -76,7 +79,8 @@ func held() -> bool:
 
 ## 손끝은 뭉툭하므로 그림보다 조금 넓게 받는다
 func _covers(at: Vector2, more: float) -> bool:
-	return (get_global_transform().affine_inverse() * at).distance_to(Vector2(_across, _across) * 0.5) < _across * more
+	var local := get_global_transform().affine_inverse() * at
+	return name_area.has_point(local) or local.distance_to(Vector2(_across, _across) * 0.5) < _across * more
 
 
 func finger_down(finger: int, at: Vector2) -> bool:
@@ -115,6 +119,25 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+## 자리의 좌우 한계 안에 글자와 테두리를 함께 넣는다. 놀이판과 마을의 단추가 같이 쓴다.
+static func name_plate(text_: String, anchor: Vector2, large: int, limits: Vector2) -> Dictionary:
+	var font := Ui.font("bold")
+	var high := maxi(1, Ui.fitted(text_, "bold", large, limits.y - limits.x - large * 0.5 - 2.0))
+	var stroke := high * 0.25
+	var wide := font.get_string_size(text_, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+	var at := anchor + Vector2(0, high * 0.92)
+	at.x = clampf(at.x - wide * 0.5, limits.x + stroke, limits.y - stroke - wide)
+	var area := Rect2(at - Vector2(0, font.get_ascent(high)), Vector2(wide, font.get_height(high))).grow(stroke)
+	return {"words": text_, "high": high, "area": area, "at": at}
+
+
+static func paint_name(canvas: Control, note: Dictionary) -> void:
+	var font := Ui.font("bold")
+	var high: int = note["high"]
+	canvas.draw_string_outline(font, note["at"], note["words"], HORIZONTAL_ALIGNMENT_LEFT, -1, high, int(high * 0.5), Ui.INK)
+	canvas.draw_string(font, note["at"], note["words"], HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.PAPER)
+
+
 func _draw() -> void:
 	var middle := Vector2(_across, _across) * 0.5
 	draw_set_transform(middle + Vector2(0, _across * 0.40), 0.0, Vector2(1.0, 0.24))
@@ -136,9 +159,8 @@ func _draw() -> void:
 		draw_texture_rect(Icons.texture("arrow" if TURNS.has(_sign) else _sign, 48.0, Ui.AIRBLUE), Rect2(-Vector2.ONE * big * 0.5, Vector2.ONE * big), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not words.is_empty():
-		var font := Ui.font("bold")
-		var high := int(_across * 0.155)
-		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
-		var at := Vector2(middle.x - wide * 0.5, _across + high * 0.92)
-		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, int(high * 0.5), Ui.INK)
-		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, high, Ui.PAPER)
+		var margin := Touch.side + Touch.mm(0.8)
+		var limits := Vector2(margin, get_viewport_rect().size.x - margin) - Vector2.ONE * global_position.x
+		var note := name_plate(words, Vector2(middle.x, _across), int(_across * 0.155), limits)
+		name_area = note["area"]
+		paint_name(self, note)

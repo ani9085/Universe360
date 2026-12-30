@@ -38,8 +38,12 @@ const FROM_GUEST: Array = ["hello", "hero", "badge", "ask", "lost", "pose", "car
 const FROM_HOST: Array = ["no", "crew", "start", "stop", "state", "did", "deny", "tick", "check", "pose", "card", "move", "lift", "call", "reply", "play", "bye"]
 const QUICK: Array = ["pose"]            ## 하나쯤 빠져도 되는 말
 ## 손님이 부탁할 수 있는 일. 떠나고 내리는 일은 방을 연 선장이 정한다. 첫 편지는 누가 받아도 함께 쓰는 가방에 든다.
-const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT", "TAKE_LETTER", "READ_SLIP",
+const GUEST_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "STAMP", "READ_LETTER", "READ_CARD", "TRIP", "SLINGSHOT", "TAKE_LETTER", "READ_SLIP", "MARK", "LOST_TAKE", "LOST_SHOW", "LOST_SHELVE",
 		"BUILD", "TRANSFER", "SET_AUTOPILOT"]
+
+
+## 한 마디뿐인 작별도 담지 못할 만큼 짧으면 풀기 전에 돌려보낸다.
+static var _shortest := var_to_bytes(["bye"]).size()
 
 
 static func pack(kind: String, items: Array = []) -> PackedByteArray:
@@ -48,7 +52,7 @@ static func pack(kind: String, items: Array = []) -> PackedByteArray:
 
 ## 받은 바이트를 푼다. 받아들일 수 없으면 빈 배열.
 static func read(bytes: PackedByteArray, from_host: bool) -> Array:
-	if bytes.is_empty() or bytes.size() > (LARGE if from_host else SMALL):
+	if bytes.size() < _shortest or bytes.size() > (LARGE if from_host else SMALL):
 		return []
 	var got: Variant = bytes_to_var(bytes)          # 스크립트나 물건은 풀지 않는다
 	if not got is Array or got.is_empty() or not got[0] is String:

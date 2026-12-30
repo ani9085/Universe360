@@ -1,14 +1,32 @@
 extends "res://scenes/games/game_sheet.gd"
 ## 등대 박자 듣기(PSR B1257+12 c). 펄서는 아주 고르게 깜빡인다. 고르지 않은 한 번을 찾고, 그 어긋남이 그리는 물결의 주기를 맞춘다.
+## 그사이에 관측 기록 세 장을 견주어, 보이지 않는 행성이 숨은 기록을 고른다. 무엇을 물을지는 ASKS 에 있다.
 ## 1992년에 처음 확인된 외계행성이 바로 이 방법으로 발견됐다. 물결 놀이의 답은 실제 행성의 공전 주기다.
 
 const BEATS := 11
 const STRIP := Rect2(60, 150, 960, 250)
 const PLOT := Rect2(90, 130, 900, 380)
+const LANE := Rect2(150, 112, 870, 136)   ## 기록 세 장 가운데 첫 장
+const LANE_STEP := 146.0
+## 기록 세 장을 견주는 물음. sheets 는 [모양, 주기(일), 크기], 첫 장이 답이고 보여 줄 때 섞는다.
+## 모양: wave 행성 하나, two 행성 둘, noise 잡음, quake 별이 갑자기 빨라져 어긋남이 한쪽으로만 커진다(별 지진도 까닭의 후보)
+const ASKS := {
+	"wobble": {"ask": "행성을 숨긴 별은 어느 것일까요?", "tip": "행성이 있으면 어긋남이 되풀이해서 오르내려요.",
+		"sheets": [["wave", 74.0, 0.85], ["noise", 0.0, 0.34], ["quake", 0.0, 0.9]], "told": "물결처럼 되풀이되면 행성이에요. 한쪽으로만 기우는 것은 별이 갑자기 빨라진 자국, 들쭉날쭉한 것은 잡음이고요."},
+	"near": {"ask": "가장 가까이 도는 행성은 어느 것일까요?", "tip": "가까이 도는 행성일수록 한 바퀴가 짧아요.",
+		"sheets": [["wave", 34.0, 0.72], ["wave", 66.0, 0.72], ["wave", 120.0, 0.72]], "told": "물결이 촘촘할수록 한 바퀴가 짧고, 별에 더 가까이 있어요. 태양계에서도 수성은 88일, 지구는 365일이에요."},
+	"heavy": {"ask": "가장 무거운 행성은 어느 것일까요?", "tip": "세 행성은 모두 같은 시간에 한 바퀴를 돌아요. 무엇이 다를까요?",
+		"sheets": [["wave", 75.0, 1.0], ["wave", 75.0, 0.55], ["wave", 75.0, 0.26]], "told": "무거운 행성일수록 별을 세게 끌어당겨 물결이 높아요. 별도 행성에게 끌려 조금씩 움직여요."},
+	"two": {"ask": "행성이 둘 숨어 있는 별은 어느 것일까요?", "tip": "물결 둘이 겹치면 커졌다 작아졌다 해요.",
+		"sheets": [["two", 66.5, 0.5], ["wave", 82.0, 0.8], ["noise", 0.0, 0.5]], "told": "크기가 비슷한 물결 둘이 겹쳤어요. 이 별의 진짜 기록이 이렇게 생겨서, 천문학자들은 행성을 한꺼번에 둘이나 찾아냈어요."},
+}
 
 var _plan: Array = []
 var _number := 0
-var _kind := "beat"                       ## beat 박자 찾기, wave 물결 맞추기
+var _kind := "beat"                       ## beat 박자 찾기, trio 기록 세 장 견주기, wave 물결 맞추기
+var _ask := ""                            ## trio 에서 묻는 것
+var _sheets: Array = []                   ## 섞어 놓은 기록 [[점들, 답인가], …]
+var _asked: Array = []
 var _state := "print"                     ## print → answer → show
 var _clock := 0.0
 var _odd := 0
@@ -32,8 +50,8 @@ var _foot: Label
 func info() -> Dictionary:
 	return {
 		"style": "board",
-		"goal": Say.t("고른 박자 속에서 어긋난 한 번을 찾아요."),
-		"how": [[["←", "→"], Say.t("옮겨 가며 골라요.")], [["Space"], Say.t("이거다 싶을 때 눌러요.")], Say.t("먼저 어긋난 깜빡임을 찾고, 그다음에는 어긋남이 그리는 물결의 길이를 맞춰요.")],
+		"goal": Say.t("고른 박자 속의 어긋남을 읽어, 보이지 않는 행성을 찾아요."),
+		"how": [[["←", "→"], Say.t("옮겨 가며 골라요.")], [["Space"], Say.t("이거다 싶을 때 눌러요.")], Say.t("어긋난 깜빡임을 찾고, 기록 세 장을 견주어 숨은 행성을 찾고, 물결의 길이를 맞춰요.")],
 		"keys": [[["←", "→"], Say.t("옮기기")], [["Space"], Say.t("고르기")]],
 		"why_title": Say.t("박자로 어떻게 행성을 찾았을까요?"),
 		"why": Say.t("이 별은 1초에 160번 넘게 깜빡이는 펄서예요. 행성이 별을 살짝 끌어당기면 빛이 조금 일찍 오거나 늦게 와요. 1992년에 천문학자 볼시찬과 프레일이 그 어긋남에서, 태양계 밖 행성을 처음으로 확인했어요."),
@@ -55,7 +73,8 @@ func prepare() -> void:
 
 
 func begin() -> void:
-	_plan = [["beat", "beat", "beat", "wave"], ["beat", "beat", "wave", "beat", "wave"], ["beat", "wave", "beat", "beat", "wave"]][tier]
+	_plan = [["beat", "beat", "trio", "wave"], ["beat", "trio", "wave", "trio", "wave"], ["beat", "trio", "wave", "trio", "wave"]][tier]
+	_asked = []
 	_number = 0
 	_marks_now = []
 	pips(_plan.size(), _marks_now)
@@ -79,6 +98,8 @@ func _next_ask() -> void:
 		_cursor = 0
 		_head.text = Say.t("박자 하나가 어긋났어요. 몇 번째일까요?")
 		write(_foot, Say.t("등대가 깜빡일 때마다 종이에 금이 하나씩 그어져요. 사이가 고르지 않은 곳을 찾아요."))
+	elif _kind == "trio":
+		_lay_sheets()
 	else:
 		var body_id: String = ["psr1257.d", "psr1257.c"][0 if _marks_now.size() < 3 or tier == 0 else 1]
 		_letter = body_id.right(1)
@@ -92,6 +113,84 @@ func _next_ask() -> void:
 		_solve()
 		_head.text = Say.t("어긋남을 모으니 물결이 됐어요. 물결의 길이를 맞춰 봐요.")
 		write(_foot, Say.t("점 하나는 빛이 일찍(위) 또는 늦게(아래) 온 만큼이에요. 물결 하나가 행성이 별을 한 바퀴 도는 시간이에요."))
+
+
+## 기록 세 장을 편다. 처음에는 행성이 있는 별을 찾고, 다음부터는 거리와 무게와 개수를 견준다.
+func _lay_sheets() -> void:
+	var pool: Array = ["wobble"] if _asked.is_empty() and tier < 2 else (["near", "heavy"] if _asked.is_empty() or tier < 2 else ["two"])
+	_ask = pool[rng.randi() % pool.size()]
+	_asked.append(_ask)
+	var given: Array = ASKS[_ask]["sheets"]
+	_sheets = []
+	for number: int in range(given.size()):
+		_sheets.append([_sheet_dots(given[number][0], given[number][1], given[number][2]), number == 0])
+	for number: int in range(_sheets.size() - 1, 0, -1):
+		var other := rng.randi() % (number + 1)
+		var kept: Array = _sheets[number]
+		_sheets[number] = _sheets[other]
+		_sheets[other] = kept
+	_cursor = 0
+	_head.text = Say.t(ASKS[_ask]["ask"])
+	write(_foot, Say.t(ASKS[_ask]["tip"]))
+
+
+## 300일 동안의 어긋남을 점으로 찍는다.
+func _sheet_dots(shape: String, period: float, big: float) -> Array:
+	var out: Array = []
+	var turn := rng.randf() * TAU
+	var when := rng.randf_range(90.0, 150.0)
+	var rough: float = [0.05, 0.08, 0.11][tier]
+	for dot: int in range(54):
+		var day := 300.0 * (dot + rng.randf_range(0.15, 0.85)) / 54.0
+		var high := rng.randfn(0.0, rough)
+		match shape:
+			"wave": high += big * sin(TAU * day / period + turn)
+			"two": high += big * (sin(TAU * day / 66.5 + turn) + sin(TAU * day / 98.2 + turn * 0.4))
+			"noise": high += big * rng.randf_range(-1.0, 1.0)
+			"quake": high += lerpf(0.0, -big, clampf((day - when) / (300.0 - when), 0.0, 1.0)) + big * 0.4
+		out.append(Vector2(day / 300.0, clampf(high, -1.1, 1.1)))
+	return out
+
+
+func _lane(number: int) -> Rect2:
+	return Rect2(LANE.position + Vector2(0, LANE_STEP * number), LANE.size)
+
+
+## 누른 자리의 기록. 벗어나면 -1
+func sheet_under(at: Vector2) -> int:
+	for number: int in range(3):
+		if _lane(number).grow_individual(96.0, 4.0, 0.0, 4.0).has_point(at):
+			return number
+	return -1
+
+
+func _pick_sheet(number: int) -> void:
+	if _sheets[number][1]:
+		_state = "show"
+		_clock = 0.0
+		_cursor = number
+		_finish_ask(2 if _slips == 0 else 1)
+		pop(Say.t("찾았다!"), on_board(_lane(number).get_center() + Vector2(0, -40)))
+		write(_foot, Say.t(ASKS[_ask]["told"]))
+		Sfx.play("friend")
+		stage.guest.cheer(0.9)
+	elif number not in _wrong_at:
+		_slips += 1
+		_wrong_at.append(number)
+		Sfx.play("miss")
+		if _slips >= 2:
+			_state = "show"
+			_clock = 0.0
+			for right: int in range(3):
+				if _sheets[right][1]:
+					_cursor = right
+			_finish_ask(-1)
+			write(_foot, Say.t(ASKS[_ask]["told"]))
+		else:
+			for step: int in range(1, 3):
+				if (number + step) % 3 not in _wrong_at:
+					_cursor = (number + step) % 3
+					break
 
 
 ## 지금 주기의 물결을 점들에 가장 가깝게 놓아 본다(최소제곱).
@@ -121,7 +220,7 @@ func play(delta: float) -> void:
 	_clock += delta
 	match _state:
 		"print":
-			if _kind == "wave":
+			if _kind != "beat":
 				if _clock > 0.3:
 					_state = "answer"
 					_clock = 0.0
@@ -140,7 +239,7 @@ func play(delta: float) -> void:
 					_period = clampf(_period + way * delta * 26.0, 25.0, 150.0)
 					_solve()
 		"show":
-			if _clock > (2.6 if _kind == "wave" else 1.5):
+			if _clock > {"wave": 2.6, "trio": 4.6, "beat": 1.5}[_kind]:
 				_number += 1
 				if _number >= _plan.size():
 					var good := 0
@@ -153,6 +252,9 @@ func play(delta: float) -> void:
 
 
 func press(name_: String) -> void:
+	if _kind == "trio" and _state == "show" and _clock > 1.4 and name_ == "act":
+		_clock = 9.0                    # 까닭을 다 읽었으면 눌러서 넘긴다
+		return
 	if _state != "answer":
 		return
 	if _kind == "beat":
@@ -161,6 +263,11 @@ func press(name_: String) -> void:
 			"right": _cursor = mini(_cursor + 1, BEATS - 1)
 			"act": _choose(_cursor)
 			"undo": _again()
+	elif _kind == "trio":
+		match name_:
+			"left", "up": _cursor = wrapi(_cursor - 1, 0, 3)
+			"right", "down": _cursor = wrapi(_cursor + 1, 0, 3)
+			"act": _pick_sheet(_cursor)
 	elif name_ == "act":
 		_choose_wave()
 
@@ -257,6 +364,12 @@ func touch(at: Vector2, kind: String) -> void:
 			_cursor = beat
 			if kind == "down":
 				_choose(beat)
+	elif _kind == "trio":
+		var number := sheet_under(at)
+		if number >= 0:
+			_cursor = number
+			if kind == "down":
+				_pick_sheet(number)
 	elif kind in ["down", "move"] and (kind == "down" or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) and at.y < 545.0:
 		_period = clampf(lerpf(25.0, 150.0, (at.x - PLOT.position.x) / PLOT.size.x), 25.0, 150.0)
 		_solve()
@@ -267,8 +380,37 @@ func touch(at: Vector2, kind: String) -> void:
 func paint(c: Control) -> void:
 	if phase == "intro" or _kind == "beat":
 		_paint_strip(c)
+	elif _kind == "trio":
+		_paint_sheets(c)
 	else:
 		_paint_wave(c)
+
+
+func _paint_sheets(c: Control) -> void:
+	for number: int in range(_sheets.size()):
+		var lane := _lane(number)
+		var chosen := number == _cursor and _state == "answer"
+		var right: bool = _state == "show" and _sheets[number][1]
+		var out: bool = number in _wrong_at
+		c.draw_rect(Rect2(lane.position + Vector2(0, 5), lane.size), Color(Ui.NIGHT, 0.2))
+		c.draw_rect(lane, Ui.STAMP_PAPER)
+		for part: int in range(1, 10):
+			var x := lane.position.x + lane.size.x * part / 10.0
+			c.draw_line(Vector2(x, lane.position.y), Vector2(x, lane.end.y), Color(ink_b, 0.13), 1.0)
+		var middle := lane.get_center().y
+		c.draw_line(Vector2(lane.position.x, middle), Vector2(lane.end.x, middle), Color(ink_b, 0.35), 2.0)
+		for dot: Vector2 in _sheets[number][0]:
+			c.draw_circle(Vector2(lane.position.x + 14.0 + (lane.size.x - 28.0) * dot.x, middle - dot.y * 52.0), 5.0, Color(ink_a, 0.35) if out else ink_a, true, -1.0, true)
+		if chosen or right:
+			c.draw_rect(lane.grow(3.0), Ui.STAR if right else Ui.AIRBLUE, false, 6.0)
+		var at := Vector2(lane.position.x - 48.0, middle)
+		if out:
+			c.draw_line(at + Vector2(-12, -12), at + Vector2(12, 12), Ui.INK_SOFT, 4.0, true)
+			c.draw_line(at + Vector2(12, -12), at + Vector2(-12, 12), Ui.INK_SOFT, 4.0, true)
+		else:
+			c.draw_circle(at, 26.0, Ui.STAR if right else (Ui.AIRBLUE if chosen else Ui.STAMP_PAPER), true, -1.0, true)
+			c.draw_arc(at, 26.0, 0, TAU, 48, Ui.INK, 2.5, true)
+			words_at(c, str(number + 1), at + Vector2(0, -1), 26, Ui.PAPER if chosen else Ui.INK)
 
 
 func _paint_strip(c: Control) -> void:
@@ -361,6 +503,11 @@ func auto_play(delta: float) -> void:
 		return
 	if _kind == "beat":
 		_choose(_odd)
+	elif _kind == "trio":
+		for number: int in range(3):
+			if _sheets[number][1]:
+				_pick_sheet(number)
+				return
 	elif absf(_period - _true) < 1.5:
 		held.clear()
 		tap("act")

@@ -8,6 +8,8 @@ const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const WorldLooks := preload("res://scenes/surface/world_looks.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 const Company := preload("res://scenes/surface/company.gd")
+const Neighbours := preload("res://scenes/surface/neighbours.gd")
+const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
 
@@ -15,11 +17,234 @@ const STEP := 0.5              ## 한 번에 걷는 거리(m)
 static func run(t: RefCounted) -> void:
 	_paths(t)
 	_clicks(t)
+	_bodies(t)
+	_fold_map(t)
 	_sight(t)
 	_lakes(t)
 	_far_side(t)
 	_elbow_room(t)
 	_company(t)
+	_bridge(t)
+	_arrive_together(t)
+	_hop_again(t)
+
+
+## 뜀의 길이가 달라도 마지막 한 박자 안에 누른 한 번만 받는다. 대화와 춤으로 넘어가면 버린다.
+static func _hop_again(t: RefCounted) -> void:
+	t.suite("surface — 발이 닿을 때 다시 뛰기")
+	for pull: float in [0.165, 1.0, 2.5]:
+		var walker := Walker.new()
+		walker.setup(null, "haru", {"gravity": pull})
+		walker.hero.visible = false
+		var seconds := 0.62 / sqrt(pull)
+		var times := [0]
+		walker.hero.landed.connect(func() -> void: times[0] += 1)
+		for what: String in ["너무 일찍", "마지막", "대화", "춤", "건너뛰기"]:
+			var early := 0.18 if what == "너무 일찍" else 0.09
+			times[0] = 0
+			walker.jump()
+			walker.hero._process(seconds - early)
+			walker.jump()
+			walker.jump()
+			walker.frozen = what == "대화"
+			walker.dancing = what == "춤"
+			walker._leap = {"seconds": 1.0} if what == "건너뛰기" else {}
+			walker.hero._process(early + 0.002)
+			t.eq(walker.hero.is_hopping(), what == "마지막", "발이 닿는 순간에 이어 뛴다(%s, 중력 %.3f)" % [what, pull])
+			walker.frozen = false
+			walker.dancing = false
+			walker._leap = {}
+			walker.hero._process(seconds + 0.01)
+			t.eq(times[0], 2 if what == "마지막" else 1, "연달아 여러 번 누르거나 멈추어도 묵은 입력이 남지 않는다(%s)" % what)
+		walker.free()
+
+
+static func _fold_map(t: RefCounted) -> void:
+	t.suite("surface — 지도를 보고 돌아오는 자리")
+	var first := _walker([], Vector2(73, 47))
+	first.put(Vector2(73, 47), Vector2(1, 0))
+	first.drag(Vector2(-110, 47))
+	first.zoom(1.2)
+	first.walked = 94.25
+	var mark: Dictionary = first.mark_map()
+	var back := _walker([], Vector2.ZERO)
+	back.walk_to(Vector3.UP, func() -> void: t.ok(false, "접기 전에 누른 일은 다시 하지 않는다"))
+	t.ok(back.fold_map(mark) and back.distance_to(first.normal) < 0.01, "가던 길 한가운데로 돌아온다")
+	t.ok(first.ahead.is_equal_approx(back.ahead) and first.heading.is_equal_approx(back.heading), "걷는 쪽과 바라보는 쪽을 따로 기억한다")
+	t.eq([back.walked, back.reach, back.tilt], [94.25, first.reach, first.tilt], "걸은 길과 카메라가 그대로다")
+	t.ok(back.goal == Vector3.INF and not back.goal_done.is_valid(), "옛 입력은 이어가지 않는다")
+	first._leap = {"from": Vector3.UP}
+	t.ok(back.fold_map(first.mark_map()) and back.normal == Vector3.UP, "뛰어넘던 중에는 딛고 온 언덕으로 돌아온다")
+	back.set_walls([{"flat": first.flat(), "radius": 4.0}])
+	t.ok(back.fold_map(mark) and back.distance_to(first.normal) >= 4.0, "함께 하는 친구가 지은 건물 속으로 들어가지 않는다")
+	first.free()
+	back.free()
+
+
+## 지구 755524에서 옆을 보고 땅을 누르면 화면 밖 약 79 m 떨어진 이웃에게 걸어갔다.
+static func _bodies(t: RefCounted) -> void:
+	t.suite("surface — 화면 옆으로 지나가는 몸통이 땅을 가리지 않는다")
+	var port := SubViewport.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	var camera := Camera3D.new()
+	port.add_child(camera)
+	for size: Vector2i in [Vector2i(1920, 1200), Vector2i(1920, 1080), Vector2i(1920, 864)]:
+		port.size = size
+		var middle := Vector2(size) * 0.5
+		var pad := Vector3(-12, -8, -46)
+		var hull := SurfaceView._ship_box(camera, pad)
+		for height: float in [6.0, 8.5, 11.0, 14.0]:
+			t.ok(hull.has_point(camera.unproject_position(pad + Vector3.UP * height)), "로켓 가운데는 이름표가 비켜 준다 %.1f m" % height)
+		t.ok(not SurfaceView._ship_box(camera, Vector3(-56, -55, -5.83)).has_area(), "카메라 옆을 지나는 로켓이 이름표를 밀어내지 않는다")
+		var foot := Vector3(-56, -55, -5.83)
+		for z: float in [-0.59, 0.21]:
+			var head := Vector3(-57, -51, z)
+			t.ok(not SurfaceView._person_hit(camera, Vector2(1240, 610), foot, head), "옆으로 사라진 이웃이 풀밭을 가리지 않는다(%s, %.2f)" % [size, z])
+		t.ok(not SurfaceView._object_hit(camera, middle, foot, Vector3(-57, -51, -0.59), 4.2), "화면 밖의 물건이 바닥을 가리지 않는다")
+		var low := Vector3(0, -3, -30)
+		var top := Vector3(0, 3, -30)
+		for point: Vector3 in [low, top, Vector3(3, 0, -30)]:
+			t.ok(SurfaceView._person_hit(camera, camera.unproject_position(point), low, top), "발과 머리와 몸 옆으로 눌러도 다가간다")
+		t.ok(not SurfaceView._person_hit(camera, camera.unproject_position(Vector3(5, 0, -30)), low, top), "이웃 옆 풀밭을 비워 둔다")
+		t.ok(SurfaceView._object_hit(camera, middle, low, top, 2.0), "별길 문을 누르면 들어간다")
+		t.ok(not SurfaceView._object_hit(camera, camera.unproject_position(Vector3(3, 0, -30)), low, top, 2.0), "문 옆 풀밭을 누르면 들어가지 않는다")
+	port.free()
+
+
+## 400359번 지구에서 선장과 둘째 손님이 1.5m 거리로 내렸다. 네 자리가 같은 마을을 보고 내려야 한다.
+static func _arrive_together(t: RefCounted) -> void:
+	t.suite("surface — 로켓에서 네 사람이 내려서는 자리")
+	for world_seed: int in [400359, 843626, 214346, 102583, 360]:
+		var game: RefCounted = t.session(world_seed, false)
+		var place := "sol.earth"
+		t.teleport(game, place)
+		t.patch(game, func(state: Dictionary) -> void: state["first_letter"] = false)
+		var land: Dictionary = game.state()["colonies"][place]
+		var world := WorldScene.new()
+		world.build(place, {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()},
+				{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var view := SurfaceView.new()
+		view._session = game
+		view._place = place
+		view.world = world
+		view.folk = Neighbours.new()
+		view.folk.setup(world, place, game.worlds.neighbours(place, "haru"))
+		var spots: Array = world.walls()
+		spots.append({"flat": Vector2.ZERO, "radius": SurfaceView.SHIP_RADIUS})
+		view.walker = _walker(spots, Vector2.ZERO)
+		view.walker._world = world
+		view.folk.mind(view.walker.walls)
+		var feet: Array[Vector3] = []
+		for beside: Vector2 in SurfaceView.STAND:
+			view._face_someone(beside)
+			var foot: Vector3 = view.walker.normal
+			var radius: float = view.walker.flat().length()
+			t.ok(radius + Footprint.FEET <= WorldScene.LANDING_CLEAR and radius - Footprint.FEET >= SurfaceView.SHIP_RADIUS,
+					"%d번 지구의 %d번은 로켓과 바위 사이 빈 자리에 내린다(%.2fm)" % [world_seed, feet.size(), radius])
+			for other: int in range(feet.size()):
+				var gap := PlanetMap.RADIUS * foot.angle_to(feet[other])
+				t.ok(gap > 3.4, "%d번 지구의 %d번과 %d번 사이 %.2fm" % [world_seed, other, feet.size(), gap])
+				# 땅에서 멀어도 앞뒤로 한 줄이면 뒤에 선 친구의 투구가 내 가방을 가린다.
+				var across: Vector3 = view.walker.heading.cross(foot).normalized()
+				var side_gap := absf((feet[other] - foot).dot(across)) * PlanetMap.RADIUS
+				t.ok(side_gap >= 2.9, "%d번 지구의 %d번과 %d번은 첫 시야에서도 옆으로 떨어진다(%.2fm)" % [world_seed, other, feet.size(), side_gap])
+			feet.append(foot)
+		view.walker.free()
+		view.folk.free()
+		world.free()
+		view.free()
+
+
+## 지구 102583에서는 국장님이 우체국 바로 앞의 다리를 막았다. 실제 마을을 짓고 같은 길을 걷는다.
+static func _bridge(t: RefCounted) -> void:
+	t.suite("surface — 다리를 건넌 뒤 국장님에게 간다")
+	var game: RefCounted = t.session(102583, false)
+	var place := "sol.earth"
+	t.teleport(game, place)
+	var land: Dictionary = game.state()["colonies"][place]
+	var world := WorldScene.new()
+	world.build(place, {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()},
+			{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+	var folk := Neighbours.new()
+	folk.setup(world, place, game.worlds.neighbours(place, "haru"))
+	var spots: Array = world.walls()
+	spots.append({"flat": Vector2.ZERO, "radius": 4.2})
+	t.ok(not world.scenery.bridges.is_empty(), "우체국 앞에 다리가 있다")
+	for bridge: Dictionary in world.scenery.bridges:
+		var step: Vector2 = bridge["way"].normalized() * (float(bridge["long"]) * 0.5 + 6.0)
+		var walker := _walker(spots, bridge["flat"] - step)
+		folk.mind(walker.walls)
+		walker.company = folk.ways()
+		walker.elbows = folk.rooms()
+		var over: Vector2 = bridge["flat"] + step
+		var goal := PlanetMap.normal_at(over.x, over.y)
+		walker.goal = goal
+		var gap: float = world.scenery.off_bridge(folk.people[0]["flat"])
+		t.ok(gap >= walker.elbows[0], "국장님이 다리 끝에서 한 사람이 지날 자리를 비웠다(%.2f m)" % gap)
+		var on_deck := false
+		for turn: int in range(240):
+			if walker.distance_to(goal) < 5.8:
+				break
+			_step(walker, goal)
+			on_deck = on_deck or world.scenery.on_bridge(walker.flat()) > -500.0
+		t.ok(on_deck and walker.distance_to(goal) < 5.8 and world.scenery.on_bridge(walker.flat()) < -500.0, "다리를 밟고 다 건넌다(남은 길 %.2f m)" % walker.distance_to(goal))
+		# 다리에서 비켜선 뒤에도 집 앞을 서성이다가 통로를 다시 막지 않아야 한다.
+		var nearest := gap
+		for turn: int in range(60):
+			var goal_: Vector2 = folk._next_goal(folk.people[0])
+			nearest = minf(nearest, world.scenery.off_bridge(goal_))
+		t.ok(nearest >= walker.elbows[0], "서성일 자리도 다리 입구를 막지 않는다(%.2f m)" % nearest)
+		_talk_by_stream(t, walker, world, folk)
+		walker.free()
+	var mark := folk.mark_map()
+	var chief := folk.way_of(0)
+	var old := folk.people[0]["node"] as Node3D
+	var next := folk._next_goal(folk.people[0])
+	var back := Neighbours.new()
+	back.setup(world, place, game.worlds.neighbours(place, "haru"))
+	var steps := _walker(spots, Vector2.ZERO)
+	back.mind(steps.walls)
+	steps.free()
+	back.people[0]["flat"] = Vector2.ZERO
+	back.fold_map(mark)
+	t.ok(back.people[0]["node"] != old and back.way_of(0).is_equal_approx(chief), "이웃을 새로 그려도 원래 서 있던 자리다")
+	t.ok(back._next_goal(back.people[0]).is_equal_approx(next), "지도를 펴지 않았을 때와 같은 방향으로 산책한다")
+	back.free()
+	folk.free()
+	world.free()
+
+
+## 다리를 건널 수 있어도 국장님 쪽으로 8 m를 남긴 곳은 물속이었다. 착륙장 양쪽에서 이름표를 눌러 본다.
+static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: Node3D) -> void:
+	walker._world = world
+	var toward: Vector2 = folk.people[0]["flat"].normalized()
+	var chief: Vector3 = folk.way_of(0)
+	for side: float in [1.0, -1.0]:
+		walker.put(toward * 2.0 + toward.orthogonal() * side * WorldScene.STEP_OUT, toward)
+		var goal: Vector3 = walker.talk_spot(chief)
+		var flat := PlanetMap.from_sphere(goal)
+		t.ok(not world.is_wet(flat) and world.scenery.off_bridge(flat) > 1.4, "국장님과 이야기할 자리는 다리와 물 밖에 있다(%s)" % flat)
+		t.ok(absf(goal.angle_to(chief) * Walker.RADIUS - 8.0) < 0.1, "이웃에게 같은 거리까지 다가간다")
+		walker.walk_to(goal)
+		for step: int in range(240):
+			if walker.distance_to(goal) < 1.4:
+				break
+			_step(walker, walker._next_stop(1.0 / 60.0))
+		t.ok(walker.distance_to(goal) < 1.4 and not world.is_wet(walker.flat()) and world.scenery.off_bridge(walker.flat()) > 0.0, "다가간 뒤 발이 젖거나 난간에 가리지 않는다(%s)" % walker.flat())
+		walker.begin_talk(chief)
+		for back: int in range(24):
+			if walker.distance_to(chief) >= Walker.TALK_GAP or not walker._step_back(minf(0.3, Walker.TALK_GAP - walker.distance_to(chief))):
+				break
+		t.ok(not world.scenery.by_stream(walker.normal, Footprint.FEET) and world.scenery.off_bridge(walker.flat()) > Footprint.FEET, "말을 걸고 뒤로 물러서도 두 발이 강 밖에 있다(%s)" % walker.flat())
+		var gap := INF
+		for from: Vector3 in [walker.normal, chief]:
+			for step: int in range(1, 11):
+				var view := from.slerp(walker.talk_lens(), 0.05 * step)
+				gap = minf(gap, world.scenery.off_bridge(PlanetMap.from_sphere(view)))
+		t.ok(gap >= Footprint.FEET, "이야기하는 둘을 카메라 앞 난간이 가리지 않는다(%.2f m)" % gap)
+		walker.facing_point = Vector3.INF
+		walker.normal = chief.slerp(goal, 0.9).normalized()
+		t.ok(walker.talk_spot(chief).is_equal_approx(walker.normal), "가까이 서 있으면 그 자리에서 이야기한다")
 
 
 ## 길동무가 집 뒤에 걸려 40 m 뒤처질 때까지 서 있었다. 곧장 가다 막히면 돌아가고, 갇힌 자리에서는 조금 뒤에 질러 온다.

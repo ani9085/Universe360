@@ -128,5 +128,6 @@ static func _whole(t: RefCounted) -> void:
 		var lines: PackedStringArray = FileAccess.get_file_as_string(Check.REPORT % tongue).split("\n")
 		t.ok(code == 0 and lines[-1].begins_with("통과"), "세계·이웃·외계행성·놀이·별자리의 글이 모두 옮겨졌다")
 		if code != 0:
+			print("    끝난 코드 %d, 보고서 %d줄%s" % [code, lines.size(), "" if FileAccess.file_exists(Check.REPORT % tongue) else " (적기 전에 꺼짐)"])
 			for line: String in lines.slice(maxi(0, lines.size() - 40)):
 				print("    ", line)

@@ -153,12 +153,33 @@ func length() -> float:
 	return maxf(hops[-1]["to"], 0.0) if hop > 0 else 0.0
 
 
-## 같은 힘으로 지구에서 뛰었다면. 앞으로 가는 빠르기는 같고 떠 있는 시간만 중력에 반비례해 줄어든다.
+## 처음 발을 뗀 곳에서 마지막에 내린 자리까지. 기록은 구름선부터 재지만, 지구와 견줄 때는 이 길이로 견준다.
+func flown() -> float:
+	return float(hops[-1]["to"]) - float(hops[0]["from"]) if hop > 0 else 0.0
+
+
+## 같은 힘으로 지구에서 뛰었다면 날았을 길이. 앞으로 가는 빠르기는 같고 떠 있는 시간만 중력에 반비례해 줄어든다.
+## 구름선부터 재면 선보다 일찍 뛴 사람에게 '지구였다면 0.0 m' 라고 하게 된다.
 func on_earth() -> float:
-	var total := 0.0
+	return flown() * gravity / EARTH
+
+
+## 지구에서 똑같이 굴렀을 때의 걸음들 [{from, to, high}] 굴러 낸 힘은 같고 떠 있는 시간과 높이만 줄어든다.
+func earth_hops() -> Array:
+	var out: Array = []
+	var at: float = hops[0]["from"] if hop > 0 else 0.0
 	for one: Dictionary in hops:
-		total += (float(one["to"]) - float(one["from"])) * gravity / EARTH
-	return maxf(total + (float(hops[0]["from"]) if hop > 0 else 0.0), 0.0)
+		var far := (float(one["to"]) - float(one["from"])) * gravity / EARTH
+		var up := gravity * float(one["seconds"]) * 0.5
+		out.append({"from": at, "to": at + far, "high": up * up / (2.0 * EARTH)})
+		at += far
+	return out
+
+
+## 걸음마다 가장 높이 뜬 높이(m)
+func high_of(one: Dictionary) -> float:
+	var up := gravity * float(one["seconds"]) * 0.5
+	return up * up / (2.0 * gravity)
 
 
 static func mark(tier_: int, easy_: bool = false) -> float:

@@ -1,8 +1,10 @@
 extends "res://scenes/ui/sheet.gd"
 ## 우표첩. 열한 장에 아홉 칸씩, 우주의 이론 아흔아홉 가지. 아직 오지 않은 칸은 어떻게 하면 오는지 알려 준다.
 
+const LostMail := preload("res://src/content/lost_mail.gd")
 const Stamp := preload("res://scenes/ui/stamp.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 var _main: Node
 var _sheet_id := ""
@@ -26,7 +28,12 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		var tab := Ui.choice(entry["name"], false, func() -> void: _open_page(id), Ui.SMALL)
 		_tabs[id] = tab
 		tabs.add_child(tab)
-	add_to_head(Ui.button(Say.t("별자리 책 펼치기"), func() -> void: main.open_trips(), Ui.SMALL))
+	if int(state["mail"]) > 0:
+		add_to_head(Ui.button(Say.t("봉투에 그림 그리기") if str(state["mark"]).is_empty() else Say.t("서윤의 봉투 보기"), func() -> void: main.open_envelope(), Ui.SMALL))
+	if LostMail.open(state, main.session.worlds.world_ids()):
+		add_to_head(Ui.button(Say.t("지워진 편지 보기"), func() -> void: main.open_lost(), Ui.SMALL))
+	if not Demo.on:
+		add_to_head(Ui.button(Say.t("별자리 책 펼치기"), func() -> void: main.open_trips(), Ui.SMALL))
 	if main.capsule_due():
 		add_to_head(Ui.button(Say.t("그때의 내가 보낸 편지 열기"), func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL))
 	body.add_child(tabs)

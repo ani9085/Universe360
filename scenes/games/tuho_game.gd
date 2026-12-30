@@ -15,6 +15,7 @@ var _jar: Node3D
 var _jar_x := 0.0
 var _from_x := 0.0
 var _dart: Node3D
+var _released := Vector3.ZERO
 var _state := "ready"                     ## ready → draw(힘 모으기) → fly → stay
 var _clock := 0.0
 var _power := 0.0
@@ -55,11 +56,12 @@ func info() -> Dictionary:
 func prepare() -> void:
 	feel_gravity()
 	if stage.crowd.is_empty():
-		stage.gather(-11.0, 21.0)
+		# 오른쪽 진행자와 구경꾼 사이에 두 사람의 모자가 들어갈 자리를 둔다.
+		stage.gather(-14.6, 21.0)
 	_jar = Clay.part("tuho", "jar")
 	_jar.scale = Vector3.ONE * JAR
 	stage.props.add_child(_jar)
-	_turn = 0
+	_turn = first if duo else 0
 	_thrown = 0
 	_points = [0, 0]
 	_marks_ = [[], []]
@@ -67,7 +69,7 @@ func prepare() -> void:
 	_fallen = []
 	_jar_x = HAND_X + _far() * SHOW
 	_from_x = _jar_x
-	_step = [0.0, 1.0]
+	_step = [0.0, 1.0] if _turn == 0 else [1.0, 0.0]
 	stage.put(stage.hero, HAND_X - 1.3, LANE, 6.0, LANE + 3.0)
 	if not duo:
 		stage.put(stage.guest, 7.4, -3.4, -3.0, 6.0)
@@ -108,6 +110,7 @@ func begin() -> void:
 	_state = "ready"
 	_clock = 0.0
 	_held = [false, false]
+	_pose()
 
 
 func hold_names() -> Array:
@@ -177,6 +180,7 @@ func do_deed(who: int, what: Dictionary) -> void:
 	var long: float = Yard.Tuho.flight(_speed, g)
 	_pace = Yard.pace(long, LEAST, MOST)
 	_state = "fly"
+	_released = _dart.position
 	_clock = 0.0
 	_way = Way.new().setup(_far(), _speed, g, _verdict, _thrown, LANE, _pace)
 	_arm = 1.0
@@ -210,10 +214,19 @@ func play(delta: float) -> void:
 	_pose()
 
 
+## 점선도 실제 화살도 손에서 출발한다. 항아리에 닿는지 재기 시작하는 40% 전에 원래 길에 맞춘다.
+static func _from_hand(start: Vector3, portion: float) -> Vector3:
+	var origin := Vector3(HAND_X, Yard.Tuho.HAND * Way.SHOW, LANE)
+	var offset := (start - origin) * (1.0 - smoothstep(0.0, 0.40, portion))
+	# 뺨을 지나칠 때까지는 옆으로 꺾지 않는다.
+	offset.z = (start.z - origin.z) * (1.0 - smoothstep(0.21, 0.40, portion))
+	return offset
+
+
 func _fly() -> void:
 	var t := _clock * _pace
 	if t < _way.touch:
-		_put_dart(_way.fly(t))
+		_put_dart(_way.fly(t).translated(_from_hand(_released, t / _way.long)))
 	else:
 		_settle()
 
@@ -221,6 +234,11 @@ func _fly() -> void:
 ## 화살을 놓는다. 길은 항아리 바닥을 원점으로 셈한다
 func _put_dart(at: Transform3D) -> void:
 	_dart.transform = at.translated(Vector3(_jar_x, 0, 0))
+
+
+## 다음 화살은 빠르면 1초 뒤에 든다. 치켜든 손이 내려올 동안 0.3초를 비워 둔다.
+static func _celebrate(doll: Node3D, again: bool) -> void:
+	doll.cheer(0.7 if again else 1.1)
 
 
 ## 촉이 닿았다. 들어간 화살은 이제부터 미끄러져 내려가고, 빗나간 화살은 튕겨 눕는다
@@ -236,7 +254,7 @@ func _settle() -> void:
 		Sfx.play("rim", 0.9)
 		Sfx.play("star" if points > 1 else "good", 0.7)
 		pop(Say.t("귀에 걸렸다! 2점") if points > 1 else Say.t("쏙!"), at, Ui.STAR, 64 if points > 1 else 54)
-		seat_figure(_turn).cheer(1.1)
+		_celebrate(seat_figure(_turn), not duo and _thrown + 1 < _shots())
 		if points > 1:
 			stage.cheer_crowd()
 	else:
@@ -273,6 +291,7 @@ func _next() -> void:
 	_state = "ready"
 	_clock = 0.0
 	_take_dart()
+	_pose()
 
 
 ## 항아리가 지나갈 자리에 누운 화살을 치운다
@@ -284,6 +303,14 @@ func _tidy() -> void:
 	_fallen = []
 
 
+## 두 자리 사이에서 서로를 통과하지 않게 반원씩 돈다. 던지려는 쪽이 앞길을 쓴다.
+static func _spot(step: float, coming: bool) -> Vector2:
+	var line := Vector2(HAND_X - 1.3, LANE)
+	var middle := (line + BENCH) * 0.5
+	var arc := PI * smoothstep(0.0, 1.0, step)
+	return middle + (line - middle).rotated(arc if coming else -arc)
+
+
 func _pose() -> void:
 	_jar.position = Vector3(_from_x, 0, 0)
 	_arm = move_toward(_arm, 0.0, get_process_delta_time() * 1.4)
@@ -293,20 +320,19 @@ func _pose() -> void:
 		if duo:
 			var before: float = _step[who]
 			_step[who] = move_toward(before, 0.0 if who == _turn else 1.0, get_process_delta_time() * 2.6)
-			var spot := Vector2(HAND_X - 1.3, LANE).lerp(BENCH, smoothstep(0.0, 1.0, _step[who]))
+			var spot := _spot(_step[who], who == _turn)
 			stage.put(one, spot.x, spot.y, 6.0, spot.y + 3.0)
 			one.walk_speed = 1.0 if _step[who] != before else 0.0
 		if who != _turn or _state == "stay":
 			one.arm_pose = []
 		elif _state == "draw":
-			one.arm_pose = [Vector3(-1.2 - 0.7 * _power, 0, 0.5), Vector3(-0.2, 0, -0.5)]
+			one.arm_pose = [Vector3(1.1 + 0.4 * _power, 0, 0.09), Vector3(-0.2, 0, -0.5)]
 		elif _state == "ready":
-			one.arm_pose = [Vector3(-1.3, 0, 0.35), Vector3.ZERO]
+			one.arm_pose = [Vector3(1.05, 0, 0.09), Vector3.ZERO]
 		else:
-			one.arm_pose = [Vector3(-1.9 * _arm, 0, 0.4), Vector3(-0.2, 0, -0.5)]
+			one.arm_pose = [Vector3(1.9 * _arm, 0, -0.2), Vector3(-0.2, 0, -0.5)]
 	if _state in ["ready", "draw"] and is_instance_valid(_dart):
-		var back := 0.5 * _power if _state == "draw" else 0.0
-		_dart.position = stage.to_local(doll.global_transform * Vector3(0.52, 1.10, -0.42)) + Vector3(-back, 0, 0)
+		_dart.position = stage.to_local(doll.hand_point())
 		_dart.rotation = Vector3(0, 0, lerpf(0.25, Yard.Tuho.RISE * 0.8, 1.0 if _state == "draw" else 0.0))
 
 
@@ -343,8 +369,12 @@ func _draw_way(c: Control) -> void:
 	var speed: float = Yard.Tuho.speed_of(_power, g)
 	var long: float = Yard.Tuho.flight(speed, g) * (1.0 if easy else [0.80, 0.62, 0.45][tier])
 	var way := Way.new().aim(_far(), speed, g, LANE)
+	var edge: float = stage.shape_of(seat_figure(_turn)).end.x
 	for step: int in range(1, 17):
-		var at: Vector2 = stage.on_screen(way.point(long * step / 16.0) + Vector3(_jar_x, 0, 0))
+		var t := long * step / 16.0
+		var at: Vector2 = stage.on_screen(way.point(t) + Vector3(_jar_x, 0, 0) + _from_hand(_dart.position, t / way.long))
+		if at.x < edge:
+			continue     # 점선을 눈 위에 덧그리지 않는다
 		c.draw_circle(at, 7.5, Ui.INK, true, -1.0, true)
 		c.draw_circle(at, 5.0, Ui.STAR if step % 2 == 0 else Ui.PAPER, true, -1.0, true)
 

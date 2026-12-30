@@ -13,13 +13,16 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const TongueStamp := preload("res://scenes/ui/tongue_stamp.gd")
 const Plank := preload("res://scenes/title/plank.gd")
+const KeptSheet := preload("res://scenes/title/kept_sheet.gd")
 const GROUND := 962.0              ## 이정표가 박힌 자리의 화면 높이
 const Stripes := preload("res://scenes/ui/stripes.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Demo := preload("res://src/core/demo.gd")
 
 const WORLD_SEED := 73
 const HERO_SIZE := 3.2
 const GAP := 5.6
+const TAG_WORDS := 238.0        ## 꼬물 앞까지 남은 폭에서 종이 두께와 끈 자리를 뺀 것
 
 var _session: RefCounted
 var _main: Node
@@ -28,8 +31,10 @@ var _world: Node3D
 var _camera: Camera3D
 var _heroes: Array = []       ## [{id, node, flat}]
 var _picking := false
+var _departure := 0            ## 춤추는 동안 취소하거나 집배원을 바꾸면 앞서 누른 출발은 끝난다
 var _index := 2
 var _menu: Control
+var _return_to: BaseButton
 var _tongues: Control
 var _card: Control
 var _card_name: Label
@@ -70,6 +75,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	add_child(_camera)
 	_camera.make_current()
 	_aim(true)
+	get_viewport().gui_focus_changed.connect(_remember_button)
 	_build_menu()
 	add_to_group(Touch.FITS)
 
@@ -78,6 +84,18 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 func refit() -> void:
 	if _menu != null and not _picking:
 		_build_menu()
+
+
+## 종이를 부른 이정표나 꼬리표를 기억해 뒀다가 덮을 때 돌려준다.
+func _remember_button(control: Control) -> void:
+	if control is BaseButton and _ui.is_ancestor_of(control):
+		_return_to = control
+
+
+func on_sheet_closed() -> void:
+	var button: BaseButton = _go if _picking else _return_to
+	if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled:
+		Ui.focus(button)
 
 
 func on_state(_state: Dictionary) -> void:
@@ -163,7 +181,10 @@ func _build_menu() -> void:
 	var low := _is_low(tall)
 	_menu.position = sign_spot(tall)
 	_ui.add_child(_menu)
-	_menu.add_child(name_sign(tall))
+	var sign_ := name_sign(tall)
+	_menu.add_child(sign_)
+	if Demo.on:
+		sign_.add_child(_demo_mark(low))
 	_menu.add_child(Ui.gap(10))
 	_menu.add_child(Ui.text(Say.t("별과 별 사이에 편지를 나르는 별빛 우체국"), Ui.HEAD, Ui.INK, true))
 	_menu.add_child(Ui.gap(44 if low else 54))
@@ -173,8 +194,10 @@ func _build_menu() -> void:
 	list.draw.connect(_draw_post.bind(list))
 	_menu.add_child(list)
 	var first: Button
-	if _session.save_store.has_save():
-		first = Ui.action(Say.t("이어서 배달하기"), func() -> void: _main.continue_game(), Ui.HEAD)
+	var trip: Dictionary = _session.save_store.current()
+	var beyond: bool = not trip.is_empty() and Demo.beyond(trip)
+	if _session.save_store.has_save() and not beyond:
+		first = Ui.action(Say.t("이어서 배달하기"), func() -> void: _main.continue_game(false, trip), Ui.HEAD)
 		list.add_child(first)
 		list.add_child(Ui.button(Say.t("새로 시작하기"), _start_pick))
 	else:
@@ -186,13 +209,66 @@ func _build_menu() -> void:
 		list.add_child(Ui.button(Say.t("끝내기"), func() -> void: get_tree().quit()))
 	for index: int in range(list.get_child_count()):
 		Plank.dress(list.get_child(index), list.get_child(index) == first, index)
+	var kept: Array = _session.save_store.shelf()
+	if _session.save_store.worth(trip) or not kept.is_empty():
+		first.add_child(_trip_tag(trip, beyond, kept))
 	_tongues = _tongue_row()
 	_ui.add_child(_tongues)
+	_return_to = first
 	Ui.focus(first)
 	if arriving:
 		arriving = false                  # 오프닝의 봉투에 적힌 제목이 그대로 남는다
 	else:
 		Ui.enter(_menu, 0.15)
+
+
+## 이정표 옆에 걸린 꼬리표. 누가 어디까지 간 여행인지 적혀 있고, 보관해 둔 지난 여행도 여기서 꺼낸다.
+func _trip_tag(trip: Dictionary, beyond: bool, kept: Array) -> Control:
+	var tag := Ui.paper(18, 10)
+	tag.mouse_filter = Control.MOUSE_FILTER_STOP
+	tag.get_theme_stylebox("panel").content_margin_left += 22.0         # 끈을 꿴 구멍 자리
+	tag.draw.connect(func() -> void:
+		var hole := Vector2(21.0, 27.0)
+		tag.draw_polyline(PackedVector2Array([Vector2(-26, 32), Vector2(-14, 37), Vector2(4, 34), hole]), Ui.WOOD_DEEP, 2.6, true)
+		tag.draw_circle(hole, 6.0, Color("#8fb4cb"), true, -1.0, true)
+		tag.draw_arc(hole, 7.0, 0.0, TAU, 24, Ui.POSTBOX, 2.4, true)
+	)
+	var column := Ui.column(4)
+	tag.add_child(column)
+	if _session.save_store.worth(trip):
+		var row := Ui.row(10)
+		column.add_child(row)
+		var has_mark: bool = not trip["mark"].is_empty()
+		var room := TAG_WORDS - (66.0 if has_mark else 0.0)
+		row.add_child(_tag_name(_session.trip_name(trip), room))
+		if has_mark:
+			row.add_child(KeptSheet.drawing(trip["mark"], 56.0))
+		var no := KeptSheet.number_for(trip, kept)
+		if not no.is_empty():
+			column.add_child(Ui.text(no, Ui.SMALL, Ui.INK_SOFT))
+		if beyond:
+			column.add_child(Ui.para(Say.t("정식 게임에서 이어져요"), TAG_WORDS, Ui.SMALL, Ui.INK_SOFT))
+	if not kept.is_empty():
+		var title := Say.t("지난 여행 꺼내기")
+		column.add_child(Ui.link(title, func() -> void: _main.open_sheet(KeptSheet.new().setup_shelf(_main)), Ui.fitted(title, "text", Ui.BODY, TAG_WORDS)))
+	tag.position = Vector2(384, -6)
+	return tag
+
+
+## 다 쓰기에 좁으면 편지 수를 한 줄에 모은다. 긴 외계행성 이름도 줄을 나누어 끝까지 보여 준다.
+static func _tag_name(words: String, room: float) -> Label:
+	var lines := words
+	if Ui.fitted(words, "bold", Ui.BODY, room - 4.0) < Ui.BODY:
+		var last := words.rfind(" · ")
+		if last >= 0:
+			lines = words.left(last + 2) + "\n" + words.substr(last + 3)
+	# 줄 끝에 놓인 가운뎃점이 다음 줄에 혼자 남지 않게 한다.
+	var name_ := Ui.text(Ui.keep(lines).replace(" ·", " " + String.chr(Ui.GLUE) + "·"), Ui.BODY, Ui.INK, true)
+	name_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if name_.get_minimum_size().x > room - 4.0 or "\n" in lines:
+		name_.custom_minimum_size.x = room
+		name_.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return name_
 
 
 static func _is_low(tall: float) -> bool:
@@ -209,6 +285,18 @@ static func name_sign(tall: float) -> Label:
 	name_.add_theme_font_override("font", Ui.font("logo"))
 	name_.add_theme_constant_override("line_spacing", -34)
 	return name_
+
+
+## 체험판이라는 표시. 'Dear' 옆 빈자리에 고무도장으로 찍혀 있다.
+func _demo_mark(low: bool) -> Control:
+	var mark := Ui.text(Say.t("체험판"), Ui.TITLE, Ui.POSTBOX, true)
+	mark.add_theme_font_override("font", Ui.font("title"))
+	var frame := Ui.outline(Ui.POSTBOX, 18, 6, 4)
+	frame.set_corner_radius_all(4)
+	mark.add_theme_stylebox_override("normal", frame)
+	mark.position = Vector2(372, 46) if low else Vector2(414, 56)
+	mark.rotation_degrees = -7.0
+	return mark
 
 
 ## 오른쪽 위에 지금 화면 말의 우표 한 장. 누르면 열두 말이 저마다 제 말로 적힌 우표책이 펼쳐진다.
@@ -234,17 +322,9 @@ func _draw_post(list: Control) -> void:
 	list.draw_colored_polygon(PackedVector2Array([Vector2(x - 15, -22), Vector2(x, -34), Vector2(x + 5, -28), Vector2(x + 6, foot), Vector2(x - 16, foot + 3)]), Color("#b67c45"))
 
 
-## 저장을 읽지 못했을 때: 무엇이 잘못됐고 무엇을 할 수 있는지 차림표 아래에 적는다.
-func offer_backup(message: String, has_backup: bool) -> void:
-	var slip := Ui.paper(24, 18)
-	var column := Ui.column(12)
-	column.add_child(Ui.para(message, 420))
-	if has_backup:
-		column.add_child(Ui.link(Say.t("하나 전 저장에서 이어 하기"), func() -> void: _main.continue_game(true)))
-	slip.add_child(column)
-	slip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_menu.add_child(Ui.gap(24))
-	_menu.add_child(slip)
+## 저장을 읽지 못했을 때 복구할 여행과 그 주인을 보여 준다.
+func offer_backup(message: String, backup: Dictionary) -> void:
+	_main.open_sheet(KeptSheet.new().setup_recovery(_main, message, backup))
 
 
 # ───────────────────────── 집배원 고르기 ─────────────────────────
@@ -317,12 +397,17 @@ func _start_pick() -> void:
 
 
 func _stop_pick() -> void:
+	_departure += 1
 	_picking = false
 	Ui.leave(_card)
 	_build_menu()
 
 
 func _choose(index: int) -> void:
+	_departure += 1
+	if _go.disabled:
+		_go.disabled = false
+		Ui.focus(_go)
 	_index = posmod(index, _heroes.size())
 	var hero: Dictionary = _session.worlds.hero(_heroes[_index]["id"])
 	_card_name.text = hero["name"]
@@ -342,21 +427,43 @@ func _choose(index: int) -> void:
 
 
 func _depart() -> void:
+	if not _picking or _go.disabled or _main.sheet() != null:
+		return
+	var trip: Dictionary = _session.save_store.current()
+	if _session.save_store.worth(trip):
+		_main.open_sheet(KeptSheet.new().setup_leaving(_main, trip, func(out: Dictionary) -> void:
+			_main.close_sheet()
+			_leave(trip, out)
+		))
+	else:
+		_leave(trip, {})
+
+
+func _leave(trip: Dictionary, out: Dictionary) -> void:
+	_departure += 1
+	var ticket := _departure
 	_go.disabled = true
 	_heroes[_index]["node"].cheer(1.4)
 	_heroes[_index]["node"].dance(_heroes[_index]["id"], 6.0)
-	Sfx.play("mission")
 	var chosen: String = _heroes[_index]["id"]
 	await get_tree().create_timer(0.75).timeout
-	if is_inside_tree():
-		_main.start_new(chosen)
+	if not is_inside_tree() or not _picking or ticket != _departure or _main.view != self:
+		return
+	if _main.sheet() != null or not _main.start_new(chosen, {"trip": trip, "out": out}):
+		_go.disabled = false
+		_heroes[_index]["node"].stop_dance()
+		_heroes[_index]["node"].relax()
+		if _main.sheet() == null:
+			Ui.focus(_go)
+		return
+	Sfx.play("mission")
 
 
 ## 좌우 화살표는 단추들이 초점을 옮기는 데 쓰기 전에 먼저 받아 집배원을 넘긴다.
 func _input(event: InputEvent) -> void:
 	if not _picking or _main.sheet() != null:
 		return
-	var step := int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
+	var step := int(Ui.nudged(event, "ui_right")) - int(Ui.nudged(event, "ui_left"))
 	if step != 0:
 		_choose(_index + step)
 		get_viewport().set_input_as_handled()

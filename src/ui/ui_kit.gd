@@ -229,6 +229,22 @@ static func fitted(words: String, kind: String, size: int, width: float) -> int:
 	return size if wide <= width else int(size * width / wide)
 
 
+## 손글씨 여러 줄이 칸에 들어가는 글자 크기. 낱말이 두 줄로 끊기지 않을 만큼 줄인다.
+## 띄어 쓰지 않는 말(일본말, 중국말)은 어느 글자에서나 줄을 바꾸므로 높이만 본다.
+static func penned(words: String, room: Vector2, most: int, least: int = 13) -> int:
+	var pen := font("letter")
+	var high := most
+	while high > least:
+		var longest := 0.0
+		if Say.tongue not in Say.SQUARE:
+			for word: String in words.split(" "):
+				longest = maxf(longest, pen.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x)
+		if longest <= room.x and pen.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, room.x, high).y <= room.y:
+			break
+		high -= 1
+	return high
+
+
 ## 나란히 설 단추들이 한 줄에 다 들어가는 글자 크기. 모두 같은 크기를 쓴다. pad: 단추 하나의 여백과 사이
 static func even(words: Array, size: int, width: float, pad: float = 62.0) -> int:
 	return maxi(17, fitted("".join(PackedStringArray(words)), "bold", size, width - words.size() * pad))
@@ -244,6 +260,9 @@ static func title(words: String, size: int = TITLE, color: Color = INK) -> Label
 const SMALL_KANA := "ぁぃぅぇぉっゃゅょァィゥェォッャュョー"      ## 줄 머리에 오면 읽기 어려운 글자
 
 
+const GLUE := 0x2060
+
+
 ## 낱말 가운데서 줄이 바뀌지 않게, 붙어 있는 한글 사이에 '이음표(U+2060)'를 넣는다.
 static func keep(words: String) -> String:
 	words = Say.tight(words)
@@ -252,7 +271,7 @@ static func keep(words: String) -> String:
 	for index: int in range(words.length()):
 		var letter_ := words.unicode_at(index)
 		if before > 32 and letter_ > 32 and (_is_hangul(letter_) or _is_hangul(before) or words[index] in SMALL_KANA):
-			out.append(String.chr(0x2060))
+			out.append(String.chr(GLUE))
 		out.append(words[index])
 		before = letter_
 	return "".join(out)
@@ -403,6 +422,11 @@ static func _paint_text(target: Button, color: Color) -> void:
 	target.add_theme_color_override("font_disabled_color", INK_SOFT)
 
 
+## 화살표나 게임패드로 한 칸 옮겼는가. 막대는 기울이고 있는 동안 소식이 이어지므로 처음 기울인 때만 센다.
+static func nudged(event: InputEvent, action: String) -> bool:
+	return event.is_action_pressed(action, true) and (event is not InputEventJoypadMotion or Input.is_action_just_pressed(action))
+
+
 ## 글쇠로 바로 누를 수 있게 초점을 준다. 테두리는 글쇠를 쓰기 시작해야 보인다.
 static func focus(target: Control) -> void:
 	var id := target.get_instance_id()          # 초점을 주기 전에 종이가 접힐 수 있어 번호로 기억한다
@@ -480,6 +504,8 @@ static func enlarge(tag: Control, corner: Vector2, times: float = 0.0) -> void:
 
 ## 글쇠 그림. 손가락으로 노는 기기에서는 손가락 표시가 된다.
 static func key(name: String, size: int = SMALL) -> Control:
+	if name == "pad_act":                # 게임패드의 단추 넷 가운데 아래쪽
+		return icon(name, size * 1.6, INK)
 	if Touch.on:
 		return finger(name, size)
 	var cap := PanelContainer.new()

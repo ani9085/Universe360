@@ -28,6 +28,53 @@ static func run(t: RefCounted) -> void:
 	_epic(t)
 	_epic_trouble(t)
 	_epic_away(t)
+	_late_peer(t)
+
+
+## 지연 검사에서 쓰는 길과 실제 연결 양쪽이 마지막 사용 뒤 함께 풀리는가.
+static func _late_peer(t: RefCounted) -> void:
+	const Late := preload("res://src/dev/late_peer.gd")
+	t.suite("link — 지연 연결을 끝냈을 때")
+	for round_: int in range(3):
+		var inner := ENetMultiplayerPeer.new()
+		var wrapped := Late.new().wrap(inner, 75)
+		var original: WeakRef = weakref(inner)
+		var delayed: WeakRef = weakref(wrapped)
+		var seen := []
+		wrapped.peer_disconnected.connect(func(id: int) -> void: seen.append(id))
+		inner.peer_disconnected.emit(31)
+		t.eq(seen, [31], "연결 중에는 떠난 사람을 한 번만 알린다")
+		if round_ > 0:
+			wrapped.close()
+			if round_ == 2:
+				wrapped.close()
+			inner.peer_disconnected.emit(42)
+			t.eq(seen, [31], "방을 닫은 뒤에는 옛 소식을 옮기지 않는다")
+		wrapped = null
+		inner = null
+		t.ok(delayed.get_ref() == null and original.get_ref() == null, "끝난 지연 검사에서 연결 둘을 붙들지 않는다(%d)" % round_)
+	# 전송이 이미 끝난 길에 선장의 작별 인사만 기다리고 있다.
+	var last := Late.new().wrap(ENetMultiplayerPeer.new(), 75)
+	var bye := PackedByteArray([1, 2, 3])
+	last._queue.append([0, 1, bye, MultiplayerPeer.TRANSFER_MODE_RELIABLE])
+	last.poll()
+	t.eq(last.get_connection_status(), MultiplayerPeer.CONNECTION_CONNECTED, "기다리던 인사를 먼저 읽는다")
+	t.eq(last.put_packet(PackedByteArray([4])), ERR_CONNECTION_ERROR, "떠난 선장에게 새 몸짓을 보내지 않는다")
+	t.eq(last.get_packet(), bye, "마지막 말은 잃지 않는다")
+	t.eq(last.get_connection_status(), MultiplayerPeer.CONNECTION_DISCONNECTED, "마지막 말을 읽고 나면 끊긴다")
+	last.close()
+	var game: RefCounted = t.session(360)
+	var link: Node = Link.new().setup(game)
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.add_child(link)
+	link.seat = 0
+	link.crew = {0: "haru"}
+	link._share()
+	t.ok(game.shared != null and game.own_hero == "haru", "함께 떠나면 여행을 나눈다")
+	root.remove_child(link)
+	t.ok(game.shared == null and game.own_hero.is_empty(), "방에 있는 채 창을 닫아도 함께 쓰는 여행을 놓는다")
+	link._drop_shared()
+	link.free()
 
 
 ## 진짜 스팀 대신 끼워 넣는 것. 부른 일을 적어 두고, 방 하나를 여럿이 나눠 쓴다.
@@ -127,6 +174,11 @@ static func _words(t: RefCounted) -> void:
 	t.eq(Wire.read(Wire.pack("state", [3, PackedByteArray([1, 2, 3])]), false), [], "손님이 상태를 덮어쓰려 하면 버린다")
 	t.eq(Wire.read(PackedByteArray(), true), [], "빈 말은 버린다")
 	t.eq(Wire.read(PackedByteArray([9, 9, 9, 9, 200, 1, 0, 0]), true), [], "깨진 말은 버린다")
+	var bye := Wire.pack("bye")
+	for length: int in range(bye.size()):
+		t.eq(Wire.read(bye.slice(0, length), false), [], "마지막 인사를 다 받지 못했다(%d)" % length)
+	t.eq(Wire.read(bye, false), ["bye"], "짧은 작별도 끝까지 오면 받는다")
+	t.eq(Wire.read(bye, true), ["bye"], "선장의 작별도 받는다")
 	t.eq(Wire.read(var_to_bytes("hello"), false), [], "모양이 다른 말은 버린다")
 	t.eq(Wire.read(var_to_bytes(["hello", "1", "0.2.0", "haru", -1]), false), [], "종류가 다른 값은 버린다")
 	t.eq(Wire.read(var_to_bytes(["모르는 말"]), false), [], "모르는 말은 버린다")
@@ -188,6 +240,10 @@ static func _rooms(t: RefCounted) -> void:
 	t.eq(Nearby.read(var_to_bytes(["DearUniverse", Wire.NUMBER, "haru", 2, 1801])), {"hero": "haru", "count": 2, "badge": 1801, "same": true}, "방 소식을 읽는다")
 	t.eq(Nearby.read(var_to_bytes(["DearUniverse", Wire.NUMBER, "haru"])), {}, "모자란 소식은 버린다")
 	t.eq(Nearby.read(var_to_bytes([1, 2, 3, 4, 5])), {}, "남의 소식은 버린다")
+	var brief := var_to_bytes([Nearby.MARK, Wire.NUMBER, "", 1, -1])
+	t.eq(Nearby.read(brief), {"hero": "", "count": 1, "badge": -1, "same": true}, "가장 짧은 방 소식도 읽는다")
+	for length: int in range(brief.size()):
+		t.eq(Nearby.read(brief.slice(0, length)), {}, "방 소식이 도중에 끊겼다(%d)" % length)
 	var faces: Array = [
 		{"friendly": "vEthernet (Default Switch)", "name": "{1}", "addresses": ["192.168.160.1"]},
 		{"friendly": "Wi-Fi 2", "name": "{2}", "addresses": ["fe80::1", "10.0.0.7"]},

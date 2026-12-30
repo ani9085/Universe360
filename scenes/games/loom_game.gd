@@ -2,13 +2,15 @@ extends "res://scenes/games/game_sheet.gd"
 ## 별빛 베 짜기(직녀성). 별빛을 무지개로 펼치면 검은 줄이 있다. 본보기와 같은 자리에 검은 실을 넣는다.
 ## 검은 줄은 별의 겉에 있는 원소가 자기 몫의 빛을 가져간 자리다. 자리는 실제 파장(nm)이다.
 
-const FROM := 395.0                       ## 천의 왼쪽 끝(nm)
-const TO := 705.0
+const Schema := preload("res://src/contracts/schema.gd")
+const Light := preload("res://src/content/starlight.gd")
+const FROM := Light.FROM
+const TO := Light.TO
 const CLOTH := Rect2(90, 372, 900, 168)
 const SAMPLE := Rect2(90, 128, 900, 96)
 ## [이름, 검은 줄의 파장(nm), 알려 주는 말]
 const BOLTS: Array = [
-	["수소", [410.2, 434.0, 486.1, 656.3], "직녀성의 천이에요. 네 줄 모두 수소가 가져간 빛이에요."],
+	["수소", Light.HYDROGEN, "직녀성의 천이에요. 네 줄 모두 수소가 가져간 빛이에요."],
 	["헬륨", [447.1, 501.6, 587.6, 667.8], "헬륨은 땅에서보다 햇빛에서 먼저 발견된 원소예요. 해의 신 헬리오스에서 이름을 땄어요."],
 	["햇빛", [430.8, 486.1, 517.3, 589.3, 656.3], "우리 햇빛의 천이에요. 수소와 나트륨, 마그네슘과 철의 줄이 섞여 있어요."],
 	["먼 은하", [430.7, 455.7, 510.4, 689.1], "수소 넉 줄이 통째로 붉은 쪽으로 옮겨 갔어요. 우리에게서 멀어지는 은하의 빛이에요."],
@@ -17,6 +19,7 @@ const BOLTS: Array = [
 var _plan: Array = []
 var _round := 0
 var _lines: Array = []
+var _beats: Array = []                    ## 본보기에서 줄마다 실을 당기는 때(초)
 var _laid: Array = []                     ## [{x, near}]  짠 검은 실
 var _state := "look"                      ## look 본보기 보기 → weave → judge
 var _clock := 0.0
@@ -49,12 +52,13 @@ func prepare() -> void:
 		_head = board_text(Rect2(60, 34, 960, 56), "", 32)
 		_head.add_theme_font_override("font", Ui.font("title"))
 		_foot = board_text(Rect2(90, 606, 900, 80), "", Ui.BODY)
-		_cloth = _weave_cloth()
+		_cloth = Light.cloth(Vector2i(CLOTH.size))
 	_plan = [[0, 0, 1], [0, 1, 2], [1, 2, 3]][tier]
 	_round = 0
 	_marks_now = []
 	_total = 0
 	_lines = BOLTS[_plan[0]][1]
+	_beats = Light.beats(_lines, 0.35, _look_seconds() - 0.9)
 	_laid = []
 	_shuttle = 0.0
 	_state = "look"
@@ -63,32 +67,12 @@ func prepare() -> void:
 
 
 func begin() -> void:
+	board_heed = SAMPLE.grow_individual(0, 4, 0, 46)   # 본보기와 그 밑에 늘어진 실 끝
 	pips(_plan.size(), _marks_now)
 	_next_bolt()
-
-
-## 파장(nm) → 천의 색. 어린이 눈에도 또렷하게 조금 진하다.
-static func hue(nm: float) -> Color:
-	var steps: Array = [[395.0, "#6a4c9c"], [425.0, "#5259b8"], [455.0, "#3c7bcb"], [485.0, "#3aa3c4"], [510.0, "#46b088"], [545.0, "#8fc159"], [578.0, "#f0d052"], [600.0, "#f0a244"], [630.0, "#e36a3c"], [665.0, "#c9402f"], [705.0, "#8d2f2b"]]
-	for index: int in range(1, steps.size()):
-		if nm <= steps[index][0]:
-			return Color(str(steps[index - 1][1])).lerp(Color(str(steps[index][1])), (nm - steps[index - 1][0]) / (steps[index][0] - steps[index - 1][0]))
-	return Color(str(steps[-1][1]))
-
-
-## 날실 한 올이 4px. 씨실이 위아래로 엇갈려 지나간 자국을 넣는다.
-func _weave_cloth() -> ImageTexture:
-	var picture := Image.create(int(CLOTH.size.x), int(CLOTH.size.y), false, Image.FORMAT_RGB8)
-	var rng_ := RandomNumberGenerator.new()
-	rng_.seed = 5
-	for thread: int in range(int(CLOTH.size.x / 4.0)):
-		var base := hue(lerpf(FROM, TO, (thread * 4.0 + 2.0) / CLOTH.size.x)).lightened(rng_.randf_range(0.0, 0.07))
-		picture.fill_rect(Rect2i(thread * 4, 0, 4, int(CLOTH.size.y)), base)
-		picture.fill_rect(Rect2i(thread * 4 + 3, 0, 1, int(CLOTH.size.y)), base.darkened(0.12))
-		for row: int in range(int(CLOTH.size.y / 6.0) + 1):
-			if (thread + row) % 2 == 0:
-				picture.fill_rect(Rect2i(thread * 4, row * 6, 3, 3), base.lightened(0.17))
-	return ImageTexture.create_from_image(picture)
+	# 첫인사로 손을 흔들었거나 말을 따라 했으면 그때 본 천이다(hello_act.gd)
+	var met: String = Schema.bond_of(_main.session.state(), place).get("hello", {}).get("kind", "")
+	say(Say.t("인사할 때처럼 실을 당겨 보일게. 순서를 봐 둬!") if met in ["wave", "echo"] else Say.t("실을 하나씩 당겨 보일게. 순서를 봐 둬!"), 2.6)
 
 
 func _next_bolt() -> void:
@@ -101,12 +85,13 @@ func _next_bolt() -> void:
 	_clack = 0
 	_state = "look"
 	_clock = 0.0
+	_beats = Light.beats(_lines, 0.35, _look_seconds() - 0.9)
 	_head.text = Say.t("%s의 천") % Say.t(bolt[0]) if bolt[0] != "먼 은하" else Say.t("먼 은하의 천")
 	write(_foot, Say.t("검은 줄이 어디 있는지 보아 두세요. 아래 자의 숫자는 빛의 물결 길이예요."))
 
 
 func _look_seconds() -> float:
-	return [2.6, 3.4, 4.2][tier] * (1.4 if easy else 1.0)
+	return [3.0, 3.6, 4.2][tier] * (1.4 if easy else 1.0)
 
 
 func _weave_seconds() -> float:
@@ -121,7 +106,7 @@ func _sample_shown() -> float:
 
 
 static func _along(nm: float) -> float:
-	return (nm - FROM) / (TO - FROM)
+	return Light.along(nm)
 
 
 func press(name_: String) -> void:
@@ -137,7 +122,7 @@ func press(name_: String) -> void:
 	var loose := 1.4 if easy else 1.0
 	var at := board.global_position + Vector2(CLOTH.position.x + CLOTH.size.x * _shuttle, CLOTH.position.y - 40)
 	_laid.append({"x": _shuttle, "fit": near <= 7.5 * loose})
-	Sfx.note(1100.0 * 400.0 / nm, 0.35, 0.4)
+	Sfx.note(Light.pitch(nm), 0.35, 0.4)
 	if near <= 3.0 * loose:
 		_good.append(which)
 		_total += 2
@@ -160,6 +145,7 @@ func play(delta: float) -> void:
 	_clock += delta
 	match _state:
 		"look":
+			_tug(delta)
 			if _clock > _look_seconds():
 				_state = "weave"
 				_clock = 0.0
@@ -178,6 +164,33 @@ func play(delta: float) -> void:
 					_finish()
 					return
 				_next_bolt()
+
+
+## 본보기를 보는 동안 이웃이 첫인사 때처럼 실을 하나씩 당겨 보인다. 북이 지나가는 차례와 같아서, 본 순서대로 누르면 된다.
+func _tug(delta: float) -> void:
+	for index: int in range(_lines.size()):
+		var due: float = _beats[index]
+		if _clock >= due and _clock - delta < due:
+			Sfx.note(Light.pitch(_lines[index]), 0.3, 0.4)
+			stage.guest.look(lerpf(0.5, -0.5, _along(_lines[index])), -0.1)
+
+
+## 본보기의 실 끝. 아직 당기지 않은 줄은 흐리고, 당기는 동안 크고, 당긴 뒤에는 작게 남아서 붙어 있는 두 줄도 차례가 보인다.
+func _draw_ends(c: Control, shown: float) -> void:
+	for index: int in range(_lines.size()):
+		var nm: float = _lines[index]
+		var since := _clock - float(_beats[index]) if _state == "look" else 9.0
+		var x := SAMPLE.position.x + SAMPLE.size.x * _along(nm)
+		c.draw_rect(Rect2(x - 4.0, SAMPLE.position.y, 8.0, SAMPLE.size.y), Color(Ui.INK, shown * lerpf(0.3, 1.0, clampf(since * 8.0, 0.0, 1.0))))
+		if since < 0.0:
+			continue
+		var out := Light.pull(since)
+		var tip := Vector2(x, SAMPLE.end.y + 8.0)
+		var end := tip + Vector2(0, 7.0 + 17.0 * out)
+		var wide := 6.0 + 5.0 * clampf((Light.PULL - since) * 6.0, 0.0, 1.0)
+		c.draw_line(tip, end, Color(Ui.INK, shown), 4.0, true)
+		c.draw_circle(end, wide + 3.0, Color(Ui.INK, shown), true, -1.0, true)
+		c.draw_circle(end, wide, Color(Light.hue(nm), shown), true, -1.0, true)
 
 
 func _judge() -> void:
@@ -207,9 +220,7 @@ func paint(c: Control) -> void:
 	paper_box(c, SAMPLE.grow(6), Ui.STAMP_PAPER)
 	c.draw_texture_rect(_cloth, SAMPLE, false, Color(1, 1, 1, 0.25 + 0.75 * shown))
 	if shown > 0.02:
-		for nm: float in _lines:
-			var x := SAMPLE.position.x + SAMPLE.size.x * _along(nm)
-			c.draw_rect(Rect2(x - 4.0, SAMPLE.position.y, 8.0, SAMPLE.size.y), Color(Ui.INK, shown))
+		_draw_ends(c, shown)
 	else:
 		words_at(c, Say.t("외운 대로 짜 봐요"), SAMPLE.get_center(), 26)
 	# 자
@@ -226,7 +237,7 @@ func paint(c: Control) -> void:
 	for thread: int in range(0, int(CLOTH.size.x / 12.0)):
 		var x := thread * 12.0 + 6.0
 		if x > reach:
-			c.draw_line(CLOTH.position + Vector2(x, 0), CLOTH.position + Vector2(x, CLOTH.size.y), hue(lerpf(FROM, TO, x / CLOTH.size.x)).lerp(Ui.STAMP_PAPER, 0.35), 2.0)
+			c.draw_line(CLOTH.position + Vector2(x, 0), CLOTH.position + Vector2(x, CLOTH.size.y), Light.hue(lerpf(FROM, TO, x / CLOTH.size.x)).lerp(Ui.STAMP_PAPER, 0.35), 2.0)
 	if reach > 0.5:
 		c.draw_texture_rect_region(_cloth, Rect2(CLOTH.position, Vector2(reach, CLOTH.size.y)), Rect2(0, 0, reach, CLOTH.size.y))
 	for line: Dictionary in _laid:

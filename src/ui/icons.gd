@@ -45,6 +45,8 @@ const SHAPES := {
 	"arrow": ['<g fill="#INK#" stroke="#INK#" stroke-width="2.600" stroke-linejoin="round">%s</g>', '<path d="M12 4.500 19 12.200h-3.900V19H8.900v-6.800H5z"/>'],
 	"drag": [LINE, '<path d="M9.700 15.200V9.400a1.500 1.500 0 0 1 3 0v4.600l4.200 1a2.100 2.100 0 0 1 1.500 2.400l-.600 2.900a1.800 1.800 0 0 1-1.800 1.500h-4a1.800 1.800 0 0 1-1.300-.600l-3.900-4.200a1.300 1.300 0 0 1 1.900-1.800z" fill="#f7fbfd" stroke-width="2.200"/><path d="M6.500 2.800 3.500 5.300l3 2.500M17.500 2.800l3 2.500-3 2.500M4 5.300h16" stroke-width="2.200"/>'],
 	"pinch": [LINE, '<path d="M14 10 20 4M15.500 4H20v4.500M10 14l-6 6M8.500 20H4v-4.500"/>'],
+	"pad": [LINE, '<path d="M7.600 7h8.800a5 5 0 0 1 4.900 4l.900 4.300a2.400 2.400 0 0 1-4.100 2.200L15.700 15H8.300l-2.400 2.500a2.400 2.400 0 0 1-4.100-2.200l.900-4.300A5 5 0 0 1 7.600 7z" stroke-width="2.200"/><path d="M8 9.300v3.600M6.200 11.100h3.600" stroke-width="2"/><circle cx="16" cy="11.100" r="1.500" fill="#INK#" stroke="none"/>'],
+	"pad_act": [LINE, '<g stroke-width="1.900"><circle cx="12" cy="5" r="2.700"/><circle cx="5" cy="12" r="2.700"/><circle cx="19" cy="12" r="2.700"/><circle cx="12" cy="18.600" r="3.900" fill="#INK#"/></g>'],
 	"undo": [LINE, '<path d="M8.500 5 4 9.500l4.500 4.500"/><path d="M4.500 9.500h9a5.200 5.200 0 0 1 0 10.400H9"/>'],
 	"knob": [FILL, '<circle cx="12" cy="12" r="10"/>'],
 	"notch": [FILL, '<rect x="10.500" y="6" width="3" height="12"/>'],

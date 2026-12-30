@@ -15,3 +15,6 @@ __pycache__/
 # 에픽 플러그인과 열쇠 (tools/epic/fetch.sh, docs/epic-setup.md)
 /addons/epic-online-services-godot/
 /epic_keys.txt
+
+# 예고편을 찍는 동안만 있는 파일
+override.cfg

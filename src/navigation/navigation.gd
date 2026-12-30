@@ -6,8 +6,10 @@ extends RefCounted
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Demo := preload("res://src/core/demo.gd")
 const Drift := preload("res://src/navigation/drift.gd")
 const Postage := preload("res://src/navigation/postage.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
 
 var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
 var postage: RefCounted                  ## 편지를 전하러 가는 길에 우체국이 우표값을 돕는 규칙
@@ -15,12 +17,14 @@ var postage: RefCounted                  ## 편지를 전하러 가는 길에 �
 var _catalog: RefCounted
 var _balance: RefCounted
 var _letters: RefCounted
+var _worlds: RefCounted
 
 
 func _init(catalog: RefCounted, balance: RefCounted, letters: RefCounted, worlds: RefCounted) -> void:
 	_catalog = catalog
 	_balance = balance
 	_letters = letters
+	_worlds = worlds
 	drift = Drift.new(catalog, balance, worlds, letters)
 	postage = Postage.new(balance, worlds)
 
@@ -37,11 +41,13 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 		return _quote(false, "INVALID_MODE", Say.t("날아가는 동안에는 목적지를 바꿀 수 없어요."))
 	if target_id == ship["body_id"]:
 		return _quote(false, "INVALID_TARGET", Say.t("지금 %s에 있어요.") % target_name)
+	if not Demo.allows(target_id):
+		return _quote(false, "DEMO", Demo.refusal())
 	var route: Dictionary = _balance.route(ship["body_id"], target_id, str(state.get("hero", "")))
 	if route.is_empty():
 		return _quote(false, "INVALID_TARGET", Say.t("%s에는 우체국 길이 없어요. 우표값이 적힌 곳으로 떠나요.") % target_name)
 	if ship["fuel"] < route["fuel"]:
-		if postage.ready(state, target_id):
+		if postage.ready(state, target_id) or postage.returning(state, target_id):
 			var helped := _quote(true, "OK", "", int(ship["fuel"]), int(route["ticks"]))
 			helped["help"] = int(route["fuel"]) - int(ship["fuel"])
 			helped["message"] = Say.t("모자란 연료 %d만큼은 우체국이 내요.") % helped["help"]
@@ -60,14 +66,24 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	return _quote(true, "OK", "", route["fuel"], route["ticks"], false)
 
 
-## 우체국의 도움을 받으려면 무엇을 하면 되는지. 편지를 맡긴 마을을 떠나 있으면 그 마을의 이름을 댄다.
+## 맡은 편지의 받는 곳으로는 연료가 모자라 떠날 수 없고, 편지를 맡긴 마을에 들러야 길이 열릴 때 그 마을. 아니면 빈 글
+func stopover(state: Dictionary) -> String:
+	var post: Dictionary = _worlds.delivery(int(state["mail"]))
+	var giver: String = postage.giver(state)
+	if post.is_empty() or state["ship"]["mode"] == Schema.FLIGHT or giver in [state["ship"]["body_id"], post["to"]] or quote(state, post["to"])["tip"].is_empty():
+		return ""
+	return giver if quote(state, giver)["ok"] else ""
+
+
+## 우체국의 도움을 받으려면 무엇을 하면 되는지. 가장 쉬운 일 하나(새 이웃에게 인사하기)만 말하고, 나머지는 할 일 종이의 그림이 보여 준다.
+## 편지를 맡긴 마을을 떠나 있으면 그 마을의 이름을 댄다. 돌아가는 우표값도 우체국이 낸다.
 func _postage_tip(state: Dictionary) -> String:
 	var giver: String = postage.giver(state)
 	if giver == state["ship"]["body_id"]:
-		return Say.t("이곳에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
-				else Say.t("이곳에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
-	var words := Say.t("편지를 맡긴 %s에서 다른 일을 하나만 더 하면, 모자란 우표값은 우체국이 내요.") if postage.played(state) \
-			else Say.t("편지를 맡긴 %s에서 놀이 한 판과 다른 일 하나를 하면, 모자란 우표값은 우체국이 내요.")
+		return Say.t("아직 인사하지 않은 이웃에게 인사해 봐요. 모자란 우표값은 우체국이 낼게요.") if postage.played(state) \
+				else Say.t("놀이 한 판을 하고, 새 이웃에게도 인사해 봐요. 모자란 우표값은 우체국이 낼게요.")
+	var words := Say.t("편지를 맡긴 %s에서 새 이웃에게 인사해 봐요. 돌아가는 길까지, 모자란 우표값은 우체국이 낼게요.") if postage.played(state) \
+			else Say.t("편지를 맡긴 %s에서 한 판 놀고, 새 이웃에게도 인사해 봐요. 돌아가는 길까지, 모자란 우표값은 우체국이 낼게요.")
 	return Say.tight(words % Say.named(_catalog.short_name(giver)))
 
 
@@ -138,6 +154,8 @@ func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
 	ship["travel_ticks_total"] = quoted["ticks"]
 	ship["target_id"] = target
 	ship["mode"] = Schema.FLIGHT
+	# 주소가 지워진 편지를 잘못 찾아가면 그곳 이웃이 이만큼 채워 준다
+	next["lost"]["spent"] = 0 if not LostMail.refunds(state, target) else int(ship["fuel"]) if short else int(quoted["fuel"])
 	var message := Say.t("%s 떠나요. 연료를 %d 썼어요.") % [Korean.josa(_catalog.short_name(target), "으로"), quoted["fuel"]]
 	if short:
 		message = Say.t("%s 떠나요. 남은 연료로 갈 수 있는 데까지 가요.") % Korean.josa(_catalog.short_name(target), "으로")

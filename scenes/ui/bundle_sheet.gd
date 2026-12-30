@@ -86,13 +86,12 @@ func _card(index: int) -> Button:
 
 
 func _input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
-		return
 	var step := 0
-	if event.physical_keycode in [KEY_LEFT, KEY_A]:
-		step = -1
-	elif event.physical_keycode in [KEY_RIGHT, KEY_D]:
-		step = 1
+	if event is InputEventKey:
+		if event.pressed and not event.echo:
+			step = int(event.physical_keycode in [KEY_RIGHT, KEY_D]) - int(event.physical_keycode in [KEY_LEFT, KEY_A])
+	else:
+		step = int(Ui.nudged(event, "ui_right")) - int(Ui.nudged(event, "ui_left"))
 	if step != 0:
 		pick(posmod(_chosen + step, _ids.size()))
 		get_viewport().set_input_as_handled()

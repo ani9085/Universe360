@@ -32,8 +32,9 @@ func refusal(state: Dictionary, fare: int) -> String:
 	var tank: int = _balance.fuel_capacity_for(state)
 	if fare > tank:
 		return Say.t("연료 탱크에 %d까지만 담을 수 있어요. 이웃과 친해지면 탱크가 커져요.") % tank
-	if int(state["ship"]["fuel"]) * 100 < fare * int(_rules().get("least_percent", 50)):
-		return Say.t("연료가 %d 모자라요. 이웃과 놀거나 부탁을 들어주면 연료가 차요.") % (fare - int(state["ship"]["fuel"]))
+	var least := int(ceil(fare * int(_rules().get("least_percent", 50)) / 100.0))
+	if int(state["ship"]["fuel"]) < least:
+		return Say.t("연료를 %d만 더 모으면 떠나 볼 수 있어요. 이웃과 놀거나 부탁을 들어주면 차요.") % (least - int(state["ship"]["fuel"]))
 	return ""
 
 
@@ -119,7 +120,10 @@ func arrived(state: Dictionary) -> String:
 		ship["fuel"] = mini(before + gift, _balance.fuel_capacity_for(state))
 		if place not in helpers:
 			helpers.append(place)
-		words = Say.t("%s 연료를 나눠 줬어요. 연료 +%d.") % [Korean.josa(helper_name(place), "이"), int(ship["fuel"]) - before]
+		var got: int = int(ship["fuel"]) - before
+		words = Say.t("%s 연료를 나눠 줬어요. 연료 +%d.") % [Korean.josa(helper_name(place), "이"), got]
+		# 지워진 편지를 들고 온 길이면, 여기서 받은 만큼은 편지를 잘못 보여 주었을 때 또 받지 않는다
+		state["lost"]["spent"] = maxi(int(state["lost"]["spent"]) - got, 0)
 	ship["drift_at"] = 0
 	ship["way"] = ""
 	ship["helper"] = null

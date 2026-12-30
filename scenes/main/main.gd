@@ -9,6 +9,7 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Touch := preload("res://src/ui/touch.gd")
 const Fingers := preload("res://scenes/ui/fingers.gd")
+const Seats := preload("res://scenes/games/seats.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Music := preload("res://src/ui/music.gd")
 const Ambience := preload("res://src/ui/ambience.gd")
@@ -20,6 +21,11 @@ const Toasts := preload("res://scenes/ui/toasts.gd")
 const TongueBook := preload("res://scenes/ui/tongue_book.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
+const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
+const LostSheet := preload("res://scenes/ui/lost_sheet.gd")
+const Homecoming := preload("res://scenes/ui/homecoming.gd")
+const DemoEnd := preload("res://scenes/ui/demo_end.gd")
+const Demo := preload("res://src/core/demo.gd")
 const LetterSheet := preload("res://scenes/ui/letter_sheet.gd")
 const CapsuleSheet := preload("res://scenes/cosmos/capsule_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
@@ -43,6 +49,7 @@ const EpicRanks := preload("res://src/link/epic_ranks.gd")
 const Records := preload("res://src/ui/records.gd")
 const DuelRun := preload("res://scenes/together/duel_run.gd")
 const Duel := preload("res://src/content/duel.gd")
+const Race := preload("res://src/content/race.gd")
 const CallSlip := preload("res://scenes/together/call_slip.gd")
 const Link := preload("res://src/link/link.gd")
 const Nearby := preload("res://src/link/nearby.gd")
@@ -52,9 +59,8 @@ const Shared := preload("res://src/link/shared_trip.gd")
 const FirstLetterSheet := preload("res://scenes/ui/first_letter_sheet.gd")
 const Calls := preload("res://src/content/calls.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Args := preload("res://src/dev/args.gd")
 
-const SAVE_PATH := "user://save_v3.json"
-const DEV_SAVE_PATH := "user://dev_check/save_v3.json"
 const TOAST_LOG_KINDS := {"UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm", "HELP": "warm"}
 const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이만큼 띄엄띄엄 알린다.
 const SLOW_FPS := 26.0                ## 이보다 느린 화면이
@@ -67,11 +73,20 @@ const ACTIONS := {
 	"u360_turn_left": [KEY_Q], "u360_turn_right": [KEY_E],
 	"u360_jump": [KEY_SPACE], "u360_use": [KEY_F],
 	"u360_map": [KEY_M], "u360_album": [KEY_B], "u360_base": [KEY_C], "u360_trips": [KEY_K], "u360_planets": [KEY_P],
-	"u360_stamps": [KEY_T], "u360_hunt": [KEY_R], "u360_dance": [KEY_G],
+	"u360_stamps": [KEY_T], "u360_hunt": [KEY_R], "u360_dance": [KEY_G], "u360_lost": [KEY_L],
 }
 const PAD_ACTIONS := {
 	"u360_jump": JOY_BUTTON_A, "u360_use": JOY_BUTTON_X, "u360_map": JOY_BUTTON_Y, "u360_album": JOY_BUTTON_BACK,
 	"u360_turn_left": JOY_BUTTON_LEFT_SHOULDER, "u360_turn_right": JOY_BUTTON_RIGHT_SHOULDER, "u360_base": JOY_BUTTON_DPAD_UP, "u360_dance": JOY_BUTTON_DPAD_DOWN,
+}
+const ANY_PAD := -1           ## 어느 게임패드든. 휴대폰은 게임패드가 아닌 것을 첫 번째로 세는 일이 있다
+## 종이 위의 단추를 고르고 누르기. 이 엔진은 글쇠만 이어 두어서 게임패드는 우리가 잇는다
+const PAPER_PAD := {
+	"ui_accept": [JOY_BUTTON_A], "ui_cancel": [JOY_BUTTON_B, JOY_BUTTON_START],
+	"ui_left": [JOY_BUTTON_DPAD_LEFT], "ui_right": [JOY_BUTTON_DPAD_RIGHT], "ui_up": [JOY_BUTTON_DPAD_UP], "ui_down": [JOY_BUTTON_DPAD_DOWN],
+}
+const PAPER_AXES := {
+	"ui_left": [JOY_AXIS_LEFT_X, -1.0], "ui_right": [JOY_AXIS_LEFT_X, 1.0], "ui_up": [JOY_AXIS_LEFT_Y, -1.0], "ui_down": [JOY_AXIS_LEFT_Y, 1.0],
 }
 const PAD_AXES := {
 	"u360_forward": [JOY_AXIS_LEFT_Y, -1.0], "u360_back": [JOY_AXIS_LEFT_Y, 1.0],
@@ -94,12 +109,17 @@ var _ui: Control
 var _view_ui: Control
 var _sheet_layer: Control
 var _toasts: VBoxContainer
+var _trip_error := ""             ## 출발을 다시 시도해 성공하면 거둘 안내
 var _fade: ColorRect
 var _sheet: Control
 var _sheet_holds := false
 var _late_toasts: Array = []      ## 놀이하는 동안 온 쪽지
+var _level_told := {}             ## 곳 → 마지막으로 알린 친밀도 소식
+var _answer := ""                 ## 방금 누른 것의 대답
+var _delivered := ""              ## 편지를 전한 대답. 답장을 읽으며 이미 안 것이다
 var _view_kind := ""
 var _map_open := false
+var _under_map := {}              ## 지도를 펼 때 서 있던 자리. 접거나 떠나면 잊는다.
 var _back_at := -1000             # 뒤로 가기를 마지막으로 들은 때(ms)
 var _was_on_ground := false
 var _last_log_seq := 0
@@ -132,30 +152,15 @@ func _ready() -> void:
 				view.call("pinch", times)
 		)
 	_register_actions()
+	Input.joy_connection_changed.connect(_on_pad_plugged)
 	# 자동 검증은 플레이어의 저장 파일을 건드리지 않도록 따로 저장한다. 말도 따로 고르지 않으면 우리말로 본다.
-	var save_path := SAVE_PATH
-	var tongue := Settings.tongue()
-	for argument: String in preload("res://src/dev/args.gd").list():
-		if argument.begins_with("--smoke") or argument.begins_with("--perf") or argument.begins_with("--shots") or argument.begins_with("--games"):
-			save_path = DEV_SAVE_PATH
-			if argument.begins_with("--shots="):         # 그림도 폴더마다 따로
-				save_path = DEV_SAVE_PATH.replace(".json", "_%s.json" % argument.trim_prefix("--shots=").rsplit(":", true, 1)[0].get_file().validate_filename())
-			if argument.begins_with("--smoke="):         # 검사를 나란히 돌려도 서로의 저장을 덮지 않는다
-				save_path = DEV_SAVE_PATH.replace(".json", "_%s.json" % argument.get_file().validate_filename())
-			tongue = "ko"
-	for argument: String in preload("res://src/dev/args.gd").list():
+	var save_path: String = Args.save_path(Args.list())
+	var testing: bool = save_path != Args.SAVE
+	var tongue: String = "ko" if testing else Settings.tongue()
+	for argument: String in Args.list():
 		if argument.begins_with("--tongue="):
 			tongue = argument.trim_prefix("--tongue=")
-		elif argument.begins_with("--hands="):
-			save_path = "user://dev_hands/save.json"
-			tongue = "ko"
-		elif argument.begins_with("--film="):
-			save_path = "user://dev_film/save.json"
-			tongue = "ko"
-		elif argument.begins_with("--link=") or argument.begins_with("--epic="):
-			save_path = "user://dev_link/%s.json" % argument.trim_prefix("--link=").left(12).validate_filename()
-			tongue = "ko"
-	if save_path != SAVE_PATH:
+	if testing:
 		Settings.set_aside()
 		Records.use(save_path.replace(".json", "_records.cfg"))
 	Say.use(tongue)
@@ -233,7 +238,7 @@ func _ready() -> void:
 
 	var called := SteamFriends.lobby_in(OS.get_cmdline_args())
 	# 처음 켰을 때만 오프닝부터. 친구의 초대를 받고 온 사람과 자동 검사는 바로 첫 화면으로 간다.
-	if save_path == SAVE_PATH and called <= 0 and not Settings.value("opened"):
+	if not testing and called <= 0 and not Settings.value("opened"):
 		show_opening()
 	else:
 		show_title()
@@ -246,7 +251,7 @@ func _process(delta: float) -> void:
 	_watch_pace(delta)
 	if _in_game and (session.shared != null or duel != null or not time_held()):        # 여럿이 함께면 누가 종이를 읽어도 시간은 흐른다
 		session.advance(delta)
-	if not _late_toasts.is_empty() and not _hush() and not _sheet_holds and _toasts.get_child_count() < Toasts.LIMIT:        # 미뤄 둔 쪽지가 다음 종이의 제목을 덮지 않게 한다
+	if not _late_toasts.is_empty() and not _hush() and not _sheet_holds and _toasts.get_child_count() < Toasts.LIMIT and not _toasts.reading():        # 미뤄 둔 쪽지는 한 장씩, 다음 종이의 제목을 덮지 않게 낸다
 		var late: Array = _late_toasts.pop_front()
 		_toasts.show_message(late[0], late[1], true)
 
@@ -258,8 +263,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_sheet.call("close")
 		elif _in_game and _map_open and session.state()["ship"]["mode"] == Schema.SURFACE:
 			close_map()
-		elif _in_game:
+		elif _in_game and not (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B):          # B 는 종이를 닫기만 한다. 메뉴는 Start
 			open_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if _in_game and event.is_action_pressed("u360_map") and _sheet != null and _sheet.get("opens_map") == true:
+		close_sheet()               # "지도를 펴고 떠나요" 하는 이야기를 듣다가 바로 지도를 편다
+		open_map()
 		get_viewport().set_input_as_handled()
 		return
 	if not _in_game or overlay_open():
@@ -273,12 +283,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_map()
 	elif event.is_action_pressed("u360_album"):
 		open_album()
-	elif event.is_action_pressed("u360_trips"):
+	elif event.is_action_pressed("u360_trips") and not Demo.on:
 		open_trips()
 	elif event.is_action_pressed("u360_planets"):
 		open_planets()
 	elif event.is_action_pressed("u360_stamps"):
 		open_stamps()
+	elif event.is_action_pressed("u360_lost") and not session.state()["lost"]["held"].is_empty():
+		open_lost()
 	elif event.is_action_pressed("u360_hunt") and view.has_method("open_map_sheet"):
 		view.call("open_map_sheet")
 	elif event.is_action_pressed("u360_base") and view.has_method("toggle_base"):
@@ -302,6 +314,8 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
 	if holds:
 		_put_off(_toasts.sweep(_in_game))
+	if sheet.get("quiet_toasts") == true:
+		_forget(_delivered)                 # 답장을 읽고 곧바로 놀이를 하면, 편지를 전했다는 소식은 놀이 뒤에 다시 꺼내지 않는다
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 	Sfx.play("open", 0.5)
 
@@ -359,7 +373,8 @@ func time_held() -> bool:
 func toast(message: String, kind: String = "info") -> void:
 	if message.is_empty():
 		return
-	if kind != "error" and (_hush() or _toasts.full()):
+	var after: bool = _in_game and not _sheet_holds and (_toasts.reading() or not _late_toasts.is_empty())      # 여행하는 동안에는 온 차례대로, 앞 쪽지를 읽은 다음에. 종이에서 누른 것의 대답은 바로 보인다
+	if kind != "error" and (after or _hush() or _toasts.full()):
 		_wait_turn([message, kind])
 		return
 	_put_off(_toasts.show_message(message, kind))
@@ -380,6 +395,11 @@ func _wait_turn(slip: Array) -> void:
 		_late_toasts.append(slip)
 
 
+## 새 소식이 와서 낡은 것은 기다리던 줄에서 뺀다.
+func _forget(words: String) -> void:
+	_late_toasts = _late_toasts.filter(func(slip: Array) -> bool: return slip[0] != words)
+
+
 ## 떠 있다가 거둔 쪽지는 기다리던 것보다 먼저 온 것이라 앞에 선다.
 func _put_off(slips: Array) -> void:
 	_late_toasts = slips + _late_toasts.filter(func(slip: Array) -> bool: return slip not in slips)
@@ -398,6 +418,8 @@ func _watch_pace(delta: float) -> void:
 
 ## 놀이하는 동안이나 도착한 곳의 이름이 떠 있는 동안, 편지를 주고받는 동안에는 쪽지를 모두 미룬다.
 func _hush() -> bool:
+	if _in_game and duel == null and not session.state()["first_letter"] and session.state()["ship"]["body_id"] == Schema.EARTH and session.state()["ship"]["mode"] == Schema.SURFACE:
+		return true                 # 첫 편지를 받을 때까지는 국장님 이야기만 들리게 한다
 	return (_sheet != null and _sheet.get("quiet_toasts") == true) or (view != null and is_instance_valid(view) and view.get("announcing") == true)
 
 
@@ -417,6 +439,50 @@ func open_tongues() -> void:
 func open_album(sheet_id: String = "") -> void:
 	var made := AlbumSheet.new()
 	made.setup_album(self, sheet_id)
+	open_sheet(made)
+
+
+## 서윤의 봉투. 우표첩에서 꺼내 본다.
+func open_envelope(then: Callable = Callable()) -> void:
+	var made := EnvelopeSheet.new()
+	made.setup_envelope(self, then)
+	open_sheet(made)
+
+
+## 봉투의 한가운데를 골랐는가. 아직이면 고르는 종이를 펼치고, 고른 다음에 then 을 한다.
+## 끝 장면은 늘 자기가 고른 그림으로 본다. 고르지 않은 그림을 대신 그려 넣지 않는다.
+func _marked(then: Callable) -> bool:
+	if not str(session.state()["mark"]).is_empty():
+		return true
+	open_envelope(then)
+	return false
+
+
+## 주소가 지워진 편지. page 는 lost_sheet.gd 의 쪽("letter", "shelf")
+func open_lost(page: String = "") -> void:
+	var made := LostSheet.new()
+	made.setup_lost(self, page)
+	open_sheet(made)
+
+
+## 봉투가 할머니께 돌아간 날. 마지막 편지를 전한 다음에 본다.
+func open_homecoming() -> void:
+	if not _marked(open_homecoming):
+		return
+	var made := Homecoming.new()
+	made.setup_homecoming(session, func(place: String) -> String: return session.catalog.short_name(place))
+	open_sheet(made)
+
+
+## 체험판의 끝. 절구에게 봉투를 보여 준 다음에 본다.
+func open_demo_end() -> void:
+	if not _marked(open_demo_end):
+		return
+	var made := DemoEnd.new()
+	made.setup_homecoming(session, func(place: String) -> String: return session.catalog.short_name(place))
+	made.left.connect(func() -> void:
+		save_now()
+		blink(func() -> void: show_title(), true))
 	open_sheet(made)
 
 
@@ -507,6 +573,8 @@ func _on_link_started(kind: String, options: Dictionary) -> void:
 		return
 	if seats.size() != 2 or link.seat not in seats or not link.crew.has(seats[0]) or not link.crew.has(seats[1]):
 		return            # 구경하는 사람은 방에서 기다린다
+	if options.has("game") and not (options["game"] is String and Race.HOMES.has(options["game"])):
+		return            # 판이 다른 친구가 이 게임에 없는 놀이를 골랐다
 	var left: bool = seats[0] == link.seat
 	var given := options.duplicate()
 	given["heroes"] = [link.crew[seats[0]], link.crew[seats[1]]]
@@ -871,28 +939,47 @@ func show_title(keep_link: bool = false) -> void:
 	_play_place("sol.earth", "title")
 
 
-func start_new(hero_id: String) -> void:
+## 지난 여행을 꺼내거나 새로 떠날 때 뜬 안내다. 이번에 성공했다면 지난 실수가 다시 보이지 않게 한다.
+func trip_error(words: String) -> void:
+	if not _trip_error.is_empty():
+		_forget(_trip_error)
+		_toasts.retract(_trip_error)
+	_trip_error = words
+	if not words.is_empty():
+		toast(words, "error")
+
+
+## 하던 여행을 보관하고 새로 떠난다. 보관하지 못하면 첫 화면에 그대로 있는다.
+func start_new(hero_id: String, shown: Dictionary = {}) -> bool:
+	var world_seed := Args.smoke_seed(Args.list(), randi_range(1, 999999))
+	var kept: Dictionary = session.begin_saved(world_seed, hero_id, shown)
+	if not kept["ok"]:
+		trip_error(kept["message"])
+		return false
 	_last_log_seq = 0
 	_away_told = -AWAY_NEWS_TICKS
 	_enter_game()
-	session.begin(randi_range(1, 999999), hero_id)
+	_on_state_changed(session.state())
+	return true
 
 
-func continue_game(from_backup: bool = false) -> void:
+func continue_game(from_backup: bool = false, shown: Variant = null) -> void:
 	_loading = true
 	_enter_game()
-	var loaded: Dictionary = session.load_backup() if from_backup else session.load_game()
+	var loaded: Dictionary = session.load_backup(shown) if from_backup else session.load_game(shown)
 	_loading = false
 	_last_log_seq = int(session.state()["log_seq"])
 	_away_told = -AWAY_NEWS_TICKS
 	if not loaded["ok"]:
 		show_title()
-		view.call("offer_backup", str(loaded["message"]), loaded.get("backup_available", false) and not from_backup)
+		view.call("offer_backup", str(loaded["message"]), loaded.get("backup_state", {}))
 	elif from_backup:
 		toast(Say.t("하나 전 저장에서 이어서 시작해요."), "good")
 
 
 func _enter_game() -> void:
+	trip_error("")
+	Demo.over = false
 	_capsule_told = -1
 	_drop_sheet()
 	_free_view()
@@ -952,7 +1039,9 @@ func open_map() -> void:
 		return
 	_map_open = true
 	_drop_sheet()
+	var step: Dictionary = view.under_map() if view is SurfaceView else {}
 	_apply_screen(session.state())
+	_under_map = step
 
 
 ## 지도에서 고른 곳으로 떠난다. 처음 가는 곳이면 행성 카드를 먼저 읽는다(read: 이미 읽고 떠나기를 눌렀는지).
@@ -994,7 +1083,7 @@ func close_map() -> void:
 	if not _map_open or session.state()["ship"]["mode"] != Schema.SURFACE:
 		return
 	_map_open = false
-	_apply_screen(session.state())
+	_apply_screen(session.state(), false, _under_map)
 
 
 func map_open() -> bool:
@@ -1007,18 +1096,7 @@ func _on_state_changed(state: Dictionary) -> void:
 	_apply_screen(state)
 	hud.refresh(state)
 	if not _loading:
-		for entry: Dictionary in state["log"]:
-			if int(entry["seq"]) <= _last_log_seq:
-				continue
-			if entry["kind"] == "LETTER":
-				hud.letter_arrived(str(entry["text"]))
-				Sfx.play("letter")
-			elif TOAST_LOG_KINDS.has(entry["kind"]) and _worth_telling(entry, state):
-				news(str(entry["text"]), TOAST_LOG_KINDS[entry["kind"]])
-				if entry["kind"] == "LEVEL":
-					Sfx.play("mission")
-			if entry["kind"] == "BOX":
-				_note_boxes(state)
+		_tell_log(state)
 	_last_log_seq = int(state["log_seq"])
 	if capsule_due() and _capsule_told != int(state["capsule"]["written"]):
 		_capsule_told = int(state["capsule"]["written"])
@@ -1026,7 +1104,25 @@ func _on_state_changed(state: Dictionary) -> void:
 		Sfx.play("letter")
 
 
-func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
+## 지난번에 본 뒤로 기록에 새로 적힌 것 가운데 알릴 것을 알린다.
+func _tell_log(state: Dictionary) -> void:
+	for entry: Dictionary in state["log"]:
+		if int(entry["seq"]) <= _last_log_seq:
+			continue
+		if entry["kind"] == "LETTER":
+			hud.letter_arrived(str(entry["text"]))
+			Sfx.play("letter")
+		elif TOAST_LOG_KINDS.has(entry["kind"]) and _worth_telling(entry, state):
+			if entry["kind"] == "LEVEL":            # 놀이 한 판에 두 단계가 오르면 마지막 것만 알린다
+				_forget(_level_told.get(entry["body_id"], ""))
+				_level_told[entry["body_id"]] = str(entry["text"])
+				Sfx.play("mission")
+			news(str(entry["text"]), TOAST_LOG_KINDS[entry["kind"]])
+		if entry["kind"] == "BOX":
+			_note_boxes(state)
+
+
+func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = {}) -> void:
 	if trip != null:
 		return            # 떼어 둔 화면은 돌아온 다음에 맞춘다
 	var ship: Dictionary = state["ship"]
@@ -1042,6 +1138,9 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	if kind == _view_kind and view != null:
 		view.call("on_state", state)
 		return
+	# 눈금자와 마을 우표의 폭이 다르다. 읽던 쪽지는 새 화면의 빈자리에 다시 띄운다.
+	if on_ground and not leaving and (view is SurfaceView or view is CosmosView):
+		_put_off(_toasts.sweep(true))
 	# 화면이 통째로 바뀌면 앞 화면에 딸린 종이(기지 종이 등)도 함께 접는다.
 	# 여럿이 함께면 읽던 편지나 하던 놀이도 접는다: 로켓은 모두를 태우고 떠난다.
 	if _sheet != null and (not _sheet_holds or session.shared != null):
@@ -1054,6 +1153,8 @@ func _apply_screen(state: Dictionary, leaving: bool = false) -> void:
 	_world.add_child(view)
 	if leaving:
 		view.set("leaving", true)
+	elif view is SurfaceView:
+		view.map_step = step
 	hud.set_place(kind)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
@@ -1102,6 +1203,7 @@ func blink(change: Callable, must: bool = false) -> void:
 
 
 func _free_view() -> void:
+	_under_map = {}
 	if view != null and is_instance_valid(view):
 		_world.remove_child(view)
 		view.queue_free()
@@ -1117,6 +1219,8 @@ func _on_command_done(type: String, ok: bool) -> void:
 		Sfx.play("error")
 	elif COMMAND_SOUNDS.has(type):
 		Sfx.play(COMMAND_SOUNDS[type])
+	if ok and type == "DELIVER":
+		_delivered = _answer
 
 
 ## 지금 있는 곳의 일은 바로 알리고, 떠나 있는 기지가 스스로 지은 일은 가끔만 알린다.
@@ -1131,10 +1235,21 @@ func _worth_telling(entry: Dictionary, state: Dictionary) -> bool:
 
 func _on_notice(message: String, kind: String) -> void:
 	if _in_game and not _loading:
+		_answer = message
 		toast(message, kind)
 
 
 # ───────────────────────── 준비 ─────────────────────────
+
+## 게임패드가 끊겼다. 기울인 채 끊겨도 계속 걷지 않게 놓아 주고, 화면의 단추를 돌려놓고, 둘이 하던 자리를 비운다.
+func _on_pad_plugged(device: int, on: bool) -> void:
+	if on:
+		return
+	Touch.pad = false
+	for action: String in PAD_ACTIONS.keys() + PAD_AXES.keys():
+		Input.action_release(action)
+	get_tree().call_group(Seats.PADS, "pad_left", device, Seats.leave(device))
+
 
 func _register_actions() -> void:
 	for action: String in ACTIONS:
@@ -1145,14 +1260,25 @@ func _register_actions() -> void:
 			var event := InputEventKey.new()
 			event.physical_keycode = key as Key
 			InputMap.action_add_event(action, event)
-		if PAD_ACTIONS.has(action):
-			var press := InputEventJoypadButton.new()
-			press.button_index = PAD_ACTIONS[action]
+		_wire_pad(action, [PAD_ACTIONS[action]] if PAD_ACTIONS.has(action) else [], PAD_AXES.get(action, []))
+	for action: String in PAPER_PAD:
+		_wire_pad(action, PAPER_PAD[action], PAPER_AXES.get(action, []))
+
+
+## 어느 게임패드로 눌러도 이 일을 하게 한다. axis: [막대, 방향]
+func _wire_pad(action: String, buttons: Array, axis: Array) -> void:
+	for button: int in buttons:
+		var press := InputEventJoypadButton.new()
+		press.button_index = button as JoyButton
+		press.device = ANY_PAD
+		if not InputMap.action_has_event(action, press):
 			InputMap.action_add_event(action, press)
-		if PAD_AXES.has(action):
-			var push := InputEventJoypadMotion.new()
-			push.axis = PAD_AXES[action][0]
-			push.axis_value = PAD_AXES[action][1]
+	if not axis.is_empty():
+		var push := InputEventJoypadMotion.new()
+		push.device = ANY_PAD
+		push.axis = axis[0]
+		push.axis_value = axis[1]
+		if not InputMap.action_has_event(action, push):
 			InputMap.action_add_event(action, push)
 
 
@@ -1169,24 +1295,8 @@ func change_tongue(wanted: String) -> void:
 
 
 func _handle_arguments() -> void:
-	for argument: String in preload("res://src/dev/args.gd").list():
-		var script := ""
-		if argument.begins_with("--smoke") or argument.begins_with("--perf"):
-			script = "res://src/dev/smoke_driver.gd"
-		elif argument.begins_with("--shots"):
-			script = "res://src/dev/shots.gd"
-		elif argument.begins_with("--games"):
-			script = "res://src/dev/games_check.gd"
-		elif argument.begins_with("--film="):
-			script = "res://src/dev/film_driver.gd"
-		elif argument.begins_with("--hands="):
-			script = "res://src/dev/hands.gd"
-		elif argument.begins_with("--link="):
-			script = "res://src/dev/link_check.gd"
-		elif argument.begins_with("--overlap="):
-			script = "res://src/dev/overlap_check.gd"
-		elif argument == "--epic=check":
-			script = "res://src/dev/epic_check.gd"
+	for argument: String in Args.list():
+		var script: String = Args.run_of(argument)
 		if script.is_empty() or not ResourceLoader.exists(script):
 			continue
 		var driver: Node = load(script).new()

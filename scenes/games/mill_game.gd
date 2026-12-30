@@ -13,7 +13,7 @@ const REST_Y := 2.75                      ## 떡에 닿았을 때 공이 끝의 
 
 var _pestle: Node3D
 var _dough: Node3D
-var _ghosts: Array = []
+const BEATS := 6                  ## 떨어지는 동안 같은 시간 간격으로 찍는 점의 수
 var _order: Array = []
 var _tops: Array = []                     ## 박마다 드는 높이(m)
 var _ring := 0.0                          ## 닿은 뒤 고리가 사라지기까지
@@ -55,19 +55,6 @@ func prepare() -> void:
 	_pestle = Clay.part("mill", "pestle")
 	_pestle.scale = Vector3.ONE * BOWL * 0.62
 	stage.props.add_child(_pestle)
-	_ghosts = []
-	for _slot: int in range(6):
-		var ghost := Clay.part("mill", "pestle")
-		ghost.scale = _pestle.scale
-		var mist := StandardMaterial3D.new()
-		mist.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mist.albedo_color = Color(Ui.PAPER, 0.16)
-		ghost.material_override = mist
-		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ghost.visible = false
-		stage.props.add_child(ghost)
-		_ghosts.append(ghost)
 	_pestle.position.y = REST_Y
 
 
@@ -118,17 +105,9 @@ func play(delta: float) -> void:
 					say(Say.t("이번에는 낮게! 더 빨리 닿아."), 1.2)
 				elif _number > 0 and _top() > _tops[_number - 1]:
 					say(Say.t("이번에는 높이! 천천히 기다려."), 1.2)
-				for ghost: Node3D in _ghosts:
-					ghost.visible = false
 		"fall":
 			var drop := minf(0.5 * _gravity() * _clock * _clock, _top())
 			_pestle.position.y = REST_Y + _top() - drop
-			# 같은 시간 간격으로 남는 자취: 아래로 갈수록 사이가 벌어진다
-			for slot: int in range(_ghosts.size()):
-				var moment := _fall * (slot + 1) / (_ghosts.size() + 1.0)
-				if _clock > moment and not _ghosts[slot].visible:
-					_ghosts[slot].visible = true
-					_ghosts[slot].position.y = REST_Y + _top() - 0.5 * _gravity() * moment * moment
 			if _clock >= _fall:
 				_land()
 		"rest":
@@ -161,16 +140,19 @@ func _land() -> void:
 	Sfx.play("thud")
 
 
+## 공이가 떡에 닿는 순간까지 남은 시간, 또는 닿은 뒤 지난 시간.
+func _gap() -> float:
+	if _state == "fall":
+		return _fall - _clock
+	return _clock if _state == "rest" else INF
+
+
 func press(name_: String) -> void:
 	if name_ != "act":
 		return
 	if _hit != 0:
 		return
-	var off := INF
-	if _state == "fall":
-		off = _fall - _clock
-	elif _state == "rest":
-		off = _clock
+	var off := _gap()
 	if off > _window(0) * 2.4:
 		return        # 너무 이른 누름은 헛손질로 치지 않는다
 	_judge(2 if off <= _window(1) else (1 if off <= _window(0) else -1), Say.t("조금 일렀어요") if _state == "fall" else Say.t("조금 늦었어요"))
@@ -197,10 +179,32 @@ func _judge(mark: int, sorry: String = "") -> void:
 			Sfx.play("miss")
 
 
+## 공이 옆에 같은 시간 간격으로 찍히는 점. 아래로 갈수록 사이가 벌어져서, 떨어질수록 빨라지는 것이 눈에 보인다.
+func _draw_beats(c: Control) -> void:
+	var fade := 1.0 if _state == "fall" else clampf(1.0 - _clock / 0.45, 0.0, 1.0)
+	if fade <= 0.0:
+		return
+	var aside: Vector3 = _pestle.position * Vector3(1, 0, 1) + Vector3(1.9, 0, 0)
+	for slot: int in range(BEATS):
+		var moment := _fall * (slot + 1) / (BEATS + 1.0)
+		if _state == "fall" and _clock < moment:
+			break
+		var at: Vector2 = stage.on_screen(aside + Vector3(0, REST_Y + _top() - 0.5 * _gravity() * moment * moment, 0))
+		var fresh := 1.0 if _state != "fall" else 1.0 + 0.7 * clampf(1.0 - (_clock - moment) / 0.16, 0.0, 1.0)
+		c.draw_circle(at, 9.0 * fresh, Color(Ui.NIGHT, 0.5 * fade), true, -1.0, true)
+		c.draw_circle(at, 6.0 * fresh, Color(Ui.PAPER, fade), true, -1.0, true)
+
+
 ## 떡 위의 고리. 두 고리가 겹치는 때에 누른다.
+func _gold_ring() -> bool:
+	# 일찍 눌러 이미 판정이 난 박에는 공이가 내려와도 다시 누르라는 빛을 내지 않는다.
+	return _hit == 2 if _hit != 0 else _gap() <= _window(1)
+
+
 func paint(c: Control) -> void:
 	if phase != "play" or _state == "lift":
 		return
+	_draw_beats(c)
 	var at: Vector2 = stage.on_screen(Vector3(0, REST_Y + 0.4, 0))
 	var wide: float = at.distance_to(stage.on_screen(Vector3(2.5, REST_Y + 0.4, 0)))
 	var flat := 0.46                       # 위에서 비스듬히 내려다본 둥근 떡
@@ -209,7 +213,7 @@ func paint(c: Control) -> void:
 	var shown := smoothstep(from, from + 0.12, part) if _state == "fall" else _ring
 	if shown <= 0.01:
 		return
-	var near: bool = _state == "rest" or _fall - _clock <= _window(1)
+	var near := _gold_ring()
 	var ink := Color(Ui.STAR if near else Ui.PAPER, shown)
 	var back := Color(Ui.NIGHT, 0.5 * shown)
 	for ring: Array in [[wide, 6.0], [wide * (1.0 + 2.4 * (1.0 - part)), 4.0]]:

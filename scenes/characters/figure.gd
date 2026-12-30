@@ -6,8 +6,20 @@ const Clay := preload("res://scenes/common/clay.gd")
 const Moves := preload("res://scenes/characters/dance_moves.gd")
 const Beat := preload("res://src/ui/beat.gd")
 const Settings := preload("res://src/ui/settings.gd")
+const STRETCH := 0.10        ## 공중에서 허리 위로 몸이 늘어나는 비율
+const BREATH := 0.012        ## 숨을 들이쉴 때 더 늘어나는 비율
 
+## 어깨에서 오른손 안쪽까지. tools/models/heroes.py, starfolk.py 에서 손을 빚은 자리다.
+const GRIP := {
+	"haru": Vector3(0.265, -0.285, -0.065),
+	"bori": Vector3(0.17, -0.24, -0.08),
+	"nabi": Vector3(0.16, -0.25, -0.07),
+	"dalgrak": Vector3(0.215, -0.265, -0.045),
+	"kkomul": Vector3(0.22, -0.16, -0.12),
+	"wolfpup": Vector3(0.17, -0.26, -0.08),
+}
 const BLINK_SECONDS := 0.13
+const HOLDING: Array = [Vector3(1.25, 0, -0.3), Vector3(1.25, 0, 0.3)]      ## 가슴 앞에서 두 손으로 물건을 드는 팔
 ## 표정: eyes 갈아 끼울 눈, mouth 입, blush 볼, mark 머리 위 표시, grow 눈 크기, one 한쪽 눈만
 const FACES := {
 	"happy": {"eyes": "eye_joy", "mouth": "open", "blush": true},
@@ -331,16 +343,48 @@ func wave(seconds: float = 1.6) -> void:
 	_wave = seconds
 
 
-func cheer(seconds: float = 1.6) -> void:
+func cheer(seconds: float = 1.6, ceiling: float = INF) -> void:
 	_cheer = seconds
 	if _feel.is_empty():
 		feel("happy", seconds + 0.5)
-	skip()
+	skip(ceiling)
+
+
+## 다시 하기에서 앞 판의 축하가 새 놀이의 표정이나 걸음을 덮지 않게 한다.
+func end_cheer() -> void:
+	stop_dance()
+	_cheer = 0.0
+	_hop = -1.0
+	relax()
+	for mark: Dictionary in _marks:
+		mark["node"].queue_free()
+	_marks.clear()
 
 
 ## 제자리에서 폴짝. 중력이 약한 곳에서도 화면 밖으로 날아가지 않을 만큼만 뛴다.
-func skip() -> void:
-	hop(minf(0.5, 1.1 * maxf(gravity_scale, 0.12)))
+func skip(ceiling: float = INF) -> void:
+	var lift := _skip_lift()
+	if ceiling < INF:
+		# 답장을 읽는 동안에는 팔만 들 자리가 남을 수도 있다.
+		lift = minf(lift, ceiling - crown() - _stretch())
+	if lift > 0.0:
+		hop(lift * clampf(gravity_scale, 0.12, 1.0))
+
+
+func _skip_lift() -> float:
+	return minf(1.1, 0.5 / clampf(gravity_scale, 0.12, 1.0))
+
+
+## 제자리에서 뛸 때 정수리가 올라가는 높이. 발이 뜨는 만큼에 허리 위로 몸이 늘어나는 길이도 더한다.
+func spring() -> float:
+	return _skip_lift() + _stretch()
+
+
+func _stretch() -> float:
+	var hip := _pivot(rig.get("pivots", {}), "body")
+	var above := crown() - hip.y - float(rig.get("hover", 0.0))
+	var stretch := STRETCH + (BREATH if lively else 0.0)
+	return maxf(above, 0.0) * stretch
 
 
 func talk(seconds: float) -> void:
@@ -370,6 +414,11 @@ func about_face(seconds: float = 2.4) -> void:
 
 func is_hopping() -> bool:
 	return _hop >= 0.0
+
+
+## 발이 다시 땅에 닿기까지 남은 시간(초). 중력마다 뜀의 길이가 다르다.
+func landing_in() -> float:
+	return maxf(_hop_seconds - _hop, 0.0) if is_hopping() else 0.0
 
 
 ## 기분: smile, open, oh, sad, cat. 바꿀 때까지 이어진다. 잠깐 짓는 표정은 feel() 이다.
@@ -688,6 +737,49 @@ func look(yaw: float, pitch: float = 0.0) -> void:
 	_look_target = Vector2(clampf(yaw, -1.1, 1.1), clampf(pitch, -0.5, 0.5))
 
 
+## 가슴 앞, 두 손으로 물건을 드는 자리(발밑을 원점으로 한 인형 좌표). far: 몸에서 더 내민 거리
+func palm(far: float = 0.0) -> Vector3:
+	var hip := _pivot(rig.get("pivots", {}), "body")
+	var front := 0.4
+	var belly := _body.get_node_or_null("body") as MeshInstance3D
+	if belly != null and belly.mesh != null:
+		front = -belly.mesh.get_aabb().position.z - hip.z
+	if _ring != null:
+		return Vector3(0.0, chin() + 0.14, -front - 0.16 - far)        # 허리에 고리를 두른 이웃은 고리 위로 들어 올린다
+	return Vector3(0.0, chin() - (0.2 if _mouth != null else 0.42), -front - 0.08 - far)        # 부리는 눈보다 한참 아래까지 내려온다
+
+
+## 손에 들되 기울기는 놀이가 정하는 물건을 위한 세계 좌표. 팔의 흔들림도 따라간다.
+func hand_point(right: bool = true) -> Vector3:
+	var index := 0 if right else 1
+	if _arms.size() <= index or not GRIP.has(model):
+		return to_global(palm())
+	var where: Vector3 = GRIP[model]
+	if not right:
+		where.x = -where.x
+	return _arms[index].to_global(where)
+
+
+## 줄을 몸 옆에 끼고 잡을 때 어깨부터 손까지의 너비. 크기가 다른 이웃도 같은 줄을 잡는다.
+func rope_side() -> float:
+	if _arms.is_empty() or not GRIP.has(model):
+		return 0.5 * scale.x
+	var grip: Vector3 = GRIP[model]
+	return (_arms[0].position.x + grip.x) * scale.x
+
+
+## 손을 줄 높이로 내민다. 몸이 젖혀진 만큼은 팔에서 빼고, 짧은 팔도 앞으로 향할 만큼 남긴다.
+func grasp(height: float) -> void:
+	if _arms.is_empty() or not GRIP.has(model):
+		arm_pose = [Vector3(1.3, 0, 0), Vector3(1.3, 0, 0)]
+		return
+	var grip: Vector3 = GRIP[model]
+	var reach := Vector2(grip.y, grip.z).length()
+	var rise := height / scale.y - to_local(_arms[0].global_position).y
+	var tilt := acos(clampf(-rise / reach, -0.85, 0.85)) - atan2(-grip.z, -grip.y) - _body.rotation.x
+	arm_pose = [Vector3(tilt, 0, 0), Vector3(tilt, 0, 0)]
+
+
 func hold(node: Node3D) -> void:
 	drop()
 	_held = node
@@ -735,7 +827,7 @@ func _process(delta: float) -> void:
 		stepped.emit(pace % 2 == 0)
 	var calm := 1.0 if lively else 0.0
 	var stride := sin(_phase) * 0.72 * minf(walking, 1.0)
-	var breathe := sin(_time * 2.1) * 0.012 * calm
+	var breathe := sin(_time * 2.1) * BREATH * calm
 
 	# 몸: 숨쉬기와 걸음의 오르내림
 	var bob := absf(sin(_phase)) * 0.055 * minf(walking, 1.0)
@@ -750,7 +842,7 @@ func _process(delta: float) -> void:
 			landed.emit()
 		else:
 			lift = 4.0 * _hop_height * t * (1.0 - t)
-			squash = -0.10 * sin(t * PI) + 0.16 * (smoothstep(0.86, 1.0, t))
+			squash = -STRETCH * sin(t * PI) + 0.16 * (smoothstep(0.86, 1.0, t))
 	var bouncy: bool = rig.get("walk", "") == "bob"
 	if bouncy:
 		# 통통 튀거나 꿈틀거리며 걷는 이웃

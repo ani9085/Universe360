@@ -12,6 +12,7 @@ const Footprint := preload("res://scenes/common/footprint.gd")
 const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.5
 const ELBOW := 1.0            ## 이웃끼리 비켜 서는 틈(m)
+const BRIDGE_ROOM := 11.0    ## 다리에서 이만큼 떨어져 선다(m)
 const AWAKE := 95.0          ## 이보다 먼 이웃은 딴청을 부려도 안 보이므로 가만히 둔다(m)
 const FIGURES := {
 	"sol.earth": "chief", "sol.earth.moon": "rabbit", "sol.mars": "dokkaebi", "sol.venus": "upside", "sol.mercury": "wanderer",
@@ -94,28 +95,60 @@ func setup(world: Node3D, place: String, neighbours: Array) -> void:
 		_stand(people[index])
 
 
+## 지도 한 장을 펴는 동안의 산책이다. 인형이나 옛 화면을 붙잡지 않는다.
+func mark_map() -> Dictionary:
+	var spots: Array = []
+	for person: Dictionary in people:
+		spots.append({"flat": person["flat"], "way": person["way"], "goal": person["goal"],
+				"seen": person["seen"], "wait": person["wait"], "fun": person["fun"],
+				"route": [] if person["called"] else person["route"].duplicate()})
+	return {"people": spots, "random": _random.state}
+
+
+func fold_map(mark: Dictionary) -> void:
+	if mark["people"].size() != people.size():
+		return
+	_random.state = mark["random"]
+	for index: int in range(people.size()):
+		var person: Dictionary = people[index]
+		person.merge(mark["people"][index], true)
+		_stand(person)
+
+
 ## 지나갈 수 없는 것들을 알려 준다. walls: 주인공의 것과 같은 [{normal, angle}]. 서 있던 자리가 막혔으면 가장 가까운 빈자리로 옮긴다.
 func mind(walls: Array) -> void:
 	for person: Dictionary in people:
 		var home: Vector2 = person["home"]
 		var here := PlanetMap.normal_at(home.x, home.y)
 		person["walls"] = walls.filter(func(wall: Dictionary) -> bool: return RADIUS * (here.angle_to(wall["normal"]) - float(wall["angle"])) < 24.0)
-		if _is_free(person, home):
+		# 다리 바로 앞에 서면 주인공이 다리 위에서 이야기하게 되어 난간이 둘을 가린다. 되도록 다리에서 떨어진 자리를 찾는다
+		var spot := _settle(person, home)
+		if spot == home:
 			continue
-		for ring: int in range(1, 11):
-			var found := false
-			for turn: int in range(12):
-				var spot: Vector2 = home + Vector2.from_angle(TAU * turn / 12.0 + ring) * ring * 1.2
-				if _is_free(person, spot):
-					found = true
-					if (person["flat"] as Vector2).distance_to(home) < 0.1:
-						person["flat"] = spot
-						_stand(person)
-					person["home"] = spot
-					person["goal"] = spot
-					break
-			if found:
-				break
+		if (person["flat"] as Vector2).distance_to(home) < 0.1:
+			person["flat"] = spot
+			_stand(person)
+		person["home"] = spot
+		person["goal"] = spot
+
+
+## 이웃집과 다리가 가까워 11 m를 다 비울 수 없더라도 다리 끝을 막지 않도록 가장 넓은 자리를 고른다.
+func _settle(person: Dictionary, home: Vector2) -> Vector2:
+	var best := home
+	var room: float = _world.scenery.off_bridge(home) if _is_free(person, home) else -1.0
+	if room >= BRIDGE_ROOM:
+		return best
+	for ring: int in range(1, 11):
+		for turn: int in range(12):
+			var spot: Vector2 = home + Vector2.from_angle(TAU * turn / 12.0 + ring) * ring * 1.2
+			var gap: float = _world.scenery.off_bridge(spot)
+			if gap <= room or not _is_free(person, spot):
+				continue
+			if gap >= BRIDGE_ROOM:
+				return spot
+			best = spot
+			room = gap
+	return best
 
 
 ## 이 이웃이 설 수 있는 빈자리인가: 집, 나무, 바위, 강, 다리, 다른 이웃을 피한다.
@@ -137,12 +170,14 @@ func _is_free(person: Dictionary, flat: Vector2) -> bool:
 ## 집 앞에서 다음으로 서성일 자리. 가는 길까지 트여 있어야 한다. 마땅한 데가 없으면 그 자리에 있는다.
 func _next_goal(person: Dictionary) -> Vector2:
 	var here: Vector2 = person["flat"]
+	var room := maxf(BRIDGE_ROOM * 0.5, _passage(person))
 	for _try: int in range(8):
 		var goal: Vector2 = person["home"] + Vector2.from_angle(_random.randf() * TAU) * _random.randf_range(2.0, 6.5)
 		var steps := int(ceil(here.distance_to(goal)))
 		var open := true
 		for step: int in range(1, steps + 1):
-			if not _is_free(person, here.lerp(goal, float(step) / steps)):
+			var spot := here.lerp(goal, float(step) / steps)
+			if not _is_free(person, spot) or _world.scenery.off_bridge(spot) < room:
 				open = false
 				break
 		if open:
@@ -292,8 +327,12 @@ func ways() -> Array:
 
 
 ## 주인공이 저마다 비켜 갈 거리(m)
+static func _passage(person: Dictionary) -> float:
+	return maxf(Walker.ELBOW, float(person["wide"]) + 2.6)
+
+
 func rooms() -> Array:
-	return people.map(func(person: Dictionary) -> float: return maxf(Walker.ELBOW, float(person["wide"]) + 2.6))
+	return people.map(_passage)
 
 
 func way_of(index: int) -> Vector3:

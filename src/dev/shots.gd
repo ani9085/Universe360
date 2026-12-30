@@ -1,6 +1,6 @@
 extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
-## 이름: title, pick, settings, light[=0], w=<세계>[@초][/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
+## 이름: title, pick, settings, light[=0], w=<세계>[@초](처음 온 별의 도착 장면은 arrive=<세계>@초)[/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
 const Touch := preload("res://src/ui/touch.gd")
 const EpicDouble := preload("res://src/dev/epic_double.gd")
@@ -9,6 +9,7 @@ const Leftovers := preload("res://src/dev/leftovers.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
+const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
 var _main: Node
@@ -93,10 +94,19 @@ static func _seed() -> int:
 	return 360
 
 
-func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> void:
+func _stage(place: String, on_ground: bool, change: Callable = Callable(), arrives: bool = false) -> void:
+	SurfaceView.skips_arrival = not arrives      # 도착 장면은 arrive= 로 찍을 때만 보여 준다
 	var fresh: bool = not _main._in_game
 	if fresh:
-		_main.start_new("haru")
+		if not _main.session.save_store.pushed_out().is_empty():
+			# 보관함을 가득 채운 그림 다음에도 누군가의 여행을 지우지 않고 촬영한다.
+			_main.session.just_for_fun = true
+			_main.session.begin(_seed(), "haru")
+			_main._enter_game()
+			_main._on_state_changed(_main.session.state())
+		elif not _main.start_new("haru"):
+			push_error("찍기용 여행을 시작하지 못했습니다. %s" % place)
+			return
 	if _main.sheet() != null:
 		_main.close_sheet()
 	var state: Dictionary = _main.session.state()
@@ -121,6 +131,51 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable()) -> vo
 		_main.session.dispatch({"type": "LAND", "body_id": place})
 
 
+## 저장된 여행을 count 개 만든다. 마지막 것이 하던 여행이고 나머지는 보관함에 들어간다.
+func _keep(count: int, same: String = "") -> void:
+	var store: RefCounted = _main.session.save_store
+	store.delete_all()
+	var trips := [["nabi", "sol.saturn.titan", 11, 14], ["bori", "sol.venus", 3, 7], ["dalgrak", "sol.earth.moon", 1, 2], ["haru", "sol.mercury", 4, 9]]
+	for index: int in range(count):
+		var trip: Array = trips[index + trips.size() - count]
+		store.put_away()
+		var state: Dictionary = Schema.new_state(7)
+		if same in ["marks", "twins", "plain", "far"]:
+			trip = ["dalgrak", "exo:WISEP J121756.91+162640.2 A b", 12, 3] if same == "far" else ["dalgrak", "sol.earth.moon", 3, 3]
+			state["world_seed"] = 738271 + index
+			match same:
+				"marks":
+					state["mark"] = ["hands", "steps", "rabbits", ""][index]
+				"twins", "far":
+					state["mark"] = "hands"
+		state.merge({"hero": trip[0], "mail": trip[2], "first_letter": true}, true)
+		state["ship"]["body_id"] = trip[1]
+		state["ship"]["mode"] = Schema.ORBIT
+		state["discovered"].append_array(_main.session.worlds.world_ids().filter(func(id: String) -> bool: return id != Schema.EARTH).slice(0, trip[2]))
+		var bond := Schema.new_bond()
+		bond["greeted"] = range(mini(trip[3], 3))
+		state["bonds"][trip[1]] = bond
+		var saved: Dictionary = store.save(state)
+		if not saved["ok"]:
+			push_error("찍기용 저장이 올바르지 않습니다: %s" % saved["message"])
+
+
+## 보관함에 꺼낼 수 없는 것을 더 넣는다.
+func _add_kept(kinds: PackedStringArray) -> void:
+	var store: RefCounted = _main.session.save_store
+	for kind: String in kinds:
+		var file := FileAccess.open(store.shelf_path(store.shelf().size() + 3), FileAccess.WRITE)
+		if kind == "broken":
+			file.store_string("{ 망가진 저장")
+		else:
+			var state: Dictionary = Schema.new_state(9)
+			state.merge({"hero": "kkomul", "mail": 12, "first_letter": true}, true)
+			state["ship"].merge({"body_id": "sol.neptune", "mode": Schema.ORBIT}, true)
+			state["discovered"].append_array(_main.session.worlds.world_ids().filter(func(id: String) -> bool: return id != Schema.EARTH).slice(0, 12))
+			file.store_string(JSON.stringify(state))
+		file.close()
+
+
 ## 지금 상태를 고쳐 그대로 이어 간다.
 func _change(change: Callable) -> void:
 	var state: Dictionary = _main.session.router.snapshot()
@@ -128,6 +183,13 @@ func _change(change: Callable) -> void:
 	state["first_letter"] = state["first_letter"] or Schema.left_with_letter(state)
 	if not _main.session.router.restore(state):
 		push_error("찍기용 상태가 올바르지 않습니다: %s" % _main.session.game.last_error)
+
+
+func _known(place: String) -> bool:
+	if _main.session.catalog.has_body(place):
+		return true
+	push_error("찍기용 별의 주소가 없습니다. %s" % place)
+	return false
 
 
 func _go(name_: String) -> void:
@@ -147,10 +209,44 @@ func _go(name_: String) -> void:
 	if "@" in value:
 		seconds = float(value.get_slice("@", 1))
 		value = value.get_slice("@", 0)
+	if head.get_slice("=", 0) in ["gaze", "w", "arrive", "friends"] and not _known(value):
+		return
 	match head.get_slice("=", 0):
 		"title":
+			# title=1 은 하던 여행이 있는 첫 화면, title=4 는 보관함까지 찬 첫 화면
+			# 뒤에 +broken 은 망가진 파일 하나, +full 은 체험판이 열지 못하는 정식 게임의 여행 하나를 더 넣는다
+			# title=4/marks 는 가족이 다른 그림을 고른 경우, twins 는 다 같은 그림, plain 은 모두 미룬 경우다.
+			# title=4/far 는 자료에서 이름이 가장 긴 외계행성에 가 본 가족의 여행이다.
+			_keep(int(value.get_slice("+", 0)), parts[1] if parts.size() > 1 else "")
+			_add_kept(value.split("+").slice(1))
 			_main.show_title()
+			# title=4/far/recover 는 주소가 망가진 저장과 하던 여행의 정상 예비 저장.
+			if "recover" in parts:
+				var store: RefCounted = _main.session.save_store
+				var trip: Dictionary = store.current()
+				if trip.is_empty() or not store.save(trip)["ok"]:
+					push_error("찍기용 예비 저장을 만들지 못했습니다.")
+					return
+				trip["ship"]["body_id"] = "sol.moon"
+				var broken := FileAccess.open(store.path, FileAccess.WRITE)
+				if broken == null:
+					push_error("찍기용 원본을 열지 못했습니다.")
+					return
+				broken.store_string(JSON.stringify(trip))
+				broken.close()
+				_main.continue_game()
 			await wait(1.6)
+		"kept", "leaving":
+			# 지난 여행이 든 보관함, 새로 떠나기 앞에서 묻는 종이. 앞에 title=4 를 두면 가득 찬 모습
+			_main.show_title()
+			await wait(0.6)
+			if head.begins_with("kept"):
+				_main.open_sheet(_main.view.KeptSheet.new().setup_shelf(_main))
+			else:
+				_main.view._start_pick()
+				await wait(0.8)
+				_main.view._depart()
+			await wait(1.2)
 		"tongues":
 			_main.show_title()
 			await wait(0.8)
@@ -186,8 +282,8 @@ func _go(name_: String) -> void:
 			# 여기부터는 가볍게 그리기로 찍는다. light=0 이면 되돌린다.
 			preload("res://src/ui/settings.gd").preview_light(value != "0")
 			await wait(0.3)
-		"w":
-			_stage(value, true)
+		"w", "arrive":
+			_stage(value, true, Callable(), head.begins_with("arrive"))
 			await wait(seconds)
 			for index: int in range(1, parts.size()):
 				await _act(parts[index])
@@ -247,6 +343,8 @@ func _go(name_: String) -> void:
 			for part: String in parts:
 				if part.begins_with("badge="):
 					_wear(int(part.get_slice("=", 1)))
+				elif part in ["mail", "duel", "race", "game"]:
+					preload("res://scenes/together/together_sheet.gd")._mode = part
 				elif part.begins_with("land="):
 					preload("res://src/ui/settings.gd").set_value("land", part.get_slice("=", 1))
 			if value == "ranks" and "none" not in parts:
@@ -307,7 +405,7 @@ func _go(name_: String) -> void:
 			if "badges" in parts:
 				_main.link.badges = {0: 1801, 1: 512, 2: 1016}
 			for part: String in parts:
-				if part in ["trip", "duel", "race", "game"]:
+				if part in ["trip", "mail", "duel", "race", "game"]:
 					preload("res://scenes/together/room_sheet.gd")._mode = part
 			_main.open_room()
 			await wait(1.4)
@@ -317,23 +415,45 @@ func _go(name_: String) -> void:
 			await _room(head.get_slice("=", 0), value, parts)
 		"duel":
 			await _duel(value, parts)
+		_:
+			push_error("찍기용 장면을 찾지 못했습니다. %s" % head)
 
 
-## room=<놀이>[/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
+## room=<놀이>[/seed=<세계>][/pad=<게임패드>][/t=<초>][/result]  둘이 하는 놀이.  race=<판 수>[/at=<왼쪽 칸>+<오른쪽 칸>][/cards][/open][/over]
 func _room(kind: String, value: String, parts: PackedStringArray) -> void:
 	_main.show_title()
 	await wait(0.4)
 	var heroes: Array = ["haru", "kkomul"]
-	_main.enter_room({"heroes": heroes, "seed": 11, "rounds": int(value)} if kind == "race" else {"heroes": heroes, "seed": 11, "game": value})
+	var options := {"heroes": heroes, "seed": 11}
+	if kind == "race":
+		options["rounds"] = int(value)
+	else:
+		options["game"] = value
+	# room=pairmail/seed=360/t=34.2 처럼 겹침을 잰 판과 같은 땅·같은 편지로 들어간다.
+	for word: String in parts:
+		if word.begins_with("seed="):
+			options["seed"] = int(word.get_slice("=", 1))
+			options["test_world"] = options["seed"]
+	_main.enter_room(options)
 	await wait(2.6)
 	var sheet: Control = _main.sheet()
 	for index: int in range(1, parts.size()):
 		var given := parts[index].get_slice("=", 1)
 		match parts[index].get_slice("=", 0):
+			"team":
+				sheet.set_team(true)
+				await wait(0.5)
 			"t":
 				sheet.auto = true
 				sheet.start_play()
 				await wait(float(given) + 0.9)
+			"pad":                    # 게임패드를 잡은 것처럼. /pad=5, 둘이면 /pad=5/pad=6
+				var press := InputEventJoypadButton.new()
+				press.device = int(given)
+				press.button_index = JOY_BUTTON_LEFT_SHOULDER
+				press.pressed = true
+				Input.parse_input_event(press)
+				await wait(0.8)
 			"hold":
 				sheet.auto = false
 				sheet.start_play()
@@ -434,14 +554,31 @@ func _open_lobby() -> void:
 	_main.link.crew_changed.emit()
 
 
-## friends=<세계>[/slip][/walk][/dance]  친구 둘과 한 행성에 선 모습
+## friends=<세계>[/slip][/walk][/dance]  친구 둘과 한 행성에 선 모습. /land[/seat1|seat2|seat3][/above]로 네 자리에서 본다.
 func _friends(place: String, parts: PackedStringArray) -> void:
 	_stage(place, true)
 	await wait(3.0)
 	_open_lobby()
+	if "land" in parts:
+		_main.link.crew[3] = "nabi"
 	_main.link.begin("trip")
 	await wait(0.6)
 	var walker: Node3D = _main.view.walker
+	if "land" in parts:
+		# 네트워크상의 역할은 바꾸지 않고, 내 자리와 한 친구의 자리만 맞바꾼다.
+		var mine := 0
+		for other: int in [1, 2, 3]:
+			if "seat%d" % other in parts:
+				mine = other
+		for who: int in [1, 2, 3, 0]:
+			var seat := mine if who == 0 else (0 if who == mine else who)
+			_main.view._face_someone(SurfaceView.STAND[seat])
+			if who != 0:
+				_main.link._seen(who, place, {"way": walker.normal, "heading": walker.heading, "speed": 0.0, "up": 0.0, "doing": 0})
+		if "above" in parts:
+			walker.tilt = 1.18
+		await wait(1.2)
+		return
 	var ahead: Vector2 = walker.flat() + walker.flat().normalized() * 15.0
 	for step: int in range(2 if "walk" in parts else 1):
 		for who: int in [1, 2]:
@@ -516,19 +653,32 @@ func _act(word: String) -> void:
 			await wait(1.2)
 		"hill":
 			# 그 갈래의 산(hill=<갈래>[+<꼭대기에서 떨어진 m>]) 위에 선다
+			# 번호로 고르면 산 앞, hill=번호+top 이면 꼭대기
+			var kind := value.get_slice("+", 0)
+			if kind.is_valid_int():
+				var index := int(kind)
+				if index < 0 or index >= view.world.scenery.hills.size():
+					push_error("찍기용 산 번호를 찾지 못했습니다. %s" % value)
+					return
+				var given: Dictionary = view.world.scenery.hills[index]
+				var way: Vector2 = given["flat"].normalized()
+				view.walker.put(given["flat"] - way * (0.0 if value.ends_with("+top") else float(given["radius"]) + 24.0), way)
+				await wait(1.2)
+				return
 			for hill: Dictionary in view.world.scenery.hills:
-				if hill["kind"] == value.get_slice("+", 0):
+				if hill["kind"] == kind:
 					var peak := PlanetMap.from_sphere((hill["way"] as Vector3) * PlanetMap.RADIUS)
 					var back := float(value.get_slice("+", 1)) if "+" in value else 0.0
 					view.walker.put(peak + peak.normalized() * back, -peak.normalized())
-					break
-			await wait(1.2)
+					await wait(1.2)
+					return
+			push_error("찍기용 산을 찾지 못했습니다. %s" % value)
 		"prop":
 			# 그 모형(prop=<이름>[+<몇 번째>[+<떨어진 m>]]) 곁에 선다
 			var wanted := value.get_slice("+", 0)
 			var which := int(value.get_slice("+", 1)) if value.get_slice_count("+") > 1 else 0
 			var away := float(value.get_slice("+", 2)) if value.get_slice_count("+") > 2 else 0.0
-			var meshes: Array = preload("res://scenes/common/clay.gd").bundle(wanted)["parts"].values()
+			var meshes: Array = preload("res://scenes/common/clay.gd").bundle(wanted).get("parts", {}).values()
 			for item: Dictionary in view.world._props:
 				if item["refs"].is_empty() or (item["refs"][0][0] as MultiMesh).mesh not in meshes or (item["flat"] as Vector2).length() > 150.0:
 					continue
@@ -536,8 +686,9 @@ func _act(word: String) -> void:
 				if which < 0:
 					var spot: Vector2 = item["flat"]
 					view.walker.put(spot - spot.normalized() * away, spot.normalized())
-					break
-			await wait(1.2)
+					await wait(1.2)
+					return
+			push_error("찍기용 물건을 찾지 못했습니다. %s" % value)
 		"close":
 			await _close_to(int(value))
 			view = _main.view
@@ -548,6 +699,17 @@ func _act(word: String) -> void:
 		"tilt":
 			view.walker.tilt = float(value)
 			await wait(1.0)
+		"visit":
+			# talk 와 달리 자리를 옮기지 않고, 이웃 이름표를 눌렀을 때처럼 걸어간다.
+			var index := int(value)
+			view._walk_to_person(index)
+			for step: int in range(100):
+				if view._talking == index or view.walker.goal == Vector3.INF:
+					break
+				await wait(0.2)
+			await wait(2.6)
+			var flat: Vector2 = view.walker.flat()
+			print("만남 %s %d  대화 %s  물 %s  다리 %.2f m" % [view._place, index, view._talking == index, view.world.is_wet(flat), view.world.scenery.off_bridge(flat)])
 		"talk":
 			var index := int(value)
 			var person: Dictionary = view.folk.people[index]
@@ -556,11 +718,22 @@ func _act(word: String) -> void:
 			await wait(0.7)
 			view.talk_to(index)
 			await wait(2.6)
+		"reads":
+			# 이야기하던 이웃이 봉투를 받아 펼쳐 읽는다(reads=<초>). offers 는 답장을 내민 모습
+			view._letter.give(view.walker.hero, view.folk.people[view._talking]["node"], true)
+			await wait(float(value))
+		"offers":
+			view._letter.offer(view.folk.people[view._talking]["node"])
+			await wait(maxf(0.6, float(value)))
 		"press":
 			var sheet: Control = _main.sheet()
-			var buttons: Array = sheet.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return value in button.text or Say.t(value) in button.text)
-			if not buttons.is_empty():
-				buttons[0].pressed.emit()
+			var under: Node = sheet if sheet != null else _main._view_ui
+			var buttons: Array = under.find_children("*", "BaseButton", true, false).filter(func(button: BaseButton) -> bool:
+				return button.is_visible_in_tree() and not button.disabled and (value in str(button.get("text")) or Say.t(value) in str(button.get("text"))))
+			if buttons.is_empty() or value.is_empty():
+				push_error("찍기용 단추를 찾지 못했습니다. %s" % value)
+				return
+			buttons[0].pressed.emit()
 			await wait(1.0)
 		"wait":
 			await wait(float(value))
@@ -591,18 +764,102 @@ func _act(word: String) -> void:
 			if value == "reply":
 				await _act("press=답장 받기")
 			await wait(1.6)
+		"met":
+			# 이곳 이웃들과 이미 인사한 사이로 만든다. met=draw 처럼 주면 첫인사가 그 몸짓이었던 것으로 적는다
+			# met=old 는 첫인사를 적어 두기 전의 저장. 0번 이웃만 만났다.
+			_change(func(state: Dictionary) -> void:
+				var here: String = state["ship"]["body_id"]
+				var bond := Schema.new_bond()
+				if value == "old":
+					bond["greeted"] = [0]
+					state["bonds"][here] = bond
+					return
+				bond["greeted"] = range(_main.session.balance.native_count(here))
+				bond["plays"] = 1
+				if not value.is_empty() and value != "met":
+					bond["hello"] = {"kind": value, "who": 0}
+				state["bonds"][here] = bond)
+		"mark":
+			# 서윤의 봉투에 그린 그림. mark=hands 처럼 준다. mark=none 이면 비워 둔다
+			_change(func(state: Dictionary) -> void: state["mark"] = "" if value == "none" else value)
+		"mail":
+			# 전한 편지의 수
+			_change(func(state: Dictionary) -> void: state["mail"] = int(value))
+		"lost":
+			# 주소가 지워진 편지를 들고 있는 여행. lost=<편지>+<엉뚱한 곳에 보여 준 수>+<주인을 찾은 수>+<분류대에 꽂은 수>
+			# lost=l06 처럼 수를 생략하면 모두 0이다. 구분자가 없으면 get_slice 는 l06을 그대로 돌려준다.
+			var parts := value.split("+")
+			var held := parts[0]
+			var asked := int(parts[1]) if parts.size() > 1 else 0
+			var done := int(parts[2]) if parts.size() > 2 else 0
+			var shelf := int(parts[3]) if parts.size() > 3 else 0
+			var all: Array = preload("res://src/content/lost_mail.gd").all()
+			if not all.any(func(letter: Dictionary) -> bool: return letter["id"] == held):
+				push_error("찍기용 편지를 찾지 못했습니다. %s" % held)
+				return
+			_change(func(state: Dictionary) -> void:
+				var worlds: RefCounted = _main.session.worlds
+				for place: String in worlds.world_ids():
+					var bond := Schema.new_bond()
+					bond["greeted"] = range(mini(3, _main.session.balance.native_count(place)))
+					bond["points"] = 60
+					state["bonds"][place] = bond
+					if place not in state["discovered"]:
+						state["discovered"].append(place)
+				var others: Array = worlds.world_ids().filter(func(place: String) -> bool: return place not in [Schema.EARTH, state["ship"]["body_id"]] and all.all(func(letter: Dictionary) -> bool: return letter["id"] != held or letter["to"] != place))
+				# 엉뚱하게 보여 준 첫 곳은 받는 이와 닮은 마을로
+				var twin: String = all.filter(func(letter: Dictionary) -> bool: return letter["id"] == held)[0].get("alike", {}).get("place", "")
+				if not twin.is_empty() and twin != state["ship"]["body_id"]:
+					others.erase(twin)
+					others.push_front(twin)
+				state["mail"] = 8
+				state["slips"] = ["neighbour", "lost"]
+				state["lost"] = {"held": held, "asked": {held: others.slice(0, asked)} if asked > 0 else {}, "spent": 14,
+						"done": all.map(func(letter: Dictionary) -> String: return letter["id"]).filter(func(id: String) -> bool: return id != held).slice(0, done),
+						"shelf": shelf})
+			if view.has_method("_find_use") and view._rack != null:
+				view._rack.fill(_main.session.state(), _main.session.worlds.world_ids())
+			await wait(0.4)
+		"lostpage":
+			# 지워진 편지의 종이. lostpage=<쪽>+<견주어 볼 곳>
+			_main.open_lost(value.get_slice("+", 0))
+			if value.contains("+"):
+				await wait(0.3)
+				_main.sheet()._compare(value.get_slice("+", 1))
+			await wait(1.0)
+		"rack":
+			# 지구의 분류대 앞. rack=put 이면 찾은 봉투를 꽂는다
+			var spot: Vector2 = view.world.rack
+			view.walker.put(spot - spot.normalized() * (7.0 if value == "put" else 17.0), spot.normalized())
+			await wait(1.0)
+			if value == "put":
+				view.open_rack()
+				await wait(1.9)
+		"offer":
+			# 국장님이 지워진 편지를 처음 맡기는 쪽지
+			_change(func(state: Dictionary) -> void:
+				state["slips"] = []
+				state["lost"] = Schema.new_lost())
+			await wait(7.4)
+		"envelope":
+			_main.open_envelope()
+			await wait(1.0)
+		"homecoming", "demoend":
+			# 봉투가 돌아간 날(demoend 는 체험판의 끝. DEMO=1 로 띄운다). 몇 번째 장면까지 빨리 넘긴 다음 1.6초를 기다린다
+			if word.begins_with("demoend"):
+				_main.open_demo_end()
+			else:
+				_main.open_homecoming()
+			for _beat: int in range(int(value)):
+				await wait(0.05)
+				_main.sheet().hurry()
+			await wait(1.6)
 		"key":
 			# 글쇠를 누른 것처럼. key=album 이면 우표첩(B)
 			await press("u360_" + value)
 		"calm":
 			# 움직임 줄이기. calm=1 켜기, calm=0 끄기(설정 파일에 남으므로 끝에 꺼 둔다)
 			preload("res://src/ui/settings.gd").set_value("calm", value == "1")
-		"met":
-			# 전에 만난 이웃 0번. met=<첫인사 때의 몸짓>, met=old 는 첫인사를 적어 두기 전의 저장
-			_change(func(state: Dictionary) -> void:
-				var bond := Schema.new_bond()
-				bond.merge({"greeted": [0], "hello": {} if value == "old" else {"kind": value, "who": 0}}, true)
-				state["bonds"][_main.session.state()["ship"]["body_id"]] = bond)
 		"short":
 			# 편지를 전하러 가는데 연료가 모자란 때. short=<한 일 수>  0 아무것도, 1 놀이 한 판, 2 놀이와 다른 이웃과의 인사
 			_change(func(state: Dictionary) -> void:
@@ -644,12 +901,6 @@ func _act(word: String) -> void:
 			var bridge: Dictionary = view.world.scenery.bridges[mini(int(value), view.world.scenery.bridges.size() - 1)]
 			view.walker.put(bridge["flat"] - bridge["way"].rotated(0.35) * 24.0, bridge["way"])
 			await wait(1.2)
-		"hill":
-			# 산 앞, 또는 hill=번호+top 이면 꼭대기
-			var hill: Dictionary = view.world.scenery.hills[int(value.get_slice("+", 0))]
-			var way: Vector2 = hill["flat"].normalized()
-			view.walker.put(hill["flat"] - way * (0.0 if value.ends_with("top") else float(hill["radius"]) + 24.0), way)
-			await wait(1.2)
 		"step":
 			# 앞으로 몇 초 걷는다
 			Input.action_press("u360_forward")
@@ -689,12 +940,6 @@ func _act(word: String) -> void:
 		"company":
 			await _befriend(int(value))
 			await wait(3.0)
-		"met":
-			# 이곳 이웃 모두와 인사한 다음
-			var here: String = _main.session.state()["ship"]["body_id"]
-			for index: int in range(_main.session.balance.native_count(here)):
-				_main.session.dispatch({"type": "GREET", "place_id": here, "neighbour_id": index})
-			await wait(0.4)
 		"treasure":
 			view.open_map_sheet()
 			await wait(1.0)
@@ -746,8 +991,8 @@ func _act(word: String) -> void:
 		"next":
 			view.toggle_dance()
 			await wait(0.6)
-		"wait":
-			await wait(float(value))
+		_:
+			push_error("찍기용 동작을 찾지 못했습니다. %s" % word)
 
 
 ## 이곳 기지가 스스로 자란 모습(찍기 전용).
@@ -813,6 +1058,8 @@ func _game(value: String, parts: PackedStringArray) -> void:
 			"on": place = word.get_slice("=", 1)
 			"t": seconds = float(word.get_slice("=", 1))
 			_: acts.append(word)
+	if not _known(place):
+		return
 	if value != "slingshot" and (not _main._in_game or _main.session.state()["ship"]["body_id"] != place):
 		_stage(place, true)
 		await wait(0.5)
@@ -845,6 +1092,41 @@ func _game(value: String, parts: PackedStringArray) -> void:
 			game.set_duo(true)
 		elif act == "missed":
 			game._missed = ["lose", 1]      # 금성: 바위에 져야 하는데 틀린 판
+		elif act == "ribbon":
+			game.Records._best["swing"] = 240   # 지구: 그네에 내 기록이 매달린 모습
+			game._hang_ribbon()
+		elif act.begins_with("say="):
+			game.say(Say.t(act.trim_prefix("say=")), 9.0)   # 이웃의 말풍선이 어디에 놓이는지
+			await wait(0.4)
+		elif act == "nod":
+			await wait(1.0)
+			game._ask_nod()                 # 금성: 고갯짓을 묻는 장면
+		elif act == "wrong":
+			if value == "reverse":              # 금성: 고갯짓을 거꾸로 답한 직후. nod 다음에 쓴다
+				await wait(1.0)
+				game._answer_nod(game._nod)
+			else:                               # 일곱 자매: 다른 아이를 가리킨 직후
+				while game._state != "ask":
+					await get_tree().process_frame
+				game._point(range(7).filter(func(seat: int) -> bool: return game._seats[seat] not in game._targets)[0])
+		elif act.begins_with("wish="):
+			await wait(1.0)                 # 화성: 그 부탁부터
+			game._wish = game.Items.WISHES[int(act.get_slice("=", 1))]
+			game._shelf = game._wish["shelf"].duplicate()
+			game.write(game._title, Say.t(game._wish["words"]))
+		elif act.begins_with("use="):
+			await wait(1.0)                 # 화성: 이웃이 완성품을 써 보는 장면
+			game._target = act.get_slice("=", 1)
+			game._use()
+		elif act.begins_with("sheets="):
+			await wait(1.0)                 # 펄서: 기록 세 장을 견주는 물음
+			game._kind = "trio"
+			game._lay_sheets()
+			while game._ask != act.get_slice("=", 1):
+				game._asked = [["wobble"], []][int(act.get_slice("=", 1) == "wobble")]
+				game.tier = {"wobble": 0, "near": 1, "heavy": 1, "two": 2}[act.get_slice("=", 1)]
+				game._lay_sheets()
+			game._state = "answer"
 		elif act == "splash":
 			game._marks_got = [-1]              # 타이탄: 한 번 퐁당한 다음 판
 			game._fell = 17.0
@@ -896,11 +1178,15 @@ func _map(value: String, parts: PackedStringArray) -> void:
 	var options := {}
 	for index: int in range(1, parts.size()):
 		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1) if "=" in parts[index] else ""
+	if not _known(place) or (options.has("fly") and not _known(options["fly"])):
+		return
 	if _main._in_game:
 		_main._free_view()
 	_stage(place, options.has("ground"), func(state: Dictionary) -> void:
 		state["mail"] = int(options.get("mail", 1))
 		state["ship"]["fuel"] = int(options.get("fuel", 40))
+		if options.has("lost"):              # lost=<지워진 편지>를 들고 지도를 본다
+			state["lost"]["held"] = str(options["lost"])
 		if options.has("ready"):             # ready=<편지를 맡긴 마을>: 거기서 우표 도움을 받을 만큼 했다
 			state["bonds"][str(options["ready"])] = Schema.new_bond().merged({"greeted": [0, 1], "plays": 1, "best": 1}, true)
 		if options.has("fly"):

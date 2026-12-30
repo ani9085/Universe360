@@ -19,6 +19,82 @@ static func run(t: RefCounted) -> void:
 	_places(t)
 	_beds(t)
 	_songs(t)
+	_jobs(t)
+	_closing(t)
+	_files(t)
+
+
+## 바로 누르는 소리와 늦게 쓰는 발소리를 함께 읽고, 그 사이에 닫아도 남기지 않는다.
+static func _files(t: RefCounted) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var count := Sfx.PLAYED.size() + Sfx.FEET.size() * Sfx.STEPS.size()
+	for take: int in [0, 1, 2]:
+		Sfx._ask_files()
+		t.eq(Sfx._asked.size(), count, "한 파일에 한 번씩만 부탁한다")
+		if take > 0:
+			var click := Sfx._recorded("letter")
+			t.ok(click != null and click.get_length() > 0.0, "처음부터 편지를 연다")
+			t.eq(Sfx._recorded("letter"), click, "다음에는 같은 소리를 쓴다")
+			t.eq(Sfx._asked.size(), count - 1, "먼저 쓴 파일은 기다림에서 뺀다")
+		if take == 2:
+			tree.process_frame.connect(Sfx._collect)
+			var until := Time.get_ticks_msec() + 5000
+			while not Sfx._asked.is_empty() and Time.get_ticks_msec() < until:
+				Sfx._collect()
+				OS.delay_msec(1)
+			t.ok(not tree.process_frame.is_connected(Sfx._collect), "다 거두면 장면마다 더 부르지 않는다")
+			for who: String in Sfx.FEET:
+				for step: int in Sfx.STEPS:
+					t.ok(Sfx.has_stream(Sfx.foot_name(who, step)), "발소리를 미리 준비했다")
+		Sfx._shut_down(tree)
+		t.ok(Sfx._asked.is_empty() and Sfx._streams.is_empty(), "꺼질 때는 남은 작업이 없다")
+
+
+## 소리를 다 읽기 전에 닫으면, 다음 곡을 틀지 않고 기다리던 작업만 정리한다.
+static func _closing(t: RefCounted) -> void:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var music := Music.new()
+	root.add_child(music)
+	var songs := Music.songs()
+	for key: String in songs.keys().slice(0, 2):
+		var path := Music.FOLDER + str(songs[key]["file"])
+		if not music._asked.has(path):
+			t.eq(ResourceLoader.load_threaded_request(path), OK, "이미 있는 곡을 읽는다")
+			music._asked[path] = true
+			music._waiting = path
+	t.ok(not music._asked.is_empty(), "읽는 도중에 닫는다")
+	root.remove_child(music)
+	t.ok(music._asked.is_empty() and music._waiting.is_empty(), "기다리던 곡을 다 거두고 멈춘다")
+	for path: String in music._asked:
+		ResourceLoader.load_threaded_get(path)
+	music.free()
+	var air := Ambience.new()
+	root.add_child(air)
+	for turn: int in range(3):
+		air._jobs.append(WorkerThreadPool.add_task(func() -> void: pass))
+	root.remove_child(air)
+	t.ok(air._jobs.is_empty(), "창을 닫을 때 아직 거두지 않은 환경음 작업도 거둔다")
+	for id: int in air._jobs:
+		WorkerThreadPool.wait_for_task_completion(id)
+	air.free()
+
+
+## 소리는 내지 않는다. 다음 별로 갈 때마다 준비해 둔 작업을 거두는지 확인한다.
+static func _jobs(t: RefCounted) -> void:
+	t.suite("sound — 배경에서 소리를 다 만든 뒤 작업을 거둔다")
+	var jobs: Array[int] = []
+	for turn: int in range(8):
+		jobs.append(WorkerThreadPool.add_task(func() -> void: pass))
+	var limit := Time.get_ticks_msec() + 2000
+	while not jobs.all(func(id: int) -> bool: return WorkerThreadPool.is_task_completed(id)) and Time.get_ticks_msec() < limit:
+		OS.delay_msec(1)
+	Sfx.finish_jobs(jobs)
+	t.ok(jobs.is_empty(), "다 만든 작업을 게임 중에 거둔다")
+	jobs.append(WorkerThreadPool.add_task(func() -> void: OS.delay_msec(3)))
+	Sfx.finish_jobs(jobs, true)
+	t.ok(jobs.is_empty(), "꺼질 때에는 끝나기 전의 작업도 거둔다")
+	for left: int in jobs:
+		WorkerThreadPool.wait_for_task_completion(left)
 
 
 ## 이름이 틀리면 오류 없이 조용하기만 하므로, 부르는 이름이 모두 있는지 본다.

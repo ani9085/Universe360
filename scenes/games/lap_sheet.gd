@@ -42,6 +42,22 @@ func _stand(node: Node3D, s: float, side: float, turn: float, up: float = 0.0) -
 	node.global_transform = Transform3D((_frame(s, side) * Basis(Vector3.UP, turn)).scaled(Vector3.ONE * node.scale.x), _spot(s, side, _ground(s, side) + up))
 
 
+## 카메라와 marks 사이에 솟은 땅이 있을 때, 모두 보이려면 카메라를 들어 올려야 하는 높이(m). 카메라가 땅속에 들어도 그만큼 든다.
+func _over_hills(eye: Vector3, marks: Array) -> float:
+	const SPARE := 1.2        # 땅 위로 남기는 틈(m)
+	const MOST := 60.0
+	var need := 0.0
+	for mark: Vector3 in marks:
+		for step: int in range(12):
+			var part := step / 12.0
+			var at := eye.lerp(mark, part)
+			var flat := PlanetMap.from_sphere(at.normalized())
+			var deep: float = PlanetMap.RADIUS + stage.world.foot_at(flat.x, flat.y) + SPARE - at.length()
+			if deep > 0.0:
+				need = maxf(need, deep / (1.0 - part))
+	return minf(need, MOST)
+
+
 ## 카메라를 길 좌표로 놓는다.
 func _look(eye: Vector3, aim: Vector3, focus: Vector3, fov: float) -> void:
 	var up := focus.normalized()

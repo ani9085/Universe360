@@ -339,6 +339,16 @@ func on_bridge(flat: Vector2) -> float:
 	return -1000.0
 
 
+## 가장 가까운 다리의 가장자리까지(m). 다리 위에서는 0 이다.
+func off_bridge(flat: Vector2) -> float:
+	var least := 999.0
+	for bridge: Dictionary in bridges:
+		var off: Vector2 = flat - bridge["flat"]
+		var past := Vector2(maxf(absf(off.dot(bridge["way"])) - float(bridge["long"]) * 0.5, 0.0), maxf(absf(off.cross(bridge["way"])) - DECK, 0.0))
+		least = minf(least, past.length())
+	return least
+
+
 static func _deck(bridge: Dictionary, share: float) -> float:
 	return lerpf(bridge["from"], bridge["to"], share * 0.5 + 0.5) + float(bridge["arch"]) * (1.0 - share * share) + 0.25
 

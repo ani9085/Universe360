@@ -140,7 +140,7 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 		data["subtitle"] = title if title != data["title"] else _kind_name(body)
 		var post: Dictionary = _session.bond.delivery(state)
 		if not post.is_empty() and post["to"] == id:
-			data["rows"].append([Say.t("편지"), Say.t("%s에게 전할 편지가 있어요.") % post["to_name"]])
+			data["rows"].append([Say.t("편지"), (Say.t("%s에게 보여 줄 봉투가 있어요.") if post.get("shows", false) else Say.t("%s에게 전할 편지가 있어요.")) % post["to_name"]])
 		if worlds.has_world(id):
 			var known: bool = state["bonds"].has(id)
 			var points: int = Schema.bond_of(state, id)["points"]

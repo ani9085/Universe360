@@ -7,6 +7,7 @@ const NEED := 3
 const SIZE := 2.7
 const SPOT := Vector3(0, 0.02, 1.6)        ## 바닥에 놓인 딱지 자리
 const SWEEP := 4.4                          ## 겨냥이 오가는 폭(m)
+const GOLD := 0.055                         ## 힘 바늘이 노란 칸에 들면 가장자리도 넘길 수 있다
 
 var _mine: Node3D
 var _theirs: Node3D
@@ -21,7 +22,6 @@ var _center := 0.62                         ## 힘 눈금에서 가장 좋은 �
 var _my_turn := true
 var _flips := false
 var _height := 0.9
-var _spin := 0.0
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 
@@ -67,6 +67,9 @@ func prepare() -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	stage.props.add_child(_ring)
 	_ring.visible = false
+	_own = 0
+	_other = 0
+	_my_turn = not duo or first == 0
 	_lay_out()
 
 
@@ -87,17 +90,39 @@ func begin() -> void:
 	_start_turn()
 
 
+## 딱지를 두 손으로 잡고 가슴 아래에서 한 변씩 내민다. 던질 사람이 오른쪽이면 같은 각도로 틀어 준다.
+static func _held_card(mine: bool, clock: float) -> Transform3D:
+	var turn := 0.76 if mine else -0.76
+	var held := Vector3(-4.85 if mine else 5.05, 2.55 + sin(clock * 3.0) * 0.09, 1.1)
+	return Transform3D(Basis.from_euler(Vector3(0.23, turn, 0)), held)
+
+
+## 손에서 조금 들어 올렸다가 내리친다. 누를 때의 딱지 높이에서 시작해 정해진 자리에 그대로 내려놓는다.
+static func _smack(at: Vector3, to: Vector3, t: float, mine: bool) -> Transform3D:
+	var arc := 4.0 * t * (1.0 - t)
+	var point := at.lerp(to, t * t) + Vector3.UP * 1.05 * arc
+	var tilt := 0.23 * (1.0 - t) + 0.49 * arc
+	var turn := lerpf(0.76 if mine else -0.76, 0.12, smoothstep(0.0, 1.0, t))
+	return Transform3D(Basis.from_euler(Vector3(tilt, turn, 0)), point)
+
+
 ## 노리는 딱지는 가운데에, 던질 딱지는 던지는 사람 앞에.
 func _lay_out() -> void:
 	var target := _theirs if _my_turn else _mine
 	var thrown := _mine if _my_turn else _theirs
 	target.transform = Transform3D(Basis.IDENTITY, SPOT + Vector3(0, 0.1 * SIZE, 0))
-	thrown.transform = Transform3D(Basis.from_euler(Vector3(0.7, 0, 0)), Vector3(-5.0 if _my_turn else 5.0, 4.4, 0.6))
+	thrown.transform = _held_card(_my_turn, 0.0)
+	var giver: Node3D = seat_figure(_thrower())
+	giver.arm_pose = giver.HOLDING
+	seat_figure(1 - _thrower()).arm_pose = []
 
 
 func _start_turn() -> void:
 	_lay_out()
 	_clock = 0.0
+	_aim = 0.0
+	_power = 0.0
+	_ring.position = SPOT + Vector3(0, 0.75, 0)
 	if _my_turn or duo:
 		_state = "aim"
 		_ring.visible = true
@@ -136,6 +161,21 @@ func do_deed(_who: int, what: Dictionary) -> void:
 	_throw(_aim, what["flips"], what["height"])
 
 
+## 겨냥을 고정한 뒤에는 실제로 넘어가는 범위만 파랗게 칠한다.
+func _power_band() -> float:
+	if absf(_aim) < 1.5:
+		return 0.13 * (1.4 if easy else 1.0)
+	return GOLD if absf(_aim) < 2.4 else 0.0
+
+
+func _miss_tip() -> String:
+	if not is_mine(_thrower()):
+		return Say.t("휴, 버텼다!")
+	if _power_band() == 0.0:
+		return Say.t("가운데를 겨눠요!")
+	return Say.t("조금 더 세게 쳐요!") if _power < _center else Say.t("조금 살살 쳐요!")
+
+
 func _halt() -> void:
 	if _state == "aim":
 		_state = "power"
@@ -145,8 +185,7 @@ func _halt() -> void:
 		Sfx.play("tock")
 		var miss := absf(_aim)
 		var gap := absf(_power - _center)
-		var good := 0.13 * (1.4 if easy else 1.0)
-		var flips := (miss < 1.5 and gap < good) or (miss < 2.4 and gap < 0.055)
+		var flips := gap < _power_band()
 		deed(_thrower(), {"aim": _aim, "flips": flips, "height": 0.95 if flips else clampf(0.75 - gap - miss * 0.12, 0.12, 0.6)})
 
 
@@ -162,9 +201,11 @@ func _throw(aim: float, flips: bool, height: float) -> void:
 	_height = height
 	_ring.visible = false
 	var thrown := _mine if _my_turn else _theirs
-	_from = thrown.position + Vector3(0, 2.6, 0)
-	_to = SPOT + Vector3(aim * 0.8 + (0.9 if _my_turn else -0.9), 0.14 * SIZE, 1.0)
-	(stage.hero if _my_turn else stage.guest).hop(0.12)
+	_from = thrown.position
+	_to = SPOT + Vector3(aim * 0.8 + (0.9 if _my_turn else -0.9), 0.25 * SIZE, 1.70)
+	var giver: Node3D = seat_figure(_thrower())
+	giver.arm_pose = []
+	giver.hop(0.12)
 
 
 func play(delta: float) -> void:
@@ -175,7 +216,7 @@ func play(delta: float) -> void:
 		"aim":
 			_aim = sin(_clock * _sweep_speed()) * SWEEP
 			_ring.position = SPOT + Vector3(_aim, 0.75, 0)
-			thrown.position.y = 4.4 + sin(_clock * 3.0) * 0.12
+			thrown.transform = _held_card(_my_turn, _clock)
 		"power":
 			_power = 0.5 - 0.5 * cos(_clock * _sweep_speed() * 1.25)
 		"turn":
@@ -185,10 +226,8 @@ func play(delta: float) -> void:
 				_throw(rng.randf_range(-0.8, 0.8) if hit else rng.randf_range(1.6, 2.6), hit, 0.95 if hit else 0.4)
 		"fly":
 			var t := clampf(_clock / 0.26, 0.0, 1.0)
-			thrown.position = _from.lerp(_to, t * t)
-			thrown.rotation = Vector3((1.0 - t) * 1.1, t * 2.4, 0)
+			thrown.transform = _smack(_from, _to, t, _my_turn)
 			if t >= 1.0:
-				thrown.rotation = Vector3(0, 0.5, 0)
 				_state = "hop"
 				_clock = 0.0
 				stage.shake(0.35)
@@ -200,9 +239,17 @@ func play(delta: float) -> void:
 			var g := 0.62
 			var long := 2.0 * sqrt(2.0 * _height / g)
 			var t := clampf(_clock / long, 0.0, 1.0)
-			target.position.y = SPOT.y + 0.1 * SIZE + _height * 4.0 * t * (1.0 - t) * 1.9
-			target.position.x = SPOT.x - _aim * 0.12 * t if _my_turn else SPOT.x
-			target.rotation.x = PI * smoothstep(0.0, 1.0, t) if _flips else sin(t * PI) * (0.5 + _height)
+			# 두 장이 부딪힌 자리에서 앞뒤로 튕겨 나간다. 잘 뒤집은 딱지의 별을 덮지 않는다.
+			var knock := minf(_clock / 0.22, 1.0)
+			var apart := knock * (2.0 - knock)
+			thrown.position = _to + Vector3(0, 0.65 * 4.0 * knock * (1.0 - knock), 1.45 * apart)
+			thrown.position.y -= 0.15 * SIZE * smoothstep(0.58, 1.0, knock)
+			target.position.z = SPOT.z - 1.65 * apart
+			var spin := clampf((_clock - 0.16) / (long - 0.16), 0.0, 1.0)
+			target.rotation.x = PI * smoothstep(0.0, 1.0, spin) if _flips else sin(spin * PI) * (0.5 + _height)
+			# 세로로 섰을 때까지도 모서리가 바닥 밑으로 가라앉지 않게 한다.
+			var edge := SIZE * (0.78 * absf(target.basis.z.y) + 0.10 * absf(target.basis.y.y))
+			target.position.y = SPOT.y + maxf(edge, 0.1 * SIZE + _height * 4.0 * t * (1.0 - t) * 1.9)
 			if t >= 1.0:
 				_settle()
 		"wait":
@@ -243,7 +290,7 @@ func _settle() -> void:
 			stage.guest.cheer(1.2)
 	else:
 		Sfx.play("miss")
-		pop(Say.t("아깝다!") if _my_turn or duo else Say.t("휴, 버텼다!"), at, Ui.PAPER)
+		pop(_miss_tip(), at, Ui.PAPER)
 
 
 func paint(c: Control) -> void:
@@ -254,8 +301,8 @@ func paint(c: Control) -> void:
 		if is_mine(_thrower()):
 			key_at(c, cap(_thrower(), "act"), Vector2(size.x * 0.5, size.y - 86.0))
 	if phase == "play" and _state == "power" and (not duo or is_mine(_thrower())):
-		var good := 0.13 * (1.4 if easy else 1.0)
-		ruler(c, Rect2((size.x - 560.0) * 0.5, size.y - 170.0, 560, 42), _power, Vector2(_center - good, minf(_center + good, 1.0)), Vector2(_center - 0.055, _center + 0.055))
+		var good := _power_band()
+		ruler(c, Rect2((size.x - 560.0) * 0.5, size.y - 170.0, 560, 42), _power, Vector2(_center - good, minf(_center + good, 1.0)), Vector2(_center - GOLD, _center + GOLD))
 
 
 func auto_play(_delta: float) -> void:

@@ -378,7 +378,7 @@ class Neol:
 class Geune:
 	const ROPE := 4.35                       ## 줄의 길이(m)
 	const START := 0.26
-	const TOP := 1.30
+	const TOP := 1.50                        ## 줄이 거의 눕는 데까지. 끝까지 잇달아 맞춰야 닿는다
 	const GAIN := 0.115
 	const DRAG := 0.030
 	const WIDE := [0.42, 0.35, 0.29]

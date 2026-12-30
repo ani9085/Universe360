@@ -6,6 +6,7 @@ signal chosen(key: String)
 
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const HIT_MARGIN := 4.0         ## 이름표를 조금 비켜 눌러도 되는 폭. 자리를 잡을 때도 비워 둔다.
 
 var left_edge := 330.0          ## 왼쪽 자와 오른쪽 종이가 덮는 폭. 그 밑에는 이름표를 놓지 않는다.
 var right_edge := 500.0
@@ -31,7 +32,7 @@ func show_marks(marks: Array, camera: Camera3D, papers: Array = []) -> void:
 	var free := Rect2(left_edge, 24, area.x - left_edge - right_edge, area.y - 150)
 	var per_unit := area.y * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
 	var taken: Array = papers.duplicate()
-	var discs: Array = []          # 이름표가 가리면 안 되는 천체(고른 곳, 지금 있는 곳, 갈 곳)
+	var discs: Array = []          # 이름표가 아직 없는 천체도 몸통을 눌러 고를 수 있게 한다.
 	var ready: Array = []
 	for mark: Dictionary in _marks:
 		var spot: Vector3 = mark["at"]
@@ -45,8 +46,10 @@ func show_marks(marks: Array, camera: Camera3D, papers: Array = []) -> void:
 		if hidden and not mark.get("edge", false):
 			continue
 		ready.append([mark, at, radius, hidden, behind])
-		if not hidden and radius < 200.0 and mark["kind"] in ["aim", "here"]:
-			discs.append([mark["key"], Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)])
+		if not hidden and (radius > 0.0 or mark["kind"] in ["aim", "here"]):
+			# 가까이 당긴 큰 천체는 가운데만 비워 옆에 있는 달의 이름을 놓을 수 있게 한다.
+			var keep := clampf(radius, 3.0, 200.0 if mark["kind"] in ["aim", "here"] else 48.0)
+			discs.append([mark["key"], Rect2(at - Vector2.ONE * keep, Vector2.ONE * keep * 2.0)])
 	for entry: Array in ready:
 		var mark: Dictionary = entry[0]
 		var at: Vector2 = entry[1]
@@ -73,28 +76,38 @@ func show_marks(marks: Array, camera: Camera3D, papers: Array = []) -> void:
 	queue_redraw()
 
 
-## 위, 아래, 오른쪽, 왼쪽 차례로 빈 자리를 찾는다. 꼭 보여야 하는 것은 겹쳐도 위에 놓는다.
+## 위, 아래, 오른쪽, 왼쪽이 다 차면 꼭 필요한 이름표만 한 줄씩 더 물러나 본다.
 func _find_room(mark: Dictionary, at: Vector2, radius: float, own: Vector2, taken: Array, discs: Array, screen: Rect2) -> Rect2:
 	var gap := minf(radius, 260.0) + (12.0 if mark["key"] != selected else 24.0)
-	var spots: Array = [Vector2(-own.x * 0.5, -own.y - gap), Vector2(-own.x * 0.5, gap), Vector2(gap, -own.y * 0.5), Vector2(-own.x - gap, -own.y * 0.5)]
+	var needed: bool = mark["kind"] in ["aim", "here"] or mark["key"] == selected
+	var spots: Array = []
 	if mark["kind"] == "scale":
 		spots = [Vector2(-own.x * 0.5, 4)]
+	else:
+		var rows := 5 if needed else (2 if mark["kind"] == "stop" else 1)
+		for step: int in range(rows):
+			var space := gap + step * (own.y + HIT_MARGIN)
+			spots.append_array([Vector2(-own.x * 0.5, -own.y - space), Vector2(-own.x * 0.5, space),
+					Vector2(space, -own.y * 0.5), Vector2(-own.x - space, -own.y * 0.5)])
 	for spot: Vector2 in spots:
-		var box := Rect2(at + spot, own)
+		var box := Rect2((at + spot).round(), own)
 		if not screen.encloses(box):
 			continue
+		var hit := box.grow(HIT_MARGIN)
 		var blocked := false
 		for other: Rect2 in taken:
-			if other.grow(4.0).intersects(box):
+			if other.intersects(hit):
 				blocked = true
 				break
+		if blocked:
+			continue
 		for disc: Array in discs:
-			if disc[0] != mark["key"] and (disc[1] as Rect2).intersects(box):
+			if disc[0] != mark["key"] and (disc[1] as Rect2).intersects(hit):
 				blocked = true
 				break
 		if not blocked:
 			return box
-	if mark["kind"] in ["aim", "here"] or mark["key"] == selected:
+	if needed:
 		return Rect2(at + spots[0], own)
 	return Rect2()
 
@@ -115,6 +128,14 @@ func _draw() -> void:
 	for entry: Dictionary in _shown:
 		if entry["key"] == selected and not entry.get("outside", false):
 			_draw_postmark(entry["at"], maxf(float(entry["radius"]) + 13.0, 20.0))
+		if not entry["hidden"] and not entry.get("outside", false):
+			# 멀찍이 비킨 이름표에는 어느 천체의 것인지 보이게 짧은 점선을 잇는다.
+			var box: Rect2 = entry["box"]
+			var at: Vector2 = entry["at"]
+			var end := at.clamp(box.position, box.end)
+			var radius: float = entry["radius"]
+			if at.distance_to(end) > radius + 26.0:
+				draw_dashed_line(at.move_toward(end, radius + 3.0), end, Color(Ui.PAPER, 0.85), 2.0, 5.0)
 		if entry["mark"].get("dot", false) and float(entry["radius"]) < 3.0:
 			draw_circle(entry["at"], 3.0, Color(Ui.PAPER, 0.85), true, -1.0, true)
 	for entry: Dictionary in _shown:
@@ -161,9 +182,15 @@ func _draw_postmark(at: Vector2, radius: float) -> void:
 
 ## 그 자리의 천체. 없으면 빈 글.
 func pick(at: Vector2) -> String:
+	var nearby := ""
 	for entry: Dictionary in _shown:
-		if not entry["hidden"] and (entry["box"] as Rect2).grow(4.0).has_point(at) and entry["mark"]["kind"] != "scale":
+		if entry["hidden"] or entry["mark"]["kind"] == "scale":
+			continue
+		var box: Rect2 = entry["box"]
+		if box.has_point(at):
 			return entry["key"]
+		if nearby.is_empty() and box.grow(HIT_MARGIN).has_point(at):
+			nearby = entry["key"]
 	var best := ""
 	var nearest := 1.0e9
 	for entry: Dictionary in _shown:
@@ -173,7 +200,8 @@ func pick(at: Vector2) -> String:
 		if away < 16.0 and away < nearest:
 			nearest = away
 			best = entry["key"]
-	return best
+	# 꼭 보여야 해서 겹친 이름표도, 여백만 닿았을 때는 보이는 천체를 먼저 고른다.
+	return best if nearest <= 0.0 or nearby.is_empty() else nearby
 
 
 func hover(at: Vector2) -> String:

@@ -67,6 +67,7 @@ func prepare() -> void:
 
 
 func begin() -> void:
+	board_heed = MAT                      # 윷가락이 떨어지는 멍석
 	_start_turn(first if duo else 0)
 
 

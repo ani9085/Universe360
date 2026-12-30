@@ -27,6 +27,7 @@ const PlaceCard := preload("res://scenes/cosmos/place_card.gd")
 const PlaceNotes := preload("res://scenes/cosmos/place_notes.gd")
 const Flight := preload("res://scenes/cosmos/flight.gd")
 const Games := preload("res://scenes/games/registry.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
 
 const STOPS := [
 	{"id": "near"}, {"id": "family"},
@@ -207,7 +208,9 @@ func on_state(state: Dictionary) -> void:
 func _arrive(state: Dictionary) -> void:
 	var post: Dictionary = _session.bond.delivery(state)
 	if state["ship"]["mode"] == Schema.SURFACE and not post.is_empty() and post["to"] != place:
-		pick = str(post["to"])
+		# 바로 떠날 수 없으면, 할 일 종이가 먼저 들르라는 마을을 고른다
+		var stop: String = _session.navigation.stopover(state)
+		pick = str(post["to"]) if stop.is_empty() else stop
 		_frame_pick()
 		_settle()
 	else:
@@ -240,6 +243,8 @@ func prepare_save() -> void:
 ## 끄기 전에 배가 떠 있던 자리로 돌아가, 배가 있는 쪽에서 바라본다.
 func _restore_pose(state: Dictionary) -> void:
 	var turned: Array = state["ship"]["local_pose"].get("rotation", [0.0, 0.0, 0.0])
+	if turned.size() < 2:
+		return
 	if absf(float(turned[0])) + absf(float(turned[1])) > 0.001:
 		_lat = clampf(float(turned[0]), -1.1, 1.1)
 		_lon = float(turned[1])
@@ -849,13 +854,29 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 	elif not here:
 		var quote: Dictionary = _session.navigation.quote(state, pick)
 		var fare: int = int(quote["fuel"]) + int(quote["help"])
-		data["rows"].append([Say.t("우표값"), Say.t("연료 %d. 지금 %d 있어요.") % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else Say.t("받지 않아요.")])
+		if quote["code"] != "DEMO":
+			data["rows"].append([Say.t("우표값"), Say.t("연료 %d. 지금 %d 있어요.") % [fare, int(state["ship"]["fuel"])] if not quote["emergency"] else Say.t("받지 않아요.")])
 		data["paid"] = int(quote["help"]) > 0
-		if not str(quote["message"]).is_empty():
-			data["note"] = quote["message"] if str(quote["tip"]).is_empty() else quote["tip"]
+		var note := _postage_note(state, pick, quote, _session.worlds.has_world(pick))
+		if not note.is_empty():
+			data["note"] = note
 		data["action"] = {"words": Say.t("%s 떠나기") % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
 		if quote["short"]:
 			data["second"] = {"words": Say.t("그래도 떠나기"), "call": func() -> void: _main.depart(pick, true)}
+
+
+static func _postage_note(state: Dictionary, target: String, quote: Dictionary, village: bool) -> String:
+	var fare := int(quote["fuel"]) + int(quote["help"])
+	var note: String = quote["message"] if str(quote["tip"]).is_empty() else quote["tip"]
+	# 우체국이 보태 주거나 연료가 모자란 채로 떠나도 첫 방문은 단서만 받는다.
+	if village and fare > 0 and (quote["ok"] or quote["short"]) and LostMail.only_clue(state, target):
+		var first := Say.t("처음 가는 곳이에요. 지워진 편지를 보여 주면 단서만 받고, 우표값은 돌려받지 않아요.")
+		return first if note.is_empty() else note + "\n" + first
+	if not note.is_empty():
+		return note
+	if quote["ok"] and fare > 0 and LostMail.refunds(state, target):
+		return Say.t("전에 만난 마을이에요. 지워진 편지의 주인이 아니어도 우표값은 돌려받아요.")
+	return ""
 
 
 func use() -> void:
@@ -914,10 +935,12 @@ func _begin_flight(state: Dictionary) -> void:
 	_main.hud.hide_help()
 	_help_key = ""
 	var now: Dictionary = state["ship"]
-	_show_system(_session.catalog.system_of(now["origin_id"]))
+	# 도착하기 전까지는 배의 주소도 출발지다. 별도로 적어 둔 출발지가 없으면 이쪽을 쓴다.
+	var origin: String = now["origin_id"] if now["origin_id"] != null else now["body_id"]
+	_show_system(_session.catalog.system_of(origin))
 	flight = Flight.new()
 	add_child(flight)
-	flight.setup(self, _session, _main, _ui, str(now["origin_id"]), str(now["destination_id"]))
+	flight.setup(self, _session, _main, _ui, origin, str(now["destination_id"]))
 
 
 func _end_flight() -> void:

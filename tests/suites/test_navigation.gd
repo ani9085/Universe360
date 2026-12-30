@@ -189,12 +189,13 @@ static func _postage(t: RefCounted) -> void:
 	t.fuel(game, 3)
 	var full: int = game.balance.route(Schema.MOON, Schema.MARS)["fuel"]
 	var quote: Dictionary = game.navigation.quote(game.state(), Schema.MARS)
-	t.ok(not quote["ok"] and str(quote["tip"]).contains("놀이 한 판과 다른 일 하나"), "아무것도 안 했으면 놀이와 다른 일 하나를 권한다")
+	t.ok(not quote["ok"] and str(quote["tip"]).contains("놀이 한 판을 하고, 새 이웃"), "아무것도 안 했으면 놀이와 새 이웃과의 인사를 권한다")
 	game.dispatch({"type": "GREET", "place_id": Schema.MOON, "neighbour_id": 0})
 	game.dispatch({"type": "PLAY", "place_id": Schema.MOON, "stars": 0})
 	t.fuel(game, 3)
 	quote = game.navigation.quote(game.state(), Schema.MARS)
-	t.ok(not quote["ok"] and str(quote["tip"]).contains("하나만 더"), "별을 하나도 못 딴 놀이도 놀이다. 이제 하나만 더 하면 된다")
+	t.ok(not quote["ok"] and str(quote["tip"]).contains("아직 인사하지 않은 이웃에게"), "별을 하나도 못 딴 놀이도 놀이다. 이제 무엇을 하면 되는지 콕 집어 말한다")
+	t.ok(game.navigation.postage.one_more(game.state()), "이때 화면이 새 이웃을 가리킨다")
 	t.eq(game.missions.current(game.state())["hint"], quote["tip"], "할 일 종이에도 같은 말이 적힌다")
 	var other: Dictionary = game.navigation.quote(game.state(), "sol.jupiter")
 	t.ok(not other["ok"] and other["tip"] == "" and other["help"] == 0, "편지와 상관없는 목적지는 돕지 않는다")
@@ -202,6 +203,7 @@ static func _postage(t: RefCounted) -> void:
 	t.fuel(game, 3)
 	quote = game.navigation.quote(game.state(), Schema.MARS)
 	t.ok(quote["ok"] and quote["fuel"] == 3 and quote["help"] == full - 3, "다른 이웃과도 인사하면 모자란 %d은 우체국이 낸다" % (full - 3))
+	t.ok(not game.navigation.postage.one_more(game.state()), "다 했으면 더는 새 이웃을 가리키지 않는다")
 	t.ok(not game.navigation.quote(game.state(), "sol.jupiter")["ok"], "그래도 다른 곳은 그대로다")
 	var result: Dictionary = game.dispatch({"type": "TRAVEL", "body_id": Schema.MARS})
 	t.ok(result["ok"] and str(result["message"]).contains("우체국이 냈어요"), "떠날 때 우체국이 냈다고 알린다")
@@ -223,6 +225,7 @@ static func _postage(t: RefCounted) -> void:
 		t.fuel(again, 100)
 		t.eq(again.navigation.quote(again.state(), Schema.MARS)["help"], 0, "연료가 넉넉하면 내 연료만 쓴다")
 	_postage_of_letter(t)
+	_way_back(t)
 	_slip(t)
 
 
@@ -244,14 +247,32 @@ static func _postage_of_letter(t: RefCounted) -> void:
 	t.fuel(game, 3)
 	var quote: Dictionary = game.navigation.quote(game.state(), Schema.MARS)
 	t.ok(not quote["ok"] and quote["help"] == 0, "지구에서 한 일로는 달에서 맡은 편지의 우표값을 돕지 않는다")
-	t.ok(str(quote["tip"]).contains("편지를 맡긴 달에서 놀이 한 판과"), "어느 마을에서 해야 하는지 이름을 댄다: %s" % quote["tip"])
+	t.ok(str(quote["tip"]).contains("편지를 맡긴 달에서 한 판 놀고"), "어느 마을에서 해야 하는지 이름을 댄다: %s" % quote["tip"])
 	t.eq(game.navigation.postage.played(game.state()), false, "할 일 종이의 그림도 달에서 한 일을 보여 준다")
-	t.eq(game.missions.current(game.state())["hint"], quote["tip"], "할 일 종이에도 같은 말이 적힌다")
+	t.eq(game.navigation.stopover(game.state()), Schema.MOON, "지도도 달을 먼저 고른다")
+	var task: Dictionary = game.missions.current(game.state())
+	t.eq([task["id"], task["title"], task["place_id"]], ["go:d02", "달에 들러요", Schema.MARS], "할 일의 큰 글씨도 달에 들르라고 한다. 화성으로 가던 길인 것은 그대로다")
+	t.ok(str(task["hint"]).contains("화성에 가기 전이에요. 한 판 놀고"), "가던 곳은 작은 글씨로 남는다: %s" % task["hint"])
 	t.patch(game, func(state: Dictionary) -> void: state["bonds"][Schema.MOON]["plays"] = 1)
-	t.ok(str(game.navigation.quote(game.state(), Schema.MARS)["tip"]).contains("편지를 맡긴 달에서 다른 일을 하나만 더"), "놀이를 했으면 하나만 더 하라고 한다")
+	t.ok(str(game.missions.current(game.state())["hint"]).contains("새 이웃과 인사하면"), "놀이를 했으면 인사만 하면 된다고 한다")
+	t.ok(str(game.navigation.quote(game.state(), Schema.MARS)["tip"]).contains("편지를 맡긴 달에서 새 이웃에게"), "놀이를 했으면 새 이웃에게 인사하라고 한다")
+	t.fuel(game, 0)
+	t.eq(game.navigation.quote(game.state(), Schema.MOON)["help"], int(game.balance.route(Schema.EARTH, Schema.MOON)["fuel"]), "도움받을 일을 하러 돌아가는 길은 연료가 하나도 없어도 우체국이 낸다")
+	t.ok(not game.navigation.postage.one_more(game.state()), "그 마을에 있을 때만 새 이웃을 가리킨다")
+	t.fuel(game, 3)
 	t.patch(game, func(state: Dictionary) -> void: state["bonds"][Schema.MOON]["greeted"] = [0, 3])
 	quote = game.navigation.quote(game.state(), Schema.MARS)
 	t.ok(quote["ok"] and quote["fuel"] == 3 and quote["help"] == int(game.balance.route(Schema.EARTH, Schema.MARS)["fuel"]) - 3, "달에서 다 해냈으면 지구에 들렀다 가도 도움은 그대로다")
+	t.eq(game.navigation.quote(game.state(), Schema.MOON)["help"], 0, "할 일을 다 했으면 돌아가는 길은 더 돕지 않는다")
+	t.eq([game.navigation.stopover(game.state()), game.missions.current(game.state())["title"]], ["", "화성으로 떠나요"], "떠날 수 있게 되면 다시 화성을 가리킨다")
+	# 이야기 편지의 목적지는 화성이어도, 지워진 편지를 확인하러 달로 가는 동안에는 달이 먼저다.
+	t.fuel(game, 60)
+	t.ok(game.dispatch({"type": "TRAVEL", "body_id": Schema.MOON})["ok"], "다른 마을로 들른다")
+	var flying: Dictionary = game.missions.current(game.state())
+	t.ok("달로" in flying["title"] and "화성" not in flying["title"], "날아가는 동안 큰 글은 지금 가는 곳이다")
+	t.ok("화성" in flying["hint"] and flying["place_id"] == Schema.MARS and flying["id"] == task["id"], "작은 글은 맡은 편지를 기억한다")
+	game.router.step_ticks(int(game.state()["ship"]["travel_ticks_remaining"]))
+	t.eq(game.missions.current(game.state())["title"], "화성으로 떠나요", "다른 곳에 닿으면 편지를 전할 곳을 다시 안내한다")
 	# 편지를 받기 전에 미리 들러 놀아 둔 것도 그 마을에서 한 일이다
 	var early: RefCounted = t.session(360, false)
 	t.teleport(early, Schema.MARS)
@@ -262,6 +283,32 @@ static func _postage_of_letter(t: RefCounted) -> void:
 	early.dispatch({"type": "DELIVER", "place_id": Schema.MARS})
 	t.fuel(early, 3)
 	t.ok(early.navigation.quote(early.state(), "sol.venus")["help"] > 0, "편지를 전하기 전에 그 마을에서 한 일도 친다")
+
+
+## 어느 편지에서든, 놀이만 하고 지구로 돌아와 연료가 바닥난 사람도 안내대로 돌아가 이웃 하나와 인사하면 떠날 수 있다.
+static func _way_back(t: RefCounted) -> void:
+	t.suite("navigation — 편지를 맡긴 마을로 돌아가는 길은 막히지 않는다")
+	var game: RefCounted = t.session(360, false)
+	var stuck: Array = []
+	for index: int in range(2, game.worlds.delivery_count() - 1):          # 마지막 편지는 지구로 간다
+		var from: String = game.worlds.delivery(index - 1)["to"]
+		var to: String = game.worlds.delivery(index)["to"]
+		t.teleport(game, Schema.EARTH)
+		t.patch(game, func(state: Dictionary) -> void:
+			state["mail"] = index
+			state["bonds"][from] = Schema.new_bond().merged({"greeted": [0], "plays": 1}, true))
+		t.fuel(game, 0)
+		var home: Dictionary = game.navigation.quote(game.state(), from)
+		if not home["ok"] or not str(game.navigation.quote(game.state(), to)["tip"]).contains("돌아가는 길까지"):
+			stuck.append(from)
+			continue
+		game.dispatch({"type": "TRAVEL", "body_id": from})
+		game.router.step_ticks(int(game.state()["ship"]["travel_ticks_remaining"]))
+		game.dispatch({"type": "LAND", "body_id": from})
+		game.dispatch({"type": "GREET", "place_id": from, "neighbour_id": 1})
+		if game.balance.native_count(from) < 2 or not game.navigation.quote(game.state(), to)["ok"]:
+			stuck.append(from)
+	t.eq(stuck, [], "스물두 마을 모두 연료 0으로 돌아가 인사 한 번이면 다음 편지를 나를 수 있다")
 
 
 ## 같은 놀이만 되풀이하는 사람에게 국장님이 쪽지를 한 번 보낸다.
