@@ -1111,7 +1111,10 @@ func _names(world: RefCounted) -> void:
 	var from: int = bands[1].index
 	await _click(bands[1].get_global_rect().position + bands[1].get_global_rect().size * Vector2(0.5, 0.85))
 	_check(bands[1].index == posmod(from + 1, 24), "아래 낱말을 누르면 띠가 한 칸 돈다: %d → %d" % [from, bands[1].index])
-	var wanted: int = bands[0].index * 100 + bands[1].index
+	const Nicknames := preload("res://src/content/nicknames.gd")
+	if Say.tongue in Nicknames.THING_FIRST:          # 이름이 앞에 오는 말에서는 띠의 자리도 바뀌어 있다
+		bands.reverse()
+	var wanted: int = bands[0].index * Nicknames.STEP + bands[1].index
 	await _shot("names")
 	await _press("이 이름표 달기")
 	await _wait(0.6)
