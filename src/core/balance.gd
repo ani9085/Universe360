@@ -4,6 +4,7 @@ extends RefCounted
 const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Own := preload("res://src/content/own_world.gd")
 const DEFAULT_PATH := "res://data/balance/balance.json"
 
 var data: Dictionary = {}
@@ -146,6 +147,11 @@ func wheel() -> Dictionary:
 	return data.get("wheel", {})
 
 
+## 내 별과 내 행성 {fare, least_mail, most, pad_m, gift_level, fuel_most, fuel_ticks}
+func home() -> Dictionary:
+	return data.get("home", {})
+
+
 ## 탐험 수첩 {fuel, page_fuel, ranks[{from, name}]}
 func stamps() -> Dictionary:
 	return data.get("stamps", {})
@@ -184,7 +190,7 @@ func route(from_id: String, to_id: String, hero_id: String = "") -> Dictionary:
 	var places: Dictionary = travel.get("places", {})
 	if from_id == to_id or not has_route(to_id):
 		return {}
-	var fare: Dictionary = places[to_id] if places.has(to_id) else Exo.fare(to_id, travel.get("exo", {}))
+	var fare: Dictionary = home()["fare"] if to_id == Own.PLANET else (places[to_id] if places.has(to_id) else Exo.fare(to_id, travel.get("exo", {})))
 	for family: Array in travel.get("families", []):
 		if from_id in family and to_id in family:
 			fare = travel.get("near", fare)
@@ -201,7 +207,7 @@ func route_bodies() -> Array:
 
 ## 우체국 배가 갈 수 있는 곳인지
 func has_route(id: Variant) -> bool:
-	return id is String and (data.get("travel", {}).get("places", {}).has(id) or Exo.has(id))
+	return id is String and (data.get("travel", {}).get("places", {}).has(id) or Exo.has(id) or id == Own.PLANET)
 
 
 func emergency_body() -> String:
@@ -337,6 +343,8 @@ func helper_mining_bonus() -> int:
 
 ## 한 곳에 사는 이웃 수. 외계행성에는 셋이 산다.
 func native_count(id: String = "") -> int:
+	if id == Own.PLANET:
+		return 0
 	if Exo.has(id):
 		return int(data.get("exo", {}).get("neighbours", 3))
 	return int(data.get("neighbours", {}).get("count", 5))
@@ -344,6 +352,8 @@ func native_count(id: String = "") -> int:
 
 ## 한 곳에 숨은 물건 수.
 func found_count(id: String = "") -> int:
+	if id == Own.PLANET:
+		return 0
 	if Exo.has(id):
 		return int(data.get("exo", {}).get("found", 3))
 	return int(data.get("found", {}).get("count", 5))

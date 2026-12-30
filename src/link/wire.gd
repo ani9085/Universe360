@@ -2,7 +2,7 @@ extends RefCounted
 ## 같이 놀 때 오가는 말. 묶고 푸는 일과 '받아도 되는 말인가'만 본다. 화면도 연결도 모른다.
 ## 다른 컴퓨터에서 온 것은 믿지 않는다: 모르는 말, 너무 큰 말, 모양이 다른 말은 버린다.
 
-const NUMBER := 5                        ## 오가는 말의 판 번호. 말의 모양이 바뀌면 올린다
+const NUMBER := 6                        ## 오가는 말의 판 번호. 말의 모양이 바뀌면 올린다
 const PORT := 47360
 const CROWD := 4                         ## 한 방에 모이는 사람 수(방을 연 사람까지)
 const SMALL := 16384                     ## 손님이 보내는 말의 크기 한도(바이트)
@@ -137,6 +137,9 @@ static func _without_letter(state: Dictionary) -> Dictionary:
 		out["capsule"] = (out["capsule"] as Dictionary).duplicate()
 		out["capsule"]["text"] = "…"
 	out["light"] = {}
+	if not str(out.get("home", {}).get("name", "")).is_empty():      # 직접 적은 이름은 친구에게 보내지 않는다. 낱말로 지은 이름이 보인다
+		out["home"] = (out["home"] as Dictionary).duplicate()
+		out["home"]["name"] = ""
 	return out
 
 

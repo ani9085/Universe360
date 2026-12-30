@@ -10,6 +10,7 @@ const Demo := preload("res://src/core/demo.gd")
 const Drift := preload("res://src/navigation/drift.gd")
 const Postage := preload("res://src/navigation/postage.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
+const Own := preload("res://src/content/own_world.gd")
 
 var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
 var postage: RefCounted                  ## 편지를 전하러 가는 길에 우체국이 우표값을 돕는 규칙
@@ -43,6 +44,8 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 		return _quote(false, "INVALID_TARGET", Say.t("지금 %s에 있어요.") % target_name)
 	if not Demo.allows(target_id):
 		return _quote(false, "DEMO", Demo.refusal())
+	if Own.is_own(target_id) and state["home"].is_empty():
+		return _quote(false, "LOCKED", Say.t("먼저 별과 행성을 골라 주세요."))
 	var route: Dictionary = _balance.route(ship["body_id"], target_id, str(state.get("hero", "")))
 	if route.is_empty():
 		return _quote(false, "INVALID_TARGET", Say.t("%s에는 우체국 길이 없어요. 우표값이 적힌 곳으로 떠나요.") % target_name)

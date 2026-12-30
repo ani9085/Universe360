@@ -6,6 +6,7 @@ extends RefCounted
 
 const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
+const Own := preload("res://src/content/own_world.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const Demo := preload("res://src/core/demo.gd")
@@ -99,12 +100,16 @@ func is_relay(id: String) -> bool:
 
 ## 그곳에 붙인 이름(발자국 마을, 가이아 BH1 중계소…).
 func title(id: String) -> String:
+	if id == Own.PLANET:
+		return Own.under_name()
 	if has_world(id):
 		return str(world(id)["title"])
 	return str(_waypoints.get(id, {}).get("title", ""))
 
 
 func arrive_text(id: String) -> String:
+	if id == Own.PLANET:
+		return Own.arrive_text()
 	return str(world(id).get("arrive", _waypoints.get(id, {}).get("arrive", "")))
 
 

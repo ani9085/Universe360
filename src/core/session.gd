@@ -22,6 +22,8 @@ const Missions := preload("res://src/autonomy/missions.gd")
 const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
 const Bond := preload("res://src/bond/light_post.gd")
+const Home := preload("res://src/home/home.gd")
+const Own := preload("res://src/content/own_world.gd")
 
 ## 이것들 말고는 할 때마다 저절로 저장한다. 저장할 것을 하나씩 적어 두었더니 첫인사와 봉투의 그림이 빠져 있었다.
 const PASSING_COMMANDS: Array = ["CHOOSE_HERO", "SET_SPEED", "SET_PAUSED", "SET_POSE", "SET_TARGET"]
@@ -37,6 +39,7 @@ var colony: RefCounted
 var advisor: RefCounted
 var governor: RefCounted
 var missions: RefCounted
+var home: RefCounted
 var game: RefCounted
 var router: RefCounted
 var save_store: RefCounted
@@ -59,8 +62,9 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	advisor = Advisor.new(balance, colony)
 	governor = Governor.new(balance, colony, advisor)
 	missions = Missions.new(balance, worlds, catalog, navigation)
+	home = Home.new(balance)
 	game = GameState.new(360, balance.start())
-	router = CommandRouter.new(game, navigation, colony, governor, bond, letters)
+	router = CommandRouter.new(game, navigation, colony, governor, bond, letters, home)
 	router.state_changed.connect(_on_state_changed)
 	save_store = SaveStore.new(save_path, worlds.hero_ids(), catalog)
 
@@ -86,7 +90,7 @@ static func _arrive(trip: RefCounted, hero_id: String) -> Dictionary:
 ## 출발을 확인했을 때만 부른다. 첫 저장과 교체가 끝나기 전에는 하던 여행과 화면에 손대지 않는다.
 func begin_saved(world_seed: int, hero_id: String, shown: Dictionary = {}) -> Dictionary:
 	var first := GameState.new(world_seed, balance.start())
-	var fresh := CommandRouter.new(first, navigation, colony, governor, bond, letters)
+	var fresh := CommandRouter.new(first, navigation, colony, governor, bond, letters, home)
 	var arrived := _arrive(fresh, hero_id)
 	if not arrived["ok"]:
 		return arrived
@@ -106,7 +110,7 @@ func hero() -> Dictionary:
 func trip_name(saved: Dictionary) -> String:
 	var ship: Dictionary = saved["ship"]
 	var place: String = ship["destination_id"] if ship["destination_id"] != null else ship["body_id"]
-	return " · ".join([worlds.hero(saved["hero"]).get("name", ""), catalog.short_name(place), Say.t("편지 %d통") % int(saved["mail"])])
+	return " · ".join([worlds.hero(saved["hero"]).get("name", ""), Own.name_of(saved["home"]) if place == Own.PLANET else catalog.short_name(place), Say.t("편지 %d통") % int(saved["mail"])])
 
 
 ## 이 컴퓨터 앞에 앉은 사람의 집배원
@@ -225,4 +229,5 @@ func _restore(loaded: Dictionary) -> Dictionary:
 
 
 func _on_state_changed(current: Dictionary) -> void:
+	Own.show(current, balance.hours_per_tick())
 	state_changed.emit(current)

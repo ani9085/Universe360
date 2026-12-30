@@ -5,6 +5,7 @@ extends RefCounted
 ## 실측 지형이 아니라 생성 지형이다.
 
 const Say := preload("res://src/core/say.gd")
+const Own := preload("res://src/content/own_world.gd")
 
 
 const GENERATOR_VERSION := 2
@@ -165,6 +166,8 @@ static func profile(body_id: String) -> Dictionary:
 		return PROFILES[body_id]
 	if EXTRA_PROFILES.has(body_id):
 		return EXTRA_PROFILES[body_id]
+	if Own.is_own(body_id):
+		return _far_profile(Own.traits()["climate"])
 	var exo: GDScript = load("res://src/catalog/exo_catalog.gd")      # 서로 부르는 사이라 여기서 연다
 	return _far_profile(exo.traits(body_id)["climate"]) if exo.has(body_id) else DEFAULT_PROFILE
 
@@ -199,7 +202,7 @@ static func treasure_spots(body_id: String, seed: int, version: int, count: int,
 
 ## 이웃의 집이 있는 칸 {칸 번호: true}. 이 칸에는 시설을 지을 수 없다.
 static func native_cells(body_id: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
-	var key := "homes|%s|%d|%d|%d" % [body_id, seed, version, count]
+	var key := "homes|%s|%d|%d|%d" % [Own.key(body_id), seed, version, count]
 	if _cache.has(key):
 		return _cache[key]
 	var cells := {}
@@ -382,7 +385,7 @@ static func fingerprint(body_id: String, seed: int, version: int, counts: Dictio
 
 
 static func _terrain(body_id: String, seed: int, version: int) -> Dictionary:
-	var key := "%s|%d|%d" % [body_id, seed, version]
+	var key := "%s|%d|%d" % [Own.key(body_id), seed, version]      # 내 행성은 날씨를 바꾸면 땅도 달라진다
 	if _cache.has(key):
 		return _cache[key]
 	var shape: Dictionary = profile(body_id)

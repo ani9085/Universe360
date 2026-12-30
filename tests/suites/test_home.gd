@@ -1,0 +1,347 @@
+extends RefCounted
+## 내 별과 내 행성: 별과 거리의 셈, 연료로 가기, 빚고 다시 빚기, 물건 놓기, 햇빛 연료, 저장, 함께 가는 여행.
+
+const Schema := preload("res://src/contracts/schema.gd")
+const Session := preload("res://src/core/session.gd")
+const Own := preload("res://src/content/own_world.gd")
+const Things := preload("res://src/content/home_things.gd")
+const Home := preload("res://src/home/home.gd")
+const Nicknames := preload("res://src/content/nicknames.gd")
+const Wire := preload("res://src/link/wire.gd")
+const Trip := preload("res://src/link/shared_trip.gd")
+const Terrain := preload("res://src/colony/terrain_generator.gd")
+const Scenery := preload("res://src/colony/scenery.gd")
+const Looks := preload("res://scenes/surface/world_looks.gd")
+const Clay := preload("res://scenes/common/clay.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
+const Demo := preload("res://src/core/demo.gd")
+
+
+static func run(t: RefCounted) -> void:
+	_stars(t)
+	_table(t)
+	_founding(t)
+	_travel(t)
+	_reshape(t)
+	_things(t)
+	_sunlight(t)
+	_names(t)
+	_saves(t)
+	_together(t)
+	_grounds(t)
+	Own.show({"home": {}, "ship": {}, "tick": 0}, 1.0)
+
+
+static func _session(mail: int = 3) -> RefCounted:
+	var session: RefCounted = Session.new()
+	session.autosave_enabled = false
+	session.new_game(7)
+	var state: Dictionary = session.state()
+	state["hero"] = "haru"
+	state["first_letter"] = true
+	state["mail"] = mail
+	session.router.restore(state)
+	return session
+
+
+static func _make(session: RefCounted, star: String = "yellow", reach: int = 2, tilt: int = 1, moons: int = 1, words: int = -1) -> Dictionary:
+	return session.dispatch({"type": "HOME_MAKE", "star": star, "reach": reach, "tilt": tilt, "moons": moons, "words": Nicknames.make(3, 5) if words < 0 else words})
+
+
+## 내 행성에 내려 있는 여행
+static func _landed(star: String = "yellow", reach: int = 2) -> RefCounted:
+	var session := _session()
+	_make(session, star, reach)
+	var state: Dictionary = session.state()
+	state["ship"].merge({"body_id": Own.PLANET, "mode": "ORBIT", "fuel": 10}, true)
+	session.router.restore(state)
+	session.dispatch({"type": "LAND", "body_id": Own.PLANET})
+	return session
+
+
+static func _put(session: RefCounted, kind: String, at: Array, turn: int = 0) -> Dictionary:
+	return session.dispatch({"type": "HOME_PUT", "kind": kind, "at": at, "turn": turn})
+
+
+## 지구에서 받는 햇빛과 한 해, 붉은 별과 푸른 흰 별의 한 해
+static func _stars(t: RefCounted) -> void:
+	var earth := {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "since": 0, "words": 0, "name": ""}
+	t.near(Own.away(earth), 1.0, 0.001, "노란 별에서 지구만큼 빛을 받는 거리는 1 천문단위")
+	t.near(Own.year_days(earth), 365.25, 0.01, "그곳의 한 해는 365.25일")
+	t.near(Own.kelvin(earth), 278.5, 0.01, "공기가 없다고 친 지구의 온도")
+	t.eq(Own.tilt_degrees(earth), 23, "기울기는 지구처럼")
+	var red := earth.duplicate()
+	red["star"] = "red"
+	t.near(Own.away(red), 0.127, 0.001, "붉은 별은 어두워서 바짝 다가간다")
+	t.near(Own.year_days(red), 27.3, 0.3, "붉은 별의 한 해는 한 달도 안 된다")
+	var white := earth.duplicate()
+	white["star"] = "white"
+	t.near(Own.year_days(white) / 365.25, 4.8, 0.1, "푸른 흰 별의 한 해는 다섯 해에 가깝다")
+	# 가까울수록 한 해가 짧고 더 뜨겁다
+	for star: String in Own.STAR_ORDER:
+		for reach: int in range(1, Own.SHINE.size()):
+			var near := {"star": star, "reach": reach - 1, "tilt": 1, "moons": 0, "since": 0}
+			var far := {"star": star, "reach": reach, "tilt": 1, "moons": 0, "since": 0}
+			t.ok(Own.year_days(near) < Own.year_days(far) and Own.kelvin(near) > Own.kelvin(far), "%s 의 %d 걸음: 멀수록 한 해가 길고 춥다" % [star, reach])
+	# 별에 바짝 붙은 자리: 한쪽만 별을 보고 철이 없다
+	t.ok(Own.facing({"star": "red", "reach": 1}) and Own.facing({"star": "yellow", "reach": 0}) and not Own.facing(earth) and not Own.facing({"star": "white", "reach": 0}), "한쪽만 별을 보는 자리")
+	t.eq(Own.season_of({"star": "red", "reach": 0, "tilt": 2, "since": 0}, 5000, 1.0), -1, "그런 곳에는 철이 없다")
+	t.eq(Own.season_of(earth, 10, 1.0), 0, "처음 빚은 날은 봄")
+	t.eq(Own.season_of(earth, 24 * 100, 1.0), 1, "백 일 뒤에는 여름")
+	t.eq(Own.season_of(earth, 24 * 200, 1.0), 2, "이백 일 뒤에는 가을")
+	t.eq(Own.season_of(earth, 24 * 300, 1.0), 3, "삼백 일 뒤에는 겨울")
+	t.eq(Own.season_of(earth, 24 * 370, 1.0), 0, "한 해가 지나면 다시 봄")
+	var upright := earth.duplicate()
+	upright["tilt"] = 0
+	t.eq(Own.season_of(upright, 24 * 200, 1.0), -1, "곧게 선 행성에는 철이 없다")
+	t.near(Own.moon_days(earth, 0), 27.45, 0.3, "첫째 달은 지구의 달처럼 한 달에 한 바퀴")
+	for star: String in Own.STAR_ORDER:
+		for reach: int in range(Own.SHINE.size()):
+			var home := {"star": star, "reach": reach}
+			if not Own.facing(home):
+				t.ok(Own.moon_away(home, 0) > Own.moon_away(home, 1) and Own.moon_away(home, 2) > 9000.0, "달은 행성 바깥에서 차례로 돈다: %s %d" % [star, reach])
+
+
+static func _table(t: RefCounted) -> void:
+	t.eq(Things.THINGS.size(), 24, "물건은 스물네 가지")
+	var first: Array = Things.order().filter(func(kind: String) -> bool: return not Things.of(kind).has("from"))
+	t.eq(first.size(), 8, "처음부터 있는 것은 여덟")
+	var session := _session()
+	var givers := {}
+	for kind: String in Things.THINGS:
+		var thing: Dictionary = Things.of(kind)
+		t.ok(Clay.has_model(thing["model"]), "모형이 있다: %s" % kind)
+		t.ok(float(thing["room"]) * 0.1 >= Footprint.girth(thing["model"]) * float(thing["size"]) * 0.85, "비워 둘 자리가 모형보다 넓다: %s (%.1f m)" % [kind, Footprint.girth(thing["model"]) * float(thing["size"])])
+		t.ok(not Things.name_of(kind).is_empty(), "이름이 있다: %s" % kind)
+		if thing.has("from"):
+			t.ok(session.worlds.has_world(thing["from"]) and not givers.has(thing["from"]), "선물하는 곳이 있고 겹치지 않는다: %s" % kind)
+			givers[thing["from"]] = true
+			t.eq(Things.gift_of(thing["from"]), kind, "그곳의 선물")
+	t.eq(Things.gift_of("sol.earth"), "", "선물이 없는 곳")
+	t.eq(Things.all_owned(session.state(), session.balance).size(), 8, "처음에는 여덟 가지를 가진다")
+	var state: Dictionary = session.state()
+	state["bonds"]["sol.earth.moon"] = Schema.new_bond()
+	state["bonds"]["sol.earth.moon"]["points"] = 19
+	t.ok(not Things.owned(state, "laurel", session.balance), "아는 사이가 되기 전에는 계수나무가 없다")
+	state["bonds"]["sol.earth.moon"]["points"] = 20
+	t.ok(Things.owned(state, "laurel", session.balance), "아는 사이가 되면 달에서 계수나무를 준다")
+
+
+static func _founding(t: RefCounted) -> void:
+	var early := _session(1)
+	t.eq(_make(early)["code"], "LOCKED", "편지 한 통으로는 아직")
+	var session := _session()
+	t.ok(session.home.open(session.state()), "편지를 두 통 넘게 전하면 내 별을 가질 수 있다")
+	var before: Dictionary = session.navigation.quote(session.state(), "own.1")
+	t.ok(not before["ok"] and before["code"] == "LOCKED", "고르기 전에는 갈 수 없다")
+	for wrong: Dictionary in [{"star": "green"}, {"star": 3}, {"reach": 5}, {"reach": -1}, {"reach": 1.0}, {"tilt": 4}, {"moons": 4}, {"words": -1}, {"words": "졸린 별"}]:
+		var command := {"type": "HOME_MAKE", "star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 0}
+		command.merge(wrong, true)
+		t.eq(session.dispatch(command)["code"], "INVALID_TARGET", "이상한 값은 받지 않는다: %s" % str(wrong))
+	t.ok(session.state()["home"].is_empty(), "받지 않은 것은 남지 않는다")
+	t.ok(_make(session)["ok"], "별과 행성을 빚는다")
+	var home: Dictionary = session.state()["home"]
+	t.eq([home["star"], home["reach"], home["tilt"], home["moons"], home["next"], home["things"]], ["yellow", 2, 1, 1, 1, []], "고른 그대로 남는다")
+	t.eq(Schema.validate_state(session.state()), "", "계약에 맞는 상태")
+	t.eq(session.catalog.short_name(Own.PLANET), Nicknames.read(home["words"]), "지도에 내가 지은 이름이 뜬다")
+	t.eq(session.catalog.system_of(Own.PLANET), Own.STAR, "내 행성은 내 별을 돈다")
+	t.eq(session.catalog.system_bodies(Own.STAR), [Own.STAR, Own.PLANET, Own.MOONS[0]], "달은 고른 만큼")
+	t.ok(session.catalog.distance_ly(Own.STAR) > 40000.0, "우리은하 건너편")
+	t.ok(not (session.catalog.provenance(Own.PLANET, "radius_km") as Dictionary).is_empty(), "지어낸 값에는 출처가 게임 설정이라고 남는다")
+	_make(session, "red", 1, 3, 3)
+	home = session.state()["home"]
+	t.eq([home["tilt"], home["moons"]], [0, 0], "별에 바짝 붙으면 철도 달도 없다")
+	Demo.on = true
+	t.eq(_make(_session())["code"], "LOCKED", "체험판에서는 내 별을 만들지 않는다")
+	Demo.on = false
+
+
+## 진짜로 연료를 쓰고 날아가서 내린다. 지구로는 언제든 돌아올 수 있다
+static func _travel(t: RefCounted) -> void:
+	var session := _session()
+	_make(session)
+	var state: Dictionary = session.state()
+	state["ship"]["fuel"] = 12
+	session.router.restore(state)
+	var short: Dictionary = session.navigation.quote(session.state(), Own.PLANET)
+	t.ok(not short["ok"] and short["code"] == "INSUFFICIENT_FUEL", "연료가 모자라면 떠나지 못한다")
+	state["ship"]["fuel"] = 40
+	session.router.restore(state)
+	var quote: Dictionary = session.navigation.quote(session.state(), Own.PLANET)
+	t.ok(quote["ok"] and int(quote["fuel"]) == 30, "연료 30으로 간다")
+	t.ok(session.dispatch({"type": "TRAVEL", "body_id": Own.PLANET})["ok"], "떠난다")
+	t.eq(session.state()["ship"]["fuel"], 10, "연료를 쓴다")
+	session.router.step_ticks(40)
+	t.eq([session.state()["ship"]["body_id"], session.state()["ship"]["mode"]], [Own.PLANET, "ORBIT"], "궤도에 닿는다")
+	t.ok(session.dispatch({"type": "LAND", "body_id": Own.PLANET})["ok"], "내린다")
+	var colony: Dictionary = session.state()["colonies"][Own.PLANET]
+	t.ok(colony["deposits"].is_empty(), "내 행성에는 캐는 자리가 없다")
+	t.eq(session.dispatch({"type": "GREET", "place_id": Own.PLANET, "neighbour_id": 0})["ok"], false, "이웃은 없다")
+	t.eq(Schema.validate_state(session.state()), "", "내린 뒤에도 계약에 맞는다")
+	session.dispatch({"type": "TAKEOFF"})
+	var state_: Dictionary = session.state()
+	state_["ship"].merge({"mode": "ORBIT", "fuel": 0}, true)
+	session.router.restore(state_)
+	t.ok(session.navigation.quote(session.state(), "sol.earth")["ok"], "연료가 없어도 지구로는 돌아온다")
+
+
+static func _reshape(t: RefCounted) -> void:
+	var session := _session()
+	_make(session)
+	t.ok(session.navigation.quote(session.state(), Own.PLANET)["code"] != "LOCKED", "고르고 나면 길이 열린다")
+	var state: Dictionary = session.state()
+	state["tick"] = 24 * 200
+	session.router.restore(state)
+	t.eq(Own.season(), 2, "이백 일이 지나 가을")
+	var turn: int = Own.turn
+	_make(session, "yellow", 2, 2, 3)
+	t.eq([session.state()["home"]["since"], Own.season()], [0, 2], "기울기와 달만 바꾸면 철은 그대로")
+	t.ok(Own.turn > turn, "모습이 바뀐 것을 알린다")
+	_make(session, "white", 4, 2, 3)
+	t.eq([session.state()["home"]["since"], Own.season()], [24 * 200, 0], "별이나 거리를 바꾸면 봄부터")
+	var far: float = session.catalog.get_body(Own.PLANET)["orbital_period_days"]
+	t.ok(far > 365.25 * 50.0, "푸른 흰 별에서 멀리 떨어지면 한 해가 쉰 해도 넘는다")
+	t.eq(session.catalog.system_bodies(Own.STAR).size(), 5, "달 셋")
+
+
+static func _things(t: RefCounted) -> void:
+	var away := _session()
+	_make(away)
+	t.eq(_put(away, "tree", [400, 0])["code"], "INVALID_MODE", "내려 있을 때만 놓는다")
+	var session := _landed()
+	t.eq(session.state()["ship"]["mode"], "SURFACE", "내렸다")
+	t.ok(_put(session, "tree", [400, 0], 5)["ok"], "나무를 놓는다")
+	t.eq(session.state()["home"]["things"], [{"id": 1, "kind": "tree", "at": [400, 0], "turn": 5}], "놓은 그대로 남는다")
+	t.eq(_put(session, "tree", [420, 0])["code"], "BLOCKED", "겹치면 놓지 못한다")
+	t.eq(_put(session, "lamp", [100, 0])["code"], "BLOCKED", "착륙장 위에는 놓지 못한다")
+	t.eq(_put(session, "lamp", [5000, 0])["code"], "BLOCKED", "행성의 반대쪽 끝에는 놓지 못한다")
+	t.eq(_put(session, "laurel", [0, 600])["code"], "LOCKED", "받지 못한 것은 놓지 못한다")
+	t.eq(_put(session, "piano", [0, 600])["code"], "LOCKED", "없는 물건")
+	for wrong: Variant in [null, [1], [1.0, 600.0], "여기", [0, "a"]]:
+		t.ok(not session.dispatch({"type": "HOME_PUT", "kind": "lamp", "at": wrong, "turn": 0})["ok"], "이상한 자리: %s" % str(wrong))
+	t.ok(not _put(session, "lamp", [0, 600], 24)["ok"], "이상한 방향")
+	t.ok(_put(session, "lamp", [0, 600])["ok"], "가로등을 놓는다")
+	t.ok(session.dispatch({"type": "HOME_MOVE", "id": 1, "at": [410, 0], "turn": 6})["ok"], "제자리 가까이로 옮긴다")
+	t.eq(session.dispatch({"type": "HOME_MOVE", "id": 1, "at": [0, 610], "turn": 6})["code"], "BLOCKED", "다른 물건 위로는 옮기지 못한다")
+	t.eq(session.dispatch({"type": "HOME_TAKE", "id": 9})["code"], "INVALID_TARGET", "없는 번호")
+	t.ok(session.dispatch({"type": "HOME_TAKE", "id": 1})["ok"], "도로 넣는다")
+	t.eq(session.state()["home"]["things"].size(), 1, "하나 남는다")
+	t.ok(_put(session, "bell", [400, 0])["ok"] and session.state()["home"]["things"][-1]["id"] == 3, "번호는 다시 쓰지 않는다")
+	var full := _landed()
+	var count := 0
+	for ring: int in range(4):
+		for index: int in range(14):
+			var flat := Vector2.from_angle(TAU * index / 14.0) * (40.0 + ring * 24.0)
+			count += 1 if _put(full, "lamp", Home.pack(flat))["ok"] else 0
+	t.eq(count, 40, "마흔 개까지 놓는다")
+	t.eq(_put(full, "lamp", [0, -3000])["code"], "FULL", "그다음은 자리가 없다")
+	t.eq(Schema.validate_state(full.state()), "", "가득 놓아도 계약에 맞는다")
+	var rich := _landed()
+	var state: Dictionary = rich.state()
+	state["bonds"]["sol.pluto"] = Schema.new_bond()
+	state["bonds"]["sol.pluto"]["points"] = 40
+	rich.router.restore(state)
+	t.ok(_put(rich, "heart", [500, 0])["ok"], "큰 물건도 놓는다")
+	t.eq(_put(rich, "heart", [-500, 0])["code"], "FULL", "큰 물건은 하나만")
+
+
+static func _sunlight(t: RefCounted) -> void:
+	var session := _landed()
+	var start := int(session.state()["ship"]["fuel"])
+	t.eq(session.dispatch({"type": "HOME_FUEL"})["code"], "EMPTY", "방금 왔으니 아직 모인 것이 없다")
+	session.router.step_ticks(35)
+	t.eq(session.home.gathered(session.state()), 3, "열 시간에 하나씩")
+	t.ok(session.dispatch({"type": "HOME_FUEL"})["ok"], "담는다")
+	t.eq(session.state()["ship"]["fuel"], start + 3, "배에 담긴다")
+	t.eq(session.home.gathered(session.state()), 0, "담고 나면 다시 모은다")
+	session.router.step_ticks(5)
+	t.eq(session.home.gathered(session.state()), 0 if (35 % 10) + 5 < 10 else 1, "모이던 만큼은 버리지 않는다")
+	session.router.step_ticks(2000)
+	t.eq(session.home.gathered(session.state()), session.home.fuel_most(), "가득 차면 기다린다")
+	var state: Dictionary = session.state()
+	state["ship"]["fuel"] = session.balance.fuel_capacity_for(state) - 4
+	session.router.restore(state)
+	session.dispatch({"type": "HOME_FUEL"})
+	t.eq(session.home.gathered(session.state()), session.home.fuel_most() - 4, "통에 다 담지 못한 만큼은 모으개에 남는다")
+	t.eq(session.dispatch({"type": "HOME_FUEL"})["code"], "FULL", "통이 가득")
+	var paces: Array = range(5).map(func(reach: int) -> int: return session.home.pace({"reach": reach}))
+	t.ok(range(4).all(func(index: int) -> bool: return paces[index] < paces[index + 1]), "별에서 멀수록 천천히 모인다")
+
+
+static func _names(t: RefCounted) -> void:
+	var session := _session()
+	t.eq(session.dispatch({"type": "HOME_SIGN", "name": "수아별"})["code"], "LOCKED", "별을 고른 다음에 적는다")
+	_make(session)
+	t.ok(session.dispatch({"type": "HOME_SIGN", "name": "  수아\n별나라  "})["ok"], "이름을 적는다")
+	t.eq(session.state()["home"]["name"], "수아별나라", "줄바꿈과 빈칸을 다듬는다")
+	t.eq(session.catalog.short_name(Own.PLANET), "수아별나라", "지도에도 그 이름")
+	session.dispatch({"type": "HOME_SIGN", "name": "가나다라마바사아자차카타파하거너더"})
+	t.eq(session.state()["home"]["name"].length(), Own.LONGEST, "너무 길면 자른다")
+	t.eq(Schema.HOME_NAME, Own.LONGEST, "계약과 같은 길이")
+	t.eq(Own.tidy(" \u202e\u200b "), "", "보이지 않는 글자는 빼고 본다")
+	session.dispatch({"type": "HOME_SIGN", "name": ""})
+	t.eq(session.catalog.short_name(Own.PLANET), Nicknames.read(session.state()["home"]["words"]), "비우면 낱말 이름으로 돌아온다")
+	t.ok(not session.dispatch({"type": "HOME_SIGN", "name": 3})["ok"], "글이 아니면 받지 않는다")
+
+
+static func _saves(t: RefCounted) -> void:
+	var session := _landed()
+	_put(session, "tree", [400, 0], 5)
+	var text := JSON.stringify(session.state())
+	var back: Variant = load("res://src/core/json_util.gd").parse(text)["data"]
+	t.eq(Schema.validate_state(back), "", "저장했다 읽어도 맞는 상태")
+	t.eq(back["home"], session.state()["home"], "내 행성이 그대로")
+	var old: Dictionary = session.state()
+	old.erase("home")
+	t.eq(Schema.normalize(old)["home"], {}, "옛 저장에는 내 별이 없는 것으로 읽는다")
+	for wrong: Variant in [[], "별", {"star": "yellow"}, {"star": 3}]:
+		var bad: Dictionary = session.state()
+		bad["home"] = wrong
+		t.ok(not Schema.validate_state(bad).is_empty(), "망가진 저장은 알아본다: %s" % str(wrong).left(20))
+	for change: Dictionary in [{"reach": 7}, {"next": 0}, {"name": "가나다라마바사아자차카타파하거"}, {"things": [{"id": 1}]}, {"things": [{"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}, {"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}]}]:
+		var bad: Dictionary = session.state()
+		bad["home"].merge(change, true)
+		t.ok(not Schema.validate_state(bad).is_empty(), "틀린 값은 알아본다: %s" % str(change).left(30))
+
+
+## 선장의 행성은 친구가 구경만 한다. 직접 적은 이름은 보내지 않는다
+static func _together(t: RefCounted) -> void:
+	for type: String in Schema.HOME_COMMANDS:
+		t.ok(not Wire.may_ask({"type": type}), "친구는 부탁할 수 없다: %s" % type)
+		t.ok("선장" in Trip.refusal("CAPTAIN_ONLY", type), "까닭을 알려 준다")
+	var session := _landed()
+	session.dispatch({"type": "HOME_SIGN", "name": "수아별"})
+	_put(session, "tree", [400, 0], 5)
+	var state: Dictionary = session.state()
+	var sent: Dictionary = Wire._without_letter(state)
+	t.eq(sent["home"]["name"], "", "적은 이름은 가지 않는다")
+	t.eq(sent["home"]["things"], state["home"]["things"], "꾸민 것은 보인다")
+	t.eq(state["home"]["name"], "수아별", "내 것은 그대로다")
+	t.ok(not JSON.stringify(sent).contains("수아별"), "어디에도 묻어 가지 않는다")
+
+
+## 다섯 날씨의 땅: 땅과 산이 다르고, 하늘과 빛깔이 있고, 철마다 옷을 갈아입는다
+static func _grounds(t: RefCounted) -> void:
+	var hills := {}
+	for reach: int in range(5):
+		var session := _session()
+		_make(session, "white", reach, 1, 2)
+		var climate: String = Own.CLIMATES[reach]
+		t.eq(Own.traits()["climate"], climate, "%d 걸음의 날씨" % reach)
+		var plan: Dictionary = Scenery.of(Own.PLANET, 77, Terrain.GENERATOR_VERSION, 0, [])
+		t.ok(plan["hills"].size() >= 2, "%s: 산이 있다" % climate)
+		t.ok(plan["cottages"].is_empty(), "%s: 남의 집은 없다" % climate)
+		hills[str(plan["hills"][0]["flat"]) + str(Terrain.height_grid(Own.PLANET, 77, Terrain.GENERATOR_VERSION, 16).slice(0, 40))] = true
+		var look: Dictionary = Looks.of(Own.PLANET)
+		t.ok(look.has("sun") and look.has("tune") and not look.get("scatter", []).is_empty(), "%s: 하늘과 노래와 나무가 있다" % climate)
+		t.eq(look.get("sky", []).filter(func(entry: Array) -> bool: return entry[0] in Own.MOONS).size(), 2, "%s: 달 둘이 뜬다" % climate)
+	t.eq(hills.size(), 5, "날씨마다 땅이 다르다")
+	var session := _session()
+	_make(session)
+	var tints := {}
+	for days: int in [0, 100, 200, 300]:
+		var state: Dictionary = session.state()
+		state["tick"] = days * 24
+		session.router.restore(state)
+		tints[str(Looks.of(Own.PLANET)["ground"])] = true
+	t.eq(tints.size(), 4, "철마다 땅의 빛깔이 다르다")
