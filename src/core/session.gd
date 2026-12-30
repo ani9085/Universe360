@@ -21,7 +21,7 @@ const Governor := preload("res://src/autonomy/governor.gd")
 const Missions := preload("res://src/autonomy/missions.gd")
 const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
-const Bond := preload("res://src/bond/lost_post.gd")
+const Bond := preload("res://src/bond/light_post.gd")
 
 ## 이것들 말고는 할 때마다 저절로 저장한다. 저장할 것을 하나씩 적어 두었더니 첫인사와 봉투의 그림이 빠져 있었다.
 const PASSING_COMMANDS: Array = ["CHOOSE_HERO", "SET_SPEED", "SET_PAUSED", "SET_POSE", "SET_TARGET"]
@@ -131,7 +131,7 @@ func state() -> Dictionary:
 
 func dispatch(command: Dictionary) -> Dictionary:
 	var result: Dictionary
-	if shared == null:
+	if shared == null or (command.get("type") in Schema.OWN_COMMANDS and not visiting()):
 		result = router.dispatch(command)
 	else:
 		result = shared.ask(command) if visiting() else shared.lead(command)
