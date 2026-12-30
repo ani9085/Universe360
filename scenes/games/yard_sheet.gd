@@ -13,9 +13,9 @@ var known := true                         ## 중력이 알려진 곳인가. 함�
 func feel_gravity() -> void:
 	if _main == null:
 		return                       # 글만 볼 때(검사)는 지구로 친다
-	var real: Variant = _main.session.catalog.get_body(place).get("surface_gravity_ms2")
-	known = real != null and _main.session.worlds.afloat(place).is_empty()
-	g = _main.session.worlds.weight(place, real) * Yard.EARTH
+	var real: Variant = _main.session.catalog.get_body(ground).get("surface_gravity_ms2")
+	known = real != null and _main.session.worlds.afloat(ground).is_empty()
+	g = _main.session.worlds.weight(ground, real) * Yard.EARTH
 
 
 ## 이곳의 중력을 한 줄로. 지구와 같거나 모르면 빈 글

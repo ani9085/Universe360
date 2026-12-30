@@ -1377,6 +1377,8 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 					await wait(1.4)
 				if options.has("look"):
 					_main.sheet()._look(str(options["look"]))
+			if options.has("stand"):
+				await _hang_play(garden, options)
 			if options.has("hold"):
 				_main.view.decorate()
 				_main.sheet().hold(options["hold"])
@@ -1384,6 +1386,64 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 				_main.view.ride()
 				await wait(float(options["ride"]))
 	await wait(1.2)
+
+
+## stand=empty|route|stars|game(놀이 푯말의 종이) · lay|run|hide|seek(걸어 다니며). fuel=<상자> old(옮겨서 달라진 길) kinds games(고르는 쪽) note=<기록> friend(놀러 온 친구가 본 것)
+func _hang_play(garden: Node3D, options: Dictionary) -> void:
+	var view: Node = _main.view
+	var act: String = options["stand"]
+	var state: Dictionary = _main.session.state()
+	var at := Vector2.from_angle(float(options.get("at", -1.2)))
+	var id := -1
+	for step: int in range(80):
+		var spot := at.rotated(step * 0.13) * (40.0 + step * 0.2)
+		if garden.why_not("playstand", spot, int(options.get("turn", 0))).is_empty():
+			id = int(state["home"]["next"])
+			_main.session.dispatch({"type": "HOME_PUT", "kind": "playstand", "at": garden.Home.pack(spot), "turn": int(options.get("turn", 0))})
+			break
+	await wait(0.4)
+	var stops: Array = garden.things.keys().filter(func(one: int) -> bool: return one != id and garden.things[one]["kind"] != "bouncer").slice(0, 4)
+	var hidden: Array = [[700, 0], [0, 600], [-600, 0], [0, -900]]
+	var play := {"id": id, "kind": act if act in ["route", "stars", "game"] else "route", "of": "", "tier": 1, "ease": 1, "mark": 352, "spots": stops, "fuel": int(options.get("fuel", 0)), "tries": 0, "wins": 0, "top": {}}
+	if act in ["stars", "seek"]:
+		play.merge({"kind": "stars", "mark": 4, "spots": hidden}, true)
+	elif act == "game":
+		play.merge({"of": str(options.get("of", "jegi")), "mark": 3, "spots": []}, true)
+	if options.has("old"):
+		play["mark"] = 0
+	if options.has("tries"):
+		play.merge({"tries": 7, "wins": 4, "top": {"mark": 3 if act != "route" else 318, "who": "sol.jupiter"}}, true)
+	if act not in ["empty", "lay", "hide"]:
+		state = _main.session.state()
+		state["home"]["plays"] = [play]
+		state["home"]["fuel_at"] = 0
+		state["tick"] = maxi(int(state["tick"]), _main.session.home.pace(state["home"]) * int(options.get("sun", 7)))
+		_main.session.router.restore(state)
+		await wait(0.3)
+	if options.has("friend"):
+		_main.session.shared = preload("res://src/link/shared_trip.gd").new().setup(_main.session, 1)
+	match act:
+		"lay", "hide", "run", "seek":
+			view._stand_before(id)
+			view._open_slip(act, id, [] if act in ["lay", "hide"] else play["spots"])
+			if act == "lay":
+				view.playing.spots = stops.slice(0, 2)
+				for index: int in range(2):
+					view.playing._mark(stops[index], "skyletter", 1.5)
+				view.playing.told.emit()
+			await wait(float(options.get("late", 1.0)))
+		"empty", "route", "stars", "game":
+			view.open_stand(id, str(options.get("note", "")))
+			if options.has("kinds"):
+				_main.sheet().show_kinds()
+			if options.has("games"):
+				_main.sheet().show_games()
+		"play":                       # of=<놀이> late=<시작하고 몇 초>
+			view.play_hung(id, str(options.get("of", "jegi")), int(options.get("tier", 1)))
+			await wait(1.0)
+			if options.has("late"):
+				_main.sheet().begin_now()
+				await wait(float(options["late"]))
 
 
 ## act=come(내려오는 중) · here(기다린다) · talk(부탁) · met(이루어졌다) · gift(선물 받기 전) · thanks(받은 다음) · sit(나란히 앉기) · book(방명록).  late=<초>

@@ -342,5 +342,85 @@ def guestbook():
     return dict(parts=dict(main=part(f, cell=0.030, ext=1.15, ao=0.3, center=(0, 0.85, 0), ground=0.0)))
 
 
-MODELS = dict(mole=mole, kiln=kiln, jar=jar, telescope=telescope, comet=comet, pallasite=pallasite, pit=pit, shaft=shaft, pond=pond, mirror=mirror, compass=compass, hourglass=hourglass, marsglobe=marsglobe,
+def playstand():
+    """놀이 푯말: 지붕을 인 게시판에 별과 화살표를 그린 종이를 걸고, 앞에는 보상 상자를 두었다"""
+    f = Field(0.006)
+    f.add(cyl((0, 0.05, -0.10), 1.10, 0.05, 0.04), '#cfc7b8', 0, 0.01)
+    for s in (-1, 1):
+        f.add(cap((s * 0.74, 0.0, 0.22), (s * 0.74, 2.02, 0.22), 0.085), WOODD, 0.01, 0.010)
+    f.add(box((0, 1.38, 0.20), (0.72, 0.50, 0.050), 0.03), WOOD, 0.01, 0.010)
+    for s in (-1, 1):
+        f.add(rot(box((s * 0.47, 2.16, 0.14), (0.58, 0.055, 0.30), 0.04), (0, 0, s * -24), (s * 0.47, 2.16, 0.14)), RED, 0.02, 0.010)
+    f.add(sphere((0, 2.48, 0.14), 0.10), MUSTARD, 0.01, 0.006)
+    f.add(rot(box((-0.30, 1.42, 0.135), (0.30, 0.36, 0.020), 0.012), (0, 0, 4), (-0.30, 1.42, 0.135)), WHITE, 0.0, 0.004)
+    f.add(rot(box((0.36, 1.36, 0.135), (0.26, 0.31, 0.020), 0.012), (0, 0, -5), (0.36, 1.36, 0.135)), CREAM, 0.0, 0.004)
+    f.add(slab(star5(0.215, 0.105), (-0.30, 1.42, 0.112), 0.030, 0.010), MUSTARD, 0.0, 0.004)
+    f.add(cap((0.24, 1.24, 0.115), (0.44, 1.46, 0.115), 0.032), RED, 0.0, 0.004)
+    f.add(cap((0.44, 1.46, 0.115), (0.44, 1.30, 0.115), 0.032), RED, 0.0, 0.004)
+    f.add(cap((0.44, 1.46, 0.115), (0.29, 1.46, 0.115), 0.032), RED, 0.0, 0.004)
+    for x, y in ((-0.33, 1.74), (0.33, 1.63)):
+        f.add(sphere((x, y, 0.10), 0.042), BLUE, 0.0, 0.004)
+    f.add(box((0, 0.36, -0.52), (0.46, 0.26, 0.29), 0.05), '#a9764a', 0.0, 0.010)
+    lid = lambda p: np.maximum(cap((-0.44, 0.60, -0.52), (0.44, 0.60, -0.52), 0.30)(p), 0.60 - p[:, 1])
+    f.add(inter(lid, box((0, 0.75, -0.52), (0.47, 0.30, 0.40), 0.04)), '#a9764a', 0.0, 0.010)
+    f.add(box((0, 0.60, -0.52), (0.49, 0.035, 0.32), 0.02), BRASS, 0.0, 0.006)
+    for s in (-1, 1):
+        f.paint(lambda p, s=s: np.maximum(np.abs(p[:, 0] - s * 0.30) - 0.050, box((0, 0.55, -0.52), (0.52, 0.52, 0.36), 0.04)(p)), RED, 0.010, 0.9)
+    f.add(cyl((0, 0.56, -0.835), 0.075, 0.03, 0.02, axis='z'), BRASS, 0.0, 0.004)
+    return dict(parts=dict(main=part(f, cell=0.032, ext=1.40, ao=0.35, center=(0, 1.2, 0), ground=0.0)))
+
+
+def star5(big, small):
+    """꼭짓점 다섯인 별의 납작한 모양(slab 에 넣는 2차원 거리)"""
+    def shape(x, y):
+        turn = (np.arctan2(x, y) / (2 * np.pi) * 5 + 0.5) % 1.0 - 0.5
+        far = np.hypot(x, y)
+        edge = big + (small - big) * np.abs(turn) * 2
+        return (far - edge) * 0.72
+    return shape
+
+
+def bouncer():
+    """방방: 땅에 낮게 깔린 둥근 뜀판. 여기서 뛰면 높이 튀어 오른다"""
+    f = Field(0.005)
+    f.add(torus((0, 0.050, 0), 1.18, 0.120), RED, 0.0, 0.010)
+    f.paint(lambda p: np.maximum(np.abs(((np.arctan2(p[:, 0], p[:, 2]) / (2 * np.pi) * 12) % 1.0) - 0.5) - 0.25, 1.02 - np.hypot(p[:, 0], p[:, 2])), CREAM, 0.010, 1.0)
+    f.cut(below(-0.02), 0.0)
+    f.add(cyl((0, 0.065, 0), 1.08, 0.030, 0.01), '#3f6f9f', 0.0, 0.008)
+    f.paint(lambda p: np.maximum(star5(0.52, 0.25)(p[:, 0], p[:, 2]), 0.03 - p[:, 1]), MUSTARD, 0.008, 1.0)
+    f.paint(lambda p: np.maximum(np.abs(np.hypot(p[:, 0], p[:, 2]) - 0.80) - 0.035, 0.03 - p[:, 1]), '#7fb0d6', 0.008, 0.9)
+    return dict(parts=dict(main=part(f, cell=0.034, ext=1.40, ao=0.25, center=(0, 0.1, 0), ground=0.0)))
+
+
+def stargate():
+    """별문: 쇠를 두드려 만든 둥근 테에 수정을 박고, 돌 두 단 위에 세웠다. 안쪽의 일렁이는 문은 화면이 그린다"""
+    f = Field(0.006)
+    iron, dark, quartz, rose = '#54647a', '#3a4659', '#dcd8f6', '#f4d3dc'
+    up, far = 1.72, 1.56
+    f.add(cyl((0, 0.07, 0), 1.62, 0.09, 0.05), '#b9b2a6', 0, 0.012)
+    f.add(cyl((0, 0.20, 0), 1.20, 0.09, 0.05), '#cfc7b8', 0.0, 0.012)
+    f.add(torus((0, up, 0), far, 0.150, axis='z', sq=(1, 1)), iron, 0.0, 0.010)
+    turn = lambda p: np.arctan2(p[:, 0], p[:, 1] - up) / (2 * np.pi)
+    hoop = torus((0, up, 0), far, 0.150, axis='z', sq=(1, 1))
+    f.paint(lambda p: np.maximum(np.maximum(np.abs(((turn(p) * 24) % 1.0) - 0.5) - 0.10, far - 0.02 - np.hypot(p[:, 0], p[:, 1] - up)), hoop(p) - 0.02), dark, 0.010, 0.8)
+    for n in range(12):
+        a = 2 * np.pi * (n + 0.5) / 12
+        x, y = np.sin(a), np.cos(a)
+        if y < -0.80:
+            continue
+        at = (x * (far + 0.12), up + y * (far + 0.12), 0)
+        f.add(cyl(at, 0.115, 0.185, 0.03, axis='z'), BRASS, 0.0, 0.006)
+        for near, end, wide, tip in ((0.10, 0.27, 0.125, 0.125), (0.27, 0.36, 0.125, 0.050)):      # 짧고 도톰한 수정. 뾰족하면 가시로 보인다
+            f.add(cone((x * (far + near), up + y * (far + near), 0), (x * (far + end), up + y * (far + end), 0), wide, tip), quartz if n % 2 else rose, 0.0, 0.004)
+    f.add(slab(star5(0.34, 0.165), (0, up + far + 0.02, 0), 0.230, 0.030), MUSTARD, 0.0, 0.006)
+    for s in (-1, 1):
+        f.add(chain([(s * 1.30, 0.06, 0), (s * 1.42, 0.52, 0), (s * 1.62, 1.04, 0)], [0.22, 0.17, 0.10]), dark, 0.03, 0.010)
+        f.add(sphere((s * 1.30, 0.20, 0), 0.24), BRASS, 0.0, 0.006)
+        f.add(box((0, 0.215, s * 1.17), (0.30, 0.085, 0.055), 0.02), WHITE, 0.0, 0.004)
+        f.add(cap((-0.24, 0.275, s * 1.235), (0, 0.205, s * 1.235), 0.018), RED, 0.0, 0.003)
+        f.add(cap((0.24, 0.275, s * 1.235), (0, 0.205, s * 1.235), 0.018), RED, 0.0, 0.003)
+    return dict(parts=dict(main=part(f, cell=0.036, ext=2.30, ao=0.35, center=(0, 1.75, 0), ground=0.0)))
+
+
+MODELS = dict(stargate=stargate, playstand=playstand, bouncer=bouncer, mole=mole, kiln=kiln, jar=jar, telescope=telescope, comet=comet, pallasite=pallasite, pit=pit, shaft=shaft, pond=pond, mirror=mirror, compass=compass, hourglass=hourglass, marsglobe=marsglobe,
               longbench=bench, picnicmat=mat, guestbook=guestbook)

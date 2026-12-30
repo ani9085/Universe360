@@ -1,5 +1,5 @@
 extends RefCounted
-## 내 행성에 놓는 물건 마흔세 가지. 여덟 가지와 손님맞이 셋은 처음부터 있고, 열여섯 가지는 이웃과 아는 사이가 되면 선물로 받고, 가마는 땅을 처음 파면 생기고, 열다섯 가지는 가마에서 만든다.
+## 내 행성에 놓는 물건 마흔다섯 가지. 여덟 가지와 손님맞이 다섯은 처음부터 있고, 열여섯 가지는 이웃과 아는 사이가 되면 선물로 받고, 가마는 땅을 처음 파면 생기고, 열다섯 가지는 가마에서 만든다.
 ## model 모형, size 크기, room 둘레에 비워 둘 반지름(0.1 m), from 선물하는 이웃이 사는 곳, voice 오르골에서 내는 소리, guest 손님맞이 쪽에 두는 것, one 하나만 놓을 수 있는 큰 것,
 ## made 가마에 넣는 재료 둘, tale 만들면 읽는 이야기(실제 사실. 근거는 docs/data-sources.md).
 
@@ -19,6 +19,8 @@ const THINGS := {
 	"bench": {"name": "긴 의자", "model": "longbench", "size": 2.6, "room": 42, "voice": "wood", "guest": true},
 	"mat": {"name": "소풍 돗자리", "model": "picnicmat", "size": 2.8, "room": 50, "voice": "round", "guest": true},
 	"guestbook": {"name": "방명록", "model": "guestbook", "size": 3.0, "room": 31, "voice": "pluck", "guest": true, "one": true},
+	"playstand": {"name": "놀이 푯말", "model": "playstand", "size": 3.0, "room": 36, "voice": "drum", "guest": true},
+	"bouncer": {"name": "방방", "model": "bouncer", "size": 3.0, "room": 42, "voice": "round", "guest": true},
 	"laurel": {"name": "계수나무", "model": "laurel", "size": 3.4, "room": 32, "voice": "wood", "from": "sol.earth.moon"},
 	"rover": {"name": "탐사차", "model": "rover", "size": 3.0, "room": 38, "voice": "drum", "from": "sol.mars"},
 	"clock": {"name": "시계탑", "model": "clocktower", "size": 2.2, "room": 50, "voice": "bell", "from": "sol.venus", "one": true},

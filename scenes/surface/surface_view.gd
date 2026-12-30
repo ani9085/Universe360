@@ -82,6 +82,11 @@ const Guest := preload("res://scenes/surface/guest.gd")
 const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
 const SeatSheet := preload("res://scenes/ui/seat_sheet.gd")
 const VisitorsSheet := preload("res://scenes/ui/visitors_sheet.gd")
+const StandPlay := preload("res://scenes/surface/stand_play.gd")
+const Stand := preload("res://src/home/stand.gd")
+const PlaySheet := preload("res://scenes/ui/play_sheet.gd")
+const PlaySlip := preload("res://scenes/ui/play_slip.gd")
+const Race := preload("res://src/content/race.gd")
 const REST_REACH := 23.0       ## 앉아 쉬는 동안의 카메라 거리(m)
 const COUNTS: Array = ["셋", "둘", "하나", "출발!"]
 const POSE_EVERY := 0.08       ## 걷는 동안 내 자리를 친구들에게 알리는 사이(초)
@@ -107,6 +112,7 @@ var _hill_wait: Tween         ## 산을 가리키기까지 기다리는 시간
 var _hill_shown := false      ## 이번 이야기에서 산을 이미 가리켰는가
 var garden: Node3D            ## 내 행성에 놓아 둔 물건들. 내 행성이 아니면 null
 var guest: Node3D             ## 내 행성에 놀러 온 손님. 내 행성이 아니면 null
+var playing: Node3D           ## 놀이 푯말의 놀이를 만들거나 하는 자리. 내 행성이 아니면 null
 var resting := -1             ## 앉아 쉬고 있는 의자의 번호. 서 있으면 -1
 var riding: Node3D            ## 하늘에서 행성 오르골을 듣는 장면. 듣는 중이 아니면 null
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
@@ -243,6 +249,12 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		guest = Guest.new()
 		add_child(guest)
 		guest.setup(self, session, garden, folk, walker, func() -> bool: return _landing or _talking >= 0 or resting >= 0 or riding != null)
+		guest.tried.connect(_tell_tried)
+		playing = StandPlay.new().setup(garden, world, walker)
+		add_child(playing)
+		playing.over.connect(_play_over)
+		walker.mats = garden.mats
+		walker.bounced.connect(_bounce)
 	if Schema.bond_of(state, _place)["dug"]:
 		_put_chest(_buried, true)
 	_letter = LetterAct.new()
@@ -305,6 +317,7 @@ func on_sheet_closed() -> void:
 	_get_up()
 	if garden != null:
 		garden.drop()
+		playing.clear()
 	if gazing != null:
 		_main.blink(_fold_sky)
 	if _talking >= 0:
@@ -817,6 +830,9 @@ func open_map_sheet() -> void:
 
 ## 가까워질수록 온도계가 오르고, 걷는 동안 똑딱 소리가 빨라진다.
 func _feel_warmth(delta: float) -> void:
+	if playing != null and playing.mode == "seek":
+		_main.hud.show_hunt(playing.warm, false)
+		return
 	var step := -1
 	if not _landing and not _digging and _main.sheet() == null and _session.bond.hunting(_session.state(), _place):
 		var far: float = walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y))
@@ -1057,6 +1073,10 @@ func _process(delta: float) -> void:
 		if garden != null:
 			garden.sync(_session.state())
 			guest.sync(_session.state())
+			walker.mats = garden.mats
+			if playing.broken():
+				_main.close_sheet()
+				_main.toast(Say.t("그사이에 길이 달라졌어요."))
 		if not _boxed and stage == null and _session.balance.has_box(_place, Schema.bond_of(_session.state(), _place)):
 			_raise_box()
 		if crew != null:
@@ -1100,6 +1120,7 @@ func _process(delta: float) -> void:
 		if _inking and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			_lift_pen()                   # 종이 위에서 손을 떼어 뗀 소식이 여기까지 오지 않았다
 		garden.aim(walker)
+		playing.update(delta)
 	world.follow(walker.camera.global_transform, walker.normal if arrival == null else arrival.up, walker.hero.global_position, delta)
 	var feet: Array = [Vector4(walker.hero.global_position.x, walker.hero.global_position.y, walker.hero.global_position.z, 2.5)]
 	for one: Dictionary in folk.people + _friends:
@@ -1285,7 +1306,9 @@ func _wanted() -> int:
 
 func _show_pins() -> void:
 	var pins: Array = []
-	if not _landing and _talking < 0 and floor_.id.is_empty() and not _main.overlay_open():
+	if playing != null and not playing.mode.is_empty():
+		pins = playing.pins()
+	elif not _landing and _talking < 0 and floor_.id.is_empty() and not _main.overlay_open():
 		var state: Dictionary = _session.state()
 		var target := _wanted()
 		# 첫 편지를 받을 때까지는 국장님만 가리킨다. 돌림판과 보따리와 별길은 그다음에 이름을 알린다
@@ -1344,6 +1367,8 @@ func _show_pins() -> void:
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	var covers: Array = _main.hud.covers()
+	if playing != null and not playing.mode.is_empty() and _main.sheet() != null:
+		covers.append(_main.sheet().panel.get_global_rect())
 	if announcing:
 		covers.append(_title.get_global_rect().grow(10.0))
 	if not pins.is_empty() and walker.hero.is_visible_in_tree():
@@ -1706,7 +1731,7 @@ func play_game(index: int, forced_tier: int = -1, other: String = "", bundle: bo
 
 
 ## 착륙장을 놀이 무대로 바꾼다. 로켓과 걷던 인형들은 잠깐 자리를 비운다.
-func _enter_stage(index: int, person: Dictionary, host: String = "") -> void:
+func _enter_stage(index: int, person: Dictionary, host: String = "", from: String = "") -> void:
 	_leave_stage()
 	# 별 보기에서 돌아오는 동안 놀이가 시작되면 새 카메라를 넘겨주기 전에 밤하늘부터 접는다.
 	_leave_gaze()
@@ -1718,7 +1743,7 @@ func _enter_stage(index: int, person: Dictionary, host: String = "") -> void:
 	stage = Stage.new()
 	add_child(stage)
 	stage.setup(world, {
-		"place": _place, "hero": hero, "person": person, "index": index, "people": _session.worlds.neighbours(_place, _session.captain_id()),
+		"place": _place if from.is_empty() else from, "hero": hero, "person": person, "index": index, "people": _session.worlds.neighbours(_place if from.is_empty() else from, _session.captain_id()),
 		"helmet": world.look.get("helmet", true) and hero not in ["dalgrak", "kkomul"],
 		"gravity": _session.worlds.weight(_place, gravity),
 	})
@@ -1803,6 +1828,10 @@ func _stage_hides() -> Array:
 		all.append(_rack)
 	if crew != null:
 		all.append(crew)
+	if garden != null:
+		for id: int in garden.things:
+			all.append(garden.things[id]["node"])
+		all.append_array(garden.laid.standing())
 	for friend: Dictionary in _friends:
 		all.append(friend["node"])
 	for thing: Dictionary in _hidden:
@@ -1866,6 +1895,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		put_down()
 	elif garden != null and not garden.pen.is_empty() and event.is_action_pressed("u360_use"):
 		garden.pace(walker)
+	elif playing != null and not playing.mode.is_empty() and event.is_action_pressed("u360_use"):
+		_play_act()
 	elif garden != null and garden.hole >= 0 and _main.sheet() is GardenSheet and event.is_action_pressed("u360_use"):
 		_main.sheet().deeper()
 	elif event.is_action_pressed("u360_use"):
@@ -2095,6 +2126,8 @@ func _walk_to_person(index: int) -> void:
 func _walk_to_pin(key: String) -> bool:
 	if key.is_empty():
 		return false
+	if playing != null and not playing.mode.is_empty():
+		return playing.walk(key)
 	if key == "post":
 		if _wanted() < 0:
 			return false
@@ -2207,6 +2240,8 @@ func use_thing(id: int) -> void:
 	match garden.things[id]["kind"]:
 		"bench", "mat":
 			rest_on(id)
+		"playstand":
+			open_stand(id)
 		"guestbook":
 			_hide_title()
 			var sheet := VisitorsSheet.new()
@@ -2270,6 +2305,181 @@ func _get_up() -> void:
 		here = (thing["flat"] as Vector2) + front.normalized() * (float(HomeThings.of(thing["kind"])["room"]) * 0.1 + 1.0) + (here - (thing["flat"] as Vector2)) * 0.6
 	walker.rise(here)
 	walker.step_aside()
+
+
+# ── 놀이 푯말 ──
+
+## 푯말의 종이를 편다. note 는 방금 한 놀이의 결과
+func open_stand(id: int, note: String = "") -> void:
+	if _landing or garden == null or not garden.things.has(id):
+		return
+	_hide_title()
+	var sheet := PlaySheet.new()
+	sheet.setup_play(_main, id, note)
+	sheet.wants_move.connect(func() -> void:
+		_main.close_sheet()
+		decorate(id)
+	)
+	sheet.wants_make.connect(func(kind: String) -> void: _play_on_foot("lay" if kind == "route" else "hide", id))
+	sheet.wants_game.connect(func(of: String, tier: int) -> void: _main.blink(play_hung.bind(id, of, tier), true))
+	sheet.wants_play.connect(play_stand.bind(id))
+	_main.open_sheet(sheet)
+
+
+## 걸려 있는 놀이를 한다
+func play_stand(id: int) -> void:
+	var play := Stand.of(_session.state(), id)
+	match play.get("kind", ""):
+		"route": _play_on_foot("run", id, play["spots"])
+		"stars": _play_on_foot("seek", id, play["spots"])
+		"game": _main.blink(play_hung.bind(id, play["of"], play["tier"]), true)
+
+
+## 걸어 다니며 하는 일을 시작한다. 달리기와 찾기는 늘 푯말 앞에서 떠난다
+func _play_on_foot(mode: String, id: int, spots: Array = []) -> void:
+	_main.close_sheet()
+	if mode in ["run", "seek"]:
+		_main.blink(func() -> void:
+			if garden.things.has(id):
+				_stand_before(id)
+				_open_slip(mode, id, spots)
+		, true)
+	else:
+		_open_slip(mode, id, spots)
+
+
+func _open_slip(mode: String, id: int, spots: Array) -> void:
+	playing.begin(mode, id, spots)
+	var slip := PlaySlip.new()
+	slip.setup_slip(_main, playing)
+	slip.wants_act.connect(_play_act)
+	slip.wants_finish.connect(_play_finish)
+	_main.open_sheet(slip, false)
+
+
+## 푯말 앞에 푯말을 등지고 선다
+func _stand_before(id: int) -> void:
+	var stood: Transform3D = garden.things[id]["stood"]
+	var flat: Vector2 = garden.things[id]["flat"]
+	var front := (PlanetMap.from_sphere(stood * Vector3(0, 0, -2.0)) - flat).normalized()
+	walker.put(flat + front * (float(HomeThings.of(Stand.KIND)["room"]) * 0.1 + 2.0), front)
+	walker.step_aside()
+
+
+func _play_act() -> void:
+	var trouble: String = playing.act()
+	if not trouble.is_empty():
+		Sfx.play("error", 0.6)
+		_main.toast(trouble)
+
+
+## 다 골랐으면 달려 보고, 다 숨겼으면 바로 건다
+func _play_finish() -> void:
+	if not playing.enough():
+		return
+	var id: int = playing.stand
+	var spots: Array = playing.spots.duplicate(true)
+	if playing.mode == "lay":
+		_play_on_foot("run", id, spots)
+		return
+	_main.close_sheet()
+	_hang(id, {"kind": "stars", "mark": spots.size(), "spots": spots}, Say.t("별을 다 숨겼어요. 손님이 찾으러 올 거예요."))
+
+
+## 땅 위의 놀이가 끝났다
+func _play_over(mark: int) -> void:
+	var id: int = playing.stand
+	var spots: Array = playing.spots.duplicate(true)
+	_main.close_sheet()
+	walker.hero.cheer(1.4)
+	var play := Stand.of(_session.state(), id)
+	if not _session.visiting() and (play.get("kind") != "stars"):
+		_hang(id, {"kind": "route", "mark": mark, "spots": spots}, Say.t("내 기록 %s, 푯말에 걸었어요."))
+	else:
+		_report(id, mark)
+
+
+## 있는 놀이를 푯말에서 한다. 상대는 와 있는 손님이고, 없으면 그 놀이를 가르쳐 준 마을의 이웃이다
+func play_hung(id: int, of: String, tier: int) -> void:
+	if not Games.has(of) or not garden.things.has(id):
+		return
+	var from: String = Race.HOMES[of]
+	var index := 0
+	var visitor: Dictionary = Guest.of(_session.state())
+	if not visitor.is_empty() and guest.ready_to_talk():
+		from = visitor["from"]
+		index = visitor["who"]
+	var person: Dictionary = _session.worlds.neighbour(from, index, _session.captain_id())
+	_enter_stage(index, person, "", from)
+	var game := Games.create(of)
+	game.setup_game(_main, {"place": from, "ground": _place, "solo": true, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": tier})
+	game.finished.connect(func(stars: int) -> void:
+		_main.hush(false)
+		_main.close_sheet()
+		if stars < 0 or not garden.things.has(id):
+			return
+		if _session.visiting():
+			_report(id, stars)
+		elif stars == 0:
+			open_stand(id, Say.t("별을 하나도 못 땄어요. 다시 해 볼까요?"))
+		else:
+			_hang(id, {"kind": "game", "of": of, "tier": tier, "mark": stars}, Say.t("내 기록 %s, 푯말에 걸었어요."))
+	)
+	game.wants_fresh.connect(func() -> void: _main.blink(play_hung.bind(id, of, tier), true))
+	_main.open_sheet(game)
+	_main.hush(game.quiet_music)
+
+
+## 놀이를 건다. 같은 놀이를 다시 했으면 더 나은 기록만 남는다. told 의 %s 에는 기록이 들어간다
+func _hang(id: int, made: Dictionary, told: String) -> void:
+	var command := {"type": "HOME_HANG", "id": id, "of": "", "tier": 0, "ease": 1, "spots": []}.merged(made, true)
+	var old := Stand.of(_session.state(), id)
+	if not old.is_empty() and ["kind", "of", "tier", "spots"].all(func(key: String) -> bool: return old[key] == command[key]):
+		command["ease"] = old["ease"]
+		if Stand.ready(old) and Stand.better(command, old["mark"], command["mark"]):
+			open_stand(id, Say.t("이번에는 %s. 먼저 세운 기록이 더 좋아서 그대로 둘게요.") % PlaySheet.mark_words(command, command["mark"]))
+			return
+	var done: Dictionary = _session.dispatch(command)
+	if not done["ok"]:
+		_main.toast(done["message"])
+		return
+	Sfx.play("mission", 0.7)
+	open_stand(id, told % PlaySheet.mark_words(command, command["mark"]) if "%s" in told else told)
+
+
+## 놀러 온 친구가 한 놀이의 기록을 알린다
+func _report(id: int, mark: int) -> void:
+	var play := Stand.of(_session.state(), id)
+	if not Stand.ready(play):
+		return
+	var won := Stand.beats(play, mark)
+	if not _session.visiting():
+		open_stand(id)
+		return
+	var done: Dictionary = _session.dispatch({"type": "HOME_PLAY", "id": id, "mark": mark, "who": _session.hero_id()})
+	if not done["ok"]:
+		_main.toast(done["message"])
+		return
+	Sfx.play("mission" if won else "good", 0.7)
+	walker.hero.feel("wow" if won else "oops", 2.6)
+	open_stand(id, (Say.t("이겼어요! 내 기록은 %s.") if won else Say.t("아쉬워요. 내 기록은 %s.")) % PlaySheet.mark_words(play, mark))
+
+
+## 놀러 온 이웃이 놀이를 해 봤다
+func _tell_tried(_id: int, won: bool) -> void:
+	var name_: String = folk.people[0]["name"] if not folk.people.is_empty() else ""
+	_main.news((Say.t("%s 놀이 푯말에서 이겼어요!") if won else Say.t("%s 놀이 푯말의 놀이를 해 봤어요.")) % Korean.josa(name_, "이"), "gift" if won else "info")
+
+
+## 방방이 움푹 들어갔다 튕겨 준다
+func _bounce(mat: Dictionary) -> void:
+	Sfx.play("pop", 0.55, 0.8)
+	var node: Node3D = garden.things[mat["id"]]["node"]
+	if Settings.value("calm"):
+		return
+	var stood: Transform3D = garden.things[mat["id"]]["stood"]
+	node.transform = stood * Transform3D(Basis.from_scale(Vector3(1.03, 0.55, 1.03)), Vector3.ZERO)
+	node.create_tween().tween_property(node, "transform", stood, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 # ── 내 행성 꾸미기 ──

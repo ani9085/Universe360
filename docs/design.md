@@ -234,13 +234,20 @@
   - **들어주면** 그 별에서 나는 재료 둘과 친밀도와 연료를 받고, 손님이 우주 이야기를 하나 들려준다. 들어주지 않아도 벌은 없다. "다음에 들어줄게요"라고 하면 돌아갔다가 다른 이웃이 온다. 손님과 손님 사이는 2분 30초를 비워 둔다.
   - **함께 쉰다**: 긴 의자와 소풍 돗자리는 앉는 물건이다. 앉으면 화면이 천천히 돌며 행성을 보여 주고, 손님이 곁에 와 앉는다. 토성의 고리와 천왕성의 썰매는 나란히 앉으면 주인공과 겹쳐서 곁에 서 있는다.
   - **방명록**: 다녀간 마을의 우표가 붙는 물건이다. 스물다섯 칸 가운데 어디가 비었는지 보인다. 함께 여행하는 친구도 펴 보고, 의자에도 앉는다.
+- **놀이 푯말과 보상 상자**: 내 행성에 놀이를 걸어 두면 손님과 친구가 와서 한다. 셋까지 놓는다.
+  - **걸 수 있는 것은 셋이다**: 들를 곳을 차례로 정해 달리는 배달 길, 별 셋에서 다섯을 숨기는 숨긴 별 찾기, 이미 있는 놀이 열둘 가운데 하나. 글을 적는 칸은 없다.
+  - **주인이 먼저 해 본다**: 주인이 끝까지 해낸 기록이 걸린다. 그래서 아무도 못 깨는 놀이가 없다. 더 쉽게 하고 싶으면 봐주기를 고른다(기록만큼, 조금, 아주 넉넉히). 길가의 물건을 옮기면 길이 달라졌다고 알리고 다시 달리게 한다.
+  - **상자의 연료는 주인의 햇빛 모으개에서 온다**: 없던 연료가 생기지 않는다. 이긴 친구는 연료 꾸러미를 받고, 자기 여행으로 돌아가면 배에 실린다. 친구의 저장은 함께 여행하는 동안 고치지 않는다.
+  - **진 사람에게 벌은 없다**: 다시 해 보면 된다. 혼자 할 때는 놀러 온 이웃이 푯말에 가서 해 보고, 해 본 손님의 수와 가장 좋은 기록이 푯말에 남는다.
+  - 놀이가 열리는 동안에는 푯말 둘레의 물건과 울타리와 등불 줄을 치워 둔다. 길과 시내와 산은 그대로여서, 어디서 놀고 있는지 보인다.
+- **방방**: 올라가면 저절로 튀어 오르는 물건이다. 단추가 없다.
 - **햇빛 모으개**: 착륙장 곁에 처음부터 있다. 별에 가까울수록 연료가 빨리 모이고, 스물넷에서 멈춘다. 오래 두어도 잃는 것이 없다.
 - **행성 오르골**: 하늘로 물러나 행성을 돌리면, 놓은 물건이 차례로 울린다. 물건마다 나무, 유리, 종, 북, 현의 소리가 있고, 착륙장에서 가까울수록 높은 음이다. 물건을 옮기면 곡이 바뀐다.
 - **이름**: 이름표처럼 낱말 띠를 돌려 짓거나 직접 적는다. 직접 적은 이름은 이 기기에만 남고, 함께 여행하는 친구에게는 낱말로 지은 이름이 보인다.
 - **주인과 손님**: 저장 하나에 별 하나다. 함께 여행할 때는 방을 연 선장이 주인이고 친구는 구경한다. 온 세계가 한 지도를 나누어 쓰지는 않는다. 그러려면 서버가 있어야 한다(`docs/ideas.md` 5번).
 - **진짜 별은 차지하지 않는다**: 외계행성 6,460곳은 누구의 것도 아니고 모두가 찾아간다.
 
-별 모으기는 `scenes/ui/star_birth.gd`와 `scenes/common/dust_cloud.gd`, 별과 행성의 셈은 `src/content/own_world.gd`, 물건은 `src/content/home_things.gd`, 선은 `src/content/home_lines.gd`(생김새는 `scenes/surface/laid.gd`), 규칙은 `src/home/home.gd`, 화면은 `scenes/ui/home_sheet.gd`(빚기), `garden_sheet.gd`(꾸미기), `ride_sheet.gd`와 `scenes/surface/music_ride.gd`(오르골), 손님은 `src/content/home_guests.gd`(부탁과 말), `scenes/surface/guest.gd`(오가고 앉기), `scenes/ui/guest_sheet.gd`, `seat_sheet.gd`, `visitors_sheet.gd`에 있다.
+별 모으기는 `scenes/ui/star_birth.gd`와 `scenes/common/dust_cloud.gd`, 별과 행성의 셈은 `src/content/own_world.gd`, 물건은 `src/content/home_things.gd`, 선은 `src/content/home_lines.gd`(생김새는 `scenes/surface/laid.gd`), 규칙은 `src/home/home.gd`, 화면은 `scenes/ui/home_sheet.gd`(빚기), `garden_sheet.gd`(꾸미기), `ride_sheet.gd`와 `scenes/surface/music_ride.gd`(오르골), 손님은 `src/content/home_guests.gd`(부탁과 말), `scenes/surface/guest.gd`(오가고 앉기), `scenes/ui/guest_sheet.gd`, `seat_sheet.gd`, `visitors_sheet.gd`, 놀이 푯말은 `src/home/stand.gd`(규칙), `scenes/surface/stand_play.gd`(걸어 다니며 하는 놀이), `scenes/ui/play_sheet.gd`와 `play_slip.gd`에 있다.
 
 ### 이웃의 말
 

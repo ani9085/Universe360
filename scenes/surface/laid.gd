@@ -31,6 +31,7 @@ const SAG := 1.2
 const BULBS := 5
 const HUES: Array = ["#ffd277", "#ff9d6e", "#ffe9b0", "#f7b7a3", "#ffd277"]
 const POP := 0.28                 ## 새 조각이 돋아나는 시간(초)
+const STANDING := ["post", "rail", "gate", "pole", "wire", "bulb"]
 const LAMPS := 3                  ## 밤에 곁의 등불에 켜는 진짜 빛의 수
 
 var solid: Array = []             ## 등불 기둥이 막는 자리(walls 와 같은 꼴)
@@ -893,6 +894,11 @@ func _grow() -> void:
 		if share < 1.0:
 			left.append(one)
 	_growing = left
+
+
+## 서 있는 것들(울타리와 등불 줄). 이 자리에서 놀이를 하는 동안 치워 둔다
+func standing() -> Array:
+	return STANDING.filter(func(name_: String) -> bool: return _pieces.has(name_) and _many.has(name_)).map(func(name_: String) -> Node3D: return _many[name_])
 
 
 ## 놓인 조각의 수

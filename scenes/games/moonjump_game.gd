@@ -53,7 +53,7 @@ func info() -> Dictionary:
 
 
 func prepare() -> void:
-	var real: Variant = _main.session.catalog.get_body(place).get("surface_gravity_ms2")
+	var real: Variant = _main.session.catalog.get_body(ground).get("surface_gravity_ms2")
 	jump = Jump.new().setup(tier, easy, float(real) if real != null else 1.624)
 	var long := (Jump.RUN + FAR) * Jump.SHOW
 	var found: Array = stage.pick_run(long, 15.0, 28.0, 28.0 + 30.0 * Jump.SHOW * 0.55)          # 물러서서 견줄 때의 카메라 자리까지(_aim)
@@ -364,7 +364,7 @@ func _next() -> void:
 
 
 func _counts() -> bool:
-	return place == MOON and not duo and not easy and not auto
+	return ground == MOON and not duo and not easy and not auto
 
 
 ## 둘이 뛰면 승부만으로는 얼마나 아까웠는지 알기 어렵다. 별 옆에 두 사람의 가장 먼 거리를 남긴다.

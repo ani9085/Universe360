@@ -17,6 +17,9 @@ const LatePeer := preload("res://src/dev/late_peer.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Home := preload("res://src/home/home.gd")
+const Stand := preload("res://src/home/stand.gd")
+const Records := preload("res://src/ui/records.gd")
+const PlaySheet := preload("res://scenes/ui/play_sheet.gd")
 const RADIUS := 160.0
 const TYPED := "수아별"          ## 선장이 직접 적은 행성 이름
 const ROUNDS := 7                 ## 시합 한 번에 일곱 놀이를 모두 해 본다
@@ -292,7 +295,16 @@ func _host_mine() -> void:
 	await _wait(6.0)
 	_ok(_main.view.resting >= 0, "의자에 앉아 쉰다")
 	_main.close_sheet()
-	await _wait(6.0)
+	# 배달 길을 걸고 햇빛 연료를 상에 담는다. 첫째 친구는 이기고 둘째 친구는 진다
+	_ok(_put("playstand"), "놀이 푯말 놓기")
+	await _wait(0.5)
+	var stand: int = _state()["home"]["things"][-1]["id"]
+	_ok(_main.session.dispatch({"type": "HOME_HANG", "id": stand, "kind": "route", "of": "", "tier": 0, "ease": 0, "mark": 300, "spots": [_state()["home"]["things"][0]["id"], _state()["home"]["things"][1]["id"]]})["ok"], "배달 길을 건다")
+	_ok(_main.session.dispatch({"type": "HOME_FILL", "id": stand})["ok"] and Stand.of(_state(), stand)["fuel"] > 0, "상자에 연료를 담는다(%d)" % int(Stand.of(_state(), stand)["fuel"]))
+	await _until(func() -> bool: return Stand.of(_state(), stand)["tries"] == 2, "친구 둘이 놀이를 했다", 40.0)
+	var play := Stand.of(_state(), stand)
+	_ok(play["wins"] == 1 and play["fuel"] == 0 and play["top"] == {"mark": 250, "who": play["top"].get("who", "")}, "이긴 친구가 상을 받아 가고 가장 빠른 기록이 남았다: %s" % [play])
+	await _wait(3.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _wait(6.0)
@@ -516,6 +528,23 @@ func _guest_mine(number: int) -> void:
 		_main.close_sheet()
 	await _until(func() -> bool: return not _state()["home"]["guest"].is_empty() and _state()["home"]["guest"]["done"], "선장이 부탁을 들어주었다", 60.0)
 	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people[0]["node"].seated > 0.9, "선장이 의자에 앉은 모습이 보인다", 60.0)
+	# 친구가 건 놀이를 하고, 이기면 받은 연료가 내 게임의 꾸러미에 남는다
+	await _until(func() -> bool: return _state()["home"]["plays"].size() == 1 and _state()["home"]["plays"][0]["fuel"] > 0, "선장이 건 놀이와 상이 내 화면에도 있다", 60.0)
+	if not _state()["home"]["plays"].is_empty():
+		var stand: int = _state()["home"]["plays"][0]["id"]
+		var prize: int = _state()["home"]["plays"][0]["fuel"]
+		var had := Records.parcels()
+		if number == 2:
+			await _until(func() -> bool: return Stand.of(_state(), stand)["tries"] == 1, "첫째 친구가 먼저 했다", 30.0)
+		else:
+			_main.view.open_stand(stand)
+			await _wait(1.0)
+			_ok(_main.sheet() is PlaySheet, "푯말의 종이를 편다")
+		_main.view._report(stand, 250 if number == 1 else 900)
+		await _until(func() -> bool: return Stand.of(_state(), stand)["tries"] == 2, "둘 다 놀이를 했다", 30.0)
+		await _wait(0.5)
+		_ok(Records.parcels() - had == (prize if number == 1 else 0), "이긴 친구만 상을 꾸러미로 받는다(%d)" % (Records.parcels() - had))
+		_main.close_sheet()
 	await _wait(1.0)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 60.0)

@@ -27,7 +27,7 @@ const BESIDE := 5.0              ## 물건 곁에 선 이의 발이 놓이는 �
 const LEANS := 0.35
 const SNAP := 5.0                  ## 같은 선의 끝에서 이만큼 가까이 긋기 시작하거나 끝내면 거기에 잇는다(m)
 const LAZY := 1.3                  ## 붓이 손끝을 이만큼 늦게 따라온다. 손이 떨려도 선은 매끈하다(m)
-const OPEN: Array = ["bench", "mat", "guestbook"]      ## 놀러 온 친구도 쓸 수 있는 물건
+const OPEN: Array = ["bench", "mat", "guestbook", "playstand"]      ## 놀러 온 친구도 쓸 수 있는 물건
 const RUB := "rub"                 ## 지우개
 const GOOD := Color("#fff3cf")
 const BAD := Color("#e0705c")
@@ -36,6 +36,7 @@ signal drawn                       ## 선 하나를 다 그었거나 지웠다
 signal changed                     ## 세운 것이 바뀌어 지나갈 수 없는 자리도 바뀌었다
 
 var solid: Array = []              ## 놓아 둔 물건이 막는 자리(walls 와 같은 꼴)
+var mats: Array = []               ## 밟으면 튀어 오르는 것. 막지 않는다
 var fixed: Array = []              ## 처음부터 있는 [오르골, 햇빛 모으개]
 var things: Dictionary = {}        ## id → {node, flat, kind, at, turn, spin[[조각, 빠르기]]}
 var kind := ""                     ## 지금 놓으려는 물건. 비어 있으면 놓는 중이 아니다
@@ -122,8 +123,12 @@ func sync(state: Dictionary, lively: bool = true) -> void:
 		things[id]["node"].queue_free()
 		things.erase(id)
 	solid = []
+	mats = []
 	for id: int in things:
-		solid.append_array(_circles(things[id]))
+		if things[id]["kind"] == "bouncer":
+			mats.append({"id": id, "way": PlanetMap.normal_at(things[id]["flat"].x, things[id]["flat"].y), "radius": 3.4, "high": 0.34})
+		else:
+			solid.append_array(_circles(things[id]))
 	_lay(lively)
 	solid.append_array(laid.solid)
 	_world.make_room(things.values().map(func(one: Dictionary) -> Dictionary: return {"flat": one["flat"], "radius": float(Things.of(one["kind"])["room"]) * 0.1}))
@@ -229,7 +234,7 @@ func uses(here: Vector2) -> Array:
 	var near := nearest(here)
 	if near >= 0 and (mine() or things[near]["kind"] in OPEN):
 		var one: Dictionary = things[near]
-		out.append({"kind": "thing", "index": near, "words": _call(one["kind"]), "far": 0.5 + _rim(one, here) / REACH * 0.5})
+		out.append({"kind": "thing", "index": near, "words": _call(one["kind"]), "far": 0.5 + rim(one, here) / REACH * 0.5})
 	if not mine():
 		return out
 	var sun: float = here.distance_to(_world.mat) / 10.0
@@ -249,6 +254,8 @@ func _call(what: String) -> String:
 			return Say.t("앉아서 쉬기")
 		"guestbook":
 			return Say.t("방명록 펴기")
+		"playstand":
+			return Say.t("놀이 푯말 보기")
 	return (Say.t("%s 살펴보기") if Things.is_dug(what) else Say.t("%s 옮기기")) % name_of(what)
 
 
@@ -258,7 +265,7 @@ func name_of(what: String) -> String:
 
 
 ## 물건의 가장자리까지 남은 거리(m)
-func _rim(one: Dictionary, here: Vector2) -> float:
+func rim(one: Dictionary, here: Vector2) -> float:
 	return maxf(PlanetMap.normal_at(here.x, here.y).angle_to(PlanetMap.normal_at(one["flat"].x, one["flat"].y)) * RADIUS - float(Things.of(one["kind"])["room"]) * 0.1, 0.0)
 
 
@@ -266,9 +273,9 @@ func nearest(here: Vector2) -> int:
 	var best := -1
 	var least := REACH
 	for id: int in things:
-		var rim := _rim(things[id], here)
-		if rim < least:
-			least = rim
+		var gap := rim(things[id], here)
+		if gap < least:
+			least = gap
 			best = id
 	return best
 

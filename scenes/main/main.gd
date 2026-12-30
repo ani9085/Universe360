@@ -1263,7 +1263,19 @@ func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = 
 	hud.set_place(kind)
 	view.call("setup", session, _view_ui, self)
 	_curtain()
+	_load_parcels.call_deferred()
 	_play_place(str(ship["body_id"]) if on_ground else "space")
+
+
+## 친구의 행성에서 놀이를 이겨 받은 연료를 내 배에 싣는다. 가득 차서 남은 것은 다음에 싣는다
+func _load_parcels() -> void:
+	if Records.parcels() <= 0 or session.shared != null or session.just_for_fun or Demo.on or not _in_game:
+		return
+	var state: Dictionary = session.state()
+	var fuel := mini(mini(Records.parcels(), session.home.box_most()), session.balance.fuel_capacity_for(state) - int(state["ship"]["fuel"]))
+	if fuel > 0 and session.dispatch({"type": "HOME_PARCEL", "fuel": fuel})["ok"]:
+		Records.add_parcel(-fuel)
+		news(Say.t("친구의 행성에서 받은 연료 %d, 배에 실었어요.") % fuel, "gift")
 
 
 ## 그곳의 음악과 배경 소리로 바꾼다. 공기가 없는 곳에서는 바깥 소리가 먹먹해진다.

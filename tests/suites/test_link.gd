@@ -194,7 +194,7 @@ static func _words(t: RefCounted) -> void:
 	for kind: String in Wire.SHAPES:
 		t.ok(kind in Wire.FROM_GUEST or kind in Wire.FROM_HOST, "%s 는 누군가 하는 말이다" % kind)
 	for type: String in Wire.GUEST_COMMANDS:
-		t.ok(type in Schema.SURFACE_COLONY_COMMANDS + Schema.REMOTE_COLONY_COMMANDS + Schema.SURFACE_BOND_COMMANDS + Schema.BOND_COMMANDS + Schema.LETTER_COMMANDS, "%s 는 있는 명령이다" % type)
+		t.ok(type in Schema.SURFACE_COLONY_COMMANDS + Schema.REMOTE_COLONY_COMMANDS + Schema.SURFACE_BOND_COMMANDS + Schema.BOND_COMMANDS + Schema.LETTER_COMMANDS + Schema.HOME_COMMANDS, "%s 는 있는 명령이다" % type)
 	for type: String in Schema.NAVIGATION_COMMANDS + ["CHOOSE_HERO", "SET_SPEED", "SET_PAUSED", "WRITE_CAPSULE", "OPEN_CAPSULE"]:
 		t.ok(not Wire.may_ask({"type": type}), "%s 는 선장만 한다" % type)
 	t.ok(not Wire.may_ask({}) and not Wire.may_ask({"type": 3}), "명령이 아닌 것은 부탁할 수 없다")

@@ -77,6 +77,9 @@ var board_size := Vector2(1080, 700)
 var _by_board := false           ## 양옆에 앉은 놀이만 화면을 맞출 때 카메라도 옮긴다
 var board_heed := Rect2()      ## 그림판 안에서 지금 봐야 할 자리. 말풍선이 덮지 않는다
 var place := ""
+var ground := "":              ## 발밑의 행성. 내 행성에서 이웃과 놀 때만 이웃의 마을(place)과 다르다
+	get: return place if ground.is_empty() else ground
+var _solo := false             ## 놀이 푯말의 놀이. 기록을 재는 것이라 둘이 하기를 고르지 않는다
 var _utter: Node
 var hero_id := "haru"
 var person: Dictionary = {}
@@ -199,6 +202,8 @@ func can_take(_who: int, _what: Dictionary) -> bool:
 func setup_game(main: Node, given: Dictionary) -> void:
 	_main = main
 	place = given["place"]
+	ground = given.get("ground", "")
+	_solo = given.get("solo", false)
 	hero_id = given["hero"]
 	person = given.get("person", {})
 	index = given.get("index", 0)
@@ -227,7 +232,9 @@ func setup_game(main: Node, given: Dictionary) -> void:
 func _ready() -> void:
 	Ui.full(self, false)
 	_info = info()
-	var abroad: bool = _main != null and _main.session.worlds.is_exo(place)
+	if _solo:
+		_info.erase("duo")
+	var abroad: bool = _main != null and not _solo and _main.session.worlds.is_exo(place)
 	if abroad:
 		_info.merge(ExoWorlds.game_words(place, _id()), true)
 	_name = Registry.name_of(_id(), abroad)
@@ -1518,6 +1525,8 @@ func result_tip() -> String:
 func _home_words() -> String:
 	if _in_race:
 		return Say.t("지도로 돌아가기")
+	if _solo:
+		return Say.t("놀이 푯말로 돌아가기")
 	if _duo_only:
 		return Say.t("다른 놀이 고르기")
 	return Say.t("마을로 돌아가기") if stage != null else Say.t("지도로 돌아가기")

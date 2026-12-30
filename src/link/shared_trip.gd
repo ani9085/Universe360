@@ -5,6 +5,7 @@ extends RefCounted
 signal send(kind: String, items: Array)          ## 다른 사람들에게 보낼 말
 signal refused(message: String)                  ## 내가 한 일이 받아들여지지 않았다
 signal friend_did(seat: int, command: Dictionary)
+signal settled(command: Dictionary, before: Dictionary)      ## 내가 부탁한 일을 선장이 받아들였다. before 는 그 일 바로 앞의 정해진 상태
 
 const Say := preload("res://src/core/say.gd")
 const Wire := preload("res://src/link/wire.gd")
@@ -90,6 +91,8 @@ func ask(command: Dictionary) -> Dictionary:
 func did(from: int, number: int, command: Dictionary) -> bool:
 	if from != seat:
 		friend_did.emit(from, command)
+	elif not _waiting.is_empty():
+		settled.emit(command, _sure)
 	if from == seat and not _waiting.is_empty() and _waiting[0][0] == number and _waiting.size() == 1:
 		# 지금 상태가 곧 '정해진 데까지 + 이 일'이다: 내가 미리 해 둔 것이 그대로 맞다
 		_waiting = []

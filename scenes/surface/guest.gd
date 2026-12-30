@@ -6,6 +6,7 @@ extends Node3D
 const Say := preload("res://src/core/say.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Things := preload("res://src/content/home_things.gd")
+const Stand := preload("res://src/home/stand.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -21,6 +22,10 @@ const OUT := 25.0                  ## 와 있던 손님은 착륙장에서 이�
 const NEAR := 17.0                 ## 새 손님은 주인이 보는 쪽 이만큼 앞에 내린다(m)
 const BESIDE := 3.0                ## 보러 간 물건의 둘레에서 이만큼 떨어져 선다(m)
 const LETTER := 2.7
+const FIRST_TRY := 9.0             ## 부탁을 들어준 다음 이만큼 지나면 놀이 푯말로 간다(초)
+const TRIES := 4.5                 ## 놀이 하나를 해 보는 시간
+
+signal tried(id: int, won: bool)
 ## 앉을 수 있는 물건의 자리(모형 좌표 [손님, 나]). 앞은 -z 이다
 const SEATS := {
 	"bench": [Vector3(-0.72, 0.555, -0.10), Vector3(0.72, 0.555, -0.10)],
@@ -47,6 +52,9 @@ var _sits := 0.0
 var _base := Vector2.ZERO          ## 내린 자리
 var _id := -1                      ## 부탁이 이루어진 물건의 번호
 var _seen := ""
+var _trying := -1                  ## 해 보러 간 놀이 푯말의 번호. 없으면 -1
+var _play_wait := FIRST_TRY
+var _play_time := -1.0
 
 
 func setup(view: Node3D, session: RefCounted, garden: Node3D, folk: Node3D, walker: Node3D, held: Callable) -> Node3D:
@@ -158,6 +166,8 @@ func _bring(guest: Dictionary, waiting: bool = false) -> void:
 	_key = _name_key(guest)
 	_done = guest["done"]
 	_goes = ""
+	_trying = -1
+	_play_wait = FIRST_TRY
 	heard = false
 	var spot := _waiting(guest) if waiting else _before_owner(guest)
 	_folk.host(guest["from"], guest["who"], _session.worlds.neighbour(guest["from"], guest["who"], _session.captain_id()), spot, -spot.normalized())
@@ -244,6 +254,8 @@ func _drop_letter() -> void:
 ## 부탁이 이루어지면 그 물건을 보러 가고, 선물을 건넨 다음에는 의자에 앉거나 그 둘레에서 논다.
 func _tend(delta: float) -> void:
 	var one := person()
+	if _try_play(delta):
+		return
 	var id := _id
 	if id >= 0 and (not _garden.things.has(id) or _garden.moving == id):
 		id = -1                            # 옮기려고 들고 있다
@@ -274,6 +286,62 @@ func _tend(delta: float) -> void:
 		_sits = 0.0
 		node.hop(0.6)
 		node.feel("hum", 6.0)
+
+
+## 부탁이 이루어진 다음에는 놀이 푯말로 가서 걸린 놀이를 한 번 해 본다. 그동안에는 참
+func _try_play(delta: float) -> bool:
+	var one := person()
+	if _trying < 0:
+		if not _done or one["called"] or _held.call():
+			return false
+		var id: int = _session.home.stand_to_try(_session.state())
+		if id < 0 or not _garden.things.has(id) or _garden.moving == id:
+			return false
+		_play_wait -= delta
+		if _play_wait > 0.0:
+			return false
+		_trying = id
+		_play_time = -1.0
+		_stand_up()
+		_go(_beside(id))
+		return true
+	if not _garden.things.has(_trying) or _garden.moving == _trying or one["called"]:
+		_go_back()
+		return false
+	if _view.talking() or not (one["route"] as Array).is_empty():
+		return true
+	var node: Node3D = one["node"]
+	if _play_time < 0.0:
+		if (one["flat"] as Vector2).distance_to(one["home"]) > 9.0:
+			return true
+		_play_time = 0.0
+		node.feel("hum", TRIES)
+	var step := floori(_play_time)
+	_play_time += delta
+	if floori(_play_time) != step and not Settings.value("calm"):
+		node.hop(0.5)
+	if _play_time < TRIES:
+		return true
+	var id := _trying
+	if _garden.mine():
+		var before: int = Stand.of(_session.state(), id)["wins"] if Stand.ready(Stand.of(_session.state(), id)) else 0
+		var done: Dictionary = _session.dispatch({"type": "HOME_TRY", "id": id})
+		if done["ok"]:
+			var won: bool = Stand.of(_session.state(), id)["wins"] > before
+			node.feel("wow" if won else "oops", 2.6)
+			if won:
+				node.cheer(1.8)
+				Sfx.play("found", 0.6)
+			tried.emit(id, won)
+	_go_back()
+	return true
+
+
+## 놀이를 마치고 부탁했던 물건 곁으로 돌아간다
+func _go_back() -> void:
+	_trying = -1
+	_play_wait = FIRST_TRY
+	_goes = " "                        # 비어 있지 않은 다른 값이면, 다음 때에 그 물건 곁으로 걸어간다
 
 
 ## 앉는 자리. who: 0 손님, 1 나

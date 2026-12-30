@@ -13,6 +13,7 @@ const Puffs := preload("res://scenes/common/puffs.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 
 const RADIUS := PlanetMap.RADIUS
+const BOUNCE := 1.8                ## 방방에서 튀어 오르는 높이(인형 키의 절반이 1). 그냥 뛰면 0.62 이다
 const SIZE := 3.6                 ## 인형 키는 2 × SIZE m
 const SPEED := 30.0
 const ARRIVE := 1.4               ## 목적지까지 이만큼 남으면 다 왔다고 본다(m)
@@ -106,6 +107,9 @@ var _exit_left := 0.0
 var _slim := false               ## 어깨를 움츠리고 이웃 사이를 비집고 나오는 중
 var _look_after := 0.0           ## 이만큼(m) 더 걸으려 한 뒤에야 사방이 막혔는지 다시 살핀다
 var _floor := 0.0
+signal bounced(mat: Dictionary)
+
+var mats: Array = []               ## 밟고 올라서면 튀어 오르는 것 [{flat, radius, high}]
 var _lag := 0.0                   ## 턱을 넘을 때 아직 따라잡지 못한 높이
 
 
@@ -754,6 +758,14 @@ func rise(flat_: Vector2) -> void:
 	_snap = false
 
 
+## 지금 밟고 있는 방방. 없으면 빈 것
+func on_mat() -> Dictionary:
+	for mat: Dictionary in mats:
+		if RADIUS * normal.angle_to(mat["way"]) < float(mat["radius"]):
+			return mat
+	return {}
+
+
 func _stand(delta: float = 0.0) -> void:
 	if perch != null:
 		hero.global_transform = (perch as Transform3D).scaled_local(Vector3.ONE * SIZE)
@@ -768,7 +780,11 @@ func _stand(delta: float = 0.0) -> void:
 		_lag += _floor - floor_
 	_lag = maxf(_lag, -1.0) * exp(-13.0 * delta)        # 한꺼번에 높이 올라서도 발이 1 m 넘게 묻히지는 않는다
 	_floor = floor_
-	var lift := _pad_lift if here.length() < 10.9 else 0.0
+	var mat := on_mat()
+	var lift := _pad_lift if here.length() < 10.9 else float(mat.get("high", 0.0))
+	if not mat.is_empty() and hero != null and not hero.is_hopping() and not dancing and not frozen and delta > 0.0:
+		hero.hop(BOUNCE, 1.05)
+		bounced.emit(mat)
 	var basis := Basis(Quaternion(normal, ground[0])) * PlanetMap.basis_for(normal, heading)
 	var turned := hero.global_basis.orthonormalized().slerp(basis, 0.25).orthonormalized() if not _snap else basis
 	hero.global_transform = Transform3D(turned * Basis.from_scale(Vector3.ONE * SIZE), normal * (RADIUS + floor_ + _lag + lift))

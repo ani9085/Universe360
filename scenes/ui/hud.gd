@@ -53,6 +53,7 @@ var _hunt: PanelContainer
 var _hunt_word: Label
 var _hunt_tube: Control
 var _hunt_step := -1
+var _hunt_link: Control            ## 숨은 물건을 찾을 때만 보이는 보물 지도
 var _stamp_badge: Label
 const BADGE_GAP := 12.0
 var reading := false           ## 편지를 읽는 동안. 하트와 연료가 차오르는 것은 다 읽은 다음에 보여 준다
@@ -140,9 +141,9 @@ func _grow() -> void:
 	_hunt.position = Vector2(home.x, _place.position.y + (_place.size.y + 14.0) * Touch.grow)
 
 
-## 땅에서는 물건 단추가 오른쪽 아래에 있다. 지도에서는 오른쪽에 목적지 종이가 길게 펼쳐지므로 왼쪽 아래로 옮긴다
+## 물건 단추는 오른쪽 아래에 있다. 손가락으로 노는 기기의 지도에서는 오른쪽에 목적지 종이가 길게 펼쳐지므로 왼쪽 아래로 옮긴다
 func _seat_tools() -> void:
-	var left := not _kind.begins_with("surface")
+	var left: bool = Touch.on and not _kind.begins_with("surface")
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if left else Control.PRESET_BOTTOM_RIGHT)
 	_tools.grow_horizontal = Control.GROW_DIRECTION_END if left else Control.GROW_DIRECTION_BEGIN
 	_tools.offset_left = 30.0 + Touch.side if left else -30.0 - Touch.side
@@ -301,10 +302,12 @@ func _build_hunt() -> void:
 	open.focus_mode = Control.FOCUS_NONE
 	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(open)
+	_hunt_link = open
 
 
-## step: 0 차가워요 … 4 바로 여기예요. -1 이면 감춘다.
-func show_hunt(step: int) -> void:
+## step: 0 차가워요 … 4 바로 여기예요. -1 이면 감춘다. mapped: 보물 지도가 있는 물건을 찾는 중인가
+func show_hunt(step: int, mapped: bool = true) -> void:
+	_hunt_link.visible = mapped
 	if step == _hunt_step:
 		return
 	var warmer := step > _hunt_step and _hunt_step >= 0

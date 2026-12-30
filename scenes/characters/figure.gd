@@ -391,12 +391,13 @@ func talk(seconds: float) -> void:
 	_talk = seconds
 
 
-func hop(height: float = 0.7) -> void:
+## seconds: 떠 있는 시간(지구에서). 방방처럼 높이 뛸 때만 준다
+func hop(height: float = 0.7, seconds: float = 0.62) -> void:
 	if _hop >= 0.0:
 		return
 	_hop = 0.0
 	_hop_height = height / maxf(gravity_scale, 0.12) if gravity_scale < 1.0 else height
-	_hop_seconds = 0.62 / sqrt(maxf(gravity_scale, 0.12))
+	_hop_seconds = seconds / sqrt(maxf(gravity_scale, 0.12))
 
 
 ## 얼굴을 가까이 비출 때의 작은 뜀. 중력이 약한 곳에서도 화면 밖으로 날아가지 않는다.

@@ -43,7 +43,7 @@ var _reach := 5.0                          ## 두 사람의 몸통 반지름을 
 
 
 func info() -> Dictionary:
-	var gravity: Variant = _main.session.catalog.get_body(place).get("surface_gravity_ms2") if _main != null else null
+	var gravity: Variant = _main.session.catalog.get_body(ground).get("surface_gravity_ms2") if _main != null else null
 	_real = float(gravity) if gravity != null else 0.0
 	return {
 		"style": "stage",

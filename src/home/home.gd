@@ -8,6 +8,10 @@ extends RefCounted
 ##   HOME_FIRE{one, two}                          가마에 재료 둘을 넣는다. 모르는 짝이면 재료는 그대로 남는다
 ##   HOME_FUEL{}                                  햇빛 모으개에 모인 연료를 배에 담는다
 ##   HOME_HOST{} · HOME_THANK{} · HOME_BYE{}      놀러 온 이웃을 맞고, 부탁이 이루어지면 답례를 받고, 다음에 또 오라고 보낸다
+##   HOME_HANG{id, kind, of, tier, ease, mark, spots} · HOME_FILL{id}   푯말에 놀이를 걸고, 햇빛 연료를 상자에 옮겨 담는다(stand.gd)
+##   HOME_PLAY{id, mark, who}                     손님(친구)이 푯말의 놀이를 하고 난 기록. 이기면 상자가 빈다
+##   HOME_TRY{id}                                 놀러 온 이웃이 푯말의 놀이를 해 본다
+##   HOME_PARCEL{fuel}                            친구의 행성에서 이겨 받은 연료를 내 배에 싣는다. 어디에서든 된다
 ## 먼저 자리 잡은 사람(여행을 연 선장)만 빚고 꾸민다. 함께 온 친구는 구경한다(손님이 할 수 있는 일은 link/wire.gd 의 GUEST_COMMANDS).
 
 const Say := preload("res://src/core/say.gd")
@@ -21,6 +25,7 @@ const Nicknames := preload("res://src/content/nicknames.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Stand := preload("res://src/home/stand.gd")
 
 const EDGE := 4700            ## 착륙장에서 이만큼(0.1 m)까지. 그 너머는 행성의 반대쪽 끝이라 평면 좌표가 찌그러진다
 const TURNS := 24             ## 한 바퀴를 나눈 걸음(15도씩)
@@ -45,6 +50,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _make(state, command)
 		"HOME_SIGN":
 			return _sign(state, command)
+		"HOME_PARCEL":
+			return _parcel(state, command)
 	if state["home"].is_empty() or state["ship"]["mode"] != Schema.SURFACE or state["ship"]["body_id"] != Own.PLANET:
 		return _error(state, "INVALID_MODE", Say.t("내 행성에 내려 있을 때만 할 수 있어요."))
 	match command.get("type"):
@@ -70,6 +77,14 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _thank(state)
 		"HOME_BYE":
 			return _bye(state)
+		"HOME_HANG":
+			return _hang(state, command)
+		"HOME_FILL":
+			return _fill(state, command)
+		"HOME_PLAY":
+			return _played(state, command)
+		"HOME_TRY":
+			return _tried(state, command)
 	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 
 
@@ -120,6 +135,8 @@ func _put(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "FULL", Say.t("물건은 %d개까지 놓을 수 있어요. 하나를 넣고 다시 놓아 보세요.") % most())
 	if Things.of(kind).get("one", false) and things.any(func(thing: Dictionary) -> bool: return thing["kind"] == kind):
 		return _error(state, "FULL", Say.t("이 물건은 하나만 놓을 수 있어요."))
+	if kind == Stand.KIND and things.filter(func(thing: Dictionary) -> bool: return thing["kind"] == kind).size() >= plays_most():
+		return _error(state, "FULL", Say.t("놀이 푯말은 %d개까지 놓을 수 있어요.") % plays_most())
 	var problem := why_not(state, kind, command.get("at"), command.get("turn"), -1)
 	if not problem.is_empty():
 		return _error(state, "BLOCKED", problem)
@@ -140,6 +157,8 @@ func _move(state: Dictionary, command: Dictionary) -> Dictionary:
 	if not problem.is_empty():
 		return _error(state, "BLOCKED", problem)
 	var next := state.duplicate(true)
+	if state["home"]["things"][at]["at"] != command["at"]:
+		_unsettle(next, command["id"], false)
 	next["home"]["things"][at].merge({"at": command["at"].duplicate(), "turn": command["turn"]}, true)
 	return Schema.result(true, "OK", "", next)
 
@@ -149,6 +168,7 @@ func _take(state: Dictionary, command: Dictionary) -> Dictionary:
 	if at < 0:
 		return _error(state, "INVALID_TARGET", Say.t("그 물건은 여기 없어요."))
 	var next := state.duplicate(true)
+	_unsettle(next, command["id"], true)
 	next["home"]["things"].remove_at(at)
 	return Schema.result(true, "OK", "", next)
 
@@ -249,10 +269,125 @@ func _collect(state: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	var gained := mini(ready, room)
 	next["ship"]["fuel"] += gained
-	# 다 담지 못한 만큼과 모이던 햇빛은 모으개에 남긴다. 가득 찬 뒤에 흘러간 시간은 세지 않는다
-	var full_at := int(state["tick"]) - fuel_most() * pace(state["home"])
-	next["home"]["fuel_at"] = maxi(int(state["home"]["fuel_at"]), full_at) + gained * pace(state["home"])
+	_draw_sun(next, gained)
 	return Schema.result(true, "OK", Say.t("햇빛 연료를 %d만큼 담았어요.") % gained, next)
+
+
+## 모으개에서 fuel 만큼 덜어 낸다(빼기면 도로 붓는다). 다 담지 못한 만큼과 모이던 햇빛은 모으개에 남긴다. 가득 찬 뒤에 흘러간 시간은 세지 않는다
+func _draw_sun(next: Dictionary, fuel: int) -> void:
+	var full_at := int(next["tick"]) - fuel_most() * pace(next["home"])
+	next["home"]["fuel_at"] = maxi(maxi(int(next["home"]["fuel_at"]), full_at) + fuel * pace(next["home"]), 0)
+
+
+# ── 놀이 푯말 ──
+
+## 옮기거나 넣은 물건이 배달 길에 들어 있으면 그 기록은 지운다. 한 번 다시 달리면 새 기록이 걸린다. 푯말을 넣으면 상자의 연료는 모으개로 돌아간다
+func _unsettle(next: Dictionary, id: int, taken: bool) -> void:
+	var left: Array = []
+	for play: Dictionary in next["home"]["plays"]:
+		if play["id"] == id and taken:
+			_draw_sun(next, -int(play["fuel"]))
+			continue
+		if play["kind"] == "route" and (id == play["id"] or id in play["spots"]):
+			play["mark"] = 0
+			play["top"] = {}
+			if taken:
+				play["spots"].erase(id)
+			if play["spots"].size() < Stand.STOPS[0]:
+				_draw_sun(next, -int(play["fuel"]))
+				continue
+		left.append(play)
+	next["home"]["plays"] = left
+
+
+func _hang(state: Dictionary, command: Dictionary) -> Dictionary:
+	var at := _find(state, command.get("id"))
+	if at < 0 or state["home"]["things"][at]["kind"] != Stand.KIND:
+		return _error(state, "INVALID_TARGET", Say.t("그 푯말은 여기 없어요."))
+	var id: int = command["id"]
+	var stands: Array = state["home"]["things"].map(func(thing: Dictionary) -> int: return thing["id"])
+	if not Stand.well_formed(command, id, stands, _scenery(state).get("hills", []).size()):
+		return _error(state, "INVALID_TARGET", Say.t("놀이를 다시 만들어 주세요."))
+	if command["kind"] == "stars":
+		var spots: Array = command["spots"].map(spot)
+		for index: int in range(spots.size()):
+			var flat: Vector2 = spots[index]
+			if flat.length() * 10.0 > EDGE or flat.length() < float(_rules().get("pad_m", 20)) or Scenery.gap(flat, spot(state["home"]["things"][at]["at"])) < Stand.APART \
+					or spots.slice(0, index).any(func(other: Vector2) -> bool: return Scenery.gap(flat, other) < Stand.APART):
+				return _error(state, "INVALID_TARGET", Say.t("별을 조금 더 띄엄띄엄 숨겨 주세요."))
+	var next := state.duplicate(true)
+	var made := {"id": id, "fuel": 0, "tries": 0, "wins": 0, "top": {}}
+	for key: String in ["kind", "of", "tier", "ease", "mark", "spots"]:
+		made[key] = command[key].duplicate(true) if command[key] is Array else command[key]
+	var old := Stand.of(state, id)
+	if not old.is_empty():
+		made["fuel"] = old["fuel"]
+		if ["kind", "of", "tier", "spots"].all(func(key: String) -> bool: return old[key] == made[key]):
+			made.merge({"tries": old["tries"], "wins": old["wins"], "top": old["top"].duplicate()}, true)      # 같은 놀이를 다시 하거나 봐주기만 바꿨다
+	next["home"]["plays"] = next["home"]["plays"].filter(func(play: Dictionary) -> bool: return play["id"] != id)
+	next["home"]["plays"].append(made)
+	return Schema.result(true, "OK", "", next)
+
+
+func _fill(state: Dictionary, command: Dictionary) -> Dictionary:
+	var play := Stand.of(state, command["id"]) if typeof(command.get("id")) == TYPE_INT else {}
+	if play.is_empty():
+		return _error(state, "INVALID_TARGET", Say.t("먼저 놀이를 걸어 주세요."))
+	var room := box_most() - int(play["fuel"])
+	if room <= 0:
+		return _error(state, "FULL", Say.t("상자가 가득 찼어요."))
+	var moved := mini(room, gathered(state))
+	if moved <= 0:
+		return _error(state, "EMPTY", Say.t("햇빛을 모으는 중이에요. 조금 뒤에 다시 와 보세요."))
+	var next := state.duplicate(true)
+	Stand.of(next, command["id"])["fuel"] += moved
+	_draw_sun(next, moved)
+	return Schema.result(true, "OK", "", next)
+
+
+## 손님이 하고 난 기록. 이기면 상자에 있던 연료를 모두 받아 간다(친구의 배에 싣는 일은 link/parcels.gd)
+func _played(state: Dictionary, command: Dictionary) -> Dictionary:
+	var play := Stand.of(state, command["id"]) if typeof(command.get("id")) == TYPE_INT else {}
+	if not Stand.ready(play) or not _between(command.get("mark"), 1 << 20) or not command.get("who") is String or command["who"].length() > Stand.WHO:
+		return _error(state, "INVALID_TARGET", Say.t("지금은 이 놀이를 할 수 없어요."))
+	var next := state.duplicate(true)
+	_score(Stand.of(next, command["id"]), command["mark"], command["who"])
+	return Schema.result(true, "OK", "", next)
+
+
+## 부탁을 다 들어준 이웃이 놀이를 해 본다. 한 번 놀러 와서 한 번만 한다. 이기든 지든 조금 더 친해진다
+func _tried(state: Dictionary, command: Dictionary) -> Dictionary:
+	var guest: Dictionary = state["home"]["guest"]
+	var play := Stand.of(state, command["id"]) if typeof(command.get("id")) == TYPE_INT else {}
+	if guest.is_empty() or not guest["done"] or guest.get("tried", false) or not Stand.ready(play):
+		return _error(state, "NOT_YET", Say.t("지금은 이 놀이를 할 수 없어요."))
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	home["guest"]["tried"] = true
+	var tried := Stand.neighbour_try(play, Terrain.hash_string(guest["from"]) / 7 + int(home["book"].get(guest["from"], 0)) * 7919 + int(play["tries"]) * 104729 + int(play["id"]) * 31)
+	_score(Stand.of(next, command["id"]), tried[1], guest["from"])
+	var message: String = _bond.befriend(next, guest["from"], _balance.bond_points("guest_play"))
+	return Schema.result(true, "OK", message, next)
+
+
+static func _score(play: Dictionary, mark: int, who: String) -> void:
+	play["tries"] += 1
+	if not Stand.beats(play, mark):
+		return
+	play["wins"] += 1
+	play["fuel"] = 0
+	if play["top"].is_empty() or Stand.better(play, mark, play["top"]["mark"]):
+		play["top"] = {"mark": mark, "who": who}
+
+
+## 친구의 행성에서 받은 연료 꾸러미를 싣는다
+func _parcel(state: Dictionary, command: Dictionary) -> Dictionary:
+	var fuel: Variant = command.get("fuel")
+	if typeof(fuel) != TYPE_INT or fuel < 1 or fuel > box_most():
+		return _error(state, "INVALID_TARGET", Say.t("연료 꾸러미가 올바르지 않아요."))
+	var next := state.duplicate(true)
+	next["ship"]["fuel"] = mini(int(state["ship"]["fuel"]) + fuel, _balance.fuel_capacity_for(state))
+	return Schema.result(true, "OK", "", next)
 
 
 ## 이웃 하나가 놀러 온다. 부탁이 이루어진 손님은 다음 손님이 올 때까지 남아서 논다.
@@ -263,7 +398,7 @@ func _host(state: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	var home: Dictionary = next["home"]
 	var visits := int(home["book"].get(place, 0))
-	home["guest"] = {"from": place, "who": visits % maxi(_balance.native_count(place), 1), "need": _wish(state, place), "again": visits > 0, "done": false}
+	home["guest"] = {"from": place, "who": visits % maxi(_balance.native_count(place), 1), "need": _wish(state, place), "again": visits > 0, "done": false, "tried": false}
 	home["guest_last"] = place
 	return Schema.result(true, "OK", "", next)
 
@@ -343,10 +478,38 @@ func gifts(place: String) -> Dictionary:
 
 ## 처음부터 있는 강과 호수
 func _streams(state: Dictionary) -> Array:
+	return _scenery(state).get("streams", [])
+
+
+## 내 행성의 산과 강
+func _scenery(state: Dictionary) -> Dictionary:
 	for land: Dictionary in state["colonies"].values():
 		if land["body_id"] == Own.PLANET:
-			return Scenery.of(Own.PLANET, land["seed"], land["generator_version"], 0, land.get("deposits", []))["streams"]
-	return []
+			return Scenery.of(Own.PLANET, land["seed"], land["generator_version"], 0, land.get("deposits", []))
+	return {}
+
+
+## 놀이 푯말의 수와 상자 하나에 담는 연료
+func plays_most() -> int:
+	return int(_rules().get("plays_most", 3))
+
+
+func box_most() -> int:
+	return int(_rules().get("box_most", 12))
+
+
+## 놀러 온 이웃이 가서 해 볼 푯말의 번호. 없으면 -1. 상자에 연료가 든 것부터 본다
+func stand_to_try(state: Dictionary) -> int:
+	var home: Dictionary = state["home"]
+	if home.is_empty() or home["guest"].is_empty() or not home["guest"]["done"] or home["guest"].get("tried", false):
+		return -1
+	var best := -1
+	var most_ := -1
+	for play: Dictionary in home["plays"]:
+		if Stand.ready(play) and int(play["fuel"]) > most_:
+			most_ = int(play["fuel"])
+			best = int(play["id"])
+	return best
 
 
 func most() -> int:
