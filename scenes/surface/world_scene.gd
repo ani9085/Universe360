@@ -1451,6 +1451,10 @@ func _build_ambience() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = Color(str(setting["color"]))
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# 카메라 바로 앞을 지나는 것은 옅어진다. 종잇장 하나가 하늘을 하얗게 가린 적이 있다(2026-12-30, 태블릿)
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	paint.distance_fade_min_distance = 5.0
+	paint.distance_fade_max_distance = 12.0
 	if kind in ["page", "petal"]:
 		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_motes.particle_flag_rotate_y = false
