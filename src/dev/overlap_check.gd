@@ -22,6 +22,8 @@ const Games := preload("res://scenes/games/registry.gd")
 const Things := preload("res://src/content/home_things.gd")
 const MINE := "mine"              ## 내 행성. mine0 은 별에 가장 가까운 땅, mine4 는 가장 먼 땅. 물건을 모두 놓고 잰다
 const ALL := "stand+things+walk+folk+trip+dance+pose"
+const DRAWN: Dictionary = {"stone_a": "그은 징검돌", "stone_b": "그은 징검돌", "stone_c": "그은 징검돌", "post": "그은 울타리 기둥", "gate": "그은 울타리 기둥", "rail": "그은 울타리 살",
+		"pole": "그은 등불 기둥", "wire": "그은 등불 줄", "bulb": "그은 등불 줄", "deck": "그은 다리"}
 const LOW := 0.30                ## 이보다 깊이 묻히거나 파고들면 눈에 띈다(m). 인형의 키는 7 m쯤이다
 const RAYS: Array = [Vector3(0.05, 1.0, 0.03), Vector3(-0.04, -1.0, 0.06), Vector3(1.0, 0.05, -0.04), Vector3(-1.0, 0.03, 0.05), Vector3(0.06, -0.04, 1.0), Vector3(-0.03, 0.05, -1.0)]
 
@@ -293,7 +295,7 @@ func _crew(place: String) -> bool:
 
 func _world(place: String) -> void:
 	if place.begins_with(MINE):
-		await _shots._mine("land", PackedStringArray(["land", "reach=" + place.trim_prefix(MINE), "things=%d" % Things.order().size(), "all"]))
+		await _shots._mine("land", PackedStringArray(["land", "reach=" + place.trim_prefix(MINE), "things=%d" % Things.order().size(), "all"] + (["draw"] if not OS.has_environment("BARE") else [])))      # BARE=1 이면 선을 긋지 않은 땅을 재어 견준다
 	else:
 		_shots._stage(place, true)
 	await get_tree().create_timer(0.3).timeout
@@ -321,7 +323,7 @@ func _world(place: String) -> void:
 		print("기지 %s: 시설 %d채, 돌림판 %s, 별길 문 %s, 가장 가까운 시설 %.1f / %.1f m" % [place, view.yard._nodes.size(), view.world.wheel.round(), view.world.road_door.round(),
 				_nearest(view, view.world.wheel), _nearest(view, view.world.road_door)])
 	if "stand" in _jobs:
-		_check_stand(place, things)
+		_check_stand(place, view, things)
 	if "things" in _jobs:
 		_check_things(place, things)
 	if "walk" in _jobs:
@@ -381,6 +383,12 @@ func _things(view: Node, place: String) -> Array:
 	if view.garden != null:
 		for one: Dictionary in view.garden.things.values():
 			out.append(_gather("꾸민 " + Things.of(one["kind"])["name"], one["node"]))
+		var laid: Node3D = view.garden.laid
+		for name_: String in laid._pieces:
+			for piece: Array in laid._pieces[name_]:
+				out.append(_thing(DRAWN[name_], [_part(laid.shape(name_), piece[0])], (piece[0] as Transform3D).origin))
+		if laid._planks != null:
+			out.append(_thing(DRAWN["deck"], [_part(laid._planks.mesh, laid._planks.global_transform)], laid._planks.mesh.get_aabb().get_center()))
 	if view.yard != null:
 		for pile: Node in view.yard.get_children():
 			if pile is Node3D and not pile is MeshInstance3D and (pile as Node3D).visible and not pile in view.yard._nodes.values():
@@ -416,10 +424,16 @@ func _things(view: Node, place: String) -> Array:
 	return out
 
 
+## 강이나 못 위에 놓인 자리인가. 그은 길이 받쳐 주는 곳도 물로 친다
+func _afloat(world: Node3D, foot: Vector3) -> bool:
+	var flat := PlanetMap.from_sphere(foot)
+	return world.is_sea(flat) or not world.scenery.liquid(foot.normalized(), flat).is_empty()
+
+
 ## 물건의 발치가 땅에 닿아 있는가: 둘레를 열둘로 나눠 저마다 가장 낮은 점의 높이를 본다.
-func _check_stand(place: String, things: Array) -> void:
+func _check_stand(place: String, view: Node, things: Array) -> void:
 	for thing: Dictionary in things:
-		if thing["name"] in ["다리", "봉투 계단", "로켓", "착륙장"]:
+		if thing["name"] in ["다리", "봉투 계단", "로켓", "착륙장", DRAWN["wire"], DRAWN["rail"], DRAWN["deck"]] or thing["name"] in DRAWN.values() and _afloat(view.world, thing["foot"]):
 			continue
 		var up := (thing["foot"] as Vector3).normalized()
 		var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.UP).normalized()
@@ -463,6 +477,8 @@ func _check_things(place: String, things: Array) -> void:
 				continue
 			if a["name"] == "별길 문" and b["name"] in ["별길 문", "봉투 계단"] or a["name"] == "봉투 계단" and b["name"] == "봉투 계단" or a["name"] == "로켓" and b["name"] == "착륙장":
 				continue
+			if a["name"] in DRAWN.values() and b["name"] in DRAWN.values():
+				continue
 			var met := _touch(a, b)
 			if met[0] > LOW:
 				_note("물건끼리", "%s × %s" % [a["name"], b["name"]], met[0], place, "(%s)" % PlanetMap.from_sphere(b["foot"]).round())
@@ -477,8 +493,8 @@ func _check_walk(place: String, view: Node, things: Array) -> void:
 	walker.elbows = []
 	var kinds: Dictionary = {}
 	for thing: Dictionary in things:
-		if thing["name"] in ["착륙장", "봉투 계단", "숨은 물건"] + view.world.SOFT:
-			continue
+		if thing["name"] in ["착륙장", "봉투 계단", "숨은 물건"] + view.world.SOFT or thing["name"] in DRAWN.values() and thing["name"] != DRAWN["pole"]:
+			continue                          # 울타리는 뛰어넘고 징검돌은 딛는다
 		# 같은 나무는 큰 것과 작은 것 몇 그루만 본다
 		var key := "%s%d" % [thing["name"], int(float(thing.get("size", 0.0)) * 1.5)]
 		kinds[key] = int(kinds.get(key, 0)) + 1
