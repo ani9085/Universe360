@@ -2022,7 +2022,11 @@ func _start_over() -> void:
 
 
 ## 한 자리가 비었는데 백신이나 동기화 프로그램이 하던 여행의 파일을 붙들고 있을 때. 놓아주면 끄지 않고 바로 다시 눌러도 된다.
+## 열어 둔 파일을 옮기지 못하는 것은 윈도우뿐이라, 안드로이드에서는 붙들 수 없다.
 func _held_start(store: RefCounted, mine: Dictionary) -> void:
+	if OS.get_name() != "Windows":
+		_note("  파일이 잠기지 않는 기기라 건너뛴다")
+		return
 	_main.show_title()
 	await _wait(1.6)
 	await _press("새로 시작하기")
