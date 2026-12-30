@@ -22,6 +22,8 @@ const STARS := {
 	"white": {"kelvin": 8100.0, "light": 12.3, "radius": 1.785, "mass": 1.88},
 }
 const STAR_ORDER: Array = ["red", "orange", "yellow", "white"]
+## 별 모으기에서 먼지 구름의 얼마를 모으면 어느 별이 되는가. 진짜 별도 모인 무게가 색과 온도와 밝기를 정한다.
+const GATHER := {"red": 0.28, "orange": 0.5, "yellow": 0.7, "white": 0.93}
 ## 별까지의 거리 다섯 걸음: 지구가 받는 햇빛의 몇 배를 받는가. 별이 어두우면 그만큼 가까이 다가간다.
 const SHINE: Array = [400.0, 6.0, 1.0, 0.1, 0.01]
 const CLIMATES: Array = ["lava", "desert", "meadow", "frost", "ice"]
@@ -46,6 +48,15 @@ static var _settled := false
 static var _season := -1
 static var _bodies: Dictionary = {}
 static var _made: Dictionary = {}
+
+
+## 이만큼(0에서 1) 모으고 켜면 되는 별. 아직 모자라면 빈 글
+static func star_of(heap: float) -> String:
+	var out := ""
+	for star: String in STAR_ORDER:
+		if heap >= float(GATHER[star]):
+			out = star
+	return out
 
 
 static func is_own(id: Variant) -> bool:

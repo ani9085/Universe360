@@ -15,6 +15,8 @@ const Looks := preload("res://scenes/surface/world_looks.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 const Demo := preload("res://src/core/demo.gd")
+const DustCloud := preload("res://scenes/common/dust_cloud.gd")
+const StarBirth := preload("res://scenes/ui/star_birth.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -29,6 +31,7 @@ static func run(t: RefCounted) -> void:
 	_saves(t)
 	_together(t)
 	_grounds(t)
+	_dust(t)
 	Own.show({"home": {}, "ship": {}, "tick": 0}, 1.0)
 
 
@@ -345,3 +348,59 @@ static func _grounds(t: RefCounted) -> void:
 		session.router.restore(state)
 		tints[str(Looks.of(Own.PLANET)["ground"])] = true
 	t.eq(tints.size(), 4, "철마다 땅의 빛깔이 다르다")
+
+
+## 별 모으기: 모은 만큼 별이 정해지고, 저으면 모이고, 켜면 남은 먼지가 행성이 된다
+static func _dust(t: RefCounted) -> void:
+	t.eq([Own.star_of(0.0), Own.star_of(0.27)], ["", ""], "모자라면 아직 별이 아니다")
+	t.eq([Own.star_of(0.28), Own.star_of(0.6), Own.star_of(0.7), Own.star_of(1.0)], ["red", "orange", "yellow", "white"], "모은 만큼 별이 정해진다")
+	var before := 0.0
+	for star: String in Own.STAR_ORDER:
+		t.ok(float(Own.GATHER[star]) > before and float(Own.GATHER[star]) < 1.0, "무거운 별일수록 더 모아야 한다: %s" % star)
+		before = float(Own.GATHER[star])
+		t.ok(not StarBirth.star_name(star).is_empty(), "별의 이름: %s" % star)
+	var still := _cloud(StarBirth.CLUMPS)
+	_swirl(still, 20.0, 0.0, 1.0 / 60.0, 2.0)
+	t.eq(still.heap, 0.0, "젓지 않으면 모이지 않는다")
+	for count: int in [StarBirth.CLUMPS, StarBirth.CLUMPS_SMALL]:
+		var times: Array = []
+		for pace: float in [1.0 / 30.0, 1.0 / 120.0]:
+			var cloud := _cloud(count)
+			var first := _swirl(cloud, 90.0, 3.0, pace, Own.GATHER["red"])
+			var last := first + _swirl(cloud, 90.0, 3.0, pace, 1.0, first)
+			times.append([first, last])
+			t.ok(first > 3.0 and first < 16.0, "%d덩이, 1초에 %d번: 몇 초 저으면 붉은 별을 켤 수 있다 (%.1f초)" % [count, roundi(1.0 / pace), first])
+			t.ok(last > first + 4.0 and last < 55.0, "끝까지 저으면 푸른 흰 별도 된다 (%.1f초)" % last)
+			var left: int = Array(cloud._state).count(DustCloud.FREE) + Array(cloud._state).count(DustCloud.FALLING)
+			t.ok(left >= count * 0.04, "행성이 될 먼지가 남는다: %d" % left)
+			cloud.clear_out(0.9)
+			_swirl(cloud, 9.0, 0.0, pace, 2.0)
+			t.ok(cloud.grown >= 0.97, "남은 먼지는 모두 행성이 된다 (%.2f)" % cloud.grown)
+			cloud.free()
+		t.ok(absf(float(times[0][0]) - float(times[1][0])) < 2.0 and absf(float(times[0][1]) - float(times[1][1])) < 6.0, "느린 기기에서도 걸리는 시간이 같다: %s" % str(times))
+	# 무거울수록 스스로 끌어당긴다. 조금 모으다 손을 떼도 붉은 별까지는 느리게 모인다
+	var seeded := _cloud(StarBirth.CLUMPS)
+	_swirl(seeded, 90.0, 3.0, 1.0 / 60.0, 0.3)
+	var had: float = seeded.heap
+	_swirl(seeded, 12.0, 0.0, 1.0 / 60.0, 2.0)
+	t.ok(seeded.heap > had + 0.03, "손을 떼어도 조금씩 더 끌려온다 (%.2f → %.2f)" % [had, seeded.heap])
+	still.free()
+	seeded.free()
+
+
+static func _cloud(count: int) -> Node3D:
+	return DustCloud.new().setup(count)
+
+
+## speed 의 빠르기로 구름 위에 원을 그리며 젓는다. most 초가 지나거나 until 만큼 모이면 멈추고, 걸린 시간을 준다
+static func _swirl(cloud: Node3D, most: float, speed: float, pace: float, until: float, from: float = 0.0) -> float:
+	var angle := from
+	var spent := 0.0
+	var hand := Vector2(1.8, 0.0)
+	while spent < most and cloud.heap < until:
+		angle += pace * speed / 1.7
+		var next := Vector2(cos(angle) * 1.9, sin(angle) * 1.2) * (0.55 + 0.45 * sin(angle * 0.31))
+		cloud.step(pace, Vector3.RIGHT, Vector3(0, 0.88, -0.47), next, (next - hand) / pace if speed > 0.0 and spent > 0.0 else Vector2.ZERO)
+		hand = next
+		spent += pace
+	return spent

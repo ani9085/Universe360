@@ -3,6 +3,7 @@ extends "res://scenes/ui/sheet.gd"
 ## 왼쪽 그림에서 고른 것이 바로 바뀐다. 이미 만든 별이면 지금 모습에서 시작해 다시 빚는다. 틀린 답은 없다.
 
 signal made                    ## 별과 행성이 정해졌다
+signal regather                ## 먼지부터 다시 모아 별을 켜고 싶다
 
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -10,6 +11,7 @@ const Own := preload("res://src/content/own_world.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const HomePicture := preload("res://scenes/ui/home_picture.gd")
 const WordBand := preload("res://scenes/together/word_band.gd")
+const StarBirth := preload("res://scenes/ui/star_birth.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 
 const WIDE := 1240.0
@@ -29,10 +31,13 @@ var _bands: Dictionary = {}
 var _typing := false              ## 이름을 직접 적는 중
 
 
-func setup_home(main: Node, from: String = "star") -> void:
+## star: 방금 먼지를 모아 켠 별
+func setup_home(main: Node, from: String = "star", star: String = "") -> void:
 	_main = main
 	var home: Dictionary = main.session.state()["home"]
 	draft = (Own.FIRST if home.is_empty() else home).duplicate(true)
+	if not star.is_empty():
+		draft["star"] = star
 	var words: int = int(draft["words"]) if Nicknames.known(int(draft["words"])) else Nicknames.any()
 	_mood = words / Nicknames.STEP
 	_thing = words % Nicknames.STEP
@@ -97,9 +102,8 @@ func _pick(key: String, value: Variant) -> void:
 
 func _ask_star() -> void:
 	_right.add_child(Ui.title(Say.t("어떤 별 곁에 살까요?"), 34))
-	var names := {"red": Say.t("붉은 별"), "orange": Say.t("주황 별"), "yellow": Say.t("노란 별"), "white": Say.t("푸른 흰 별")}
 	for star: String in Own.STAR_ORDER:
-		var pick := Ui.choice(names[star], draft["star"] == star, _pick.bind("star", star), 26)
+		var pick := Ui.choice(StarBirth.star_name(star), draft["star"] == star, _pick.bind("star", star), 26)
 		pick.custom_minimum_size = Vector2(SIDE, 66)
 		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pick.icon = _dot(BodyStyle.star_color(float(Own.STARS[star]["kelvin"])))
@@ -107,6 +111,9 @@ func _ask_star() -> void:
 		pick.set_meta("pick", star)
 		_right.add_child(pick)
 	_tell(star_words(draft["star"]))
+	var again := Ui.link(Say.t("먼지를 모아 별 켜기"), func() -> void: regather.emit(), Ui.BODY)
+	again.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_right.add_child(again)
 
 
 ## 별빛 색의 동그라미. 별이 뜨거울수록 푸르고 식을수록 붉다
