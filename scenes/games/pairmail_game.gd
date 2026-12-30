@@ -874,7 +874,23 @@ func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 		return
 	var side := (62.0 if close_ else 44.0) * minf(Touch.grow, 1.15)
 	var step := side + 10.0
-	var words := 17.0 if close_ else 0.0
+	var names: Array = []                 # 칸마다 그림 밑에 적을 이름의 줄들
+	var rows := 1 if close_ else 0
+	for one: Array in list:
+		var key: String = one[0]
+		var hides: bool = mail.met and key == gap and not (key == "home" or mail.misses > 0 or easy)
+		one.append(hides)
+		names.append([])
+		if not close_ or one[1].is_empty() or (mail.met and key == gap):
+			continue
+		# 긴 이름은 줄이지 않는다. 칸보다 길면 두 줄로 나누고, 옆 이름과 붙지 않게 칸을 벌린다
+		var told: String = _halves[0]._word(key, one[1])
+		Say.drawn(told)
+		names[-1] = [told] if _wide(told) <= side + 12.0 else Half.halves(told)
+		rows = maxi(rows, names[-1].size())
+	for line: String in names.reduce(func(all: Array, one: Array) -> Array: return all + one, []):
+		step = maxf(step, minf(_wide(line) + 14.0, side + 44.0))
+	var words := 17.0 * rows
 	var area := Rect2(_bubble_at(slot) - Vector2(step * list.size() * 0.5 + 6.0, side + words + 26.0), Vector2(step * list.size() + 12.0, side + words + 16.0))
 	var tip := _bubble_at(slot)
 	area = _below_papers(area, Rect2(_tag.position, _tag.size * _tag.scale) if _tag.visible else Rect2())
@@ -883,16 +899,19 @@ func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 	if tip.y > area.end.y + 2.0:
 		c.draw_colored_polygon(PackedVector2Array([Vector2(tip.x - 10, area.end.y - 1), Vector2(tip.x + 10, area.end.y - 1), tip]), Ui.STAMP_PAPER)
 	for number: int in range(list.size()):
-		var spot := area.position + Vector2(11.0 + step * number, 8.0)
+		var spot := area.position + Vector2(6.0 + step * number + (step - side) * 0.5, 8.0)
 		var key: String = list[number][0]
 		var id: String = list[number][1]
-		var hides: bool = mail.met and key == gap and not (key == "home" or mail.misses > 0 or easy)
-		if id.is_empty() or hides:
+		if id.is_empty() or list[number][2]:
 			words_at(c, "?", spot + Vector2(side, side) * 0.5, int(side * 0.7), Ui.AIRBLUE, "title")
 		else:
 			Art.paint(c, key, id, spot, side)
-		if close_ and not id.is_empty() and not hides and not (mail.met and key == gap):
-			words_at(c, _halves[0]._word(key, id), spot + Vector2(side * 0.5, side + 11.0), 16, Ui.INK, "bold", Ui.CLEAR, 0, step + 2.0)
+		for row: int in range(names[number].size()):
+			words_at(c, names[number][row], spot + Vector2(side * 0.5, side + 11.0 + 17.0 * row), 16, Ui.INK, "bold", Ui.CLEAR, 0, step - 4.0)
+
+
+static func _wide(words: String) -> float:
+	return Ui.font("bold").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 
 
 func _draw_prompt(c: Control, slot: int) -> void:
