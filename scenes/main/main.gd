@@ -19,6 +19,7 @@ const Finish := preload("res://src/ui/finish.gd")
 const Pace := preload("res://scenes/main/pace.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
 const TongueBook := preload("res://scenes/ui/tongue_book.gd")
+const NightSheet := preload("res://scenes/ui/night_sheet.gd")
 const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
@@ -455,6 +456,13 @@ func _hush() -> bool:
 func open_pause() -> void:
 	var made := PauseSheet.new()
 	made.setup_menu(self, _in_game)
+	open_sheet(made)
+
+
+## 사는 곳의 창밖에 오늘 밤 뜨는 이웃들
+func open_tonight() -> void:
+	var made := NightSheet.new()
+	made.setup_night(self)
 	open_sheet(made)
 
 

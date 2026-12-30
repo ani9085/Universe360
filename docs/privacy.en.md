@@ -31,6 +31,7 @@ These are saved on your device so that you can keep playing. The developer canno
 | Game records and name tag | To show you your own records |
 | A friend's planet read from a picture postcard, a small photo from the postcard, and the name tag and mail carrier of friends who visited | To visit the friend's planet again and to show the guest book |
 | Settings (language, sound, display) | To keep them for next time |
+| The city you pick from a list in "Tonight's real sky" | To show that city's night sky. The game never reads your device's location; at first it guesses a city from the device's time zone |
 | An error log (it may contain the name of your graphics hardware) | So that you can look into a problem yourself |
 
 **How to delete it**

@@ -362,6 +362,30 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - 이웃이 받자마자 답장을 부친다고 봅니다. 행성이 그사이 움직인 거리는 넣지 않았습니다. 명왕성까지도 분 단위로는 거의 달라지지 않는 크기입니다.
 - 프록시마 b의 하늘에서 우리 태양이 밝은 별로 보인다는 말은 4.2광년에서 태양의 밝기를 셈해 적었습니다(겉보기 등급 0.4쯤).
 
+### 오늘 밤 진짜 하늘
+
+`src/catalog/night_sky.gd`의 셈과 `data/cities.json`, 종이에 적은 말을 확인한 곳입니다(2026-12-31).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 달과 행성이 뜨는 방향과 높이 | [NASA JPL Horizons](https://ssd.jpl.nasa.gov/api/horizons.api)에서 서울과 시드니의 값 스물넷을 받아 견줌. 가장 크게 어긋난 것이 0.08도. 값은 `tests/suites/test_tonight.gd`에 적어 둠 |
+| 별이 뜨는 방향과 높이 | 게임이 원래 쓰던 히파르코스 별 목록의 자리를 도시와 시각에 맞춰 돌림. 따로 견주어 본 값은 없음 |
+| 해와 달의 셈 | 천문력(Astronomical Almanac)의 간단한 식 |
+| 도시 44곳의 자리 | 위키백과의 좌표를 소수 둘째 자리까지 |
+| 여름 시간 | [나라별 여름 시간](https://en.wikipedia.org/wiki/Daylight_saving_time_by_country), 밴쿠버가 한 해 내내 UTC−7로 바뀐 것은 [브리티시컬럼비아주 발표](https://news.gov.bc.ca/releases/2026AG0013-000209) |
+| 팔을 뻗은 주먹이 10도쯤 | [timeanddate](https://www.timeanddate.com/astronomy/measuring-the-sky-by-hand.html), [EarthSky](https://earthsky.org/astronomy-essentials/sky-measurements-degrees-arc-minutes-arc-seconds/), [NASA Night Sky Network](https://nightsky.jpl.nasa.gov/news/236) |
+| 금성은 달 다음으로 밝고, 목성은 대개 금성 다음으로 밝은 행성 | [Astronomy](https://www.astronomy.com/observing/venus-dazzles-before-dawn/), [NASA](https://science.nasa.gov/solar-system/skywatching/night-sky-network/octobers-night-sky-notes-from-galileo-to-clipper-exploring-jupiters-moons) (화성이 가장 밝은 때에는 목성을 앞지르기도 해서 "대개"라고 적음) |
+| 쌍안경으로 목성의 달이 보임 | 같은 NASA 글 |
+| 행성은 별보다 덜 깜빡임 | [NASA](https://science.nasa.gov/solar-system/skywatching/planetary-alignments-and-planet-parades) |
+| 토성은 노르스름하고, 고리는 망원경이 있어야 보임 | [NASA](https://www.nasa.gov/blogs/watch-the-skies/2023/08/24/saturn-shines-this-week-3-ways-to-view-the-planets-opposition), [timeanddate](https://www.timeanddate.com/astronomy/planets/saturn) |
+| 견우성 양옆의 작은 별 둘 | [Sky & Telescope](https://skyandtelescope.org/stargazing-and-observing/meet-altair-eagle/) |
+| 베텔게우스는 오리온의 어깨에 있는 붉은 별 | [NASA](https://science.nasa.gov/universe/stories/quick-reads/discovering-the-universe-through-the-constellation-orion/) |
+| 안드로메다은하는 맨눈으로 쉽게 볼 수 있는 가장 먼 것이고 뿌옇게 보임 | [NASA APOD](https://apod.nasa.gov/rjn/apod/ap190909.html) |
+| 고래자리 타우 3.50등급, 안드로메다은하 3.44등급 | [Tau Ceti](https://en.wikipedia.org/wiki/Tau_Ceti), [Andromeda Galaxy](https://en.wikipedia.org/wiki/Andromeda_Galaxy) |
+
+- 집과 산으로 가려지는 것, 날씨, 도시의 불빛은 셈하지 않습니다. 그래서 "맑은 밤에"라고 적었고, 흐린 별에는 불빛이 적은 곳에서 찾으라고 적었습니다.
+- 지평선의 언덕과 집은 상상으로 그린 것입니다.
+
 ### 내 별과 내 행성
 
 내 별(`src/content/own_world.gd`)은 **상상으로 만든 별**입니다. 지도에서도 "상상한 별이고 천문학 목록에는 없어요"라고 적습니다. 상상인 것은 별이 거기 있다는 것뿐이고, 고른 것에 따라 바뀌는 값은 아래 자료와 셈을 따릅니다(2026-12-30 확인).

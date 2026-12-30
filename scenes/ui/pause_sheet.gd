@@ -3,6 +3,7 @@ extends "res://scenes/ui/sheet.gd"
 
 const Settings := preload("res://src/ui/settings.gd")
 const Wire := preload("res://src/link/wire.gd")
+const NightSheet := preload("res://scenes/ui/night_sheet.gd")
 const Demo := preload("res://src/core/demo.gd")
 
 const OPTIONS: Array = [
@@ -69,6 +70,10 @@ func _show_main() -> void:
 			line.add_child(_options())
 			_show_keys()
 			return
+		acts.add_child(Ui.button(Say.t("오늘 밤 진짜 하늘"), func() -> void: _main.open_tonight()))
+		var out: Array = NightSheet.out_now(_main.session)
+		if not out.is_empty():
+			acts.add_child(Ui.para(Say.t("지금 창밖에 보여요: %s") % Say.listed(out.slice(0, 3).map(func(place: String) -> String: return NightSheet.name_in_sky(_main.session, place))), 270.0, Ui.SMALL, Ui.INK_SOFT))
 		var guest: bool = _main.session.visiting()
 		if not guest:
 			acts.add_child(Ui.button(Say.t("저장하기"), _save))
@@ -134,6 +139,7 @@ func _show_keys() -> void:
 		body.add_child(Ui.text(Say.t("마우스를 끌면 둘러보고, 휠을 굴리면 가까이 또는 멀리 봐요."), Ui.SMALL, Ui.INK_SOFT))
 	var links := Ui.row(36)
 	if not _in_game:
+		links.add_child(Ui.link(Say.t("오늘 밤 진짜 하늘"), func() -> void: _main.open_tonight(), Ui.SMALL))
 		links.add_child(Ui.link(Say.t("오프닝 다시 보기"), func() -> void: _main.show_opening(), Ui.SMALL))
 	links.add_child(Ui.link(Say.t("글꼴과 자료를 만든 곳 보기"), _show_credits, Ui.SMALL))
 	body.add_child(links)

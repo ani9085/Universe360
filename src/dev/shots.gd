@@ -1,6 +1,6 @@
 extends Node
 ## 개발용 화면 찍기.  godot --path . -- --shots=<폴더>:<이름>[,<이름>…]
-## 이름: title, pick, settings, light[=0], w=<세계>[@초](처음 온 별의 도착 장면은 arrive=<세계>@초)[/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
+## 이름: title, pick, settings, tonight=<도시>/when=<세계시>/seek=<이웃>…, light[=0], w=<세계>[@초](처음 온 별의 도착 장면은 arrive=<세계>@초)[/walk=<m>][/lift=<초>][/talk=<번호>][/base][/place], letter=<id>, album[=<장>], game=<이름>[/tier=<n>][/t=<초>], gaze=<세계>[/page=<쪽>], map…
 
 const Touch := preload("res://src/ui/touch.gd")
 const EpicDouble := preload("res://src/dev/epic_double.gd")
@@ -19,6 +19,7 @@ const Nicknames := preload("res://src/content/nicknames.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Guests := preload("res://src/content/home_guests.gd")
 const Things := preload("res://src/content/home_things.gd")
+const NightSheet := preload("res://scenes/ui/night_sheet.gd")
 
 var _main: Node
 var _folder := ""
@@ -286,6 +287,8 @@ func _go(name_: String) -> void:
 		"settings":
 			_main.open_pause()
 			await wait(0.6)
+		"tonight":
+			await _tonight(value, parts)
 		"light":
 			# 여기부터는 가볍게 그리기로 찍는다. light=0 이면 되돌린다.
 			preload("res://src/ui/settings.gd").preview_light(value != "0")
@@ -1813,3 +1816,43 @@ func _rack(value: String, parts: PackedStringArray) -> void:
 	elif how in ["famous", "hot", "cold", "big", "small", "been"]:
 		sheet._sort(how)
 	await wait(2.0)
+
+
+## 오늘 밤 진짜 하늘. tonight=<도시>[/when=2026-12-31T1000][/been][/tab=1][/seek=<이웃>][/hand=<해 진 뒤 몇 시간>][/cities=<대륙>][/menu]
+## when 은 게임 밖의 진짜 시각(세계시)이고, been 이면 토성과 목성과 시리우스에 다녀온 것으로 친다. menu 는 쉬는 메뉴에서 알려 주는 모습
+func _tonight(city: String, parts: PackedStringArray) -> void:
+	var clock := preload("res://src/core/wall_clock.gd")
+	if not city.is_empty():
+		preload("res://src/ui/settings.gd").set_value("city", city)
+	for part: String in parts:
+		if part.begins_with("when="):
+			clock.shift = Time.get_unix_time_from_datetime_string(part.get_slice("=", 1).insert(13, ":") + ":00") - Time.get_unix_time_from_system()
+	if "been" in parts or "menu" in parts:
+		_stage("sol.earth", true, func(state: Dictionary) -> void:
+			for place: String in ["sol.saturn", "sol.jupiter", "sirius.isle", "sol.earth.moon"]:
+				state["bonds"][place] = Schema.new_bond().merged({"points": 20, "greeted": [0]}, true))
+		await wait(1.2)
+	if "menu" in parts:
+		_main.open_pause()
+		await wait(0.6)
+		return
+	_main.open_tonight()
+	await wait(0.7)
+	var sheet: Control = _main.sheet()
+	for part: String in parts:
+		var value := part.get_slice("=", 1)
+		match part.get_slice("=", 0):
+			"tab":
+				sheet.show_tab(int(value))
+			"seek":
+				sheet.show_tab(0 if value.begins_with("sol.") else 1)
+				sheet.choose(value)
+			"hand":
+				sheet.move_to(sheet.night["from"] + float(value) * 3600.0)
+			"cities":
+				sheet.show_cities()
+				if value != part:
+					sheet.show_land(int(value))
+			_:
+				continue
+		await wait(1.1)

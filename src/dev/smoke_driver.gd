@@ -43,6 +43,7 @@ const Cards := preload("res://src/home/cards.gd")
 const Postcard := preload("res://src/home/postcard.gd")
 const PostSheet := preload("res://scenes/ui/post_sheet.gd")
 const WatchSheet := preload("res://scenes/ui/watch_sheet.gd")
+const NightSheet := preload("res://scenes/ui/night_sheet.gd")
 const CardsSheet := preload("res://scenes/together/cards_sheet.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 
@@ -528,7 +529,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "tonight": _look_up, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1381,6 +1382,67 @@ func _keep_still() -> void:
 	_main.close_sheet()
 	_check(await _until(func() -> bool: return view.watching == null, 3.0), "내 행성에서도 돌아온다")
 	await _wait(0.6)
+
+
+func _look_up() -> void:
+	_note("■ 오늘 밤 진짜 하늘")
+	var clock := preload("res://src/core/wall_clock.gd")
+	var real: float = clock.shift
+	clock.shift = Time.get_unix_time_from_datetime_string("2026-12-31T12:00:00") - Time.get_unix_time_from_system()
+	Settings.set_value("city", "")
+	_move("sol.mars", true, func(state: Dictionary) -> void: state["bonds"]["sol.saturn"] = Schema.new_bond().merged({"points": 20, "greeted": [0]}, true))
+	await _landed()
+	await _wait(0.6)
+	_main.open_pause()
+	await _wait(0.5)
+	if not await _press("오늘 밤 진짜 하늘"):
+		clock.shift = real
+		return
+	await _wait(0.6)
+	var sheet: Control = _main.sheet()
+	if not _check(sheet is NightSheet, "쉬는 메뉴에서 연다"):
+		clock.shift = real
+		return
+	# 이 컴퓨터의 나라와 시간대로 어림한 도시가 있으면 하늘부터, 없으면 도시부터 고르게 한다
+	if not sheet.city.is_empty():
+		_check(not _reads("어느 도시의 하늘을 볼까요?"), "기기의 시간대로 어림한 도시의 하늘을 먼저 편다: %s" % sheet.city["id"])
+		await _press("도시 바꾸기")
+		await _wait(0.4)
+	await _press("유럽")
+	await _wait(0.3)
+	await _press("베를린")
+	await _wait(0.4)
+	_check(Settings.value("city") == "berlin" and _reads("베를린, 2026년 12월 31일"), "고른 도시를 이 기기에 적어 둔다")
+	await _press("도시 바꾸기")
+	await _wait(0.4)
+	await _press("아시아")
+	await _wait(0.3)
+	await _press("서울")
+	await _wait(1.0)
+	_check(sheet.pick == "sol.saturn" and _reads("다녀온 곳이에요") and _reads("21:00에는 남서쪽 하늘에 있어요"), "지금 떠 있는, 다녀온 이웃부터 알려 준다: %s" % sheet.pick)
+	await _shot("tonight")
+	var table: Control = sheet._table
+	var to_screen := table.get_global_transform_with_canvas()
+	await _click(to_screen * Vector2(60, table.HEAD + table._row * 1.5))
+	await _wait(1.0)
+	_check(sheet.pick == "sol.jupiter", "줄을 누르면 그 이웃을 고른다: %s" % sheet.pick)
+	var before: float = sheet.at
+	await _drag(to_screen * Vector2(table._x(sheet.at), table.HEAD + table._row * 3.5), Vector2(-90, 0) * to_screen.get_scale())
+	await _wait(0.4)
+	_check(sheet.at < before - 1800.0, "바늘을 끌면 보는 시각이 바뀐다: %d분" % int((sheet.at - before) / 60.0))
+	var facing: float = sheet._picture.facing
+	await _drag(sheet._picture.get_global_transform_with_canvas() * (sheet._picture.size * 0.5), Vector2(-160, 0))
+	await _wait(0.4)
+	_check(absf(wrapf(sheet._picture.facing - facing, -180.0, 180.0)) > 8.0, "그림을 끌면 둘러본다: %.0f도" % wrapf(sheet._picture.facing - facing, -180.0, 180.0))
+	await _press("별과 은하")
+	await _wait(1.0)
+	_check(sheet.pick in ["sirius.isle", "pleiades.isle", "polaris.isle", "betelgeuse.isle", "tauceti.isle", "andromeda.library"], "별도 고를 수 있다: %s" % sheet.pick)
+	await _shot("tonight_stars")
+	await _key(KEY_ESCAPE)
+	await _wait(0.4)
+	_check(_main.sheet() == null, "닫으면 다시 걷는다")
+	clock.shift = real
+
 
 
 func _send_postcard() -> void:
