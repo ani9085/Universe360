@@ -26,6 +26,7 @@ These are saved on your device so that you can keep playing. The developer canno
 |---|---|
 | Your trip (neighbors met, letters, fuel, chosen mail carrier) | To continue where you left off |
 | Words you write in the "time mailbox" | To show them to you again later |
+| Picture stamps you choose for a "light letter", the date you sent it and the date the reply arrives | To show the reply after the time real light would take |
 | Game records and name tag | To show you your own records |
 | Settings (language, sound, display) | To keep them for next time |
 | An error log (it may contain the name of your graphics hardware) | So that you can look into a problem yourself |
@@ -37,12 +38,14 @@ These are saved on your device so that you can keep playing. The developer canno
 
 If device backup is turned on in Android, your saved trip may be backed up to **your own** Google account along with data from other apps. The developer cannot see that backup. You can turn it off in your device settings.
 
+If you press "Keep the receipt as a picture", the game puts one picture in your device's Pictures folder. It does this only when you press the button, and it does not look at anything else in that folder. The picture shows the date you sent the letter, the date the reply arrives and the stamps you chose. It stays there even if you uninstall the game.
+
 ## 2. Playing together on the same Wi-Fi
 
 The game uses the network only when you open a room or look for one. Devices on the same Wi-Fi exchange data directly with each other. Nothing passes through a server run by the developer, because there isn't one.
 
 - While a room is open, it announces to the same Wi-Fi: the chosen mail carrier, the number of players, the word numbers of the name tag, and the game's version number.
-- Devices playing together exchange: the host's trip, character movement, game results and the word numbers of name tags. Words written in the "time mailbox" are left out.
+- Devices playing together exchange: the host's trip, character movement, game results and the word numbers of name tags. Words written in the "time mailbox" and your "light letters" are left out.
 - Connecting requires each device's address on the local network (IP address). The game does not save it after you leave the room.
 - There is no text or voice chat. Players can send only preset picture cards, dances and expressions.
 
@@ -69,7 +72,7 @@ Information collected when you buy or download the game is covered by the store'
 
 ## 5. Android permissions
 
-Internet, network state, Wi-Fi state and Wi-Fi multicast. All four are used to find and join rooms on the same Wi-Fi. The game does not use your location, photos, microphone, camera or contacts.
+Internet, network state, Wi-Fi state and Wi-Fi multicast. All four are used to find and join rooms on the same Wi-Fi. The game does not use your location, microphone, camera or contacts, and it does not read the photos on your device.
 
 ## 6. Your rights
 

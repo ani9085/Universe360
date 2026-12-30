@@ -58,10 +58,10 @@
 
 어울리는 게임이지만 처음부터 함께 내지는 않습니다. 값과 준비물이 따로 듭니다.
 
-- **드는 것**: 해마다 [99달러](https://developer.apple.com/programs/), 그리고 [맥과 Xcode](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_ios.html). 윈도우에서는 아이폰용으로 내보낼 수 없습니다. 진짜 아이폰이나 아이패드도 있어야 합니다. 맥의 흉내 기기는 이 게임이 쓰는 그리기 방식을 지원하지 않습니다.
+- **드는 것**: 해마다 [99달러](https://developer.apple.com/programs/), 그리고 [맥과 Xcode](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_ios.html). 윈도우에서는 아이폰용으로 내보낼 수 없습니다. 진짜 아이폰이나 아이패드도 있어야 합니다. **맥을 꼭 살 필요는 없습니다.** GitHub의 맥 컴퓨터를 빌려 빌드할 수 있고, 공개 저장소는 [표준 컴퓨터가 무료](https://docs.github.com/en/billing/reference/actions-runner-pricing)입니다. 우리 저장소가 공개입니다. 아직 해 보지 않았습니다. 맥의 흉내 기기는 이 게임이 쓰는 그리기 방식을 지원하지 않습니다.
 - **애플의 몫**: 작은 개발자는 신청하면 [15%](https://developer.apple.com/app-store/small-business-program/)입니다.
 - **그대로 쓰는 것**: 가로 화면, 손가락 조작, 가볍게 그리기, 열두 말, 소개 글(이름과 부제가 [30자씩](https://developer.apple.com/app-store/product-page/)).
-- **새로 확인할 것**: 아이폰에서의 빠르기와 열, 노치에 가리는 단추, 같은 와이파이에서 방을 찾을 때 애플이 묻는 허락, 에픽 기능을 쓴다면 아이폰용 플러그인.
+- **새로 확인할 것**: 아이폰에서의 빠르기와 열, 노치에 가리는 단추, 같은 와이파이에서 방을 찾을 때 애플이 묻는 허락, 빛 편지의 보관증을 사진에 넣는 길(안드로이드와 다름), 에픽 기능을 쓴다면 아이폰용 플러그인.
 - **어린이 카테고리는 고르는 것**입니다. 고르면 밖으로 나가는 링크와 구매에 보호자 확인이 필요하고 개인정보를 다른 곳에 보낼 수 없습니다([지침 1.3](https://developer.apple.com/app-store/review/guidelines/)). 고르지 않으면 이름이나 소개에 "어린이용"이라고 쓸 수 없습니다. 개인정보처리방침은 어느 쪽이든 필요합니다.
 
 지금 해 둘 것은 하나입니다. 새 기능을 만들 때 윈도우나 안드로이드에만 있는 것에 기대지 않습니다.
