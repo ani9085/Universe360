@@ -971,6 +971,12 @@ func _act(word: String) -> void:
 				await wait(0.6)
 				_main.sheet().start_play()
 				await wait(float(value) + 0.9)
+		"see":
+			# see=<가로>_<세로>_<거리>: 그 자리를 착륙장 쪽에서 바라본다
+			var part := value.split("_")
+			var spot := Vector2(float(part[0]), float(part[1]))
+			view.walker.put(spot - spot.normalized() * float(part[2]), spot.normalized())
+			await wait(1.4)
 		"place":
 			view.open_place()
 			await wait(0.7)

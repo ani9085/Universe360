@@ -123,6 +123,7 @@ var _tag_name: Label
 var _tag_goal: Label
 var _guide: PanelContainer
 var _earned := 0
+var _kept := -1                     ## 다시 하기 전에 끝까지 한 판 가운데 가장 많이 딴 별. 새 판을 그만두어도 남는다
 var _winner := -1
 var _later_cheer: Tween        ## 진 쪽은 잠깐 뒤에 손뼉을 친다. 다음 판으로 넘어가면 멈춘다
 var _thumbs: Control           ## 손가락으로 노는 기기에서 놓는 엄지 단추들(thumbs.gd)
@@ -299,6 +300,23 @@ func _fit_board() -> void:
 	var times := clampf(minf(room.x / (board_size.x + 60.0), room.y / (board_size.y + 60.0)), 0.8, 1.6)
 	board.scale = Vector2.ONE * times
 	board.position = Vector2((size.x - board_size.x * times) * 0.5, PIPS + (size.y - PIPS - 12.0 - board_size.y * times) * 0.5).round()
+
+
+## 끝난 판을 결과 종이가 가리지 않게 종이 위 빈자리로 올린다. 마지막 모습을 보면서 결과를 읽는다.
+func _lift_board(delta: float) -> void:
+	var rim := 30.0
+	var foot := (_result.get_child(0) as Control).get_global_rect().position.y - 22.0
+	var under := _pips.position.y + 98.0 * _pips.scale.y       # 진행 칸 바로 아래
+	if _pip_total <= 0 or foot - under - rim * 2.0 < board_size.y * 0.5:
+		_pips.visible = false              # 낮은 화면에서는 진행 칸보다 판이 먼저다. 별은 결과 종이에도 있다
+	var head := under if _pips.visible else 16.0
+	var times := minf(board.scale.x, (foot - head - rim * 2.0) / board_size.y)
+	if times < 0.2:                      # 종이가 화면을 거의 채우면 그대로 둔다
+		return
+	var spot := Vector2((size.x - board_size.x * times) * 0.5, head + rim + (foot - head - rim * 2.0 - board_size.y * times) * 0.5)
+	var part := 1.0 if Settings.value("calm") else 1.0 - exp(-9.0 * delta)
+	board.scale = board.scale.lerp(Vector2.ONE * times, part)
+	board.position = board.position.lerp(spot, part)
 
 
 ## 판 양옆에 비워 두는 폭
@@ -802,7 +820,7 @@ func _on_friend_gone() -> void:
 	if phase != "result":
 		phase = "result"
 		_earned = -1
-		finished.emit(-1)
+		finished.emit(_kept)
 	elif is_instance_valid(_go_button):
 		_go_button.visible = false
 
@@ -1062,6 +1080,9 @@ func start_play() -> void:
 	if stage != null:
 		stage.lean(0.0)
 	_tag.visible = true
+	_pips.visible = true
+	if board != null:
+		_layout()                          # 앞 판의 결과를 볼 때 올려 둔 판을 제자리로
 	goal(str(_rules().get("goal", "")))
 	time = 0.0
 	held = {}
@@ -1098,6 +1119,8 @@ func _process(delta: float) -> void:
 			play(delta)
 	elif phase == "result":
 		_wait_for_rest(delta)
+		if board != null and _result != null and board.visible:
+			_lift_board(delta)
 	if stage != null:
 		stage.update(delta)
 		if _result != null and _info.get("finish_faces", false) and size.y > 0.0:
@@ -1470,7 +1493,7 @@ func _show_result() -> void:
 		var words := str(_info.get("lines", {}).get(_earned, ""))
 		if not words.is_empty():
 			body.add_child(Ui.para(words, 520.0, 26))
-		var tip := result_tip()
+		var tip := result_tip() if _kept <= _earned else Say.t("앞에서 딴 별이 더 많아요. 그 별을 가져가요.")
 		if not tip.is_empty():
 			body.add_child(Ui.para(tip, 520.0, Ui.BODY, Ui.INK_SOFT))
 	var why := Ui.column(6)
@@ -1551,7 +1574,7 @@ func _draw_stars(c: Control, count: int) -> void:
 
 func leave() -> void:
 	_drop_pal(true)
-	finished.emit(_earned)
+	finished.emit(maxi(_earned, _kept))
 
 
 func close() -> void:
@@ -1559,7 +1582,7 @@ func close() -> void:
 		stop_how()
 		return
 	_drop_pal(true)
-	finished.emit(_earned if phase == "result" else -1)
+	finished.emit(maxi(_earned, _kept) if phase == "result" else _kept)
 
 
 ## 친구가 다른 컴퓨터에 있으면 그쪽도 누를 때까지 기다린다.
@@ -1567,6 +1590,7 @@ func restart() -> void:
 	if phase != "result" or _pal_set:
 		return
 	_bout += 1
+	_kept = maxi(_kept, _earned)
 	if _pal != null:
 		_begin()
 	else:

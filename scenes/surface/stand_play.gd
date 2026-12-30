@@ -331,7 +331,7 @@ func pins() -> Array:
 			var goal := stand if at >= spots.size() else int(spots[at])
 			var gap: float = _walker.distance_to(way_of(goal))
 			var words := Say.t("놀이 푯말") if goal == stand else "%d  %s" % [at + 1, name_of(goal)]
-			out.append({"key": "stop", "at": _above(goal, 6.0), "up": way_of(goal), "icon": "launch" if goal == stand else "letter", "ink": Ui.POSTBOX, "filled": true, "edge": true,
+			out.append({"key": "stop", "at": _above(goal, 6.0), "up": way_of(goal), "icon": "box" if goal == stand else "letter", "ink": Ui.POSTBOX, "filled": true, "edge": true,
 					"words": words if gap < 20.0 else "%s %s" % [words, Say.metres(str(int(gap)))]})
 		"hide":
 			for index: int in range(spots.size()):

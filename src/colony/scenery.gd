@@ -14,6 +14,7 @@ const GRID := 32
 const STEP := 8.0                ## 강길을 찾는 격자
 const SPAN := 30                 ## 가운데에서 격자 끝까지의 칸 수(240 m)
 const LIP := 3.0                 ## 강둑의 너비
+const FOOT_ROOM := 7.0           ## 산기슭에서 시설의 가운데까지 비워 둘 거리(m)
 
 ## 산의 꼴: peak 뾰족한 산, snow 눈 덮인 산, volcano 화산, dome 둥근 산(구름·베개), mesa 윗면이 납작한 산, shield 넓고 낮은 화산, fold 접은 산
 ## 강의 꼴: water 물, methane 메탄, lava 용암, cream 구름·실·밀랍처럼 뽀얀 것, stars 별빛, ink 먹물, dry 마른 강바닥, ice 빙하, frozen 언 강
@@ -106,6 +107,9 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 	_reserve_stands(made, here, Terrain.buildable_mask(place, seed, version), ["wheel", "road", "yard"] if place == Own.PLANET else ["wheel", "road", "yard", "gate"])
 	if place == "sol.earth" and here["landmark"] != Vector2.INF:
 		_reserve_rack(made, here, Terrain.buildable_mask(place, seed, version))
+	_close_feet(made)
+	for pile: Vector2 in here["piles"]:      # 강가에 놓인 더미도 캘 수 있어야 한다. 막아 두면 눈앞에 두고도 채굴기를 짓지 못한다
+		made["cells"].erase(_cell_at(pile))
 	_cache[key] = made
 	return made
 
@@ -519,6 +523,19 @@ static func _room_for_house(flat: Vector2, made: Dictionary, here: Dictionary, r
 		if gap(flat, other["flat"]) < room + 7.0:
 			return false
 	return true
+
+
+## 산기슭에 바짝 붙은 칸도 막는다. 거기 지은 시설은 비탈에 반쯤 파묻힌다. 광물 더미는 늘 이보다 멀리 있다.
+## 돌림판이나 문의 자리가 옮겨지지 않도록 그것들을 다 고른 다음에 부른다.
+static func _close_feet(made: Dictionary) -> void:
+	for number: int in range(GRID * GRID):
+		if made["stands"]["cells"].has(number):
+			continue
+		var flat := _center(number % GRID, int(number / float(GRID)))
+		for hill: Dictionary in made["hills"]:
+			if gap(flat, hill["flat"]) < float(hill["radius"]) + FOOT_ROOM:
+				made["cells"][number] = true
+				break
 
 
 static func _cells(made: Dictionary) -> Dictionary:

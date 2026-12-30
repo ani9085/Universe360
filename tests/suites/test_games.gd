@@ -21,6 +21,7 @@ static func run(t: RefCounted) -> void:
 	_threads(t)
 	_swaps(t)
 	_again(t)
+	_kept_stars(t)
 	_rope(t)
 	_drum(t)
 	_faces_beside_board(t)
@@ -258,6 +259,36 @@ class Waiting extends RefCounted:
 
 	func turn_to(number: int) -> void:
 		begun.append(number)
+
+
+## 끝까지 한 판의 별은 다시 하기를 눌렀다가 그만두어도 남는다. 여러 판을 하면 가장 많이 딴 별을 가져간다.
+static func _kept_stars(t: RefCounted) -> void:
+	t.suite("games — 다시 하다 그만두어도 남는 별")
+	for case: Array in [
+		# [끝낸 판들의 별, 마지막에 그만둔 모양, 가져가는 별]
+		[[], "quit", -1], [[2], "leave", 2], [[2], "shut", 2], [[1], "quit", 1],
+		[[3, 1], "leave", 3], [[1, 3], "shut", 3], [[3, 1], "quit", 3], [[0], "quit", 0],
+	]:
+		var game := Rematch.new()
+		game.stage = SmallStage.new()
+		game.add_child(game.stage)
+		game._pips = Control.new()
+		game.add_child(game._pips)
+		game.phase = "play"
+		var told: Array = []
+		game.finished.connect(func(stars: int) -> void: told.append(stars))
+		var rounds: Array = case[0]
+		for number: int in range(rounds.size()):
+			game.phase = "result"
+			game._earned = rounds[number]
+			if number < rounds.size() - 1 or case[1] == "quit":
+				game.restart()
+		if case[1] == "leave":
+			game.leave()
+		else:
+			game.close()
+		t.eq(told, [case[2]], "%s 별을 딴 뒤 %s" % [rounds, {"quit": "새 판을 그만두면", "leave": "돌아가기를 누르면", "shut": "결과 종이를 닫으면"}[case[1]]])
+		game.free()
 
 
 static func _again(t: RefCounted) -> void:

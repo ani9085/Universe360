@@ -46,6 +46,11 @@ const HOUSE_SCALE := 3.0
 const LANDMARK_SCALE := 3.15
 const WHEEL_SCALE := 2.5
 const MAT_SCALE := 2.7
+const FIRM := 0.85              ## 다진 자리에서 아주 평평한 몫
+const BANK_EDGE := 2.5          ## 물가에서 이만큼 떨어지면 다진 자리가 온전히 평평하다(m)
+const PILE_FLOOR := 7.6         ## 광물 더미 밑을 다지는 반지름(m). 그 위에 서는 채굴기까지 받친다
+const STEEP_BESIDE := 0.6       ## 물건 곁의 땅이 밑동보다 이만큼 높으면 비탈로 본다(m)
+const FACE_HIGH := 5.0          ## 걷는 이의 얼굴 높이(m)
 const DOORSTEP := 0.5           ## 집은 이보다 깊이 내려앉히지 않는다(문이 묻히지 않게, m)
 const LIP_REACH := 1.4          ## 강 가장자리에서 이만큼까지는 얕은 여울이다
 const STEP_OUT := 13.0          ## 로켓에서 내려서는 자리(착륙장 한가운데에서 옆으로, m)
@@ -137,7 +142,7 @@ func build(world_id: String, setup: Dictionary, land: Dictionary) -> void:
 	_read_heights(seed, version)
 	_choose_places(seed, version, deposits)
 	var plan_: Dictionary = Scenery.of(id, seed, version, _village(), deposits)
-	_lay_scenery(plan_)
+	_lay_scenery(plan_, deposits)
 	if look.has("water") and int(look["water"].get("ponds", 0)) > 0:
 		_dig_ponds(int(look["water"]["ponds"]), seed, version)
 	_build_ground()
@@ -178,19 +183,19 @@ func _choose_places(seed: int, version: int, deposits: Array) -> void:
 	var spot: Vector2i = Terrain.landmark_spot(id, seed, version, _village(), deposits)
 	if spot.x >= 0:
 		landmark = PlanetMap.cell_center(spot.x, spot.y) + Vector2(CELL, CELL) * 0.5
-		_flatten(landmark, 14.0, maxf(_ground_height(landmark.x, landmark.y), -1.0))
+		_flatten(landmark, _firm(str(look["landmark"]), LANDMARK_SCALE, 14.0), maxf(_ground_height(landmark.x, landmark.y), -1.0))
 	for home: Vector2i in Terrain.native_spots(id, seed, version, _village(), deposits):
 		var at := PlanetMap.cell_center(home.x, home.y)
 		homes.append({"flat": at, "door": -at.normalized(), "node": null})
 		_farthest = maxf(_farthest, at.length())
-		_flatten(at, 8.0, maxf(_ground_height(at.x, at.y), -1.6))
+		_flatten(at, _firm(str(look["house"]), HOUSE_SCALE, 8.0), maxf(_ground_height(at.x, at.y), -1.6))
 	if look.has("water") and int(look["water"].get("ponds", 0)) > 0:
 		# 바다가 집으로 가는 길을 끊지 않게, 가장 먼 집 너머에서 시작한다.
 		_shore = maxf(float(look["water"]["start"]), _farthest + 40.0)
 
 
 ## 산을 솟게 하고 강길을 판다. 강물의 높이는 산까지 얹은 땅에서 정한다.
-func _lay_scenery(plan: Dictionary) -> void:
+func _lay_scenery(plan: Dictionary, deposits: Array) -> void:
 	scenery = SceneryView.new()
 	scenery.setup(id, plan, look)
 	add_child(scenery)
@@ -200,13 +205,19 @@ func _lay_scenery(plan: Dictionary) -> void:
 	cottages = plan["cottages"]
 	for house: Dictionary in cottages:
 		var at: Vector2 = house["flat"]
-		_flatten(at, float(house["size"]) * 2.4, _ground_height(at.x, at.y))
+		_flatten(at, _firm(str(look["house"]), float(house["size"]), float(house["size"]) * 2.4), _ground_height(at.x, at.y))
 	if id == Own.PLANET:                  # 오르골과 햇빛 모으개는 밑이 넓어서, 비탈이면 한쪽이 뜬다
 		for name_: String in ["wheel", "road"]:
 			var at: Vector2 = plan["stands"].get(name_, Vector2.INF)
 			if at != Vector2.INF:
 				_flatten(at, 7.0, _ground_height(at.x, at.y))
 	scenery.settle(func(x: float, z: float) -> float: return height_at(x, z), float(look["water"]["level"]) if look.has("water") else -1000.0)
+	for deposit: Dictionary in deposits:  # 광물 더미가 비탈에 파묻히지 않게 밑을 조금 다진다. 물가에 바짝 붙은 것은 다지면 턱이 져서 그대로 둔다
+		var at := PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"]))
+		var stream: Dictionary = scenery.nearest(PlanetMap.normal_at(at.x, at.y))
+		var floor_ := PILE_FLOOR if stream.is_empty() else minf(PILE_FLOOR, float(stream["off"]) - float(stream["half"]) - Scenery.LIP)
+		if floor_ > PILE_FLOOR * 0.6:
+			_flatten(at, floor_, _ground_height(at.x, at.y))
 	_carved = true
 	scenery.rest_bridges(func(x: float, z: float) -> float: return height_at(x, z))
 
@@ -251,12 +262,26 @@ func height_at(x: float, z: float) -> float:
 		return _drawn_height(x, z)
 	var high := _ground_height(x, z)
 	var way := PlanetMap.normal_at(x, z)
+	# 다진 자리가 가까이 붙어 있으면 가까운 쪽을 더 많이 따른다. 한쪽의 비탈이 옆 집터를 허물지 않는다
+	var most := 0.0
+	var sum := 0.0
+	var heights := 0.0
 	for spot: Dictionary in _flats:
 		var radius: float = spot["radius"]
 		var away := RADIUS * way.distance_to(spot["way"])
 		if away < radius * 1.7:
-			high = lerpf(spot["high"], high, smoothstep(radius * 0.85, radius * 1.7, away))
-	return scenery.carve(way, high) if _carved else high
+			var hold := 1.0 - smoothstep(radius * FIRM, radius * 1.7, away)
+			var weight := hold / (1.0001 - hold)
+			most = maxf(most, hold)
+			sum += weight
+			heights += weight * float(spot["high"])
+	# 강을 먼저 파고 그 위에 다진다. 산에서 내려온 강의 높은 둑이 집터를 덮지 않게. 물과 물가는 그대로 둔다
+	if _carved:
+		var stream: Dictionary = scenery.nearest(way)
+		if not stream.is_empty():
+			high = scenery.carve(way, high, stream)
+			most *= smoothstep(Scenery.LIP, Scenery.LIP + BANK_EDGE, float(stream["off"]) - float(stream["half"]))
+	return lerpf(high, heights / sum, most) if sum > 0.0 else high
 
 
 ## 그려진 땅의 높이. 그물의 칸을 가르는 두 세모를 그대로 따른다.
@@ -278,6 +303,11 @@ func _drawn_height(x: float, z: float) -> float:
 ## 땅에 다진 자리 하나. 거리는 구면에서 잰다(착륙장에서 먼 곳은 평면으로 펴면 옆으로 늘어난다).
 func _flatten(flat: Vector2, radius: float, high: float) -> void:
 	_flats.append({"flat": flat, "way": PlanetMap.normal_at(flat.x, flat.y), "radius": radius, "high": high})
+
+
+## 모형의 밑동이 비탈에 걸리지 않게 다질 반지름. 다진 자리의 바깥쪽부터는 둘레의 땅으로 이어지므로 밑동보다 넉넉히 잡는다.
+static func _firm(model: String, size: float, least: float) -> float:
+	return maxf(least, Footprint.foot(model) * size / FIRM + 0.6)
 
 
 ## 발이 닿는 높이. 다리와 빙하 위, 강물에 잠긴 만큼까지 셈한다. over 가 거짓이면 울타리를 넘느라 뜬 몫은 뺀다
@@ -479,11 +509,32 @@ func walls() -> Array:
 
 
 ## 세워 둔 모형을 지나갈 수 없게 막는다. small 은 놀이 무대가 자리를 고를 때 따지지 않아도 되는 것
+## 비탈에 선 물건은 위쪽에서 다가온 얼굴이 더 높은 데서 만난다. 그만큼 높은 몸통까지 막고, 비탈 쪽으로 조금 더 비운다.
 func _block(model: String, at: Transform3D, size: float, small: bool = false, item: Dictionary = {}) -> void:
 	var bare := Transform3D(at.basis.orthonormalized(), at.origin)
-	for circle: Array in Footprint.circles(model, size):
-		var flat := PlanetMap.from_sphere(bare * Vector3(circle[0].x, 0.0, circle[0].y))
-		clear_spots.append({"flat": flat, "way": PlanetMap.normal_at(flat.x, flat.y), "radius": float(circle[1]), "small": small, "item": item})
+	var circles := Footprint.circles(model, size)
+	var middle := PlanetMap.from_sphere(at.origin)
+	var reach := 0.0
+	for circle: Array in circles:
+		reach = maxf(reach, (circle[0] as Vector2).length() + float(circle[1]) + Footprint.FEET)
+	var uphill := Vector2.ZERO
+	var rise := 0.0
+	for step: int in range(8):
+		var way := Vector2.from_angle(TAU * step / 8.0)
+		var high := height_at(middle.x + way.x * reach, middle.y + way.y * reach) + RADIUS - at.origin.length()
+		if high > rise:
+			rise = high
+			uphill = way
+	var more := 0.0
+	if rise > STEEP_BESIDE:
+		circles = Footprint.circles(model, size, Footprint.MOST, minf(rise, 4.0))
+		more = minf(rise * 0.3, 1.0)               # 비탈에 선 이는 아래쪽으로 몸이 기운다
+	var over := PlanetMap.from_sphere(at.origin + at.basis.y.normalized().slide(at.origin.normalized()) * FACE_HIGH) - middle      # 기울어 서면 얼굴 높이에서는 그만큼 옆으로 나와 있다
+	if over.length() < 0.3:
+		over = Vector2.ZERO
+	for circle: Array in circles:
+		var flat := PlanetMap.from_sphere(bare * Vector3(circle[0].x, 0.0, circle[0].y)) + uphill * more + over * 0.5
+		clear_spots.append({"flat": flat, "way": PlanetMap.normal_at(flat.x, flat.y), "radius": float(circle[1]) + more + over.length() * 0.5, "small": small, "item": item})
 
 
 func _build_ground() -> void:
@@ -1152,7 +1203,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 	for deposit: Dictionary in deposits:
 		keep_out.append({"flat": PlanetMap.cell_center(int(deposit["grid_x"]), int(deposit["grid_y"])), "radius": 8.5})
 	for house: Dictionary in cottages:
-		keep_out.append({"flat": house["flat"], "radius": float(house["size"]) * 2.3})
+		keep_out.append({"flat": house["flat"], "radius": float(house["size"]) * maxf(2.3, Footprint.foot(str(look["house"])) + 0.2)})
 	var taken: Array = []
 	var groups: Dictionary = {}
 	var tints: Dictionary = {}

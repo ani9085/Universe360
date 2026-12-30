@@ -96,7 +96,7 @@ func _show_friends() -> void:
 			line.add_child(cell)
 			var face := Portrait.new()
 			face.setup(friend["who"], {"size": FACE, "look": {"helmet": false}, "yaw": 12.0})
-			face.still()
+			face.once()
 			cell.add_child(face)
 			var name_: String = Nicknames.read(friend["plate"]) if Nicknames.known(friend["plate"]) else str(session.worlds.hero(friend["who"])["name"])
 			cell.add_child(Ui.name_in(name_, FACE.x, Ui.BODY, true))

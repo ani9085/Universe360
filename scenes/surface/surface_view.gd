@@ -1511,7 +1511,7 @@ func _show_pins() -> void:
 		if crew != null:
 			pins.append_array(crew.pins(walker))
 		if walker.flat().length() > 70.0:
-			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "launch", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
+			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "rocket", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	var covers: Array = _main.hud.covers()
 	if playing != null and not playing.mode.is_empty() and _main.sheet() != null:
 		covers.append(_main.sheet().panel.get_global_rect())

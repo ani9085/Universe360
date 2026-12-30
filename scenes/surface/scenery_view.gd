@@ -230,8 +230,7 @@ static func _lake_edge(lake: Dictionary, way: Vector3) -> float:
 
 
 ## 강바닥을 판 땅의 높이. 강둑 띠가 늘 땅 위로 드러나게 띠 아래는 낮춘다.
-func carve(way: Vector3, high: float) -> float:
-	var found := nearest(way)
+func carve(way: Vector3, high: float, found: Dictionary) -> float:
 	if found.is_empty():
 		return high
 	var out: float = float(found["off"]) - float(found["half"])

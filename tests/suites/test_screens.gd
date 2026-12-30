@@ -36,6 +36,7 @@ static func run(t: RefCounted) -> void:
 	_fresh(t)
 	_uncovered(t)
 	_under_title(t)
+	_pointers(t)
 	_slips(t)
 	_fold_title(t)
 	_score_sky(t)
@@ -162,6 +163,36 @@ static func _uncovered(t: RefCounted) -> void:
 
 
 ## 긴 마을 소개가 별길 이름표와 만나는 휴대폰. 소개에 가려도 안내할 곳은 보인다.
+## 보이지 않는 것의 이름표는 걸어갈 쪽을 가리킨다. 위가 앞, 오른쪽이 오른쪽, 아래가 뒤.
+static func _pointers(t: RefCounted) -> void:
+	t.suite("screens — 어느 쪽으로 걸을지 가리키는 화살표")
+	var port := SubViewport.new()
+	port.size = Vector2i(1920, 1080)
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	var camera := Camera3D.new()
+	port.add_child(camera)
+	var pins := Pins.new()
+	port.add_child(pins)
+	const BIG := 160.0
+	# 행성 꼭대기에 서서 -Z 쪽을 조금 내려다본다
+	camera.look_at_from_position(Vector3(0, BIG + 8.0, 0), Vector3(0, BIG, -20.0))
+	var on := func(ahead: float, right: float) -> Vector3:
+		return Vector3(sin(right / BIG), cos(right / BIG) * cos(ahead / BIG), -sin(ahead / BIG)).normalized() * BIG
+	for case: Array in [["앞", on.call(200.0, 0.0), 0.0], ["오른쪽", on.call(0.0, 90.0), PI / 2], ["왼쪽", on.call(0.0, -90.0), -PI / 2]]:
+		t.near(Pins.heading(camera.global_transform, case[1]), case[2], 0.02, "%s에 있는 것은 그쪽을 가리킨다" % case[0])
+	t.near(absf(Pins.heading(camera.global_transform, on.call(-80.0, 0.0))), PI, 0.02, "뒤에 있는 것은 아래를 가리킨다")
+	var shows := func(at: Vector3, extra: Dictionary = {}) -> Array:
+		var pin := {"key": "p", "at": at, "words": "절구", "icon": "letter", "up": at.normalized(), "edge": true}
+		pin.merge(extra, true)
+		pins.show_pins([pin], camera)
+		var tag: Control = pins._tags["p"]
+		return [(tag.get_meta("turn") as Control).visible, (tag.get_meta("picture") as Control).visible]
+	t.eq(shows.call(on.call(18.0, 0.0)), [false, true], "눈앞에 보이는 것은 그림으로 알린다")
+	t.eq(shows.call(on.call(-60.0, 0.0)), [true, false], "등 뒤에 있는 것은 화살표로 알린다")
+	t.eq(shows.call(on.call(190.0, 0.0)), [true, false], "지평선 너머에 있는 것도 화살표로 알린다")
+	port.free()
+
+
 static func _under_title(t: RefCounted) -> void:
 	t.suite("screens — 도착한 곳의 소개와 이름표")
 	var port := SubViewport.new()
