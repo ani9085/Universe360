@@ -79,7 +79,7 @@ Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
 Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 합
 
-Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL
+Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE
 Home.open(state) / why_not(…) -> String        내 별을 가질 수 있는지 / 물건을 놓지 못하는 까닭(놓을 수 있으면 빈 글)
 
 Letters.apply(state, command) -> Result        READ_LETTER

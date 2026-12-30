@@ -375,6 +375,7 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 
 - 값은 [Mamajek의 표(v2022.04.16)](https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt)에서 옮겼습니다. 표의 바탕은 [Pecaut & Mamajek 2013](http://adsabs.harvard.edu/abs/2013ApJS..208....9P)입니다. 노란 별은 국제천문연맹이 정한 태양의 값입니다.
 - 별까지의 거리 다섯 걸음은 지구가 받는 햇빛의 400배, 6배, 1배, 0.1배, 0.01배를 받는 자리입니다. 밝기에서 거리를, 케플러의 셋째 법칙에서 한 해의 길이를 셈합니다. 다섯 걸음의 땅(용암, 사막, 숲, 눈, 얼음)은 받는 빛의 차례에 맞춘 그림이며, 진짜 행성은 공기와 물에 따라 크게 달라집니다.
+- **시내에 흐르는 것**(길 그리기, 2026-12-31 확인): 별에 가까우면 물이 말라 없어지고 멀면 얼어붙는 것은 NASA의 [Habitable Zone](https://science.nasa.gov/exoplanets/what-is-the-habitable-zone-or-goldilocks-zone/)과 [Habitable Zones of Different Stars](https://www.nasa.gov/image-article/habitable-zones-of-different-stars/), 별에 바짝 붙은 행성의 겉이 녹은 바위의 바다일 것이라는 이야기는 [게자리 55 e](https://www.jpl.nasa.gov/news/nasas-webb-hints-at-possible-atmosphere-surrounding-rocky-exoplanet/)에서 확인했습니다. 게자리 55 e는 공기가 있을 수도 있다고 합니다. 게임은 거리만 보고 넷으로 나누었고, 진짜 행성은 공기에 따라 달라집니다.
 - 기울기가 0도이면 계절이 없고, 90도이면 천왕성처럼 누워서 돕니다. 계절은 한 해를 넷으로 나누어 보여 줍니다.
 - 달이 도는 때는 지구만 한 무게의 행성을 도는 것으로 셈합니다. 별에 가까울수록 행성이 붙잡아 둘 수 있는 자리가 좁아지므로, 힐 반지름의 0.4배를 넘지 않게 당깁니다.
 - 별에 바짝 붙은 행성이 늘 한쪽만 별을 보는 것: [Astronomy](https://www.astronomy.com/science/beyond-the-twilight-zone-could-life-survive-on-a-two-faced-world/). 공기의 움직임이 이를 막을 수도 있다는 연구가 있어([Physics World](https://physicsworld.com/a/exoplanets-could-avoid-tidal-locking-if-they-have-atmospheres/)) 모든 행성이 꼭 그런 것은 아닙니다.
