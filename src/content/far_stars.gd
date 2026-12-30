@@ -51,5 +51,14 @@ static func home_of(number: int) -> Dictionary:
 	return out
 
 
+## 그림에 쓰는 성질. 같은 날씨라도 번호마다 빛깔과 무늬가 다르다
+static func traits(number: int) -> Dictionary:
+	var made := Own.traits_of(home_of(number))
+	made.erase("own")
+	made["official"] = id_of(number)
+	made["seed"] = 1 + roll(number, 7, 1 << 40)
+	return made
+
+
 static func name_of(number: int) -> String:
 	return Nicknames.read(int(home_of(number)["words"]))

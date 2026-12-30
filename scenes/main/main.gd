@@ -38,7 +38,7 @@ const TitleView := preload("res://scenes/title/title_view.gd")
 const OpeningView := preload("res://scenes/title/opening_view.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const CosmosView := preload("res://scenes/cosmos/cosmos_view.gd")
-const PlanetsSheet := preload("res://scenes/ui/planets_sheet.gd")
+const RackSheet := preload("res://scenes/ui/rack_sheet.gd")
 const PlanetCardSheet := preload("res://scenes/ui/planet_card_sheet.gd")
 const TongueSheet := preload("res://scenes/ui/tongue_sheet.gd")
 const StampsSheet := preload("res://scenes/ui/stamps_sheet.gd")
@@ -65,9 +65,11 @@ const Shared := preload("res://src/link/shared_trip.gd")
 const FirstLetterSheet := preload("res://scenes/ui/first_letter_sheet.gd")
 const Calls := preload("res://src/content/calls.gd")
 const Korean := preload("res://src/core/korean.gd")
+const Way := preload("res://src/navigation/way.gd")
+const Goal := preload("res://src/navigation/goal.gd")
 const Args := preload("res://src/dev/args.gd")
 
-const TOAST_LOG_KINDS := {"UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm", "HELP": "warm"}
+const TOAST_LOG_KINDS := {"GOAL": "good", "UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm", "HELP": "warm"}
 const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이만큼 띄엄띄엄 알린다.
 const SLOW_FPS := 26.0                ## 이보다 느린 화면이
 const SLOW_SECONDS := 8.0             ## 이만큼 이어지면 가볍게 그리는 길을 알려 준다.
@@ -508,10 +510,11 @@ func gather_star() -> void:
 
 
 ## 별과 행성을 빚는 종이. star: 방금 켠 별
-func shape_home(from: String = "star", star: String = "") -> void:
+## like: 회전대에서 고른 상상의 별. 그 모습에서 시작한다
+func shape_home(from: String = "star", star: String = "", like: Dictionary = {}) -> void:
 	var ground := Own.key(Own.PLANET) + Own.shape()
 	var made := HomeSheet.new()
-	made.setup_home(self, from, star)
+	made.setup_home(self, from, star, like)
 	made.regather.connect(gather_star)
 	made.made.connect(func() -> void:
 		close_sheet()
@@ -877,10 +880,10 @@ func open_trips(id: String = "") -> void:
 	open_sheet(made)
 
 
-## 행성 도감. id 를 주면 그 행성을 펼친다.
-func open_planets(id: String = "") -> void:
-	var made := PlanetsSheet.new()
-	made.setup_planets(self, id)
+## 엽서 회전대. id 를 주면 그곳의 엽서를 집어 든다. way: 뒷면(가는 길)을 펼친다
+func open_planets(id: String = "", way: bool = false) -> void:
+	var made := RackSheet.new()
+	made.setup_rack(self, id, way)
 	open_sheet(made)
 
 
@@ -1183,11 +1186,23 @@ func _on_state_changed(state: Dictionary) -> void:
 	hud.refresh(state)
 	if not _loading:
 		_tell_log(state)
+		_tell_goal(state)
 	_last_log_seq = int(state["log_seq"])
 	if capsule_due() and _capsule_told != int(state["capsule"]["written"]):
 		_capsule_told = int(state["capsule"]["written"])
 		hud.letter_arrived(Say.t("시간 우체통에서 그때의 내가 보낸 편지가 왔어요. 우표첩을 열어 보세요."))
 		Sfx.play("letter")
+
+
+## 목표로 꽂아 둔 곳에 갈 연료가 다 모이면 국장님이 한 번 알려 준다.
+func _tell_goal(state: Dictionary) -> void:
+	var id := Goal.of(state)
+	if id.is_empty() or state["goal"].get("told", false) or duel != null or session.visiting() or state["ship"]["mode"] != Schema.SURFACE:
+		return
+	if Way.of(session, id)["step"] != "ready":
+		return
+	session.dispatch.call_deferred({"type": "GOAL_TOLD"})
+	news(Say.t("국장님이 알려 줘요: %s 갈 연료가 다 모였어요. 지도를 펴고 떠나 봐요!") % Say.named(Korean.josa(session.catalog.short_name(id), "으로")), "good")
 
 
 ## 지난번에 본 뒤로 기록에 새로 적힌 것 가운데 알릴 것을 알린다.

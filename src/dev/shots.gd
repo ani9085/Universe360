@@ -313,22 +313,7 @@ func _go(name_: String) -> void:
 		"mine":
 			await _mine(value, parts)
 		"planets":
-			_stage("sol.earth", true, func(state: Dictionary) -> void:
-				var bond: Dictionary = Schema.new_bond()
-				bond.merge({"points": 30, "greeted": [0, 1, 2], "best": 2, "plays": 1}, true)
-				state["bonds"][Exo.id_of("51 Peg b")] = bond
-				state["discovered"].append(Exo.id_of("51 Peg b"))
-			)
-			await wait(0.6)
-			_main.open_planets()
-			await wait(0.4)
-			if not value.is_empty():
-				if _main.sheet()._tabs.has(value):
-					_main.sheet()._open(value)
-				else:
-					_main.sheet()._search.text = value
-					_main.sheet()._find(value)
-			await wait(0.8)
+			await _rack(value, parts)
 		"card":
 			_main.open_card(Exo.id_of(value.trim_prefix("exo ")) if value.begins_with("exo ") else value, parts.size() < 2 or parts[1] != "read")
 			await wait(1.0)
@@ -1430,3 +1415,41 @@ func _try_inks(folder: String) -> void:
 		if on_soil:
 			paint.shader = was
 	ball.queue_free()
+
+
+## 엽서 회전대. planets=<곳, 별 이름, 상상의 별 번호, mine>/<back 가는 길, goal 꽂은 다음, find 찾기, spin 도는 중, 차례>/<연료>
+func _rack(value: String, parts: PackedStringArray) -> void:
+	var how := parts[1] if parts.size() > 1 else ""
+	_stage("sol.earth", true, func(state: Dictionary) -> void:
+		for place: Array in [[Exo.id_of("51 Peg b"), 30], ["sol.mars", 60], [Schema.MOON, 47]]:
+			var bond: Dictionary = Schema.new_bond()
+			bond.merge({"points": place[1], "greeted": [0, 1, 2], "best": 2, "plays": 1}, true)
+			state["bonds"][place[0]] = bond
+			if place[0] not in state["discovered"]:
+				state["discovered"].append(place[0])
+		state["mail"] = 3
+		state["reached"] = {"sol.mars": 24 * 6}
+		state["ship"]["fuel"] = int(parts[2]) if parts.size() > 2 else 40
+	)
+	await wait(0.6)
+	var id := value
+	if value.is_valid_int():
+		id = "far:" + value
+	elif not value.is_empty() and value != "mine" and not _main.session.balance.has_route(value):
+		id = Exo.search(value)[0]
+	if how == "goal":
+		_main.session.dispatch({"type": "GOAL", "place_id": id})
+		how = "back"
+	_main.open_planets(id, how == "back")
+	await wait(0.5)
+	var sheet: Control = _main.sheet()
+	if how == "find":
+		sheet._flip("find")
+	elif how == "spin":
+		sheet._rack._free[sheet._rack.tier] = true
+		sheet._rack._speed[sheet._rack.tier] = 9.0
+		await wait(0.35)
+		return
+	elif how in ["famous", "hot", "cold", "big", "small", "been"]:
+		sheet._sort(how)
+	await wait(2.0)

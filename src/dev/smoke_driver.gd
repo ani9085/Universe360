@@ -513,7 +513,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -619,7 +619,7 @@ func _demo() -> void:
 	await _shot("demo_after")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
-	_check(Touch.on or (_reads("행성 도감") and not _reads("별자리 책")), "쉬어 가는 종이의 글쇠에도 별자리 책은 없다")
+	_check(Touch.on or (_reads("엽서 회전대") and not _reads("별자리 책")), "쉬어 가는 종이의 글쇠에도 별자리 책은 없다")
 	await _shot("demo_pause")
 	await _press("처음 화면으로 가기")
 	await _wait(1.6)
@@ -2716,7 +2716,7 @@ func _run_dry(reload: bool) -> void:
 	await _shot("drift_choose")
 
 
-## 행성 도감에서 진짜 외계행성을 골라 날아가 내리고, 이웃과 놀아 우체통을 세운다.
+## 엽서 회전대에서 진짜 외계행성을 골라 날아가 내리고, 이웃과 놀아 우체통을 세운다.
 func _exo() -> void:
 	_note("■ 진짜 외계행성 (옮김)")
 	const EXO := "exo:Kepler-186 f"
@@ -2726,18 +2726,31 @@ func _exo() -> void:
 				state["bonds"][id] = Schema.new_bond()
 			state["bonds"][id]["points"] = 140
 		state["ship"]["fuel"] = _session().balance.fuel_capacity_for(state)
+		state["goal"] = {"place": EXO, "told": true}
+		state["reached"].erase(EXO)
 	)
 	await _wait(1.2)
 	await _key(KEY_P)
 	await _wait(0.8)
-	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_planets"), "P 로 행성 도감을 편다"):
+	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_rack"), "P 로 엽서 회전대를 편다"):
 		return
+	_check(_main.sheet().picked == EXO, "펴자마자 목표로 꽂아 둔 엽서가 앞에 있다(%s)" % _main.sheet().picked)
+	await _press("골라 보기")
+	await _wait(0.6)
 	_main.sheet()._search.grab_focus()
 	await _type("케플러 186" if Say.tongue == "ko" else "kepler 186")
 	await _wait(0.8)
-	await _press(_session().catalog.short_name(EXO))
+	await _press(_session().catalog.short_name("exo:Kepler-186 b"))
+	_check(await _until(func() -> bool: return _main.sheet()._live != null, 4.0) and _main.sheet().picked == "exo:Kepler-186 b", "찾은 행성의 엽서까지 회전대가 돌아간다(%s)" % _main.sheet().picked)
+	await _key(KEY_ESCAPE)
 	await _wait(0.4)
-	await _shot("exo_book")
+	_main.open_planets(EXO)
+	await _wait(1.6)
+	await _shot("exo_card")
+	await _press("가는 길 보기")
+	await _wait(0.8)
+	_check(_main.sheet().face == "back" and _reads("모은 연료"), "엽서를 뒤집으면 가는 길이 적혀 있다")
+	await _shot("exo_way")
 	await _press("지도에서 보기")
 	await _wait(2.0)
 	_check(_main.sheet() == null and _main.view.body_pick() == EXO, "지도에서 그 행성을 고른다(%s)" % _main.view.body_pick())
@@ -2747,6 +2760,7 @@ func _exo() -> void:
 	await _wait(1.0)
 	await _key(KEY_F)
 	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == EXO, 24.0), "외계행성에 닿는다")
+	_check(_state()["goal"].is_empty() and _state()["reached"].has(EXO), "목표로 꽂아 둔 곳에 닿으면 소인이 남는다")
 	await _wait(1.6)
 	await _shot("exo_arrive")
 	await _press(Say.t("%s에 내리기") % Say.named(_session().catalog.short_name(EXO)))
@@ -2777,6 +2791,112 @@ func _exo() -> void:
 	_check(bond["greeted"].size() == view.folk.people.size() and int(bond["plays"]) == 1, "모두와 인사하고 놀았다")
 	_check(int(_state()["ship"]["fuel"]) > fuel or fuel == tank, "연료를 받는다(%d → %d)" % [fuel, int(_state()["ship"]["fuel"])])
 	_check(_session().balance.has_box(EXO, bond) == view._boxed, "우체통이 선 모습과 기록이 같다(%s, 친밀도 %d)" % [view._boxed, int(bond["points"])])
+
+
+## 엽서 회전대를 돌리고, 뒤집고, 목표를 꽂고, 끝없는 상상의 별까지 가 본다.
+func _rack() -> void:
+	_note("■ 엽서 회전대 (옮김)")
+	_move(Schema.MOON, true, func(state: Dictionary) -> void:
+		state["ship"]["fuel"] = 12
+		state["goal"] = {}
+		state["reached"] = {}
+	)
+	await _landed()
+	_check(not _main.hud._goal.visible, "목표가 없으면 목표 쪽지도 없다")
+	await _key(KEY_P)
+	await _wait(1.6)
+	var sheet: Control = _main.sheet()
+	if not _check(sheet != null and sheet.has_method("setup_rack"), "땅에서도 P 로 엽서 회전대를 편다"):
+		return
+	var rack: Control = sheet._rack
+	var first: String = sheet.picked
+	await _shot("rack_open")
+	# 튕기면 돌다가 한 장 앞에 멈춘다
+	var at: Vector2 = rack.get_global_transform() * rack.spot_of(rack.tier)
+	if Touch.on:
+		await _finger(0, at, true)
+		for step: int in range(1, 9):
+			var move := InputEventScreenDrag.new()
+			move.index = 0
+			move.position = get_viewport().get_final_transform() * (at + Vector2(-60.0 * step, 0))
+			move.relative = get_viewport().get_final_transform().get_scale() * Vector2(-60.0, 0)
+			Input.parse_input_event(move)
+			await get_tree().process_frame
+		await _finger(0, at + Vector2(-480, 0), false)
+	else:
+		await _drag(at, Vector2(-420, 0))
+	_check(await _until(func() -> bool: return not rack.moving() and sheet._live != null, 8.0) and sheet.picked != first, "밀면 돌다가 다른 엽서 앞에 멈춘다(%s → %s)" % [first, sheet.picked])
+	await _wait(1.0)
+	await _shot("rack_spun")
+	if not Touch.on:
+		var before: int = rack.index_of()
+		await _key(KEY_RIGHT)
+		await _until(func() -> bool: return not rack.moving(), 4.0)
+		_check(rack.index_of() == posmod(before + 1, 29), "오른쪽 글쇠로 한 장 넘긴다(%d → %d)" % [before, rack.index_of()])
+		await _key(KEY_DOWN)
+		await _until(func() -> bool: return not rack.moving(), 4.0)
+		_check(rack.tier == 1, "아래 글쇠로 아래층으로 내려간다")
+	# 옆에 꽂힌 엽서를 누르면 앞으로 온다
+	await _press("사람이 찾은 행성")
+	await _until(func() -> bool: return not rack.moving(), 4.0)
+	var here: int = rack.index_of()
+	await _click(rack.get_global_transform() * rack.spot_of(1, 1.0))
+	await _until(func() -> bool: return rack.index_of() == here + 1 and not rack.moving(), 4.0)
+	_check(rack.index_of() == here + 1, "옆 엽서를 누르면 앞으로 온다(%d → %d)" % [here, rack.index_of()])
+	# 마지막 장 다음에는 상상의 별이 이어진다
+	var real: int = sheet._cards.real_size(1)
+	rack.turn_to(1, real - 1, false)
+	await _wait(1.4)
+	_check(sheet._where.text.contains(Ui.thousands(real)), "맨 끝에 사람이 찾은 마지막 행성이 있다(%s)" % sheet._where.text)
+	rack.step(1)
+	await _until(func() -> bool: return sheet.picked == "far:1" and sheet._live != null, 5.0)
+	_check(sheet.picked == "far:1" and _reads("상상한 별이에요."), "그다음 장부터는 아직 아무도 못 본 별이다(%s)" % sheet.picked)
+	await _wait(1.0)
+	await _shot("rack_beyond")
+	await _press("아직 아무도 못 본 별")
+	await _until(func() -> bool: return not rack.moving(), 4.0)
+	_check(sheet.picked == "mine", "맨 아래층의 첫 자리는 내 별의 자리다(%s)" % sheet.picked)
+	await _press("아무 데나 돌리기")
+	_check(await _until(func() -> bool: return not rack.moving() and sheet._live != null and sheet.picked.begins_with("far:"), 9.0), "아무 데나 돌리면 상상의 별 하나에 멈춘다(%s)" % sheet.picked)
+	await _wait(1.0)
+	await _shot("rack_far")
+	# 목표를 꽂으면 땅에 쪽지가 뜨고, 다 모이면 국장님이 알려 준다
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	_main.open_planets("sol.pluto")
+	await _wait(1.4)
+	await _press("가는 길 보기")
+	await _wait(0.8)
+	await _press("여기를 목표로 꽂기")
+	await _wait(0.6)
+	_check(_state()["goal"].get("place", "") == "sol.pluto" and _reads("목표로 꽂아 두었어요."), "목표로 꽂는다")
+	await _shot("rack_goal")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and _main.hud._goal.visible and _main.hud._goal._cells < 10, "땅에 목표 쪽지가 뜬다(찬 칸 %d)" % _main.hud._goal._cells)
+	await _shot("rack_slip")
+	await _click(_main.hud._goal.get_global_rect().get_center())
+	await _wait(1.0)
+	_check(_main.sheet() != null and _main.sheet().face == "back" and _main.sheet().picked == "sol.pluto", "쪽지를 누르면 그곳에 가는 길이 펼쳐진다")
+	await _key(KEY_ESCAPE)
+	_move(Schema.MOON, true, func(state: Dictionary) -> void:
+		for id: String in [Schema.MOON, "sol.mars", "sol.venus", "sol.mercury"]:
+			if not state["bonds"].has(id):
+				state["bonds"][id] = Schema.new_bond()
+			state["bonds"][id]["points"] = 140
+		state["ship"]["fuel"] = _session().balance.fuel_capacity_for(state)
+	)
+	_check(await _until(func() -> bool: return _state()["goal"].get("told", false), 6.0), "다 모이면 국장님이 한 번 알려 준다")
+	_check(await _until(func() -> bool: return _reads("국장님이 알려 줘요"), 8.0), "그 소식이 쪽지로 뜬다")
+	await _shot("rack_ready")
+	await _click(_main.hud._goal.get_global_rect().get_center())
+	await _wait(1.0)
+	await _press("목표에서 빼기")
+	await _wait(0.5)
+	_check(_state()["goal"].is_empty(), "목표에서 뺀다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	_check(not _main.hud._goal.visible, "쪽지도 함께 사라진다")
 
 
 ## 별자리 책을 펴고, 별자리 하나를 끝까지 날아 편지를 부친 다음 있던 곳으로 돌아온다.
