@@ -384,6 +384,23 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
   - 무거운 별일수록 뜨겁고 밝다는 것도 같은 글에 있습니다. 켜기 전에 보이는 무게는 위 표의 값입니다. 구름의 몇 할을 모으면 어느 별이 되는지(0.28, 0.5, 0.7, 0.93)와 몇 초가 걸리는지는 게임 설정입니다.
   - 상상으로 바꾼 것: 진짜 구름은 손으로 젓지 않아도 제 무게로 무너집니다. 구름의 대부분은 눈에 보이지 않는 가스이고, 색은 그림입니다. 별이 켜지기 전에도 뜨거워져 빛나지만 여기서는 켜는 순간에 제 색이 드러나게 했습니다.
 
+### 땅속과 가마
+
+캐기와 가마의 이야기(`src/content/home_ground.gd`, `src/content/home_things.gd`)는 아래에서 확인했습니다(2026-12-31). 재료 일곱 가지와 짝, 층마다 나오는 수, 두더지는 게임이 정한 것입니다.
+
+- **행성 속의 층**: 지각은 땅 밑이 약 30 km, 바다 밑이 약 5 km이고 맨틀이 가장 두꺼우며 속에는 쇠와 니켈의 핵이 있습니다: NASA의 [Facts About Earth](https://science.nasa.gov/earth/facts/). 녹아 있던 시절에 무거운 쇠가 가라앉은 것: NASA의 [Moon: Composition](https://science.nasa.gov/moon/composition/), [Cores, Planets and the Mission to Psyche](https://astrobiology.nasa.gov/news/cores-planets-and-the-mission-to-psyche/).
+- **감람석**이 맨틀 윗부분에 가장 많은 광물인 것: [Smithsonian](https://naturalhistory.si.edu/explore/collections/geogallery/10026173).
+- **수성의 얼음**은 "있을지도 몰라요"라고 적습니다. 늘 그늘진 구덩이에 있을 수 있다고 하기 때문입니다: NASA의 [Mercury: Facts](https://science.nasa.gov/mercury/facts/).
+- **모래와 유리**: 바닷가 모래에 석영이 많은 것은 NOAA의 [How does sand form?](https://oceanservice.noaa.gov/facts/sand.html), 용암이 재빨리 식은 흑요석이 천연 유리인 것은 USGS의 [igneous rocks](https://www.usgs.gov/faqs/what-are-igneous-rocks)와 코닝 유리박물관의 [Glass in Nature](https://whatson.cmog.org/exhibitions-galleries/glass-nature), 사람이 유리를 만든 때는 같은 곳의 [Origins of Glassmaking](https://whatson.cmog.org/exhibitions-galleries/origins-glassmaking).
+- **항아리**에 모래를 섞으면 덜 갈라지는 것: 미국 국립공원청의 [Cultural Contributions](https://www.nps.gov/teachers/classrooms/cultural-contributions.htm)와 [부록 P](https://www.nps.gov/subjects/museums/upload/MHI_AppP_CeramicGlassStoneObjects.pdf).
+- **돌문**: 사암과 비와 얼음은 [Arches 국립공원](https://www.nps.gov/arch/learn/nature/geologicformations.htm).
+- **수정**이 여섯 모로 자라고 빈 곳이 있어야 곧게 자라는 것: [미네소타 대학교 Quartz](https://commonminerals.esci.umn.edu/minerals-o-s/quartz). **소리굽쇠**의 32,768번: [세이코 박물관](https://museum.seiko.co.jp/en/seiko_history/milestone/milestone_02/), [NIST SP 432](https://tf.nist.gov/general/pdf/1383.pdf#page=27).
+- **혜성**은 "더러운 눈덩이": NASA의 [Comets: Facts](https://science.nasa.gov/solar-system/comets/facts/). **눈사람** 모양의 아로코스: NASA의 [Arrokoth](https://science.nasa.gov/solar-system/kuiper-belt/arrokoth-2014-mu69/facts/). **눈집**이 덜 추운 까닭: NSIDC의 [Science of Snow](https://nsidc.org/learn/parts-cryosphere/snow/science-snow).
+- **검은 거울**: 터키의 흑요석 거울이 기원전 6200년 무렵의 것입니다: [Smithsonian Magazine](https://www.smithsonianmag.com/innovation/history-mirror-selfie-culture-180976038/).
+- **작은 화산**: 맨틀의 감람암이 조금 녹아 하와이의 마그마가 되는 것은 [USGS](https://pubs.usgs.gov/publication/70001661). **화성의**: 쇠가 녹슬어 붉은 것은 NASA의 [Mars: Facts](https://science.nasa.gov/mars/facts/).
+- **감람석 운석**(팔라사이트)이 핵과 맨틀 사이에서 왔다는 것은 아직 이야기가 갈려 "왔을지 몰라요"라고 적습니다: [런던 자연사박물관](https://www.nhm.ac.uk/discover/types-of-meteorites.html), [NASA NTRS](https://ntrs.nasa.gov/citations/19840045323).
+- **나침반**: 핵에서 녹은 쇠가 흐르며 지구의 자기장을 만듭니다: NASA의 [Earth's Magnetosphere](https://science.nasa.gov/science-research/earth-science/earths-magnetosphere-protecting-our-planet-from-harmful-space-energy/). **망원경**과 갈릴레이의 1610년: [NASA](https://www.nasa.gov/general/415-years-ago-astronomer-galileo-discovers-jupiters-moons/).
+
 ### 엽서 회전대
 
 - 우리은하의 별은 넷에 셋쯤이 붉은 왜성입니다(약 75%): NASA의 [Star Types](https://science.nasa.gov/universe/stars/types/), 2026-12-30 확인.
