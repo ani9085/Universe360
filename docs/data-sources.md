@@ -401,6 +401,18 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - **감람석 운석**(팔라사이트)이 핵과 맨틀 사이에서 왔다는 것은 아직 이야기가 갈려 "왔을지 몰라요"라고 적습니다: [런던 자연사박물관](https://www.nhm.ac.uk/discover/types-of-meteorites.html), [NASA NTRS](https://ntrs.nasa.gov/citations/19840045323).
 - **나침반**: 핵에서 녹은 쇠가 흐르며 지구의 자기장을 만듭니다: NASA의 [Earth's Magnetosphere](https://science.nasa.gov/science-research/earth-science/earths-magnetosphere-protecting-our-planet-from-harmful-space-energy/). **망원경**과 갈릴레이의 1610년: [NASA](https://www.nasa.gov/general/415-years-ago-astronomer-galileo-discovers-jupiters-moons/).
 
+### 손님의 이야기
+
+내 행성에 놀러 온 이웃이 하는 말(`src/content/home_guests.gd`)에 새로 들어간 것을 확인한 곳입니다(2026-12-31). 수성의 온도, 목성의 하루, 이오의 화산, 시리우스의 50년, 플레이아데스가 한 구름에서 태어난 것, 두 해와 두 그림자, 박자를 맞춰 도는 일곱 행성, 1초에 160번 도는 별, 안드로메다의 250만 광년은 다른 절에서 이미 확인한 것입니다. 부탁과 물건은 게임이 지은 것입니다.
+
+- **화성 탐사차의 빠르기**: 바퀴가 내는 가장 빠른 속도가 초속 4.2 cm쯤입니다: [JPL Robotics](https://robotics.jpl.nasa.gov/what-we-do/flight-projects/mars-2020-rover/m2020mobility/), [NASA](https://science.nasa.gov/mission/mars-2020-perseverance/rover-components/).
+- **천왕성의 21년 겨울밤**: 한쪽 극이 해를 보는 동안 다른 쪽 극은 21년 동안 어둡습니다: [Climate of Uranus](https://en.wikipedia.org/wiki/Climate_of_Uranus), [Cosmos](https://cosmosmagazine.com/space/seasonal-quirks-on-the-solar-systems-giant-planets).
+- **해왕성의 바람**: 시속 1,500마일(약 2,400 km)까지: NASA의 [Hubble Reveals Dynamic Atmospheres](https://science.nasa.gov/missions/hubble/hubble-reveals-dynamic-atmospheres-of-uranus-neptune). 게임은 "2,000킬로미터도 넘게"라고 적습니다.
+- **양치기 달**: 프로메테우스와 판도라가 F 고리를 붙잡아 둡니다: JPL의 [F Ring Shepherds](https://www.jpl.nasa.gov/images/pia07544-f-ring-shepherds), [Shepherd and Flock](https://www.jpl.nasa.gov/images/pia18271-shepherd-and-flock/).
+- **1960년의 귀 기울이기**(오즈마 계획): 프랭크 드레이크가 그린뱅크의 85피트 망원경으로 타우 세티와 에리다누스자리 엡실론을 들었습니다: [SETI Institute](https://archive.seti.org/project-ozma), [Astronomy](https://www.astronomy.com/today-in-the-history-of-astronomy/april-8-1960-frank-drake-begins-project-ozma/).
+- **견우성이 하루에 세 바퀴**: 도는 데 7시간 46분이라는 셈이 있습니다: [arXiv 1912.03138](https://arxiv.org/pdf/1912.03138).
+- **베텔게우스가 어두워진 2019년**: 별이 내뿜은 물질이 먼지가 되어 빛을 가렸다는 것이 가장 널리 받아들여지는 설명입니다: [NASA 허블](https://science.nasa.gov/missions/hubble-space-telescope/hubble-finds-that-betelgeuses-mysterious-dimming-is-due-to-a-traumatic-outburst), [엑서터 대학교](https://news-archive.exeter.ac.uk/2021/june/articles/mysterybehindthegreatdimm.html). 겉이 식은 탓도 있다는 연구가 있습니다([arXiv 2201.10551](https://arxiv.org/pdf/2201.10551.pdf)).
+
 ### 엽서 회전대
 
 - 우리은하의 별은 넷에 셋쯤이 붉은 왜성입니다(약 75%): NASA의 [Star Types](https://science.nasa.gov/universe/stars/types/), 2026-12-30 확인.

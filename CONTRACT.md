@@ -51,7 +51,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **light**: `{곳: {stamps[마음, 오늘, 만나면], who, sent, back, read, trips}}` — 빛 편지. `sent`와 `back`은 **진짜 날짜**(유닉스 초)이고 게임 시각이 아닙니다. 친구에게 상태를 보낼 때는 뺍니다
-- **home**: `{}` 또는 `{star, reach(0~4), tilt(0~3), moons(0~3), words, name, since, fuel_at, next, things[{id, kind, at[x, y (0.1m)], turn(0~23)}]}` — 내 별. 비어 있으면 아직 없음. `words`는 이름표와 같은 낱말 번호, `name`은 직접 적은 이름(친구에게 상태를 보낼 때는 비웁니다)
+- **home**: `{}` 또는 `{star, reach(0~4), tilt(0~3), moons(0~3), words, name, since, fuel_at, next, things[{id, kind, at[x, y (0.1m)], turn(0~23)}]}` — 내 별. 비어 있으면 아직 없음. `words`는 이름표와 같은 낱말 번호, `name`은 직접 적은 이름(친구에게 상태를 보낼 때는 비웁니다). 손님: `guest{from, who, need, again, done}`(비어 있으면 없음), `guest_at`(다음 손님이 올 수 있는 tick), `guest_last`(마지막에 온 마을), `book{마을: 다녀간 번}`. 부탁이 이루어졌는지는 저장하지 않고 `Home.granted(state)`가 놓인 모습에서 셈한다
 - **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`, `lost`) · **lost**: 주소가 지워진 편지 `{held: 들고 있는 편지|"", asked{편지: [보여 줬지만 아니었던 곳]}, spent: 마지막 여행에 쓴 연료, done[주인을 찾은 편지], shelf: 분류대에 꽂은 수}`. 이 칸이 없는 저장은 `Schema.normalize`가 빈 것으로 채웁니다
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -79,7 +79,7 @@ Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
 Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 합
 
-Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE, HOME_DIG, HOME_FIRE
+Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE, HOME_DIG, HOME_FIRE, HOME_HOST, HOME_THANK, HOME_BYE(손님 부르기, 선물 받기, 보내기)
 Schema.home_blank() -> Dictionary              내 행성의 새 칸들(놓은 것, 선, 재료, 만든 것 …). 칸을 더하면 여기에만 적는다. 옛 저장은 여기서 채운다
 Home.open(state) / why_not(…) -> String        내 별을 가질 수 있는지 / 물건을 놓지 못하는 까닭(놓을 수 있으면 빈 글)
 
