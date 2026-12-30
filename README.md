@@ -151,19 +151,20 @@ $godot = 'C:\dev\_tools\godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe'
 ### Windows 실행 파일
 
 `build/windows/DearUniverse.exe`는 Godot 없이 실행됩니다(저장소에는 올리지 않습니다).
-에픽 플러그인을 받아 두고 만들면 옆에 DLL 세 개가 함께 생깁니다. 옮길 때는 폴더째로 옮깁니다. DLL이 없어도 게임은 되고 `인터넷으로`만 빠집니다.
+게임 자료는 옆의 `DearUniverse.pck`에 있으므로 옮길 때는 폴더째로 옮깁니다. 자료를 실행 파일 안에 넣으면 만들 때마다 처음 보는 프로그램이 되어 백신이 가두기 때문에 따로 둡니다.
+에픽 플러그인을 받아 두고 만들면 DLL 세 개도 함께 생깁니다. DLL이 없어도 게임은 되고 `인터넷으로`만 빠집니다.
 다시 만들려면 Godot 내보내기 템플릿이 필요합니다. 공식 템플릿을 설치했다면:
 
 ```powershell
 & $godot --headless --path . --export-release "Windows x64" build/windows/DearUniverse.exe
 ```
 
-템플릿이 없고 같은 Godot 버전으로 예전에 내보낸 exe가 있다면 `tools/recover_export_template.py`로 템플릿을 되살려 쓸 수 있습니다(스크립트 설명 참고).
+템플릿이 없으면 전에 만든 `DearUniverse.exe`를 그대로 템플릿으로 쓸 수 있습니다(같은 Godot 버전이어야 합니다). 자료까지 한 파일이던 2026-12-30 이전의 exe라면 `tools/recover_export_template.py`로 되살립니다(스크립트 설명 참고).
 
 ### 무료 체험판
 
 ```bash
-tools/windows/export.sh demo     # → build/demo/DearUniverseDemo.exe
+tools/windows/export.sh demo     # → build/demo/ 의 DearUniverseDemo.exe 와 .pck
 godot --path . -- --demo         # 만들지 않고 해 보기
 ```
 

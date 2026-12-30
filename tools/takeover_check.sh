@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 체험판으로 세 통을 전하고 끈 다음, 다시 켜고, 정식 게임으로 이어받아 네 번째 편지를 전하는지 본다. 사람마다 폴더가 나뉘는지도 본다.
 # 사용: tools/takeover_check.sh        내보낸 두 실행 파일로 (build/demo, build/windows)
-#       PACK=1 tools/takeover_check.sh  체험판 실행 파일이 켜지지 않을 때, 그 안에 담긴 자료를 Godot 으로 열어서
+#       PACK=1 tools/takeover_check.sh  체험판 실행 파일이 켜지지 않을 때, 옆에 있는 자료(.pck)를 Godot 으로 열어서
 #       DEMO_EXE, FULL_EXE 로 검사할 파일을, OUT 으로 기록을 둘 폴더를 정할 수 있다.
 set -u
 GODOT="${GODOT:-/c/dev/_tools/godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe}"
@@ -10,7 +10,7 @@ ROOT="$(pwd)"
 BASE=$(cygpath -au "${OUT:-$ROOT/docs/evidence/_tmp/takeover}") || exit 1
 FULL=$(cygpath -au "${FULL_EXE:-$ROOT/build/windows/DearUniverse.exe}") || exit 1
 DEMO=$(cygpath -au "${DEMO_EXE:-$ROOT/build/demo/DearUniverseDemo.exe}") || exit 1
-[ -s "$FULL" ] && [ -s "$DEMO" ] || { echo "확인할 실행 파일이 없다"; exit 1; }
+for one in "$FULL" "$DEMO"; do [ -s "$one" ] && [ -s "${one%.exe}.pck" ] || { echo "확인할 게임이 없다(.exe 와 .pck 가 함께 있어야 한다): $one"; exit 1; }; done
 mkdir -p "$BASE" || exit 1
 OUT=$(mktemp -d "$BASE/run.XXXXXX") || exit 1
 echo "이번 검사 기록 $OUT"
@@ -22,7 +22,7 @@ go() {
 	if [ "$kind" = 체험 ]; then
 		run=("$DEMO")
 		# --demo 로 강제로 켜면, 체험판 표시를 빠뜨린 빌드까지 통과한다.
-		[ -n "${PACK:-}" ] && run=("$GODOT" --main-pack "$DEMO")
+		[ -n "${PACK:-}" ] && run=("$GODOT" --main-pack "${DEMO%.exe}.pck")
 	fi
 	local shots="$OUT/$name/take" home report
 	mkdir -p "$shots" || return 1

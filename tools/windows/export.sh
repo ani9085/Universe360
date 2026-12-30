@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 윈도우 게임을 만든다 → build/windows/DearUniverse.exe (에픽 플러그인이 있으면 DLL 세 개가 옆에 함께 생긴다. 옮길 때는 폴더째로)
-#   tools/windows/export.sh demo   체험판을 만든다 → build/demo/DearUniverseDemo.exe (인터넷으로 놀지 않으므로 에픽 플러그인과 열쇠를 담지 않는다)
+# 윈도우 게임을 만든다 → build/windows/DearUniverse.exe 와 DearUniverse.pck (에픽 플러그인이 있으면 DLL 세 개도 옆에 생긴다. 옮길 때는 폴더째로)
+#   tools/windows/export.sh demo   체험판을 만든다 → build/demo/DearUniverseDemo.exe 와 .pck (인터넷으로 놀지 않으므로 에픽 플러그인과 열쇠를 담지 않는다)
+# 게임 자료(.pck)를 실행 파일 안에 넣지 않는다. 넣으면 만들 때마다 세상에 처음 나온, 서명 없는 프로그램이 되어 백신이 가둔다(docs/verification.md).
+# 따로 두면 실행 파일은 이미 널리 쓰이는 Godot 공식 파일 그대로다. 그래서 만든 다음에 정말 같은지 견준다.
 # 내려받아 둔 공식 내보내기 틀을 쓴다. 틀을 Godot 에 설치했다면 README 의 한 줄 명령으로도 된다.
 set -eu
 cd "$(dirname "$0")/../.." || exit 1
@@ -19,11 +21,13 @@ if [ "$DEMO" = demo ]; then
   # 첫 번째 틀(Windows x64)에만 demo 표시를 붙인다
   sed -i '0,/^custom_features=""/s//custom_features="demo"/; 0,/epic_keys.txt"/s/,epic_keys.txt"/"/; 0,/^application\/product_name="Dear Universe"/s//application\/product_name="Dear Universe Demo"/' export_presets.cfg
 fi
-rm -f "${OUT:?}" "${DIR:?}"/*.dll
+PACK="${OUT%.exe}.pck"
+rm -f "${OUT:?}" "${PACK:?}" "${DIR:?}"/*.dll
 code=0
 timeout "${LIMIT:-300}" "$GODOT" --headless --path . --export-release "Windows x64" "$OUT" > build/windows.export.log 2>&1 || code=$?
 grep -E "^(ERROR|SCRIPT ERROR|WARNING)" build/windows.export.log | sort | uniq -c | head
-[ "$code" = 0 ] && [ -s "$OUT" ] || { tail -20 build/windows.export.log; exit 1; }
+[ "$code" = 0 ] && [ -s "$OUT" ] && [ -s "$PACK" ] || { tail -20 build/windows.export.log; exit 1; }
+cmp -s "$OUT" "$TOOLS/templates/windows_release_x86_64.exe" || { echo "실행 파일이 Godot 공식 파일과 다르다"; exit 1; }
 shopt -s nullglob
 libs=("$DIR"/*.dll)
 if [ "$DEMO" = demo ]; then
@@ -33,4 +37,6 @@ if [ "$DEMO" = demo ]; then
 elif [ -f addons/epic-online-services-godot/eosg.gdextension ] && [ "${#libs[@]}" -eq 0 ]; then
   echo "정식판에 에픽 연결 파일이 없다"; exit 1
 fi
-ls -l "$OUT" "${libs[@]}"
+cp assets/fonts/OFL.txt "$DIR/Fonts-OFL.txt"                    # 나눠 줄 때 함께 보내야 하는 글
+cp tools/windows/notices/*.txt "$DIR/"
+ls -l "$OUT" "$PACK" "${libs[@]}"
