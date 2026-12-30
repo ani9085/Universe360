@@ -30,11 +30,12 @@ function Stop-Here([string]$why, $game_ = $null) {
 }
 $log = Join-Path $saves "logs\godot.log"
 $from = Get-Date
-$env:APPDATA = $home_
 Write-Host "켜는 중이에요. 길면 $wait 초까지 걸려요."
 # 백신이 붙잡으면 시작하라는 명령부터 돌아오지 않는다. 그래서 따로 시키고, 시간이 지나면 그만둔다
-$task = Start-Job -ArgumentList $game, ([bool]$Quiet) -ScriptBlock {
-    param($game, $quiet)
+# 저장할 자리는 그 안에서만 바꾼다. 여기서 바꾸면 쓰던 창에 남아, 그 창에서 다음에 켜는 진짜 게임까지 시험하는 자리에 저장한다
+$task = Start-Job -ArgumentList $game, ([bool]$Quiet), $home_ -ScriptBlock {
+    param($game, $quiet, $home_)
+    $env:APPDATA = $home_
     $with = @{ FilePath = $game; WorkingDirectory = Split-Path $game; PassThru = $true; ErrorAction = "Stop" }
     if ($quiet) { $with.ArgumentList = "--audio-driver", "Dummy" }
     (Start-Process @with).Id
