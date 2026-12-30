@@ -1736,8 +1736,8 @@ func _yard() -> void:
 	await _press("시범 보기")
 	_check(await _until(func() -> bool: return game.demo and game.phase == "play" and game._thrown >= 1, 20.0), "시범이 스스로 던져 보인다")
 	await _shot("yard_how")
+	var shown := game.get_instance_id()      # 시범 화면은 닫히며 사라지므로, 누르기 전에 번호를 적어 두고 견준다
 	await _key(KEY_SPACE)
-	var shown := game.get_instance_id()      # 시범 화면은 닫히며 사라지므로 번호로 견준다
 	_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().get_instance_id() != shown and _main.sheet().get("phase") == "intro", 6.0), "아무 글쇠나 누르면 설명으로 돌아온다")
 	await _wait(1.0)
 	await _play_out("yard_play")
