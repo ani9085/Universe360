@@ -3,6 +3,7 @@ extends Node3D
 
 const DANCE_GAP := 8.0            ## 나란히 춤출 때 옆 사람과의 거리(m)
 const SHADE := 3.6                ## 하늘에 뜬 봉투 계단 한 칸이 가리는 반지름(m)
+const Lines := preload("res://src/content/home_lines.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Route := preload("res://scenes/surface/route.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
@@ -559,6 +560,10 @@ func _step(way: Vector3, length: float) -> void:
 			if swing == 0.0 and _leap_over(way):
 				return
 			continue
+		if _world.laid != null and _bars_way(before, tried):
+			if swing == 0.0 and _hop_fence(way):
+				return
+			continue
 		if not _world.is_deep(spot):
 			normal = tried
 			break
@@ -568,6 +573,36 @@ func _step(way: Vector3, length: float) -> void:
 	if _stride > 5.2 and not hero.is_hopping():
 		_stride = 0.0
 		_leave_print()
+
+
+const FENCE := 1.5                ## 울타리에 이만큼 다가서면 뛰어넘는다(m)
+
+
+## 한 걸음 더 가면 울타리에 닿는가. 울타리에서 멀어지는 걸음은 막지 않는다
+func _bars_way(before: Vector3, tried: Vector3) -> bool:
+	return _world.laid.blocked(tried, FENCE) and (not _world.laid.blocked(before, FENCE) or not _world.laid.blocked((before * 2.0 - tried).normalized(), FENCE - 0.02))
+
+
+## 울타리는 훌쩍 뛰어넘는다. 가두지 않으려고 벽으로 만들지 않았다.
+func _hop_fence(way: Vector3) -> bool:
+	for reach_: int in range(3, 11):
+		var there := (normal + tangent(way, normal) * reach_ / RADIUS).normalized()
+		if _world.laid.blocked(there, FENCE + 0.2):
+			continue
+		var flat_ := PlanetMap.from_sphere(there)
+		if _world.is_deep(flat_) or _world.stream_at(flat_) in LEAP or _push_out(there).angle_to(there) * RADIUS > 0.1:
+			continue
+		if not _crosses(normal, there):
+			return false                    # 울타리를 스치며 걷는 중이다
+		_leap = {"from": normal, "to": there, "t": 0.0, "seconds": 0.36 + reach_ * 0.022, "high": 3.4}
+		hero.hop(0.35)
+		Sfx.play("hop")
+		return true
+	return false
+
+
+func _crosses(from: Vector3, to: Vector3) -> bool:
+	return _world.laid.bars.any(func(bar: Array) -> bool: return not Lines.cross(from, to, bar[0], bar[1]).is_empty())
 
 
 const LEAP: Array = ["lava", "methane"]

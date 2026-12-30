@@ -6,6 +6,9 @@ const Say := preload("res://src/core/say.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
+const Lines := preload("res://src/content/home_lines.gd")
+const Laid := preload("res://scenes/surface/laid.gd")
+const Scenery := preload("res://src/colony/scenery.gd")
 const Korean := preload("res://src/core/korean.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
@@ -21,9 +24,13 @@ const TILT := 0.9                  ## 물건을 든 동안 카메라가 내려�
 const SUNK := [0.6, 0.9]           ## 비탈에서 키의 5분의 1보다 깊이 묻히면 놓지 않는다. 그 깊이의 가장 작은 값과 큰 값(m). 집이 더 기울면 위쪽에서 다가온 머리가 지붕에 닿는다
 const CIRCLES := 14                ## 물건 하나를 막는 원의 수. 등대처럼 울퉁불퉁한 것도 귀퉁이까지 막는다
 const LEANS := 0.35
+const SNAP := 5.0                  ## 같은 선의 끝에서 이만큼 가까이 긋기 시작하거나 끝내면 거기에 잇는다(m)
+const LAZY := 1.3                  ## 붓이 손끝을 이만큼 늦게 따라온다. 손이 떨려도 선은 매끈하다(m)
+const RUB := "rub"                 ## 지우개
 const GOOD := Color("#fff3cf")
 const BAD := Color("#e0705c")
 
+signal drawn                       ## 선 하나를 다 그었거나 지웠다
 signal changed                     ## 세운 것이 바뀌어 지나갈 수 없는 자리도 바뀌었다
 
 var solid: Array = []              ## 놓아 둔 물건이 막는 자리(walls 와 같은 꼴)
@@ -34,6 +41,14 @@ var moving := -1                   ## 옮기는 중인 물건의 번호. 새 물
 var turn := 0
 var flat := Vector2.INF
 var problem := ""                  ## 지금 자리에 놓을 수 없는 까닭
+var laid: Node3D                   ## 그은 선들이 놓인 자리
+var pen := ""                      ## 지금 긋는 선의 종류나 지우개. 비어 있으면 긋는 중이 아니다
+var stroke: Array = []             ## 긋고 있는 선의 점들
+var pacing := false                ## 걸은 자리를 따라 긋는 중
+var _brush := Vector3.ZERO         ## 붓의 자리
+var _draft_wait := 0.0
+var _draft_dirty := false
+var _rubbed := false
 var _session: RefCounted
 var _world: Node3D
 var _see: RefCounted
@@ -71,7 +86,11 @@ func setup(session: RefCounted, world: Node3D, see: RefCounted) -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false
 	add_child(_ring)
+	laid = Laid.new()
+	add_child(laid)
+	laid.setup(world)
 	sync(session.state(), false)
+	world.laid = laid
 
 
 ## 이 행성을 꾸밀 수 있는 사람인가. 함께 온 친구는 구경만 한다
@@ -82,7 +101,7 @@ func mine() -> bool:
 ## 상태에 맞춰 세우고 거둔다. 바뀐 것만 손댄다.
 func sync(state: Dictionary, lively: bool = true) -> void:
 	var home: Dictionary = state["home"]
-	var now := str(home.get("things", []))
+	var now := str(home.get("things", [])) + str(home.get("lines", []))
 	if now == shape:
 		return
 	shape = now
@@ -102,8 +121,24 @@ func sync(state: Dictionary, lively: bool = true) -> void:
 	solid = []
 	for id: int in things:
 		solid.append_array(_circles(things[id]))
+	_lay(lively)
+	solid.append_array(laid.solid)
 	_world.make_room(things.values().map(func(one: Dictionary) -> Dictionary: return {"flat": one["flat"], "radius": float(Things.of(one["kind"])["room"]) * 0.1}))
 	changed.emit()
+
+
+## 선을 땅에 놓는다. 놓아 둔 물건과 붙박이가 있는 자리에서는 조각이 비켜 간다
+func _lay(lively: bool) -> void:
+	var blocks: Array = things.values().map(func(one: Dictionary) -> Dictionary: return {"flat": one["flat"], "radius": float(Things.of(one["kind"])["room"]) * 0.1})
+	blocks.append({"flat": Vector2.ZERO, "radius": 13.0})
+	for spot: Array in [[_world.wheel, 5.0], [_world.mat, 6.0], [_world.landmark, 7.5]]:
+		if spot[0] != Vector2.INF:
+			blocks.append({"flat": spot[0], "radius": spot[1]})
+	for wall: Dictionary in _world.clear_spots:
+		if (wall.get("item", {}) as Dictionary).is_empty():
+			blocks.append(wall)
+	var draft := {} if stroke.size() < 2 else {"id": 0, "kind": pen, "pts": stroke}
+	laid.sync(_session.state()["home"].get("lines", []), blocks, draft, lively)
 
 
 func _stand(thing: Dictionary, lively: bool) -> void:
@@ -148,6 +183,15 @@ func _circles(one: Dictionary) -> Array:
 
 
 func _process(delta: float) -> void:
+	_draft_wait -= delta
+	if _draft_dirty and _draft_wait <= 0.0:
+		_draft_dirty = false
+		var from := Time.get_ticks_usec()
+		var before: int = laid.count()
+		_lay(true)
+		if laid.count() > before:
+			Sfx.play({"stones": "stone", "fence": "wood", "lights": "glass", "brook": "wade"}[pen], 0.42, randf_range(0.92, 1.12))
+		_draft_wait = maxf((Time.get_ticks_usec() - from) * 0.000004, 0.05)      # 긋는 동안 셈에 쓰는 시간은 넷 가운데 하나를 넘지 않는다
 	if Settings.value("calm"):
 		return
 	for mover: Array in _spin:
@@ -230,6 +274,11 @@ func _high(at: Vector2, up: float) -> Vector3:
 
 # ── 놓기 ──
 
+## 무엇을 들었거나 긋는 중인가. 그동안에는 땅을 눌러도 걸어가지 않는다
+func busy() -> bool:
+	return not kind.is_empty() or not pen.is_empty()
+
+
 ## 물건을 손에 든다. id 를 주면 놓여 있던 것을 옮긴다
 func take(what: String, id: int = -1) -> void:
 	drop()
@@ -255,6 +304,7 @@ func drop() -> void:
 		_ghost.queue_free()
 		_ghost = null
 	_ring.visible = false
+	hold_pen("")
 	kind = ""
 	_resting = false
 	moving = -1
@@ -292,6 +342,10 @@ func _wake() -> void:
 
 ## 놓을 자리를 다시 잡는다. 걷는 이의 앞이거나, 짚어 둔 자리다.
 func aim(walker: Node3D) -> void:
+	laid.light_up(walker.normal)
+	if not pen.is_empty():
+		_aim_pen(walker)
+		return
 	if _ghost == null:
 		if _tilt >= 0.0:
 			walker.tilt = _tilt
@@ -375,3 +429,157 @@ func put_away(id: int) -> void:
 	drop()
 	if _session.dispatch({"type": "HOME_TAKE", "id": id})["ok"]:
 		Sfx.play("pop")
+
+
+# ── 긋기 ──
+
+## 붓을 든다. 빈 글이면 내려놓는다. 긋던 선은 거기까지 남긴다
+func hold_pen(what: String) -> void:
+	if pen == what:
+		return
+	lift_brush()
+	pen = what
+	pacing = false
+	laid.mark(-1)
+	_ring.visible = false
+
+
+## 땅의 한 점에 붓을 댄다
+func touch_brush(at: Vector2) -> void:
+	if pen.is_empty():
+		return
+	_rubbed = false
+	if pen == RUB:
+		rub(at)
+		return
+	lift_brush()
+	var way := PlanetMap.normal_at(at.x, at.y)
+	var joint := _joint(way, [])
+	stroke = [joint if not joint.is_empty() else Home.pack(at)]
+	_brush = Lines.way(stroke[0])
+
+
+## 붓이 손끝을 따라간다. 손끝이 멀리 건너뛰어도 그 사이를 고르게 잇는다
+func draw_to(at: Vector2) -> void:
+	if pen == RUB:
+		rub(at)
+		return
+	if stroke.is_empty():
+		return
+	var goal := PlanetMap.normal_at(at.x, at.y)
+	_ring.visible = true
+	for _step: int in range(200):
+		var far := _brush.distance_to(goal) * RADIUS
+		if far <= LAZY:
+			break
+		var next := _brush.lerp(goal, minf((far - LAZY) / far, 0.8 / far)).normalized()
+		if PlanetMap.from_sphere(next).length() * 10.0 > Home.EDGE - 5:
+			break
+		_brush = next
+		if _brush.distance_to(Lines.way(stroke[-1])) * RADIUS >= Lines.STEP:
+			if Lines.length(stroke) + Lines.STEP > _session.home.line_left(_session.state()):
+				break                       # 남은 길이를 다 그었다
+			stroke.append(Home.pack(PlanetMap.from_sphere(_brush)))
+			_draft_dirty = true
+			if Lines.length(stroke) > _session.home.line_each() - Lines.STEP or stroke.size() >= Lines.MOST - 1:
+				var last: Array = stroke[-1]
+				_commit()                   # 길어지면 거기까지 남기고 그 끝에서 이어 긋는다
+				stroke = [last]
+
+
+## 붓을 뗀다. 그은 것이 짧으면 남기지 않는다. 남겼으면 참
+func lift_brush() -> bool:
+	_rubbed = false
+	if stroke.is_empty():
+		return false
+	if _brush.distance_to(Lines.way(stroke[-1])) * RADIUS > 1.2:
+		stroke.append(Home.pack(PlanetMap.from_sphere(_brush)))
+	var joint := _joint(_brush, stroke[0] if Lines.length(stroke) > 20.0 else [])
+	if not joint.is_empty() and stroke.size() > 2 and joint != stroke[0] or not joint.is_empty() and Lines.length(stroke) > 20.0:
+		if Lines.way(stroke[-1]).distance_to(Lines.way(joint)) * RADIUS < Lines.STEP * 0.6 and stroke.size() > 2:
+			stroke.pop_back()
+		stroke.append(joint)
+	return _commit()
+
+
+## 긋다가 두 손가락으로 화면을 돌리면 긋던 것을 버린다
+func forget_stroke() -> void:
+	if stroke.is_empty():
+		return
+	stroke = []
+	_draft_dirty = false
+	_lay(false)
+
+
+func _commit() -> bool:
+	var points := stroke
+	stroke = []
+	_draft_dirty = false
+	var done := false
+	if points.size() >= 2 and Lines.length(points) >= Lines.SHORTEST:
+		done = _session.dispatch({"type": "HOME_DRAW", "kind": pen, "points": points})["ok"]
+	if done:
+		drawn.emit()
+	else:
+		_lay(false)
+	return done
+
+
+## 같은 선의 끝점이 가까이 있으면 그 점. own 은 긋고 있는 선의 첫 점(한 바퀴 돌아와 닫을 때)
+func _joint(way: Vector3, own: Array) -> Array:
+	var best: Array = []
+	var least := SNAP
+	var ends: Array = [own] if not own.is_empty() else []
+	for line: Dictionary in _session.state()["home"].get("lines", []):
+		if line["kind"] == pen:
+			ends.append_array([line["pts"][0], line["pts"][-1]])
+	for end: Array in ends:
+		var off := Lines.way(end).distance_to(way) * RADIUS
+		if off < least:
+			least = off
+			best = end
+	return best.duplicate()
+
+
+## 지우개로 문지른다. 닿은 선은 통째로 지워진다
+func rub(at: Vector2) -> void:
+	var id: int = laid.pick(PlanetMap.normal_at(at.x, at.y))
+	if id > 0 and _session.dispatch({"type": "HOME_ERASE", "id": id})["ok"]:
+		_rubbed = true
+		Sfx.play("pop")
+		drawn.emit()
+
+
+## 걸은 자리를 따라 긋기를 시작하거나 그친다
+func pace(walker: Node3D) -> void:
+	if pen.is_empty() or pen == RUB:
+		return
+	if pacing:
+		pacing = false
+		lift_brush()
+	else:
+		touch_brush(walker.flat())
+		pacing = true
+		Sfx.play("tick")
+
+
+## 붓을 든 동안: 카메라를 조금 높이 두고, 붓이 닿을 땅에 둥근 금을 그린다
+func _aim_pen(walker: Node3D) -> void:
+	if _tilt < 0.0:
+		_tilt = walker.tilt
+		walker.tilt = maxf(walker.tilt, TILT)
+	if pacing:
+		draw_to(walker.flat())
+	if stroke.is_empty() and flat == Vector2.INF:
+		_ring.visible = false
+		return
+	var at := PlanetMap.from_sphere(_brush) if not stroke.is_empty() else flat
+	_ring_mat.albedo_color = Color(BAD if pen == RUB else Ui.PAPER, 0.92)
+	_draw_ring(at, 3.0 if pen == RUB else 1.5)
+
+
+## 마우스가 가리키는 땅. 누르지 않고 지나가기만 할 때
+func hover(at: Vector2) -> void:
+	flat = at
+	if pen == RUB:
+		laid.mark(laid.pick(PlanetMap.normal_at(at.x, at.y)))

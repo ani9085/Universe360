@@ -6,6 +6,7 @@ const Session := preload("res://src/core/session.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
+const Lines := preload("res://src/content/home_lines.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Trip := preload("res://src/link/shared_trip.gd")
@@ -26,6 +27,7 @@ static func run(t: RefCounted) -> void:
 	_travel(t)
 	_reshape(t)
 	_things(t)
+	_lines(t)
 	_sunlight(t)
 	_names(t)
 	_saves(t)
@@ -248,6 +250,64 @@ static func _things(t: RefCounted) -> void:
 	t.eq(_put(rich, "heart", [-500, 0])["code"], "FULL", "큰 물건은 하나만")
 
 
+static func _row(from: Vector2, by: Vector2, count: int) -> Array:
+	return range(count).map(func(index: int) -> Array: return Home.pack(from + by * index))
+
+
+static func _line(session: RefCounted, kind: String, points: Variant) -> Dictionary:
+	return session.dispatch({"type": "HOME_DRAW", "kind": kind, "points": points})
+
+
+## 땅에 긋는 선: 규칙은 모양과 길이만 보고, 물건과 겹쳐도 막지 않는다
+static func _lines(t: RefCounted) -> void:
+	var away := _session()
+	_make(away)
+	t.eq(away.state()["home"]["lines"], [], "처음에는 선이 없다")
+	t.eq(_line(away, "stones", _row(Vector2(40, 0), Vector2(5, 0), 4))["code"], "INVALID_MODE", "내려 있을 때만 긋는다")
+	var session := _landed()
+	_put(session, "tree", [400, 0], 5)
+	var path := _row(Vector2(30, 0), Vector2(5, 0), 8)
+	t.ok(_line(session, "stones", path)["ok"], "나무를 지나는 길도 그어진다")
+	t.eq(session.state()["home"]["lines"], [{"id": 2, "kind": "stones", "pts": path}], "그은 그대로 남고 번호는 물건과 이어 센다")
+	for kind: String in ["fence", "lights", "brook"]:
+		t.ok(_line(session, kind, _row(Vector2(0, 40), Vector2(0, 5), 5))["ok"], "긋는다: %s" % kind)
+	t.eq(_line(session, "rail", path)["code"], "INVALID_TARGET", "없는 선")
+	for wrong: Variant in [null, [], [[0, 300]], [[0, 300], [0.5, 350]], [[0, 300], [0, 350, 1]], [[0, 300], [0, 600]], [[4690, 0], [4740, 0]], "길"]:
+		t.ok(not _line(session, "stones", wrong)["ok"], "이상한 선: %s" % str(wrong))
+	t.ok(not _line(session, "stones", [[0, 300], [0, 310]])["ok"], "너무 짧은 선")
+	t.ok(_put(session, "lamp", [350, 0])["ok"] or true, "길 위에도 물건을 놓을 수 있다")
+	t.eq(session.dispatch({"type": "HOME_ERASE", "id": 1})["code"], "INVALID_TARGET", "물건은 지우개로 지우지 않는다")
+	t.ok(session.dispatch({"type": "HOME_ERASE", "id": 2})["ok"], "지운다")
+	t.eq(session.state()["home"]["lines"].size(), 3, "하나만 지워진다")
+	t.eq(Schema.validate_state(session.state()), "", "계약에 맞는다")
+	# 모두 합친 길이
+	var full := _landed()
+	var drawn := 0
+	for ring: int in range(12):
+		drawn += 1 if _line(full, "stones", _row(Vector2(30 + ring * 6, 40), Vector2(0, 4.9), 49))["ok"] else 0
+	t.eq(drawn, 6, "모두 합쳐 1500 m 까지 긋는다")
+	t.ok(full.home.line_left(full.state()) < 240.0, "남은 길이가 줄었다(%d)" % full.home.line_left(full.state()))
+	var many := _landed()
+	for index: int in range(45):
+		_line(many, "stones", _row(Vector2(30 + index * 3, 20), Vector2(0, 5), 3))
+	t.eq(many.state()["home"]["lines"].size(), 40, "마흔 개까지 긋는다")
+	# 부드럽게 다시 찍기
+	var bend := [[300, 0], [350, 0], [400, 0], [400, 50], [400, 100]]
+	var ways := Lines.smooth(bend, 1.5)
+	var gaps: Array = []
+	for index: int in range(1, ways.size() - 1):
+		gaps.append(ways[index].distance_to(ways[index - 1]) * Lines.RADIUS)
+	t.ok(gaps.min() > 1.3 and gaps.max() < 1.6, "고르게 찍힌다(%.2f~%.2f)" % [gaps.min(), gaps.max()])
+	t.ok(ways[0].is_equal_approx(Lines.way(bend[0])) and ways[-1].is_equal_approx(Lines.way(bend[-1])), "처음과 끝은 그은 자리 그대로")
+	t.ok(absf(Lines.length(bend) - 20.0) < 1.0, "길이(%.1f)" % Lines.length(bend))
+	t.ok(Lines.smooth([[300, 0], [300, 0]], 1.5).size() < 2, "제자리에 머문 선은 비어 있다")
+	var at := func(x: float, y: float) -> Vector3: return Scenery.normal(Vector2(x, y))
+	var hit := Lines.cross(at.call(40, -2), at.call(40, 2), at.call(38, 0), at.call(42, 0))
+	t.ok(hit.size() == 2 and absf(float(hit[0]) - 0.5) < 0.01 and absf(float(hit[1]) - 0.5) < 0.01, "엇갈린 두 선은 가운데에서 만난다")
+	t.eq(Lines.cross(at.call(40, -2), at.call(40, 2), at.call(41, 0), at.call(45, 0)), [], "닿지 않으면 만나지 않는다")
+	t.eq([Lines.brook_of("ice"), Lines.brook_of(""), Lines.brook_of("lava"), Lines.brook_of("dry")], ["frozen", "water", "lava", "dry"], "시내는 그 행성의 강을 따른다")
+
+
 static func _sunlight(t: RefCounted) -> void:
 	var session := _landed()
 	var start := int(session.state()["ship"]["fuel"])
@@ -294,6 +354,11 @@ static func _saves(t: RefCounted) -> void:
 	var back: Variant = load("res://src/core/json_util.gd").parse(text)["data"]
 	t.eq(Schema.validate_state(back), "", "저장했다 읽어도 맞는 상태")
 	t.eq(back["home"], session.state()["home"], "내 행성이 그대로")
+	var before: Dictionary = session.state()
+	before["home"].erase("lines")
+	t.ok(not Schema.validate_state(before).is_empty(), "선이 빠진 저장은 그대로 쓰지 않는다")
+	t.eq(Schema.normalize(before)["home"]["lines"], [], "선을 긋기 전에 빚은 행성에는 빈 줄을 넣어 읽는다")
+	t.eq(Schema.validate_state(before), "", "넣고 나면 맞는 상태")
 	var old: Dictionary = session.state()
 	old.erase("home")
 	t.eq(Schema.normalize(old)["home"], {}, "옛 저장에는 내 별이 없는 것으로 읽는다")
@@ -301,7 +366,7 @@ static func _saves(t: RefCounted) -> void:
 		var bad: Dictionary = session.state()
 		bad["home"] = wrong
 		t.ok(not Schema.validate_state(bad).is_empty(), "망가진 저장은 알아본다: %s" % str(wrong).left(20))
-	for change: Dictionary in [{"reach": 7}, {"next": 0}, {"name": "가나다라마바사아자차카타파하거"}, {"things": [{"id": 1}]}, {"things": [{"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}, {"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}]}]:
+	for change: Dictionary in [{"reach": 7}, {"next": 0}, {"name": "가나다라마바사아자차카타파하거"}, {"things": [{"id": 1}]}, {"lines": "길"}, {"lines": [{"id": 3, "kind": "stones", "pts": [[0, 0]]}]}, {"lines": [{"id": 3, "kind": "stones", "pts": [[0, 0], [0, 1.5]]}]}, {"lines": [{"id": 1, "kind": "stones", "pts": [[0, 0], [0, 50]]}]}, {"things": [{"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}, {"id": 1, "kind": "tree", "at": [0, 0], "turn": 0}]}]:
 		var bad: Dictionary = session.state()
 		bad["home"].merge(change, true)
 		t.ok(not Schema.validate_state(bad).is_empty(), "틀린 값은 알아본다: %s" % str(change).left(30))

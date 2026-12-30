@@ -1239,7 +1239,7 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 	var home := {}
 	if not options.has("new"):
 		home = {"star": str(options.get("star", "yellow")), "reach": int(options.get("reach", 2)), "tilt": int(options.get("tilt", 1)), "moons": int(options.get("moons", 1)),
-				"words": 312, "name": str(options.get("name", "")), "since": 0, "fuel_at": 0, "next": 1, "things": []}
+				"words": 312, "name": str(options.get("name", "")), "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []}
 		if Own.facing(home):
 			home.merge({"tilt": 0, "moons": 0}, true)
 	if _main._in_game:

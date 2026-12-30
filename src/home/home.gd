@@ -3,6 +3,7 @@ extends RefCounted
 ##   HOME_MAKE{star, reach, tilt, moons, words}   별을 고르고 행성을 빚는다. 언제든 다시 빚을 수 있다. words 는 이름표 낱말의 번호
 ##   HOME_SIGN{name}                              내가 직접 적은 이름. 이 기기에만 남고 친구에게는 낱말로 지은 이름이 보인다
 ##   HOME_PUT{kind, at, turn} · HOME_MOVE{id, at, turn} · HOME_TAKE{id}   그곳에 내려서 물건을 놓고, 옮기고, 도로 넣는다
+##   HOME_DRAW{kind, points} · HOME_ERASE{id}      땅에 선을 긋고 지운다. points 는 [[x, y], …](0.1 m)
 ##   HOME_FUEL{}                                  햇빛 모으개에 모인 연료를 배에 담는다
 ## 먼저 자리 잡은 사람(여행을 연 선장)만 빚고 꾸민다. 함께 온 친구는 구경한다(손님이 할 수 있는 일은 link/wire.gd 의 GUEST_COMMANDS).
 
@@ -10,6 +11,7 @@ const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
+const Lines := preload("res://src/content/home_lines.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const Demo := preload("res://src/core/demo.gd")
@@ -44,6 +46,10 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _move(state, command)
 		"HOME_TAKE":
 			return _take(state, command)
+		"HOME_DRAW":
+			return _draw(state, command)
+		"HOME_ERASE":
+			return _erase(state, command)
 		"HOME_FUEL":
 			return _collect(state)
 	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
@@ -65,7 +71,7 @@ func _make(state: Dictionary, command: Dictionary) -> Dictionary:
 	var fresh := home.is_empty()
 	var tick := int(state["tick"])
 	if fresh:
-		home.merge({"since": tick, "name": "", "fuel_at": tick, "next": 1, "things": []})
+		home.merge({"since": tick, "name": "", "fuel_at": tick, "next": 1, "things": [], "lines": []})
 	elif home["star"] != star or home["reach"] != command["reach"]:
 		home["since"] = tick          # 한 해의 길이가 달라졌으니 봄부터 다시 센다
 	home.merge({"star": star, "reach": command["reach"], "tilt": command["tilt"], "moons": command["moons"], "words": command["words"]}, true)
@@ -127,6 +133,35 @@ func _take(state: Dictionary, command: Dictionary) -> Dictionary:
 	return Schema.result(true, "OK", "", next)
 
 
+## 선을 긋는다. 물건과 겹치거나 물을 지나도 막지 않는다. 화면이 그 자리만 비켜 놓는다.
+func _draw(state: Dictionary, command: Dictionary) -> Dictionary:
+	var kind: Variant = command.get("kind")
+	var points: Variant = command.get("points")
+	if not Lines.has(kind) or not Lines.well_formed(points, EDGE):
+		return _error(state, "INVALID_TARGET", Say.t("선을 다시 그어 주세요."))
+	var long := Lines.length(points)
+	if long < Lines.SHORTEST * 0.5:
+		return _error(state, "INVALID_TARGET", Say.t("조금 더 길게 그어 주세요."))
+	var lines: Array = state["home"]["lines"]
+	if lines.size() >= lines_most() or long > line_left(state) + 0.5:
+		return _error(state, "FULL", Say.t("선을 더 그을 수 없어요. 지우개로 하나를 지우고 그어 보세요."))
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	home["lines"].append({"id": home["next"], "kind": kind, "pts": points.duplicate(true)})
+	home["next"] += 1
+	return Schema.result(true, "OK", "", next)
+
+
+func _erase(state: Dictionary, command: Dictionary) -> Dictionary:
+	var lines: Array = state["home"]["lines"]
+	for index: int in range(lines.size()):
+		if typeof(command.get("id")) == TYPE_INT and lines[index]["id"] == command["id"]:
+			var next := state.duplicate(true)
+			next["home"]["lines"].remove_at(index)
+			return Schema.result(true, "OK", "", next)
+	return _error(state, "INVALID_TARGET", Say.t("그 선은 여기 없어요."))
+
+
 func _collect(state: Dictionary) -> Dictionary:
 	var ready := gathered(state)
 	if ready <= 0:
@@ -147,6 +182,20 @@ func _collect(state: Dictionary) -> Dictionary:
 
 func most() -> int:
 	return int(_rules().get("most", 40))
+
+
+func lines_most() -> int:
+	return int(_rules().get("lines_most", 40))
+
+
+## 한 번에 그을 수 있는 길이(m)
+func line_each() -> float:
+	return float(_rules().get("line_each_m", 240))
+
+
+## 앞으로 더 그을 수 있는 길이(m)
+func line_left(state: Dictionary) -> float:
+	return maxf(float(_rules().get("lines_m", 1500)) - Lines.total(state["home"].get("lines", [])), 0.0) if not state["home"].is_empty() else 0.0
 
 
 ## 연료 하나가 모이는 데 걸리는 시간(tick). 별빛을 많이 받을수록 빠르다.

@@ -3155,7 +3155,7 @@ func _measure_mine(each: float) -> void:
 	await _measure("별 모으기: 먼지 %d덩이" % _main.sheet()._dust._count, each)
 	_main.close_sheet()
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
-		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1, "things": []})
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []})
 	_move(Own.PLANET, true)
 	await _wait(3.4)
 	var kinds: Array = Things.all_owned(_session().state(), _session().balance)

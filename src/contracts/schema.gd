@@ -37,7 +37,7 @@ const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
 const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN"]
 ## 내 별과 내 행성(src/home/home.gd)
-const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_FUEL"]
+const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL"]
 const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
@@ -159,6 +159,8 @@ static func normalize(state: Dictionary) -> Dictionary:
 	if state.get("schema_version") == VERSION:
 		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전, mark 는 서윤의 봉투에 그림을 남기기 전
 		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}, "goal": {}, "reached": {}})
+		if state["home"] is Dictionary and not state["home"].is_empty():
+			state["home"].merge({"lines": []})          # 땅에 선을 긋기 전에 빚은 내 행성
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
@@ -341,7 +343,7 @@ static func _validate_home(home: Variant) -> String:
 	if home.is_empty():
 		return ""
 	if not _ids(home, ["star"]) or not _ints(home, ["reach", "tilt", "moons", "words", "since", "fuel_at"]) or not _ints(home, ["next"], 1) or home["reach"] > 4 or home["tilt"] > 3 \
-			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array:
+			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array or not home.get("lines") is Array:
 		return Say.t("내 별이 올바르지 않습니다.")
 	var seen := {}
 	for thing: Variant in home["things"]:
@@ -349,6 +351,11 @@ static func _validate_home(home: Variant) -> String:
 				or not thing.get("at") is Array or thing["at"].size() != 2 or typeof(thing["at"][0]) != TYPE_INT or typeof(thing["at"][1]) != TYPE_INT:
 			return Say.t("내 행성의 물건이 올바르지 않습니다.")
 		seen[thing["id"]] = true
+	for line: Variant in home["lines"]:
+		if not line is Dictionary or not _ids(line, ["kind"]) or not _ints(line, ["id"], 1) or seen.has(line["id"]) or not line.get("pts") is Array or line["pts"].size() < 2 or line["pts"].size() > 64 \
+				or not line["pts"].all(func(at: Variant) -> bool: return at is Array and at.size() == 2 and typeof(at[0]) == TYPE_INT and typeof(at[1]) == TYPE_INT):
+			return Say.t("내 행성에 그은 선이 올바르지 않습니다.")
+		seen[line["id"]] = true
 	return ""
 
 

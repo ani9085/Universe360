@@ -228,7 +228,7 @@ func _host_mine() -> void:
 	kept["first_letter"] = true
 	kept["ship"]["fuel"] = 40
 	kept["slips"] = ["neighbour", "lost", "light", "home"]
-	kept["home"] = {"star": "orange", "reach": 2, "tilt": 1, "moons": 2, "words": 312, "name": TYPED, "since": 0, "fuel_at": 0, "next": 1, "things": []}
+	kept["home"] = {"star": "orange", "reach": 2, "tilt": 1, "moons": 2, "words": 312, "name": TYPED, "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []}
 	_ok(_main.session.save_store.save(kept)["ok"], "내 별이 있는 여행을 저장해 두었다")
 	if _open("haru") != OK:
 		_ok(false, "방을 연다")

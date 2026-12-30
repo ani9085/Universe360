@@ -75,6 +75,7 @@ var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}
 var clear_spots: Array = []    ## [{flat, radius, small}] 걸어 들어갈 수 없는 곳. small 은 치워도 되는 작은 것
 var sky_notes: Array = []      ## 하늘 천체 설명 [{name, degrees, grow}]
 var level := -1000.0
+var laid: Node3D                ## 내 행성에 그은 선들(laid.gd). 길은 물 위로 발을 받치고 시내는 발을 적신다. 다른 행성에서는 null
 var _shore := 0.0               ## 바다가 시작되는 거리. 0이면 look 에 적힌 대로
 var _farthest := 0.0
 var _ponds: Array = []          ## 마을 가까운 못 [{flat, radius, phase}]
@@ -270,9 +271,12 @@ func _flatten(flat: Vector2, radius: float, high: float) -> void:
 	_flats.append({"flat": flat, "way": PlanetMap.normal_at(flat.x, flat.y), "radius": radius, "high": high})
 
 
-## 발이 닿는 높이. 다리와 빙하 위, 강물에 잠긴 만큼까지 셈한다.
-func foot_at(x: float, z: float) -> float:
-	return scenery.footing(PlanetMap.normal_at(x, z), Vector2(x, z), height_at(x, z))
+## 발이 닿는 높이. 다리와 빙하 위, 강물에 잠긴 만큼까지 셈한다. over 가 거짓이면 울타리를 넘느라 뜬 몫은 뺀다
+func foot_at(x: float, z: float, over: bool = true) -> float:
+	var way := PlanetMap.normal_at(x, z)
+	var flat := Vector2(x, z)
+	var high := scenery.footing(way, flat, height_at(x, z))
+	return high if laid == null else laid.foot(way, flat, high, over)
 
 
 ## 서 있는 이의 발밑 [위쪽(단위 벡터), 높이]. 비탈에서는 몸을 조금 눕히고, 산 쪽 발이 땅에 묻히지 않게 조금 든다.
@@ -282,6 +286,7 @@ func foothold(flat: Vector2) -> Array:
 	const STEEPEST := 1.7
 	var way := PlanetMap.normal_at(flat.x, flat.y)
 	var high := foot_at(flat.x, flat.y)
+	var low := high if laid == null else foot_at(flat.x, flat.y, false)
 	if scenery.on_bridge(flat) > -500.0:
 		return [way, high]
 	var east := way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).normalized()
@@ -290,7 +295,7 @@ func foothold(flat: Vector2) -> Array:
 	var slope := Vector3.ZERO
 	for side: Vector3 in sides:
 		var spot := PlanetMap.from_sphere((way + side * SPREAD / RADIUS).normalized())
-		var rise := clampf(foot_at(spot.x, spot.y) - high, -STEEPEST, STEEPEST)
+		var rise := clampf(foot_at(spot.x, spot.y, false) - low, -STEEPEST, STEEPEST)
 		rises.append(rise)
 		slope += side * rise * LEAN / (2.0 * SPREAD)
 	var most := 0.0
@@ -354,12 +359,17 @@ func shore() -> float:
 
 ## 물건을 두거나 자리를 펴면 안 되는 물(바다, 못, 강)
 func is_wet(flat: Vector2) -> bool:
-	return is_deep(flat) or not scenery.liquid(PlanetMap.normal_at(flat.x, flat.y), flat).is_empty()
+	return is_deep(flat) or not stream_at(flat).is_empty()
 
 
 ## 걸어 들어갈 수 없는 바다와 못. 강은 건널 수 있다.
 func is_deep(flat: Vector2) -> bool:
-	return look.has("water") and foot_at(flat.x, flat.y) < level + 0.35 and not (flat.length() < shore() and scenery.by_stream(PlanetMap.normal_at(flat.x, flat.y), LIP_REACH))
+	return is_sea(flat) and (laid == null or not laid.carries(PlanetMap.normal_at(flat.x, flat.y)))
+
+
+## 길을 놓기 전의 바다와 못
+func is_sea(flat: Vector2) -> bool:
+	return look.has("water") and scenery.footing(PlanetMap.normal_at(flat.x, flat.y), flat, height_at(flat.x, flat.y)) < level + 0.35 and not (flat.length() < shore() and scenery.by_stream(PlanetMap.normal_at(flat.x, flat.y), LIP_REACH))
 
 
 ## 그 자리가 물속이거나 집·바위에 묻혀 있으면, 걸어가 닿을 수 있는 가장 가까운 자리로 옮긴다.
@@ -374,7 +384,13 @@ func dry_near(flat: Vector2) -> Vector2:
 
 ## 발밑의 강 이름("water", "lava" …). 강이 아니면 ""
 func stream_at(flat: Vector2) -> String:
-	return scenery.liquid(PlanetMap.normal_at(flat.x, flat.y), flat)
+	var way := PlanetMap.normal_at(flat.x, flat.y)
+	var kind := scenery.liquid(way, flat)
+	if laid == null:
+		return kind
+	if not kind.is_empty():
+		return "" if laid.carries(way) else kind
+	return laid.brook_at(way)
 
 
 ## 물체를 평면 좌표에 세운다. toward: 바라볼 방향(평면), 없으면 spin 만큼 돌린다.
@@ -1380,7 +1396,8 @@ func _clear(item: Dictionary) -> void:
 ## 내 행성에서 놓아 둔 물건 자리의 나무와 돌을 치우고, 물건을 거둔 자리에는 되돌려 놓는다. spots: [{flat, radius}]
 func make_room(spots: Array) -> void:
 	for item: Dictionary in _props:
-		var away: bool = spots.any(func(spot: Dictionary) -> bool: return gap(item["flat"], spot["flat"]) < float(spot["radius"]) + minf(float(item["wide"]), 5.5))
+		var away: bool = spots.any(func(spot: Dictionary) -> bool: return gap(item["flat"], spot["flat"]) < float(spot["radius"]) + minf(float(item["wide"]), 5.5)) \
+				or laid != null and laid.covers(PlanetMap.normal_at(item["flat"].x, item["flat"].y), minf(float(item["wide"]), 5.5))
 		if away and not item["gone"]:
 			item["lent"] = true
 			_clear(item)
