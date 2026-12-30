@@ -873,7 +873,7 @@ func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 		_bubbles.erase(slot)
 		return
 	var side := (62.0 if close_ else 44.0) * minf(Touch.grow, 1.15)
-	var step := side + 10.0
+	var steps: Array = []                 # 칸마다의 너비
 	var names: Array = []                 # 칸마다 그림 밑에 적을 이름의 줄들
 	var rows := 1 if close_ else 0
 	for one: Array in list:
@@ -881,6 +881,7 @@ func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 		var hides: bool = mail.met and key == gap and not (key == "home" or mail.misses > 0 or easy)
 		one.append(hides)
 		names.append([])
+		steps.append(side + 10.0)
 		if not close_ or one[1].is_empty() or (mail.met and key == gap):
 			continue
 		# 긴 이름은 줄이지 않는다. 칸보다 길면 두 줄로 나누고, 옆 이름과 붙지 않게 칸을 벌린다
@@ -888,18 +889,22 @@ func _draw_bubble(c: Control, slot: int, close_: bool) -> void:
 		Say.drawn(told)
 		names[-1] = [told] if _wide(told) <= side + 12.0 else Half.halves(told)
 		rows = maxi(rows, names[-1].size())
-	for line: String in names.reduce(func(all: Array, one: Array) -> Array: return all + one, []):
-		step = maxf(step, minf(_wide(line) + 14.0, side + 44.0))
+		for line: String in names[-1]:
+			steps[-1] = maxf(steps[-1], minf(_wide(line) + 14.0, side + 44.0))
 	var words := 17.0 * rows
-	var area := Rect2(_bubble_at(slot) - Vector2(step * list.size() * 0.5 + 6.0, side + words + 26.0), Vector2(step * list.size() + 12.0, side + words + 16.0))
+	var wide: float = steps.reduce(func(all: float, one: float) -> float: return all + one, 0.0)
+	var area := Rect2(_bubble_at(slot) - Vector2(wide * 0.5 + 6.0, side + words + 26.0), Vector2(wide + 12.0, side + words + 16.0))
 	var tip := _bubble_at(slot)
 	area = _below_papers(area, Rect2(_tag.position, _tag.size * _tag.scale) if _tag.visible else Rect2())
 	_bubbles[slot] = area
 	c.draw_style_box(Ui.box(Ui.STAMP_PAPER, 0, 0, 10), area)
 	if tip.y > area.end.y + 2.0:
 		c.draw_colored_polygon(PackedVector2Array([Vector2(tip.x - 10, area.end.y - 1), Vector2(tip.x + 10, area.end.y - 1), tip]), Ui.STAMP_PAPER)
+	var left := area.position.x + 6.0
 	for number: int in range(list.size()):
-		var spot := area.position + Vector2(6.0 + step * number + (step - side) * 0.5, 8.0)
+		var step: float = steps[number]
+		var spot := Vector2(left + (step - side) * 0.5, area.position.y + 8.0)
+		left += step
 		var key: String = list[number][0]
 		var id: String = list[number][1]
 		if id.is_empty() or list[number][2]:

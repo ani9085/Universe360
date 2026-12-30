@@ -197,18 +197,20 @@ func _draw_drawer() -> void:
 		var key: String = line["key"]
 		_draw_clue(key, line["clue"])
 		var list: Array = mail.drawer(key)
+		var room := pick_rect(line, 0).size.x - 2.0
+		var high := _even(list.slice(0, line["many"]).map(func(id: String) -> String: return _word(key, id)), room)
 		for slot: int in range(line["many"]):
 			var area := pick_rect(line, slot)
 			var id: String = list[slot]
 			var used: bool = mail.pasted.get(key, "") == id
 			if cursor == Vector2i(slot, number):
-				draw_style_box(Ui.outline(Seats.INKS[who], 0, 0, 5, Color(Seats.INKS[who], 0.10)), Rect2(area.position - Vector2(8, 8), area.size + Vector2(16, words + 18.0)))
+				draw_style_box(Ui.outline(Seats.INKS[who], 0, 0, 5, Color(Seats.INKS[who], 0.10)), Rect2(area.position - Vector2(8, 8), area.size + Vector2(16, words + 23.0)))
 			if used:
 				for edge: Array in [[area.position, Vector2(area.end.x, area.position.y)], [Vector2(area.end.x, area.position.y), area.end], [area.end, Vector2(area.position.x, area.end.y)], [Vector2(area.position.x, area.end.y), area.position]]:
 					draw_dashed_line(edge[0], edge[1], Ui.PAPER_EDGE, 2.5, 7.0)
 			else:
 				_stamp(area, key, id)
-			_name(_word(key, id), Vector2(area.get_center().x, area.end.y + words * 0.5 + 6.0), area.size.x + 6.0, Ui.INK_SOFT if used else Ui.INK)
+			_name(_word(key, id), Vector2(area.get_center().x, area.end.y + words * 0.5 + 6.0), room, Ui.INK_SOFT if used else Ui.INK, high)
 		number += 1
 
 
@@ -314,16 +316,25 @@ func _word(key: String, id: String) -> String:
 	return Say.t((Mail.FACE_NAMES if key == "face" else Mail.THING_NAMES)[id])
 
 
+## 한 줄에 나란히 놓인 이름들의 글자 크기. 나눌 수 없는 가장 긴 이름에 맞춰서, 옆 이름과 크기가 같고 서로 붙지 않게 한다
+func _even(all: Array, most: float) -> int:
+	var high := words
+	for told_: String in all:
+		if halves(told_).size() == 1:
+			high = mini(high, Ui.fitted(told_, "bold", words, most))
+	return maxi(high, 13)
+
+
 ## 우표 밑의 이름. 한 줄에 맞추면 옆 이름보다 눈에 띄게 작아지는 긴 이름은 두 줄로 적는다
-func _name(told_: String, at: Vector2, most: float, ink: Color) -> void:
+func _name(told_: String, at: Vector2, most: float, ink: Color, high: int = words) -> void:
 	Say.drawn(told_)
-	var one := Ui.fitted(told_, "bold", words, most)
+	var one := Ui.fitted(told_, "bold", high, most)
 	var pair := halves(told_)
-	if one < words - 2 and pair.size() == 2:
-		var two := mini(words - 2, mini(Ui.fitted(pair[0], "bold", words, most), Ui.fitted(pair[1], "bold", words, most)))
+	if one < high - 2 and pair.size() == 2:
+		var two := mini(mini(high, words - 3), mini(Ui.fitted(pair[0], "bold", high, most), Ui.fitted(pair[1], "bold", high, most)))
 		if two > one:
-			_write(pair[0], at + Vector2(0, -two * 0.42), two, ink)
-			_write(pair[1], at + Vector2(0, two * 0.52), two, ink)
+			_write(pair[0], at + Vector2(0, -two * 0.3), two, ink)
+			_write(pair[1], at + Vector2(0, two * 0.62), two, ink)
 			return
 	_write(told_, at, maxi(one, 12), ink)
 
