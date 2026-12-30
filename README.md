@@ -285,7 +285,7 @@ tools/trailer.sh ko                    # 52초 예고편(build/film/trailer_ko.m
 | `assets/music/`, `tools/music/` | 진짜 악기 녹음으로 구운 곡과 그 악보, 굽고 재는 스크립트 |
 | `assets/models/`, `tools/models/` | 점토 모형과 그것을 빚고, 삼각형을 줄이고, 앞뒤를 견주는 스크립트 |
 | `tests/` | 헤드리스 테스트와 JPL Horizons 기준값 |
-| `docs/` | [설계](docs/design.md), [데이터 출처](docs/data-sources.md), [검증 기록](docs/verification.md), [출시 절차](docs/release.md), 원본 명세(`spec/`) |
+| `docs/` | [설계](docs/design.md), [데이터 출처](docs/data-sources.md), [검증 기록](docs/verification.md), [출시 절차](docs/release.md), [상점 글](docs/store.md), [개인정보처리방침 초안](docs/privacy.md), [새 아이디어](docs/ideas.md), 원본 명세(`spec/`) |
 
 모든 상태 변경은 `Session.dispatch(command)`와 고정 1초 tick으로만 일어납니다. 화면은 상태를 읽기만 합니다. 인터페이스는 [CONTRACT.md](CONTRACT.md)에 정리했습니다.
 
