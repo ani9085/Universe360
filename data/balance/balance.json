@@ -716,7 +716,7 @@
    "lost": 15,
    "lost_star": 5,
    "guest": 12,
-   "guest_play": 6
+   "guest_play": 6, "heard": 4, "heard_last": 12
   },
   "research": {
    "greet": 3,

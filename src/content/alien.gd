@@ -29,6 +29,11 @@ const EASY: Array = [
 	["해", "해"], ["작다", "작은", "작아", "작고", "작지만"], ["크다", "큰", "커", "커다란", "크게", "크기"], ["같이", "같이", "함께"],
 	["늘", "늘", "언제나"], ["빛", "빛", "햇빛", "불빛"], ["하늘", "하늘", "밤하늘"], ["편지", "편지"],
 ]
+## 뜻풀이로 적을 때 첫 글자를 크게 쓰는 이름들
+const NAMES: Array = ["지구", "해", "태양", "달", "목성", "천왕성", "해왕성", "명왕성", "트리톤", "케플러-16b"]
+## 독일말은 이름씨를 모두 크게 쓴다. 이름씨가 아닌 것만 작게
+const NOT_NOUNS: Array = ["안녕", "여기", "늘", "같이", "좋다", "고마워", "괜찮아", "또 만나", "한 해", "하루", "한 달", "한 바퀴", "얇다",
+		"작은 별", "좋은 대답", "숨 한 번", "차례", "올해 농사", "백만 년", "그이의 팔찌", "별의 마지막", "옛날", "음력 7월 7일"]
 ## 우리말에 있는 짧은 낱말과 겹치면 헷갈리므로 다시 짓는다
 const PLAIN: Array = ["나", "너", "저", "해", "달", "별", "빛", "땅", "물", "불", "산", "강", "돌", "눈", "비", "손", "발", "소", "개", "집", "문", "다", "늘", "낮", "밤", "안", "못", "네", "넌", "난"]
 ## 우연히 점잖지 못한 말이 되면 다시 짓는다(온 가족이 듣는 말이다)
@@ -84,7 +89,7 @@ static func lexicon(place: String, people: Array, greeted: Array, level: int) ->
 		var means: String = person.get("means", person["meaning"])
 		taught.append(means)
 		used.append(str(person.get("song", person["word"])))
-		out.append({"means": means, "forms": [], "raw": str(person.get("song", person["word"])), "text": person["word"], "gloss": person["meaning"], "known": index in greeted, "from": index})
+		out.append({"means": means, "forms": [], "raw": str(person.get("song", person["word"])), "text": person["word"], "gloss": _gloss(person.get("means", person["meaning"]), person["meaning"]), "known": index in greeted, "from": index})
 	var same: Dictionary = tongue(place).get("same", {})
 	var turn := 0
 	for easy: Array in EASY:
@@ -92,7 +97,7 @@ static func lexicon(place: String, people: Array, greeted: Array, level: int) ->
 			continue
 		var raw: String = same[easy[0]] if same.has(easy[0]) else make(place, easy[0], used)
 		used.append(raw)
-		out.append({"means": easy[0], "forms": easy.slice(1), "raw": raw, "text": Say.sound(raw), "gloss": Say.t(easy[0]), "known": turn < level * PER_LEVEL, "from": -1})
+		out.append({"means": easy[0], "forms": easy.slice(1), "raw": raw, "text": Say.sound(raw), "gloss": _gloss(easy[0], Say.t("나는") if easy[0] == "나" and Say.tongue != "ko" else Say.t(easy[0])), "known": turn < level * PER_LEVEL, "from": -1})
 		turn += 1
 	return out
 
@@ -227,6 +232,26 @@ static func phrase(place: String, words: Array) -> Dictionary:
 	return {"words": words, "beats": beats(how, words), "joined": false}
 
 
+## 아는 낱말(낱말책의 것)만으로 지은 문장. 이곳의 말법대로 엮는다.
+static func weave(place: String, entries: Array) -> Dictionary:
+	var how := tongue(place)
+	var picked: Array = []
+	for entry: Dictionary in entries:
+		picked.append(_taken(entry))
+	var words := _weave(how, picked, "")
+	for word: Dictionary in words:
+		if not word["known"]:
+			word["habit"] = true          # 이곳에서는 말할 때마다 붙는 말
+	return {"words": words, "beats": beats(how, words), "joined": how["rule"] == "merge"}
+
+
+## 낱말 밑에 붙는 뜻. 문장 가운데에 놓이므로 이름이 아니면 작은 글자로 시작한다.
+static func _gloss(means: String, words: String) -> String:
+	if means in NAMES or words == "I" or (Say.tongue == "de" and means not in NOT_NOUNS):
+		return words
+	return words.left(1).to_lower() + words.substr(1)
+
+
 static func _word(place: String, root: String, book: Array) -> Dictionary:
 	var bare := strip(root)
 	for entry: Dictionary in book:
@@ -241,7 +266,7 @@ static func _word(place: String, root: String, book: Array) -> Dictionary:
 
 
 static func _taken(entry: Dictionary) -> Dictionary:
-	return {"raw": entry["raw"], "text": entry["text"], "gloss": entry["gloss"] if entry["known"] else "", "known": entry["known"]}
+	return {"raw": entry["raw"], "text": entry["text"], "gloss": entry["gloss"] if entry["known"] else "", "known": entry["known"], "means": entry["means"]}
 
 
 ## 긴 말은 아는 낱말을 남기고 줄인다.

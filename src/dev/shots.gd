@@ -794,6 +794,34 @@ func _act(word: String) -> void:
 				if not value.is_empty() and value != "met":
 					bond["hello"] = {"kind": value, "who": 0}
 				state["bonds"][here] = bond)
+		"hear":
+			# 번역기를 끄고 듣기. hear=<이미 들은 마디 0..4>[+listen|+wrong|+right|+reply]  0번 이웃에게 말을 건다
+			var parts := value.split("+")
+			var heard := int(parts[0])
+			_change(func(state: Dictionary) -> void:
+				var here: String = state["ship"]["body_id"]
+				var bond := Schema.new_bond()
+				bond["greeted"] = range(_main.session.balance.native_count(here))
+				bond["points"] = 95
+				bond["plays"] = 1
+				bond["heard"] = heard
+				state["bonds"][here] = bond)
+			await _act("talk=0")
+			if parts.size() < 2:
+				return
+			await _act("press=번역기 끄고 듣기")
+			await wait(1.2)
+			if parts[1] == "listen":
+				return
+			var line: Array = preload("res://src/content/hearing.gd").lines(_main.session.state()["ship"]["body_id"])[heard]
+			for one: Node in _main.sheet().find_children("*", "Button", true, false):
+				if one.has_meta("meaning") and (one.get_meta("meaning") == line[1]) == (parts[1] != "wrong"):
+					one.pressed.emit()
+					break
+			await wait(3.4 if parts[1] == "wrong" else 1.4)
+			if parts[1] == "reply":
+				await press("ui_accept")
+				await wait(1.6)
 		"mark":
 			# 서윤의 봉투에 그린 그림. mark=hands 처럼 준다. mark=none 이면 비워 둔다
 			_change(func(state: Dictionary) -> void: state["mark"] = "" if value == "none" else value)

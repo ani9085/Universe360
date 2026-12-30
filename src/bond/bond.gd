@@ -2,7 +2,7 @@ extends RefCounted
 ## 이웃과의 사이(친밀도)·배달·중계소 놀이 규칙.
 ## 계약: apply(state, command) -> {ok, code, message, state}. 입력 상태는 고치지 않는다.
 ##   CHOOSE_HERO{hero_id}  GREET{place_id, neighbour_id}  GIFT{place_id}  COLLECT{place_id, item_id}
-##   PLAY{place_id, stars}  GAZE{place_id}  TAKE_LETTER{}  DELIVER{place_id}  READ_SLIP{slip}  MARK{mark}  SLINGSHOT{place_id, stars}  TRIP{trip_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
+##   PLAY{place_id, stars}  GAZE{place_id}  HEAR{place_id, step}  TAKE_LETTER{}  DELIVER{place_id}  READ_SLIP{slip}  MARK{mark}  SLINGSHOT{place_id, stars}  TRIP{trip_id, stars}  WRITE_CAPSULE{place_id, text}  OPEN_CAPSULE
 ##
 ## 규칙(모두 게임 설정):
 ##  * 얻은 점수 × 지금 단계의 배율만큼 연료가 바로 찬다. 단계가 오르면 연료 탱크도 커진다.
@@ -15,6 +15,8 @@ const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
 const Dances := preload("res://src/content/dances.gd")
+const Alien := preload("res://src/content/alien.gd")
+const Hearing := preload("res://src/content/hearing.gd")
 
 var _balance: RefCounted
 var _worlds: RefCounted
@@ -45,6 +47,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _dance(state, command)
 		"GAZE":
 			return _gaze(state, command)
+		"HEAR":
+			return _hear(state, command)
 		"TAKE_LETTER":
 			return _take_letter(state)
 		"DELIVER":
@@ -83,6 +87,11 @@ func relay_wait(state: Dictionary, place_id: String) -> int:
 	if last < 0:
 		return 0
 	return maxi(last + int(_balance.relay().get("rest_ticks", 20)) - int(state["tick"]), 0)
+
+
+## 그곳의 낱말책. 인사한 이웃이 가르쳐 준 낱말과, 친해진 만큼 알게 된 쉬운 낱말이 "known" 이다.
+func lexicon(state: Dictionary, place_id: String) -> Array:
+	return Alien.lexicon(place_id, _worlds.neighbours(place_id, str(state["hero"])), Schema.bond_of(state, place_id)["greeted"], level(state, place_id))
 
 
 ## 지금 배달할 편지. 모두 전했으면 빈 사전.
@@ -239,6 +248,26 @@ func _gaze(state: Dictionary, command: Dictionary) -> Dictionary:
 	_letters.grant(next, "gaze")
 	var message := Say.t("%s에서 함께 별을 봤어요. %s") % [_worlds.title(place_id), _gain_text(_add_points(next, place_id, _balance.bond_points("gaze")))]
 	Schema.add_log(next, "GAZE", message, place_id)
+	return Schema.result(true, "OK", message, next)
+
+
+## 번역기를 끄고 이웃의 한마디를 알아들었다. 네 마디를 차례대로 듣고, 낱말을 다 아는 마디만 들을 수 있다.
+func _hear(state: Dictionary, command: Dictionary) -> Dictionary:
+	var place_id: String = command["place_id"]
+	var step: Variant = command.get("step")
+	if typeof(step) != TYPE_INT or step < 0 or step >= Hearing.lines(place_id).size():
+		return _error(state, "INVALID_TARGET", Say.t("알 수 없는 명령이에요."))
+	var heard: int = Schema.bond_of(state, place_id)["heard"]
+	if step < heard:          # 함께 여행하는 친구가 먼저 알아들었다
+		return Schema.result(true, "OK", "", state.duplicate(true))
+	if step != Hearing.waiting(place_id, heard, lexicon(state, place_id)):
+		return _error(state, "LOCKED", Say.t("아직 모르는 낱말이 있어요. 이웃과 더 친해지면 들려요."))
+	var next := state.duplicate(true)
+	_open(next, place_id)["heard"] = heard + 1
+	var last: bool = heard + 1 == Hearing.COUNT
+	var gained := _gain_text(_add_points(next, place_id, _balance.bond_points("heard_last" if last else "heard")))
+	var message := (Say.t("번역기 없이 이웃의 말을 알아들었어요. %s") if last else Say.t("이웃의 말 한마디를 알아들었어요. %s")) % gained
+	Schema.add_log(next, "HEAR", message, place_id)
 	return Schema.result(true, "OK", message, next)
 
 

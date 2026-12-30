@@ -34,7 +34,7 @@ const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
-const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "LOST_SHOW"]
+const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "LOST_SHOW", "HEAR"]
 const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP", "TAKE_LETTER", "READ_SLIP", "MARK", "LOST_TAKE", "LOST_SHELVE", "LIGHT_SEND", "LIGHT_READ"]
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
 const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN", "HOME_PARCEL"]
@@ -103,7 +103,7 @@ static func new_colony(body_id: String, seed: int, generator_version: int, capac
 ## yard 는 놀이 보따리의 놀이마다 그곳에서 딴 별 {놀이: 1~3}. hello 는 첫인사 때의 몸짓과 그때 만난 이웃 {kind, who}.
 static func new_bond() -> Dictionary:
 	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0, "gazed": false, "danced": false,
-			"dug": false, "spins": 0, "last_spin": -1, "yard": {}, "hello": {}}
+			"dug": false, "spins": 0, "last_spin": -1, "yard": {}, "hello": {}, "heard": 0}
 
 
 ## 그곳의 사이. 아직 없으면 빈 값(상태에 넣지는 않는다).
@@ -172,7 +172,7 @@ static func normalize(state: Dictionary) -> Dictionary:
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
-					bond.merge({"dug": false, "spins": 0, "last_spin": -1, "danced": false, "yard": {}, "hello": {}})
+					bond.merge({"dug": false, "spins": 0, "last_spin": -1, "danced": false, "yard": {}, "hello": {}, "heard": 0})
 	if ship is Dictionary:
 		ship.merge({"drift_at": 0, "way": "", "helper": null, "slow": null})
 	return state
@@ -287,7 +287,7 @@ static func _validate_bonds(state: Dictionary) -> String:
 		var bond: Variant = state["bonds"][place_id]
 		if not place_id is String or not bond is Dictionary:
 			return Say.t("사이 기록이 올바르지 않습니다.")
-		if not _ints(bond, ["points", "best", "plays", "spins"]) or not _ints(bond, ["last_game", "last_spin"], -1) or bond["best"] > 3 \
+		if not _ints(bond, ["points", "best", "plays", "spins", "heard"]) or not _ints(bond, ["last_game", "last_spin"], -1) or bond["best"] > 3 or bond["heard"] > 4 \
 				or typeof(bond.get("gift")) != TYPE_BOOL or typeof(bond.get("gazed")) != TYPE_BOOL or typeof(bond.get("dug")) != TYPE_BOOL \
 				or typeof(bond.get("danced")) != TYPE_BOOL:
 			return Say.t("%s 의 친밀도가 올바르지 않습니다.") % place_id

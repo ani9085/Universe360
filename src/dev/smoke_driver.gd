@@ -22,6 +22,7 @@ const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const LightSheet := preload("res://scenes/ui/light_sheet.gd")
+const Hearing := preload("res://src/content/hearing.gd")
 const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 const StarBirth := preload("res://scenes/ui/star_birth.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
@@ -529,7 +530,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "tonight": _look_up, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1382,6 +1383,62 @@ func _keep_still() -> void:
 	_main.close_sheet()
 	_check(await _until(func() -> bool: return view.watching == null, 3.0), "내 행성에서도 돌아온다")
 	await _wait(0.6)
+
+
+func _listen_close() -> void:
+	_note("■ 번역기 끄고 듣기")
+	var here := "sol.mars"
+	_move(here, true, func(state: Dictionary) -> void:
+		state["bonds"][here] = Schema.new_bond().merged({"points": 95, "plays": 1, "greeted": range(_session().balance.native_count(here))}, true))
+	await _landed()
+	await _wait(0.6)
+	_check(await _walk_to_neighbour(0, 11.0, 24.0), "이웃 앞까지 걸어간다")
+	await _wait(0.3)
+	_main.view.talk_to(0)
+	await _wait(1.2)
+	var bond := func() -> Dictionary: return Schema.bond_of(_state(), here)
+	for step: int in range(Hearing.COUNT):
+		var points: int = bond.call()["points"]
+		if not await _press("번역기 끄고 듣기"):
+			return
+		await _wait(0.5)
+		var sheet: Control = _main.sheet()
+		var line: Array = Hearing.lines(here)[step]
+		if step == 0:
+			_check(_reads("번역기를 껐어요. 뭐라고 했을까요?") and sheet._line.veiled() == 0, "첫 마디는 낱말마다 뜻이 붙어 나온다")
+			await _press("다음에 들을래요")
+			await _wait(0.4)
+			_check(sheet._page != "hear" and _find("번역기 끄고 듣기") != null, "나중에 들어도 된다")
+			await _press("번역기 끄고 듣기")
+			await _wait(0.5)
+		if step == Hearing.COUNT - 1:
+			var hidden: int = sheet._line.veiled()
+			_check(hidden == line[0].size(), "마지막 한마디는 뜻이 모두 걷혀 있다")
+			await _click((sheet._line.get_child(0) as Control).get_global_rect().get_center())
+			await _wait(0.3)
+			_check(sheet._line.veiled() == hidden - 1, "낱말을 누르면 그 뜻이 보인다")
+			await _shot("hear")
+			var wrong: Array = sheet.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.has_meta("meaning") and one.get_meta("meaning") != line[1])
+			await _press(wrong[0].get_meta("meaning"))
+			_check(await _until(func() -> bool: return sheet._line.veiled() == 0, 9.0) and bond.call()["heard"] == step, "다르게 들으면 이웃이 천천히 다시 말하며 뜻을 보여 준다")
+		await _press(line[1])
+		await _wait(0.5)
+		_check(bond.call()["heard"] == step + 1 and int(bond.call()["points"]) > points, "%d번째 마디를 알아들으면 친해진다" % (step + 1))
+		if step == Hearing.COUNT - 1:
+			var reply: Button = sheet._acts.get_child(0)
+			await _press(reply.text)
+			await _wait(0.5)
+			_check(_reads("번역기는 꺼져 있었어요. 그래도 둘 다 알아들었어요."), "이곳 말로 대답한다")
+			await _shot("hear_reply")
+		await _press("다른 이야기 하기")
+		await _wait(0.5)
+	_check(_find("번역기 끄고 듣기") == null, "네 마디를 다 들으면 단추가 사라진다")
+	_main.close_sheet()
+	_main.open_tongue(here)
+	await _wait(0.6)
+	_check(_reads(Hearing.lines(here)[-1][1]), "알아들은 말이 이곳 말 종이에 남는다")
+	_main.close_sheet()
+	await _wait(0.3)
 
 
 func _look_up() -> void:

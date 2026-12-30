@@ -25,6 +25,7 @@ const Nicknames := preload("res://src/content/nicknames.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
 const Stand := preload("res://src/home/stand.gd")
+const Hearing := preload("res://src/content/hearing.gd")
 const Records := preload("res://src/ui/records.gd")
 const PATIENCE := 12.0                           ## 들어오겠다는 인사나 대답을 기다리는 시간(초)
 const FAR := 25.0                                ## 인터넷에서는 중계소를 찾는 동안 더 기다린다
@@ -587,6 +588,7 @@ func news(who: int, command: Dictionary) -> String:
 				return ""
 			return (Say.t("%s 놀이 푯말에서 이겼어요!") if Stand.beats(play, int(command["mark"])) else Say.t("%s 놀이 푯말의 놀이를 해 봤어요.")) % name_
 		"GIFT": return Say.t("%s 이웃의 부탁을 들어줬어요.") % name_
+		"HEAR": return Say.t("%s 이웃의 말을 번역기 없이 알아들었어요!") % name_ if int(command.get("step", 0)) == Hearing.COUNT - 1 else ""
 		"BUILD": return Say.t("%s 기지에 시설을 지었어요.") % name_
 	return ""
 

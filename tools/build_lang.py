@@ -77,6 +77,7 @@ def collect():
     easy = io.open("src/content/alien.gd", encoding="utf-8").read().split("const EASY: Array = [", 1)[1].split("\n]", 1)[0]
     for means in re.findall(r'\["([^"]+)"', easy):
         keep(means, "tongues", "alien.gd EASY 쉬운 낱말의 뜻")
+    keep("나는", "tongues", "alien.gd 낱말 '나'의 뜻(영어라면 I). '나'는 화면에서 노는 이를 가리킬 때 쓴다")
     for body in json.load(io.open("data/catalog/bodies.json", encoding="utf-8"))["bodies"]:
         keep(body["name_ko"], "bodies", body["name_en"])
         keep(body["name"], "bodies", body["name_en"])
