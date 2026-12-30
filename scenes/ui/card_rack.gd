@@ -295,14 +295,23 @@ func _aim_camera() -> void:
 	_camera.rotation = Vector3(-0.05, 0, 0)
 
 
+## 카메라가 자리를 잡았는지. 그 전에는 화면의 자리를 잴 수 없다
+func standing() -> bool:
+	return _camera != null and _camera.is_inside_tree() and _camera.position.z > 1.0
+
+
 ## 층의 앞 엽서가 화면 어디에 있는지
 func spot_of(index: int, slot_off: float = 0.0) -> Vector2:
+	if not standing():
+		return Vector2.ZERO
 	var angle := slot_off * STEP
 	return _camera.unproject_position(Vector3(sin(angle) * RADIUS, RISE * (1 - index), cos(angle) * RADIUS))
 
 
 ## 층의 왼쪽 끝이 화면 어디에 있는지
 func edge_of(index: int) -> Vector2:
+	if not standing():
+		return Vector2.ZERO
 	return _camera.unproject_position(Vector3(-RADIUS - 0.2, RISE * (1 - index), 0))
 
 

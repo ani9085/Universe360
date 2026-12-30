@@ -2850,7 +2850,7 @@ func _rack() -> void:
 	_check(sheet._where.text.contains(Ui.thousands(real)), "맨 끝에 사람이 찾은 마지막 행성이 있다(%s)" % sheet._where.text)
 	rack.step(1)
 	await _until(func() -> bool: return sheet.picked == "far:1" and sheet._live != null, 5.0)
-	_check(sheet.picked == "far:1" and _reads("상상한 별이에요."), "그다음 장부터는 아직 아무도 못 본 별이다(%s)" % sheet.picked)
+	_check(sheet.picked == "far:1" and _reads("상상한 별이에요. 진짜로 있을 자리는 아직 아무도 몰라요."), "그다음 장부터는 아직 아무도 못 본 별이다(%s)" % sheet.picked)
 	await _wait(1.0)
 	await _shot("rack_beyond")
 	await _press("아직 아무도 못 본 별")
@@ -2869,7 +2869,7 @@ func _rack() -> void:
 	await _wait(0.8)
 	await _press("여기를 목표로 꽂기")
 	await _wait(0.6)
-	_check(_state()["goal"].get("place", "") == "sol.pluto" and _reads("목표로 꽂아 두었어요."), "목표로 꽂는다")
+	_check(_state()["goal"].get("place", "") == "sol.pluto" and _reads("목표로 꽂아 두었어요. 다 모이면 국장님이 알려 줘요."), "목표로 꽂는다")
 	await _shot("rack_goal")
 	await _key(KEY_ESCAPE)
 	await _wait(0.6)
@@ -2887,7 +2887,8 @@ func _rack() -> void:
 		state["ship"]["fuel"] = _session().balance.fuel_capacity_for(state)
 	)
 	_check(await _until(func() -> bool: return _state()["goal"].get("told", false), 6.0), "다 모이면 국장님이 한 번 알려 준다")
-	_check(await _until(func() -> bool: return _reads("국장님이 알려 줘요"), 8.0), "그 소식이 쪽지로 뜬다")
+	var told := (Say.t("국장님이 알려 줘요: %s 갈 연료가 다 모였어요. 지도를 펴고 떠나 봐요!")).get_slice("%s", 0).strip_edges()
+	_check(await _until(func() -> bool: return _reads(told), 8.0), "그 소식이 쪽지로 뜬다")
 	await _shot("rack_ready")
 	await _click(_main.hud._goal.get_global_rect().get_center())
 	await _wait(1.0)
@@ -2897,6 +2898,20 @@ func _rack() -> void:
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
 	_check(not _main.hud._goal.visible, "쪽지도 함께 사라진다")
+	# 마음에 드는 상상의 별을 그대로 내 별로 삼는다
+	_move(Schema.MOON, true, func(state: Dictionary) -> void:
+		state["mail"] = maxi(int(state["mail"]), 6)
+		state["home"] = {}
+	)
+	await _wait(0.6)
+	_main.open_planets("far:48291003377")
+	await _wait(1.6)
+	await _press("내 별로 삼기")
+	await _wait(1.0)
+	var liked: Dictionary = preload("res://src/content/far_stars.gd").home_of(48_291_003_377)
+	var made: Variant = _main.sheet().get("draft") if _main.sheet() != null else null
+	_check(made is Dictionary and ["star", "reach", "tilt", "moons", "words"].all(func(key: String) -> bool: return made[key] == liked[key]), "상상한 별의 모습에서 내 별을 빚기 시작한다")
+	await _shot("rack_mine")
 
 
 ## 별자리 책을 펴고, 별자리 하나를 끝까지 날아 편지를 부친 다음 있던 곳으로 돌아온다.
@@ -3102,6 +3117,8 @@ func _run_perf() -> void:
 		_send_key(KEY_W, false)
 	if only.has("mine"):
 		await _measure_mine(each)
+	if only.has("rack"):
+		await _measure_rack(each)
 	if not only.is_empty() and not only.has("maps"):
 		return
 	if not only.is_empty():
@@ -3151,6 +3168,34 @@ func _measure_mine(each: float) -> void:
 		_send_key(KEY_W, true)
 		await _measure("걷기: 내 행성, 놓은 물건 %d개" % _state()["home"]["things"].size(), each)
 		_send_key(KEY_W, false)
+
+
+## 엽서 회전대: 펴는 데 걸리는 시간, 층마다 돌고 있을 때, 한 장 앞에 멈춰 그림이 움직일 때
+func _measure_rack(each: float) -> void:
+	_move(Schema.EARTH, true)
+	await _wait(3.0)
+	var from := Time.get_ticks_usec()
+	_main.open_planets()
+	var made := (Time.get_ticks_usec() - from) / 1000.0
+	var longest := 0.0
+	for _frame: int in range(30):
+		var before := Time.get_ticks_usec()
+		await get_tree().process_frame
+		longest = maxf(longest, (Time.get_ticks_usec() - before) / 1000.0)
+	_note("엽서 회전대 펴기 %.0f ms, 그 뒤 가장 긴 한 장 %.0f ms" % [made, longest])
+	var rack: Control = _main.sheet()._rack
+	for tier: int in range(3):
+		rack.turn_to(tier, [0, 300, 7_000_000][tier], false)
+		await _wait(1.0)
+		rack._free[tier] = true
+		rack._speed[tier] = 24.0
+		var spin := func() -> void: rack._speed[tier] = 14.0
+		get_tree().process_frame.connect(spin)
+		await _measure("회전대 돌리기: %d층" % (tier + 1), each)
+		get_tree().process_frame.disconnect(spin)
+		await _until(func() -> bool: return not rack.moving(), 6.0)
+		await _wait(1.6)
+	await _measure("엽서 한 장 앞에 멈춤", each)
 
 
 func _measure_maps(each: float) -> void:

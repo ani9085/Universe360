@@ -11,6 +11,8 @@ const Nicknames := preload("res://src/content/nicknames.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Trip := preload("res://src/link/shared_trip.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Cards := preload("res://scenes/ui/rack_cards.gd")
+const Sheet := preload("res://scenes/ui/rack_sheet.gd")
 const EARTH := "sol.earth"
 const MARS := "sol.mars"
 const PLUTO := "sol.pluto"
@@ -24,6 +26,7 @@ static func run(t: RefCounted) -> void:
 	_together(t)
 	_lists(t)
 	_far(t)
+	_cards(t)
 	Own.show({"home": {}, "ship": {}, "tick": 0}, 1.0)
 
 
@@ -216,3 +219,32 @@ static func _far(t: RefCounted) -> void:
 	t.patch(session, func(state: Dictionary) -> void: state["mail"] = 3)
 	var home := Far.home_of(48_291_003_377)
 	t.ok(session.dispatch({"type": "HOME_MAKE", "star": home["star"], "reach": home["reach"], "tilt": home["tilt"], "moons": home["moons"], "words": home["words"]})["ok"], "상상한 별을 내 별로")
+
+
+## 회전대에 꽂힌 차례: 어느 곳이든 제 자리가 하나 있고, 찾은 행성의 끝에서 상상의 별로 이어진다
+static func _cards(t: RefCounted) -> void:
+	var session := _session(t)
+	var cards := Cards.new(session)
+	t.eq([cards.real_size(0), cards.real_size(1)], [session.balance.route_bodies().size(), Exo.sorted("all").size()], "이야기가 있는 곳과 찾은 행성이 모두 꽂혀 있다")
+	for id: String in session.balance.route_bodies() + Exo.sorted("near", 30) + [Exo.id_of("Kepler-186 f"), "far:1", "far:48291003377", Cards.MINE]:
+		var spot: Array = cards.place_of(id)
+		if spot.is_empty() or cards.id_at(spot[0], spot[1]) != id:
+			t.ok(false, "제자리가 없다: %s %s" % [id, spot])
+	t.eq(cards.place_of("sol.nowhere"), [], "없는 곳은 자리도 없다")
+	var last: int = cards.real_size(1) - 1
+	t.ok(Exo.is_real(cards.id_at(1, last)) and cards.id_at(1, last + 1) == "far:1", "마지막 행성 다음은 상상의 별 1번이다")
+	t.eq(cards.size_of(1), Exo.sorted("all").size() + Far.MOST, "그 뒤로 천억 장이 이어진다")
+	t.ok(not cards.loops(1) and cards.loops(0), "찾은 행성은 처음으로 돌아가지 않고 이어진다")
+	t.ok(not cards.sort_by("been") and cards.order == "all", "다녀온 곳이 없으면 차례를 바꾸지 않는다")
+	for key: String in ["famous", "hot", "cold", "big", "small"]:
+		t.ok(cards.sort_by(key) and Exo.is_real(cards.id_at(1, 0)) and cards.size_of(1) == cards.real_size(1), "차례 바꾸기: %s" % key)
+	t.eq(cards.place_of(Exo.sorted("all")[5000]), [1, 5000], "지금 차례에 없는 행성을 찾으면 처음 차례로 돌아간다")
+	# 엽서의 이야기는 비지 않고, 자료에서 온 행성은 남다른 사실을 먼저 적는다
+	var bare: Array = (session.balance.route_bodies() + Exo.sorted("near", 60) + Exo.sorted("big", 20)).filter(func(id: String) -> bool: return Sheet.story_of(session, id).is_empty() or str(Sheet.story_of(session, id)[0]).is_empty())
+	t.eq(bare, [], "이야기가 빈 엽서가 없다")
+	t.ok(Sheet.story_of(session, Exo.id_of("51 Peg b")).size() == 2, "찾은 행성에는 사실 하나와 찾은 해가 있다")
+	for number: int in range(1, 60):
+		if Sheet.home_words(Far.home_of(number)).size() != 2 or Far.traits(number).has("own"):
+			t.ok(false, "%d번 별의 글" % number)
+	for step: String in ["here", "flying", "unmade", "gather", "far", "ready"]:
+		t.ok(not Sheet.state_words({"step": step, "need": 30, "short": 5, "help": 0, "free": false}).is_empty(), "상태를 말로 적는다: %s" % step)

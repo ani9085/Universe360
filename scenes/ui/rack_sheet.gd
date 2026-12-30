@@ -25,9 +25,9 @@ const Sfx := preload("res://src/ui/sfx.gd")
 const WIDE := 640.0
 const SIDE := WIDE - 80.0
 const HIGH := 372.0                  ## 엽서 그림의 높이
-const HIGH_PHONE := 200.0
+const HIGH_PHONE := 250.0
 const TALL := 760.0                  ## 앞면과 뒷면의 키. 뒤집어도 종이가 커지거나 줄지 않는다
-const TALL_PHONE := 440.0
+const TALL_PHONE := 500.0
 const TIER_NAMES := ["이야기가 있는 곳", "사람이 찾은 행성", "아직 아무도 못 본 별"]
 const ORDERS := [["all", "가까운 별부터"], ["famous", "이름난 곳"], ["been", "다녀온 곳"], ["hot", "뜨거운 곳"], ["cold", "차가운 곳"], ["big", "커다란 곳"], ["small", "조그만 곳"]]
 const FOUND_MOST := 6                ## 찾기에서 한 번에 보여 주는 곳
@@ -150,8 +150,8 @@ func _build_tags() -> void:
 
 ## 이름표는 제 층의 왼쪽 위에, 단추는 회전대의 발치에 놓는다.
 func _lay_tags() -> void:
-	if not _rack.is_inside_tree() or _rack.size.y < 2.0:
-		return                                   # 창이 서기 전에는 잴 수 없다
+	if not _rack.standing():
+		return
 	var edge := _edge()
 	for index: int in range(CardRack.TIERS):
 		var tag: Button = _tags[index]
@@ -222,14 +222,12 @@ func _tell_place() -> void:
 		Ui.mark_chosen(_tags[at], at == tier)
 	var words: String = Say.t(TIER_NAMES[tier])
 	if Far.is_far(picked):
-		words = Say.t(TIER_NAMES[RackCards.UNSEEN])
+		words = Say.t("상상 %s번") % Ui.thousands(Far.number_of(picked))
 	elif tier == RackCards.FOUND and _cards.order != "all":
 		for one: Array in ORDERS:
 			if one[0] == _cards.order:
 				words = Say.t(one[1])
-	if Far.is_far(picked):
-		words += " · " + Say.t("상상 %s번") % Ui.thousands(Far.number_of(picked))
-	elif picked != RackCards.MINE:
+	if not Far.is_far(picked) and picked != RackCards.MINE:
 		words += " · %s / %s" % [Ui.thousands(_rack.index_of() + 1), Ui.thousands(_cards.real_size(tier))]
 	_where.text = words
 
