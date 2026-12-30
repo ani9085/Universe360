@@ -1233,7 +1233,18 @@ func _open_slingshot(place: String, tier: int) -> void:
 
 ## map=<지금 있는 곳>[/ground][/mail=<편지 번호>][/pick=<고를 것>][/leave: 고른 곳으로 떠나기를 누른 모습(mail=0 이면 국장님이 첫 편지를 건넨다)][/frame][/stop=<0~7>][/zoom=<광년 자릿수>][/yaw=][/tilt=][/reach=<배>][/bare][/wait=]
 ## map=<떠난 곳>/fly=<갈 곳>[/p=<0~1>][/off=<x>+<y>][/catch=<통>][/drift[=ask|swingby|sail|friend]][/after=<고른 뒤 지난 틱>][/friend=<친구가 사는 곳>]
-## 내 별과 내 행성.  mine=ask 별을 빚는 종이 · mine=map 지도의 내 별 · mine=slip 국장님의 쪽지 · mine=land 내 행성의 땅
+## 별 모으기에서 구름을 크게 저어 원하는 만큼 모은다
+func _stir(birth: Control, heap: float) -> void:
+	var angle := 0.0
+	while birth._dust.heap < heap:
+		angle += 0.13
+		var move := InputEventMouseMotion.new()
+		move.position = birth._box.size * Vector2(0.5 + 0.24 * cos(angle) * (0.4 + 0.6 * absf(sin(angle * 0.23))), 0.4 + 0.3 * sin(angle))
+		birth._feel(move)
+		await get_tree().process_frame
+
+
+## 내 별과 내 행성.  mine=birth 별 모으기(heap= 모은 만큼 0~1, lit= 켜고 나서 몇 초) · mine=ask 별을 빚는 종이 · mine=map 지도의 내 별 · mine=slip 국장님의 쪽지 · mine=land 내 행성의 땅
 ## 뒤에 붙이는 말: star= reach= tilt= moons= season= (고른 것), new(아직 별이 없다), name=<적은 이름>, page=<쪽>,
 ## things=<놓을 개수>, shelf=<쪽>, hold=<물건>, near=<물건>, sun, ride=<초>, pad(착륙장에서 물러나 본다)
 func _mine(value: String, parts: PackedStringArray) -> void:
@@ -1268,8 +1279,15 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 	match value:
 		"slip":
 			await wait(7.4)
+		"birth":                              # 별 모으기. heap: 모은 만큼(0~1), lit: 켜고 나서 몇 초
+			_main.gather_star()
+			await wait(0.6)
+			await _stir(_main.sheet(), float(options.get("heap", 0.0)))
+			if options.has("lit"):
+				_main.sheet()._light()
+				await wait(float(options["lit"]))
 		"ask":
-			_main.open_home()
+			_main.shape_home()
 			await wait(0.4)
 			if options.has("typed"):
 				_main.sheet()._typing = true
