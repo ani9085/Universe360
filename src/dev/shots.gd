@@ -1297,9 +1297,15 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 				_main.view.walker.put(here - here.normalized() * 9.0, here.normalized())
 			if options.has("far"):
 				_main.view.walker.put(Vector2.from_angle(float(options["far"])) * 60.0, Vector2.from_angle(float(options["far"])))
-			if options.has("draw"):              # draw=<걸음>: 시내, 울타리, 등불 줄, 징검돌 길을 차례로 긋는다. pen=<붓>이면 그 붓을 든 종이를 편다
+			if options.has("draw"):              # draw=<걸음>: 시내, 울타리, 등불 줄, 징검돌 길을 차례로 긋는다. pen=<붓>이면 그 붓을 든 종이를 편다. night 는 밤인 쪽에 긋는다
 				var turn := float(options.get("at", 0.6))
-				var spot := func(ahead: float, side: float) -> Vector2: return Vector2.from_angle(turn) * ahead + Vector2.from_angle(turn + PI * 0.5) * side
+				var out := 0.0
+				if options.has("night"):
+					var sun: Vector3 = _main.view.world.sun_way
+					turn = PlanetMap.from_sphere(-sun).angle() + float(options.get("at", 0.0))
+					while out < 400.0 and PlanetMap.normal_at(cos(turn) * out, sin(turn) * out).dot(sun) > -0.3:
+						out += 5.0
+				var spot := func(ahead: float, side: float) -> Vector2: return Vector2.from_angle(turn) * (ahead + out) + Vector2.from_angle(turn + PI * 0.5) * side
 				_main.view.walker.put(spot.call(float(options.get("back", 34.0)), float(options.get("side", 0.0))), Vector2.from_angle(turn + float(options.get("face", 0.0))))
 				var plans: Array = [["brook", [[62, -46], [56, -24], [64, -4], [58, 18], [66, 44]]], ["fence", [[82, -34], [80, -12], [84, 10], [80, 32]]],
 						["lights", [[40, -36], [44, -14], [42, 8], [46, 30]]], ["stones", [[26, 2], [44, -4], [62, 2], [84, -2], [104, 8], [112, 26]]]]

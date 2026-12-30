@@ -950,9 +950,9 @@ func light_up(way: Vector3) -> void:
 	var night := smoothstep(0.12, -0.1, way.dot(_world.sun_way)) if not _bulbs.is_empty() else 0.0
 	while _lamps.size() < LAMPS and night > 0.0:
 		var lamp := OmniLight3D.new()
-		lamp.light_color = Color("#ffc98a")
-		lamp.omni_range = 22.0
-		lamp.omni_attenuation = 1.3
+		lamp.light_color = Color("#ffb766")
+		lamp.omni_range = 20.0
+		lamp.omni_attenuation = 0.9
 		add_child(lamp)
 		_lamps.append(lamp)
 	var near_: Array = _bulbs.duplicate()
@@ -961,7 +961,7 @@ func light_up(way: Vector3) -> void:
 		_lamps[index].visible = night > 0.02 and index < near_.size()
 		if index < near_.size():
 			_lamps[index].position = near_[index]
-			_lamps[index].light_energy = 2.4 * night
+			_lamps[index].light_energy = 6.5 * night
 
 
 # ───────────────────────── 발밑 ─────────────────────────
