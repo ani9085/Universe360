@@ -379,6 +379,9 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - 달이 도는 때는 지구만 한 무게의 행성을 도는 것으로 셈합니다. 별에 가까울수록 행성이 붙잡아 둘 수 있는 자리가 좁아지므로, 힐 반지름의 0.4배를 넘지 않게 당깁니다.
 - 별에 바짝 붙은 행성이 늘 한쪽만 별을 보는 것: [Astronomy](https://www.astronomy.com/science/beyond-the-twilight-zone-could-life-survive-on-a-two-faced-world/). 공기의 움직임이 이를 막을 수도 있다는 연구가 있어([Physics World](https://physicsworld.com/a/exoplanets-could-avoid-tidal-locking-if-they-have-atmospheres/)) 모든 행성이 꼭 그런 것은 아닙니다.
 - 그런 행성에 달을 두지 않는 까닭: 별의 밀물 썰물 힘이 행성의 돌기를 늦추고, 그러면 달이 조금씩 안쪽으로 끌려 들어옵니다([Barnes & O'Brien 2002](https://arxiv.org/abs/astro-ph/0205035)). 이 논문은 목성 같은 큰 행성을 다루었고, 얼마나 빨리 잃는지는 아직 정해지지 않았습니다. 게임은 "없어요"로 줄여 적었습니다.
+- **별 모으기**(`scenes/ui/star_birth.gd`)의 차례는 NASA의 [Stars](https://science.nasa.gov/universe/stars/), [Star Types](https://science.nasa.gov/universe/stars/types/), [How Do Planets Form?](https://science.nasa.gov/exoplanets/how-do-planets-form/)에서 확인했습니다(2026-12-30). 찬 가스와 먼지의 구름이 제 무게로 뭉치고, 가운데가 뜨거워지고, 수소 핵이 합쳐져 헬륨이 되면서 별이 켜집니다. 남은 가스와 먼지의 원반에서 먼지가 눈송이처럼 달라붙어 행성이 됩니다. 땅이 있는 행성은 수천만 년이 걸릴 수 있습니다.
+  - 무거운 별일수록 뜨겁고 밝다는 것도 같은 글에 있습니다. 켜기 전에 보이는 무게는 위 표의 값입니다. 구름의 몇 할을 모으면 어느 별이 되는지(0.28, 0.5, 0.7, 0.93)와 몇 초가 걸리는지는 게임 설정입니다.
+  - 상상으로 바꾼 것: 진짜 구름은 손으로 젓지 않아도 제 무게로 무너집니다. 구름의 대부분은 눈에 보이지 않는 가스이고, 색은 그림입니다. 별이 켜지기 전에도 뜨거워져 빛나지만 여기서는 켜는 순간에 제 색이 드러나게 했습니다.
 - 자리는 우리은하 중심 너머, 먼지에 가려 별을 하나하나 보기 어려운 쪽입니다. 그래서 진짜 별의 자리를 가리지 않습니다.
 
 ### 주소가 지워진 편지
