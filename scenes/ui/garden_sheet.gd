@@ -47,6 +47,10 @@ func show_shelf() -> void:
 	_pace = null
 	_garden.drop()
 	Ui.clear(_box)
+	_box.custom_minimum_size.y = CARD.y if _slim() else TALL
+	if _slim():
+		_show_pens()
+		return
 	var state: Dictionary = _main.session.state()
 	var top := Ui.row(10)
 	for index: int in range(GROUPS.size() + 1):
@@ -76,16 +80,32 @@ func show_shelf() -> void:
 	_box.add_child(line)
 
 
+## 휴대폰에서 선을 그을 때는 종이를 한 줄로 줄인다. 두 줄이면 화면의 절반을 가려 그을 땅이 남지 않는다
+func _slim() -> bool:
+	return _page == DRAW and Touch.on and Touch.grow > 1.15
+
+
 ## 붓 네 자루와 지우개. 고르면 곧바로 땅에 그을 수 있다
 func _show_pens() -> void:
 	var line := Ui.row(12)
+	var spare := 0.0
+	if _slim():
+		var back := Ui.icon_button("back", Say.t("물건 고르기"), func() -> void:
+			_page = 0
+			show_shelf()
+		)
+		back.focus_mode = Control.FOCUS_NONE
+		back.set_meta("act", "back")
+		line.add_child(back)
+		spare = back.get_combined_minimum_size().x * 2.0 + 24.0
 	for kind: String in Lines.order() + [_garden.RUB]:
 		line.add_child(_pen_card(kind))
 	var side := Ui.column(10)
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	_told = "?"
-	_tell = Ui.para("", WIDE - CARD.x * 5 - 12.0 * 5 - 12.0)
+	var room := WIDE - CARD.x * 5 - 12.0 * 6 - spare
+	_tell = Ui.para("", room)
 	_tell.custom_minimum_size.y = 62.0
 	side.add_child(_tell)
 	var acts := Ui.row(10)
@@ -99,6 +119,13 @@ func _show_pens() -> void:
 		acts.add_child(key)
 	side.add_child(acts)
 	line.add_child(side)
+	if _slim():
+		_left = Ui.text("", Ui.SMALL, Ui.INK_SOFT)
+		_left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		acts.add_child(_left)
+		var shut := Ui.icon_button("close", Say.t("닫기 (Esc)"), close)
+		shut.focus_mode = Control.FOCUS_NONE
+		line.add_child(shut)
 	_box.add_child(line)
 	_garden.hold_pen(_pen)
 	_measure()
@@ -144,19 +171,19 @@ func _measure() -> void:
 ## 붓을 든 동안의 한 줄 도움말
 func _pen_words() -> String:
 	if _garden.pacing:
-		return Say.t("걸은 자리를 따라 놓여요. 다 되었으면 멈춰요.")
+		return Say.t("땅을 눌러 걸으면 걸은 자리를 따라 놓여요.") if Touch.on else Say.t("걸은 자리를 따라 놓여요.")
 	if _pen == _garden.RUB:
 		return Say.t("지울 선을 눌러요. 선 하나가 통째로 지워져요.")
-	var how := Say.t("손가락으로 땅을 문지르면 그어져요. 두 손가락으로 끌면 둘러봐요.") if Touch.on else Say.t("땅을 누른 채 끌면 그어져요. 오른쪽 단추로 끌면 둘러봐요.")
+	var how := Say.t("손가락으로 땅을 문지르면 그어져요.") if Touch.on else Say.t("땅을 누른 채 끌면 그어져요.")
 	if _pen == "brook":
 		match _garden.laid.brook_kind():
 			"dry":
-				return Say.t("별에 가까워서 물이 말라 있어요.") + " " + how
+				return Say.t("별에 가까워서 물이 말라 있어요.") + "\n" + how
 			"frozen":
-				return Say.t("별에서 멀어서 물이 얼어 있어요.") + " " + how
+				return Say.t("별에서 멀어서 물이 얼어 있어요.") + "\n" + how
 			"lava":
-				return Say.t("별에 바짝 붙어서 바위가 녹아 흘러요.") + " " + how
-	return how
+				return Say.t("별에 바짝 붙어서 바위가 녹아 흘러요.") + "\n" + how
+	return how + "\n" + (Say.t("두 손가락으로 끌면 둘러봐요.") if Touch.on else Say.t("오른쪽 단추로 끌면 둘러봐요."))
 
 
 func _card(kind: String, state: Dictionary) -> Button:
@@ -241,7 +268,7 @@ func _process(_delta: float) -> void:
 		var help := _pen_words()
 		if help != _told:
 			_told = help
-			_tell.text = help
+			_tell.text = Ui.keep(help)
 			_pace.text = Say.t("그만 긋기") if _garden.pacing else Say.t("걸으며 긋기")
 			_pace.disabled = _pen == _garden.RUB
 		return

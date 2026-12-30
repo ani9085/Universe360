@@ -1885,6 +1885,11 @@ func pinch(times: float) -> void:
 		walker.zoom(times)
 
 
+## 걷는 손이 넘보지 않을 자리. 땅에 선을 긋는 동안에는 잉크판 바로 위만 걷는 손이고, 나머지는 붓이다
+func covered(_at: Vector2) -> bool:
+	return garden != null and not garden.pen.is_empty()
+
+
 ## 땅에 선을 긋는 동안에는 한 손가락이 붓이라, 두 손가락을 나란히 끌어 둘러본다
 func look_around(by: Vector2) -> void:
 	if garden != null and not garden.pen.is_empty() and not _landing and riding == null:
@@ -2107,6 +2112,8 @@ func _keep_dry() -> void:
 	if not _landing and world.is_deep(here):
 		var land: Vector2 = world.dry_near(here)
 		walker.put(land, here - land)
+	elif not _landing:
+		walker.step_aside()
 
 
 ## 들고 있는 물건을 지금 자리에 놓는다.

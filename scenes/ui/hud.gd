@@ -153,11 +153,17 @@ func _seat_tools() -> void:
 	Ui.enlarge(_task, Vector2(1, 0), minf(Touch.grow, 1.12) if left else Touch.grow)
 
 
+## 걸으며 쓰는 종이(꾸미기)가 그 자리를 덮었는가. 덮인 막대가 손가락을 먼저 가져가 종이의 첫 카드가 눌리지 않았다(2026-12-30, 휴대폰 크기)
+func _under_sheet(at: Vector2) -> bool:
+	var sheet: Control = _main.sheet()
+	return sheet != null and sheet.get("panel") != null and sheet.panel.get_global_rect().has_point(at)
+
+
 func _process(_delta: float) -> void:
 	if not Touch.on:
 		return
 	var afoot: bool = visible and Touch.fingers() and _kind.begins_with("surface") and not _main.overlay_open() and _main.view.has_method("on_foot") and _main.view.call("on_foot")
-	_pad.visible = afoot
+	_pad.visible = afoot and not _under_sheet(_pad.home())
 	_jump.visible = afoot and _level == 0
 	if afoot and _help.visible and _help.get_child_count() > 0:
 		_centre(_help)

@@ -513,7 +513,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -992,6 +992,183 @@ func _mine() -> void:
 	_check(Own.climate(_state()["home"]) == "desert" and _state()["ship"]["mode"] == Schema.SURFACE, "뜨거운 모래의 행성이 된다")
 	_check(_main.view.garden != null and _main.view.garden.things.size() == kept, "놓은 물건은 그대로 있다")
 	await _shot("mine_again")
+
+
+## 길 그리기: 마우스나 손가락으로 땅에 긋고, 다리와 문이 저절로 서는지, 지우고 걸으며 긋고 울타리를 뛰어넘는지 본다.
+func _draw_paths() -> void:
+	_note("■ 길 그리기")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["world_seed"] = 11                 # 강과 언덕의 자리를 늘 같게 한다
+		state["colonies"].erase(Own.PLANET)
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []})
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var garden: Node3D = view.garden
+	var way := _dry_field(view.world)
+	if not _check(way >= 0.0, "그을 마른 들이 있다"):
+		return
+	var spot := func(ahead: float, side: float) -> Vector2: return Vector2.from_angle(way) * ahead + Vector2.from_angle(way + PI * 0.5) * side
+	view.walker.put(spot.call(40.0, 0.0), Vector2.from_angle(way))
+	view.walker.step_aside()
+	await _wait(0.4)
+	await _tap_cell(_main.hud._base_tool) if Touch.on else await _key(KEY_C)
+	await _wait(0.8)
+	var shelf: Control = _main.sheet()
+	if not _check(shelf is GardenSheet, "꾸미기 종이가 펼쳐진다"):
+		return
+	await _press("길 그리기", shelf)
+	await _wait(1.2)
+	_check(garden.pen == "stones", "쪽을 펴면 바로 징검돌을 그을 수 있다")
+	var stood: Vector3 = view.walker.normal
+	for plan: Array in [["fence", [spot.call(68, -15), spot.call(66, -4), spot.call(68, 6), spot.call(66, 16)]], ["brook", [spot.call(55, -18), spot.call(52, -5), spot.call(55, 7), spot.call(53, 19)]],
+			["stones", [spot.call(44, 3), spot.call(56, 2), spot.call(68, 4), spot.call(76, 2)]]]:
+		await _tap_cell(_pen_card(shelf, plan[0]))
+		await _wait(0.3)
+		_check(garden.pen == plan[0], "붓을 고른다: %s" % plan[0])
+		await _ink(view, plan[1])
+		await _wait(0.5)
+		var lines: Array = _state()["home"]["lines"]
+		_check(not lines.is_empty() and lines[-1]["kind"] == plan[0] and garden.Lines.length(lines[-1]["pts"]) > 20.0, "문지른 자리에 선이 남는다: %s (%.0f m)" % [plan[0], garden.Lines.length(lines[-1]["pts"]) if not lines.is_empty() else 0.0])
+	await _shot("lines_drawn")
+	_check(garden.laid.decks.size() == 1 and garden.laid.gates == 1, "길이 시내를 건너는 자리에 다리가, 울타리를 지나는 자리에 문이 선다(%d, %d)" % [garden.laid.decks.size(), garden.laid.gates])
+	_check(view.walker.distance_to(stood) < 0.5, "긋는 동안 걸어가지 않는다")
+
+	# 둘러보기: 오른쪽 단추나 두 손가락. 선은 늘지 않는다
+	var count: int = _state()["home"]["lines"].size()
+	var faced: Vector3 = view.walker.camera.global_basis.z
+	var middle := Vector2(get_viewport().get_visible_rect().size) * Vector2(0.55, 0.34)
+	if Touch.on:
+		await _two_fingers(middle, Vector2(260, 0))
+	else:
+		await _drag(middle, Vector2(260, 0), MOUSE_BUTTON_RIGHT)
+	await _wait(0.6)
+	_check(view.walker.camera.global_basis.z.angle_to(faced) > 0.08 and _state()["home"]["lines"].size() == count, "둘러볼 때는 그어지지 않는다")
+
+	# 걸으며 긋기
+	await _tap_cell(_pen_card(shelf, "lights"))
+	await _wait(0.3)
+	view.walker.put(spot.call(30, -22), Vector2.from_angle(way + PI * 0.5))
+	await _wait(0.3)
+	await _press("걸으며 긋기", shelf) if Touch.on else await _key(KEY_F)
+	await _hold(KEY_W, 2.2)
+	_check(garden.pacing and garden.stroke.size() >= 3, "걸은 자리를 따라 그어진다(%d)" % garden.stroke.size())
+	await _press("그만 긋기", shelf)
+	await _wait(0.4)
+	_check(_state()["home"]["lines"].size() == count + 1 and _state()["home"]["lines"][-1]["kind"] == "lights", "멈추면 등불 줄이 남는다")
+	await _shot("lines_walked")
+
+	# 지우개: 울타리를 눌러 지운다. 문도 함께 사라진다
+	view.walker.put(spot.call(46, -8), Vector2.from_angle(way))
+	await _wait(0.5)
+	await _tap_cell(_pen_card(shelf, "rub"))
+	await _wait(0.3)
+	await _steady(view.walker.camera)
+	await _click(_on_screen(view, spot.call(66.0, -4.0)))
+	await _wait(0.4)
+	var kinds: Array = _state()["home"]["lines"].map(func(line: Dictionary) -> String: return line["kind"])
+	_check(kinds == ["brook", "stones", "lights"] and garden.laid.gates == 0, "울타리를 눌러 지운다: %s" % [kinds])
+	await _shot("lines_rubbed")
+	await _key(KEY_ESCAPE)
+	await _wait(0.5)
+	_check(_main.sheet() == null and garden.pen.is_empty(), "종이를 접으면 붓도 내려놓는다")
+
+	# 다리 위로 건너고, 울타리는 뛰어넘는다
+	var deck: Dictionary = garden.laid.decks[0] if not garden.laid.decks.is_empty() else {}
+	if _check(not deck.is_empty(), "다리가 남아 있다"):
+		view.walker.put(PlanetMap.from_sphere(deck["way"]), Vector2.from_angle(way))
+		await _wait(0.5)
+		_check(view.world.stream_at(view.walker.flat()).is_empty() and view.walker.hero.global_position.length() > 160.0 + garden.laid._ground(deck["way"]) + 1.0, "다리 위에 선다")
+	_session().dispatch({"type": "HOME_DRAW", "kind": "fence", "points": [spot.call(34, -24), spot.call(34, -16), spot.call(34, -8), spot.call(34, 0)].map(func(flat: Vector2) -> Array: return garden.Home.pack(flat))})
+	view.walker.put(spot.call(26, -12), Vector2.from_angle(way))
+	await _wait(0.5)
+	await _hold(KEY_W, 1.6)
+	_check(view.walker.flat().dot(Vector2.from_angle(way)) > 36.0, "울타리를 뛰어넘는다(%.1f)" % view.walker.flat().dot(Vector2.from_angle(way)))
+
+	# 떠났다 돌아와도 그대로다
+	var before := str(_state()["home"]["lines"])
+	_move(Schema.EARTH, false)
+	await _wait(0.6)
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	_check(str(_state()["home"]["lines"]) == before and _main.view.garden.laid.decks.size() == 1, "돌아와도 그은 것이 그대로 있다")
+
+
+## 선을 그어 볼 만한 들이 펼쳐진 쪽. 강과 언덕의 자리는 여행마다 다르다. 없으면 -1
+func _dry_field(world: Node3D) -> float:
+	for step: int in range(48):
+		var way := step * TAU / 48.0
+		var good := true
+		for ahead: int in range(26, 80, 5):
+			for side: int in range(-22, 23, 5):
+				var flat := Vector2.from_angle(way) * ahead + Vector2.from_angle(way + PI * 0.5) * side
+				if world.is_wet(flat) or absf(world.height_at(flat.x, flat.y)) > 5.0 or [world.wheel, world.mat, world.landmark].any(func(at: Vector2) -> bool: return at != Vector2.INF and at.distance_to(flat) < 13.0):
+					good = false
+		if good:
+			return way
+	return -1.0
+
+
+func _pen_card(shelf: Control, kind: String) -> Control:
+	for button: Node in shelf.find_children("*", "BaseButton", true, false):
+		if button.has_meta("pen") and button.get_meta("pen") == kind:
+			return button
+	return null
+
+
+## 땅의 한 점이 보이는 화면의 자리
+func _on_screen(view: Node3D, flat: Vector2) -> Vector2:
+	return view.walker.camera.unproject_position(PlanetMap.normal_at(flat.x, flat.y) * (PlanetMap.RADIUS + view.world.height_at(flat.x, flat.y)))
+
+
+## 땅의 점들을 마우스나 손가락으로 이어 긋는다
+func _ink(view: Node3D, flats: Array) -> void:
+	await _steady(view.walker.camera)
+	var last := _on_screen(view, flats[0])
+	if Touch.on:
+		await _finger(1, last, true)
+	else:
+		_mouse(last)
+		await get_tree().process_frame
+		_mouse(last, MOUSE_BUTTON_LEFT, true)
+	for index: int in range(1, flats.size()):
+		for step: int in range(1, 11):
+			var at := _on_screen(view, (flats[index - 1] as Vector2).lerp(flats[index], step / 10.0))
+			if Touch.on:
+				_slide_finger(1, at, at - last)
+			else:
+				_mouse(at, MOUSE_BUTTON_NONE, false, at - last, MOUSE_BUTTON_MASK_LEFT)
+			last = at
+			await get_tree().process_frame
+	if Touch.on:
+		await _finger(1, last, false)
+	else:
+		_mouse(last, MOUSE_BUTTON_LEFT, false)
+		await get_tree().process_frame
+
+
+func _slide_finger(number: int, at: Vector2, by: Vector2) -> void:
+	var move := InputEventScreenDrag.new()
+	move.index = number
+	move.position = get_viewport().get_final_transform() * at
+	move.relative = get_viewport().get_final_transform().basis_xform(by)
+	Input.parse_input_event(move)
+
+
+## 두 손가락을 나란히 끈다
+func _two_fingers(at: Vector2, by: Vector2) -> void:
+	var apart := Vector2(0, 170)
+	await _finger(1, at, true)
+	await _finger(2, at + apart, true)
+	for step: int in range(1, 13):
+		for number: int in [1, 2]:
+			_slide_finger(number, at + by * step / 12.0 + (apart if number == 2 else Vector2.ZERO), by / 12.0)
+		await get_tree().process_frame
+	await _finger(2, at + by + apart, false)
+	await _finger(1, at + by, false)
 
 
 ## 지구에서 국장님의 쪽지를 받고 "내 별 만들기"를 누른다

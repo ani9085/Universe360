@@ -667,6 +667,12 @@ func _wade(delta: float, walking: bool) -> void:
 		_dust.puff(hero.global_position + normal * 1.35 + right * randf_range(-0.8, 0.8), out + normal * randf_range(4.5, 8.0), randf_range(0.22, 0.42), 0.5, tint, 1.2, -26.0)
 
 
+## 선 자리에 등불 기둥이나 물건이 새로 섰으면 한 발 비켜선다
+func step_aside() -> void:
+	if _leap.is_empty():
+		normal = beside_walls(normal)
+
+
 ## 집·바위·건물의 둥근 자리에서 밀려난다. 부드럽게 미끄러져 돌아간다.
 func _push_out(way: Vector3) -> Vector3:
 	way = beside_walls(way)
