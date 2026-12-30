@@ -30,6 +30,10 @@ Wie viel weiter kommst du mit drei Sprüngen auf dem Mond als auf der Erde? Ausw
 
 Auf dich warten achtunddreißig Spiele und neunundneunzig Briefe, geschrieben von der Schwerkraft, den Schwarzen Löchern und dem Sternenlicht. In jedem Brief steht, ob es eine gesicherte Tatsache ist oder noch erforscht wird.
 
+### Briefe mit echter Lichtgeschwindigkeit
+
+Schick einem Nachbarn, den du getroffen hast, drei Bildmarken. Die Antwort kommt, wenn echtes Licht hin und zurück gereist wäre: vom Mond nach 3 Sekunden, vom Jupiter nach mehr als einer Stunde, von Proxima nach achteinhalb Jahren. Das Licht fliegt weiter, auch wenn das Spiel aus ist.
+
 ### Ein Umschlag voller Bilder
 
 Jeder Nachbar, der einen Brief bekommt, malt ein kleines Bild auf Seoyuns Umschlag. An dem Tag, an dem du den letzten Brief überbringst, hat der Umschlag noch einen Weg vor sich.

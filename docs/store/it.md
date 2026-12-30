@@ -30,6 +30,10 @@ Con tre salti sulla Luna, quanto vai più lontano che sulla Terra? Non serve imp
 
 Ti aspettano trentotto giochi e novantanove lettere scritte dalla gravità, dai buchi neri e dalla luce delle stelle. Ogni lettera ti dice se è un fatto confermato o qualcosa ancora allo studio.
 
+### Lettere alla vera velocità della luce
+
+Invia tre francobolli illustrati a un vicino che hai incontrato. La risposta arriva dopo il tempo che la vera luce impiega per andare e tornare: 3 secondi per la Luna, più di un'ora per Giove, otto anni e mezzo per Proxima. La luce continua il viaggio anche a gioco spento.
+
 ### Una busta piena di disegni
 
 Ogni vicino che riceve una lettera lascia un disegno sulla busta di Seoyun. Il giorno in cui consegnerai l'ultima, quella busta avrà un posto dove andare.

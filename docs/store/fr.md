@@ -30,6 +30,10 @@ En trois bonds sur la Lune, de combien va-t-on plus loin que sur Terre ? Pas bes
 
 Trente-huit jeux t'attendent, avec quatre-vingt-dix-neuf lettres écrites par la gravité, les trous noirs et la lumière des étoiles. Chaque lettre te dit s'il s'agit d'un fait confirmé ou d'une idée encore à l'étude.
 
+### Des lettres à la vraie vitesse de la lumière
+
+Envoie trois timbres illustrés à un voisin que tu as rencontré. La réponse arrive après le temps que met la vraie lumière pour l'aller-retour : 3 secondes pour la Lune, plus d'une heure pour Jupiter, huit ans et demi pour Proxima. La lumière avance même quand le jeu est éteint.
+
 ### Une enveloppe couverte de dessins
 
 Chaque voisin qui reçoit une lettre laisse un petit dessin sur l'enveloppe de Seoyun. Le jour où tu remettras la dernière, cette enveloppe aura un endroit où aller.

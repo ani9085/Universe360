@@ -30,6 +30,10 @@ Si das tres saltos en la Luna, ¿cuánto más lejos llegas que en la Tierra? No 
 
 Te esperan treinta y ocho juegos y noventa y nueve cartas escritas por la gravedad, los agujeros negros y la luz de las estrellas. Cada carta te dice si es un hecho confirmado o algo que todavía se está estudiando.
 
+### Cartas a la velocidad real de la luz
+
+Envía tres sellos con dibujo a un vecino que ya conozcas. La respuesta llega cuando la luz de verdad habría ido y vuelto: 3 segundos desde la Luna, más de una hora desde Júpiter, ocho años y medio desde Próxima. La luz sigue su camino aunque apagues el juego.
+
 ### Un sobre lleno de dibujos
 
 Cada vecino que recibe una carta deja un dibujo en el sobre de Seoyun. El día que entregues la última, ese sobre tendrá un sitio adonde ir.

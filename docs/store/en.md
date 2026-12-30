@@ -30,6 +30,10 @@ If you take three leaps on the Moon, how much farther do you get than on Earth? 
 
 There are thirty-eight games to play, and ninety-nine letters written by gravity, black holes and starlight themselves. Every letter tells you whether it is settled fact or something people are still working out.
 
+### Letters at the real speed of light
+
+Send three picture stamps to a neighbor you have met. The reply comes after the time real light takes to get there and back: 3 seconds for the Moon, over an hour for Jupiter, eight and a half years for Proxima. The light keeps going even when the game is off.
+
 ### An envelope full of drawings
 
 Each neighbor who gets a letter leaves a small drawing on Seoyun's envelope. On the day you deliver the last one, that envelope has somewhere to be.

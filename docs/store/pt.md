@@ -30,6 +30,10 @@ Com três saltos na Lua, quanto você vai mais longe do que na Terra? Não preci
 
 São trinta e oito jogos e noventa e nove cartas escritas pela gravidade, pelos buracos negros e pela luz das estrelas. Cada carta conta se aquilo é um fato confirmado ou algo que ainda está em estudo.
 
+### Cartas na velocidade real da luz
+
+Envie três selos com desenho para um vizinho que você já conheceu. A resposta chega depois do tempo que a luz de verdade leva para ir e voltar: 3 segundos para a Lua, mais de uma hora para Júpiter, oito anos e meio para Proxima. A luz continua viajando mesmo com o jogo desligado.
+
 ### Um envelope cheio de desenhos
 
 Cada vizinho que recebe uma carta deixa um desenho no envelope de Seoyun. No dia em que você entregar a última, esse envelope terá um lugar para ir.

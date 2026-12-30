@@ -30,6 +30,10 @@ O ile dalej dolecisz trzema skokami na Księżycu niż na Ziemi? Nie musisz się
 
 Czeka na ciebie trzydzieści osiem gier i dziewięćdziesiąt dziewięć listów, które napisały grawitacja, czarne dziury i światło gwiazd. Każdy list mówi, czy to potwierdzony fakt, czy coś, co wciąż jest badane.
 
+### Listy z prawdziwą prędkością światła
+
+Wyślij trzy znaczki z obrazkami do sąsiada, którego już znasz. Odpowiedź przychodzi po czasie, w jakim prawdziwe światło poleci tam i wróci: z Księżyca po 3 sekundach, z Jowisza po ponad godzinie, z Proximy po ośmiu i pół roku. Światło leci dalej, nawet gdy gra jest wyłączona.
+
 ### Koperta pełna rysunków
 
 Każdy sąsiad, który dostanie list, zostawia rysunek na kopercie Seoyun. W dniu, w którym dostarczysz ostatni, koperta będzie miała dokąd trafić.
