@@ -79,20 +79,38 @@ func setup(world: Node3D, place: String, neighbours: Array) -> void:
 	_dance = Dances.of_place(place)
 	_random.seed = hash(place)
 	for index: int in range(mini(neighbours.size(), world.homes.size())):
-		var made: Array = figure_of(place, index, neighbours[index])
-		var node := Figure.new()
-		add_child(node)
-		node.setup(made[0], made[1])
-		node.north = world.sun_way        # 나침이의 바늘은 늘 북극성을 가리킨다
 		var home: Dictionary = world.homes[index]
 		var spot: Vector2 = home["flat"] + home["door"] * 10.5 + home["door"].orthogonal() * (2.4 if index % 2 == 0 else -2.4)
 		if place == "sol.earth" and index == 0 and world.landmark != Vector2.INF:
 			# 국장님은 우체국 앞을 지킨다.
 			spot = world.landmark - world.landmark.normalized() * 16.0
-		people.append({"index": index, "name": neighbours[index]["name"], "node": node, "flat": spot, "home": spot, "way": home["door"],
-				"goal": spot, "wait": _random.randf_range(1.0, 5.0), "seen": false, "route": [], "called": false, "fun": _random.randf_range(2.0, 14.0),
-				"wide": Footprint.girth(made[0]) * float(made[1]["size"]), "walls": []})
-		_stand(people[index])
+		_add(figure_of(place, index, neighbours[index]), neighbours[index]["name"], spot, home["door"])
+
+
+func _add(made: Array, name_: String, spot: Vector2, way: Vector2) -> Dictionary:
+	var node := Figure.new()
+	add_child(node)
+	node.setup(made[0], made[1])
+	node.north = _world.sun_way        # 나침이의 바늘은 늘 북극성을 가리킨다
+	var person := {"index": people.size(), "name": name_, "node": node, "flat": spot, "home": spot, "way": way,
+			"goal": spot, "wait": _random.randf_range(1.0, 5.0), "seen": false, "route": [], "called": false, "fun": _random.randf_range(2.0, 14.0),
+			"wide": Footprint.girth(made[0]) * float(made[1]["size"]), "walls": []}
+	people.append(person)
+	_stand(person)
+	return person
+
+
+## 내 행성에 놀러 온 손님 하나를 세운다. 마을의 이웃처럼 서성이고 돌아본다. 하늘에서 내려오고 의자에 앉는 일은 guest.gd 가 맡는다.
+func host(place: String, who: int, neighbour: Dictionary, spot: Vector2, way: Vector2) -> Dictionary:
+	part()
+	_dance = Dances.of_place(place)
+	return _add(figure_of(place, who, neighbour), neighbour["name"], spot, way)
+
+
+func part() -> void:
+	for person: Dictionary in people:
+		person["node"].queue_free()
+	people = []
 
 
 ## 지도 한 장을 펴는 동안의 산책이다. 인형이나 옛 화면을 붙잡지 않는다.
@@ -192,6 +210,10 @@ func update(delta: float, player: Vector3, talking: int) -> void:
 		var normal := PlanetMap.normal_at(here.x, here.y)
 		var gap := RADIUS * normal.angle_to(player)
 		var walking := false
+		if person.has("lift") or person.has("seat"):
+			node.walk_speed = 0.0          # 편지를 타고 오르내리거나 의자에 앉아 있다
+			_stand(person, delta)
+			continue
 		if not (person["route"] as Array).is_empty() and person["index"] != talking:
 			walking = _hurry(person, delta)
 		elif person["index"] == talking or gap < 24.0 or person["called"]:
@@ -301,6 +323,9 @@ func _has_room(flat: Vector2) -> bool:
 func _stand(person: Dictionary, delta: float = 0.0) -> void:
 	var node: Node3D = person["node"]
 	var size: float = node.scale.x
+	if person.has("seat"):
+		node.transform = (person["seat"] as Transform3D).scaled_local(Vector3.ONE * size)
+		return
 	var flat: Vector2 = person["flat"]
 	if person.get("stood", Vector2.INF) != flat:
 		person["stood"] = flat
@@ -318,7 +343,7 @@ func _stand(person: Dictionary, delta: float = 0.0) -> void:
 	var lean: Vector3 = up if delta <= 0.0 else (person.get("up", up) as Vector3).lerp(up, 1.0 - exp(-10.0 * delta)).normalized()
 	person["up"] = lean
 	node.transform = Transform3D(Basis(Quaternion(PlanetMap.normal_at(flat.x, flat.y), lean)) * here.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * size),
-			PlanetMap.to_sphere(flat.x, flat.y, floor_ + float(person["lag"])))
+			PlanetMap.to_sphere(flat.x, flat.y, floor_ + float(person["lag"]) + float(person.get("lift", 0.0))))
 
 
 ## 모두가 서 있는 자리(단위 벡터)
@@ -328,6 +353,8 @@ func ways() -> Array:
 
 ## 주인공이 저마다 비켜 갈 거리(m)
 static func _passage(person: Dictionary) -> float:
+	if person.has("lift") or person.has("seat"):
+		return 0.0
 	return maxf(Walker.ELBOW, float(person["wide"]) + 2.6)
 
 
@@ -347,11 +374,13 @@ func find(name_: String) -> int:
 	return -1
 
 
-## 주인공에게 가장 가까운 이웃. within 보다 멀면 -1.
+## 주인공에게 가장 가까운 이웃. within 보다 멀면 -1. 하늘에 있거나 앉아 있는 손님은 세지 않는다.
 func nearest(player: Vector3, within: float) -> int:
 	var best := -1
 	var closest := within
 	for person: Dictionary in people:
+		if person.has("lift") or person.has("seat"):
+			continue
 		var gap := RADIUS * way_of(person["index"]).angle_to(player)
 		if gap < closest:
 			closest = gap

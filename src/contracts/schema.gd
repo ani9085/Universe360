@@ -37,7 +37,7 @@ const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
 const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN"]
 ## 내 별과 내 행성(src/home/home.gd)
-const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE"]
+const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE", "HOME_HOST", "HOME_THANK", "HOME_BYE"]
 const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
@@ -140,7 +140,7 @@ static func add_log(state: Dictionary, kind: String, text: String, body_id: Stri
 
 ## 갓 빚은 내 행성에 비어 있는 것들. 새 일이 생기면 여기에 더한다. 그전에 빚은 행성도 이것으로 채워 읽는다
 static func home_blank() -> Dictionary:
-	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": []}
+	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": [], "guest": {}, "guest_at": 0, "guest_last": "", "book": {}}
 
 
 ## JSON 에서 읽은 상태를 메모리 형식으로 맞춘다(local_pose 숫자는 float).
@@ -349,13 +349,19 @@ static func _validate_home(home: Variant) -> String:
 		return ""
 	if not _ids(home, ["star"]) or not _ints(home, ["reach", "tilt", "moons", "words", "since", "fuel_at"]) or not _ints(home, ["next"], 1) or home["reach"] > 4 or home["tilt"] > 3 \
 			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array or not home.get("lines") is Array \
-			or not _ints(home, ["dug"]) or not home.get("stock") is Dictionary or not home.get("made") is Array or not home.get("tried") is Array:
+			or not _ints(home, ["dug", "guest_at"]) or not home.get("guest_last") is String or not home.get("guest") is Dictionary or not home.get("book") is Dictionary or not home.get("stock") is Dictionary or not home.get("made") is Array or not home.get("tried") is Array:
 		return Say.t("내 별이 올바르지 않습니다.")
 	for stuff: Variant in home["stock"]:
 		if not stuff is String or typeof(home["stock"][stuff]) != TYPE_INT or home["stock"][stuff] < 0:
 			return Say.t("내 행성의 재료가 올바르지 않습니다.")
 	if not (home["made"] + home["tried"]).all(func(word: Variant) -> bool: return word is String and word.length() <= 32) or home["made"].size() > 64 or home["tried"].size() > 64:
 		return Say.t("내 행성의 재료가 올바르지 않습니다.")
+	if not home["book"].values().all(func(times: Variant) -> bool: return typeof(times) == TYPE_INT and times > 0) or not home["book"].keys().all(func(place: Variant) -> bool: return place is String):
+		return Say.t("내 행성의 방명록이 올바르지 않습니다.")
+	var guest: Dictionary = home["guest"]
+	if not guest.is_empty() and (not _ids(guest, ["from"]) or not _ints(guest, ["who"]) or typeof(guest.get("again")) != TYPE_BOOL or typeof(guest.get("done")) != TYPE_BOOL \
+			or not guest.get("need") is Dictionary or not _ids(guest["need"], ["type", "of"]) or not guest["need"].get("by", "") is String or not guest["need"].get("pen", "") is String or not _ints({"many": guest["need"].get("many", 1)}, ["many"], 1)):
+		return Say.t("내 행성의 손님이 올바르지 않습니다.")
 	var seen := {}
 	for thing: Variant in home["things"]:
 		if not thing is Dictionary or not _ids(thing, ["kind"]) or not _ints(thing, ["id"], 1) or not _ints(thing, ["turn"]) or thing["turn"] > 23 or seen.has(thing["id"]) \

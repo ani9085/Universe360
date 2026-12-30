@@ -62,7 +62,7 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	advisor = Advisor.new(balance, colony)
 	governor = Governor.new(balance, colony, advisor)
 	missions = Missions.new(balance, worlds, catalog, navigation)
-	home = Home.new(balance)
+	home = Home.new(balance, bond)
 	game = GameState.new(360, balance.start())
 	router = CommandRouter.new(game, navigation, colony, governor, bond, letters, home)
 	router.state_changed.connect(_on_state_changed)

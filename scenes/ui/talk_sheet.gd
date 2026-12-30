@@ -80,6 +80,22 @@ var _recorded := false         ## 이번 이야기에서 인사를 적었다
 
 
 func setup_talk(main: Node, place: String, index: int) -> void:
+	_build(main, place, index)
+	var greeted: bool = index in Schema.bond_of(main.session.state(), place)["greeted"]
+	if greeted:
+		_say(Say.t("첫 편지가 아직 여기 있어요. 가방에 넣어 갈래요?") if _gives_first() else _person["talk"])
+		_show_choices()
+		if not remembered.is_empty():
+			_extra.add_child(Ui.para(Say.t(Greetings.again(remembered)) % Korean.josa(_person["name"], "이"), LEFT, Ui.BODY, Ui.INK_SOFT))
+			gestured.emit.call_deferred("again:" + remembered)
+	elif not _how.is_empty() and Schema.bond_of(main.session.state(), place)["greeted"].is_empty():
+		_first_contact()
+	else:
+		_greet()
+
+
+## 말하는 이와 말, 할 일이 놓일 자리를 만든다
+func _build(main: Node, place: String, index: int) -> void:
 	_main = main
 	_where = place
 	_index = index
@@ -136,17 +152,6 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	line.add_child(shut)
 	if _small:
 		_main.read_quietly.call_deferred(true)      # 종이가 펼쳐진 다음에 둘레를 비운다
-	var greeted: bool = index in Schema.bond_of(session.state(), place)["greeted"]
-	if greeted:
-		_say(Say.t("첫 편지가 아직 여기 있어요. 가방에 넣어 갈래요?") if _gives_first() else _person["talk"])
-		_show_choices()
-		if not remembered.is_empty():
-			_extra.add_child(Ui.para(Say.t(Greetings.again(remembered)) % Korean.josa(_person["name"], "이"), LEFT, Ui.BODY, Ui.INK_SOFT))
-			gestured.emit.call_deferred("again:" + remembered)
-	elif not _how.is_empty() and Schema.bond_of(session.state(), place)["greeted"].is_empty():
-		_first_contact()
-	else:
-		_greet()
 
 
 ## 할 일이 셋이 넘고 두 줄로 나란히 놓아도 글이 다 들어가면 그렇게 놓는다. 글이 긴 말에서는 글자를 조금 줄인다.

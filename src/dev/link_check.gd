@@ -10,6 +10,7 @@ const Crew := preload("res://scenes/surface/crew.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const RoomView := preload("res://scenes/together/room_view.gd")
 const RoomSheet := preload("res://scenes/together/room_sheet.gd")
+const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
 const DuelSheet := preload("res://scenes/together/duel_sheet.gd")
 const LatePeer := preload("res://src/dev/late_peer.gd")
@@ -274,6 +275,23 @@ func _host_mine() -> void:
 	await _wait(0.5)
 	print("선  %d" % _main.view.garden.laid.print_of())            # 연못이 앉은 자리의 징검돌까지 비킨 다음
 	_ok(_main.session.dispatch({"type": "HOME_FUEL"})["ok"], "햇빛 연료를 담는다(%d)" % int(_state()["ship"]["fuel"]))
+	# 셋을 놓았으니 지구의 이웃이 놀러 온다. 부탁을 들어주고 의자에 앉는다
+	await _until(func() -> bool: return _main.view.guest.ready_to_talk(), "손님이 내려왔다", 30.0)
+	await _wait(16.0)            # 친구가 그사이 손님에게 걸어가 이야기한다
+	var house: Vector2 = _main.view.garden.things[_state()["home"]["things"][2]["id"]]["flat"]
+	for step: int in range(120):
+		var spot := house + Vector2.from_angle(step * 0.7) * (9.0 + step * 0.08)
+		if _main.view.garden.why_not("postbox", spot).is_empty():
+			_ok(_main.session.dispatch({"type": "HOME_PUT", "kind": "postbox", "at": Home.pack(spot), "turn": 0})["ok"], "빨간 집에서 %.1f m 떨어진 곳에 우체통을 놓는다" % spot.distance_to(house))
+			break
+	await _wait(0.5)
+	_ok(_main.view.guest.met() and _main.session.dispatch({"type": "HOME_THANK"})["ok"], "부탁을 들어주고 선물을 받는다: %s" % [_state()["home"]["stock"]])
+	_ok(_put("bench"), "긴 의자 놓기")
+	await _wait(0.6)
+	_main.view.rest_on(_state()["home"]["things"][-1]["id"])
+	await _wait(6.0)
+	_ok(_main.view.resting >= 0, "의자에 앉아 쉰다")
+	_main.close_sheet()
 	await _wait(6.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
@@ -469,6 +487,7 @@ func _guest_mine(number: int) -> void:
 	for command: Dictionary in [{"type": "HOME_PUT", "kind": "bell", "at": [400, 0], "turn": 0}, {"type": "HOME_FUEL"}, {"type": "HOME_SIGN", "name": "내 것"},
 			{"type": "HOME_DRAW", "kind": "stones", "points": [[400, 0], [600, 0]]}, {"type": "HOME_ERASE", "id": 1},
 			{"type": "HOME_DIG", "at": [400, 0], "turn": 0}, {"type": "HOME_FIRE", "one": "iron", "two": "iron"},
+			{"type": "HOME_HOST"}, {"type": "HOME_THANK"}, {"type": "HOME_BYE"},
 			{"type": "HOME_MAKE", "star": "red", "reach": 0, "tilt": 0, "moons": 0, "words": 3}]:
 		var result: Dictionary = _main.session.dispatch(command)
 		_ok(not result["ok"] and "선장" in str(result["message"]), "손님은 할 수 없다: %s" % command["type"])
@@ -489,6 +508,14 @@ func _guest_mine(number: int) -> void:
 		await _wait(2.0)
 		_ok(_main.view.get("riding") != null, "손님도 오르골을 듣는다")
 		_main.close_sheet()
+	await _until(func() -> bool: return _main.view.guest.ready_to_talk(), "선장의 행성에 온 손님이 내 화면에도 내려왔다", 60.0)
+	if number == 2:
+		_main.view.see_guest()
+		await _until(func() -> bool: return _main.sheet() is GuestSheet, "친구도 손님과 이야기한다", 40.0)
+		await _wait(0.5)
+		_main.close_sheet()
+	await _until(func() -> bool: return not _state()["home"]["guest"].is_empty() and _state()["home"]["guest"]["done"], "선장이 부탁을 들어주었다", 60.0)
+	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people[0]["node"].seated > 0.9, "선장이 의자에 앉은 모습이 보인다", 60.0)
 	await _wait(1.0)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 60.0)

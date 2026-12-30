@@ -73,6 +73,8 @@ var _lamp: OmniLight3D            ## 밤이 되면 켜지는 등불
 var _guest: Node3D                ## 이야기하는 상대의 인형
 var _glance: Dictionary = {}      ## 이야기하다가 잠깐 바라보는 산 {way, radius, high}
 var _glance_left := 0.0
+var perch_middle := Vector3.ZERO  ## 앉아 있는 동안 카메라가 바라보는 가운데
+var perch: Variant = null         ## 앉은 자리(Transform3D). 서 있으면 null
 var held: Dictionary = {}         ## 다른 이가 카메라를 잡고 있는 동안의 자리 {eye, at, up}(arrival.gd)
 var close_up := false             ## 편지를 읽는 동안: 카메라가 읽는 이 쪽으로 천천히 다가간다
 var _close := 0.0
@@ -718,7 +720,44 @@ func set_walls(spots: Array) -> void:
 		walls.append({"normal": PlanetMap.normal_at(at.x, at.y), "angle": angle, "near": cos(angle)})
 
 
+## 의자나 돗자리에 앉는다. middle 은 둘이 앉을 자리의 가운데. 카메라는 거의 앞에서 얼굴을 본다
+func sit(seat: Transform3D, middle: Vector3, far: float) -> void:
+	stop()
+	perch = seat
+	perch_middle = middle
+	normal = seat.origin.normalized()
+	heading = tangent(-seat.basis.z, normal)
+	var most := -INF
+	var best := far
+	for near: float in [1.0, 0.8, 0.64]:
+		reach = far * near
+		for aside: float in [0.3, -0.3, 0.0, 0.6, -0.6, 0.9, -0.9, 1.25, -1.25]:
+			var way := (-heading).rotated(normal, aside)
+			var room := minf(_room_behind(way), 1.0) - absf(aside) * 0.9 - (1.0 - near) * 1.2
+			if room > most:
+				most = room
+				ahead = way
+				best = reach
+				tilt = 0.14 + maxf(absf(aside) - 0.5, 0.0) * 0.4         # 옆에서 볼 때는 조금 위에서 보아야 둘 다 보인다
+	reach = best
+	hero.walk_speed = 0.0
+	hero.seated = 1.0
+
+
+## 일어나서 그 자리에 선다
+func rise(flat_: Vector2) -> void:
+	if perch == null:
+		return
+	perch = null
+	hero.seated = 0.0
+	put(flat_, PlanetMap.from_sphere(normal + heading * 0.02) - flat_)
+	_snap = false
+
+
 func _stand(delta: float = 0.0) -> void:
+	if perch != null:
+		hero.global_transform = (perch as Transform3D).scaled_local(Vector3.ONE * SIZE)
+		return
 	var here := flat()
 	var ground: Array = _world.foothold(here)
 	var floor_: float = ground[1]
@@ -1074,7 +1113,7 @@ func _follow(delta: float) -> void:
 		quick = 5.5
 	else:
 		var forward := tangent(ahead, up)
-		at = hero.global_position + up * SIZE * 1.55
+		at = hero.global_position + up * SIZE * 1.55 if perch == null else perch_middle + up * SIZE * 0.95
 		eye = at + (-forward * cos(tilt) + up * sin(tilt)) * _distance
 		# 멀리 빼면 행성 한가운데를 바라봐서 행성 전체가 보인다.
 		at = at.lerp(Vector3.ZERO, smoothstep(240.0, 620.0, _distance))

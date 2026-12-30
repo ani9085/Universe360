@@ -27,6 +27,7 @@ const BESIDE := 5.0              ## 물건 곁에 선 이의 발이 놓이는 �
 const LEANS := 0.35
 const SNAP := 5.0                  ## 같은 선의 끝에서 이만큼 가까이 긋기 시작하거나 끝내면 거기에 잇는다(m)
 const LAZY := 1.3                  ## 붓이 손끝을 이만큼 늦게 따라온다. 손이 떨려도 선은 매끈하다(m)
+const OPEN: Array = ["bench", "mat", "guestbook"]      ## 놀러 온 친구도 쓸 수 있는 물건
 const RUB := "rub"                 ## 지우개
 const GOOD := Color("#fff3cf")
 const BAD := Color("#e0705c")
@@ -225,24 +226,29 @@ func uses(here: Vector2) -> Array:
 	var box: float = here.distance_to(_world.wheel) / 9.0
 	if box < 1.0:
 		out.append({"kind": "music", "words": Say.t("행성 오르골 틀기"), "far": box})
+	var near := nearest(here)
+	if near >= 0 and (mine() or things[near]["kind"] in OPEN):
+		var one: Dictionary = things[near]
+		out.append({"kind": "thing", "index": near, "words": _call(one["kind"]), "far": 0.5 + _rim(one, here) / REACH * 0.5})
 	if not mine():
 		return out
 	var sun: float = here.distance_to(_world.mat) / 10.0
 	if sun < 1.0:
 		var ready: int = _session.home.gathered(state)
 		out.append({"kind": "sun", "words": Say.t("햇빛 연료 %d 담기") % ready if ready > 0 else Say.t("햇빛 모으개 살펴보기"), "far": sun})
-	var near := nearest(here)
-	if near >= 0:
-		var one: Dictionary = things[near]
-		out.append({"kind": "thing", "index": near, "words": _call(one["kind"]), "far": 0.5 + _rim(one, here) / REACH * 0.5})
 	if _world.landmark != Vector2.INF and here.distance_to(_world.landmark) < 14.0:
 		out.append({"kind": "home", "words": Say.t("별과 행성 다시 빚기"), "far": 1.5})
 	return out
 
 
 func _call(what: String) -> String:
-	if what == "kiln":
-		return Say.t("가마에 불 넣기")
+	match what:
+		"kiln":
+			return Say.t("가마에 불 넣기")
+		"bench", "mat":
+			return Say.t("앉아서 쉬기")
+		"guestbook":
+			return Say.t("방명록 펴기")
 	return (Say.t("%s 살펴보기") if Things.is_dug(what) else Say.t("%s 옮기기")) % name_of(what)
 
 
@@ -285,13 +291,14 @@ func pins(walker: Node3D) -> Array:
 ## 눌러서 다가갈 수 있는 것들 [이름표 글쇠, 자리, 높이, 반 너비]
 func bodies() -> Array:
 	var out: Array = [["music", _world.wheel, 10.0, 4.6]]
+	for id: int in things:
+		if mine() or things[id]["kind"] in OPEN:
+			out.append(["g%d" % id, things[id]["flat"], things[id]["tall"], maxf(float(Things.of(things[id]["kind"])["room"]) * 0.08, 1.8)])
 	if not mine():
 		return out
 	out.append(["sun", _world.mat, 8.0, 4.0])
 	if _world.landmark != Vector2.INF:
 		out.append(["home", _world.landmark, 13.0, 5.0])
-	for id: int in things:
-		out.append(["g%d" % id, things[id]["flat"], things[id]["tall"], maxf(float(Things.of(things[id]["kind"])["room"]) * 0.08, 1.8)])
 	return out
 
 

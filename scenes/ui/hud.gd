@@ -237,7 +237,12 @@ func _build_task() -> void:
 	_rocket = FuelRocket.new().setup(492.0)
 	_rocket.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_task.add_child(_rocket)
-	_goal = GoalSlip.new().setup(func() -> void: _main.open_planets(_goal.id, true))
+	_goal = GoalSlip.new().setup(func() -> void:
+		if _goal.wish:
+			_main.view.see_guest()
+		else:
+			_main.open_planets(_goal.id, true)
+	)
 	_task.add_child(_goal)
 
 
@@ -336,6 +341,7 @@ func _build_tools() -> void:
 	_tools.offset_bottom = -26
 	add_child(_tools)
 	_tools.minimum_size_changed.connect(_make_room)
+	visibility_changed.connect(func() -> void: _seat_tools.call_deferred())      # 가려진 동안 단추가 늘면 엔진이 줄의 폭을 다시 재지 않는다
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
 	_planets_tool = _tool("planet", Say.t("엽서 회전대"), "P", func() -> void: _main.open_planets())
@@ -394,8 +400,7 @@ func set_place(kind: String) -> void:
 	_help.visible = false
 	show_hunt(-1)
 	var on_ground := kind.begins_with("surface")
-	if Touch.on:
-		_seat_tools()
+	_seat_tools.call_deferred()
 	_place.visible = on_ground
 	_base_tool.visible = _base_shows(_session.state())
 	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
@@ -434,7 +439,7 @@ func refresh(state: Dictionary) -> void:
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
-	_goal.refresh(_session, state, _kind.begins_with("surface") and not _dueling)
+	_goal.refresh(_session, state, _kind.begins_with("surface") and not _dueling, _kind == "surface:" + Own.PLANET)
 	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다

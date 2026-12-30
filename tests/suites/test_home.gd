@@ -8,6 +8,8 @@ const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Ground := preload("res://src/content/home_ground.gd")
+const Guests := preload("res://src/content/home_guests.gd")
+const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Wire := preload("res://src/link/wire.gd")
 const Trip := preload("res://src/link/shared_trip.gd")
@@ -31,6 +33,7 @@ static func run(t: RefCounted) -> void:
 	_lines(t)
 	_digging(t)
 	_kiln(t)
+	_guests(t)
 	_sunlight(t)
 	_names(t)
 	_saves(t)
@@ -69,6 +72,120 @@ static func _landed(star: String = "yellow", reach: int = 2) -> RefCounted:
 
 static func _put(session: RefCounted, kind: String, at: Array, turn: int = 0) -> Dictionary:
 	return session.dispatch({"type": "HOME_PUT", "kind": kind, "at": at, "turn": turn})
+
+
+## 손님: 누가 오는지, 부탁이 이루어졌는지, 답례와 다음 손님
+static func _guests(t: RefCounted) -> void:
+	for place: String in Guests.GUESTS:
+		var one: Dictionary = Guests.GUESTS[place]
+		var need: Dictionary = one["need"]
+		var gift := Things.gift_of(place)
+		for kind: String in [need["of"], need.get("by", need["of"])]:
+			t.ok(Things.has(kind) and (kind == gift or not (Things.of(kind).has("from") or Things.of(kind).has("made"))), "%s: 부탁하는 물건은 처음부터 있거나 그 이웃이 준 것" % place)
+		t.eq(one["gives"].size(), 2, "%s: 답례는 두 가지" % place)
+		t.ok(one["gives"].all(func(stuff: String) -> bool: return Ground.has(stuff)), "%s: 답례는 아는 재료" % place)
+		t.ok(not Guests.want(place).is_empty() and not Guests.thanks(place).is_empty(), "%s: 부탁하는 말과 고맙다는 말" % place)
+		t.ok(int(need.get("many", 1)) <= 3 and need["type"] in ["near", "group", "lone", "far", "path", "line", "water"], "%s: 아는 부탁" % place)
+	var session := _landed()
+	var world_ids: Array = session.worlds.world_ids().filter(func(id: String) -> bool: return not Exo.has(id))
+	t.eq(world_ids.filter(func(id: String) -> bool: return not Guests.has(id)), [], "모든 마을에서 손님이 온다")
+	var host := {"type": "HOME_HOST"}
+	t.eq(session.dispatch(host)["code"], "NOT_YET", "빈 행성에는 아무도 오지 않는다")
+	for index: int in range(3):
+		_put(session, "flowers", [300 + index * 100, 0])
+	t.ok(session.dispatch(host)["ok"], "물건을 셋 놓으면 놀러 온다")
+	var guest: Dictionary = session.state()["home"]["guest"]
+	t.eq([guest["from"], guest["who"], guest["again"], guest["done"]], ["sol.earth", 0, false, false], "첫 손님은 국장님")
+	t.eq(session.dispatch(host)["code"], "NOT_YET", "한 번에 한 손님")
+	t.eq(session.dispatch({"type": "HOME_THANK"})["code"], "NOT_YET", "부탁을 들어주기 전에는 답례가 없다")
+	_put(session, "house", [0, 500])
+	_put(session, "postbox", [0, 700])
+	t.eq(session.home.granted(session.state()), -1, "멀리 떨어진 우체통은 곁이 아니다")
+	var box: int = session.state()["home"]["things"][4]["id"]
+	session.dispatch({"type": "HOME_MOVE", "id": box, "at": [0, 620], "turn": 0})
+	t.eq(session.home.granted(session.state()), box, "집 곁으로 옮기면 이루어진다")
+	var before: Dictionary = session.state()
+	t.ok(session.dispatch({"type": "HOME_THANK"})["ok"], "답례를 받는다")
+	var after: Dictionary = session.state()
+	t.eq(after["home"]["stock"], {"clay": 2, "sand": 2}, "재료를 두고 간다")
+	t.eq(Schema.bond_of(after, "sol.earth")["points"] - Schema.bond_of(before, "sol.earth")["points"], 12, "친밀도가 오른다")
+	t.ok(after["ship"]["fuel"] > before["ship"]["fuel"], "연료도 찬다")
+	t.eq([after["home"]["book"], after["home"]["guest"]["done"]], [{"sol.earth": 1}, true], "방명록에 남고, 손님은 더 놀다 간다")
+	t.eq(session.dispatch({"type": "HOME_THANK"})["code"], "NOT_YET", "답례는 한 번")
+	t.eq(session.dispatch(host)["code"], "NOT_YET", "다음 손님은 조금 뒤에")
+	t.eq(Schema.validate_state(after), "", "손님이 있는 저장도 올바르다")
+	# 때가 되면 덜 와 본 이웃부터, 바로 앞의 손님은 피해서 온다
+	var state: Dictionary = session.state()
+	state["tick"] += 200
+	for place: String in ["sol.earth.moon", "sol.mars"]:
+		state["bonds"][place] = Schema.new_bond()
+		state["bonds"][place]["points"] = 60
+	session.router.restore(state)
+	t.ok(session.dispatch(host)["ok"], "다음 손님")
+	t.eq(session.state()["home"]["guest"]["from"], "sol.earth.moon", "아직 와 보지 않은 이웃")
+	t.ok(session.dispatch({"type": "HOME_BYE"})["ok"], "다음에 또 오라고 보낸다")
+	t.eq([session.state()["home"]["guest"], session.state()["home"]["book"]], [{}, {"sol.earth": 1}], "보내도 잃는 것은 없다")
+	t.eq(session.dispatch({"type": "HOME_BYE"})["code"], "INVALID_TARGET", "없는 손님은 보낼 수 없다")
+	state = session.state()
+	state["tick"] += 200
+	session.router.restore(state)
+	session.dispatch(host)
+	t.eq(session.state()["home"]["guest"]["from"], "sol.mars", "보낸 이웃 말고 다른 이웃이 온다")
+	# 또 오면 가진 물건으로 새 부탁을 한다. 같은 상태에서는 늘 같은 부탁이다
+	state = session.state()
+	state["tick"] += 200
+	state["home"].merge({"guest": {}, "guest_last": "sol.mars", "book": {"sol.earth": 4, "sol.mars": 1, "sol.earth.moon": 1}}, true)
+	session.router.restore(state)
+	session.dispatch(host)
+	guest = session.state()["home"]["guest"]
+	t.eq([guest["from"], guest["who"], guest["again"]], ["sol.earth.moon", 1, true], "이번에는 달의 다른 이웃")
+	t.ok(Things.owned(state, guest["need"]["of"], session.balance) and session.home.granted(session.state()) < 0, "가진 물건으로 아직 해 보지 않은 부탁을 한다")
+	session.router.restore(state)
+	session.dispatch(host)
+	t.eq(session.state()["home"]["guest"], guest, "같은 상태에서는 같은 손님과 같은 부탁")
+	for index: int in range(Guests.AGAIN.size()):
+		var need := Guests.again(index, "flowers")
+		t.ok(not Guests.task(need).is_empty() and Guests.pictures(need, "").size() >= 1, "또 온 손님의 부탁 %d" % index)
+	for bad: Variant in [null, "달", {"from": "sol.mars"}, {"from": "sol.mars", "who": -1, "need": {"type": "near", "of": "bench"}, "again": false, "done": false}, {"from": "sol.mars", "who": 0, "need": {}, "again": false, "done": false}]:
+		var broken: Dictionary = session.state()
+		broken["home"]["guest"] = bad
+		t.ok(not Schema.validate_state(broken).is_empty(), "잘못 적힌 손님은 읽지 않는다: %s" % str(bad))
+	_wishes(t)
+
+
+## 일곱 갈래의 부탁이 이루어지는 경계
+static func _wishes(t: RefCounted) -> void:
+	var thing := func(id: int, kind: String, x: int, y: int) -> Dictionary: return {"id": id, "kind": kind, "at": [x, y], "turn": 0}
+	var met := func(things: Array, lines: Array, need: Dictionary, streams: Array = []) -> int: return Guests.met({"things": things, "lines": lines}, need, streams)
+	var near := {"type": "near", "of": "bench", "by": "lamp"}          # 둘레 4.2 + 1.6
+	t.eq(met.call([thing.call(1, "bench", 300, 0), thing.call(2, "lamp", 440, 0)], [], near), 1, "가까이: 둘레 사이가 9 m 안")
+	t.eq(met.call([thing.call(1, "bench", 300, 0), thing.call(2, "lamp", 455, 0)], [], near), -1, "가까이: 조금 더 멀면 아니다")
+	var group := {"type": "group", "of": "tree", "many": 3}
+	t.eq(met.call([thing.call(1, "tree", 300, 0), thing.call(2, "tree", 400, 0), thing.call(3, "tree", 300, 100)], [], group), 1, "모으기: 셋이 모이면 된다")
+	t.eq(met.call([thing.call(1, "tree", 300, 0), thing.call(2, "tree", 400, 0), thing.call(3, "tree", 900, 0)], [], group), -1, "모으기: 하나가 떨어져 있으면 아니다")
+	var lone := {"type": "lone", "of": "bench"}
+	t.eq(met.call([thing.call(1, "bench", 300, 0), thing.call(2, "lamp", 400, 0)], [], lone), -1, "외딴 곳: 곁에 무엇이 있으면 아니다")
+	t.eq(met.call([thing.call(1, "bench", 300, 0), thing.call(2, "lamp", 600, 0)], [], lone), 1, "외딴 곳: 둘레가 비어 있으면 된다")
+	var far := {"type": "far", "of": "bell"}
+	t.eq([met.call([thing.call(1, "bell", 880, 0)], [], far), met.call([thing.call(1, "bell", 920, 0)], [], far)], [-1, 1], "먼 곳: 착륙장에서 90 m 부터")
+	var line := {"type": "line", "of": "clock", "pen": "lights"}
+	var row := {"id": 9, "kind": "lights", "pts": _row(Vector2(30, 10), Vector2(5, 0), 6)}
+	t.eq(met.call([thing.call(1, "clock", 400, 0)], [row], line), 1, "줄 긋기: 곁을 지나면 된다")
+	t.eq(met.call([thing.call(1, "clock", 400, 0)], [row.merged({"kind": "fence"}, true)], line), -1, "줄 긋기: 다른 선은 아니다")
+	var path := {"type": "path", "of": "rover"}
+	var one := {"id": 7, "kind": "stones", "pts": _row(Vector2(24, 0), Vector2(5, 0), 8)}
+	var two := {"id": 8, "kind": "stones", "pts": _row(Vector2(66, 0), Vector2(5, 0), 8)}
+	var rover: Array = [thing.call(1, "rover", 1100, 0)]
+	t.eq(met.call(rover, [one], path), -1, "길 잇기: 닿지 않는 길")
+	t.eq(met.call(rover, [two], path), -1, "길 잇기: 착륙장에서 시작하지 않는 길")
+	t.eq(met.call(rover, [two, one], path), 1, "길 잇기: 두 번에 나누어 그어도 이어진다")
+	var water := {"type": "water", "of": "icebell"}
+	var bell: Array = [thing.call(1, "icebell", 500, 0)]
+	t.eq(met.call(bell, [], water), -1, "물가: 물이 없으면 아니다")
+	t.eq(met.call(bell, [{"id": 7, "kind": "brook", "pts": _row(Vector2(40, 10), Vector2(5, 0), 6)}], water), 1, "물가: 그은 시내 곁")
+	t.eq(met.call(bell + [thing.call(2, "pond", 600, 0)], [], water), 1, "물가: 연못 곁")
+	t.eq(met.call(bell, [], water, [{"points": PackedVector2Array([Vector2(50, 12), Vector2(60, 12)]), "wide": 6.0, "lake": {}}]), 1, "물가: 처음부터 있던 강 곁")
+	t.eq(met.call(bell, [], water, [{"points": PackedVector2Array([Vector2(50, 90)]), "wide": 6.0, "lake": {"flat": Vector2(50, 30), "radius": 20.0}}]), 1, "물가: 호수 곁")
 
 
 ## 지구에서 받는 햇빛과 한 해, 붉은 별과 푸른 흰 별의 한 해
@@ -111,9 +228,17 @@ static func _stars(t: RefCounted) -> void:
 
 
 static func _table(t: RefCounted) -> void:
-	t.eq(Things.THINGS.size(), 40, "물건은 마흔 가지")
+	t.eq(Things.THINGS.size(), 43, "물건은 마흔세 가지")
 	var first: Array = Things.order().filter(func(kind: String) -> bool: return not Things.of(kind).has("from") and not Things.of(kind).has("made") and kind != "kiln")
-	t.eq(first.size(), 8, "처음부터 있는 것은 여덟")
+	t.eq(first.size(), 11, "처음부터 있는 것은 여덟과 손님맞이 셋")
+	var shown: Array = []
+	for page: Array in Things.pages():
+		t.ok(page[1].size() in range(1, 9), "한 쪽에 여덟 가지까지: %s" % page[0])
+		shown.append_array(page[1])
+	shown.sort()
+	var all: Array = Things.order()
+	all.sort()
+	t.eq(shown, all, "모든 물건이 어느 한 쪽에 있다")
 	var session := _session()
 	var givers := {}
 	for kind: String in Things.THINGS:
@@ -130,7 +255,7 @@ static func _table(t: RefCounted) -> void:
 		t.ok(float(Things.of(kind)["room"]) * 0.1 >= Footprint.girth(Things.of(kind)["model"]) * float(Things.of(kind)["size"]) * 0.85, "비워 둘 자리가 모형보다 넓다: %s" % kind)
 		t.eq(Things.of(kind)["room"], Things.of("pit")["room"], "깊어져도 자리는 같다: %s" % kind)
 	t.eq(Things.gift_of("sol.earth"), "", "선물이 없는 곳")
-	t.eq(Things.all_owned(session.state(), session.balance).size(), 8, "처음에는 여덟 가지를 가진다")
+	t.eq(Things.all_owned(session.state(), session.balance).size(), 11, "처음에는 열한 가지를 가진다")
 	var state: Dictionary = session.state()
 	state["bonds"]["sol.earth.moon"] = Schema.new_bond()
 	state["bonds"]["sol.earth.moon"]["points"] = 19

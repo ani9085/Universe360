@@ -7,6 +7,7 @@ extends RefCounted
 ##   HOME_DIG{at, turn} · HOME_DIG{id}            땅을 파거나, 파던 자리를 한 층 더 판다(겉껍질 → 맨틀 → 핵). 메우기는 HOME_TAKE
 ##   HOME_FIRE{one, two}                          가마에 재료 둘을 넣는다. 모르는 짝이면 재료는 그대로 남는다
 ##   HOME_FUEL{}                                  햇빛 모으개에 모인 연료를 배에 담는다
+##   HOME_HOST{} · HOME_THANK{} · HOME_BYE{}      놀러 온 이웃을 맞고, 부탁이 이루어지면 답례를 받고, 다음에 또 오라고 보낸다
 ## 먼저 자리 잡은 사람(여행을 연 선장)만 빚고 꾸민다. 함께 온 친구는 구경한다(손님이 할 수 있는 일은 link/wire.gd 의 GUEST_COMMANDS).
 
 const Say := preload("res://src/core/say.gd")
@@ -15,18 +16,22 @@ const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Ground := preload("res://src/content/home_ground.gd")
+const Guests := preload("res://src/content/home_guests.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
+const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Demo := preload("res://src/core/demo.gd")
 
 const EDGE := 4700            ## 착륙장에서 이만큼(0.1 m)까지. 그 너머는 행성의 반대쪽 끝이라 평면 좌표가 찌그러진다
 const TURNS := 24             ## 한 바퀴를 나눈 걸음(15도씩)
 
 var _balance: RefCounted
+var _bond: RefCounted
 
 
-func _init(balance: RefCounted) -> void:
+func _init(balance: RefCounted, bond: RefCounted) -> void:
 	_balance = balance
+	_bond = bond
 
 
 ## 내 별을 가질 수 있는 때. 편지를 몇 통 전하고 나서 알려 준다(처음부터 할 일이 한꺼번에 보이지 않게).
@@ -59,6 +64,12 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _fire(state, command)
 		"HOME_FUEL":
 			return _collect(state)
+		"HOME_HOST":
+			return _host(state)
+		"HOME_THANK":
+			return _thank(state)
+		"HOME_BYE":
+			return _bye(state)
 	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 
 
@@ -244,7 +255,99 @@ func _collect(state: Dictionary) -> Dictionary:
 	return Schema.result(true, "OK", Say.t("햇빛 연료를 %d만큼 담았어요.") % gained, next)
 
 
+## 이웃 하나가 놀러 온다. 부탁이 이루어진 손님은 다음 손님이 올 때까지 남아서 논다.
+func _host(state: Dictionary) -> Dictionary:
+	var place := next_guest(state)
+	if place.is_empty():
+		return _error(state, "NOT_YET", Say.t("아직 올 손님이 없어요."))
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	var visits := int(home["book"].get(place, 0))
+	home["guest"] = {"from": place, "who": visits % maxi(_balance.native_count(place), 1), "need": _wish(state, place), "again": visits > 0, "done": false}
+	home["guest_last"] = place
+	return Schema.result(true, "OK", "", next)
+
+
+func _thank(state: Dictionary) -> Dictionary:
+	var guest: Dictionary = state["home"]["guest"]
+	if guest.is_empty() or guest["done"] or granted(state) < 0:
+		return _error(state, "NOT_YET", Say.t("아직 부탁이 이루어지지 않았어요."))
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	home["guest"]["done"] = true
+	home["guest_at"] = int(state["tick"]) + int(_rules().get("guest_ticks", 150))
+	home["book"][guest["from"]] = int(home["book"].get(guest["from"], 0)) + 1
+	for stuff: String in gifts(guest["from"]):
+		home["stock"][stuff] = mini(int(home["stock"].get(stuff, 0)) + gifts(guest["from"])[stuff], Ground.MOST)
+	var message: String = _bond.befriend(next, guest["from"], _balance.bond_points("guest"))
+	return Schema.result(true, "OK", message, next)
+
+
+func _bye(state: Dictionary) -> Dictionary:
+	if state["home"]["guest"].is_empty():
+		return _error(state, "INVALID_TARGET", Say.t("지금은 손님이 없어요."))
+	var next := state.duplicate(true)
+	next["home"]["guest"] = {}
+	next["home"]["guest_at"] = maxi(int(state["home"]["guest_at"]), int(state["tick"]) + int(_rules().get("guest_ticks", 150)))
+	return Schema.result(true, "OK", "", next)
+
+
 # ── 셈 ──
+
+## 다음에 올 이웃이 사는 곳. 아직 올 때가 아니면 빈 글. 덜 와 본 이웃부터 오고, 바로 앞에 왔던 이웃은 뒤로 미룬다.
+func next_guest(state: Dictionary) -> String:
+	var home: Dictionary = state["home"]
+	if home.is_empty() or placed(state) < int(_rules().get("guest_things", 3)) or int(state["tick"]) < int(home["guest_at"]) or not (home["guest"].is_empty() or home["guest"]["done"]):
+		return ""
+	var best := ""
+	var least := 1 << 30
+	for place: String in Guests.GUESTS:
+		if place != Schema.EARTH and _bond.level(state, place) < int(_rules().get("gift_level", 1)):
+			continue
+		var seen := int(home["book"].get(place, 0)) + (1000 if place == home["guest_last"] else 0)
+		if seen < least:
+			least = seen
+			best = place
+	return best
+
+
+## 처음 오면 마을마다 정해진 부탁을 하고, 또 오면 가진 물건 가운데 하나로 아직 해 보지 않은 부탁을 한다.
+func _wish(state: Dictionary, place: String) -> Dictionary:
+	var home: Dictionary = state["home"]
+	var visits := int(home["book"].get(place, 0))
+	if visits == 0:
+		return Guests.GUESTS[place]["need"].duplicate()
+	var salt := Terrain.hash_string(place) + visits * 7919
+	var mine: Array = Things.all_owned(state, _balance).filter(func(kind: String) -> bool: return not Things.of(kind).get("guest", false))
+	var need := {}
+	for step: int in range(Guests.AGAIN.size()):
+		need = Guests.again(step + salt, mine[(salt / 5 + step * 11) % mine.size()])
+		if Guests.met(home, need, _streams(state)) < 0:
+			break
+	return need
+
+
+## 손님의 부탁이 이루어졌으면 손님이 가 볼 물건의 번호, 아니면 -1
+func granted(state: Dictionary) -> int:
+	var home: Dictionary = state["home"]
+	return -1 if home.is_empty() or home["guest"].is_empty() else Guests.met(home, home["guest"]["need"], _streams(state))
+
+
+## 손님이 두고 가는 재료 {재료: 수}
+func gifts(place: String) -> Dictionary:
+	var out := {}
+	for stuff: String in Guests.gives(place):
+		out[stuff] = int(out.get(stuff, 0)) + int(_rules().get("guest_gives", 2))
+	return out
+
+
+## 처음부터 있는 강과 호수
+func _streams(state: Dictionary) -> Array:
+	for land: Dictionary in state["colonies"].values():
+		if land["body_id"] == Own.PLANET:
+			return Scenery.of(Own.PLANET, land["seed"], land["generator_version"], 0, land.get("deposits", []))["streams"]
+	return []
+
 
 func most() -> int:
 	return int(_rules().get("most", 40))

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 NAME_="${1:-pc}"; TMP_=docs/evidence/_tmp
 n=0
-for part in net,earth,chart,fly,deliver,gaze,dance,hidden,outing,yard,base,album,save rocket,birth,halfway,drift,trip,fees exo,rack,relay,far,pads,light home,lost,mine,lines,dig,sought,land,opening tour; do
+for part in net,earth,chart,fly,deliver,gaze,dance,hidden,outing,yard,base,album,save rocket,birth,halfway,drift,trip,fees exo,rack,relay,far,pads,light home,lost,mine,lines,dig,guest,sought,land,opening tour; do
 	n=$((n + 1))
 	while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-5}" ]; do sleep 1; done      # 컴퓨터가 붐비면 JOBS=2 처럼 한꺼번에 띄우는 창을 줄인다
 	home="$TMP_/home/${NAME_}_$n"; mkdir -p "$home"          # 창마다 저장을 따로 둔다. 함께 쓰면 서로 덮어쓴다

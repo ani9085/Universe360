@@ -278,4 +278,69 @@ def marsglobe():
     return dict(parts=dict(main=part(f, cell=0.036, ext=1.15, ao=0.35, center=(0, 1.1, 0), ground=0.0), ball=part(g, cell=0.044, ext=0.95, ao=0.05, center=(0, 1.22, 0))))
 
 
-MODELS = dict(mole=mole, kiln=kiln, jar=jar, telescope=telescope, comet=comet, pallasite=pallasite, pit=pit, shaft=shaft, pond=pond, mirror=mirror, compass=compass, hourglass=hourglass, marsglobe=marsglobe)
+# ── 손님맞이 ──
+
+WOOD, WOODD, OAK = '#c98f58', '#a9713f', '#e0ad74'
+
+
+def bench():
+    """둘이 앉는 긴 의자. 등받이 한가운데에 봉투가 새겨져 있다"""
+    f = Field(0.006)
+    for k, z in enumerate((-0.40, -0.13, 0.14)):
+        f.add(box((0, 0.50, z), (1.58, 0.055, 0.115), 0.045), OAK if k % 2 else WOOD, 0.004, 0.006)
+    for y, tone in ((0.80, WOOD), (1.10, OAK)):
+        f.add(rot(box((0, y, 0.40), (1.58, 0.125, 0.05), 0.045), (-9, 0, 0), (0, 0.5, 0.36)), tone, 0.004, 0.006)
+    for x in (-1.34, 1.34):
+        for z in (-0.40, 0.30):
+            f.add(cap((x, 0.0, z * 1.12), (x, 0.46, z), 0.080), WOODD, 0.03, 0.008)
+        f.add(cap((x, 0.46, 0.30), (x, 1.18, 0.47), 0.075), WOODD, 0.03, 0.008)
+        f.add(cap((x, 0.80, -0.40), (x, 0.80, 0.38), 0.070), WOODD, 0.03, 0.008)
+        f.add(cap((x, 0.46, -0.40), (x, 0.80, -0.40), 0.060), WOODD, 0.03, 0.008)
+    seal = lambda p: np.maximum(np.maximum(np.abs(p[:, 0]) - 0.30, np.abs(p[:, 1] - 0.95) - 0.20), 0.12 - p[:, 2])
+    f.add(rot(box((0, 0.95, 0.335), (0.30, 0.20, 0.035), 0.03), (-9, 0, 0), (0, 0.5, 0.36)), CREAM, 0.0, 0.004)
+    f.paint(lambda p: np.maximum(seal(p), np.abs((p[:, 1] - 0.93) - np.abs(p[:, 0]) * 0.62) - 0.024), RED, 0.004, 0.9)
+    return dict(parts=dict(main=part(f, cell=0.036, ext=1.75, ao=0.35, center=(0, 0.6, 0), ground=0.0)))
+
+
+def mat():
+    """소풍 돗자리: 바구니와 찻주전자"""
+    f = Field(0.006)
+    f.add(box((0, 0.045, 0), (1.62, 0.040, 1.18), 0.035), CREAM, 0, 0.006)
+    check = lambda p: np.maximum(np.minimum(np.abs(((p[:, 0] + 9) % 0.54) - 0.27) - 0.085, np.abs(((p[:, 2] + 9) % 0.54) - 0.27) - 0.085), p[:, 1] - 0.12)
+    f.paint(check, '#e79384', 0.01, 0.9)
+    f.paint(lambda p: np.maximum(np.maximum(np.abs(((p[:, 0] + 9) % 0.54) - 0.27) - 0.085, np.abs(((p[:, 2] + 9) % 0.54) - 0.27) - 0.085), p[:, 1] - 0.12), RED, 0.01, 0.9)
+    f.add(box((-1.02, 0.30, 0.60), (0.40, 0.24, 0.27), 0.09), WOOD, 0.0, 0.008)
+    f.paint(lambda p: np.maximum(np.abs(((p[:, 1]) % 0.14) - 0.07) - 0.022, box((-1.02, 0.30, 0.60), (0.45, 0.28, 0.32), 0.09)(p)), WOODD, 0.012, 0.8)
+    f.add(bend([(-1.38, 0.44, 0.60), (-1.30, 0.86, 0.60), (-1.02, 0.98, 0.60), (-0.74, 0.86, 0.60), (-0.66, 0.44, 0.60)], [0.045] * 5), WOODD, 0.02, 0.008)
+    f.add(ell((-1.02, 0.54, 0.60), (0.37, 0.09, 0.24)), '#4f86b8', 0.01, 0.008)
+    f.add(sphere((0.98, 0.27, 0.62), 0.21), '#4f9ba3', 0.0, 0.006)
+    f.add(sphere((0.98, 0.50, 0.62), 0.055), CREAM, 0.01, 0.006)
+    f.add(bend([(1.16, 0.24, 0.62), (1.32, 0.30, 0.62), (1.40, 0.44, 0.62)], [0.065, 0.045, 0.035]), '#4f9ba3', 0.02, 0.006)
+    f.add(torus((0.72, 0.28, 0.62), 0.12, 0.032, axis='z'), '#4f9ba3', 0.02, 0.006)
+    for x, z in ((0.44, 0.66), (0.60, 0.30)):
+        f.add(cyl((x, 0.14, z), 0.095, 0.065, 0.02), CREAM, 0.0, 0.006)
+    return dict(parts=dict(main=part(f, cell=0.036, ext=1.75, ao=0.35, center=(0, 0.3, 0), ground=0.0)))
+
+
+def guestbook():
+    """방명록: 비스듬한 책 받침 위에 펼친 책과 깃펜"""
+    f = Field(0.005)
+    f.add(cyl((0, 0.06, 0), 0.40, 0.06, 0.03), WOODD, 0, 0.008)
+    f.add(cone((0, 0.08, 0), (0, 0.95, 0), 0.13, 0.10), WOOD, 0.03, 0.008)
+    lean = lambda s: rot(s, (-26, 0, 0), (0, 1.02, 0))
+    f.add(lean(box((0, 1.00, 0), (0.62, 0.045, 0.42), 0.035)), WOODD, 0.02, 0.008)
+    f.add(lean(box((0, 1.08, -0.40), (0.60, 0.07, 0.035), 0.03)), WOODD, 0.02, 0.008)
+    f.add(lean(box((0, 1.065, 0.02), (0.56, 0.035, 0.36), 0.02)), RED, 0.0, 0.005)
+    for s in (-1, 1):
+        f.add(lean(rot(box((s * 0.265, 1.125, 0.02), (0.255, 0.045, 0.33), 0.03), (0, 0, s * 7), (0, 1.12, 0))), WHITE, 0.008, 0.005)
+    top = lambda p: lean(box((0, 1.17, 0.02), (0.50, 0.09, 0.30), 0.01))(p)
+    f.paint(lambda p: np.maximum(np.maximum(top(p), np.abs(((p[:, 2] + 3) % 0.12) - 0.06) - 0.012), 0.06 - np.abs(p[:, 0])), '#8fa7bd', 0.006, 0.7)
+    f.add(cyl((0.74, 1.02, 0.10), 0.11, 0.09, 0.03), '#285b9a', 0.0, 0.006)
+    f.add(cap((0.55, 1.0, 0.10), (0.74, 0.95, 0.10), 0.05), WOODD, 0.02, 0.008)
+    f.add(cap((0.74, 1.06, 0.10), (0.92, 1.62, 0.16), 0.022), CREAM, 0.0, 0.005)
+    f.add(inter(ell((0.90, 1.52, 0.155), (0.10, 0.27, 0.035))), MUSTARD, 0.01, 0.005)
+    return dict(parts=dict(main=part(f, cell=0.030, ext=1.15, ao=0.3, center=(0, 0.85, 0), ground=0.0)))
+
+
+MODELS = dict(mole=mole, kiln=kiln, jar=jar, telescope=telescope, comet=comet, pallasite=pallasite, pit=pit, shaft=shaft, pond=pond, mirror=mirror, compass=compass, hourglass=hourglass, marsglobe=marsglobe,
+              longbench=bench, picnicmat=mat, guestbook=guestbook)

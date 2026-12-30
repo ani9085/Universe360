@@ -434,6 +434,11 @@ func _add_points(state: Dictionary, place_id: String, points: int) -> Dictionary
 	return {"points": points, "fuel": fuel, "level_up": level_up}
 
 
+## 다른 규칙(내 행성의 손님)이 친밀도를 줄 때. 이미 복사한 상태를 받아 거기에 바로 적고, 얻은 것을 적은 글을 돌려준다
+func befriend(next: Dictionary, place_id: String, points: int) -> String:
+	return _gain_text(_add_points(next, place_id, points))
+
+
 func _add_fuel(state: Dictionary, amount: int) -> int:
 	var room: int = maxi(_balance.fuel_capacity_for(state) - int(state["ship"]["fuel"]), 0)
 	var gained: int = mini(amount, room)

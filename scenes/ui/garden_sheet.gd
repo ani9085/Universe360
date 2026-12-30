@@ -10,7 +10,6 @@ const Lines := preload("res://src/content/home_lines.gd")
 const Ground := preload("res://src/content/home_ground.gd")
 const Home := preload("res://src/home/home.gd")
 
-const GROUPS: Array = ["처음부터 있는 물건", "가까운 이웃의 선물", "먼 이웃의 선물", "가마에서 만든 것", "가마에서 만든 것"]
 const MODES: Array = [["put", "물건 놓기"], ["draw", "길 그리기"], ["dig", "땅 파기"]]
 const EACH := 8
 const WIDE := 1240.0
@@ -87,7 +86,7 @@ func show_shelf() -> void:
 		_fill_mode()
 		return
 	var line := Ui.row(int((WIDE - CARD.x * EACH) / (EACH - 1)))
-	for kind: String in Things.order().slice(_page * EACH, (_page + 1) * EACH):
+	for kind: String in Things.pages()[_page][1]:
 		line.add_child(_card(kind, state))
 	_box.add_child(line)
 
@@ -96,6 +95,11 @@ func show_shelf() -> void:
 func show_mode(mode: String) -> void:
 	_mode = mode
 	show_shelf()
+
+
+func take_pen(pen: String) -> void:
+	_pen = pen
+	show_mode("draw")
 
 
 func _fill_mode() -> void:
@@ -109,13 +113,13 @@ func _fill_mode() -> void:
 func _add_pager(top: HBoxContainer) -> void:
 	for step: int in [-1, 1]:
 		var turn_ := Ui.icon_button("back" if step < 0 else "forward", Say.t("앞의 물건들") if step < 0 else Say.t("다음 물건들"), func() -> void:
-			_page = posmod(_page + step, GROUPS.size())
+			_page = posmod(_page + step, Things.pages().size())
 			show_shelf()
 		)
 		turn_.focus_mode = Control.FOCUS_NONE
 		turn_.set_meta("act", "page%d" % step)
 		if step > 0:
-			var words := Say.t(GROUPS[_page])
+			var words := Say.t(Things.pages()[_page][0])
 			var tag := Ui.text(words, Ui.fitted(words, "bold", Ui.BODY, 270.0), Ui.INK, true)
 			tag.custom_minimum_size.x = 270.0
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

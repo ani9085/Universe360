@@ -26,6 +26,9 @@ const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 const StarBirth := preload("res://scenes/ui/star_birth.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
 const KilnSheet := preload("res://scenes/ui/kiln_sheet.gd")
+const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
+const SeatSheet := preload("res://scenes/ui/seat_sheet.gd")
+const VisitorsSheet := preload("res://scenes/ui/visitors_sheet.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
@@ -514,7 +517,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1206,6 +1209,137 @@ func _dig_down() -> void:
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
 	_check(_main.sheet() == null and garden.hole < 0 and garden.kind.is_empty(), "종이를 접는다")
+
+
+func _have_guest() -> void:
+	_note("■ 손님과 부탁")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["world_seed"] = 11
+		state["ship"]["fuel"] = 30
+		state["colonies"].erase(Own.PLANET)
+		state["bonds"] = {"sol.earth.moon": Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)}
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+		state["home"]["book"] = {Schema.EARTH: 1})
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var garden: Node3D = view.garden
+	var way := _dry_field(view.world)
+	var out := Vector2.from_angle(way)
+	var side := Vector2.from_angle(way + PI * 0.5)
+	_check(_state()["home"]["guest"].is_empty() and view.guest.pins(view.walker).is_empty(), "물건이 없으면 손님이 오지 않는다")
+	for one: Array in [["laurel", out * 52.0], ["tree", out * 66.0 + side * 16.0], ["bell", out * 66.0 - side * 14.0]]:
+		_check(garden.why_not(one[0], one[1]).is_empty() and _main.session.dispatch({"type": "HOME_PUT", "kind": one[0], "at": garden.Home.pack(one[1]), "turn": 0})["ok"], "물건을 놓는다: %s" % one[0])
+	view.walker.put(out * 26.0, out)
+	view.walker.step_aside()
+	var came := await _until(func() -> bool: return view.guest._act == "come", 12.0)
+	if not _check(came and _state()["home"]["guest"]["from"] == "sol.earth.moon", "셋을 놓으면 달의 이웃이 편지를 타고 온다"):
+		return
+	await _wait(1.2)
+	_check(view.guest.person()["lift"] > 0.5 and view.guest.pins(view.walker).is_empty(), "내려오는 동안에는 말을 걸 수 없다")
+	await _shot("guest_come")
+	_check(await _until(func() -> bool: return view.guest.ready_to_talk(), 6.0), "손님이 땅에 내렸다")
+	_check(_main.hud._goal.visible and _main.hud._goal.wish, "목표 쪽지가 손님의 부탁으로 바뀐다")
+	await _click(_main.hud._goal.get_global_rect().get_center())
+	_check(await _until(func() -> bool: return _main.sheet() is GuestSheet, 20.0), "쪽지를 누르면 손님에게 걸어가 말을 건다")
+	var paper: Control = _main.sheet()
+	if not paper is GuestSheet:
+		return
+	await _wait(1.6)
+	await _shot("guest_wish")
+	_check(_find("선물 받기", paper) == null and view.guest.heard, "아직 선물은 없다")
+	await _press("꾸미러 가기", paper)
+	await _wait(0.6)
+	var shelf: Control = _main.sheet()
+	_check(shelf is GardenSheet and garden.kind == "bench", "부탁한 긴 의자를 바로 든다")
+	for step: int in range(40):                      # 계수나무 둘레를 돌며 바로 곁에 놓을 자리를 찾는다
+		var from := out.rotated(step * 0.7) * (22.0 + step % 4)
+		view.walker.put(out * 52.0 + from, -from)
+		await _wait(0.2)
+		if garden.problem.is_empty() and garden.flat.distance_to(out * 52.0) < 13.0:
+			break
+	await _press("놓기", shelf) if Touch.on else await _key(KEY_F)
+	await _wait(0.8)
+	if not _check(view.guest.met(), "계수나무 곁에 의자를 놓자 부탁이 이루어졌다: %s, 손 %s %s, 놓인 것 %s" % [garden.problem, garden.kind, garden.flat - out * 52.0, _state()["home"]["things"]]):
+		return
+	var bench: int = _state()["home"]["things"][-1]["id"]
+	await _key(KEY_ESCAPE)
+	await _wait(0.4)
+	_check(_main.hud._goal._ready_to_go and _state()["home"]["stock"].is_empty(), "쪽지에 다 됐다고 적힌다")
+	await _until(func() -> bool: return (view.guest.person()["route"] as Array).is_empty(), 15.0)
+	await _click(_main.hud._goal.get_global_rect().get_center())
+	_check(await _until(func() -> bool: return _main.sheet() is GuestSheet, 20.0), "다시 손님에게 간다")
+	paper = _main.sheet()
+	await _wait(1.4)
+	await _shot("guest_gift")
+	var fuel: int = _state()["ship"]["fuel"]
+	await _press("선물 받기", paper)
+	await _wait(1.0)
+	var home: Dictionary = _state()["home"]
+	_check(home["stock"].size() == 2 and home["book"]["sol.earth.moon"] == 1 and _state()["ship"]["fuel"] > fuel, "재료와 연료를 받고 방명록에 적힌다: %s" % [home["stock"]])
+	await _shot("guest_thanks")
+	await _press("재미있게 놀다 가요", paper)
+	_check(await _until(func() -> bool: return view.guest.seat() == bench, 25.0), "손님이 의자에 앉는다")
+	_check(not _main.hud._goal.wish, "쪽지는 다시 여행 목표를 가리킨다")
+
+	# 곁에 앉았다가 일어난다
+	var stands: Dictionary = garden.things[bench]
+	var apart: Vector2 = (stands["flat"] - out * 52.0).normalized()
+	view.walker.put(stands["flat"] + apart * 7.0, -apart)
+	await _wait(0.5)
+	_check(view._use.get("kind", "") == "thing" and view._use.get("index", -1) == bench, "의자에 앉아 보라고 알려 준다: %s" % [view._use])
+	await _press_use()
+	await _wait(0.9)
+	_check(_main.sheet() is SeatSheet and view.resting == bench and is_equal_approx(view.walker.hero.seated, 1.0), "손님 곁에 나란히 앉는다")
+	await _shot("guest_seat")
+	var looked: Vector3 = view.walker.ahead
+	await _drag(Vector2(960, 300), Vector2(260, 0))
+	await _wait(0.3)
+	_check(view.walker.ahead.angle_to(looked) > 0.1 and _main.sheet() is SeatSheet, "앉은 채로 끌어서 둘러본다")
+	await _press("일어나기")
+	await _wait(0.5)
+	_check(_main.sheet() == null and view.resting < 0 and view.walker.hero.seated == 0.0 and view.walker.flat().distance_to(stands["flat"]) > 3.0, "일어나서 의자 앞에 선다")
+
+	# 다음 손님이 오면 앞의 손님은 돌아간다
+	_main.session.state()["home"]["guest_at"] = 0
+	_check(await _until(func() -> bool: return view.guest._act == "leave", 8.0), "다음 이웃이 올 때가 되면 달의 이웃이 손을 흔들고 올라간다")
+	_check(await _until(func() -> bool: return view.guest._act == "come", 6.0) and _state()["home"]["guest"]["from"] == Schema.EARTH, "이어서 지구의 이웃이 내려온다")
+	await _until(func() -> bool: return view.guest.ready_to_talk(), 6.0)
+	view.see_guest()
+	_check(await _until(func() -> bool: return _main.sheet() is GuestSheet, 20.0), "새 손님과 이야기한다")
+	await _wait(0.6)
+	await _press("다음에 들어줄게요")
+	_check(await _until(func() -> bool: return view.guest._act.is_empty(), 8.0) and _state()["home"]["guest"].is_empty(), "다음에 들어주기로 하면 손님이 돌아간다")
+
+	# 방명록
+	view.walker.put(out * 40.0 + side * 24.0, out)
+	view.decorate()
+	_main.sheet().hold("guestbook")
+	await _wait(0.4)
+	await _near_free(garden, view)
+	await _press("놓기", _main.sheet()) if Touch.on else await _key(KEY_F)
+	await _wait(0.6)
+	var book: Dictionary = _state()["home"]["things"][-1]
+	_check(book["kind"] == "guestbook", "방명록을 놓는다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.4)
+	view.use_thing(book["id"])
+	await _wait(0.8)
+	_check(_main.sheet() is VisitorsSheet, "방명록을 편다")
+	await _shot("guest_book")
+	await _key(KEY_ESCAPE)
+	await _wait(0.4)
+	_check(_main.sheet() == null, "방명록을 덮는다")
+
+
+## 눈앞의 것을 쓴다: 글쇠 F, 손가락이면 알림을 누른다
+func _press_use() -> void:
+	if Touch.on:
+		await _click(_main.hud._prompt.get_global_rect().get_center())
+	else:
+		await _key(KEY_F)
 
 
 ## 바뀐 선만 다시 셈해 놓은 모습이, 모두 걷고 처음부터 놓은 모습과 같은가

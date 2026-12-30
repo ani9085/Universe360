@@ -20,6 +20,7 @@ const PLAY := 3
 const GAZE := 4
 const MAP := 5
 const AWAY := 6                         ## 로켓 안
+const SIT := 7                          ## 내 행성의 의자에 앉아 쉰다
 const HOP := 16                        ## 뛰는 중이면 더한다
 const KEEP := 9.0                      ## 춤추는 동안 4초마다 다시 알려 오므로, 이만큼 소식이 없으면 그만둔 것으로 본다(초)
 const ICONS := {READ: "book", TALK: "talk", PLAY: "game", GAZE: "star_line", MAP: "map"}
@@ -105,6 +106,7 @@ func update(delta: float) -> void:
 		person["heading"] = Walker.tangent((person["heading"] as Vector3).lerp(person["goal_heading"], pull), way)
 		person["up"] = lerpf(person["up"], person["goal_up"], pull)
 		node.walk_speed = person["speed"]
+		node.seated = move_toward(node.seated, 1.0 if person["doing"] == SIT else 0.0, delta * 4.0)
 		if person["speed"] > 0.05 and not node.dancing().is_empty():
 			node.stop_dance()
 			node.relax()

@@ -1,6 +1,6 @@
 extends RefCounted
-## 내 행성에 놓는 물건 마흔 가지. 여덟 가지는 처음부터 있고, 열여섯 가지는 이웃과 아는 사이가 되면 선물로 받고, 가마는 땅을 처음 파면 생기고, 열다섯 가지는 가마에서 만든다.
-## model 모형, size 크기, room 둘레에 비워 둘 반지름(0.1 m), from 선물하는 이웃이 사는 곳, voice 오르골에서 내는 소리, one 하나만 놓을 수 있는 큰 것,
+## 내 행성에 놓는 물건 마흔세 가지. 여덟 가지와 손님맞이 셋은 처음부터 있고, 열여섯 가지는 이웃과 아는 사이가 되면 선물로 받고, 가마는 땅을 처음 파면 생기고, 열다섯 가지는 가마에서 만든다.
+## model 모형, size 크기, room 둘레에 비워 둘 반지름(0.1 m), from 선물하는 이웃이 사는 곳, voice 오르골에서 내는 소리, guest 손님맞이 쪽에 두는 것, one 하나만 놓을 수 있는 큰 것,
 ## made 가마에 넣는 재료 둘, tale 만들면 읽는 이야기(실제 사실. 근거는 docs/data-sources.md).
 
 const Say := preload("res://src/core/say.gd")
@@ -16,6 +16,9 @@ const THINGS := {
 	"postbox": {"name": "우체통", "model": "postbox", "size": 3.2, "room": 18, "voice": "drum"},
 	"potted": {"name": "화분", "model": "potted", "size": 2.6, "room": 25, "voice": "pluck"},
 	"tent": {"name": "천막", "model": "tent", "size": 2.6, "room": 78, "voice": "round"},
+	"bench": {"name": "긴 의자", "model": "longbench", "size": 2.6, "room": 42, "voice": "wood", "guest": true},
+	"mat": {"name": "소풍 돗자리", "model": "picnicmat", "size": 2.8, "room": 50, "voice": "round", "guest": true},
+	"guestbook": {"name": "방명록", "model": "guestbook", "size": 3.0, "room": 31, "voice": "pluck", "guest": true, "one": true},
 	"laurel": {"name": "계수나무", "model": "laurel", "size": 3.4, "room": 32, "voice": "wood", "from": "sol.earth.moon"},
 	"rover": {"name": "탐사차", "model": "rover", "size": 3.0, "room": 38, "voice": "drum", "from": "sol.mars"},
 	"clock": {"name": "시계탑", "model": "clocktower", "size": 2.2, "room": 50, "voice": "bell", "from": "sol.venus", "one": true},
@@ -108,6 +111,16 @@ static func tale_of(kind: String) -> String:
 
 static func order() -> Array:
 	return THINGS.keys()
+
+
+## 꾸미기 종이의 쪽들 [[쪽 이름, [물건들]], …]. 한 쪽에 여덟 가지까지
+static func pages() -> Array:
+	var piles := {"first": [], "guest": [], "from": [], "made": []}
+	for kind: String in THINGS:
+		var one: Dictionary = THINGS[kind]
+		piles["guest" if one.get("guest", false) else ("from" if one.has("from") else ("made" if one.has("made") or kind == "kiln" else "first"))].append(kind)
+	return [["처음부터 있는 물건", piles["first"]], ["손님맞이", piles["guest"]], ["가까운 이웃의 선물", piles["from"].slice(0, 8)], ["먼 이웃의 선물", piles["from"].slice(8)],
+			["가마에서 만든 것", piles["made"].slice(0, 8)], ["가마에서 만든 것", piles["made"].slice(8)]]
 
 
 ## 가지고 있는가. 가마는 땅을 한 번이라도 파면, 가마의 물건은 한 번 만들면 있다. 선물은 이웃과 아는 사이가 되면 받는다.
