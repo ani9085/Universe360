@@ -633,6 +633,9 @@ func _check_dance(place: String, view: Node, things: Array) -> void:
 		var flat: Vector2 = folk.people[index]["home"]
 		var way: Vector2 = view.world.homes[index]["door"]
 		view.walker.put(view.world.dry_near(flat + way * 9.0), -way)      # 걸어서 닿을 수 있는 빈 자리
+		view.walker.company = folk.ways()
+		view.walker.elbows = folk.rooms()
+		view.walker.normal = view.walker._push_out(view.walker.normal)          # 노닐던 이웃이 그 자리에 서 있을 수 있다. 걸어서는 겹쳐 설 수 없다
 		view.walker._snap = true
 		await get_tree().create_timer(0.5).timeout
 		view.toggle_dance()

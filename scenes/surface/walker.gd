@@ -21,6 +21,7 @@ const PRINTS := 420
 const NEAREST := 24.0
 const FARTHEST := 760.0
 const TALK_STOP := 8.0            ## 이웃 이름표를 눌러 다가갈 때 남길 거리(m)
+const RING_NEAR := 14.0           ## 이보다 가까이 있을 때만 이웃 둘레를 따라 비켜선다(m)
 const TALK_GAP := 11.5            ## 이야기할 때 둘 사이(m). 이보다 가까우면 한 걸음 물러선다
 const WALK_ON: Array = ["ice", "frozen", "dry"]
 const TALK_NEAR := 25.5          ## 이야기할 때 카메라가 둘에게서 떨어지는 거리(m)
@@ -92,6 +93,8 @@ var _leap: Dictionary = {}        ## 용암이나 메탄을 뛰어넘는 중 {fr
 var _stream := ""                 ## 발밑의 강
 var _splash_wait := 0.0
 var _route: Array = []           ## 물을 돌아가는 길목(단위 벡터). 비었으면 곧장 간다
+var _ring: Array = []            ## 이웃 둘레를 따라 마른 자리로 비켜설 길목. talk_spot 이 적고 walk_to 가 쓴다
+var _on_ring := false            ## 그 길목을 하나씩 밟는 중이다. 질러가지 않는다
 var _finder: RefCounted
 var _look_wait := 0.0
 var _planned := false            ## 걸려서 길을 새로 찾아 본 적이 있는가
@@ -219,13 +222,36 @@ func talk_spot(way: Vector3) -> Vector3:
 	var front := way.slerp(normal, TALK_STOP / gap).normalized()
 	if _dry_for_talk(front):
 		return front
-	# 강에 서거나 난간 뒤에 가려지면 거리는 그대로 두고 가까운 쪽으로 비켜선다.
+	# 강에 서거나 난간 뒤에 가려지면 거리는 그대로 두고 가까운 쪽으로 비켜선다. 벽 너머는 고르지 않는다.
+	# 국장님이 물가로 산책해 있을 때 우체국 뒤편을 골라, 몇 걸음 거리를 4.7초나 빙 돌았다(2026-12-31).
+	for far: float in [TALK_STOP, 10.0, 6.4, 12.0]:
+		var spot := _dry_beside(way, way.slerp(normal, far / gap).normalized())
+		if spot != Vector3.INF:
+			return spot
 	for turn: int in range(1, 13):
 		for side: float in [1.0, -1.0]:
 			var spot := front.rotated(way, side * turn * PI / 12.0).normalized()
 			if _dry_for_talk(spot) and _push_out(spot).is_equal_approx(spot):
 				return spot
 	return front
+
+
+## 이웃 둘레를 양쪽으로 조금씩 돌아 처음 만나는 마른 자리. 벽에 닿으면 그쪽은 그만둔다. 없으면 INF
+## 곁에서 비켜설 때 밟을 길목도 _ring 에 적어 둔다. 스스로 길을 고르게 두면 이웃과 뒤의 집을 한 덩어리로 보고 집을 한 바퀴 돈다.
+func _dry_beside(way: Vector3, front: Vector3) -> Vector3:
+	_ring = []
+	var open: Array = [1.0, -1.0]
+	for turn: int in range(0, 25):
+		for side: float in open.duplicate():
+			var spot := front.rotated(way, side * turn * PI / 24.0).normalized()
+			if turn > 0 and not beside_walls(spot).is_equal_approx(spot):
+				open.erase(side)
+			elif _dry_for_talk(spot) and _push_out(spot).is_equal_approx(spot):
+				if distance_to(way) < RING_NEAR:
+					for step: int in range(0, turn + 1):
+						_ring.append(front.rotated(way, side * step * PI / 24.0).normalized())
+				return spot
+	return Vector3.INF
 
 
 ## 지금 선 자리에서 이야기해도 발이 젖거나 난간에 가리지 않는가
@@ -252,7 +278,12 @@ func walk_to(way: Vector3, done: Callable = Callable()) -> void:
 	_planned = false
 	_stuck = 0.0
 	_stuck_at = INF
-	_plan(false)
+	_on_ring = not _ring.is_empty() and _ring.back().is_equal_approx(way)
+	if _on_ring:
+		_route = _ring
+	else:
+		_plan(false)
+	_ring = []
 
 
 func stop() -> void:
@@ -478,7 +509,7 @@ func _next_stop(delta: float) -> Vector3:
 	while _route.size() > 1 and distance_to(_route[0]) < 1.6:
 		_route.pop_front()
 	_look_wait -= delta
-	if _route.size() > 1 and _look_wait <= 0.0:
+	if _route.size() > 1 and _look_wait <= 0.0 and not _on_ring:
 		_look_wait = 0.1
 		for index: int in range(mini(_route.size() - 1, 8), 0, -1):
 			if _finder.is_open(normal, _route[index], walls, _planned):
@@ -490,6 +521,7 @@ func _next_stop(delta: float) -> Vector3:
 ## 곧은 길을 물이 가로막으면 돌아가는 길을 찾아 둔다. 물 한가운데를 눌렀으면 물가까지만 간다.
 func _plan(must: bool) -> void:
 	_route = []
+	_on_ring = false
 	if _world == null or _world.is_deep(PlanetMap.from_sphere(goal)):
 		return
 	if _finder == null:

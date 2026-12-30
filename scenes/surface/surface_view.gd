@@ -77,6 +77,8 @@ const Own := preload("res://src/content/own_world.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
 const Garden := preload("res://scenes/surface/garden.gd")
 const MusicRide := preload("res://scenes/surface/music_ride.gd")
+const Watching := preload("res://scenes/surface/watching.gd")
+const WatchSheet := preload("res://scenes/ui/watch_sheet.gd")
 const Lookout := preload("res://scenes/surface/lookout.gd")
 const Cards := preload("res://src/home/cards.gd")
 const Records := preload("res://src/ui/records.gd")
@@ -123,6 +125,7 @@ var playing: Node3D           ## 놀이 푯말의 놀이를 만들거나 하는 
 var resting := -1             ## 앉아 쉬고 있는 의자의 번호. 서 있으면 -1
 var posing := false            ## 엽서의 사진을 찍는 중. 하늘과 빛을 사진기가 정한다
 var riding: Node3D            ## 하늘에서 행성 오르골을 듣는 장면. 듣는 중이 아니면 null
+var watching: Node3D          ## 가만히 보기. 보는 중이 아니면 null
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
 
 var _session: RefCounted
@@ -259,7 +262,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		garden.changed.connect(_keep_dry)
 		guest = Guest.new()
 		add_child(guest)
-		guest.setup(self, session, garden, folk, walker, func() -> bool: return _landing or _talking >= 0 or resting >= 0 or riding != null)
+		guest.setup(self, session, garden, folk, walker, func() -> bool: return _landing or _talking >= 0 or resting >= 0 or riding != null or watching != null)
 		guest.tried.connect(_tell_tried)
 		playing = StandPlay.new().setup(garden, world, walker)
 		add_child(playing)
@@ -335,6 +338,8 @@ func on_sheet_closed() -> void:
 		playing.clear()
 	if gazing != null:
 		_main.blink(_fold_sky)
+	if watching != null:
+		_main.blink(_end_watch, true)
 	if _talking >= 0:
 		_talking = -1
 		_letter.clear()
@@ -437,7 +442,7 @@ func _keep_crew(delta: float) -> void:
 		_tell_in = POSE_EVERY if walker.hero.walk_speed > 0.05 or walker.hero.is_hopping() else 0.5
 		_tell_friends(doing)
 	_calls.show_tray(doing == Crew.WALK and yard_idle() and floor_.id.is_empty())
-	_calls.visible = stage == null and gazing == null
+	_calls.visible = stage == null and gazing == null and watching == null
 	var heads := {_main.link.seat: walker.head() + walker.normal * 2.4}
 	for seat: int in crew.people:
 		heads[seat] = crew.head(seat)
@@ -1235,6 +1240,17 @@ func _process(delta: float) -> void:
 	if riding != null:
 		riding.update(delta)
 		return
+	if watching != null:
+		if _main.sheet() != null and not _main.sheet() is WatchSheet:
+			_end_watch()                  # 보는 사이에 다른 종이가 펴졌다(친구가 떠나자고 했다)
+			return
+		walker.update(delta)
+		if guest != null:
+			guest.update(delta)
+		folk.update(delta, walker.normal, -1)
+		_walk_friends(delta)
+		watching.update(delta)
+		return
 	walker.company = folk.ways()
 	walker.elbows = folk.rooms()
 	walker.shake = _ship.shake
@@ -1352,7 +1368,8 @@ func _refresh_walls() -> void:
 	if key != _walls_key:
 		_walls_key = key
 		walker.set_walls(spots)
-		folk.mind(walker.walls)
+		# 이웃은 숨은 물건을 밟고 서지 않는다. 주인공은 다가가 주워야 하므로 막지 않는다
+		folk.mind(walker.walls + _hidden.map(func(thing: Dictionary) -> Dictionary: return {"normal": thing["way"], "angle": 3.4 / RADIUS, "near": cos(3.4 / RADIUS)}))
 		_buried = _bury()
 
 
@@ -2035,7 +2052,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if resting >= 0 and _look_from_seat(event):
 		get_viewport().set_input_as_handled()
 		return
-	if _landing or gazing != null or riding != null or _main.overlay_open():
+	if _landing or gazing != null or riding != null or watching != null or _main.overlay_open():
 		return
 	if garden != null and not garden.kind.is_empty() and event.is_action_pressed("u360_use"):
 		put_down()
@@ -2767,6 +2784,53 @@ func _end_ride() -> void:
 	for node: Node3D in [walker, folk]:
 		node.visible = true
 	walker.camera.make_current()
+
+
+# ── 가만히 보기 ──
+
+func can_watch() -> bool:
+	return not _landing and not _digging and stage == null and gazing == null and riding == null and watching == null
+
+
+## 글과 단추를 걷고 행성을 구경한다. 이웃과 시간은 하던 대로 흐른다.
+func watch() -> void:
+	if not can_watch():
+		return
+	_hide_title()
+	_get_up()
+	watching = Watching.new()
+	add_child(watching)
+	watching.setup(world, walker.hero, folk.people, garden.things.values().map(func(thing: Dictionary) -> Vector2: return thing["flat"]) if garden != null else [],
+			walker.walls, walker.camera.global_transform)
+	watching.step()
+	watching.turned.connect(_next_scene)
+	_pins.show_pins([], watching.camera)
+	var sheet := WatchSheet.new()
+	sheet.setup_watch()
+	sheet.wants_next.connect(_next_scene)
+	_main.open_sheet(sheet, false)
+	_main.hud.set_quiet(2)
+
+
+func _next_scene() -> void:
+	_main.blink(func() -> void:
+		if watching != null and _main.sheet() is WatchSheet:
+			watching.step()
+	, true)
+
+
+## 걷던 자리로 돌아온다. 산이나 강을 보았으면 진짜 산과 강 이야기를 한 줄 들려준다
+func _end_watch() -> void:
+	if watching == null:
+		return
+	var told: bool = Land.has(_place) and (watching.seen.has("river") or watching.seen.has("peak"))
+	watching.finish()
+	remove_child(watching)
+	watching.queue_free()
+	watching = null
+	walker.camera.make_current()
+	if told and _main.sheet() == null:
+		_main.toast(Land.top(_place), "info")
 
 
 ## 이름표 말고 몸통을 눌러도 되는 물건들: [이름표 글쇠, 서 있는 평면 자리, 높이, 반 너비]

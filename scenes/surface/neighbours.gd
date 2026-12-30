@@ -12,6 +12,8 @@ const Footprint := preload("res://scenes/common/footprint.gd")
 const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.5
 const ELBOW := 1.0            ## 이웃끼리 비켜 서는 틈(m)
+const SHOULDER := 5.4        ## 춤추러 함께 달려올 때 서로 비켜 가는 거리(m)
+const GIVE_WAY := 8.0        ## 이만큼 달려도 못 닿았으면 더는 비키지 않고 제자리로 간다(초)
 const BRIDGE_ROOM := 11.0    ## 다리에서 이만큼 떨어져 선다(m)
 const AWAKE := 95.0          ## 이보다 먼 이웃은 딴청을 부려도 안 보이므로 가만히 둔다(m)
 const FIGURES := {
@@ -270,6 +272,10 @@ func _hurry(person: Dictionary, delta: float) -> bool:
 		else:
 			here = here.slerp(next, left / gap)
 			left = 0.0
+	if person["called"]:
+		person["late"] = float(person.get("late", 0.0)) + delta
+		if not route.is_empty() and person["late"] < GIVE_WAY:
+			here = _past_others(person["index"], here)
 	var before: Vector2 = person["flat"]
 	person["flat"] = PlanetMap.from_sphere(here)
 	if person["flat"].distance_to(before) > 0.001:
@@ -277,9 +283,22 @@ func _hurry(person: Dictionary, delta: float) -> bool:
 	return not route.is_empty()
 
 
+## 함께 달려오는 이웃을 비켜 간다. 마주 보고 멈추지 않게 조금 옆으로 민다
+func _past_others(index: int, here: Vector3) -> Vector3:
+	for other: Dictionary in people:
+		if other["index"] == index or not other["called"]:
+			continue
+		var there := way_of(other["index"])
+		if here.angle_to(there) * RADIUS < SHOULDER:
+			var away := (here - there).slide(there).normalized().rotated(there, 0.12)
+			here = (there + away * SHOULDER / RADIUS).normalized()
+	return here
+
+
 ## 춤추러 오라고 부른다. route 가 비었으면 그 자리에서 춘다.
 func summon(index: int, route: Array) -> void:
 	people[index]["called"] = true
+	people[index]["late"] = 0.0
 	people[index]["route"] = route
 
 

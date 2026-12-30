@@ -51,6 +51,8 @@ func _show_main() -> void:
 		acts.custom_minimum_size.x = 270
 		var go := Ui.action(Say.t("이어서 하기"), close, Ui.HEAD)
 		acts.add_child(go)
+		if _main.duel == null and _main.view != null and _main.view.has_method("can_watch") and _main.view.can_watch():
+			acts.add_child(Ui.button(Say.t("가만히 구경하기"), func() -> void: _main.view.watch()))
 		if _main.duel != null:
 			acts.add_child(Ui.button(Say.t("대결 그만두기"), func() -> void: _main.leave_duel()))
 			acts.add_child(Ui.para(Say.t("대결은 저장하지 않아요. 하던 여행은 그대로 있어요."), 270.0, Ui.SMALL, Ui.INK_SOFT))

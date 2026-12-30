@@ -10,6 +10,7 @@ const Footprint := preload("res://scenes/common/footprint.gd")
 const Company := preload("res://scenes/surface/company.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
+const DanceFloor := preload("res://scenes/surface/dance_floor.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
 
@@ -28,6 +29,8 @@ static func run(t: RefCounted) -> void:
 	_rack_front(t)
 	_arrive_together(t)
 	_hop_again(t)
+	_step_aside(t)
+	_round_dancer(t)
 
 
 ## 뜀의 길이가 달라도 마지막 한 박자 안에 누른 한 번만 받는다. 대화와 춤으로 넘어가면 버린다.
@@ -248,6 +251,61 @@ static func _bridge(t: RefCounted) -> void:
 	world.free()
 
 
+## 국장님이 물가로 산책해 있을 때 다리 끝에서 말을 걸면, 마른 자리를 우체국 뒤편으로 골라 건물을 한 바퀴 돌았다(4.7초, 2026-12-31).
+## 이웃 둘레를 따라 몇 걸음만 비켜선다.
+static func _step_aside(t: RefCounted) -> void:
+	t.suite("surface — 물가의 이웃에게 말을 걸면 집을 돌지 않고 비켜선다")
+	for case: Array in [[5, Vector2(-36.83, -50.31), Vector2(-31.1, -51.1)], [5, Vector2(-35.89, -48.62), Vector2(-28.0, -49.4)],
+			[50908, Vector2(-40.06, -49.36), Vector2(-46.8, -41.5)], [585877, Vector2(-33.77, -46.15), Vector2(-28.8, -43.52)]]:
+		var game: RefCounted = t.session(case[0], false)
+		t.teleport(game, "sol.earth")
+		var land: Dictionary = game.state()["colonies"]["sol.earth"]
+		var world := WorldScene.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(world)
+		world.build("sol.earth", {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()}, {"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var walker := _walker(world.walls(), case[2])
+		walker._world = world
+		var who := PlanetMap.normal_at(case[1].x, case[1].y)
+		walker.company = [who]
+		t.ok(not walker.dry_here(), "씨앗 %d: 물이나 다리 위에 서 있다" % case[0])
+		walker.walk_to(walker.talk_spot(who))
+		var goal: Vector3 = walker.goal
+		var steps := 0
+		while walker.distance_to(goal) > Walker.ARRIVE and steps < 200:
+			_step(walker, walker._next_stop(1.0 / 60.0))
+			steps += 1
+		t.ok(steps * STEP < 45.0 and walker.distance_to(who) < 13.0, "씨앗 %d: %.0f m만 걷고 이야기한다(이웃까지 %.1f m)" % [case[0], steps * STEP, walker.distance_to(who)])
+		walker.free()
+		world.free()
+
+
+## 춤추자고 부르면 이웃이 주인공의 몸속을 지나 반대편 자리로 왔다. 등 뒤로 돌아온다.
+static func _round_dancer(t: RefCounted) -> void:
+	t.suite("surface — 춤추러 오는 이웃이 주인공을 꿰뚫지 않는다")
+	var dancer := PlanetMap.normal_at(66.0, -5.0)
+	var front: Vector3 = Walker.tangent(Vector3.RIGHT, dancer)
+	var right := front.cross(dancer)
+	var worst := INF
+	var behind := true
+	for turn: int in range(24):
+		for far: float in [5.9, 12.0, 28.0]:
+			var out: Vector3 = front * cos(TAU * turn / 24.0) + right * sin(TAU * turn / 24.0)
+			var from := (dancer + out * far / PlanetMap.RADIUS).normalized()
+			for place: Vector2 in [Vector2(8.0, 0.0), Vector2(-8.0, 0.0), Vector2(4.8, -6.5)]:
+				var spot := (dancer + (right * place.x + front * place.y) / PlanetMap.RADIUS).normalized()
+				var here := from
+				var route: Array = DanceFloor.round_dancer(from, [spot], dancer, front, func(_way: Vector3) -> bool: return true)
+				# 앞에 있던 이웃만 앞을 지난다
+				if out.dot(front) < 0.05:
+					behind = behind and route.all(func(way: Vector3) -> bool: return (way - dancer).normalized().dot(front) < 0.72)
+				for next: Vector3 in route:
+					for part: int in range(0, 21):
+						worst = minf(worst, here.slerp(next, part / 20.0).angle_to(dancer) * PlanetMap.RADIUS)
+					here = next
+	t.ok(worst > 5.0, "가장 가까이 지날 때에도 %.1f m 떨어진다" % worst)
+	t.ok(behind, "카메라와 주인공 사이로 지나가지 않는다")
+
+
 ## 막대로 냇물에 들어가 바로 옆에서 말을 걸면, 이웃 곁의 마른 자리로 비켜선다(2026-12-30, 진짜 태블릿에서 허리까지 잠긴 첫 대화를 보았다).
 static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chief: Vector3) -> void:
 	var stood: Vector3 = walker.normal
@@ -264,7 +322,7 @@ static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chie
 				continue
 			wet += 1
 			walker.normal = walker.talk_spot(chief)
-			t.ok(walker.dry_here() and absf(walker.distance_to(chief) - 8.0) < 0.1, "물이나 다리 위에서 말을 걸면 마른 자리로 비켜선다(%.0f m, %d번째 쪽)" % [far, turn])
+			t.ok(walker.dry_here() and walker.distance_to(chief) > 6.3 and walker.distance_to(chief) < 12.1, "물이나 다리 위에서 말을 걸면 마른 자리로 비켜선다(%.0f m, %d번째 쪽)" % [far, turn])
 	t.ok(wet > 0, "국장님 곁에 냇물이 흐르는 세계에서 재 보았다(젖은 자리 %d곳)" % wet)
 	walker.normal = stood
 

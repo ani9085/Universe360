@@ -977,6 +977,8 @@ func _act(word: String) -> void:
 			var spot := Vector2(float(part[0]), float(part[1]))
 			view.walker.put(spot - spot.normalized() * float(part[2]), spot.normalized())
 			await wait(1.4)
+		"watch":
+			await _watch(value)
 		"place":
 			view.open_place()
 			await wait(0.7)
@@ -1403,7 +1405,20 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 			if options.has("ride"):
 				_main.view.ride()
 				await wait(float(options["ride"]))
+			if options.has("watch"):
+				await _watch(str(options["watch"]))
 	await wait(1.2)
+
+
+## watch=<장면>_<초>  가만히 보기. 장면을 고르지 않으면 첫 장면. 초를 5.6 넘게 주면 쪽지가 걷힌 모습
+func _watch(value: String) -> void:
+	if _main.sheet() != null:
+		_main.close_sheet()
+	_main.view.watch()
+	var pick := value.split("_")
+	if not pick[0].is_empty() and pick[0] != "watch":
+		_main.view.watching.step(pick[0])
+	await wait(float(pick[1]) if pick.size() > 1 else 2.0)
 
 
 ## stand=empty|route|stars|game(놀이 푯말의 종이) · lay|run|hide|seek(걸어 다니며). fuel=<상자> old(옮겨서 달라진 길) kinds games(고르는 쪽) note=<기록> friend(놀러 온 친구가 본 것)

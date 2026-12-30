@@ -42,6 +42,7 @@ const Demo := preload("res://src/core/demo.gd")
 const Cards := preload("res://src/home/cards.gd")
 const Postcard := preload("res://src/home/postcard.gd")
 const PostSheet := preload("res://scenes/ui/post_sheet.gd")
+const WatchSheet := preload("res://scenes/ui/watch_sheet.gd")
 const CardsSheet := preload("res://scenes/together/cards_sheet.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 
@@ -527,7 +528,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1318,6 +1319,70 @@ func _through_gate() -> void:
 
 
 ## 내 행성을 그림 엽서로 만들고, 메신저를 지난 것처럼 줄인 그림을 다시 읽어 놀러 갔다가, 답장을 받아 방명록에 적는다
+func _keep_still() -> void:
+	_note("■ 가만히 보기")
+	_move("sol.mars", true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var stood: Vector3 = view.walker.normal
+	_main.open_pause()
+	await _wait(0.5)
+	if not await _press("가만히 구경하기"):
+		return
+	await _wait(0.6)
+	var sheet: Control = _main.sheet()
+	if not _check(view.watching != null and sheet is WatchSheet and view.watching.camera.current, "쉬는 메뉴에서 연다"):
+		return
+	_check(await _until(func() -> bool: return not sheet.shown and not sheet.panel.visible, 8.0), "쪽지가 저절로 걷힌다")
+	_check(_main.hud.modulate.a < 0.05, "글과 단추가 하나도 없다")
+	await _shot("watch_quiet")
+	await _click(Vector2(700, 420))
+	await _wait(0.4)
+	_check(sheet.shown and sheet.panel.visible and view.watching.kind == "self" and _main.sheet() == sheet, "화면을 누르면 쪽지만 다시 나온다")
+	await _press("다음 장면")
+	_check(await _until(func() -> bool: return view.watching.kind != "self", 3.0), "다음 장면으로 넘어간다: %s" % view.watching.kind)
+	await _wait(0.8)
+	var kind: String = view.watching.kind
+	view.watching._seconds = view.watching.STAY - 0.3
+	_check(await _until(func() -> bool: return view.watching.kind != kind, 4.0), "시간이 지나면 저절로 넘어간다: %s → %s" % [kind, view.watching.kind])
+	await _wait(0.8)
+	if Touch.on:
+		sheet.wake()
+		await _wait(0.3)
+		await _press("돌아가기")
+	else:
+		await _key(KEY_ESCAPE)
+	_check(await _until(func() -> bool: return view.watching == null, 3.0) and _main.sheet() == null, "돌아온다")
+	await _wait(0.7)
+	_check(view.walker.camera.current and view.walker.normal.angle_to(stood) < 0.001 and is_zero_approx(view.world.clear_sky) and _main.hud.modulate.a > 0.95, "걷던 자리 그대로이다")
+	# '이곳은' 종이에서도 열고, 보는 사이에 다른 종이가 펴지면 그만둔다
+	view.open_place()
+	await _wait(0.5)
+	if await _press("가만히 구경하기"):
+		await _wait(0.5)
+		_check(view.watching != null, "'이곳은' 종이에서도 연다")
+		_main.open_pause()
+		await _wait(0.3)
+		_check(view.watching == null and view.walker.camera.current, "다른 종이를 펴면 구경을 그만둔다")
+		_main.close_sheet()
+		await _wait(0.3)
+	# 내 행성: 꾸민 곳을 돌아본다
+	_move(Own.PLANET, true, func(state: Dictionary) -> void:
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
+	await _landed()
+	await _wait(0.6)
+	view = _main.view
+	view.watch()
+	for _count: int in range(view.watching.kinds.size()):
+		view.watching.step()
+		await _wait(0.35)
+	_check(view.watching.seen.size() == view.watching.kinds.size(), "내 행성의 장면을 모두 지난다: %s" % [view.watching.kinds])
+	_main.close_sheet()
+	_check(await _until(func() -> bool: return view.watching == null, 3.0), "내 행성에서도 돌아온다")
+	await _wait(0.6)
+
+
 func _send_postcard() -> void:
 	_note("■ 그림 엽서")
 	var was := Cards.path
@@ -2525,6 +2590,7 @@ func _earth() -> void:
 	await _wait(0.3)
 	_check(_main.hud._prompt.visible, "가까이 가면 할 일이 뜬다")
 	await _key(KEY_F)
+	await _until(func() -> bool: return _main.sheet() != null, 5.0)      # 다리 끝에서 말을 걸면 마른 자리로 몇 걸음 비켜선 다음에 편다
 	await _wait(1.6)
 	_check(_main.sheet() != null and 0 in Schema.bond_of(_state(), Schema.EARTH)["greeted"], "F 로 말을 걸고 인사한다")
 	await _shot("talk")
@@ -2533,6 +2599,7 @@ func _earth() -> void:
 	await _wait(0.8)
 	_check(_main.sheet() == null and _session().missions.current(_state())["id"] == "greet_chief", "인사만 하고 돌아서면 할 일은 아직 첫 편지 받기다")
 	await _key(KEY_F)
+	await _until(func() -> bool: return _main.sheet() != null, 5.0)
 	await _wait(1.6)
 	await _shot("talk_again")
 	await _press("첫 편지 받기")

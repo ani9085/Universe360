@@ -654,8 +654,9 @@ func show_help(entries: Array) -> void:
 		group.add_child(Ui.text(entry[1]))
 		line.add_child(group)
 	_help.add_child(line)
-	_centre(_help)
 	_help.visible = true
+	_centre(_help)
+	_make_room.call_deferred()      # 단추 줄이 아직 제 폭이 아닐 수 있다. 글이 긴 말에서 지도 단추를 덮었다(2026-12-31)
 
 
 ## 글이 바뀌어도 늘 화면 가운데에 오도록 폭을 다시 잰다. lift: 화면 아랫변에서 떨어진 높이
