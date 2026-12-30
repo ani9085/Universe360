@@ -21,6 +21,8 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
+const LightSheet := preload("res://scenes/ui/light_sheet.gd")
+const WallClock := preload("res://src/core/wall_clock.gd")
 const Demo := preload("res://src/core/demo.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 
@@ -506,7 +508,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -738,6 +740,89 @@ func _demo_fly(target: String) -> bool:
 
 
 ## 주소가 지워진 편지: 국장님의 쪽지로 맡아서, 가방 속 이웃들과 견주고, 엉뚱한 곳과 맞는 곳에 차례로 보여 준 다음 우체국의 분류대에 꽂는다.
+## 빛은 검사가 돌리는 빠른 시간이 아니라 진짜 시계로 다녀온다
+func _really(done: Callable, seconds: float) -> bool:
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until and not done.call():
+		await _frame()
+	return done.call()
+
+
+func _light() -> void:
+	_note("■ 빛 편지")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		for place: String in ["sol.earth.moon", "proxima.b"]:
+			var bond := Schema.new_bond()
+			bond.merge({"greeted": [0], "plays": 1}, true)
+			state["bonds"][place] = bond
+		state["mail"] = 2
+		state["slips"] = []
+		state["light"] = {})
+	await _landed()
+	_check(await _until(func() -> bool: return _find("달에 부쳐 보기") != null, 14.0), "국장님이 빛 편지를 알려 준다")
+	await _wait(0.4)
+	await _shot("light_slip")
+	await _press("달에 부쳐 보기")
+	await _wait(1.0)
+	var sheet: Control = _main.sheet()
+	if not _check(sheet is LightSheet and sheet.page == "write", "달에 부칠 종이가 펼쳐진다"):
+		return
+	_check(sheet._go.disabled, "우표를 고르기 전에는 부칠 수 없다")
+	for number: int in range(3):
+		await _tap_cell(sheet._stamps[number].values()[number + 1])
+		await _wait(0.3)
+	await _shot("light_write")
+	var far: String = sheet._slip._rows.get_child(0).get_child(1).text
+	await _press("빛 우체통에 넣기")
+	_check(sheet.page == "way" and _state()["light"].has("sol.earth.moon"), "빛이 달로 떠난다")
+	_check(sheet._slip._rows.get_child(2).get_child(1).text == far, "부친 뒤에도 보관증의 거리가 같다: %s" % far)
+	await _shot("light_way")
+	_check(await _really(func() -> bool: return sheet.page == "here", 4.0), "진짜 시계로 4초 안에 달에서 답장이 온다")
+	await _wait(0.3)
+	await _press("답장 읽기")
+	await _wait(0.8)
+	_check(sheet.page == "reply" and int(_state()["light"]["sol.earth.moon"]["trips"]) == 1, "답장을 읽는다")
+	await _shot("light_reply")
+	await _press("다른 이웃 보기")
+	await _wait(0.6)
+	var met := func(place: String) -> bool: return not Schema.bond_of(_state(), place)["greeted"].is_empty()
+	_check(sheet.page == "list" and sheet._cards.size() == 13 and sheet._cards.keys().all(func(place: String) -> bool: return sheet._cards[place].disabled != met.call(place)),
+			"열세 곳이 보이고, 만난 곳만 고를 수 있다")
+	await _shot("light_list")
+	await _tap_cell(sheet._cards["proxima.b"])
+	await _wait(0.6)
+	for number: int in range(3):
+		await _tap_cell(sheet._stamps[number].values()[4 - number])
+		await _wait(0.3)
+	await _press("빛 우체통에 넣기")
+	await _wait(0.6)
+	LightSheet.folder = ProjectSettings.globalize_path("user://")
+	await _press("보관증을 그림으로 간직하기")
+	var kept := func() -> Array: return Array(DirAccess.get_files_at("user://")).filter(func(file: String) -> bool: return file.begins_with("DearUniverse-proxima-b-20"))
+	_check(await _really(func() -> bool: return not kept.call().is_empty(), 6.0), "보관증이 그림으로 남는다")
+	for file: String in kept.call():
+		var image := Image.load_from_file("user://" + file)
+		_check(image != null and image.get_width() == 1400 and image.get_height() > 900, "보관증 그림이 온전하다")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + file))
+	LightSheet.folder = ""
+	await _wait(0.6)
+	await _shot("light_kept")
+	_main.close_sheet()
+	WallClock.shift = 9.0 * 366.0 * 86400.0
+	_check(await _really(func() -> bool: return _main._light_told.has("proxima.b"), 6.0), "아홉 해 뒤에 켜면 프록시마의 답장이 왔다고 알린다")
+	await _wait(0.6)
+	await _shot("light_told")
+	await _key(KEY_B)
+	await _wait(0.8)
+	await _press("빛 편지 답장 읽기")
+	await _wait(0.8)
+	_check(_main.sheet() is LightSheet and _main.sheet().page == "reply" and _main.sheet().place == "proxima.b", "우표첩에서 답장을 편다")
+	await _shot("light_far")
+	WallClock.shift = 0.0
+	_main.close_sheet()
+	await _wait(0.4)
+
+
 func _lost() -> void:
 	_note("■ 주소가 지워진 편지")
 	var greet := func(state: Dictionary) -> void:
@@ -808,7 +893,8 @@ func _lost() -> void:
 	_check(await _until(func() -> bool: return int(_state()["lost"]["shelf"]) == 1, 3.0), "찾은 봉투를 분류대에 꽂는다")
 	await _wait(1.6)
 	await _shot("lost_rack")
-	await _wait(1.6)
+	await _wait(_main.view.OFFER_WAIT)
+	_check(not _main.overlay_open(), "분류대 앞에 서 있는 동안에는 국장님의 쪽지가 끼어들지 않는다")
 	_main.view.use()
 	await _wait(1.0)
 	await _shot("lost_shelf")
