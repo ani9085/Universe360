@@ -44,7 +44,8 @@ var _blocks: Array = []
 var _known: Dictionary = {}       ## 선의 열쇠 → 한 번 셈한 것. 바뀐 선과 그 둘레만 다시 셈한다
 var _slots: Dictionary = {}       ## 칸에 적힌 번호 → 선
 var _next_slot := 1
-var _rooms: Dictionary = {}
+var _rooms: Dictionary = {}       ## 큰 칸 → [[자리, 너비, 낮은 것도 비키는가, 선의 지문]]
+var _claims: Dictionary = {}      ## 선의 지문 → 그 선이 적힌 큰 칸들
 var _cells: Dictionary = {"stones": {}, "fence": {}, "brook": {}}      ## 종류 → 칸 → [Vector2i(선, 걸음)]
 var _pieces: Dictionary = {}      ## 모형 이름 → [[자리, 빛깔, 열쇠, 선의 열쇠, 돋아난 때]]
 var _shown: Dictionary = {}       ## 모형 이름 → 지난번에 그린 조각들
@@ -1027,28 +1028,55 @@ func blocked(way: Vector3, room: float) -> bool:
 	return false
 
 
-## 선들이 차지한 자리를 칸에 적어 둔다. 나무와 돌을 치우기 바로 앞에 한 번 부른다
-func map_room() -> void:
-	_rooms = {}
+## 선들이 차지한 자리를 칸에 적어 두고, 지난번과 달라진 칸들을 돌려준다. 나무와 돌을 치우기 바로 앞에 한 번 부른다
+func map_room() -> Dictionary:
+	var stale: Dictionary = {}
+	var live: Dictionary = {}
 	for line: Dictionary in _lines:
+		live[line["mark"]] = line
+	for mark_: int in _claims.keys():
+		if live.has(mark_):
+			continue
+		for key: Vector3i in _claims[mark_]:
+			stale[key] = true
+			_rooms[key] = _rooms[key].filter(func(spot: Array) -> bool: return spot[3] != mark_)
+			if _rooms[key].is_empty():
+				_rooms.erase(key)
+		_claims.erase(mark_)
+	for mark_: int in live:
+		if _claims.has(mark_):
+			continue
+		var line: Dictionary = live[mark_]
+		var mine: Dictionary = {}
 		for index: int in range(0, line["ways"].size(), 3):
 			if line["shut"][index] == 1:
 				continue
 			var way: Vector3 = line["ways"][index]
 			var wide: float = {"stones": PATH, "fence": 0.4, "lights": 1.6, "brook": maxf(BROOK, line["half"][index]) + 1.6 if line.has("half") else 0.0}[line["kind"]]
-			var here := Vector3i((way * RADIUS / ROOM).floor())
+			var spot: Array = [way, wide, line["kind"] in ["stones", "brook"], mark_]
+			var here := room_of(way)
 			for x: int in range(-1, 2):
 				for y: int in range(-1, 2):
 					for z: int in range(-1, 2):
-						var key := here + Vector3i(x, y, z)
-						if not _rooms.has(key):
-							_rooms[key] = []
-						_rooms[key].append([way, wide, line["kind"] in ["stones", "brook"]])
+						var key := Vector3i(here.x + x, here.y + y, here.z + z)
+						var list: Variant = _rooms.get(key)
+						if list == null:
+							_rooms[key] = [spot]
+						else:
+							list.append(spot)
+						mine[key] = true
+		_claims[mark_] = mine.keys()
+		stale.merge(mine)
+	return stale
+
+
+static func room_of(way: Vector3) -> Vector3i:
+	return Vector3i((way * RADIUS / ROOM).floor())
 
 
 ## 비켜 주어야 할 만큼 가까이 지나가는 선이 있는가. low 는 풀포기처럼 낮은 것: 울타리와 등불 줄 밑에는 그대로 둔다
 func covers(way: Vector3, room: float, low: bool = false) -> bool:
-	for spot: Array in _rooms.get(Vector3i((way * RADIUS / ROOM).floor()), []):
+	for spot: Array in _rooms.get(room_of(way), []):
 		if (spot[2] or not low) and way.distance_to(spot[0]) * RADIUS < room + float(spot[1]) + (0.2 if low else 1.0):
 			return true
 	return false

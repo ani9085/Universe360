@@ -3407,8 +3407,13 @@ func _measure_lines(each: float) -> void:
 	_send_key(KEY_W, true)
 	await _measure("걷기: 내 행성, 선 %.0f m" % garden.Lines.total(lines), each)
 	_send_key(KEY_W, false)
-	_session().dispatch({"type": "HOME_ERASE", "id": lines[-1]["id"]})
-	await _wait(0.5)
+	var last: Dictionary = lines[-1]
+	for turn: Array in [["지우기", {"type": "HOME_ERASE", "id": last["id"]}], ["다시 긋기", {"type": "HOME_DRAW", "kind": last["kind"], "points": last["pts"]}], ["또 지우기", {}]]:
+		var from := Time.get_ticks_usec()
+		_session().dispatch(turn[1] if not turn[1].is_empty() else {"type": "HOME_ERASE", "id": _state()["home"]["lines"][-1]["id"]})
+		garden.sync(_state(), false)
+		_note("  한 줄 %s %.1f ms" % [turn[0], (Time.get_ticks_usec() - from) / 1000.0])
+		await _wait(0.4)
 	garden.hold_pen("stones")
 	garden.touch_brush(Vector2(-70, -66))
 	var clock := [0.0]
