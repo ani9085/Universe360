@@ -9,6 +9,7 @@ const GRAINS := 13             ## 덩이 하나의 알갱이
 const WIDE := 3.5              ## 구름의 반지름
 const REACH := 1.0             ## 손이 닿는 반지름
 const SPARE := 0.14            ## 별이 되지 않고 행성 몫으로 남는 먼지
+const FLYING := Vector2(0.2, 0.08)      ## 한꺼번에 떨어지는 덩이는 별의 이 몫까지(처음, 붉은 별부터). 손을 떼면 이만큼만 더 모인다
 const RING := 2.45             ## 행성이 태어나는 자리
 const ORBIT := 0.32            ## 고리와 행성이 도는 빠르기(1초에 라디안)
 const GATHERS := 2.7           ## 고리가 되고 이만큼 지나면 한곳에 뭉치기 시작한다
@@ -25,6 +26,7 @@ var core := 0.12               ## 이만큼 가까이 오면 가운데에 먹힌
 var _count := 0
 var _room := 1                 ## 별이 다 먹을 수 있는 덩이의 수
 var _eaten := 0
+var _flying := 0               ## 지금 떨어지는 덩이의 수
 var _ring := -1.0              ## 고리가 된 지 몇 초. 별이 켜지기 전에는 -1
 var _ring_all := 1
 var _state := PackedByteArray()
@@ -127,6 +129,7 @@ func step(delta: float, right: Vector3, up: Vector3, hand: Vector2, way: Vector2
 		_ring += delta
 		lump += delta * ORBIT
 	var warm := smoothstep(0.06, 0.4, heap)
+	var most := maxi(roundi(_room * lerpf(FLYING.x, FLYING.y, smoothstep(0.02, 0.24, heap))), 1)
 	for index: int in range(_count):
 		var state := _state[index]
 		var at := index * 16
@@ -160,12 +163,13 @@ func step(delta: float, right: Vector3, up: Vector3, hand: Vector2, way: Vector2
 			if far <= core:
 				_vanish(index)
 				_eaten += 1
+				_flying -= 1
 				heap = clampf(float(_eaten) / _room, 0.0, 1.0)
 				continue
 		else:
 			turn += delta * (0.12 + 0.55 * heap) / (0.4 + far)
 			high *= 1.0 - minf(delta * 0.14 * heap, 0.5)
-			_felt[index] += delta * heap * 0.34 / (0.4 + far)
+			_felt[index] += delta * heap * 0.07 / (0.4 + far)
 		_far[index] = far
 		_turn[index] = turn
 		_high[index] = high
@@ -180,7 +184,11 @@ func step(delta: float, right: Vector3, up: Vector3, hand: Vector2, way: Vector2
 				off += push * (delta * near * 0.6)
 				_felt[index] += near * speed * delta * 0.55
 		if state == FREE and not ringed and _felt[index] >= _need[index] and _eaten < _room:
-			_state[index] = FALLING
+			if _flying < most:
+				_state[index] = FALLING
+				_flying += 1
+			else:
+				_felt[index] = _need[index] * 0.5         # 자리가 없으면 다시 저어야 한다. 줄을 세워 두면 손을 뗀 뒤에 한꺼번에 떨어진다
 		_off[index] = off * calm_down
 		var glow := clampf(1.25 - far, 0.0, 1.0) * warm
 		var tint := _tint[index].lerp(Color(HOT, 1.0), glow)

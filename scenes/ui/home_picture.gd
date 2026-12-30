@@ -27,6 +27,7 @@ var _away := -1.0                 ## 별까지의 거리(걸음). 바꾸면 미�
 var _lean := 0.0
 var _kind := ""
 var _ground := ""
+var _imagined: Dictionary = {}
 var _tween: Tween
 
 
@@ -78,13 +79,24 @@ func _ready() -> void:
 	_camera.make_current()
 
 
-## 고른 대로 다시 차린다. 바뀐 것만 새로 만든다
-func show_home(home: Dictionary) -> void:
+## 멀리서 곁으로 다가간다(planet_picture.gd 와 같다).
+func dive() -> void:
+	if Ui.Settings.value("calm"):
+		return
+	var near := _camera.position
+	_camera.position = near * 2.6
+	create_tween().tween_property(_camera, "position", near, 1.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+## 고른 대로 다시 차린다. 바뀐 것만 새로 만든다.
+## made: 내 별이 아니라 상상의 별이면 그 성질(far_stars.gd 의 traits). 빛깔과 무늬를 거기서 고른다
+func show_home(home: Dictionary, made: Dictionary = {}) -> void:
+	_imagined = made
 	var calm: bool = Ui.Settings.value("calm") or not is_inside_tree() or _away < 0.0
 	if _kind != home["star"]:
 		_kind = home["star"]
 		_dress_star(float(Own.STARS[_kind]["kelvin"]), float(STAR_SIZE[_kind]))
-	var ground := "%s|%d" % [Own.climate(home), int(Own.facing(home))]
+	var ground := "%s|%d|%d" % [Own.climate(home), int(Own.facing(home)), int(made.get("seed", 0))]
 	if ground != _ground:
 		_ground = ground
 		_dress_planet(home)
@@ -131,7 +143,7 @@ func _dress_star(kelvin: float, size_: float) -> void:
 
 func _dress_planet(home: Dictionary) -> void:
 	Ui.clear(_pole)
-	_paint = BodyStyle.material_of(ExoLooks.body_of(Own.traits_of(home)))
+	_paint = BodyStyle.material_of(ExoLooks.body_of(Own.traits_of(home) if _imagined.is_empty() else _imagined))
 	_spin = _ball(1.0, _paint)
 	_pole.add_child(_spin)
 	# 기울기를 볼 수 있게 축에 막대를 꽂는다

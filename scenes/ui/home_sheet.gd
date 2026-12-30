@@ -31,13 +31,15 @@ var _bands: Dictionary = {}
 var _typing := false              ## 이름을 직접 적는 중
 
 
-## star: 방금 먼지를 모아 켠 별
-func setup_home(main: Node, from: String = "star", star: String = "") -> void:
+## star: 방금 먼지를 모아 켠 별. like: 회전대에서 고른 상상의 별의 모습
+func setup_home(main: Node, from: String = "star", star: String = "", like: Dictionary = {}) -> void:
 	_main = main
 	var home: Dictionary = main.session.state()["home"]
 	draft = (Own.FIRST if home.is_empty() else home).duplicate(true)
 	if not star.is_empty():
 		draft["star"] = star
+	for key: String in ["star", "reach", "tilt", "moons", "words"]:
+		draft[key] = like.get(key, draft[key])
 	var words: int = int(draft["words"]) if Nicknames.known(int(draft["words"])) else Nicknames.any()
 	_mood = words / Nicknames.STEP
 	_thing = words % Nicknames.STEP

@@ -1,6 +1,6 @@
 extends RefCounted
 ## 항법 모듈. 계약: apply(state, command) -> {ok, code, message, state}, step(state) -> state
-## 명령: TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
+## 명령: TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE, GOAL, GOAL_TOLD
 ## 입력 상태는 수정하지 않는다. 실패하면 원래 상태를 그대로 돌려준다.
 
 const Say := preload("res://src/core/say.gd")
@@ -9,11 +9,13 @@ const Korean := preload("res://src/core/korean.gd")
 const Demo := preload("res://src/core/demo.gd")
 const Drift := preload("res://src/navigation/drift.gd")
 const Postage := preload("res://src/navigation/postage.gd")
+const Goal := preload("res://src/navigation/goal.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const Own := preload("res://src/content/own_world.gd")
 
 var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
 var postage: RefCounted                  ## 편지를 전하러 가는 길에 우체국이 우표값을 돕는 규칙
+var goal: RefCounted                     ## 목표로 꽂은 엽서
 
 var _catalog: RefCounted
 var _balance: RefCounted
@@ -28,6 +30,7 @@ func _init(catalog: RefCounted, balance: RefCounted, letters: RefCounted, worlds
 	_worlds = worlds
 	drift = Drift.new(catalog, balance, worlds, letters)
 	postage = Postage.new(balance, worlds)
+	goal = Goal.new(balance)
 
 
 ## 현재 위치에서 target_id 로 가는 우표값과 가능 여부. 표면에 있으면 이륙부터 함께 한다.
@@ -106,6 +109,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _set_target(state, command)
 		"SET_POSE":
 			return _set_pose(state, command)
+		"GOAL", "GOAL_TOLD":
+			return goal.apply(state, command)
 	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 
 
@@ -135,6 +140,8 @@ func step(state: Dictionary) -> Dictionary:
 		Schema.add_log(next, "ARRIVAL", Say.t("%s 도착했어요.") % (Say.named(_catalog.short_name(arrived)) + Say.t("에")), arrived)
 		if not gift.is_empty():
 			Schema.add_log(next, "HELP", gift, arrived)
+		if Goal.arrive(next, arrived):
+			Schema.add_log(next, "GOAL", Say.t("목표로 꽂아 둔 곳에 닿았어요! 엽서에 오늘의 소인을 찍었어요."), arrived)
 		if _letters != null:
 			_letters.grant(next, "arrive:%s" % arrived)
 	return next

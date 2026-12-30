@@ -10,6 +10,7 @@ const Hearts := preload("res://scenes/ui/hearts.gd")
 const PostageRow := preload("res://scenes/ui/postage_row.gd")
 const Envelope := preload("res://scenes/ui/envelope.gd")
 const FuelRocket := preload("res://scenes/ui/fuel_rocket.gd")
+const GoalSlip := preload("res://scenes/ui/goal_slip.gd")
 const ToolThing := preload("res://scenes/ui/tool_thing.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const Treasures := preload("res://src/content/treasures.gd")
@@ -43,6 +44,7 @@ var _task_title: Label
 var _task_hint: Label
 var _task_ways: Control        ## 우표값이 모자랄 때 하면 되는 일의 그림
 var _rocket: Control
+var _goal: Button                  ## 목표 쪽지
 var _prompt: PanelContainer
 var _prompt_text: Label
 var _help: PanelContainer
@@ -229,6 +231,8 @@ func _build_task() -> void:
 	_rocket = FuelRocket.new().setup(492.0)
 	_rocket.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_task.add_child(_rocket)
+	_goal = GoalSlip.new().setup(func() -> void: _main.open_planets(_goal.id, true))
+	_task.add_child(_goal)
 
 
 func _build_prompt() -> void:
@@ -328,7 +332,7 @@ func _build_tools() -> void:
 	_tools.minimum_size_changed.connect(_make_room)
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
-	_planets_tool = _tool("planet", Say.t("행성 도감"), "P", func() -> void: _main.open_planets())
+	_planets_tool = _tool("planet", Say.t("엽서 회전대"), "P", func() -> void: _main.open_planets())
 	_lost_tool = _tool("letter", Say.t("지워진 편지"), "L", func() -> void: _main.open_lost())
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
 	_stamps_tool = _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
@@ -424,6 +428,7 @@ func refresh(state: Dictionary) -> void:
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
+	_goal.refresh(_session, state, _kind.begins_with("surface") and not _dueling)
 	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다
@@ -491,7 +496,7 @@ func _refresh_task(state: Dictionary) -> void:
 	elif task.is_empty():
 		_task_title.text = Say.t("편지를 모두 전했어요")
 		var boxes: int = _session.balance.boxes(state).size()
-		_task_hint.text = Ui.keep(Say.t("행성 도감에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 행성 도감에서 다음 별을 골라요.") % boxes)
+		_task_hint.text = Ui.keep(Say.t("엽서 회전대에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 엽서 회전대에서 다음 별을 골라요.") % boxes)
 	else:
 		_task_title.text = Ui.keep(task["title"]) if state["ship"]["mode"] == Schema.FLIGHT else Say.tight(task["title"])
 		_task_hint.text = Ui.keep(task["hint"])

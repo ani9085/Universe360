@@ -36,7 +36,12 @@ func fuel_capacity() -> int:
 
 ## 연료 탱크 용량. 모든 곳의 친밀도 단계를 더한 만큼 커진다.
 func fuel_capacity_for(state: Dictionary) -> int:
-	return fuel_capacity() + total_levels(state) * int(_bond().get("capacity_per_level", 10))
+	return fuel_capacity() + total_levels(state) * fuel_capacity_step()
+
+
+## 친밀도 한 단계에 커지는 탱크
+func fuel_capacity_step() -> int:
+	return int(_bond().get("capacity_per_level", 10))
 
 
 # ── 친밀도 ──

@@ -77,7 +77,7 @@ static func _all_different(list: Array) -> bool:
 
 
 static func _book(t: RefCounted) -> void:
-	t.suite("exo — 행성 도감")
+	t.suite("exo — 이름으로 찾기")
 	for id: String in ExoWorlds.famous():
 		t.ok(Exo.has(id), "이름난 행성이 자료에 있다: %s" % id)
 	t.eq(Exo.search("케플러-186 f"), [Exo.id_of("Kepler-186 f")], "우리말 이름으로 찾는다")

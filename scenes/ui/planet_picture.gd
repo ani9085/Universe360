@@ -164,6 +164,15 @@ func _ready() -> void:
 		_system.follow(_camera)
 
 
+## 멀리서 곁으로 다가간다. 회전대에서 엽서를 고른 때에 쓴다.
+func dive() -> void:
+	if Ui.Settings.value("calm") or _system != null:
+		return
+	var near := _camera.position
+	_camera.position = near * 3.4
+	create_tween().tween_property(_camera, "position", near, 1.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
 func _process(delta: float) -> void:
 	if _spin != null and not Ui.Settings.value("calm"):
 		_spin.rotate_y(delta * 0.07)

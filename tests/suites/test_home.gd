@@ -378,11 +378,25 @@ static func _dust(t: RefCounted) -> void:
 			t.ok(cloud.grown >= 0.97, "남은 먼지는 모두 행성이 된다 (%.2f)" % cloud.grown)
 			cloud.free()
 		t.ok(absf(float(times[0][0]) - float(times[1][0])) < 2.0 and absf(float(times[0][1]) - float(times[1][1])) < 6.0, "느린 기기에서도 걸리는 시간이 같다: %s" % str(times))
+	# 모은 만큼 별이 정해지려면 손을 뗀 자리에 머물러야 하고, 별마다 고를 틈이 있어야 한다
+	for hurry: float in [1.5, 3.0, 5.0]:
+		var picked := _cloud(StarBirth.CLUMPS)
+		var spent := _swirl(picked, 90.0, hurry, 1.0 / 60.0, Own.GATHER["red"])
+		_swirl(picked, 8.0, 0.0, 1.0 / 60.0, 2.0)
+		t.eq(Own.star_of(picked.heap), "red", "빠르기 %.1f: 붉은 별에서 손을 떼면 8초 뒤에도 붉은 별이다 (%.2f)" % [hurry, picked.heap])
+		picked.free()
+		var steady := _cloud(StarBirth.CLUMPS)
+		spent = _swirl(steady, 90.0, hurry, 1.0 / 60.0, Own.GATHER["red"])
+		for star: String in ["orange", "yellow", "white"]:
+			var more := _swirl(steady, 90.0, hurry, 1.0 / 60.0, Own.GATHER[star], spent * hurry / 1.7)
+			t.ok(more > 2.5 and more < 25.0, "빠르기 %.1f: 계속 저어도 %s 까지 고를 틈이 있다 (%.1f초)" % [hurry, star, more])
+			spent += more
+		steady.free()
 	# 무거울수록 스스로 끌어당긴다. 조금 모으다 손을 떼도 붉은 별까지는 느리게 모인다
 	var seeded := _cloud(StarBirth.CLUMPS)
 	_swirl(seeded, 90.0, 3.0, 1.0 / 60.0, 0.3)
 	var had: float = seeded.heap
-	_swirl(seeded, 12.0, 0.0, 1.0 / 60.0, 2.0)
+	_swirl(seeded, 20.0, 0.0, 1.0 / 60.0, 2.0)
 	t.ok(seeded.heap > had + 0.03, "손을 떼어도 조금씩 더 끌려온다 (%.2f → %.2f)" % [had, seeded.heap])
 	still.free()
 	seeded.free()
