@@ -20,6 +20,9 @@ func setup_slip(session: RefCounted, kind: String = "neighbour") -> Control:
 	elif kind == "light":
 		words = [Say.t("이제 빛 편지를 부칠 수 있어요."), Say.t("진짜 빛의 빠르기로 다녀와요. 달에서는 3초면 답장이 온답니다."), Say.t("우표첩에서 언제든 부칠 수 있어요.")]
 		acts_ = [Say.t("달에 부쳐 보기"), Say.t("나중에 볼게요")]
+	elif kind == "home":
+		words = [Say.t("우리은하 건너편에 아직 이름 없는 별이 있어요."), Say.t("그 별을 골라 집배원님의 행성을 빚어 볼까요?"), Say.t("지도에서 언제든 다시 할 수 있어요.")]
+		acts_ = [Say.t("내 별 만들기"), Say.t("나중에 볼게요")]
 	setup("", WIDE, {"side": "bottom", "shade": false, "head": false})
 	var line := Ui.row(28)
 	body.add_child(line)

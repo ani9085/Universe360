@@ -1,0 +1,377 @@
+extends Node3D
+## 내 행성의 땅 위. 놓아 둔 물건과 햇빛 모으개, 행성 오르골을 세우고, 새 물건을 놓을 자리를 보여 준다.
+## 규칙은 src/home/home.gd 가 정한다. 여기서는 땅을 보고 물속과 가파른 비탈만 더 거른다.
+
+const Say := preload("res://src/core/say.gd")
+const Own := preload("res://src/content/own_world.gd")
+const Things := preload("res://src/content/home_things.gd")
+const Home := preload("res://src/home/home.gd")
+const Korean := preload("res://src/core/korean.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Footprint := preload("res://scenes/common/footprint.gd")
+const Clay := preload("res://scenes/common/clay.gd")
+const Sfx := preload("res://src/ui/sfx.gd")
+const Ui := preload("res://src/ui/ui_kit.gd")
+const Settings := preload("res://src/ui/settings.gd")
+
+const RADIUS := PlanetMap.RADIUS
+const REACH := 7.5                 ## 이만큼 다가서면 옮기거나 넣을 수 있다(물건의 가장자리에서 잰 거리)
+const AHEAD := 10.0                ## 걷는 이의 앞, 이만큼 떨어진 곳에 놓을 자리를 보여 준다
+const TILT := 0.9                  ## 물건을 든 동안 카메라가 내려다보는 각도. 낮게 보면 놓을 자리가 걷는 이의 등에 가린다
+const SUNK := [0.6, 0.9]           ## 비탈에서 키의 5분의 1보다 깊이 묻히면 놓지 않는다. 그 깊이의 가장 작은 값과 큰 값(m). 집이 더 기울면 위쪽에서 다가온 머리가 지붕에 닿는다
+const CIRCLES := 14                ## 물건 하나를 막는 원의 수. 등대처럼 울퉁불퉁한 것도 귀퉁이까지 막는다
+const LEANS := 0.35
+const GOOD := Color("#fff3cf")
+const BAD := Color("#e0705c")
+
+signal changed                     ## 세운 것이 바뀌어 지나갈 수 없는 자리도 바뀌었다
+
+var solid: Array = []              ## 놓아 둔 물건이 막는 자리(walls 와 같은 꼴)
+var fixed: Array = []              ## 처음부터 있는 [오르골, 햇빛 모으개]
+var things: Dictionary = {}        ## id → {node, flat, kind, at, turn, spin[[조각, 빠르기]]}
+var kind := ""                     ## 지금 놓으려는 물건. 비어 있으면 놓는 중이 아니다
+var moving := -1                   ## 옮기는 중인 물건의 번호. 새 물건이면 -1
+var turn := 0
+var flat := Vector2.INF
+var problem := ""                  ## 지금 자리에 놓을 수 없는 까닭
+var _session: RefCounted
+var _world: Node3D
+var _see: RefCounted
+var _ghost: Node3D
+var _mat: StandardMaterial3D
+var _ring: MeshInstance3D          ## 놓을 자리의 땅에 그리는 둥근 금
+var _ring_mat: StandardMaterial3D
+var _held := Vector2.INF           ## 손이나 마우스로 짚은 자리. 걸으면 다시 걷는 이의 앞을 따른다
+var _held_from := Vector2.INF
+var _spin: Array = []
+var _resting := false
+var _tilt := -1.0                  ## 물건을 들기 전에 내려다보던 각도
+var shape := ""                    ## 놓인 물건들의 짜임새. 이것이 바뀌면 지나갈 수 없는 자리도 다시 잰다
+
+
+func setup(session: RefCounted, world: Node3D, see: RefCounted) -> void:
+	_session = session
+	_world = world
+	_see = see
+	for spot: Array in [[world.WHEEL_MINE, world.wheel_at], [world.MAT_MINE, world.mat_at]]:
+		var node := Clay.prop(spot[0])
+		add_child(node)
+		node.transform = spot[1]
+		fixed.append(node)
+		_see.add(node)
+		_spin.append_array(_movers(node, spot[0]))
+	_mat = StandardMaterial3D.new()
+	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ring_mat = _mat.duplicate()
+	_ring_mat.no_depth_test = true
+	_ring = MeshInstance3D.new()
+	_ring.material_override = _ring_mat
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	add_child(_ring)
+	sync(session.state(), false)
+
+
+## 이 행성을 꾸밀 수 있는 사람인가. 함께 온 친구는 구경만 한다
+func mine() -> bool:
+	return not _session.visiting()
+
+
+## 상태에 맞춰 세우고 거둔다. 바뀐 것만 손댄다.
+func sync(state: Dictionary, lively: bool = true) -> void:
+	var home: Dictionary = state["home"]
+	var now := str(home.get("things", []))
+	if now == shape:
+		return
+	shape = now
+	var left := things.duplicate()
+	for thing: Dictionary in home.get("things", []):
+		var id: int = thing["id"]
+		left.erase(id)
+		var old: Dictionary = things.get(id, {})
+		if old.is_empty():
+			_stand(thing, lively)
+		elif old["at"] != thing["at"] or old["turn"] != thing["turn"]:
+			old["node"].queue_free()
+			_stand(thing, lively)
+	for id: int in left:
+		things[id]["node"].queue_free()
+		things.erase(id)
+	solid = []
+	for id: int in things:
+		solid.append_array(_circles(things[id]))
+	_world.make_room(things.values().map(func(one: Dictionary) -> Dictionary: return {"flat": one["flat"], "radius": float(Things.of(one["kind"])["room"]) * 0.1}))
+	changed.emit()
+
+
+func _stand(thing: Dictionary, lively: bool) -> void:
+	var made: Dictionary = Things.of(thing["kind"])
+	var spot := Home.spot(thing["at"])
+	if _world.is_wet(spot):
+		spot = _world.dry_near(spot)          # 다시 빚은 행성에서 그 자리가 물이 되었으면 가까운 마른 땅에 세운다
+	var node := Clay.prop(made["model"])
+	add_child(node)
+	var stood: Transform3D = _seat(thing["kind"], spot, thing["turn"])[0]
+	node.transform = stood
+	_see.add(node)
+	things[thing["id"]] = {"id": thing["id"], "node": node, "flat": spot, "kind": thing["kind"], "at": thing["at"], "turn": thing["turn"], "stood": stood, "spin": _movers(node, made["model"]), "tall": _tall(node) * float(made["size"])}
+	if lively and not Settings.value("calm"):
+		node.transform = Transform3D(stood.basis * 0.2, stood.origin)
+		node.create_tween().tween_property(node, "transform", stood, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _seat(what: String, spot: Vector2, turned: int) -> Array:
+	var made: Dictionary = Things.of(what)
+	return _world.seat(made["model"], spot, LEANS, Vector2.ZERO, TAU * turned / Home.TURNS, float(made["size"]))
+
+
+static func _movers(node: Node3D, model: String) -> Array:
+	var rig: Dictionary = Clay.bundle(model)["rig"]
+	return rig.get("turn", []).map(func(part: String) -> Array: return [node.get_node(part), float(rig["turn_speed"])])
+
+
+static func _tall(node: Node3D) -> float:
+	var top := 1.0
+	for skin: Node in node.find_children("*", "MeshInstance3D", true, false):
+		top = maxf(top, ((skin as MeshInstance3D).transform * (skin as MeshInstance3D).get_aabb()).end.y)
+	return top
+
+
+func _circles(one: Dictionary) -> Array:
+	var bare := Transform3D(one["stood"].basis.orthonormalized(), one["stood"].origin)
+	return Footprint.circles(Things.of(one["kind"])["model"], float(Things.of(one["kind"])["size"]), CIRCLES).map(func(circle: Array) -> Dictionary:
+		var at := PlanetMap.from_sphere(bare * Vector3(circle[0].x, 0.0, circle[0].y))
+		return {"flat": at, "way": PlanetMap.normal_at(at.x, at.y), "radius": float(circle[1]), "small": false, "item": {}}
+	)
+
+
+func _process(delta: float) -> void:
+	if Settings.value("calm"):
+		return
+	for mover: Array in _spin:
+		(mover[0] as Node3D).rotate_object_local(Vector3.UP, float(mover[1]) * delta)
+	for id: int in things:
+		for mover: Array in things[id]["spin"]:
+			(mover[0] as Node3D).rotate_object_local(Vector3.UP, float(mover[1]) * delta)
+
+
+# ── 할 수 있는 일 ──
+
+func uses(here: Vector2) -> Array:
+	var out: Array = []
+	var state: Dictionary = _session.state()
+	var box: float = here.distance_to(_world.wheel) / 9.0
+	if box < 1.0:
+		out.append({"kind": "music", "words": Say.t("행성 오르골 틀기"), "far": box})
+	if not mine():
+		return out
+	var sun: float = here.distance_to(_world.mat) / 10.0
+	if sun < 1.0:
+		var ready: int = _session.home.gathered(state)
+		out.append({"kind": "sun", "words": Say.t("햇빛 연료 %d 담기") % ready if ready > 0 else Say.t("햇빛 모으개 살펴보기"), "far": sun})
+	var near := nearest(here)
+	if near >= 0:
+		var one: Dictionary = things[near]
+		out.append({"kind": "thing", "index": near, "words": Say.t("%s 옮기기") % Things.name_of(one["kind"]), "far": 0.5 + _rim(one, here) / REACH * 0.5})
+	if _world.landmark != Vector2.INF and here.distance_to(_world.landmark) < 14.0:
+		out.append({"kind": "home", "words": Say.t("별과 행성 다시 빚기"), "far": 1.5})
+	return out
+
+
+## 물건의 가장자리까지 남은 거리(m)
+func _rim(one: Dictionary, here: Vector2) -> float:
+	return maxf(PlanetMap.normal_at(here.x, here.y).angle_to(PlanetMap.normal_at(one["flat"].x, one["flat"].y)) * RADIUS - float(Things.of(one["kind"])["room"]) * 0.1, 0.0)
+
+
+func nearest(here: Vector2) -> int:
+	var best := -1
+	var least := REACH
+	for id: int in things:
+		var rim := _rim(things[id], here)
+		if rim < least:
+			least = rim
+			best = id
+	return best
+
+
+func pins(walker: Node3D) -> Array:
+	var out: Array = []
+	var here: Vector2 = walker.flat()
+	if here.distance_to(_world.wheel) < 40.0:
+		out.append({"key": "music", "at": _high(_world.wheel, 11.0), "up": _high(_world.wheel, 0.0).normalized(), "words": Say.t("행성 오르골")})
+	if mine():
+		var ready: int = _session.home.gathered(_session.state())
+		if here.distance_to(_world.mat) < 40.0 or ready >= _session.home.fuel_most() / 2:
+			var pin := {"key": "sun", "at": _high(_world.mat, 9.5), "up": _high(_world.mat, 0.0).normalized(), "words": Say.t("햇빛 연료 %d") % ready if ready > 0 else Say.t("햇빛 모으개")}
+			if ready > 0:
+				pin.merge({"icon": "fuel", "ink": Ui.STAR_DEEP})
+			out.append(pin)
+	return out
+
+
+## 눌러서 다가갈 수 있는 것들 [이름표 글쇠, 자리, 높이, 반 너비]
+func bodies() -> Array:
+	var out: Array = [["music", _world.wheel, 10.0, 4.6]]
+	if not mine():
+		return out
+	out.append(["sun", _world.mat, 8.0, 4.0])
+	if _world.landmark != Vector2.INF:
+		out.append(["home", _world.landmark, 13.0, 5.0])
+	for id: int in things:
+		out.append(["g%d" % id, things[id]["flat"], things[id]["tall"], maxf(float(Things.of(things[id]["kind"])["room"]) * 0.08, 1.8)])
+	return out
+
+
+func _high(at: Vector2, up: float) -> Vector3:
+	return PlanetMap.to_sphere(at.x, at.y, _world.height_at(at.x, at.y) + up)
+
+
+# ── 놓기 ──
+
+## 물건을 손에 든다. id 를 주면 놓여 있던 것을 옮긴다
+func take(what: String, id: int = -1) -> void:
+	drop()
+	kind = what
+	moving = id
+	turn = things[id]["turn"] if id >= 0 else turn
+	_held = things[id]["flat"] if id >= 0 else Vector2.INF
+	_held_from = Vector2.INF
+	if id >= 0:
+		things[id]["node"].visible = false
+	_ghost = Clay.prop(Things.of(what)["model"])
+	add_child(_ghost)
+	for skin: Node in _ghost.find_children("*", "MeshInstance3D", true, false):
+		(skin as MeshInstance3D).material_overlay = _mat
+		(skin as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## 들고 있던 것을 내려놓지 않고 그만둔다. 옮기던 것은 제자리에 남는다
+func drop() -> void:
+	if moving >= 0 and things.has(moving):
+		things[moving]["node"].visible = true
+	if _ghost != null:
+		_ghost.queue_free()
+		_ghost = null
+	_ring.visible = false
+	kind = ""
+	_resting = false
+	moving = -1
+	flat = Vector2.INF
+	problem = ""
+
+
+## 막 놓은 다음. 걷거나 다른 땅을 짚을 때까지 손에 든 것을 감춘다(방금 놓은 것과 겹쳐 빨갛게 보이지 않게)
+func rest() -> void:
+	_resting = true
+	_ghost.visible = false
+	_ring.visible = false
+	problem = ""
+
+
+func rotate_ghost() -> void:
+	turn = (turn + 2) % Home.TURNS
+	Sfx.play("tick", 0.7)
+
+
+## 손끝이나 마우스가 짚은 땅에 놓을 자리를 둔다
+func point(at: Vector2, walker: Node3D) -> void:
+	if _resting and at.distance_to(flat) < 4.0:
+		return
+	_wake()
+	_held = at
+	_held_from = walker.flat()
+
+
+func _wake() -> void:
+	_resting = false
+	if _ghost != null:
+		_ghost.visible = true
+
+
+## 놓을 자리를 다시 잡는다. 걷는 이의 앞이거나, 짚어 둔 자리다.
+func aim(walker: Node3D) -> void:
+	if _ghost == null:
+		if _tilt >= 0.0:
+			walker.tilt = _tilt
+			_tilt = -1.0
+		return
+	if _tilt < 0.0:
+		_tilt = walker.tilt
+		walker.tilt = maxf(walker.tilt, TILT)
+	if _held_from == Vector2.INF:
+		_held_from = walker.flat()
+	if _resting:
+		if walker.flat().distance_to(_held_from) < 3.0:
+			return
+		_wake()
+	if _held == Vector2.INF or walker.flat().distance_to(_held_from) > 2.0:
+		_held = Vector2.INF
+		_held_from = walker.flat()
+		var ahead: Vector3 = (walker.normal + walker.heading * (AHEAD + float(Things.of(kind)["room"]) * 0.1) / RADIUS).normalized()
+		flat = PlanetMap.from_sphere(ahead)
+	else:
+		flat = _held
+	var seat := _seat(kind, flat, turn)
+	_ghost.transform = seat[0]
+	problem = why_not(kind, flat, turn, moving, float(seat[1]))
+	_mat.albedo_color = Color(GOOD if problem.is_empty() else BAD, 0.42)
+	_ring_mat.albedo_color = Color(Ui.PAPER if problem.is_empty() else BAD, 0.92)
+	_draw_ring(flat, float(Things.of(kind)["room"]) * 0.1 + 0.6)
+
+
+## 땅의 높낮이를 따라 도는 둥근 금. 위에서 내려다보아도 어디에 놓일지 보인다
+func _draw_ring(at: Vector2, wide: float) -> void:
+	const PARTS := 36
+	var up := PlanetMap.normal_at(at.x, at.y)
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	var front := up.cross(side)
+	var draw := SurfaceTool.new()
+	draw.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for index: int in range(PARTS + 1):
+		var way := side * cos(TAU * index / PARTS) + front * sin(TAU * index / PARTS)
+		for far: float in [wide, wide + 0.34]:
+			var spot := PlanetMap.from_sphere((up + way * far / RADIUS).normalized())
+			draw.add_vertex(PlanetMap.to_sphere(spot.x, spot.y, _world.height_at(spot.x, spot.y) + 0.12))
+	_ring.mesh = draw.commit()
+	_ring.visible = true
+
+
+## 그 자리에 놓을 수 없는 까닭. 규칙(home.gd)이 보는 것에 물과 비탈, 붙박이 물건을 더한다. sunk 를 모르면 -1
+func why_not(what: String, at: Vector2, turned: int = 0, own_id: int = -1, sunk: float = -1.0) -> String:
+	var words: String = _session.home.why_not(_session.state(), what, Home.pack(at), turned, own_id)
+	if not words.is_empty():
+		return words
+	if _world.is_wet(at):
+		return Say.t("물 위에는 놓을 수 없어요.")
+	if sunk < 0.0:
+		sunk = float(_seat(what, at, turned)[1])
+	if sunk > clampf(Footprint.tall(Things.of(what)["model"]) * float(Things.of(what)["size"]) * 0.2, SUNK[0], SUNK[1]):
+		return Say.t("너무 가팔라요. 조금 더 평평한 곳에 놓아요.")
+	var room := float(Things.of(what)["room"]) * 0.1
+	for spot: Array in [[_world.wheel, 5.0], [_world.mat, 6.0], [_world.landmark, 7.5]]:
+		if spot[0] != Vector2.INF and spot[0].distance_to(at) < room + float(spot[1]):
+			return Say.t("다른 물건과 겹쳐요. 조금 떨어진 곳에 놓아요.")
+	return ""
+
+
+## 지금 자리에 놓는다. 놓았으면 빈 글, 아니면 까닭
+func put() -> String:
+	if _resting or _ghost == null:
+		return ""
+	if not problem.is_empty():
+		Sfx.play("error", 0.6)
+		return problem
+	var command := {"type": "HOME_PUT", "kind": kind, "at": Home.pack(flat), "turn": turn} if moving < 0 else {"type": "HOME_MOVE", "id": moving, "at": Home.pack(flat), "turn": turn}
+	var done: Dictionary = _session.dispatch(command)
+	if not done["ok"]:
+		return done["message"]
+	Sfx.play("wood")
+	return ""
+
+
+func put_away(id: int) -> void:
+	drop()
+	if _session.dispatch({"type": "HOME_TAKE", "id": id})["ok"]:
+		Sfx.play("pop")

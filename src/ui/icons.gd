@@ -69,9 +69,10 @@ static func has_thing(name: String) -> bool:
 
 ## 모형을 찍은 물건 그림(흰 테를 두른 스티커)
 static func thing(name: String, empty: bool = false) -> Texture2D:
-	var id := "thing|%s%s" % [THINGS[name], "_empty" if empty else ""]
+	var file: String = THINGS.get(name, name)         # home_ 로 시작하는 것은 내 행성에 놓는 물건(home_things.gd)
+	var id := "thing|%s%s" % [file, "_empty" if empty else ""]
 	if not _cache.has(id):
-		_cache[id] = load("res://assets/things/%s%s.png" % [THINGS[name], "_empty" if empty else ""])      # 그리는 동안 사라지지 않게 쥐고 있는다
+		_cache[id] = load("res://assets/things/%s%s.png" % [file, "_empty" if empty else ""])      # 그리는 동안 사라지지 않게 쥐고 있는다
 	return _cache[id]
 
 

@@ -9,6 +9,7 @@ const Terrain := preload("res://src/colony/terrain_generator.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Looks := preload("res://scenes/surface/world_looks.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Own := preload("res://src/content/own_world.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 const StarField := preload("res://scenes/common/star_field.gd")
@@ -158,7 +159,7 @@ func _read_heights(seed: int, version: int) -> void:
 
 ## 집의 수. 외계행성 마을은 작다.
 func _village() -> int:
-	return 3 if Exo.has(id) else NEIGHBOURS
+	return 0 if id == Own.PLANET else (3 if Exo.has(id) else NEIGHBOURS)
 
 
 func _choose_places(seed: int, version: int, deposits: Array) -> void:
@@ -190,6 +191,11 @@ func _lay_scenery(plan: Dictionary) -> void:
 	for house: Dictionary in cottages:
 		var at: Vector2 = house["flat"]
 		_flatten(at, float(house["size"]) * 2.4, _ground_height(at.x, at.y))
+	if id == Own.PLANET:                  # 오르골과 햇빛 모으개는 밑이 넓어서, 비탈이면 한쪽이 뜬다
+		for name_: String in ["wheel", "road"]:
+			var at: Vector2 = plan["stands"].get(name_, Vector2.INF)
+			if at != Vector2.INF:
+				_flatten(at, 7.0, _ground_height(at.x, at.y))
 	scenery.settle(func(x: float, z: float) -> float: return height_at(x, z), float(look["water"]["level"]) if look.has("water") else -1000.0)
 	_carved = true
 	scenery.rest_bridges(func(x: float, z: float) -> float: return height_at(x, z))
@@ -980,6 +986,22 @@ const FACETS: Array = [Vector3(0, 1, 0), Vector3(0.894, 0.447, 0), Vector3(0.276
 		Vector3(-0.894, -0.447, 0), Vector3(-0.276, -0.447, -0.851), Vector3(0.724, -0.447, -0.526), Vector3(0, -1, 0)]
 
 
+const WHEEL_MINE := "orrery"          ## 내 행성에서 돌림판 자리에 서는 오르골
+const MAT_MINE := "solar"             ## 놀이 보따리 자리에 서는 햇빛 모으개
+const WHEEL_MINE_SCALE := 1.5
+const MAT_MINE_SCALE := 1.9
+
+
+## 내 행성에는 돌림판과 별길 문 대신 오르골과 햇빛 모으개가 선다.
+func _stand_mine(toward: Vector2) -> void:
+	mat = road_door
+	road_door = Vector2.INF
+	wheel_at = seat(WHEEL_MINE, wheel, 0.0, -wheel, 0.0, WHEEL_MINE_SCALE)[0]
+	_block(WHEEL_MINE, wheel_at, WHEEL_MINE_SCALE)
+	mat_at = seat(MAT_MINE, mat, 0.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - mat, 0.0, MAT_MINE_SCALE)[0]
+	_block(MAT_MINE, mat_at, MAT_MINE_SCALE)
+
+
 ## 행성 돌림판과 별길 문을 세우고 놀이 보따리를 편다. 자리는 건설 규칙과 함께 쓰는 Scenery 의 stands 를 따른다.
 ## 그 자리에 이미 시설이 있거나(전에 저장한 기지) 비어 있는 칸이 없던 곳에서는 길, 집, 광물 더미, 시설, 물을 피해 옆에서 찾는다.
 func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
@@ -1005,6 +1027,9 @@ func _find_wheel(stands: Dictionary, deposits: Array, buildings: Array) -> void:
 		road_way = road_door.normalized()
 	# 막 내려선 이의 어깨너머(카메라)에서 앞면이 보이게 세운다. 주인공 쪽만 보게 하면 지구에서는 옆날만 보였다.
 	wheel_at = seat("planetwheel", wheel, 0.0, toward.orthogonal() * STEP_OUT - toward * 14.0 - wheel, 0.0, WHEEL_SCALE)[0]
+	if id == Own.PLANET:
+		_stand_mine(toward)
+		return
 	_block("planetwheel", wheel_at, WHEEL_SCALE)
 	clear_spots.append({"flat": road_door, "radius": 4.6})
 	busy.append({"flat": road_door, "radius": 12.0})
@@ -1350,6 +1375,19 @@ func _clear(item: Dictionary) -> void:
 	if not item["gone"]:
 		item["gone"] = true
 		_resize(item, 0.0)
+
+
+## 내 행성에서 놓아 둔 물건 자리의 나무와 돌을 치우고, 물건을 거둔 자리에는 되돌려 놓는다. spots: [{flat, radius}]
+func make_room(spots: Array) -> void:
+	for item: Dictionary in _props:
+		var away: bool = spots.any(func(spot: Dictionary) -> bool: return gap(item["flat"], spot["flat"]) < float(spot["radius"]) + minf(float(item["wide"]), 5.5))
+		if away and not item["gone"]:
+			item["lent"] = true
+			_clear(item)
+		elif not away and item.get("lent", false):
+			item["lent"] = false
+			item["gone"] = false
+			_resize(item, 1.0)
 
 
 ## 행성을 한 바퀴 도는 길을 땅에 그리고 그 위의 것들을 치운다. axis 는 길이 도는 축, by 는 길을 빌린 놀이.

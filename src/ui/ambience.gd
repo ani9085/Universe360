@@ -8,6 +8,7 @@ const Synth := preload("res://src/ui/synth.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Own := preload("res://src/content/own_world.gd")
 const BED_LONG := 9.0
 const BED_BLEND := 1.5
 
@@ -126,6 +127,8 @@ func _ready() -> void:
 
 
 static func of(place: String) -> Array:
+	if place == Own.PLANET:
+		return FAR.get(Own.climate(Own.now()), QUIET)
 	if Exo.has(place):
 		return FAR.get(Exo.traits(place).get("climate", ""), QUIET)
 	return PLACES.get(place, QUIET)

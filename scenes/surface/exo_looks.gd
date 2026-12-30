@@ -4,6 +4,7 @@ extends RefCounted
 
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
+const Own := preload("res://src/content/own_world.gd")
 const BodyStyle := preload("res://scenes/space/body_style.gd")
 
 const SUN_KM := 695700.0
@@ -227,6 +228,22 @@ const OWN := {
 	"Kepler-51 d": [["#f0c4cc", "#fbe4e6", "#d48c9c", "#ffffff"], "#c87c8c", ["#7cb0d0", "#fbe6e6"], "#f6a89c", [], ["#e8aab8", "#ffffff"]],
 	"51 Peg b": [["#d4683c", "#f0a060", "#96382a", "#fbdca4"], "#7c3228", ["#74322c", "#f4a868"], "#ff9c50", [], ["#b85834", "#fbcc94"]],
 }
+## 내 행성의 빛깔. 물과 숲이 있는 행성은 철마다 옷을 갈아입는다(봄, 여름, 가을, 겨울)
+const MINE := {
+	"lava": [[["#5a4440", "#7c5b4e", "#33282a", "#b0714f"], "#a58474", ["#4a2824", "#d9835a"], "#ff944e", ["#9a2a0a", "#ffc058"], ["#45332f", "#a07a66"]]],
+	"desert": [[["#dba765", "#f0c98f", "#b47a48", "#f9e3b8"], "#bd8450", ["#7fa6b4", "#f4e2c2"], "#f2a068", [], ["#a3703f", "#f3d49e"]]],
+	"meadow": [
+		[["#8fb968", "#b5d385", "#6a924e", "#f0d6d8"], "#d8b98a", ["#6fb3d2", "#e6f1ec"], "#f6bfa0", ["#3a86a6", "#94cfd8"], ["#6f9c50", "#c7df8e"]],
+		[["#6ba14f", "#90bf64", "#4a7a3c", "#c2dc86"], "#cba674", ["#3f95c8", "#cfeaf0"], "#f4a878", ["#23708f", "#6ebccb"], ["#4c7f38", "#a2cc66"]],
+		[["#c39a4c", "#ddb868", "#8f7038", "#e79c5c"], "#a98455", ["#6f9fba", "#f0e4cf"], "#f09a5c", ["#3a6f84", "#93bcc0"], ["#a4672e", "#ecb058"]],
+		[["#dbe6ea", "#f1f6f8", "#a9bcc2", "#ffffff"], "#b6a48e", ["#86aac4", "#ecf2f4"], "#f0bfa4", ["#3d6c86", "#a4c8d4"], ["#9fb6a0", "#f4f8f8"]]],
+	"frost": [[["#e6eef4", "#f6fafc", "#b4cbdc", "#ffffff"], "#b4c8d6", ["#7ea8c6", "#e8f0f4"], "#f3c4a8", [], ["#9fc0d6", "#ffffff"]]],
+	"ice": [[["#cfe0ea", "#e9f2f7", "#8fb3c8", "#f8fcfe"], "#9fc0d0", ["#0c182c", "#22384e"], "#5a7f98", [], ["#8fc0da", "#f2fbff"]]],
+}
+const SWING := {23: 9.0, 50: 17.0, 90: 24.0}      ## 여름과 겨울에 해의 높이가 달라지는 폭(도). 그림이라 진짜 기울기보다 좁다
+const MOON_LOOKS: Array = [{"style": 0, "a": "#c4beb2", "b": "#dfd9cc", "c": "#8c867d", "seed": 3.1, "craters": 1.0}, {"style": 0, "a": "#d8ac8c", "b": "#ecccb0", "c": "#a87a60", "seed": 5.6, "craters": 0.7},
+		{"style": 5, "a": "#b8d0dc", "b": "#e2eef3", "c": "#7f9fb2", "seed": 1.9}]
+
 const BODIES := {
 	"lava": {"style": 5, "ground": true, "c": "#ff8a3c", "air": 0.35}, "scorched": {"style": 0, "ground": true, "craters": 0.7, "air": 0.1}, "desert": {"style": 0, "ground": true, "air": 0.4},
 	"dry": {"style": 9, "ground": true, "air": 0.5}, "meadow": {"style": 1, "sea": true, "air": 0.8}, "eyeball": {"style": 8, "ground": true, "air": 0.5}, "frost": {"style": 5, "ground": true, "air": 0.4},
@@ -240,9 +257,19 @@ static var _made: Dictionary = {}
 
 
 static func of(id: String) -> Dictionary:
-	if not _made.has(id):
-		_made[id] = _build(Exo.traits(id))
-	return _made[id]
+	var key := _key(id)
+	if not _made.has(key):
+		_made[key] = _build(_traits(id))
+	return _made[key]
+
+
+static func _traits(id: String) -> Dictionary:
+	return Own.traits() if id == Own.PLANET else Exo.traits(id)
+
+
+## 내 행성은 다시 빚거나 철이 바뀌면 모습도 달라진다
+static func _key(id: String) -> String:
+	return "%s#%s|%d" % [id, Own.shape(), Own.season()] if id == Own.PLANET else id
 
 
 static func forget() -> void:
@@ -256,6 +283,9 @@ static func _roll(made: Dictionary, salt: int) -> float:
 
 ## 그 행성의 빛깔 한 벌. 같은 날씨라도 행성마다 조금씩 다르게 옮긴다.
 static func palette(made: Dictionary) -> Array:
+	if made.has("own"):
+		var years: Array = MINE[made["climate"]]
+		return years[maxi(int(made["season"]), 0) % years.size()]
 	if OWN.has(made["official"]):
 		return OWN[made["official"]]
 	var sets: Array = PALETTES[made["climate"]]
@@ -301,13 +331,14 @@ static func _build(made: Dictionary) -> Dictionary:
 	var look := {
 		"inks": [papers[0], papers[1]], "board": papers[2], "ground": ground, "trail": [climate["trail"], colors[1]],
 		"sun": _sun(made, kelvin, star, light, float(climate["energy"])), "air": climate["air"], "air_height": climate["high"],
-		"dusk": colors[3], "landmark": "plinth", "house": HOUSES[kind],
+		"dusk": colors[3], "landmark": "starbox" if made.has("own") else "plinth", "house": HOUSES[kind],
 		"house_tint": _mix("#ffffff", colors[0][1], HOUSE_TINTS[kind]), "helmet": true,
 		"cover": [], "scatter": [], "motes": climate["motes"], "lamps": climate.get("lamps", false), "sky": _siblings(made),
 	}
 	var above: Array = colors[2]
 	if not airless:
-		look["day"] = [_mix(above[0], "#" + star.to_html(false), 0.10), _mix(above[1], "#" + star.to_html(false), 0.16)]
+		var tinge := 2.4 if made.has("own") else 1.0      # 내 별은 빛깔을 고른 보람이 있게 하늘에 더 짙게 비친다
+		look["day"] = [_mix(above[0], "#" + star.to_html(false), 0.10 * tinge), _mix(above[1], "#" + star.to_html(false), 0.16 * tinge)]
 	look["night"] = [_mix("#070c18", above[0], 0.10), _mix("#141c2e", above[0], 0.26)]
 	look["ambient"] = [_mix(_mix("#c4ccd4", above[1], 0.55), "#" + star.to_html(false), 0.2), 0.62 if not airless else 0.54]
 	look["ambient_night"] = [_mix("#7f97bd", above[0], 0.22), 0.54]
@@ -356,6 +387,8 @@ static func _sun(made: Dictionary, kelvin: float, star: Color, light: Color, ene
 	if degrees > 26.0:
 		way[1] = maxf(way[1], degrees * 0.55)      # 아주 큰 별이 땅에 반쯤 잠기지 않게
 	var sun := {"way": way, "grow": grow, "color": "#" + light.to_html(false), "energy": energy, "disc": "#" + star.to_html(false)}
+	if made.has("own") and int(made["season"]) >= 0:
+		way[1] = clampf(38.0 + float(SWING[int(made["tilt"])]) * [0.0, 1.0, 0.0, -1.0][int(made["season"])], maxf(16.0, degrees * 0.55), 64.0)
 	if made["pulsar"]:
 		sun["disc"] = "#dff3ff"
 		sun["color"] = "#c5e6ff"
@@ -368,6 +401,8 @@ static func _sun(made: Dictionary, kelvin: float, star: Color, light: Color, ene
 ## 같은 별을 도는 형제 가운데 가까운 둘을 하늘에 띄운다. 크기는 가장 가까워졌을 때의 진짜 폭에 grow 를 곱한다.
 static func _siblings(made: Dictionary) -> Array:
 	var near: Array = []
+	if made.has("own"):
+		return _moons(int(made["moons"]))
 	if made["away"] == null:
 		return near
 	for id: String in Exo.planets_of(Exo.host_index(made["id"])):
@@ -385,6 +420,16 @@ static func _siblings(made: Dictionary) -> Array:
 	for index: int in range(mini(near.size(), 2)):
 		var grow := clampf([6.0, 3.6][index] / float(near[index][0]), 1.0, 400.0)
 		out.append([near[index][1], [lerpf([-52.0, -8.0][index], [-26.0, 24.0][index], _roll(made, 51 + index)), lerpf(24.0, 44.0, _roll(made, 61 + index))], grow])
+	return out
+
+
+## 내 행성의 하늘에 뜨는 달. 크기의 차례는 셈한 그대로 두고 잘 보이게 키운다.
+static func _moons(count: int) -> Array:
+	var out: Array = []
+	for index: int in range(count):
+		var body_ := Own.body(Own.MOONS[index])
+		var degrees := rad_to_deg(2.0 * asin(clampf(float(body_["radius_km"]) / float(body_["orbit_radius_km"]), 0.0, 1.0)))
+		out.append([Own.MOONS[index], [[-46.0, 14.0, 54.0][index], [30.0, 47.0, 24.0][index]], clampf([6.0, 4.2, 3.0][index] / degrees, 1.0, 40.0)])
 	return out
 
 
@@ -417,7 +462,12 @@ static func folk(id: String, index: int, size: float) -> Array:
 
 ## 우주에서 본 모습(body_style.gd 의 한 칸)
 static func body(id: String) -> Dictionary:
-	var made := Exo.traits(id)
+	if id in Own.MOONS:
+		return MOON_LOOKS[Own.MOONS.find(id)]
+	return body_of(_traits(id))
+
+
+static func body_of(made: Dictionary) -> Dictionary:
 	var plan: Dictionary = BODIES[made["climate"]]
 	var colors := palette(made)
 	var ground: Array = colors[0]
@@ -441,13 +491,18 @@ static var _stamps: Dictionary = {}
 
 ## 도감에 꽂는 행성 우표. 크기의 차례와 날씨의 빛깔을 담는다.
 static func stamp(id: String, words: String) -> Dictionary:
-	if not _stamps.has(id):
-		_stamps[id] = _picture(id)
-	return {"title": words, "label": words, "stamp": {"inks": _stamps[id][0], "art": []}, "picture": _stamps[id][1]}
+	var key := _key(id)
+	if not _stamps.has(key):
+		_stamps[key] = _picture(id)
+	return {"title": words, "label": words, "stamp": {"inks": _stamps[key][0], "art": []}, "picture": _stamps[key][1]}
 
 
 static func _picture(id: String) -> Array:
-	var made := Exo.traits(id)
+	return picture_of(_traits(id))
+
+
+## 성질만으로 그린 행성 그림. 아직 빚는 중인 행성도 그린다.
+static func picture_of(made: Dictionary) -> Array:
 	var colors := palette(made)
 	var ground: Array = colors[0]
 	var climate: String = made["climate"]

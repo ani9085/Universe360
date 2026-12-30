@@ -7,6 +7,8 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const Korean := preload("res://src/core/korean.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Cosmos := preload("res://src/catalog/cosmos.gd")
+const Own := preload("res://src/content/own_world.gd")
+const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 
 const PATH := "res://data/cosmos/sights.json"
@@ -141,6 +143,8 @@ func _body(id: String, state: Dictionary) -> Dictionary:
 		var post: Dictionary = _session.bond.delivery(state)
 		if not post.is_empty() and post["to"] == id:
 			data["rows"].append([Say.t("편지"), (Say.t("%s에게 보여 줄 봉투가 있어요.") if post.get("shows", false) else Say.t("%s에게 전할 편지가 있어요.")) % post["to_name"]])
+		if id == Own.PLANET and Own.settled():
+			data["rows"].append([Say.t("한 해"), HomeSheet.year_text(Own.year_days(Own.now()))])
 		if worlds.has_world(id):
 			var known: bool = state["bonds"].has(id)
 			var points: int = Schema.bond_of(state, id)["points"]

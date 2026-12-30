@@ -6,6 +6,7 @@ extends Node3D
 
 const Say := preload("res://src/core/say.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Own := preload("res://src/content/own_world.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -83,6 +84,7 @@ var _land_words := ""            ## 막 닿은 곳에서 할 일(아래 가운�
 var _root_spots: Dictionary = {}
 var _help_key := ""
 var _quality_wait := 0.0
+var _own_turn := -1            ## 지금 화면의 내 별을 그린 때(own_world.gd 의 turn)
 
 
 func setup(session: RefCounted, ui: Control, main: Node) -> void:
@@ -200,6 +202,11 @@ func on_state(state: Dictionary) -> void:
 	place = now["body_id"]
 	if moved or landed_here:
 		_arrive(state)
+	elif system != null and system.root_id == Own.STAR and _own_turn != Own.turn:
+		var deep_now := _is_deep
+		_show_system(Own.STAR)              # 별을 다시 빚었거나 철이 바뀌었다
+		if deep_now:
+			_show_deep()
 	_mode = mode
 	_refresh_card()
 
@@ -313,7 +320,8 @@ func family_reach() -> float:
 
 
 func _show_system(root: String) -> void:
-	var fresh: bool = system == null or system.root_id != root
+	var fresh: bool = system == null or system.root_id != root or (root == Own.STAR and _own_turn != Own.turn)
+	_own_turn = Own.turn
 	if fresh:
 		if system != null:
 			remove_child(system)
@@ -424,6 +432,8 @@ func select(key: String, frame: bool = false) -> void:
 ## 앞뒤 목적지로 넘긴다(가까운 곳부터 차례로).
 func browse(step: int) -> void:
 	var all: Array = _session.balance.route_bodies()
+	if _own_shown():
+		all.append(Own.PLANET)
 	var at := all.find(pick)
 	if at < 0:
 		at = all.find(place)
@@ -778,6 +788,11 @@ func _marks_deep() -> Array:
 		if root != here_root and id != pick and mark["kind"] == "stop" and at.distance_to(root_at(here_root)) * deep.per_ly() < 0.12:
 			continue
 		out.append(mark)
+	if _own_shown() and (here_root == Own.STAR or root_at(Own.STAR).length() < edge or pick == Own.PLANET):
+		var mark := {"key": Own.PLANET, "at": deep.at(root_at(Own.STAR)), "words": _short(Own.PLANET) if Own.settled() else _short(Own.STAR), "kind": "stop", "icon": "star", "rank": 2.4, "radius": 0.0}
+		if here_root == Own.STAR:
+			mark.merge({"kind": "here", "note": Say.t("지금 여기"), "rank": 1.0}, true)
+		out.append(mark)
 	for level_: String in LEVELS:
 		var show: Array = LEVELS[level_]
 		if deep.zoom < show[0] or deep.zoom > show[1]:
@@ -832,8 +847,9 @@ func _refresh_card() -> void:
 		data["pick"] = func(planet: Array) -> void: select(Exo.id_in(star, planet), true)
 		data["note"] = Say.t("행성을 하나 고르면 그곳으로 떠날 수 있어요.")
 	if _session.balance.has_route(pick):
-		data["browse"] = pick in _session.balance.route_bodies()
-		data["card"] = func() -> void: _main.open_card(pick)
+		data["browse"] = pick in _session.balance.route_bodies() or pick == Own.PLANET
+		if pick != Own.PLANET:
+			data["card"] = func() -> void: _main.open_card(pick)
 		_add_actions(data, state)
 	card.show_card(data)
 	_land_words = ""
@@ -843,6 +859,9 @@ func _refresh_card() -> void:
 
 func _add_actions(data: Dictionary, state: Dictionary) -> void:
 	var here: bool = pick == place
+	if pick == Own.PLANET and not Own.settled():
+		data["action"] = {"words": Say.t("내 별로 만들기"), "call": _main.open_home}
+		return
 	if here and _mode == Schema.SURFACE:
 		data["action"] = {"words": Say.t("지도 접기"), "call": _main.close_map}
 	elif here and _session.worlds.is_relay(pick):
@@ -863,6 +882,13 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		data["action"] = {"words": Say.t("%s 떠나기") % Korean.josa(_short(pick), "으로"), "call": func() -> void: _main.depart(pick), "off": not quote["ok"]}
 		if quote["short"]:
 			data["second"] = {"words": Say.t("그래도 떠나기"), "call": func() -> void: _main.depart(pick, true)}
+	if pick == Own.PLANET and not data.has("second") and not _session.visiting():
+		data["second"] = {"words": Say.t("다시 빚기"), "call": _main.open_home}
+
+
+## 지도에 내 별 자리를 보일 때인가. 편지를 몇 통 전하기 전에는 보이지 않는다
+func _own_shown() -> bool:
+	return Own.settled() or (_session.home.open(_session.state()) and not _session.visiting())
 
 
 static func _postage_note(state: Dictionary, target: String, quote: Dictionary, village: bool) -> String:

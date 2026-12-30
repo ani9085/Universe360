@@ -24,6 +24,8 @@ const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
 const LostSheet := preload("res://scenes/ui/lost_sheet.gd")
 const LightSheet := preload("res://scenes/ui/light_sheet.gd")
+const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
+const Own := preload("res://src/content/own_world.gd")
 const LightMail := preload("res://src/content/light_mail.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
 const Homecoming := preload("res://scenes/ui/homecoming.gd")
@@ -478,6 +480,30 @@ func open_light(place: String = "") -> void:
 		place = here[0]
 	var made := LightSheet.new()
 	made.setup_light(self, place)
+	open_sheet(made)
+
+
+## 내 별을 고르고 행성을 빚는다. 이미 있으면 지금 모습에서 시작해 다시 빚는다.
+func open_home() -> void:
+	if session.visiting():
+		toast(Shared.refusal("HOME_MAKE"))
+		return
+	if not session.home.open(session.state()):
+		toast(Say.t("편지를 조금 더 전하면 내 별을 가질 수 있어요."))
+		return
+	var ground := Own.key(Own.PLANET) + Own.shape()
+	var made := HomeSheet.new()
+	made.setup_home(self)
+	made.made.connect(func() -> void:
+		close_sheet()
+		if _view_kind != "surface:" + Own.PLANET:
+			show_on_map(Own.PLANET)
+		elif ground != Own.key(Own.PLANET) + Own.shape():
+			# 서 있던 땅이 바뀌었다. 있던 자리에서 새 땅을 다시 짓는다
+			var step: Dictionary = view.under_map()
+			_view_kind = ""
+			_apply_screen(session.state(), false, step)
+	)
 	open_sheet(made)
 
 
