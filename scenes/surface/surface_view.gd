@@ -627,8 +627,9 @@ func _fill_title(first: bool, current: Control) -> void:
 	current.position.x = center - current.size.x * 0.5
 
 
+## 폭은 실제로 쓰는 크기로 잰다. 크게 키워서 재면 엔진이 글자마다 그 크기의 그림을 만들어 끝까지 쥐고 있다(글자 하나에 2MB).
 static func _arrival_line(said: String, wide: float) -> Label:
-	if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", 1000, wide * 1000.0 / Ui.BODY) < 1000):
+	if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", Ui.BODY, wide) < Ui.BODY):
 		return Ui.para(said, wide - 60.0)
 	return Ui.text(said)
 

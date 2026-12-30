@@ -1042,15 +1042,21 @@ func _find_rack(busy: Array, plants: Array, kept: Vector2) -> void:
 
 
 ## 땅의 셰이더. 그 세계의 무늬와 길과 산만 담는다(까닭은 ground.gdshaderinc). hill 이 -1 이면 산이 없다.
+## 최근에 간 몇 곳의 것만 쥔다. 휴대 기기에서는 칩에 맞게 옮긴 코드가 한 곳에 10MB쯤이라, 다 쥐면 세계를 돌수록 앱이 무거워진다.
+const INKS := 3
 static var _ground_inks := {}
 
 static func ground_shader(style: int, trail: int, hill: int) -> Shader:
 	var key := Vector3i(style, trail, hill)
-	if not _ground_inks.has(key):
-		var ink := Shader.new()
+	var ink: Shader = _ground_inks.get(key)
+	if ink == null:
+		ink = Shader.new()
 		ink.code = "shader_type spatial;\n#define STYLE %d\n#define TRAIL %d\n#define HILLS %d\n#define HILL_KIND %d\n" % [style, trail, int(hill >= 0), maxi(hill, 0)] + GroundInk.code
-		_ground_inks[key] = ink
-	return _ground_inks[key]
+	_ground_inks.erase(key)          # 방금 쓴 것이 맨 뒤로 간다
+	_ground_inks[key] = ink
+	while _ground_inks.size() > INKS:
+		_ground_inks.erase(_ground_inks.keys()[0])
+	return ink
 
 
 ## 가까운 고리부터, 그 고리에서는 앞에 적은 쪽부터 빈 자리를 찾는다. 없으면 첫 자리

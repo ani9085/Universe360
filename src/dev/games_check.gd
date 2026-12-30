@@ -34,6 +34,7 @@ var _unseen := 0.0              ## 이번 판에서 주인공이 땅에 가려 �
 var _wrong := {}                ## 다른 말로 볼 때 남은 우리말과 잘린 글
 var _seed := 0                  ## --seed=<번호>. 없으면 켤 때마다 다른 세계다. 실패한 세계를 다시 부를 수 있게 늘 적어 둔다
 var _tiers := 3                 ## --tiers=1 이면 쉬운 것만. 여러 세계를 빨리 훑을 때 쓴다
+var _again := 1                 ## --again=<수>. 고른 놀이를 되풀이하며 판마다 메모리를 적는다. 새는 것을 찾을 때 쓴다
 var _hero := ""                ## --hero=haru 처럼 실패한 판의 집배원도 그대로 고를 수 있다
 
 
@@ -50,6 +51,8 @@ func setup(main: Node, argument: String) -> void:
 			_tiers = int(tiers) if tiers.is_valid_int() else -1
 		elif word.begins_with("--hero="):
 			_hero = word.trim_prefix("--hero=")
+		elif word.begins_with("--again="):
+			_again = maxi(int(word.trim_prefix("--again=")), 1)
 
 
 static func _known(part: String) -> bool:
@@ -80,7 +83,10 @@ func _ready() -> void:
 		if not _only.is_empty() and id not in _only:
 			continue
 		for tier: int in range(_tiers):
-			await _try(id, tier)
+			for round_: int in range(_again):
+				await _try(id, tier)
+				if _again > 1:
+					_weigh(id)
 	for part: int in range(4):                                  # duo1 … duo4 로 나누어 함께 돌릴 수 있다
 		if _only.is_empty() or "duo" in _only or "duo%d" % (part + 1) in _only:
 			for number: int in range(part, PAIRS.size(), 4):
@@ -129,6 +135,14 @@ func _done() -> void:
 		queue_free()
 		return
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## 지금 쥐고 있는 것. 판을 거듭해도 물건과 마디의 수는 그대로여야 한다. 메모리는 편집기판에서만 재어진다
+func _weigh(id: String) -> void:
+	var of := func(what: Performance.Monitor) -> float: return Performance.get_monitor(what)
+	print("쥔 것  %-14s 메모리 %.1f MB  물건 %d  자원 %d  마디 %d  고아 %d  그림 %.0f MB" % [id, of.call(Performance.MEMORY_STATIC) / 1048576.0,
+			of.call(Performance.OBJECT_COUNT), of.call(Performance.OBJECT_RESOURCE_COUNT), of.call(Performance.OBJECT_NODE_COUNT),
+			of.call(Performance.OBJECT_ORPHAN_NODE_COUNT), of.call(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 
 
 func _try(id: String, tier: int, place: String = "", pair: bool = false, team: bool = false) -> void:

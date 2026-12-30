@@ -2,6 +2,7 @@ extends RefCounted
 ## 종이와 쪽지: 읽는 종이가 펼쳐져 있는 동안에는 소식이 위를 덮지 않고, 덮은 다음에 한 번씩만 나온다.
 
 const Main := preload("res://scenes/main/main.gd")
+const Ui := preload("res://src/ui/ui_kit.gd")
 const Pins := preload("res://scenes/ui/pins.gd")
 const Toasts := preload("res://scenes/ui/toasts.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
@@ -366,6 +367,26 @@ static func _slips(t: RefCounted) -> void:
 			slip.free()
 			t.eq(Node.get_orphan_node_ids().size(), before, "행성 카드를 접으면 덧붙임이 있어도 첫 줄이 남지 않는다")
 	card.free()
+	# 글자를 아주 크게 재기만 해도 엔진은 그 크기의 그림을 글자마다 만들어 쥔다. 세계를 돌수록 메모리가 수백 MB씩 늘었다.
+	SurfaceView._arrival_line(long + "\n두꺼운 얼음 밑에 바다가 있어요.", 420).free()
+	var biggest := 0
+	for kind: String in Ui._fonts:
+		biggest = maxi(biggest, _biggest(Ui._fonts[kind]))
+	t.ok(biggest > 0 and biggest <= 200, "글자를 200보다 크게 그려 쥐고 있지 않다(가장 큰 것 %d)" % biggest)
+
+
+## 글꼴과 그 뒤를 받치는 글꼴이 지금까지 그려 둔 글자 가운데 가장 큰 크기
+static func _biggest(face: Font) -> int:
+	var out := 0
+	if face is FontVariation and face.base_font != null:
+		out = _biggest(face.base_font)
+	elif face is FontFile:
+		for slot: int in range(face.get_cache_count()):
+			for size: Vector2i in face.get_size_cache_list(slot):
+				out = maxi(out, size.x)
+	for more: Font in face.fallbacks:
+		out = maxi(out, _biggest(more))
+	return out
 
 
 static func _fresh(t: RefCounted) -> void:
