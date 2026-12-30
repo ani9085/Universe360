@@ -1070,6 +1070,7 @@ func _draw_paths() -> void:
 	await _wait(0.4)
 	var kinds: Array = _state()["home"]["lines"].map(func(line: Dictionary) -> String: return line["kind"])
 	_check(kinds == ["brook", "stones", "lights"] and garden.laid.gates == 0, "울타리를 눌러 지운다: %s" % [kinds])
+	_check(_same_afresh(garden), "고쳐 가며 놓은 것이 처음부터 놓은 것과 같다")
 	await _shot("lines_rubbed")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
@@ -1095,6 +1096,15 @@ func _draw_paths() -> void:
 	await _landed()
 	await _wait(0.6)
 	_check(str(_state()["home"]["lines"]) == before and _main.view.garden.laid.decks.size() == 1, "돌아와도 그은 것이 그대로 있다")
+
+
+## 바뀐 선만 다시 셈해 놓은 모습이, 모두 걷고 처음부터 놓은 모습과 같은가
+func _same_afresh(garden: Node3D) -> bool:
+	var now: int = garden.laid.print_of()
+	garden.laid.sync([], [])
+	garden.shape = ""
+	garden.sync(_state(), false)
+	return garden.laid.print_of() == now
 
 
 ## 선을 그어 볼 만한 들이 펼쳐진 쪽. 강과 언덕의 자리는 여행마다 다르다. 없으면 -1
@@ -3293,6 +3303,9 @@ func _run_perf() -> void:
 		_send_key(KEY_W, true)
 		await _measure("걷기: " + _session().worlds.title(place), each)
 		_send_key(KEY_W, false)
+	if only.has("lines"):
+		await _measure_mine(each, true)
+		return
 	if only.has("mine"):
 		await _measure_mine(each)
 	if only.has("rack"):
@@ -3324,7 +3337,24 @@ func _run_perf() -> void:
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, size])
 
 
-func _measure_mine(each: float) -> void:
+func _measure_mine(each: float, lines: bool = false) -> void:
+	if not lines:
+		await _measure_things(each)
+		return
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["world_seed"] = 11
+		state["colonies"].erase(Own.PLANET)
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1, "things": [], "lines": []})
+	_move(Own.PLANET, true)
+	await _wait(3.4)
+	_main.view.walker.put(Vector2(-20, -30), Vector2(0.7, 0.7))
+	_send_key(KEY_W, true)
+	await _measure("걷기: 내 행성, 빈 땅", each)
+	_send_key(KEY_W, false)
+	await _measure_lines(each)
+
+
+func _measure_things(each: float) -> void:
 	_move(Schema.EARTH, false, func(state: Dictionary) -> void: state["home"] = {})
 	await _wait(2.0)
 	_main.gather_star()
@@ -3346,6 +3376,50 @@ func _measure_mine(each: float) -> void:
 		_send_key(KEY_W, true)
 		await _measure("걷기: 내 행성, 놓은 물건 %d개" % _state()["home"]["things"].size(), each)
 		_send_key(KEY_W, false)
+
+
+## 그을 수 있는 만큼 다 그은 행성: 놓는 데 걸리는 시간, 그 위를 걸을 때, 긋고 있을 때
+func _measure_lines(each: float) -> void:
+	var garden: Node3D = _main.view.garden
+	for turn: int in range(12):
+		var kind: String = ["stones", "brook", "fence", "lights"][turn % 4]
+		var points: Array = []
+		for step: int in range(26):
+			var at := step * 5.0
+			var flat := Vector2(at - 62.0, turn * 11.0 - 60.0 + 7.0 * sin(at * 0.07 + turn)) if turn % 2 == 0 else Vector2(turn * 11.0 - 60.0 + 7.0 * sin(at * 0.07 + turn), at - 62.0)
+			points.append(garden.Home.pack(flat))
+		_session().dispatch({"type": "HOME_DRAW", "kind": kind, "points": points})
+	var lines: Array = _state()["home"]["lines"]
+	await _wait(1.0)
+	_note("  선 가운데 고쳐 가며 놓은 것이 처음부터 놓은 것과 %s" % ("같다" if _same_afresh(garden) else "다르다"))
+	for cold: bool in [true, false]:
+		if cold:
+			garden.laid.sync([], [])
+		garden.shape = ""
+		var from := Time.get_ticks_usec()
+		garden.sync(_state(), false)
+		_note("선 %d줄(%.0f m) %s 놓기 %.1f ms, 조각 %d개" % [lines.size(), garden.Lines.total(lines), "처음부터" if cold else "하나 바뀌어 다시", (Time.get_ticks_usec() - from) / 1000.0, garden.laid.count()])
+	for part: Array in [["선 조각", garden._lay.bind(false)], ["칸 적기", garden.laid.map_room], ["비켜 주기", _main.view.world.make_room.bind([])], ["벽 다시 세기", _main.view._refresh_walls]]:      # 어디에 시간이 드는지
+		var from := Time.get_ticks_usec()
+		part[1].call()
+		_note("  선 가운데 %s %.1f ms" % [part[0], (Time.get_ticks_usec() - from) / 1000.0])
+	_main.view.walker.put(Vector2(-20, -30), Vector2(0.7, 0.7))
+	_send_key(KEY_W, true)
+	await _measure("걷기: 내 행성, 선 %.0f m" % garden.Lines.total(lines), each)
+	_send_key(KEY_W, false)
+	_session().dispatch({"type": "HOME_ERASE", "id": lines[-1]["id"]})
+	await _wait(0.5)
+	garden.hold_pen("stones")
+	garden.touch_brush(Vector2(-70, -66))
+	var clock := [0.0]
+	var pull := func() -> void:
+		clock[0] += get_process_delta_time()
+		garden.draw_to(Vector2(-70 + clock[0] * 26.0, -66 + 6.0 * sin(clock[0] * 2.0)))
+	get_tree().process_frame.connect(pull)
+	await _measure("긋기: 다른 선 %.0f m 가 놓인 곳에서" % garden.Lines.total(_state()["home"]["lines"]), minf(each, 5.0))
+	get_tree().process_frame.disconnect(pull)
+	garden.forget_stroke()
+	garden.hold_pen("")
 
 
 ## 엽서 회전대: 펴는 데 걸리는 시간, 층마다 돌고 있을 때, 한 장 앞에 멈춰 그림이 움직일 때

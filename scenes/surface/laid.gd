@@ -38,19 +38,24 @@ var decks: Array = []             ## 시내에 놓인 다리 {way, along, side, 
 var bars: Array = []              ## 울타리의 가로대 [방향, 방향]
 var gates := 0
 var _world: Node3D
-var _lines: Array = []            ## 놓은 선 {id, kind, ways, flats, high, water, top, shut, half, level}
+var _lines: Array = []            ## 놓은 선 {kind, key, root, ways, high, water, shut, half, level, …}
+var _ids: Dictionary = {}         ## 선의 열쇠 → 규칙이 붙인 번호
 var _blocks: Array = []
-var _known: Dictionary = {}
+var _known: Dictionary = {}       ## 선의 열쇠 → 한 번 셈한 것. 바뀐 선과 그 둘레만 다시 셈한다
+var _slots: Dictionary = {}       ## 칸에 적힌 번호 → 선
+var _next_slot := 1
 var _rooms: Dictionary = {}
-var _cells: Dictionary = {}       ## 종류 → 칸 → [Vector2i(선, 걸음)]
-var _pieces: Dictionary = {}      ## 모형 이름 → [[자리, 빛깔, 열쇠, 선 번호]]
+var _cells: Dictionary = {"stones": {}, "fence": {}, "brook": {}}      ## 종류 → 칸 → [Vector2i(선, 걸음)]
+var _pieces: Dictionary = {}      ## 모형 이름 → [[자리, 빛깔, 열쇠, 선의 열쇠, 돋아난 때]]
+var _shown: Dictionary = {}       ## 모형 이름 → 지난번에 그린 조각들
+var _made: Dictionary = {}        ## 지금 놓고 있는 선이 만든 것 {pieces, decks, bars, solid, bulbs, gates}
 var _many: Dictionary = {}        ## 모형 이름 → MultiMeshInstance3D
 var _flows: Dictionary = {}       ## 시내의 열쇠 → 마디
 var _planks: MeshInstance3D
 var _planks_key := ""
-var _born: Dictionary = {}
+var _born: Dictionary = {}        ## 조각의 열쇠 → 돋아난 때. 긋는 동안 다시 놓여도 또 돋아나지 않게
 var _growing: Array = []
-var _marked := -1
+var _marked := ""
 var _bulbs: Array = []
 var _lamps: Array = []
 var _lamp_wait := 0.0
@@ -76,35 +81,60 @@ func brook_kind() -> String:
 
 # ───────────────────────── 놓기 ─────────────────────────
 
+const STAGES: Array = ["brook", "stones", "fence", "lights"]      ## 놓는 차례. 뒤에 놓는 것이 앞의 것을 보고 비켜 간다
+
+
 ## lines: 상태에 적힌 선들. blocks: 비켜 갈 자리 [{flat, radius}]. draft: 지금 긋고 있는 선. lively: 새 조각이 돋아나게 한다
 func sync(lines: Array, blocks: Array, draft: Dictionary = {}, lively: bool = true) -> void:
-	_blocks = blocks.map(func(spot: Dictionary) -> Array: return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), cos((float(spot["radius"]) + 1.0) / RADIUS)])
-	_lines = []
+	_blocks = blocks.map(func(spot: Dictionary) -> Array: return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), (float(spot["radius"]) + 1.0) / RADIUS])
+	var walls := hash(_blocks)
 	var used: Dictionary = {}
+	var now: Array = []
+	_ids = {}
 	for line: Dictionary in lines + ([] if draft.is_empty() else [draft]):
-		var key := "%s%s" % [line["kind"], line["pts"]]
-		if not _known.has(key):
-			_known[key] = _survey(line["pts"])
-		used[key] = _known[key]
-		if _known[key]["ways"].size() < 2:
+		var key := "%s%d" % [line["kind"], hash(line["pts"])]
+		if used.has(key):
 			continue
-		var one: Dictionary = _known[key].duplicate()
-		one.merge({"id": line["id"], "kind": line["kind"], "key": key, "root": hash(str(line["pts"][0]) + str(line["kind"]))})
-		one["shut"] = _shut(one["ways"])
-		_lines.append(one)
+		var one: Dictionary = _known.get(key, {})
+		if one.is_empty():
+			one = _survey(line["pts"])
+			one.merge({"kind": line["kind"], "key": key, "root": hash(str(line["pts"][0]) + str(line["kind"])), "slot": _next_slot, "cells": []})
+			_next_slot += 1
+		used[key] = one
+		_ids[key] = line["id"]
+		if one["ways"].size() < 2:
+			continue
+		if one.get("walls", 0) != walls:
+			one["walls"] = walls
+			var shut := _shut(one["ways"], one["middle"], one["wide"])
+			if not one.has("shut") or one["shut"] != shut:
+				_forget(one)
+				one["shut"] = shut
+				one["mark"] = hash([key, shut])
+				if one["kind"] == "brook":
+					_pour(one)
+				if one["kind"] != "lights":
+					_note(one)
+		now.append(one)
+	for key: String in _known:
+		if not used.has(key):
+			_forget(_known[key])
 	_known = used
+	_lines = []
+	for kind: String in STAGES:
+		_lines.append_array(now.filter(func(one: Dictionary) -> bool: return one["kind"] == kind))
 	_weave(lively and not Settings.value("calm"))
 
 
-## 선이 지나는 땅: 고르게 찍은 자리와 높이, 물
+## 선이 지나는 땅: 고르게 찍은 자리와 높이, 물, 그리고 선을 모두 품는 동그라미
 func _survey(points: Array) -> Dictionary:
 	var ways := Lines.smooth(points, STEP)
-	var flats := PackedVector2Array()
 	var high := PackedFloat32Array()
 	var water := PackedByteArray()             # 0 땅, 1 건널 수 있는 강, 2 깊은 물, 3 행성에 처음부터 있던 다리
+	var middle := Vector3.ZERO
 	for way: Vector3 in ways:
+		middle += way
 		var flat := PlanetMap.from_sphere(way)
-		flats.append(flat)
 		var ground: float = _world.scenery.footing(way, flat, _world.height_at(flat.x, flat.y))
 		if _world.scenery.on_bridge(flat) > -500.0:
 			water.append(3)
@@ -117,23 +147,42 @@ func _survey(points: Array) -> Dictionary:
 		else:
 			water.append(0)
 		high.append(ground)
-	return {"ways": ways, "flats": flats, "high": high, "water": water}
-
-
-func _shut(ways: PackedVector3Array) -> PackedByteArray:
-	var out := PackedByteArray()
+	middle = middle.normalized()
+	var wide := 0.0
 	for way: Vector3 in ways:
-		var closed := 0
-		for block: Array in _blocks:
-			if way.dot(block[0]) > block[1]:
-				closed = 1
+		wide = maxf(wide, middle.angle_to(way))
+	return {"ways": ways, "high": high, "water": water, "middle": middle, "wide": wide}
+
+
+## 물건과 붙박이에 막힌 걸음들. 선을 품는 동그라미에 닿는 것만 본다
+func _shut(ways: PackedVector3Array, middle: Vector3, wide: float) -> PackedByteArray:
+	var by: Array = []
+	for block: Array in _blocks:
+		if middle.angle_to(block[0]) < wide + float(block[1]):
+			by.append([block[0], cos(block[1])])
+	var out := PackedByteArray()
+	out.resize(ways.size())
+	if by.is_empty():
+		return out
+	for index: int in range(ways.size()):
+		for block: Array in by:
+			if ways[index].dot(block[0]) > block[1]:
+				out[index] = 1
 				break
-		out.append(closed)
 	return out
 
 
+## 놓인 것 전부의 지문. 조금씩 고친 것과 처음부터 놓은 것이 같은지 견줄 때 쓴다
+func print_of() -> int:
+	var all: Array = []
+	for name_: String in _pieces:
+		all.append([name_, _pieces[name_].map(func(piece: Array) -> Array: return [piece[0], piece[1], piece[2]])])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return hash([all, decks.map(func(deck: Dictionary) -> Vector3: return deck["way"]), bars, solid, gates, _flows.keys().size()])
+
+
+## 차례로 놓는다. 앞에 놓인 둘레의 선이 그대로면 지난번에 놓은 것을 그대로 쓴다
 func _weave(lively: bool) -> void:
-	_cells = {"stones": {}, "fence": {}, "brook": {}}
 	_pieces = {}
 	decks = []
 	bars = []
@@ -142,44 +191,88 @@ func _weave(lively: bool) -> void:
 	_bulbs = []
 	var flowing: Dictionary = {}
 	for number: int in range(_lines.size()):
-		if _lines[number]["kind"] == "brook":
-			_pour(number, flowing)
-	for key: String in _flows.keys():
-		if not flowing.has(key):
-			_flows[key].queue_free()
-			_flows.erase(key)
-	for number: int in range(_lines.size()):
-		if _lines[number]["kind"] in ["stones", "fence"]:
-			_note(number)
-	for number: int in range(_lines.size()):
-		if _lines[number]["kind"] == "stones":
-			_bridge(number)
-			_lay_stones(number)
-	for number: int in range(_lines.size()):
-		if _lines[number]["kind"] == "fence":
-			_fence(number)
-	for number: int in range(_lines.size()):
-		if _lines[number]["kind"] == "lights":
-			_hang(number)
+		var line: Dictionary = _lines[number]
+		line["turn"] = number
+		if line["kind"] == "brook":
+			line["leans"] = line["mark"]
+			flowing[line["mark"]] = true
+			if not _flows.has(line["mark"]):
+				_flows[line["mark"]] = _build_brook(line, line["flows"])
+				_flows[line["mark"]].set_meta("key", line["key"])
+				add_child(_flows[line["mark"]])
+			continue
+		var by: Array = _lines.slice(0, number).filter(func(other: Dictionary) -> bool: return line["middle"].angle_to(other["middle"]) < float(line["wide"]) + float(other["wide"]) + 9.0 / RADIUS)
+		var leans := hash([line["mark"]] + by.map(func(other: Dictionary) -> int: return other["leans"]))      # 이웃이 기댄 것까지 따라간다
+		if line.get("leans", 0) != leans:
+			line["leans"] = leans
+			_made = {"pieces": {}, "decks": [], "bars": [], "solid": [], "bulbs": [], "gates": 0}
+			match line["kind"]:
+				"stones":
+					_bridge(line)
+					_lay_stones(line, by)
+				"fence":
+					_fence(line)
+				"lights":
+					_hang(line)
+			line["made"] = _made
+		var made: Dictionary = line["made"]
+		for name_: String in made["pieces"]:
+			if not _pieces.has(name_):
+				_pieces[name_] = []
+			_pieces[name_].append_array(made["pieces"][name_])
+		decks.append_array(made["decks"])
+		bars.append_array(made["bars"])
+		solid.append_array(made["solid"])
+		_bulbs.append_array(made["bulbs"])
+		gates += int(made["gates"])
+	for mark_: int in _flows.keys():
+		if not flowing.has(mark_):
+			_flows[mark_].queue_free()
+			_flows.erase(mark_)
 	_build_decks()
 	_show(lively)
 
 
 ## 선의 걸음들을 칸에 적어 둔다. 가까운 선을 찾을 때 한 칸만 본다
-func _note(number: int) -> void:
-	var line: Dictionary = _lines[number]
+func _note(line: Dictionary) -> void:
 	var cells: Dictionary = _cells[line["kind"]]
-	for index: int in range(line["ways"].size() - 1):
-		if line["shut"][index] == 1 or line["shut"][index + 1] == 1:
+	var shut: PackedByteArray = line.get("dry", line["shut"])
+	var ways: PackedVector3Array = line["ways"]
+	var slot: int = line["slot"]
+	_slots[slot] = line
+	var seen: Dictionary = {}
+	for index: int in range(ways.size() - 1):
+		if shut[index] == 1 or shut[index + 1] == 1:
 			continue
-		var here := Vector3i((line["ways"][index] * RADIUS / CELL).floor())
+		var here := Vector3i((ways[index] * RADIUS / CELL).floor())
+		var pair := Vector2i(slot, index)
 		for x: int in range(-1, 2):
 			for y: int in range(-1, 2):
 				for z: int in range(-1, 2):
-					var key := here + Vector3i(x, y, z)
-					if not cells.has(key):
-						cells[key] = []
-					cells[key].append(Vector2i(number, index))
+					var key := Vector3i(here.x + x, here.y + y, here.z + z)
+					var list: Variant = cells.get(key)
+					if list == null:
+						cells[key] = [pair]
+					else:
+						list.append(pair)
+					seen[key] = true
+	line["cells"] = seen.keys()
+
+
+## 칸에서 지운다
+func _forget(line: Dictionary) -> void:
+	if line["cells"].is_empty():
+		return
+	var cells: Dictionary = _cells[line["kind"]]
+	var slot: int = line["slot"]
+	for key: Vector3i in line["cells"]:
+		var left: Array = cells[key].filter(func(pair: Vector2i) -> bool: return pair.x != slot)
+		if left.is_empty():
+			cells.erase(key)
+		else:
+			cells[key] = left
+	line["cells"] = []
+	_slots.erase(slot)
 
 
 ## 가장 가까운 선까지 [거리(m), 선, 걸음(소수)]. CELL 안에 없으면 []
@@ -188,7 +281,7 @@ func near(kind: String, way: Vector3) -> Array:
 	var least := INF
 	var best: Array = []
 	for pair: Vector2i in _cells[kind].get(Vector3i((at / CELL).floor()), []):
-		var ways: PackedVector3Array = _lines[pair.x]["ways"]
+		var ways: PackedVector3Array = _slots[pair.x]["ways"]
 		var a := ways[pair.y] * RADIUS
 		var b := ways[pair.y + 1] * RADIUS
 		var share := clampf((at - a).dot(b - a) / maxf((b - a).length_squared(), 0.001), 0.0, 1.0)
@@ -198,27 +291,30 @@ func near(kind: String, way: Vector3) -> Array:
 			best = [0.0, pair.x, pair.y + share]
 	if not best.is_empty():
 		best[0] = sqrt(least)
+		best[1] = _slots[best[1]]
 	return best
 
 
 ## 두 선이 엇갈리는 자리들 [{pos, line, other, sine}]
-func _meet(number: int, kind: String) -> Array:
+func _meet(line: Dictionary, kind: String) -> Array:
 	var out: Array = []
-	var line: Dictionary = _lines[number]
 	var ways: PackedVector3Array = line["ways"]
 	var cells: Dictionary = _cells[kind]
 	for index: int in range(ways.size() - 1):
 		if line["shut"][index] == 1:
 			continue
 		for pair: Vector2i in cells.get(Vector3i((ways[index] * RADIUS / CELL).floor()), []):
-			if pair.x == number:
+			if pair.x == line["slot"]:
 				continue
-			var others: PackedVector3Array = _lines[pair.x]["ways"]
+			var by: Dictionary = _slots[pair.x]
+			var others: PackedVector3Array = by["ways"]
+			if ways[index].distance_squared_to(others[pair.y]) * RADIUS * RADIUS > STEP * STEP * 4.4:
+				continue
 			var hit := Lines.cross(ways[index], ways[index + 1], others[pair.y], others[pair.y + 1])
-			if hit.is_empty() or out.any(func(one: Dictionary) -> bool: return one["line"] == pair.x and absf(one["pos"] - index - hit[0]) < 1.5):
+			if hit.is_empty() or out.any(func(one: Dictionary) -> bool: return is_same(one["line"], by) and absf(one["pos"] - index - hit[0]) < 1.5):
 				continue
 			var way := (ways[index + 1] - ways[index]).normalized()
-			out.append({"pos": index + float(hit[0]), "line": pair.x, "other": pair.y + float(hit[1]), "sine": way.cross((others[pair.y + 1] - others[pair.y]).normalized()).length()})
+			out.append({"pos": index + float(hit[0]), "line": by, "other": pair.y + float(hit[1]), "sine": way.cross((others[pair.y + 1] - others[pair.y]).normalized()).length()})
 	return out
 
 
@@ -249,21 +345,20 @@ static func _roll(root: int, number: int) -> float:
 	return float(absi(hash(Vector2i(root, number))) % 1000) / 999.0
 
 
-func _put(name_: String, at: Transform3D, ink: Color, key: String, id: int) -> void:
-	if not _pieces.has(name_):
-		_pieces[name_] = []
-	_pieces[name_].append([at, ink, key, id])
+func _put(name_: String, at: Transform3D, ink: Color, key: String, line: String) -> void:
+	if not _made["pieces"].has(name_):
+		_made["pieces"][name_] = []
+	_made["pieces"][name_].append([at, ink, key, line, -1.0])
 
 
 # ── 징검돌과 다리 ──
 
-func _bridge(number: int) -> void:
-	var line: Dictionary = _lines[number]
+func _bridge(line: Dictionary) -> void:
 	var reach := float(line["ways"].size() - 1)
-	for hit: Dictionary in _meet(number, "brook"):
+	for hit: Dictionary in _meet(line, "brook"):
 		if hit["sine"] < 0.42:
 			continue                    # 시내를 따라가다시피 하는 길은 다리 대신 물속의 징검돌로 간다
-		var stream: Dictionary = _lines[hit["line"]]
+		var stream: Dictionary = hit["line"]
 		var half := minf((_value(stream["half"], hit["other"]) + 2.3) / float(hit["sine"]), 11.0)
 		var a := _at(line, maxf(hit["pos"] - half / STEP, 0.0))
 		var b := _at(line, minf(hit["pos"] + half / STEP, reach))
@@ -275,7 +370,7 @@ func _bridge(number: int) -> void:
 		var long := a.distance_to(b) * RADIUS * 0.5
 		var from := _ground(a)
 		var to := _ground(b)
-		decks.append({"way": way, "along": along, "side": along.cross(way).normalized(), "half": long, "from": from, "to": to, "arch": maxf(0.9, level + 1.1 - (from + to) * 0.5), "line": number, "pos": hit["pos"],
+		_made["decks"].append({"way": way, "along": along, "side": along.cross(way).normalized(), "half": long, "from": from, "to": to, "arch": maxf(0.9, level + 1.1 - (from + to) * 0.5), "pos": hit["pos"],
 				"near": cos((long + DECK + 1.0) / RADIUS)})
 
 
@@ -295,15 +390,18 @@ func _on_deck(way: Vector3) -> float:
 	return -1000.0
 
 
-func _lay_stones(number: int) -> void:
-	var line: Dictionary = _lines[number]
+func _lay_stones(line: Dictionary, by: Array) -> void:
 	var root: int = line["root"]
 	var inks: Array = _world.scenery.look["bank"]
 	var bright := Color(str(inks[0])).get_luminance() > 0.62
 	var slab := Color("#8f9bab") if bright else Color("#d3c5b1")          # 눈밭에서는 짙은 돌, 풀밭과 흙에서는 밝은 돌이라야 길이 보인다
-	var spans := decks.filter(func(deck: Dictionary) -> bool: return deck["line"] == number)
+	var spans: Array = _made["decks"]
 	var last := float(line["ways"].size() - 1)
-	var placed: Array = _pieces.get("stone_a", []) + _pieces.get("stone_b", []) + _pieces.get("stone_c", [])
+	var placed: Array = []
+	for other: Dictionary in by:
+		if other["kind"] == "stones":
+			for name_: String in other["made"]["pieces"]:
+				placed.append_array(other["made"]["pieces"][name_])
 	var step := STONE_GAP / STEP
 	var pos := 0.0
 	var turn := 0
@@ -334,7 +432,7 @@ func _lay_stones(number: int) -> void:
 		var size := 0.88 + 0.22 * _roll(root, turn + 900)
 		basis = basis * Basis.from_scale(Vector3(size, tall, size * (0.9 + 0.2 * _roll(root, turn + 1300))))
 		var ink := Color(str(inks[0])).lerp(Color(str(inks[1])), _roll(root, turn + 1700)).lightened(0.16).lerp(slab, 0.55)
-		_put(["stone_a", "stone_b", "stone_c"][turn % 3], Transform3D(basis, spot + way * high), ink, "%d|s%d" % [root, turn], line["id"])
+		_put(["stone_a", "stone_b", "stone_c"][turn % 3], Transform3D(basis, spot + way * high), ink, "%d|s%d" % [root, turn], line["key"])
 
 
 ## 그 자리의 물낯(강, 깊은 물, 그어 놓은 시내). 물이 아니면 -1000
@@ -342,8 +440,8 @@ func _wet_top(way: Vector3, line: Dictionary, index: int) -> float:
 	if line["water"][index] in [1, 2]:
 		return line["high"][index]
 	var hit := near("brook", way)
-	if not hit.is_empty() and hit[0] < _value(_lines[hit[1]]["half"], hit[2]) + 0.5:
-		return _value(_lines[hit[1]]["level"], hit[2])
+	if not hit.is_empty() and hit[0] < _value(hit[1]["half"], hit[2]) + 0.5:
+		return _value(hit[1]["level"], hit[2])
 	return -1000.0
 
 
@@ -397,18 +495,17 @@ func _build_decks() -> void:
 
 # ── 울타리와 문 ──
 
-func _fence(number: int) -> void:
-	var line: Dictionary = _lines[number]
+func _fence(line: Dictionary) -> void:
 	var root: int = line["root"]
 	var last := float(line["ways"].size() - 1)
 	var wood := Color(str(_world.scenery.look["bridge"])).lightened(0.12)
 	var gaps: Array = []                       # [시작, 끝, 문인가]
 	var stands: Array = []                     # [자리, 이름]
-	for hit: Dictionary in _meet(number, "stones"):
+	for hit: Dictionary in _meet(line, "stones"):
 		var half := GATE / maxf(float(hit["sine"]), 0.5) / STEP
 		gaps.append([hit["pos"] - half, hit["pos"] + half, true])
-	for hit: Dictionary in _meet(number, "brook"):
-		var half := (_value(_lines[hit["line"]]["half"], hit["other"]) + 1.9) / maxf(float(hit["sine"]), 0.5) / STEP
+	for hit: Dictionary in _meet(line, "brook"):
+		var half := (_value(hit["line"]["half"], hit["other"]) + 1.9) / maxf(float(hit["sine"]), 0.5) / STEP
 		gaps.append([hit["pos"] - half, hit["pos"] + half, false])
 	var free := func(pos: float) -> bool: return gaps.all(func(gap: Array) -> bool: return pos < gap[0] - 0.3 or pos > gap[1] + 0.3)
 	var step := POST_GAP / STEP
@@ -420,8 +517,8 @@ func _fence(number: int) -> void:
 	elif count > 0:
 		stands[-1][0] = last
 	stands = stands.filter(func(stand: Array) -> bool: return free.call(stand[0]))
-	for hit: Dictionary in _meet(number, "fence"):
-		if hit["line"] < number and free.call(hit["pos"]):
+	for hit: Dictionary in _meet(line, "fence"):
+		if hit["line"].get("turn", 999) < line["turn"] and free.call(hit["pos"]):
 			stands = stands.filter(func(stand: Array) -> bool: return absf(stand[0] - hit["pos"]) > 0.8)
 			stands.append([hit["pos"], "post"])        # 두 울타리가 엇갈리는 자리에는 기둥을 하나 세워 묶는다
 	for gap: Array in gaps:
@@ -429,7 +526,7 @@ func _fence(number: int) -> void:
 			var edge: float = gap[index]
 			if edge >= 0.0 and edge <= last and gaps.all(func(other: Array) -> bool: return other == gap or edge < other[0] or edge > other[1]):
 				stands.append([edge, "gate" if gap[2] else "post"])
-		gates += 1 if gap[2] else 0
+		_made["gates"] += 1 if gap[2] else 0
 	stands.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var before: Array = []
 	for stand: Array in stands:
@@ -442,13 +539,13 @@ func _fence(number: int) -> void:
 		var name_: String = stand[1]
 		var ahead := _ahead(line, pos)
 		var key := "%d|f%d" % [root, roundi(pos * 10.0)]
-		_put(name_, Transform3D(PlanetMap.basis_for(way, ahead), way * (RADIUS + high)), wood.darkened(0.2) if name_ == "post" else wood.darkened(0.32), key, line["id"])
+		_put(name_, Transform3D(PlanetMap.basis_for(way, ahead), way * (RADIUS + high)), wood.darkened(0.2) if name_ == "post" else wood.darkened(0.32), key, line["key"])
 		if not before.is_empty() and not _parted(line, before[0], pos, gaps):
 			for level: float in [RAIL_TOP * 0.45, RAIL_TOP]:
 				var from: Vector3 = before[1] * (RADIUS + float(before[2]) + level)
 				var to := way * (RADIUS + high + level)
-				_put("rail", _stretch(from, to), wood.lightened(0.05 * (0.5 + 0.5 * sin(pos * 3.0 + level))), "%s|%d" % [key, int(level * 10.0)], line["id"])
-			bars.append([before[1], way])
+				_put("rail", _stretch(from, to), wood.lightened(0.05 * (0.5 + 0.5 * sin(pos * 3.0 + level))), "%s|%d" % [key, int(level * 10.0)], line["key"])
+			_made["bars"].append([before[1], way])
 		before = [pos, way, high]
 
 
@@ -485,13 +582,12 @@ func _clear_of_path(way: Vector3, room: float) -> bool:
 
 func _in_brook(way: Vector3, room: float) -> bool:
 	var hit := near("brook", way)
-	return not hit.is_empty() and hit[0] < _value(_lines[hit[1]]["half"], hit[2]) + room
+	return not hit.is_empty() and hit[0] < _value(hit[1]["half"], hit[2]) + room
 
 
 # ── 등불 줄 ──
 
-func _hang(number: int) -> void:
-	var line: Dictionary = _lines[number]
+func _hang(line: Dictionary) -> void:
 	var root: int = line["root"]
 	var last := float(line["ways"].size() - 1)
 	var wood := Color(str(_world.scenery.look["bridge"])).darkened(0.28)
@@ -509,11 +605,11 @@ func _hang(number: int) -> void:
 			continue
 		var high := _ground(way)
 		var key := "%d|l%d" % [root, order]
-		_put("pole", Transform3D(PlanetMap.basis_for(way, _ahead(line, spots[order])), way * (RADIUS + high)), wood, key, line["id"])
+		_put("pole", Transform3D(PlanetMap.basis_for(way, _ahead(line, spots[order])), way * (RADIUS + high)), wood, key, line["key"])
 		var flat := PlanetMap.from_sphere(way)
-		solid.append({"flat": flat, "way": way, "radius": 0.5, "small": false, "item": {}})
+		_made["solid"].append({"flat": flat, "way": way, "radius": 0.5, "small": false, "item": {}})
 		if not before.is_empty() and before[1].distance_to(way) * RADIUS < POLE_GAP * 1.75 and not _things_between(line, before[0], spots[order]):
-			_garland(before[1] * (RADIUS + float(before[2]) + POLE - 0.25), way * (RADIUS + high + POLE - 0.25), key, line["id"])
+			_garland(before[1] * (RADIUS + float(before[2]) + POLE - 0.25), way * (RADIUS + high + POLE - 0.25), key, line["key"])
 		before = [spots[order], way, high]
 
 
@@ -524,11 +620,11 @@ func _pole_at(line: Dictionary, pos: float) -> Vector3:
 	for off: float in [0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5, 6.0, -6.0]:
 		var way := (middle + side * off / RADIUS).normalized()
 		var flat := PlanetMap.from_sphere(way)
-		if _shut(PackedVector3Array([way]))[0] == 1 or _world.scenery.on_bridge(flat) > -500.0 or _world.is_sea(flat) or not _world.scenery.liquid(way, flat).is_empty():
+		if _shut(PackedVector3Array([way]), way, 0.0)[0] == 1 or _world.scenery.on_bridge(flat) > -500.0 or _world.is_sea(flat) or not _world.scenery.liquid(way, flat).is_empty():
 			continue
 		var fence := near("fence", way)
 		if _clear_of_path(way, 0.9) and not _in_brook(way, 1.9) and (fence.is_empty() or fence[0] > 1.0) and _on_deck(way) < -500.0 \
-				and solid.all(func(other: Dictionary) -> bool: return other["way"].distance_to(way) * RADIUS > 4.0):
+				and (solid + _made["solid"]).all(func(other: Dictionary) -> bool: return other["way"].distance_to(way) * RADIUS > 4.0):
 			return way
 	return Vector3.ZERO
 
@@ -541,7 +637,7 @@ func _things_between(line: Dictionary, from: float, to: float) -> bool:
 
 
 ## 두 기둥 사이에 늘어진 줄과 등불
-func _garland(from: Vector3, to: Vector3, key: String, id: int) -> void:
+func _garland(from: Vector3, to: Vector3, key: String, id: String) -> void:
 	const PARTS := 6
 	var up := (from + to).normalized()
 	var seat := func(share: float) -> Vector3: return from.lerp(to, share) - up * SAG * 4.0 * share * (1.0 - share)
@@ -550,14 +646,13 @@ func _garland(from: Vector3, to: Vector3, key: String, id: int) -> void:
 	for index: int in range(BULBS):
 		var at: Vector3 = seat.call((index + 0.5) / BULBS)
 		_put("bulb", Transform3D(PlanetMap.basis_for(up, to - from), at - up * 0.1), Color(str(HUES[index % HUES.size()])), "%s|b%d" % [key, index], id)
-	_bulbs.append(seat.call(0.5) - up * 0.6)
+	_made["bulbs"].append(seat.call(0.5) - up * 0.6)
 
 
 # ── 시내 ──
 
 ## 물건과 바다에서 끊긴 토막마다 물과 자갈둑을 깐다. 위쪽 끝은 샘, 아래쪽 끝은 작은 못이다
-func _pour(number: int, flowing: Dictionary) -> void:
-	var line: Dictionary = _lines[number]
+func _pour(line: Dictionary) -> void:
 	var count: int = line["ways"].size()
 	var half := PackedFloat32Array()
 	var level := PackedFloat32Array()
@@ -586,17 +681,7 @@ func _pour(number: int, flowing: Dictionary) -> void:
 	line["half"] = half
 	line["level"] = level
 	line["flows"] = flows
-	var closed: PackedByteArray = line["shut"]
-	line["shut"] = shut
-	_note(number)
-	line["shut"] = closed
-	var key := "%s%s" % [line["key"], hash(shut)]
-	flowing[key] = true
-	if not _flows.has(key) and not runs.is_empty():
-		_flows[key] = _build_brook(line, flows)
-		add_child(_flows[key])
-	if _flows.has(key):
-		_flows[key].set_meta("id", line["id"])
+	line["dry"] = shut                          # 물이 흐르지 않는 걸음들
 
 
 ## 토막 하나의 너비와 물낯. 두 끝은 둥글다: 위쪽 끝은 샘, 아래쪽 끝은 못. 강이나 바다로 이어지는 끝은 그대로 열어 둔다
@@ -745,36 +830,49 @@ func _show(lively: bool) -> void:
 	for name_: String in _many:
 		if not _pieces.has(name_):
 			_many[name_].visible = false
+			_shown.erase(name_)
 	for name_: String in _pieces:
 		var list: Array = _pieces[name_]
 		if not _many.has(name_):
-			var made := MultiMeshInstance3D.new()
-			made.name = name_.capitalize()
-			made.multimesh = MultiMesh.new()
-			made.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			made.multimesh.use_colors = true
-			made.multimesh.mesh = shape(name_)
-			made.material_override = Clay.material("glow" if name_ == "bulb" else "clay")
-			if name_ in ["wire", "bulb", "stone_a", "stone_b", "stone_c"]:
-				made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(made)
-			_many[name_] = made
+			_many[name_] = _crowd(name_)
 		var many: MultiMesh = _many[name_].multimesh
+		var before: Array = _shown.get(name_, [])
 		_many[name_].visible = true
 		if many.instance_count < list.size():
-			many.instance_count = list.size() + 24
+			many.instance_count = list.size() + 40          # 수를 늘리면 자리가 모두 지워진다
+			before = []
 		many.visible_instance_count = list.size()
 		for index: int in range(list.size()):
 			var piece: Array = list[index]
 			var key: String = piece[2]
-			seen[key] = _born.get(key, now if lively else -1.0)
-			many.set_instance_transform(index, piece[0])
-			many.set_instance_color(index, piece[1])
-			if now - float(seen[key]) < POP:
-				_growing.append([many, index, piece[0], seen[key]])
+			if piece[4] < 0.0:
+				piece[4] = _born.get(key, now if lively else 0.0)
+			seen[key] = piece[4]
+			if index >= before.size() or not is_same(before[index], piece):
+				many.set_instance_transform(index, piece[0])
+				many.set_instance_color(index, piece[1])
+			if now - float(piece[4]) < POP:
+				_growing.append([many, index, piece[0], piece[4]])
+		_shown[name_] = list
 	_born = seen
-	_marked = -1
+	if not _marked.is_empty():
+		_marked = ""
+		_shown = {}
 	_grow()
+
+
+func _crowd(name_: String) -> MultiMeshInstance3D:
+	var made := MultiMeshInstance3D.new()
+	made.name = name_.capitalize()
+	made.multimesh = MultiMesh.new()
+	made.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	made.multimesh.use_colors = true
+	made.multimesh.mesh = shape(name_)
+	made.material_override = Clay.material("glow" if name_ == "bulb" else "clay")
+	if name_ in ["wire", "bulb", "stone_a", "stone_b", "stone_c"]:
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(made)
+	return made
 
 
 func _process(delta: float) -> void:
@@ -809,18 +907,22 @@ func count() -> int:
 
 ## 지우개가 짚은 선을 붉게 물들인다. -1 이면 모두 제 빛깔로
 func mark(id: int) -> void:
-	if id == _marked:
+	var key := ""
+	for one: String in _ids:
+		if _ids[one] == id:
+			key = one
+	if key == _marked:
 		return
 	for name_: String in _pieces:
 		var many: MultiMesh = _many[name_].multimesh
 		for index: int in range(_pieces[name_].size()):
 			var piece: Array = _pieces[name_][index]
-			if piece[3] == id or piece[3] == _marked:
-				many.set_instance_color(index, (piece[1] as Color).lerp(Ui.POSTBOX, 0.75) if piece[3] == id else piece[1])
-	for key: String in _flows:
-		for skin: MeshInstance3D in _flows[key].get_children():
-			skin.material_overlay = _red if _flows[key].get_meta("id", -1) == id else null
-	_marked = id
+			if piece[3] == key or piece[3] == _marked:
+				many.set_instance_color(index, (piece[1] as Color).lerp(Ui.POSTBOX, 0.75) if piece[3] == key else piece[1])
+	for mark_: int in _flows:
+		for skin: MeshInstance3D in _flows[mark_].get_children():
+			skin.material_overlay = _red if _flows[mark_].get_meta("key") == key else null
+	_marked = key
 
 
 ## way 에서 room m 안에 있는 가장 가까운 선의 번호. 없으면 -1
@@ -828,14 +930,14 @@ func pick(way: Vector3, room: float = 3.5) -> int:
 	var best := -1
 	var least := INF
 	for line: Dictionary in _lines:
-		var extra := 0.0
-		if line["kind"] == "brook":
-			extra = BROOK
-		for index: int in range(line["ways"].size()):
-			var off: float = line["ways"][index].distance_to(way) * RADIUS - extra
+		if way.angle_to(line["middle"]) > float(line["wide"]) + (room + BROOK) / RADIUS:
+			continue
+		var extra := BROOK if line["kind"] == "brook" else 0.0
+		for there: Vector3 in line["ways"]:
+			var off: float = there.distance_to(way) * RADIUS - extra
 			if off < least and off < room:
 				least = off
-				best = line["id"]
+				best = _ids[line["key"]]
 	return best
 
 
@@ -865,7 +967,7 @@ func light_up(way: Vector3) -> void:
 
 ## 그어 놓은 길이 물 위로 발을 받쳐 주는가
 func carries(way: Vector3) -> bool:
-	if _cells.is_empty():
+	if _lines.is_empty():
 		return false
 	var hit := near("stones", way)
 	return not hit.is_empty() and hit[0] < PATH or _on_deck(way) > -500.0
@@ -873,21 +975,21 @@ func carries(way: Vector3) -> bool:
 
 ## 발밑에 그어 놓은 시내가 있으면 그 이름
 func brook_at(way: Vector3) -> String:
-	if _cells.is_empty() or not _in_brook(way, 0.0) or carries(way):
+	if _lines.is_empty() or not _in_brook(way, 0.0) or carries(way):
 		return ""
 	return brook_kind()
 
 
 ## 발이 닿는 높이. high 는 행성에 처음부터 있던 땅과 강과 다리까지 셈한 것. over 가 참이면 울타리를 넘는 몫도 넣는다
 func foot(way: Vector3, flat: Vector2, high: float, over: bool = true) -> float:
-	if _cells.is_empty():
+	if _lines.is_empty():
 		return high
 	var deck := _on_deck(way)
 	if deck > -500.0:
 		return maxf(deck, high)
 	var hit := near("stones", way)
 	if not hit.is_empty() and hit[0] < PATH:
-		var line: Dictionary = _lines[hit[1]]
+		var line: Dictionary = hit[1]
 		var index := clampi(roundi(hit[2]), 0, line["water"].size() - 1)
 		var top := _wet_top(way, line, index)
 		if top > -500.0:
@@ -895,7 +997,7 @@ func foot(way: Vector3, flat: Vector2, high: float, over: bool = true) -> float:
 		return high + 0.24 * smoothstep(PATH, PATH - 0.8, hit[0])
 	hit = near("brook", way)
 	if not hit.is_empty():
-		var line: Dictionary = _lines[hit[1]]
+		var line: Dictionary = hit[1]
 		var half := _value(line["half"], hit[2])
 		var level := _value(line["level"], hit[2])
 		var out: float = float(hit[0]) - half
@@ -929,7 +1031,7 @@ func blocked(way: Vector3, room: float) -> bool:
 func map_room() -> void:
 	_rooms = {}
 	for line: Dictionary in _lines:
-		for index: int in range(0, line["ways"].size(), 2):
+		for index: int in range(0, line["ways"].size(), 3):
 			if line["shut"][index] == 1:
 				continue
 			var way: Vector3 = line["ways"][index]
@@ -947,7 +1049,7 @@ func map_room() -> void:
 ## 비켜 주어야 할 만큼 가까이 지나가는 선이 있는가. low 는 풀포기처럼 낮은 것: 울타리와 등불 줄 밑에는 그대로 둔다
 func covers(way: Vector3, room: float, low: bool = false) -> bool:
 	for spot: Array in _rooms.get(Vector3i((way * RADIUS / ROOM).floor()), []):
-		if (spot[2] or not low) and way.distance_to(spot[0]) * RADIUS < room + float(spot[1]) + (0.0 if low else 0.8):
+		if (spot[2] or not low) and way.distance_to(spot[0]) * RADIUS < room + float(spot[1]) + (0.2 if low else 1.0):
 			return true
 	return false
 
