@@ -8,7 +8,7 @@ param([int]$Person = 0, [ValidateSet(0, 5, 12)][int]$Letter = 0, [switch]$Quiet,
 $root = Split-Path $PSScriptRoot -Parent
 if (($Person -lt 1) -eq ($Letter -eq 0)) { Write-Host "-Person <번호> 와 -Letter <5 또는 12> 가운데 하나만 적어 주세요."; exit 1 }
 $game = if ($Letter) { Join-Path $root "build\windows\DearUniverse.exe" } else { Join-Path $root "build\demo\DearUniverseDemo.exe" }
-if (-not (Test-Path $game)) { Write-Host "게임이 아직 없어요. tools/windows/export.sh 와 tools/windows/export.sh demo 로 먼저 만들어 주세요."; exit 1 }
+if (-not ((Test-Path $game) -and (Test-Path ($game -replace '\.exe$', '.pck')))) { Write-Host "게임이 아직 없어요. tools/windows/export.sh 와 tools/windows/export.sh demo 로 먼저 만들어 주세요."; exit 1 }
 
 $name = if ($Letter) { "letter$Letter" } else { "person$Person" }
 $home_ = Join-Path $root "docs\evidence\_tmp\playtest\$name"
@@ -19,11 +19,14 @@ elseif (Test-Path (Join-Path $saves "save_v3.json")) { Write-Host "$Person 번�
 
 # 켰다고 말하기 전에 세 가지를 본다: 프로그램이 떴는가, 창이 열렸는가, 이 사람의 자리에 적고 있는가.
 # 백신이 막거나 저장 자리가 다르면 하던 여행에 섞이므로, 하나라도 아니면 시작하지 않는다.
+# -File 로 켠 창은 이 일만 하러 떴으니 통째로 닫아도 된다. 쓰고 있던 창에서 바로 불렀으면 그 창은 닫지 않는다.
+$alone = @([Environment]::GetCommandLineArgs() -match '^[-/]f').Count -gt 0
 function Stop-Here([string]$why, $game_ = $null) {
     if ($game_ -and -not $game_.HasExited) { Stop-Process -Id $game_.Id -Force -Confirm:$false }
     Write-Host "켜지 못했어요. $why"
     Write-Host "이대로 시험을 시작하지 마세요."
-    Stop-Process -Id $PID -Force -Confirm:$false      # 붙잡힌 일이 남아 있으면 exit 로는 끝나지 않는다
+    if ($alone) { Stop-Process -Id $PID -Force -Confirm:$false }      # 붙잡힌 일이 남아 있으면 exit 로는 끝나지 않는다
+    exit 1
 }
 $log = Join-Path $saves "logs\godot.log"
 $from = Get-Date
@@ -49,6 +52,8 @@ while ($true) {
     Start-Sleep -Milliseconds 300
 }
 while (-not ((Test-Path $log) -and (Get-Item $log).LastWriteTime -ge $from)) {
+    $running.Refresh()
+    if ($running.HasExited) { Stop-Here "창은 열렸지만 곧 꺼졌어요." }
     if (((Get-Date) - $from).TotalSeconds -gt $wait) { Stop-Here "게임이 이 자리에 적지 않아요: $saves" $running }
     Start-Sleep -Milliseconds 300
 }
