@@ -66,6 +66,7 @@ var _dance_tool: Button
 var _map_tool: Button
 var _trips_tool: Button
 var _planets_tool: Button
+var _calling := false              ## 그림 엽서의 행성에 놀러 온 동안. 내 여행의 물건을 치우고 돌아가기만 둔다
 var _dueling := false              ## 깃발 대결 중. 편지·연료 이름표와 여행 단추를 치운다
 var _score: Control
 var _kind := ""
@@ -406,7 +407,8 @@ func set_place(kind: String) -> void:
 	_seat_tools.call_deferred()
 	_place.visible = on_ground
 	_base_tool.visible = _base_shows(_session.state())
-	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
+	if not _calling:
+		_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_dance_tool.visible = on_ground
 	_trips_tool.visible = not on_ground and not Demo.on
 	_planets_tool.visible = not on_ground
@@ -442,7 +444,7 @@ func refresh(state: Dictionary) -> void:
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
-	_goal.refresh(_session, state, _kind.begins_with("surface") and not _dueling, _kind == "surface:" + Own.PLANET)
+	_goal.refresh(_session, state, _kind.begins_with("surface") and not _dueling and not _calling, _kind == "surface:" + Own.PLANET)
 	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다
@@ -541,6 +543,15 @@ func show_score(strip: Control) -> void:
 
 func _score_shown() -> bool:
 	return is_instance_valid(_score) and _score.visible and not _score.is_queued_for_deletion()
+
+
+## 엽서의 행성에서는 지도 대신 돌아가기가 나오고, 우표첩과 수첩은 두고 온다
+func set_calling(on: bool) -> void:
+	_calling = on
+	_task.visible = not on
+	for tool: Button in [_album_tool, _stamps_tool]:
+		tool.visible = not on
+	_map_tool.swap("rocket" if on else "map", Say.t("돌아가기") if on else Say.t("지도"))
 
 
 func set_duel(on: bool) -> void:

@@ -7,6 +7,7 @@ signal wants_play                                   ## 걸려 있는 놀이를 �
 signal wants_move
 
 const Icons := preload("res://src/ui/icons.gd")
+const Nicknames := preload("res://src/content/nicknames.gd")
 const Stand := preload("res://src/home/stand.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const GameShelf := preload("res://scenes/together/game_shelf.gd")
@@ -232,6 +233,8 @@ func _show_guest(play: Dictionary) -> void:
 	top.add_child(told)
 	_page.add_child(top)
 	_page.add_child(_box_row(play, false))
+	if _main.session.calling() and _main.prize > 0:
+		_page.add_child(Ui.para(Say.t("이겨서 연료 %d 받았어요. 내 여행으로 돌아가면 배에 실려요.") % _main.prize, WIDE, Ui.BODY, Ui.INK))
 	var foot := Ui.row(14)
 	var go := Ui.action(Say.t("해 보기") if _note.is_empty() else Say.t("다시 하기"), func() -> void: wants_play.emit())
 	foot.add_child(go)
@@ -302,6 +305,8 @@ func _visits(play: Dictionary) -> Control:
 
 ## 적힌 손님: 이웃이면 살던 마을, 친구면 고른 집배원
 func _who(who: String) -> String:
+	if who.begins_with("#"):
+		return Nicknames.read(int(who.substr(1)))
 	if _main.session.catalog.has_body(who):
 		return _main.session.catalog.short_name(who)
 	return str(_main.session.worlds.hero(who).get("name", Say.t("친구")))

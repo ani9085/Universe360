@@ -289,6 +289,20 @@ static func _is_hangul(letter_: int) -> bool:
 
 
 ## 줄이 바뀌는 글. 줄 높이는 글자 크기의 약 1.5배. 나중에 글을 바꿀 때는 keep() 을 거친다.
+## 좁은 자리에 적는 이름. 한 줄에 들어갈 만큼만 줄이고, smallest 보다 작아져야 하면 그 크기로 두 줄에 나눈다
+static func name_in(words: String, wide: float, biggest: int = BODY, centred: bool = false, smallest: int = SMALL) -> Label:
+	var least := fitted(words, "bold", biggest, wide)
+	var out := text(words, maxi(least, smallest), INK, true)
+	out.custom_minimum_size.x = wide
+	if centred:
+		out.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if least < smallest:
+		out.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		out.max_lines_visible = 2
+		out.add_theme_constant_override("line_spacing", -4)
+	return out
+
+
 static func para(words: String, width: float = 0.0, size: int = BODY, color: Color = INK) -> Label:
 	var label := text(keep(words), size, color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

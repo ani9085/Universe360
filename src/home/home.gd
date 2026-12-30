@@ -13,6 +13,8 @@ extends RefCounted
 ##   HOME_TRY{id}                                 놀러 온 이웃이 푯말의 놀이를 해 본다
 ##   HOME_GATE{}                                  쇠와 수정으로 별문을 짓는다. 가방에 들어오고, 세우는 것은 HOME_PUT(gates.gd)
 ##   HOME_JOIN{place} · HOME_PART{place}          아는 마을에 짝문을 부치고, 도로 거둔다(재료도 돌아온다)
+##   HOME_POST{id, gift}                          그림 엽서를 부친다. gift 면 상자의 연료가 엽서에 담겨 나간다(postcard.gd)
+##   HOME_REPLY{to, id, who, plate, stuff, marks} 엽서를 보고 다녀간 친구의 답장을 받는다. 어디에서든 된다
 ##   HOME_PARCEL{fuel}                            친구의 행성에서 이겨 받은 연료를 내 배에 싣는다. 어디에서든 된다
 ## 먼저 자리 잡은 사람(여행을 연 선장)만 빚고 꾸민다. 함께 온 친구는 구경한다(손님이 할 수 있는 일은 link/wire.gd 의 GUEST_COMMANDS).
 
@@ -29,6 +31,7 @@ const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Demo := preload("res://src/core/demo.gd")
 const Stand := preload("res://src/home/stand.gd")
 const Gates := preload("res://src/home/gates.gd")
+const Postcard := preload("res://src/home/postcard.gd")
 
 const EDGE := 4700            ## 착륙장에서 이만큼(0.1 m)까지. 그 너머는 행성의 반대쪽 끝이라 평면 좌표가 찌그러진다
 const TURNS := 24             ## 한 바퀴를 나눈 걸음(15도씩)
@@ -55,6 +58,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _sign(state, command)
 		"HOME_PARCEL":
 			return _parcel(state, command)
+		"HOME_REPLY":
+			return _reply(state, command)
 	if state["home"].is_empty() or state["ship"]["mode"] != Schema.SURFACE or state["ship"]["body_id"] != Own.PLANET:
 		return _error(state, "INVALID_MODE", Say.t("내 행성에 내려 있을 때만 할 수 있어요."))
 	match command.get("type"):
@@ -94,6 +99,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _played(state, command)
 		"HOME_TRY":
 			return _tried(state, command)
+		"HOME_POST":
+			return _post(state, command)
 	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 
 
@@ -396,6 +403,46 @@ func _parcel(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_TARGET", Say.t("연료 꾸러미가 올바르지 않아요."))
 	var next := state.duplicate(true)
 	next["ship"]["fuel"] = mini(int(state["ship"]["fuel"]) + fuel, _balance.fuel_capacity_for(state))
+	return Schema.result(true, "OK", "", next)
+
+
+## 그림 엽서를 부친다. 엽서의 번호를 적어 두어 답장이 오면 알아본다. gift 면 상자의 연료가 엽서에 담겨 나간다
+func _post(state: Dictionary, command: Dictionary) -> Dictionary:
+	if not _between(command.get("id"), Postcard.ID + 1) or typeof(command.get("gift")) != TYPE_BOOL:
+		return _error(state, "INVALID_TARGET", Say.t("엽서를 다시 만들어 주세요."))
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	home["sent"].erase(command["id"])
+	home["sent"].append(command["id"])
+	home["sent"] = home["sent"].slice(-Schema.CARDS)
+	if command["gift"]:
+		for play: Dictionary in home["plays"]:
+			if Stand.ready(play):
+				play["fuel"] = 0
+	return Schema.result(true, "OK", "", next)
+
+
+## 엽서를 보고 다녀간 친구의 답장. 방명록에 적히고, 푯말에 기록이 남고, 두고 간 재료를 받는다. 답장 하나에 한 번뿐이다
+func _reply(state: Dictionary, command: Dictionary) -> Dictionary:
+	if state["home"].is_empty() or command.get("to") not in state["home"]["sent"]:
+		return _error(state, "INVALID_TARGET", Say.t("이 여행에서 부친 엽서의 답장이 아니에요."))
+	if state["home"]["friends"].any(func(friend: Dictionary) -> bool: return friend["id"] == command.get("id")):
+		return _error(state, "ALREADY", Say.t("벌써 받은 답장이에요."))
+	if not _between(command.get("id"), Postcard.ID + 1) or command.get("who") not in Postcard.HEROES or typeof(command.get("plate")) != TYPE_INT or (command["plate"] != Nicknames.NONE and not Nicknames.known(command["plate"])) \
+			or not Ground.STUFF.has(command.get("stuff")) or not command.get("marks") is Array:
+		return _error(state, "INVALID_TARGET", Say.t("답장을 읽지 못했어요."))
+	var next := state.duplicate(true)
+	var home: Dictionary = next["home"]
+	home["friends"].append({"id": command["id"], "who": command["who"], "plate": command["plate"], "tick": int(state["tick"])})
+	home["friends"] = home["friends"].slice(-Schema.CARDS)
+	home["stock"][command["stuff"]] = mini(int(home["stock"].get(command["stuff"], 0)) + int(_rules().get("friend_gives", 2)), Ground.MOST)
+	for mark: Variant in command["marks"]:
+		if mark is Array and mark.size() == 2 and typeof(mark[0]) == TYPE_INT and _between(mark[1], 1 << 20):
+			var play := Stand.of(next, mark[0])
+			if Stand.ready(play):
+				var fuel: int = play["fuel"]
+				_score(play, mark[1], Stand.sign_of(command["who"], command["plate"]))
+				play["fuel"] = fuel          # 엽서로 이긴 사람은 엽서에 담긴 연료를 받았다. 지금 상자에 있는 것은 그대로 둔다
 	return Schema.result(true, "OK", "", next)
 
 

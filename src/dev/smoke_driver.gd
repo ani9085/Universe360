@@ -39,6 +39,10 @@ const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Cards := preload("res://src/home/cards.gd")
+const Postcard := preload("res://src/home/postcard.gd")
+const PostSheet := preload("res://scenes/ui/post_sheet.gd")
+const CardsSheet := preload("res://scenes/together/cards_sheet.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 
 const SLOWEST := 8.0 / 60.0      ## 엔진이 한 장에 나아가게 하는 가장 긴 시간(초)
@@ -523,7 +527,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1313,6 +1317,142 @@ func _through_gate() -> void:
 	await _shot("gate_back")
 
 
+## 내 행성을 그림 엽서로 만들고, 메신저를 지난 것처럼 줄인 그림을 다시 읽어 놀러 갔다가, 답장을 받아 방명록에 적는다
+func _send_postcard() -> void:
+	_note("■ 그림 엽서")
+	var was := Cards.path
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://smoke_cards"))
+	Cards.use("user://smoke_postcards.cfg")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Cards.path))
+	Cards.use(Cards.path)
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["world_seed"] = 11
+		state["ship"]["fuel"] = 30
+		state["colonies"].erase(Own.PLANET)
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "나만 아는 이름", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var garden: Node3D = view.garden
+	# 놀이 푯말 하나를 걸어 둔다. 상자에는 연료 셋
+	var way := _dry_field(view.world)
+	var spot := Vector2.INF
+	for step: int in range(60):
+		var there := Vector2.from_angle(way + step * 0.1) * (36.0 + step * 0.3)
+		if garden.why_not("playstand", there, 0).is_empty():
+			spot = there
+			break
+	_check(spot != Vector2.INF and _session().dispatch({"type": "HOME_PUT", "kind": "playstand", "at": garden.Home.pack(spot), "turn": 0})["ok"], "놀이 푯말을 세운다")
+	var stand: int = _state()["home"]["things"][0]["id"] if not _state()["home"]["things"].is_empty() else -1
+	var game: String = Postcard.GAMES[0]
+	var hung: Dictionary = _session().dispatch({"type": "HOME_HANG", "id": stand, "kind": "game", "of": game, "tier": 0, "ease": 0, "mark": 2, "spots": []})
+	if not _check(hung["ok"], "푯말에 놀이를 건다: %s %s" % [game, hung["message"]]):
+		return
+	var full: Dictionary = _state().duplicate(true)
+	full["home"]["plays"][0]["fuel"] = 3
+	_main.session.router.restore(full)
+	view.decorate()
+	await _wait(0.4)
+	await _click(_marked("act", "post").get_global_rect().get_center())
+	await _wait(0.5)
+	var post: Control = _main.sheet()
+	if not _check(post is PostSheet, "꾸미기 종이에서 그림 엽서를 편다"):
+		return
+	_check(await _until(func() -> bool: return post.image != null and not post._busy, 12.0), "엽서가 찍힌다: %s" % [post.image.get_size() if post.image != null else null])
+	await _shot("post_make")
+	var first: Image = post.image
+	await _click(_marked("view", "near").get_global_rect().get_center())
+	_check(await _until(func() -> bool: return post.image != first and not post._busy, 12.0), "내 곁에서 찍은 사진으로 바꾼다")
+	post.folder = "user://smoke_cards"
+	await _click(_marked("act", "send").get_global_rect().get_center())
+	await _wait(0.6)
+	_check(FileAccess.file_exists(post.kept), "그림 파일이 생긴다: %s" % post.kept.get_file())
+	_check(_state()["home"]["sent"] == [post._id], "부친 엽서의 번호를 적어 둔다")
+	await _shot("post_kept")
+	var sent := _through_messenger(post.image)
+	var sent_id: int = post._id
+	await _click(_marked("act", "fine").get_global_rect().get_center())
+	await _wait(0.4)
+	_check(_main.sheet() == null, "알겠어요를 누르면 접힌다")
+
+	# 같은 컴퓨터에서 읽으면 내 엽서라 상이 없다. 친구의 것인 셈 치려고 부친 기록을 지운다
+	Cards._sent.clear()
+	var tick: int = _state()["tick"]
+	var fuel: int = _state()["ship"]["fuel"]
+	var parcels := Records.parcels()
+	await _main.read_card(sent)
+	await _wait(0.5)
+	_check(_main.sheet() is CardsSheet and Cards.all().size() == 1 and Cards.all()[0]["id"] == sent_id, "줄이고 뭉갠 그림에서도 엽서를 읽는다")
+	await _shot("post_got")
+	await _click(_marked("card", sent_id).get_global_rect().get_center())
+	_check(await _until(func() -> bool: return _session().calling() and str(_main._view_kind) == "surface:" + Own.PLANET, 5.0), "엽서를 누르면 그 행성으로 간다")
+	await _landed()
+	await _wait(0.8)
+	view = _main.view
+	_check(_state()["home"]["name"].is_empty() and view.garden.things.size() == 1, "친구가 놓은 물건이 있고, 직접 적은 이름은 담겨 있지 않다")
+	_check(not _session().dispatch({"type": "HOME_TAKE", "id": stand})["ok"] and view.garden.things.size() == 1, "친구의 행성은 고치지 못한다")
+	await _shot("post_visit")
+	var play: Dictionary = _state()["home"]["plays"][0]
+	_check(int(play["fuel"]) == 3, "상자에 담은 연료가 엽서로 왔다")
+	view._report(stand, 3)
+	await _wait(0.5)
+	await _shot("post_won")
+	_check(_main.prize == 3 and Records.parcels() == parcels + 3, "이기면 상자의 연료를 받는다: %d" % _main.prize)
+	view._report(stand, 3)
+	await _wait(0.3)
+	_check(_main.prize == 0 and Records.parcels() == parcels + 3, "두 번 이겨도 상은 한 번이다")
+	_main.close_sheet()
+	await _wait(0.4)
+	await _key(KEY_M)
+	await _wait(0.5)
+	post = _main.sheet()
+	if not _check(post is PostSheet and post.kind == "reply", "돌아가려고 하면 답장 엽서를 편다"):
+		return
+	await _until(func() -> bool: return post.image != null and not post._busy, 12.0)
+	first = post.image
+	await _click(_marked("stuff", "sand").get_global_rect().get_center())
+	_check(await _until(func() -> bool: return post.image != first and not post._busy, 12.0), "선물을 고르면 엽서도 바뀐다")
+	post.folder = "user://smoke_cards"
+	await _click(_marked("act", "send").get_global_rect().get_center())
+	await _wait(0.6)
+	await _shot("post_reply")
+	var answer := _through_messenger(post.image)
+	await _click(_marked("act", "fine").get_global_rect().get_center())
+	_check(await _until(func() -> bool: return not _session().calling() and _main._in_game and str(_main._view_kind) == "surface:" + Own.PLANET, 6.0), "하던 여행으로 돌아온다")
+	await _landed()
+	await _wait(0.8)
+	_check(int(_state()["tick"]) - tick < 60 and _state()["home"]["name"] == "나만 아는 이름", "여행은 두고 간 그대로다")
+	_check(int(_state()["ship"]["fuel"]) == fuel + 3 and Records.parcels() == parcels, "받은 연료가 배에 실린다: %d → %d" % [fuel, _state()["ship"]["fuel"]])
+	_check(int(_state()["home"]["plays"][0]["fuel"]) == 0, "엽서에 담아 보낸 연료는 내 상자에서 비었다")
+
+	# 친구의 답장
+	var sand: int = _state()["home"]["stock"].get("sand", 0)
+	await _main.read_card(answer)
+	await _wait(0.4)
+	var friends: Array = _state()["home"]["friends"]
+	_check(friends.size() == 1 and int(_state()["home"]["stock"].get("sand", 0)) == sand + 2, "답장을 열면 방명록에 적히고 선물을 받는다")
+	await _shot("post_answer")
+	await _main.read_card(answer)
+	_check(_state()["home"]["friends"].size() == 1 and int(_state()["home"]["stock"].get("sand", 0)) == sand + 2, "같은 답장은 한 번만 받는다")
+	await _main.read_card(Image.create(300, 200, false, Image.FORMAT_RGB8))
+	_check(Cards.all().size() == 1 and _main.sheet() == null, "엽서가 아닌 그림은 받지 않는다")
+	for file: String in DirAccess.get_files_at("user://smoke_cards"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_cards/" + file))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Cards.path))
+	Cards.use(was)
+
+
+## 메신저를 지난 그림: 폭을 줄이고 JPG 로 뭉갠다
+static func _through_messenger(image: Image) -> Image:
+	var small := image.duplicate() as Image
+	small.resize(1080, image.get_height() * 1080 / image.get_width(), Image.INTERPOLATE_TRILINEAR)
+	var out := Image.new()
+	out.load_jpg_from_buffer(small.save_jpg_to_buffer(0.75))
+	return out
+
+
 func _hang_plays() -> void:
 	_note("■ 놀이 푯말과 방방")
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
@@ -1478,9 +1618,9 @@ func _hang_plays() -> void:
 
 
 ## 지금 종이에서 표시(meta)가 같은 단추
-func _marked(key: String, value: String) -> BaseButton:
+func _marked(key: String, value: Variant) -> BaseButton:
 	for node: Node in _main.sheet().find_children("*", "BaseButton", true, false):
-		if node.get_meta(key, "") == value and node.is_visible_in_tree():
+		if node.has_meta(key) and is_same(node.get_meta(key), value) and node.is_visible_in_tree():
 			return node
 	_check(false, "표시가 %s=%s 인 단추 찾기" % [key, value])
 	return Button.new()
@@ -2543,8 +2683,17 @@ func _fly_to_moon() -> void:
 	_check(flight._off.x > 0.25, "D 로 배가 오른쪽으로 간다(%.2f)" % flight._off.x)
 	await _catch_letters(flight)
 	_check(flight._caught >= flight._letters.size() - 1, "떠다니는 편지를 잡는다(%d통 중 %d통)" % [flight._letters.size(), flight._caught])
-	await _key(KEY_F)
-	_check(int(_state()["speed"]) == 10, "F 로 빨리 간다")
+	# 창이 여럿이라 느리면 열 배로 가는 배가 몇 장면 만에 닿아 제 빠르기로 돌아온다. 누른 바로 다음 장면부터 본다
+	var fastest := 1
+	var slowest := 0.0
+	_send_key(KEY_F, true)
+	for step: int in range(3):
+		await get_tree().process_frame
+		fastest = maxi(fastest, int(_state()["speed"]))
+		slowest = maxf(slowest, get_process_delta_time())
+		if step == 1:
+			_send_key(KEY_F, false)
+	_check(fastest == 10, "F 로 빨리 간다(한 장면 %.2f초)" % slowest)
 	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT, 12.0), "달에 닿는다")
 	await _wait(1.4)
 	_check(int(_state()["speed"]) == 1, "닿으면 시간이 제 빠르기로 돌아온다")

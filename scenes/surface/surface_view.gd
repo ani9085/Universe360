@@ -77,6 +77,9 @@ const Own := preload("res://src/content/own_world.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
 const Garden := preload("res://scenes/surface/garden.gd")
 const MusicRide := preload("res://scenes/surface/music_ride.gd")
+const Lookout := preload("res://scenes/surface/lookout.gd")
+const Cards := preload("res://src/home/cards.gd")
+const Records := preload("res://src/ui/records.gd")
 const HomeThings := preload("res://src/content/home_things.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
 const KilnSheet := preload("res://scenes/ui/kiln_sheet.gd")
@@ -118,6 +121,7 @@ var garden: Node3D            ## 내 행성에 놓아 둔 물건들. 내 행성�
 var guest: Node3D             ## 내 행성에 놀러 온 손님. 내 행성이 아니면 null
 var playing: Node3D           ## 놀이 푯말의 놀이를 만들거나 하는 자리. 내 행성이 아니면 null
 var resting := -1             ## 앉아 쉬고 있는 의자의 번호. 서 있으면 -1
+var posing := false            ## 엽서의 사진을 찍는 중. 하늘과 빛을 사진기가 정한다
 var riding: Node3D            ## 하늘에서 행성 오르골을 듣는 장면. 듣는 중이 아니면 null
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
 
@@ -1187,6 +1191,18 @@ func _reach_top() -> void:
 	_main.toast(Say.t("꼭대기예요!") + " " + (Land.top(_place) if Land.has(_place) else Say.t("마을이 한눈에 내려다보여요.")), "info")
 
 
+## 그림 엽서에 담을 사진을 찍는다. 찍는 몇 장 동안만 하늘을 사진기에 맡긴다. view: far 행성 전체, near 주인공 곁
+func take_photo(view: String, turn: float, size: Vector2i) -> Image:
+	var lens: Node3D = Lookout.new().setup(world, walker.hero, walker.walls)
+	add_child(lens)
+	posing = true
+	walker.camera.make_current()
+	var image: Image = await lens.photograph(view, turn, size)
+	posing = false
+	lens.queue_free()
+	return image
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if _dirty:
@@ -1207,6 +1223,8 @@ func _process(delta: float) -> void:
 			_match_finds()
 	_keep_crew(delta)
 	walker.frozen = _landing or _digging or _main.overlay_open()
+	if posing:
+		return
 	if stage != null:
 		# 놀이하는 동안에는 무대가 하늘과 카메라를 맡는다.
 		folk.update(delta, walker.normal, _talking)
@@ -1380,7 +1398,7 @@ func _uses(pressed_ship: bool = false) -> Array:
 					var found := _new_mails() > 0          # 꽂으러 온 것이니 곁에 누가 서 있어도 먼저다
 					out.append({"kind": "rack", "words": Say.t("찾은 봉투 꽂기") if found else Say.t("지워진 편지 살펴보기"), "far": far - 1.0 if found else far})
 	if here.length() < SHIP_REACH and (pressed_ship or not _just_arrived()):
-		out.append({"kind": "ship", "words": Say.t("지도 펴고 떠날 곳 고르기"), "far": 2.0})
+		out.append({"kind": "ship", "words": Say.t("집으로 돌아가기") if _session.calling() else Say.t("지도 펴고 떠날 곳 고르기"), "far": 2.0})
 	if garden == null and world.landmark != Vector2.INF and here.distance_to(world.landmark) < 21.0:
 		out.append({"kind": "place", "words": Say.t("이곳 이야기 읽기"), "far": 3.0})
 	return out
@@ -2601,6 +2619,9 @@ func _report(id: int, mark: int) -> void:
 	if not _session.visiting():
 		open_stand(id)
 		return
+	_main.prize = Cards.played(_session.card["id"], play, mark) if _session.calling() else 0
+	if _main.prize > 0:
+		Records.add_parcel(_main.prize)
 	var done: Dictionary = _session.dispatch({"type": "HOME_PLAY", "id": id, "mark": mark, "who": _session.hero_id()})
 	if not done["ok"]:
 		_main.toast(done["message"])
@@ -2725,7 +2746,11 @@ func ride() -> void:
 		node.visible = false
 	_pins.show_pins([], riding.camera)
 	var sheet := RideSheet.new()
-	sheet.setup_ride(garden.things.size())
+	sheet.setup_ride(garden.things.size(), garden.mine())
+	sheet.wants_post.connect(func() -> void:
+		_main.close_sheet()
+		_main.open_post()
+	)
 	_main.open_sheet(sheet, false)
 	_main.hud.set_quiet(2)
 

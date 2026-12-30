@@ -247,13 +247,20 @@
   - **연료가 들지 않는다**: 뛰어들면 문 속의 빛이 화면을 덮고, 건너편 문에서 걸어 나온다. 로켓이 내리는 장면은 나오지 않는다. 짝문이 하나도 없는 문은 안이 비어 있어 건너편 풍경이 그대로 보인다.
   - **노선도**: 왼쪽에 내 문, 오른쪽에 마을의 우표가 정거장처럼 서고, 우표의 잉크 색으로 노선을 긋는다. 웜홀은 이론에 있을 뿐 아무도 본 적이 없다고 그 아래에 적는다.
   - 마을마다 짝문이 설 한 칸을 처음부터 비워 둔다. 전에 저장한 기지가 그 칸에 시설을 지었으면 옆의 빈 자리에 선다.
+- **그림 엽서**: 내 행성을 엽서 한 장으로 만들어, 늘 쓰는 메신저로 보낸다. 받은 친구가 그 그림을 게임에서 열면 그 행성에 놀러 간다. 서버도 인터넷도 쓰지 않는다. 엽서 그림이 곧 편지다.
+  - **무늬 띠**: 엽서 아래의 항공우편 색 칸에 행성이 통째로 들어 있다. 메신저가 그림을 줄이고 뭉개도 읽히도록 모자란 칸을 되살리는 셈을 덧댄다. 비스듬히 찍은 사진은 읽지 못한다.
+  - **담는 것과 담지 않는 것**: 별과 땅, 놓은 물건, 그은 선, 판 자리, 걸어 둔 놀이, 낱말로 지은 이름, 이름표의 번호를 담는다. 직접 적은 이름과 글, 저장한 여행의 나머지는 담지 않는다. 나쁜 말이 오갈 길이 없고, 말이 다른 친구도 읽는다.
+  - **보내는 일은 게임이 하지 않는다**: 단추는 '사진 폴더에 넣기' 하나이고, 누구에게 보낼지는 사람이 메신저에서 고른다.
+  - **친구의 행성에서는** 걸어 다니고 놀이 푯말의 놀이만 한다. 고치거나 가져오지 못한다. 하던 여행은 저장해 두었다가 돌아오면 그 자리에서 이어진다.
+  - **상자의 연료는 고를 때만 담는다**: 담으면 내 상자가 빈다. 이긴 친구는 엽서마다 한 번 받는다. 엽서 한 장을 여러 친구에게 보내면 저마다 받으므로, 그때는 보낸 것보다 많은 연료가 생긴다. 서버가 없어 막을 수 없고, 상자에 담기는 양이 적어 그대로 둔다. 내가 보낸 엽서로는 받지 못한다.
+  - **답장**: 돌아가려고 하면 다녀왔다는 엽서를 만들지 묻는다. 재료 하나를 골라 두고 오고, 놀이 기록도 담긴다. 보낸 친구가 그 그림을 열면 방명록에 얼굴과 이름이 남고 선물을 받는다. 같은 답장은 한 번만 받는다.
 - **햇빛 모으개**: 착륙장 곁에 처음부터 있다. 별에 가까울수록 연료가 빨리 모이고, 스물넷에서 멈춘다. 오래 두어도 잃는 것이 없다.
 - **행성 오르골**: 하늘로 물러나 행성을 돌리면, 놓은 물건이 차례로 울린다. 물건마다 나무, 유리, 종, 북, 현의 소리가 있고, 착륙장에서 가까울수록 높은 음이다. 물건을 옮기면 곡이 바뀐다.
 - **이름**: 이름표처럼 낱말 띠를 돌려 짓거나 직접 적는다. 직접 적은 이름은 이 기기에만 남고, 함께 여행하는 친구에게는 낱말로 지은 이름이 보인다.
 - **주인과 손님**: 저장 하나에 별 하나다. 함께 여행할 때는 방을 연 선장이 주인이고 친구는 구경한다. 온 세계가 한 지도를 나누어 쓰지는 않는다. 그러려면 서버가 있어야 한다(`docs/ideas.md` 5번).
 - **진짜 별은 차지하지 않는다**: 외계행성 6,460곳은 누구의 것도 아니고 모두가 찾아간다.
 
-별 모으기는 `scenes/ui/star_birth.gd`와 `scenes/common/dust_cloud.gd`, 별과 행성의 셈은 `src/content/own_world.gd`, 물건은 `src/content/home_things.gd`, 선은 `src/content/home_lines.gd`(생김새는 `scenes/surface/laid.gd`), 규칙은 `src/home/home.gd`, 화면은 `scenes/ui/home_sheet.gd`(빚기), `garden_sheet.gd`(꾸미기), `ride_sheet.gd`와 `scenes/surface/music_ride.gd`(오르골), 손님은 `src/content/home_guests.gd`(부탁과 말), `scenes/surface/guest.gd`(오가고 앉기), `scenes/ui/guest_sheet.gd`, `seat_sheet.gd`, `visitors_sheet.gd`, 놀이 푯말은 `src/home/stand.gd`(규칙), `scenes/surface/stand_play.gd`(걸어 다니며 하는 놀이), `scenes/ui/play_sheet.gd`와 `play_slip.gd`, 별문은 `src/home/gates.gd`(규칙), `scenes/surface/stargate.gd`(모습과 드나드는 길), `scenes/ui/gate_sheet.gd`(노선도)에 있다.
+별 모으기는 `scenes/ui/star_birth.gd`와 `scenes/common/dust_cloud.gd`, 별과 행성의 셈은 `src/content/own_world.gd`, 물건은 `src/content/home_things.gd`, 선은 `src/content/home_lines.gd`(생김새는 `scenes/surface/laid.gd`), 규칙은 `src/home/home.gd`, 화면은 `scenes/ui/home_sheet.gd`(빚기), `garden_sheet.gd`(꾸미기), `ride_sheet.gd`와 `scenes/surface/music_ride.gd`(오르골), 손님은 `src/content/home_guests.gd`(부탁과 말), `scenes/surface/guest.gd`(오가고 앉기), `scenes/ui/guest_sheet.gd`, `seat_sheet.gd`, `visitors_sheet.gd`, 놀이 푯말은 `src/home/stand.gd`(규칙), `scenes/surface/stand_play.gd`(걸어 다니며 하는 놀이), `scenes/ui/play_sheet.gd`와 `play_slip.gd`, 별문은 `src/home/gates.gd`(규칙), `scenes/surface/stargate.gd`(모습과 드나드는 길), `scenes/ui/gate_sheet.gd`(노선도), 그림 엽서는 `src/home/postcard.gd`(담는 것), `weave.gd`(무늬 띠), `mend.gd`(되살리는 셈), `cards.gd`(받은 엽서), `scenes/surface/lookout.gd`(사진), `scenes/ui/card_face.gd`(엽서의 모습), `post_sheet.gd`(만들기), `scenes/together/cards_page.gd`(받은 엽서 쪽)에 있다.
 
 ### 이웃의 말
 

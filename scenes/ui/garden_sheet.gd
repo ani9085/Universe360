@@ -81,6 +81,12 @@ func show_shelf() -> void:
 			top.add_child(_left)
 		"dig":
 			top.add_child(Ui.text(Say.t("판 자리 %d / %d") % [_main.session.home.pits(state), _main.session.home.pits_most()], Ui.SMALL, Ui.INK_SOFT))
+	var post := Ui.link(Say.t("그림 엽서"), func() -> void: _main.open_post(), Ui.SMALL)
+	post.focus_mode = Control.FOCUS_NONE
+	post.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	post.set_meta("act", "post")
+	top.add_child(Ui.gap(1))
+	top.add_child(post)
 	var shut := Ui.icon_button("close", Say.t("닫기 (Esc)"), close)
 	shut.focus_mode = Control.FOCUS_NONE
 	top.add_child(shut)
@@ -400,10 +406,11 @@ func _dress(made: Button, picture: String, words: String, ink: Color = Ui.INK) -
 	art.position = Vector2((CARD.x - ART) * 0.5, 10)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.add_child(art)
-	var tag := Ui.text(words, Ui.fitted(words, "bold", Ui.SMALL, CARD.x - 14.0), ink, true)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.position = Vector2(4, 100)
-	tag.size = Vector2(CARD.x - 8.0, 30)
+	var tag := Ui.name_in(words, CARD.x - 14.0, Ui.SMALL, true, 15)
+	tag.add_theme_color_override("font_color", ink)
+	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tag.position = Vector2(7, 94)
+	tag.size = Vector2(CARD.x - 14.0, 38)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.add_child(tag)
 	return art

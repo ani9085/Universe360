@@ -51,7 +51,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **light**: `{곳: {stamps[마음, 오늘, 만나면], who, sent, back, read, trips}}` — 빛 편지. `sent`와 `back`은 **진짜 날짜**(유닉스 초)이고 게임 시각이 아닙니다. 친구에게 상태를 보낼 때는 뺍니다
-- **home**: `{}` 또는 `{star, reach(0~4), tilt(0~3), moons(0~3), words, name, since, fuel_at, next, things[{id, kind, at[x, y (0.1m)], turn(0~23)}]}` — 내 별. 비어 있으면 아직 없음. `words`는 이름표와 같은 낱말 번호, `name`은 직접 적은 이름(친구에게 상태를 보낼 때는 비웁니다). 손님: `guest{from, who, need, again, done}`(비어 있으면 없음), `guest_at`(다음 손님이 올 수 있는 tick), `guest_last`(마지막에 온 마을), `book{마을: 다녀간 번}`. 부탁이 이루어졌는지는 저장하지 않고 `Home.granted(state)`가 놓인 모습에서 셈한다. 놀이 푯말: `plays[{id(푯말의 번호), kind("game" | "route" | "stars"), of, tier, ease(0~2), mark, spots[], fuel, tries, wins, top}]`(뜻은 `src/home/stand.gd`). 별문: `gate`(지을 재료를 냈는가), `gates[짝문이 선 마을]`(뜻은 `src/home/gates.gd`)
+- **home**: `{}` 또는 `{star, reach(0~4), tilt(0~3), moons(0~3), words, name, since, fuel_at, next, things[{id, kind, at[x, y (0.1m)], turn(0~23)}]}` — 내 별. 비어 있으면 아직 없음. `words`는 이름표와 같은 낱말 번호, `name`은 직접 적은 이름(친구에게 상태를 보낼 때는 비웁니다). 손님: `guest{from, who, need, again, done}`(비어 있으면 없음), `guest_at`(다음 손님이 올 수 있는 tick), `guest_last`(마지막에 온 마을), `book{마을: 다녀간 번}`. 부탁이 이루어졌는지는 저장하지 않고 `Home.granted(state)`가 놓인 모습에서 셈한다. 놀이 푯말: `plays[{id(푯말의 번호), kind("game" | "route" | "stars"), of, tier, ease(0~2), mark, spots[], fuel, tries, wins, top}]`(뜻은 `src/home/stand.gd`). 별문: `gate`(지을 재료를 냈는가), `gates[짝문이 선 마을]`(뜻은 `src/home/gates.gd`). 그림 엽서: `sent[부친 엽서의 번호]`, `friends[{id(답장의 번호), who, plate, tick}]`(다녀간 친구). 둘 다 예순넷까지
 - **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`, `lost`) · **lost**: 주소가 지워진 편지 `{held: 들고 있는 편지|"", asked{편지: [보여 줬지만 아니었던 곳]}, spent: 마지막 여행에 쓴 연료, done[주인을 찾은 편지], shelf: 분류대에 꽂은 수}`. 이 칸이 없는 저장은 `Schema.normalize`가 빈 것으로 채웁니다
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -79,7 +79,12 @@ Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
 Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 합
 
-Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE, HOME_DIG, HOME_FIRE, HOME_HOST, HOME_THANK, HOME_BYE(손님 부르기, 선물 받기, 보내기), HOME_HANG, HOME_FILL, HOME_PLAY, HOME_TRY, HOME_PARCEL(놀이 걸기, 상자 채우기, 친구가 한 놀이, 손님이 한 놀이, 받은 꾸러미 싣기), HOME_GATE, HOME_JOIN, HOME_PART(별문 짓기, 짝문 부치기, 거두기)
+Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE, HOME_DIG, HOME_FIRE, HOME_HOST, HOME_THANK, HOME_BYE(손님 부르기, 선물 받기, 보내기), HOME_HANG, HOME_FILL, HOME_PLAY, HOME_TRY, HOME_PARCEL(놀이 걸기, 상자 채우기, 친구가 한 놀이, 손님이 한 놀이, 받은 꾸러미 싣기), HOME_GATE, HOME_JOIN, HOME_PART(별문 짓기, 짝문 부치기, 거두기), HOME_POST(엽서를 부쳤다), HOME_REPLY(친구의 답장. 어디에 있든 된다)
+Postcard.pack(state, id, plate, season, gift) -> bytes / pack_reply / unpack(bytes) -> {} | {"kind": "planet" | "reply", …}    그림 엽서에 담는 것. 목록의 차례가 곧 번호라 뒤에만 덧붙인다
+Postcard.visit(card, balance) -> state         엽서의 행성에 내려 있는 상태. 저장하지 않는다
+Weave.make(bytes) -> {rows, cells} / look(image) -> {words, eye, step}    무늬 띠를 짜고, 그림에서 찾아 읽는다
+Session.call_on(card, hero) / calling() / end_call()    엽서의 행성에 놀러 가 있는 동안. HOME_PLAY 말고는 고치지 못하고 저장도 하지 않는다
+Cards                                          받은 엽서와 기다리는 답장(`user://postcards.cfg`). 여행의 저장과 따로 둔다
 Stand.of(state, id) / goal / beats / ready     놀이 푯말 하나, 이기는 선, 이겼는가, 할 수 있는가. 친구가 받은 연료는 Records.parcels()에 두었다가 자기 여행에서 HOME_PARCEL 로 싣는다
 Gates.why_not(state, target) -> String         지금 있는 곳에서 별문으로 target 에 갈 수 없는 까닭(갈 수 있으면 빈 글)
 Schema.home_blank() -> Dictionary              내 행성의 새 칸들(놓은 것, 선, 재료, 만든 것 …). 칸을 더하면 여기에만 적는다. 옛 저장은 여기서 채운다

@@ -50,6 +50,11 @@ func setup(model: String, options: Dictionary = {}) -> SubViewportContainer:
 	return self
 
 
+## 한 번만 그리고 멈춘다. 여럿이 줄지어 있는 종이에 쓴다
+func still() -> void:
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 ## 한 장면씩 찍은 점토 인형극처럼 초당 rate 장만 그린다. 늘 떠 있는 작은 그림에 쓴다.
 func stop_motion(rate: float) -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE

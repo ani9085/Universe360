@@ -110,6 +110,9 @@ func show_map(taking: bool = false) -> void:
 			var part := Ui.button(Say.t("짝문 거두기"), show_map.bind(true))
 			part.set_meta("act", "part")
 			foot.add_child(part)
+		var cards := Ui.button(Say.t("친구의 엽서"), func() -> void: _main.open_cards())
+		cards.set_meta("act", "cards")
+		foot.add_child(cards)
 	_page.add_child(foot)
 	if first != null:
 		Ui.focus(first)

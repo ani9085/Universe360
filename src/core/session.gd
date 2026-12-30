@@ -24,8 +24,10 @@ const Letters := preload("res://src/letters/letters.gd")
 const Bond := preload("res://src/bond/light_post.gd")
 const Home := preload("res://src/home/home.gd")
 const Own := preload("res://src/content/own_world.gd")
+const Postcard := preload("res://src/home/postcard.gd")
 
 ## 이것들 말고는 할 때마다 저절로 저장한다. 저장할 것을 하나씩 적어 두었더니 첫인사와 봉투의 그림이 빠져 있었다.
+const CALLER_COMMANDS: Array = ["HOME_PLAY", "SET_POSE", "SET_SPEED", "SET_PAUSED"]
 const PASSING_COMMANDS: Array = ["CHOOSE_HERO", "SET_SPEED", "SET_PAUSED", "SET_POSE", "SET_TARGET"]
 
 var catalog: RefCounted
@@ -45,6 +47,7 @@ var router: RefCounted
 var save_store: RefCounted
 var autosave_enabled := true
 var shared: RefCounted            ## 여럿이 함께 여행하는 동안의 약속(src/link/shared_trip.gd). 혼자면 null
+var card: Dictionary = {}         ## 그림 엽서를 보고 놀러 온 친구의 행성(postcard.gd 가 편 것). 비어 있으면 내 여행이다
 var own_hero := ""                ## 함께 여행할 때 이 컴퓨터의 집배원
 var active := false
 var just_for_fun := false         ## 대결처럼 저장하지 않는 여행. 하던 여행의 저장을 덮어쓰지 않는다
@@ -125,7 +128,35 @@ func captain_id() -> String:
 
 ## 남의 여행에 손님으로 와 있는가
 func visiting() -> bool:
-	return shared != null and not shared.leading()
+	return calling() or (shared != null and not shared.leading())
+
+
+## 그림 엽서를 보고 친구의 행성에 와 있는가. 친구의 컴퓨터와는 이어져 있지 않다
+func calling() -> bool:
+	return not card.is_empty()
+
+
+## 엽서의 행성에 내린다. 구경하는 동안의 일은 저장하지 않는다. hero 놀러 가는 집배원
+func call_on(made: Dictionary, hero: String) -> void:
+	card = made
+	just_for_fun = true
+	own_hero = hero
+	active = true
+	router.restore(Postcard.visit(made, balance))
+
+
+func end_call() -> void:
+	if calling():
+		card = {}
+		just_for_fun = false
+		own_hero = ""
+
+
+## 엽서의 행성에서는 푯말의 놀이만 한다. 꾸미기나 떠나기는 하지 않는다
+func _as_caller(command: Dictionary) -> Dictionary:
+	if command.get("type") in CALLER_COMMANDS:
+		return router.dispatch(command)
+	return Schema.result(false, "CAPTAIN_ONLY", Say.t("친구가 꾸민 행성이에요. 마음껏 구경해요."), router.peek())
 
 
 ## 읽기 전용 현재 상태(복사하지 않는다).
@@ -135,7 +166,9 @@ func state() -> Dictionary:
 
 func dispatch(command: Dictionary) -> Dictionary:
 	var result: Dictionary
-	if shared == null or (command.get("type") in Schema.OWN_COMMANDS and not visiting()):
+	if calling():
+		result = _as_caller(command)
+	elif shared == null or (command.get("type") in Schema.OWN_COMMANDS and not visiting()):
 		result = router.dispatch(command)
 	else:
 		result = shared.ask(command) if visiting() else shared.lead(command)

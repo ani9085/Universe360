@@ -13,6 +13,9 @@ const LightMail := preload("res://src/content/light_mail.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Cards := preload("res://src/home/cards.gd")
+const Postcard := preload("res://src/home/postcard.gd")
+const Nicknames := preload("res://src/content/nicknames.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Guests := preload("res://src/content/home_guests.gd")
 const Things := preload("res://src/content/home_things.gd")
@@ -1248,7 +1251,10 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 		home["gate"] = options.has("all")
 		if Own.facing(home):
 			home.merge({"tilt": 0, "moons": 0}, true)
+	if _main.has_node("Laid"):          # post=image 가 덮어 둔 그림
+		_main.get_node("Laid").free()
 	if _main._in_game:
+		_main._end_card()
 		_main._free_view()
 	_stage(Own.PLANET if value == "land" else "sol.earth", value in ["land", "slip"], func(state: Dictionary) -> void:
 		state["mail"] = 6
@@ -1383,6 +1389,8 @@ func _mine(value: String, parts: PackedStringArray) -> void:
 				await _hang_play(garden, options)
 			if options.has("gate"):
 				await _gateway(garden, options)
+			if options.has("post"):
+				await _postcard(options)
 			if options.has("hold"):
 				_main.view.decorate()
 				_main.sheet().hold(options["hold"])
@@ -1448,6 +1456,89 @@ func _hang_play(garden: Node3D, options: Dictionary) -> void:
 			if options.has("late"):
 				_main.sheet().begin_now()
 				await wait(float(options["late"]))
+
+
+## post=make(만드는 종이) · kept(사진 폴더에 넣은 다음) · image(엽서 그림을 그대로 화면에) · cards(받은 엽서들) · none(받은 엽서 없음) · title(첫 화면에서 편 것) · visit(놀러 가서) · reply(답장 만들기).
+## view=near spin=<0~1> count=<받은 엽서 수> size=<보낼 때 줄인 폭>
+func _postcard(options: Dictionary) -> void:
+	var act: String = options["post"]
+	if act == "friends":                       # friends=<다녀간 친구 수>
+		var state: Dictionary = _main.session.router.snapshot()
+		for index: int in range(int(options.get("count", 0))):
+			state["home"]["friends"].append({"id": index, "who": ["bori", "nabi", "dalgrak", "kkomul", "haru"][index % 5], "plate": Nicknames.make(index, index * 2) if index % 3 != 1 else -1, "tick": int(state["tick"]) - 90 + index * 9})
+		_main.session.router.restore(state)
+		var book := preload("res://scenes/ui/visitors_sheet.gd").new()
+		book.setup_visitors(_main, "friends")
+		_main.open_sheet(book)
+		return
+	Cards.use("user://shots_postcards.cfg")
+	for card: Dictionary in Cards.all().duplicate():
+		Cards.drop(card["id"])
+	_main.open_post()
+	var sheet: Control = _main.sheet()
+	while sheet._busy or sheet.image == null:
+		await get_tree().process_frame
+	if options.has("view") or options.has("spin"):
+		sheet._view = str(options.get("view", "far"))
+		sheet._turn = float(options.get("spin", 0.05))
+		sheet._fill()
+		sheet._shoot()
+		while sheet._busy:
+			await get_tree().process_frame
+	print("엽서 %s, 담은 바이트 %d" % [sheet.image.get_size(), sheet.words().size()])
+	var image: Image = sheet.image
+	match act:
+		"make":
+			return
+		"kept":
+			sheet.folder = "user://"
+			sheet.send()
+			return
+		"image":
+			var layer := CanvasLayer.new()
+			layer.layer = 90
+			layer.name = "Laid"
+			var art := TextureRect.new()
+			art.texture = ImageTexture.create_from_image(image)
+			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			layer.add_child(art)
+			_main.add_child(layer)
+			art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			await wait(0.5)
+			return
+	_main.close_sheet()
+	if act == "none":
+		_main.open_cards()
+		return
+	var wide := int(options.get("size", 1080))
+	image.resize(wide, image.get_height() * wide / image.get_width(), Image.INTERPOLATE_TRILINEAR)
+	var sent := Image.new()
+	sent.load_jpg_from_buffer(image.save_jpg_to_buffer(0.75))
+	await _main.read_card(sent)
+	var first: Dictionary = Cards.all()[0]
+	for index: int in range(1, int(options.get("count", 1))):
+		var other: Dictionary = _main.session.router.snapshot()
+		other["home"]["words"] = Nicknames.make(index, index * 3)
+		other["hero"] = ["bori", "nabi", "dalgrak", "kkomul"][index % 4]
+		Cards.add(900 + index, Postcard.pack(other, 900 + index, Nicknames.make(index + 5, index) if index % 2 == 0 else -1, 0, true), 0, first["photo"] if index % 3 != 2 else PackedByteArray())
+	if _main.sheet() != null and _main.sheet().get("page") != null:
+		_main.sheet().page.show_cards()
+	match act:
+		"title":
+			_main.show_title()
+			_main.open_cards()
+			await wait(0.6)
+		"visit", "reply":
+			_main.visit_card(first["id"])
+			await wait(5.2)
+			if act == "reply":
+				var stand: Array = _main.session.state()["home"]["plays"]
+				if not stand.is_empty():
+					Cards.played(first["id"], stand[0], int(stand[0]["mark"]))
+				_main.leave_card()
+				while _main.sheet()._busy or _main.sheet().image == null:
+					await get_tree().process_frame
 
 
 ## gate=plan(짓기 전) · stand(문 앞) · map(노선도) · take(거두기) · pick(부칠 마을 고르기) · join(부치는 중) · go(뛰어드는 중) · there(건너가서) · back(돌아와서).

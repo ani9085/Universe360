@@ -47,6 +47,11 @@ static func better(play: Dictionary, one: int, two: int) -> bool:
 	return one < two if play["kind"] == "route" else one > two
 
 
+## 푯말에 남기는 손님의 이름. 이름표가 있으면 그 번호, 없으면 집배원
+static func sign_of(who: String, plate: int) -> String:
+	return "#%d" % plate if plate >= 0 else who
+
+
 ## 걸 수 있는 놀이인가. 물건과 산은 부르는 쪽에서 준다. stands: 있는 물건의 번호들, hills: 산의 수
 static func well_formed(play: Dictionary, own_id: int, stands: Array, hills: int) -> bool:
 	var kind: Variant = play.get("kind")

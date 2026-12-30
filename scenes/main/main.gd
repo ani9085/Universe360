@@ -25,8 +25,16 @@ const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
 const LostSheet := preload("res://scenes/ui/lost_sheet.gd")
 const LightSheet := preload("res://scenes/ui/light_sheet.gd")
 const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
+const PostSheet := preload("res://scenes/ui/post_sheet.gd")
+const CardFace := preload("res://scenes/ui/card_face.gd")
+const CardsSheet := preload("res://scenes/together/cards_sheet.gd")
+const Cards := preload("res://src/home/cards.gd")
+const Postcard := preload("res://src/home/postcard.gd")
+const Weave := preload("res://src/home/weave.gd")
 const StarBirth := preload("res://scenes/ui/star_birth.gd")
 const Own := preload("res://src/content/own_world.gd")
+const Ground := preload("res://src/content/home_ground.gd")
+const Nicknames := preload("res://src/content/nicknames.gd")
 const LightMail := preload("res://src/content/light_mail.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
 const Homecoming := preload("res://scenes/ui/homecoming.gd")
@@ -143,17 +151,21 @@ var _slow_for := 0.0              ## 느린 화면이 이어진 시간(초)
 var _slow_told := false
 var _blinking := false
 var _next_blink := Callable()     ## 눈을 감고 있는 사이에 온, 놓치면 안 되는 장면 바꾸기
+var prize := 0                     ## 엽서의 행성에서 방금 이겨 받은 연료
+var _card_back := ""               ## 엽서 구경을 마치면 돌아갈 곳: trip 하던 여행, title 첫 화면
 var duel: Node                    ## 깃발 대결을 이끄는 이(scenes/together/duel_run.gd). 대결 중이 아니면 null
 var _duel_options: Dictionary = {}
 var _slip: Control                ## 친구가 보낸 놀이 쪽지
 var _slip_layer: Control
 var _force_lift := -1.0e9         ## 친구가 놀이하는 중인데도 떠나려고 누른 때
 var _card_at := 0
+var _reading_card := false
 var _in_game := false
 
 
 func _ready() -> void:
 	Settings.apply()
+	get_window().files_dropped.connect(_on_dropped)
 	Touch.setup(get_window())
 	if Touch.on:
 		var fingers := Fingers.new()
@@ -533,6 +545,184 @@ func shape_home(from: String = "star", star: String = "", like: Dictionary = {})
 			_apply_screen(session.state(), false, step)
 	)
 	open_sheet(made)
+
+
+# ── 그림 엽서 ──
+
+## 내 행성을 엽서로 만든다. 사진을 찍어야 해서 내 행성에 내려 있을 때만 편다
+func open_post() -> void:
+	if _view_kind != "surface:" + Own.PLANET or session.visiting() or session.state()["home"].is_empty():
+		return
+	open_sheet(PostSheet.new())
+	_sheet.setup_post(self)
+
+
+## 받은 엽서를 편다. 첫 화면에서는 같이 놀기의 한 쪽이다
+func open_cards() -> void:
+	if not _in_game:
+		open_together("cards")
+		return
+	var made := CardsSheet.new()
+	made.setup_cards(self)
+	open_sheet(made)
+
+
+## 엽서 그림을 고르는 창을 띄운다
+func pick_card() -> void:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		toast(Say.t("이 기기에서는 그림을 고르는 창을 열 수 없어요."), "error")
+		return
+	var from := OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS) if not Touch.on else ""
+	DisplayServer.file_dialog_show(Say.t("엽서 그림 열기"), from, "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp;" + Say.t("그림") + ";image/png,image/jpeg,image/webp"]),
+			func(good: bool, paths: PackedStringArray, _filter: int) -> void:
+		if good and not paths.is_empty():
+			read_card.call_deferred(_open_picture(paths[0])))
+
+
+func paste_card() -> void:
+	if not DisplayServer.clipboard_has_image():
+		toast(Say.t("복사한 그림이 없어요. 메신저에서 엽서 그림을 복사한 다음 눌러 주세요."), "error")
+		return
+	read_card(DisplayServer.clipboard_get_image())
+
+
+## 창에 끌어다 놓은 그림. 놀이나 이야기 중에는 받지 않는다
+func _on_dropped(files: PackedStringArray) -> void:
+	if files.is_empty() or Demo.on or duel != null or trip != null or link.on() or session.calling() or (_in_game and view is SurfaceView and view.stage != null):
+		return
+	if files[0].get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]:
+		read_card(_open_picture(files[0]))
+
+
+## 확장자가 틀린 그림도 있어서 내용의 첫머리를 보고 연다
+static func _open_picture(path: String) -> Image:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var image := Image.new()
+	if bytes.size() < 12:
+		return null
+	var problem := ERR_FILE_UNRECOGNIZED
+	if bytes[0] == 0x89 and bytes[1] == 0x50:
+		problem = image.load_png_from_buffer(bytes)
+	elif bytes[0] == 0xFF and bytes[1] == 0xD8:
+		problem = image.load_jpg_from_buffer(bytes)
+	elif bytes.slice(8, 12).get_string_from_ascii() == "WEBP":
+		problem = image.load_webp_from_buffer(bytes)
+	return image if problem == OK else null
+
+
+## 그림에서 엽서를 읽는다. 그림이 크면 한참 걸리므로 다른 일꾼에게 맡기고 화면은 멈추지 않는다
+func read_card(image: Image) -> void:
+	if image == null or image.is_empty():
+		toast(Say.t("그림을 열지 못했어요. PNG나 JPG 그림을 골라 주세요."), "error")
+		return
+	if _reading_card:
+		return
+	_reading_card = true
+	var found := {}
+	var work := WorkerThreadPool.add_task(func() -> void: found.merge(Weave.look(image)))
+	while not WorkerThreadPool.is_task_completed(work):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(work)
+	_reading_card = false
+	if found["words"].is_empty():
+		toast(Say.t("이 그림에서는 엽서의 무늬를 읽지 못했어요. 친구에게 그림을 원본으로 다시 보내 달라고 해 보세요."), "error")
+		return
+	var card := Postcard.unpack(found["words"])
+	match card.get("kind", ""):
+		"planet":
+			var photo := CardFace.crop(image, found)
+			Cards.add(card["id"], found["words"], int(Time.get_unix_time_from_system()), photo.save_jpg_to_buffer(0.85) if photo != null else PackedByteArray())
+			Sfx.play("stamp", 0.6)
+			open_cards()
+			toast(Say.t("%s 엽서를 받았어요. 눌러서 놀러 가 보세요.") % Say.named(Own.name_of(card["home"])), "good")
+		"reply":
+			Cards.hold_reply(found["words"])
+			if not _take_replies():
+				toast(Say.t("친구의 답장을 받아 두었어요. 그 엽서를 부친 여행을 이어 하면 방명록에 적혀요."), "good")
+		_:
+			toast(Say.t("더 새로운 게임에서 만든 엽서예요. 게임을 새 판으로 바꾸면 열려요."), "error")
+
+
+## 기다리던 답장 가운데 이 여행에서 부친 엽서의 것을 방명록에 적는다. 하나라도 적었으면 참
+func _take_replies() -> bool:
+	if not _in_game or session.visiting() or session.just_for_fun or session.state()["home"].is_empty():
+		return false
+	var taken := false
+	for words: PackedByteArray in Cards.replies().duplicate():
+		var reply := Postcard.unpack(words)
+		if reply["to"] not in session.state()["home"]["sent"]:
+			continue
+		Cards.drop_reply(words)
+		if session.state()["home"]["friends"].any(func(friend: Dictionary) -> bool: return friend["id"] == reply["id"]):
+			toast(Say.t("벌써 받은 답장이에요."))
+			taken = true
+		elif session.dispatch({"type": "HOME_REPLY", "to": reply["to"], "id": reply["id"], "who": reply["hero"], "plate": reply["plate"], "stuff": reply["stuff"], "marks": reply["marks"]})["ok"]:
+			taken = true
+			var who: String = Nicknames.read(reply["plate"]) if Nicknames.known(reply["plate"]) else str(session.worlds.hero(reply["hero"])["name"])
+			toast(Say.t("친구가 다녀갔어요: %s. 두고 간 선물: %s") % [who, "%s %d" % [Ground.name_of(reply["stuff"]), int(session.balance.home().get("friend_gives", 2))]], "good")
+	return taken
+
+
+## 엽서의 행성으로 놀러 간다. 하던 여행은 저장해 두고, 다녀오면 그 자리에서 이어 한다
+func visit_card(id: int) -> void:
+	var kept := Cards.of(id)
+	var card := Postcard.unpack(kept.get("words", PackedByteArray()))
+	if card.get("kind") != "planet" or link.on() or duel != null:
+		return
+	for play: Dictionary in card["home"]["plays"]:
+		if play["id"] in kept["won"] or Cards.is_mine(id):
+			play["fuel"] = 0                       # 이 엽서에서 벌써 받은 상자
+	var hero: String = TogetherSheet.my_hero()
+	if _in_game and not session.calling():
+		_card_back = "trip"
+		hero = session.hero_id()
+		save_now()
+	elif not _in_game:
+		_card_back = "title"
+		var mine: Dictionary = session.save_store.current()
+		if not mine.is_empty():
+			hero = str(mine.get("hero", hero))
+	blink(func() -> void:
+		_loading = true
+		_enter_game()
+		prize = 0
+		_late_toasts.clear()          # 내 여행의 소식은 다녀와서 본다
+		_toasts.sweep(false)
+		hud.set_calling(true)
+		session.call_on(card, hero)
+		_last_log_seq = int(session.state()["log_seq"])
+		_loading = false
+		Cards.visited(id, int(Time.get_unix_time_from_system()))
+		var who: String = Nicknames.read(card["plate"]) if Nicknames.known(card["plate"]) else str(session.worlds.hero(card["hero"])["name"])
+		news(Say.t("엽서를 보낸 사람: %s. 마음껏 둘러보고 놀이 푯말이 있으면 겨뤄 봐요.") % who)
+	, true)
+
+
+## 돌아가기 앞서 답장을 부칠지 묻는다
+func leave_card() -> void:
+	open_sheet(PostSheet.new())
+	_sheet.wants_home.connect(end_card)
+	_sheet.setup_post(self, "reply")
+
+
+func end_card() -> void:
+	blink(func() -> void:
+		var back := _card_back
+		_end_card()
+		if back == "trip":
+			continue_game()
+		else:
+			show_title()
+			open_together("cards")
+	, true)
+
+
+func _end_card() -> void:
+	if session.calling():
+		session.end_call()
+		hud.set_calling(false)
+		_late_toasts.clear()
+		_toasts.sweep(true)           # 친구의 행성에서 들은 소식은 두고 온다
 
 
 ## 빛 편지를 부칠 수 있는가. 친구의 여행에서는 내 편지를 부치지 않는다
@@ -1017,6 +1207,7 @@ func show_title(keep_link: bool = false) -> void:
 	if duel == null:
 		_late_toasts.clear()          # 여행하며 온 소식은 첫 화면까지 따라오지 않는다
 	_close_duel()
+	_end_card()
 	_drop_slip()
 	_in_game = false
 	_map_open = false
@@ -1132,6 +1323,9 @@ func open_map() -> void:
 	if duel != null:
 		toast(Say.t("깃발을 꽂으면 다음 행성으로 떠나요."))
 		return
+	if session.calling():
+		leave_card()
+		return
 	_map_open = true
 	_drop_sheet()
 	var step: Dictionary = view.under_map() if view is SurfaceView else {}
@@ -1206,7 +1400,7 @@ func _on_state_changed(state: Dictionary) -> void:
 		return
 	_apply_screen(state)
 	hud.refresh(state)
-	if not _loading:
+	if not _loading and not session.calling():
 		_tell_log(state)
 		_tell_goal(state)
 	_last_log_seq = int(state["log_seq"])
@@ -1292,6 +1486,7 @@ func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = 
 
 ## 친구의 행성에서 놀이를 이겨 받은 연료를 내 배에 싣는다. 가득 차서 남은 것은 다음에 싣는다
 func _load_parcels() -> void:
+	_take_replies()
 	if Records.parcels() <= 0 or session.shared != null or session.just_for_fun or Demo.on or not _in_game:
 		return
 	var state: Dictionary = session.state()

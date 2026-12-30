@@ -21,7 +21,9 @@
 | 아무것도 보내지 않는다 | `src`와 `scenes`에 웹 요청, 기기 번호 읽기, 분석 도구가 없음. 빌드한 윈도우 게임을 빈 폴더에서 첫 화면에 42초 켜 두고 0.7초마다 보았을 때 TCP 연결과 UDP 창구가 하나도 없음 |
 | 방을 열거나 찾을 때만 네트워크를 쓴다 | `src/link/nearby.gd`, `src/link/link.gd`. 진짜 와이파이의 두 기기 사이에서 오가는 것을 엿보아 확인하지는 않음 |
 | '시간 우체통'의 글, '빛 편지', 직접 적은 내 행성의 이름은 빼고 보낸다 | `src/link/wire.gd`의 `_without_letter` |
-| 그림은 누를 때만 사진 폴더에 넣는다 | `scenes/ui/light_sheet.gd`의 `_keep`, `src/ui/gallery.gd`. 넣기만 하고 읽는 코드는 없음. 안드로이드의 권한은 늘지 않음(가상 휴대폰에서 확인) |
+| 그림은 누를 때만 사진 폴더에 넣는다 | `scenes/ui/light_sheet.gd`의 `_keep`, `scenes/ui/post_sheet.gd`의 `send`, `src/ui/gallery.gd`. 안드로이드의 권한은 늘지 않음(보관증 그림을 넣을 때 가상 휴대폰에서 확인) |
+| 그림을 읽는 것은 사용자가 고른 한 장뿐이다 | `scenes/main/main.gd`의 `pick_card`(기기의 파일 고르기 창), `paste_card`(단추를 누를 때만 클립보드의 그림), `_on_dropped`(창에 끌어다 놓은 그림). 사진 폴더를 훑는 코드는 없음 |
+| 그림 엽서에 직접 적은 이름이 없다 | `src/home/postcard.gd`의 `pack`. `tests/suites/test_postcard.gd`가 확인 |
 | 손님의 기기에는 함께한 여행이 남지 않는다 | `src/core/session.gd`의 `save_game` |
 | 권한 네 가지 | 빌드한 APK에서 읽음 |
 | 구글 백업에 들어갈 수 있다 | APK의 `allowBackup=true`. 끄려면 `export_presets.cfg`의 `user_data_backup/allow`. 기기를 바꿔도 여행이 이어지므로 켜 두기를 권함 |

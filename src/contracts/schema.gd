@@ -38,8 +38,9 @@ const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIV
 const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP", "TAKE_LETTER", "READ_SLIP", "MARK", "LOST_TAKE", "LOST_SHELVE", "LIGHT_SEND", "LIGHT_READ"]
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
 const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN", "HOME_PARCEL"]
+const CARDS := 64                      ## 부친 엽서의 번호와 다녀간 친구를 기억하는 수
 ## 내 별과 내 행성(src/home/home.gd)
-const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE", "HOME_HOST", "HOME_THANK", "HOME_BYE", "HOME_HANG", "HOME_FILL", "HOME_PLAY", "HOME_TRY", "HOME_PARCEL", "HOME_GATE", "HOME_JOIN", "HOME_PART"]
+const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE", "HOME_HOST", "HOME_THANK", "HOME_BYE", "HOME_HANG", "HOME_FILL", "HOME_PLAY", "HOME_TRY", "HOME_PARCEL", "HOME_GATE", "HOME_JOIN", "HOME_PART", "HOME_POST", "HOME_REPLY"]
 const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
 
@@ -142,7 +143,7 @@ static func add_log(state: Dictionary, kind: String, text: String, body_id: Stri
 
 ## 갓 빚은 내 행성에 비어 있는 것들. 새 일이 생기면 여기에 더한다. 그전에 빚은 행성도 이것으로 채워 읽는다
 static func home_blank() -> Dictionary:
-	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": [], "guest": {}, "guest_at": 0, "guest_last": "", "book": {}, "plays": [], "gate": false, "gates": []}
+	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": [], "guest": {}, "guest_at": 0, "guest_last": "", "book": {}, "plays": [], "gate": false, "gates": [], "sent": [], "friends": []}
 
 
 ## JSON 에서 읽은 상태를 메모리 형식으로 맞춘다(local_pose 숫자는 float).
@@ -379,6 +380,9 @@ static func _validate_home(home: Variant) -> String:
 		return Say.t("내 행성의 놀이가 올바르지 않습니다.")
 	if typeof(home.get("gate")) != TYPE_BOOL or not home.get("gates") is Array or home["gates"].size() > GATES or not home["gates"].all(func(place: Variant) -> bool: return place is String and home["gates"].count(place) == 1):
 		return Say.t("내 행성의 별문이 올바르지 않습니다.")
+	if not home.get("sent") is Array or home["sent"].size() > CARDS or not home["sent"].all(func(id: Variant) -> bool: return typeof(id) == TYPE_INT and id >= 0) or not home.get("friends") is Array or home["friends"].size() > CARDS \
+			or not home["friends"].all(func(friend: Variant) -> bool: return friend is Dictionary and _ints(friend, ["id", "tick"]) and _ids(friend, ["who"]) and typeof(friend.get("plate")) == TYPE_INT and friend["plate"] >= -1):
+		return Say.t("내 행성의 엽서 기록이 올바르지 않습니다.")
 	return ""
 
 

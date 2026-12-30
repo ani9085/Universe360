@@ -59,6 +59,14 @@ func _show_main() -> void:
 			line.add_child(_options())
 			_show_keys()
 			return
+		if _main.session.calling():
+			acts.add_child(Ui.button(Say.t("집으로 돌아가기"), func() -> void: _main.end_card()))
+			acts.add_child(Ui.para(Say.t("엽서에 담긴 행성이에요. 하던 여행은 그대로 있어요."), 270.0, Ui.SMALL, Ui.INK_SOFT))
+			line.add_child(acts)
+			Ui.focus(go)
+			line.add_child(_options())
+			_show_keys()
+			return
 		var guest: bool = _main.session.visiting()
 		if not guest:
 			acts.add_child(Ui.button(Say.t("저장하기"), _save))
