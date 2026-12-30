@@ -2888,7 +2888,8 @@ func _rack() -> void:
 	)
 	_check(await _until(func() -> bool: return _state()["goal"].get("told", false), 6.0), "다 모이면 국장님이 한 번 알려 준다")
 	var told := (Say.t("국장님이 알려 줘요: %s 갈 연료가 다 모였어요. 지도를 펴고 떠나 봐요!")).get_slice("%s", 0).strip_edges()
-	_check(await _until(func() -> bool: return _reads(told), 8.0), "그 소식이 쪽지로 뜬다")
+	# 앞에서 온 편지의 쪽지들이 먼저 한 장씩 뜬다. 그 뒤에 줄을 선 것도 끝내 보여야 한다
+	_check(await _until(func() -> bool: return _reads(told), 60.0), "그 소식이 쪽지로 뜬다")
 	await _shot("rack_ready")
 	await _click(_main.hud._goal.get_global_rect().get_center())
 	await _wait(1.0)
@@ -3174,15 +3175,19 @@ func _measure_mine(each: float) -> void:
 func _measure_rack(each: float) -> void:
 	_move(Schema.EARTH, true)
 	await _wait(3.0)
-	var from := Time.get_ticks_usec()
-	_main.open_planets()
-	var made := (Time.get_ticks_usec() - from) / 1000.0
-	var longest := 0.0
-	for _frame: int in range(30):
-		var before := Time.get_ticks_usec()
-		await get_tree().process_frame
-		longest = maxf(longest, (Time.get_ticks_usec() - before) / 1000.0)
-	_note("엽서 회전대 펴기 %.0f ms, 그 뒤 가장 긴 한 장 %.0f ms" % [made, longest])
+	for turn: String in ["처음", "다시", "또다시"]:
+		var from := Time.get_ticks_usec()
+		_main.open_planets()
+		var made := (Time.get_ticks_usec() - from) / 1000.0
+		var long: Array = []
+		for _frame: int in range(30):
+			var before := Time.get_ticks_usec()
+			await get_tree().process_frame
+			long.append(roundi((Time.get_ticks_usec() - before) / 1000.0))
+		_note("엽서 회전대 %s 펴기 %.0f ms, 그 뒤 앞의 여섯 장 %s, 가장 긴 한 장 %d ms" % [turn, made, long.slice(0, 6), long.max()])
+		if turn != "또다시":
+			_main.close_sheet()
+			await _wait(1.0)
 	var rack: Control = _main.sheet()._rack
 	for tier: int in range(3):
 		rack.turn_to(tier, [0, 300, 7_000_000][tier], false)

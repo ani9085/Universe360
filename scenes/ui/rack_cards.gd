@@ -122,7 +122,7 @@ func _marks(state: Dictionary, id: String) -> Array:
 func picture(id: String) -> Texture2D:
 	var photo: Dictionary = PlanetCard.told(id).get("photo", {})
 	if not photo.is_empty():
-		var path := "res://assets/photos/%s" % photo["file"]
+		var path := "res://assets/photos/small/%s" % photo["file"]      # 큰 사진은 한 장 읽는 데 6~11 ms 라, 엽서 크기로 줄여 구워 둔 것을 쓴다
 		if ResourceLoader.exists(path):
 			return load(path)
 	var about := PlanetCard.subject(_session, id)

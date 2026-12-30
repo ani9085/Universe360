@@ -1,6 +1,6 @@
 # 행성 카드의 사진
 
-`python tools/photos.py get` 으로 받아 칸 크기에 맞게 줄이고, 남는 곳은 까맣게 채웠습니다. 플레이아데스 사진은 양옆의 빈 테두리를 잘랐습니다. 색은 손대지 않았습니다.
+`python tools/photos.py get` 으로 받아 칸 크기에 맞게 줄이고, 남는 곳은 까맣게 채웠습니다. 플레이아데스 사진은 양옆의 빈 테두리를 잘랐습니다. 색은 손대지 않았습니다. `small/`에는 엽서 회전대에 꽂으려고 가운데를 네모로 잘라 줄인 것이 있습니다(`python tools/photos.py small`).
 허블과 ESO 사진의 이용 조건: <https://creativecommons.org/licenses/by/4.0/deed.ko>
 
 | 파일 | 찍은 이 | 이용 조건 | 소개 쪽 |

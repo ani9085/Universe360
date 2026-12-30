@@ -1,6 +1,7 @@
 """행성 카드에 넣을 진짜 사진을 내려받아 엽서 크기로 다듬는다.
 
     python tools/photos.py list     # 무엇을 어디서 받는지, 크기와 이용 조건 (내려받지 않는다)
+    python tools/photos.py small    # 엽서 회전대에 꽂을 작은 사진을 assets/photos/small/ 에 굽는다. 이미 있는 사진만 쓰고 내려받지 않는다
     python tools/photos.py get      # 내려받아 assets/photos/ 에 넣는다. 사용자가 허락한 뒤에만 돌린다. 뒤에 이름을 적으면 그것만 다시 받는다
 
 카드 글(words)과 찍은 이(credit)는 data/worlds/cards.json 의 photo 에 있다. 파일이 없으면 게임은 그린 그림을 쓰고 그림이라고 밝힌다.
@@ -17,6 +18,7 @@ ESO = "https://cdn.eso.org/images/screen/%s.jpg"
 FREE = "NASA 자료(미국 저작권 보호 대상이 아님, 출처를 밝힌다)"
 BY = "CC BY 4.0"
 SIZE = (1040, 624)          # 카드의 사진 칸 520×312 의 두 배
+SMALL = 232                 # 엽서 회전대의 그림 칸. 큰 사진을 회전대를 펼 때마다 읽으면 한 장에 6~11 ms 씩 걸린다
 OUT = "assets/photos"
 
 
@@ -71,6 +73,20 @@ def trim(picture, way, keep=None):
     return board
 
 
+def shrink():
+    """큰 사진의 가운데 네모를 엽서 크기로 줄인다."""
+    from PIL import Image
+    os.makedirs(os.path.join(OUT, "small"), exist_ok=True)
+    total = 0
+    for name, *_rest in PHOTOS.values():
+        picture = Image.open(os.path.join(OUT, name + ".jpg")).convert("RGB")
+        left = (picture.width - picture.height) // 2
+        made = os.path.join(OUT, "small", name + ".jpg")
+        picture.crop((left, 0, left + picture.height, picture.height)).resize((SMALL, SMALL), Image.LANCZOS).save(made, quality=88, optimize=True)
+        total += os.path.getsize(made)
+    print("작은 사진 %d장, %.2f MB" % (len(PHOTOS), total / 1e6))
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     cards = json.load(io.open("data/worlds/cards.json", encoding="utf-8"))["cards"]
@@ -78,6 +94,8 @@ def main():
     assert not wrong, "cards.json 의 photo.file 과 다르다: %s" % wrong
     want = sys.argv[1] if len(sys.argv) > 1 else "list"
     only = sys.argv[2:]
+    if want == "small":
+        return shrink()
     total = 0
     if want == "get":
         from PIL import Image
@@ -97,7 +115,8 @@ def main():
             total += size
             print("%-18s %7d  %s  [%s]  %s" % (key, size, address, terms, cards[key]["photo"]["credit"]))
     if want == "get":
-        text = "# 행성 카드의 사진\n\n`python tools/photos.py get` 으로 받아 칸 크기에 맞게 줄이고, 남는 곳은 까맣게 채웠습니다. 플레이아데스 사진은 양옆의 빈 테두리를 잘랐습니다. 색은 손대지 않았습니다.\n허블과 ESO 사진의 이용 조건: <https://creativecommons.org/licenses/by/4.0/deed.ko>\n\n| 파일 | 찍은 이 | 이용 조건 | 소개 쪽 |\n|---|---|---|---|\n"
+        shrink()
+        text = "# 행성 카드의 사진\n\n`python tools/photos.py get` 으로 받아 칸 크기에 맞게 줄이고, 남는 곳은 까맣게 채웠습니다. 플레이아데스 사진은 양옆의 빈 테두리를 잘랐습니다. 색은 손대지 않았습니다. `small/`에는 엽서 회전대에 꽂으려고 가운데를 네모로 잘라 줄인 것이 있습니다(`python tools/photos.py small`).\n허블과 ESO 사진의 이용 조건: <https://creativecommons.org/licenses/by/4.0/deed.ko>\n\n| 파일 | 찍은 이 | 이용 조건 | 소개 쪽 |\n|---|---|---|---|\n"
         io.open(os.path.join(OUT, "README.md"), "w", encoding="utf-8", newline="\n").write(text + "\n".join(rows) + "\n")
     print("모두 %d장, %.1f MB" % (len(PHOTOS), total / 1e6))
 

@@ -20,6 +20,7 @@ const Stamp := preload("res://scenes/ui/stamp.gd")
 const TIERS := 3
 const POCKETS := 12
 const STEP := TAU / POCKETS
+const DRESSING := 5000                ## 한 장면에서 엽서를 꽂는 데 쓰는 시간(백만분의 1초)
 const SEEN := 4                      ## 앞의 엽서 양옆으로 꽂아 두는 장수
 const CARD := Vector2(1.0, 1.25)
 const RADIUS := 2.2
@@ -395,6 +396,7 @@ func moving() -> bool:
 
 func _process(delta: float) -> void:
 	var fresh := false
+	var until := Time.get_ticks_usec() + DRESSING
 	for index: int in range(TIERS):
 		var before := roundi(_at[index])
 		if _held and _hold_tier == index:
@@ -418,7 +420,7 @@ func _process(delta: float) -> void:
 				_ticked = 0.055
 			turned.emit(tier, _whole(index, now))
 		_pose(index)
-		fresh = _dress(index) or fresh
+		fresh = _dress(index, until) or fresh
 	_ticked -= delta
 	if fresh:
 		_print.queue_redraw()
@@ -449,7 +451,8 @@ static func _off(at: float, slot: int) -> float:
 
 
 ## 앞에 보이는 주머니에 제 엽서를 꽂는다. 한 번에 몇 장씩, 앞에 가까운 것부터. 새로 꽂은 것이 있으면 참
-func _dress(index: int) -> bool:
+## until: 이때가 지나면 맨 앞의 한 장만 꽂고 나머지는 다음 장면으로 미룬다
+func _dress(index: int, until: int) -> bool:
 	var middle := roundi(_at[index])
 	var left := 3 if Touch.on else 6
 	var fresh := false
@@ -462,8 +465,8 @@ func _dress(index: int) -> bool:
 			var wanted := -2 if missing else _whole(index, number)
 			if _dressed[index][slot] == wanted:
 				continue
-			if left <= 0:
-				continue
+			if left <= 0 or (ring > 0 and Time.get_ticks_usec() > until):
+				return fresh
 			left -= 1
 			_dressed[index][slot] = wanted
 			_faces[index][slot] = {} if missing else _dealer.card(index, wanted)
