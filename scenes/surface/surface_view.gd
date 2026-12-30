@@ -1493,7 +1493,7 @@ func _tell_next_letter() -> void:
 	var next: Dictionary = _session.worlds.delivery(mail)
 	if mail > 0 and _session.worlds.delivery(mail - 1)["to"] == _place and not next.is_empty():
 		if next.get("shows", false):
-			_main.toast(Say.t("봉투에 그림이 세 장 모였어요. 달로 돌아가 절구에게 보여 줘요."), "letter")
+			_main.toast(Say.t("이웃들의 그림이 봉투에 모였어요. 달로 돌아가 절구에게 보여 줘요."), "letter")
 			return
 		_main.toast(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_session.catalog.short_name(next["to"])), next["to_name"], next["title"]], "letter")
 

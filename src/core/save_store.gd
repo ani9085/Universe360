@@ -63,6 +63,7 @@ func save(state: Dictionary) -> Dictionary:
 		return _result(false, "INVALID_STATE", Say.t("지금은 저장할 수 없어요: %s") % problem)
 	if not _known_ship(state["ship"]):
 		return _result(false, "INVALID_STATE", Say.t("저장 파일의 내용이 올바르지 않아요."))
+	_tidy()                                      # 덮어쓴 다음에는 치우지 못한 사본인지 다른 여행인지 가릴 수 없다
 	var existing := _read(path)
 	if existing["code"] == "FUTURE_SCHEMA":
 		return _result(false, "FUTURE_SCHEMA", Say.t("더 새로운 판의 저장 파일이 있어 덮어쓰지 않았어요."))
@@ -78,7 +79,7 @@ func save(state: Dictionary) -> Dictionary:
 			rotate = false
 		elif not _keep_other(path, existing["state"], spare):
 			return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
-	elif not existing["ok"] and existing["code"] != "NO_SAVE" and not _keep_copy(path):
+	elif not existing["ok"] and existing["code"] != "NO_SAVE" and _lay_by(path).is_empty():
 		return _result(false, "WRITE_FAILED", Say.t("예비 저장을 만들지 못했어요. 앞서 저장한 것은 그대로 있어요."))
 	var written := _prepare(state)
 	if not written["ok"]:
@@ -183,8 +184,9 @@ static func _far(state: Dictionary) -> int:
 	return int(state["mail"]) * 100000 + state["discovered"].size() * 1000 + mini(met, 999)
 
 
-## 지금 이어서 할 여행. 읽을 수 없으면 빈 사전.
+## 지금 이어서 할 여행. 읽을 수 없으면 빈 사전. 앞서 되돌리지 못한 것이 있으면 먼저 제자리에 놓는다.
 func current() -> Dictionary:
+	_settle()
 	return _read(_best())["state"]
 
 
@@ -197,10 +199,12 @@ func _best() -> String:
 
 
 ## 보관한 여행들 [{number, state, code, at}]. 나중에 넣은 것이 앞이다. 읽을 수 없는 것은 state 가 비어 있고, 까닭은 code 에 있다.
+## 하던 여행과 똑같은 것은 되돌리고도 아직 치우지 못한 사본이라, 지난 여행으로 치지 않는다.
 func shelf() -> Array:
 	var out: Array = []
+	var here := _best()
 	for number: int in range(SEATS):
-		if FileAccess.file_exists(shelf_path(number)):
+		if FileAccess.file_exists(shelf_path(number)) and not _same(shelf_path(number), here):
 			var found := _read(shelf_path(number))
 			out.append({"number": number, "state": found["state"], "code": found["code"], "at": FileAccess.get_modified_time(shelf_path(number))})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] > b["at"] or (a["at"] == b["at"] and a["number"] > b["number"]))
@@ -214,8 +218,9 @@ static func opens(state: Dictionary) -> bool:
 
 
 ## 지금 여행을 넣으면 자리를 내줄 여행 {number, state, at}. 빈자리가 있으면 빈 사전. 가장 조금 온 것이 나간다.
+## 예비 저장에도 똑같이 있는 것은 못 하고 멈춘 일이 남긴 사본이다. 그것까지 세면 다시 누를 때 남의 여행을 지우자고 묻는다.
 func pushed_out() -> Dictionary:
-	var kept := shelf().filter(func(one: Dictionary) -> bool: return opens(one["state"]))
+	var kept := shelf().filter(func(one: Dictionary) -> bool: return opens(one["state"]) and not _same(shelf_path(one["number"]), backup_path))
 	if kept.size() < SHELF or not opens(current()) or not _precious(_best()):
 		return {}
 	var out: Dictionary = kept[0]
@@ -252,7 +257,7 @@ func _keep_other(from: String, here: Dictionary, known: Dictionary = {}) -> bool
 		var before: Dictionary = found["state"]
 		if not worth(before) or _covers(here, before):
 			return true
-	return _same(from, other) or _keep_copy(other)
+	return _same(from, other) or not _lay_by(other).is_empty()
 
 
 static func _covers(here: Dictionary, before: Dictionary) -> bool:
@@ -260,12 +265,13 @@ static func _covers(here: Dictionary, before: Dictionary) -> bool:
 			and int(here["mail"]) >= int(before["mail"]) and worth(here) and not (Demo.beyond(before) and not Demo.beyond(here))
 
 
-## 같은 사본이 확인됐다면 다시 넣지 않는다. 자리가 모자라거나 읽을 수 없으면 건너뛰지 않고 멈춘다.
-func _keep_copy(source: String) -> bool:
+## 보관함에 넣고 그 자리를 돌려준다. 같은 사본이 확인됐다면 다시 넣지 않는다. 자리가 모자라거나 읽을 수 없으면 건너뛰지 않고 빈 글을 준다.
+func _lay_by(source: String) -> String:
 	for number: int in range(SEATS):
 		if _same(source, shelf_path(number)):
-			return true
-	return _move_in(source, _free_seat())
+			return shelf_path(number)
+	var seat := _free_seat()
+	return seat if _move_in(source, seat) else ""
 
 
 func _changed() -> Dictionary:
@@ -291,6 +297,7 @@ func put_away(shown: Dictionary = {}, starting: Dictionary = {}) -> Dictionary:
 
 
 func _replace_trip(shown: Dictionary, starting: Dictionary) -> Dictionary:
+	_settle()
 	var from := _best()
 	var out := pushed_out()
 	var aside := ""
@@ -303,24 +310,26 @@ func _replace_trip(shown: Dictionary, starting: Dictionary) -> Dictionary:
 		return _result(false, "READ_FAILED", original["message"])
 	if not _keep_other(from, original["state"]):
 		return failed
+	var was := FileAccess.get_file_as_bytes(from)
 	if _precious(from):
-		aside = _free_seat()
-		if aside.is_empty() or not _move_in(from, aside):
+		aside = _lay_by(from)
+		if aside.is_empty():
 			return failed
-	var replaced: bool = _remove(path) if starting.is_empty() else (_rename(temp_path, path) == OK and _read(path)["state"] == starting)
-	if not replaced or not _remove(backup_path):
-		_give_back(aside)
-		return failed
-	if not out.is_empty():                # 다 옮긴 다음에야 하나를 내보낸다
+	var done: bool = _remove(path) if starting.is_empty() else (_rename(temp_path, path) == OK and _read(path)["state"] == starting)
+	done = done and _remove(backup_path)
+	if done and not out.is_empty():       # 다 옮긴 다음에야 하나를 내보낸다
 		var drop := shelf_path(out["number"])
-		if _read(drop)["state"] != out["state"] or not _remove(drop):
-			_give_back(aside)
-			return failed
-	return _result(true, "OK", "")
+		done = _read(drop)["state"] == out["state"] and _remove(drop)
+	if done:
+		return _result(true, "OK", "")
+	if not _give_back(aside, from, was):
+		failed["message"] = Say.t("새로 떠나지 못했어요. 하던 여행은 보관함에 넣어 두었어요.")
+	return failed
 
 
 ## 보관한 여행을 꺼내고, 하던 여행은 보관함에 넣는다. 둘 다 제자리에 있는 것을 본 다음에만 됐다고 한다. {ok, code, message}
 func take_out(number: int, shown: Dictionary = {}) -> Dictionary:
+	_settle()
 	var seat := shelf_path(number)
 	var from := _best()
 	var aside := ""
@@ -333,25 +342,34 @@ func take_out(number: int, shown: Dictionary = {}) -> Dictionary:
 		return _changed()
 	if not opens(selected) or not _keep_other(from, original["state"]):
 		return failed
+	var was := FileAccess.get_file_as_bytes(from)
 	if _precious(from):
-		aside = _free_seat()
-		if aside.is_empty() or not _move_in(from, aside):
+		aside = _lay_by(from)
+		if aside.is_empty():
 			return failed
 	if _move_in(seat, path) and _read(path)["state"] == selected and _move_in(path, backup_path) and _same(seat, path) and _remove(seat):
 		return _result(true, "OK", "")
-	if not _give_back(aside):
+	if not _give_back(aside, from, was):
 		failed["message"] = Say.t("여행을 꺼내지 못했어요. 하던 여행은 보관함에 넣어 두었어요.")
 	return failed
 
 
-## 옮기다 만 것을 되돌린다. aside: 하던 여행을 넣은 자리(넣을 것이 없었으면 빈 글).
-## 하던 자리에 다시 놓은 것을 본 다음에만 보관함의 것을 치운다. 그러지 못하면 보관함에 그대로 남는다.
-func _give_back(aside: String) -> bool:
+## 옮기다 만 것을 되돌린다. 하던 여행이 보관함에만 남았으면 false.
+## aside: 하던 여행을 넣은 자리(넣을 것이 없었으면 빈 글), from 과 was: 하던 자리와 거기 있던 내용.
+## 하던 자리가 처음부터 붙들려 있었으면 바뀐 것이 없다. 그때는 넣어 둔 사본만 치운다. 두면 같은 여행이 둘이 되어 자리를 차지한다.
+func _give_back(aside: String, from: String, was: PackedByteArray) -> bool:
+	if _best() == from and not was.is_empty() and FileAccess.get_file_as_bytes(from) == was:
+		if not aside.is_empty():
+			_remove(aside)
+		return true
 	if aside.is_empty():
-		return _remove(path) and _remove(backup_path)
-	if not _move_in(aside, path):
+		_remove(path)
+		_remove(backup_path)
+		return true
+	if _move_in(aside, path):
+		_move_in(aside, backup_path)
+	elif not _same(aside, _best()):
 		return false
-	_move_in(aside, backup_path)
 	_remove(aside)
 	return true
 
@@ -367,16 +385,32 @@ func _free_seat() -> String:
 ## 켤 때 한 번, 옮기다가 꺼졌거나 붙들려서 남은 것을 정리한다. 다른 곳에 똑같은 것이 있을 때만 치운다.
 ## .old 는 예전 판이 여행을 맞바꾸다가 남긴 하던 여행이다. 보관함에 없던 것이면 빈자리에 돌려놓는다.
 func _mend() -> void:
+	_settle()
 	for number: int in range(SEATS):
 		var seat := shelf_path(number)
-		if _same(seat, path):
-			_remove(seat)
 		_remove(seat + ".new")
 		var left := seat + ".old"
 		if not _precious(left) or _has_later(left) or _move_in(left, seat if not FileAccess.file_exists(seat) else _spare_seat()):
 			_remove(left)
 	_remove(path + ".new")
 	_remove(backup_path + ".new")
+
+
+## 하던 자리를 비운 뒤로 모두 막혀서 하던 여행이 보관함에만 남았으면, 풀린 다음에 제자리에 놓는다. 예비 저장에는 한 걸음 전의 것만 있다.
+func _settle() -> void:
+	if not FileAccess.file_exists(path) and has_backup():
+		var before: Dictionary = _read(backup_path)["state"]
+		for number: int in range(SEATS):
+			if _later(_read(shelf_path(number))["state"], before) and _move_in(shelf_path(number), path):
+				break
+	_tidy()
+
+
+## 하던 여행과 똑같은 사본을 보관함에서 치운다. 백신이 새 사본을 살피는 동안에는 지워지지 않으므로 저장할 때마다 다시 본다.
+func _tidy() -> void:
+	for number: int in range(SEATS):
+		if _same(shelf_path(number), path):
+			_remove(shelf_path(number))
 
 
 ## 남은 것들까지 치지 않은 빈자리
@@ -393,10 +427,15 @@ func _has_later(target: String) -> bool:
 	for other: String in [path] + range(SEATS).map(shelf_path):
 		if _same(target, other):
 			return true
-		var state: Dictionary = _read(other)["state"]
-		if not mine.is_empty() and not state.is_empty() and state["world_seed"] == mine["world_seed"] and state["hero"] == mine["hero"] and int(state["tick"]) >= int(mine["tick"]) and _far(state) >= _far(mine):
+		if _later(_read(other)["state"], mine):
 			return true
 	return false
+
+
+## 같은 여행을 거기까지, 또는 더 이어 간 것인가
+static func _later(state: Dictionary, mine: Dictionary) -> bool:
+	return not mine.is_empty() and not state.is_empty() and state["world_seed"] == mine["world_seed"] and state["hero"] == mine["hero"] \
+			and int(state["tick"]) >= int(mine["tick"]) and _far(state) >= _far(mine)
 
 
 static func _same(one: String, two: String) -> bool:

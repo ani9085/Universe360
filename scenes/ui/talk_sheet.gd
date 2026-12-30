@@ -508,7 +508,7 @@ func _show_reply(post: Dictionary) -> void:
 	if next.is_empty():
 		_extra.add_child(Ui.para(Say.t("맡은 편지를 모두 전했어요. 국장님이 서윤의 봉투를 꺼내요."), wide, Ui.BODY, Ui.INK))
 	elif shows and not asks:
-		_extra.add_child(Ui.para(Say.t("봉투에 그림이 세 장 모였어요. 달로 돌아가 절구에게 보여 줘요."), wide, Ui.BODY, Ui.INK))
+		_extra.add_child(Ui.para(Say.t("이웃들의 그림이 봉투에 모였어요. 달로 돌아가 절구에게 보여 줘요."), wide, Ui.BODY, Ui.INK))
 	elif not asks:
 		_extra.add_child(Ui.para(Say.t("다음 편지는 %s에 사는 %s에게 가요. '%s'") % [Say.named(_main.session.catalog.short_name(next["to"])), next["to_name"], next["title"]], wide, Ui.BODY, Ui.INK))
 	Ui.clear(_acts)
@@ -532,7 +532,7 @@ func _show_reply(post: Dictionary) -> void:
 		_extra.add_child(Ui.para(Say.t("%s 서윤의 봉투에 그림을 하나 보탰어요.") % Korean.josa(_person["name"], "이"), wide, Ui.SMALL, Ui.INK_SOFT))
 
 
-## 체험판의 마지막 할 일. 별을 다녀온 서윤의 봉투를, 첫 그림을 함께 고른 절구에게 보여 준다.
+## 체험판의 마지막 할 일. 별을 다녀온 서윤의 봉투를 절구에게 보여 준다. 한가운데 그림은 절구와 골랐을 수도, 여행하다가 혼자 골랐을 수도 있다.
 func _show_pictures() -> void:
 	if str(_main.session.state()["mark"]).is_empty():
 		_show_marks(_show_pictures, true)           # 한가운데가 빈 봉투로는 끝나지 않는다
@@ -542,7 +542,7 @@ func _show_pictures() -> void:
 	gestured.emit("lend")
 	Sfx.play("letter")
 	Ui.clear(_extra)
-	var words := Say.t("벌써 셋이나 모였네! 육각형 나사는 망치가 그렸고, 서쪽에서 뜨는 해는 뒤죽이 그렸지? 우리가 고른 첫 그림이 이제 외롭지 않겠다.")
+	var words := Say.t("벌써 셋이나 모였네! 육각형 나사는 망치가 그렸고, 서쪽에서 뜨는 해는 뒤죽이 그렸지? 한가운데 그림이 이제 외롭지 않겠다.")
 	if _small:
 		_quiet()
 		_extra.add_child(Ui.para(words, _spread(Say.t("봉투 돌려받기")), Ui.BODY, Ui.INK))

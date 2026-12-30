@@ -577,6 +577,9 @@ func _demo() -> void:
 	if not await _demo_fly("sol.earth.moon"):
 		return
 	var view: Node = _main.view
+	# 첫 그림을 달에서도 화성에서도 미루고 돌아왔다. 봉투에는 이웃들이 그린 두 장뿐이다
+	var told: Dictionary = _session().missions.current(_state())
+	_check(told["id"] == "show:demo" and str(_state()["mark"]).is_empty() and "세 장" not in told["hint"], "그림을 미뤘는데 세 장이 모였다고 하지 않는다")
 	_check(await _walk_to_neighbour(view.folk.find("절구"), 11.0, 24.0), "절구 앞까지 걸어간다")
 	await _wait(0.3)
 	await _key(KEY_F)
@@ -593,6 +596,7 @@ func _demo() -> void:
 	await _press("봉투 보여 주기")
 	await _wait(3.4)
 	_check(view._letter.holder() == view.folk.people[view._talking]["node"], "절구가 봉투를 들고 본다")
+	_check(_reads("벌써 셋이나 모였네! 육각형 나사는 망치가 그렸고, 서쪽에서 뜨는 해는 뒤죽이 그렸지? 한가운데 그림이 이제 외롭지 않겠다."), "언제 누구와 고른 그림이든 맞는 말을 한다")
 	await _shot("demo_show")
 	await _press("봉투 돌려받기")
 	_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().has_method("done"), 4.0), "끝 장면이 펼쳐진다")
@@ -608,6 +612,8 @@ func _demo() -> void:
 	await _shot("demo_after")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
+	_check(Touch.on or (_reads("행성 도감") and not _reads("별자리 책")), "쉬어 가는 종이의 글쇠에도 별자리 책은 없다")
+	await _shot("demo_pause")
 	await _press("처음 화면으로 가기")
 	await _wait(1.6)
 	await _press("이어서 배달하기")
@@ -2014,12 +2020,38 @@ func _start_over() -> void:
 	await _full_shelf()
 
 
+## 한 자리가 비었는데 백신이나 동기화 프로그램이 하던 여행의 파일을 붙들고 있을 때. 놓아주면 끄지 않고 바로 다시 눌러도 된다.
+func _held_start(store: RefCounted, mine: Dictionary) -> void:
+	_main.show_title()
+	await _wait(1.6)
+	await _press("새로 시작하기")
+	await _wait(1.0)
+	var held := FileAccess.open(store.path, FileAccess.READ)
+	for time: int in range(2):
+		await _press(_main.view._go.text)
+		await _wait(1.0)
+		_check(_find("보관하고 떠나기") != null and not _reads("보관함이 가득 찼어요. 새로 떠나면 아래 여행은 지워지고, 되돌릴 수 없어요."), "빈자리가 하나 있으면 %d번째 눌러도 지울 여행을 묻지 않는다" % (time + 1))
+		await _press("보관하고 떠나기")
+		await _wait(1.5)
+		_check(not _main._in_game and store.current() == mine and store.shelf().size() == store.SHELF - 1, "파일이 붙들려 있으면 떠나지 않고, 지난 여행도 그대로다")
+		if time == 0:
+			await _shot("title_held")
+	held.close()
+	await _press(_main.view._go.text)
+	await _wait(1.0)
+	_check(_find("보관하고 떠나기") != null and store.pushed_out().is_empty(), "놓아준 다음에도 지울 여행을 묻지 않는다")
+	await _key(KEY_ESCAPE)
+	await _wait(0.7)
+
+
 ## 보관함이 가득 찬 채로 새로 떠나려 할 때: 무엇이 지워지는지 적혀 있고, 그냥 Enter 를 누르면 아무것도 지워지지 않는다.
 func _full_shelf() -> void:
 	await _to_title()
 	var store: RefCounted = _session().save_store
 	var mine: Dictionary = store.current()
 	while store.shelf().size() < store.SHELF:
+		if store.shelf().size() == store.SHELF - 1:
+			await _held_start(store, mine)
 		var state := Schema.new_state(store.shelf().size() + 1)
 		state["hero"] = ["dalgrak", "nabi", "kkomul"][store.shelf().size()]
 		state["first_letter"] = true
