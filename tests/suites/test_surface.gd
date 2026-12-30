@@ -214,6 +214,27 @@ static func _bridge(t: RefCounted) -> void:
 	world.free()
 
 
+## 막대로 냇물에 들어가 바로 옆에서 말을 걸면, 이웃 곁의 마른 자리로 비켜선다(2026-12-30, 진짜 태블릿에서 허리까지 잠긴 첫 대화를 보았다).
+static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chief: Vector3) -> void:
+	var stood: Vector3 = walker.normal
+	var wet := 0
+	for turn: int in range(24):
+		for far: float in [4.0, 7.0, 10.0]:
+			var side: Vector3 = Walker.tangent(Vector3.RIGHT, chief).rotated(chief, TAU * turn / 24.0)
+			var from := (chief + side * far / Walker.RADIUS).normalized()
+			if world.is_deep(PlanetMap.from_sphere(from)):
+				continue
+			walker.normal = from
+			if walker.dry_here():
+				t.ok(far > Walker.TALK_STOP or walker.talk_spot(chief) == from, "마른 자리에 있으면 옮기지 않는다")
+				continue
+			wet += 1
+			walker.normal = walker.talk_spot(chief)
+			t.ok(walker.dry_here() and absf(walker.distance_to(chief) - 8.0) < 0.1, "물이나 다리 위에서 말을 걸면 마른 자리로 비켜선다(%.0f m, %d번째 쪽)" % [far, turn])
+	t.ok(wet > 0, "국장님 곁에 냇물이 흐르는 세계에서 재 보았다(젖은 자리 %d곳)" % wet)
+	walker.normal = stood
+
+
 ## 다리를 건널 수 있어도 국장님 쪽으로 8 m를 남긴 곳은 물속이었다. 착륙장 양쪽에서 이름표를 눌러 본다.
 static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: Node3D) -> void:
 	walker._world = world
@@ -236,6 +257,8 @@ static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: 
 			if walker.distance_to(chief) >= Walker.TALK_GAP or not walker._step_back(minf(0.3, Walker.TALK_GAP - walker.distance_to(chief))):
 				break
 		t.ok(not world.scenery.by_stream(walker.normal, Footprint.FEET) and world.scenery.off_bridge(walker.flat()) > Footprint.FEET, "말을 걸고 뒤로 물러서도 두 발이 강 밖에 있다(%s)" % walker.flat())
+		walker.end_talk()
+		_talk_from_stream(t, walker, world, chief)
 		var gap := INF
 		for from: Vector3 in [walker.normal, chief]:
 			for step: int in range(1, 11):

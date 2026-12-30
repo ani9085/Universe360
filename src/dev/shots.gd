@@ -710,6 +710,23 @@ func _act(word: String) -> void:
 			await wait(2.6)
 			var flat: Vector2 = view.walker.flat()
 			print("만남 %s %d  대화 %s  물 %s  다리 %.2f m" % [view._place, index, view._talking == index, view.world.is_wet(flat), view.world.scenery.off_bridge(flat)])
+		"wade":
+			# 이웃 곁의 냇물에 서서 말을 건다(wade=<번호>). wade=<번호>+in 은 말을 걸기 전, 물에 선 모습
+			var index := int(value.get_slice("+", 0))
+			var way: Vector3 = view.folk.way_of(index)
+			var side: Vector3 = view.walker.tangent(Vector3.RIGHT, way)
+			for turn: int in range(24):
+				var flat := PlanetMap.from_sphere((way + side.rotated(way, TAU * turn / 24.0) * 7.0 / PlanetMap.RADIUS).normalized())
+				if view.world.stream_at(flat).is_empty() or view.world.scenery.off_bridge(flat) < 1.5:
+					continue
+				view.walker.put(flat, view.folk.people[index]["flat"] - flat)
+				await wait(1.2)
+				if not value.ends_with("+in"):
+					await press("u360_use")
+					await wait(3.2)
+				print("물에서 말 걸기 %s %d  대화 %s  물 %s" % [view._place, index, view._talking == index, view.world.is_wet(view.walker.flat())])
+				return
+			push_error("찍기용 이웃 곁에 냇물이 없습니다. %s" % value)
 		"talk":
 			var index := int(value)
 			var person: Dictionary = view.folk.people[index]

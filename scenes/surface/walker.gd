@@ -204,10 +204,10 @@ static func tangent(vector: Vector3, up: Vector3) -> Vector3:
 	return lying.normalized()
 
 
-## 이웃 이름표를 눌렀을 때 이야기하러 다가갈 자리.
+## 이야기하러 다가갈 자리. 이미 가까이 있으면 그 자리인데, 냇물이나 다리 위라면 마른 자리로 비켜선다.
 func talk_spot(way: Vector3) -> Vector3:
 	var gap := distance_to(way)
-	if gap <= TALK_STOP:
+	if gap <= TALK_STOP and (dry_here() or gap < 0.5):
 		return normal
 	var front := way.slerp(normal, TALK_STOP / gap).normalized()
 	if _dry_for_talk(front):
@@ -219,6 +219,11 @@ func talk_spot(way: Vector3) -> Vector3:
 			if _dry_for_talk(spot) and _push_out(spot).is_equal_approx(spot):
 				return spot
 	return front
+
+
+## 지금 선 자리에서 이야기해도 발이 젖거나 난간에 가리지 않는가
+func dry_here() -> bool:
+	return _dry_for_talk(normal, Footprint.FEET)
 
 
 func _dry_for_talk(way: Vector3, room: float = Footprint.FEET + ARRIVE) -> bool:
