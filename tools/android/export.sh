@@ -8,6 +8,7 @@
 #   플러그인이 없으면 미리 만들어진 틀에 담는다(인터넷으로 같이 놀기가 빠진다).
 # 서명은 개발용 열쇠(~/.android/debug.keystore)로 한다. 스토어에 올릴 때는 사용자의 배포 열쇠가 따로 있어야 한다.
 # 사용자의 Godot 편집기 설정은 건드리지 않고, build/android/home 에 따로 둔 설정을 쓴다.
+#   Godot 은 다 만들고 나면 adb 를 꺼서 다른 프로그램이 쓰던 기기 연결까지 끊는다. 그러지 않게 해 둔다(shutdown_adb_on_exit).
 set -u
 cd "$(dirname "$0")/../.." || exit 1
 TOOLS="${GODOT_HOME:-/c/dev/_tools/godot/4.7.2}"
@@ -22,6 +23,7 @@ cat > build/android/home/Godot/editor_settings-4.7.tres <<S
 [resource]
 export/android/java_sdk_path = "$JAVA"
 export/android/android_sdk_path = "$SDK"
+export/android/shutdown_adb_on_exit = false
 S
 cp export_presets.cfg build/android/presets.backup.cfg
 trap 'cp build/android/presets.backup.cfg export_presets.cfg' EXIT

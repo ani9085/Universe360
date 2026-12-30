@@ -67,6 +67,7 @@ var mat_at := Transform3D.IDENTITY
 var road_door := Vector2.INF   ## 별길 문을 세울 자리
 var rack := Vector2.INF        ## 주소가 지워진 편지를 모으는 분류대의 자리. 지구 우체국 옆에만 있다
 var rack_at := Transform3D.IDENTITY
+const RACK_FRONT := -6.0        ## 분류대 앞에 다가가 서는 자리(m)
 var road_way := Vector2(0, -1) ## 문을 지나 봉투 계단이 뻗는 쪽
 var scenery: Node3D               ## 산과 강(scenery_view)
 var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}]
@@ -1041,15 +1042,21 @@ func _find_rack(busy: Array, plants: Array, kept: Vector2) -> void:
 
 
 ## 땅의 셰이더. 그 세계의 무늬와 길과 산만 담는다(까닭은 ground.gdshaderinc). hill 이 -1 이면 산이 없다.
+## 최근에 간 몇 곳의 것만 쥔다. 휴대 기기에서는 칩에 맞게 옮긴 코드가 한 곳에 10MB쯤이라, 다 쥐면 세계를 돌수록 앱이 무거워진다.
+const INKS := 3
 static var _ground_inks := {}
 
 static func ground_shader(style: int, trail: int, hill: int) -> Shader:
 	var key := Vector3i(style, trail, hill)
-	if not _ground_inks.has(key):
-		var ink := Shader.new()
+	var ink: Shader = _ground_inks.get(key)
+	if ink == null:
+		ink = Shader.new()
 		ink.code = "shader_type spatial;\n#define STYLE %d\n#define TRAIL %d\n#define HILLS %d\n#define HILL_KIND %d\n" % [style, trail, int(hill >= 0), maxi(hill, 0)] + GroundInk.code
-		_ground_inks[key] = ink
-	return _ground_inks[key]
+	_ground_inks.erase(key)          # 방금 쓴 것이 맨 뒤로 간다
+	_ground_inks[key] = ink
+	while _ground_inks.size() > INKS:
+		_ground_inks.erase(_ground_inks.keys()[0])
+	return ink
 
 
 ## 가까운 고리부터, 그 고리에서는 앞에 적은 쪽부터 빈 자리를 찾는다. 없으면 첫 자리
@@ -1068,6 +1075,9 @@ func _scatter(seed: int, deposits: Array) -> void:
 	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": LANDING_CLEAR}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}, {"flat": mat, "radius": 7.5}]
 	if landmark != Vector2.INF:
 		keep_out.append({"flat": landmark, "radius": 17.0})
+	if rack != Vector2.INF:
+		for ahead: float in [0.0, RACK_FRONT]:          # 분류대와 그 앞, 다가가 서는 자리
+			keep_out.append({"flat": PlanetMap.from_sphere(rack_at * Vector3(0.0, 0.0, ahead)), "radius": 6.5})
 	for home: Dictionary in homes:
 		keep_out.append({"flat": home["flat"], "radius": 10.0})
 		keep_out.append({"flat": home["flat"] + home["door"] * 9.0, "radius": 6.0})
@@ -1447,6 +1457,10 @@ func _build_ambience() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = Color(str(setting["color"]))
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# 카메라 바로 앞을 지나는 것은 옅어진다. 종잇장 하나가 하늘을 하얗게 가린 적이 있다(2026-12-30, 태블릿)
+	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	paint.distance_fade_min_distance = 5.0
+	paint.distance_fade_max_distance = 12.0
 	if kind in ["page", "petal"]:
 		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_motes.particle_flag_rotate_y = false

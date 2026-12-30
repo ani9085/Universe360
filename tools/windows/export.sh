@@ -23,8 +23,11 @@ if [ "$DEMO" = demo ]; then
 fi
 PACK="${OUT%.exe}.pck"
 rm -f "${OUT:?}" "${PACK:?}" "${DIR:?}"/*.dll
+# 사용자의 Godot 편집기 설정 대신 따로 둔 설정을 쓴다. 그대로 쓰면 다 만든 다음 adb 를 꺼서, 다른 프로그램이 쓰던 기기 연결까지 끊는다.
+mkdir -p build/windows.home/Godot && touch build/windows.home/.gdignore
+printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/shutdown_adb_on_exit = false\n' > build/windows.home/Godot/editor_settings-4.7.tres
 code=0
-timeout "${LIMIT:-300}" "$GODOT" --headless --path . --export-release "Windows x64" "$OUT" > build/windows.export.log 2>&1 || code=$?
+APPDATA="$(cygpath -w "$PWD/build/windows.home")" timeout "${LIMIT:-300}" "$GODOT" --headless --path . --export-release "Windows x64" "$OUT" > build/windows.export.log 2>&1 || code=$?
 grep -E "^(ERROR|SCRIPT ERROR|WARNING)" build/windows.export.log | sort | uniq -c | head
 [ "$code" = 0 ] && [ -s "$OUT" ] && [ -s "$PACK" ] || { tail -20 build/windows.export.log; exit 1; }
 cmp -s "$OUT" "$TOOLS/templates/windows_release_x86_64.exe" || { echo "실행 파일이 Godot 공식 파일과 다르다"; exit 1; }

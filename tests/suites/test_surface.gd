@@ -25,6 +25,7 @@ static func run(t: RefCounted) -> void:
 	_elbow_room(t)
 	_company(t)
 	_bridge(t)
+	_rack_front(t)
 	_arrive_together(t)
 	_hop_again(t)
 
@@ -109,6 +110,39 @@ static func _bodies(t: RefCounted) -> void:
 		t.ok(SurfaceView._object_hit(camera, middle, low, top, 2.0), "별길 문을 누르면 들어간다")
 		t.ok(not SurfaceView._object_hit(camera, camera.unproject_position(Vector3(3, 0, -30)), low, top, 2.0), "문 옆 풀밭을 누르면 들어가지 않는다")
 	port.free()
+
+
+## 지구 301268과 271494에서는 나무가 분류대 앞을 막아 집배원이 다가가지 못했다(2026-12-30, 태블릿).
+static func _rack_front(t: RefCounted) -> void:
+	t.suite("surface — 분류대 앞은 비어 있다")
+	for world_seed: int in [301268, 271494, 50908, 360]:
+		var game: RefCounted = t.session(world_seed, false)
+		var place := "sol.earth"
+		t.teleport(game, place)
+		var land: Dictionary = game.state()["colonies"][place]
+		var world := WorldScene.new()
+		world.build(place, {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()},
+				{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var front := PlanetMap.from_sphere(world.rack_at * Vector3(0.0, 0.0, WorldScene.RACK_FRONT))
+		var least := INF
+		for spot: Dictionary in world.walls():
+			if not (spot.get("item", {}) as Dictionary).is_empty():          # 분류대 자신은 뺀다
+				least = minf(least, minf(WorldScene.gap(world.rack, spot["flat"]), WorldScene.gap(front, spot["flat"])) - float(spot["radius"]))
+		t.ok(least > 3.4, "%d번 지구의 분류대와 그 앞에 나무나 바위가 없다(%.1f m)" % [world_seed, least])
+		t.ok(world.rack.length() > front.length(), "앞은 로켓에서 걸어오는 쪽이다")
+		var spots: Array = world.walls()
+		spots.append({"flat": Vector2.ZERO, "radius": SurfaceView.SHIP_RADIUS})
+		var walker := _walker(spots, world.rack.normalized().rotated(0.6) * WorldScene.STEP_OUT)
+		walker._world = world
+		var goal: Vector3 = world.rack_at.origin.normalized()
+		walker.goal = goal
+		for turn: int in range(500):
+			if walker.distance_to(goal) < 5.0:
+				break
+			_step(walker, goal)
+		t.ok(walker.distance_to(goal) < 5.0, "%d번 지구에서 분류대 앞까지 걸어간다(남은 길 %.1f m)" % [world_seed, walker.distance_to(goal)])
+		walker.free()
+		world.free()
 
 
 ## 400359번 지구에서 선장과 둘째 손님이 1.5m 거리로 내렸다. 네 자리가 같은 마을을 보고 내려야 한다.
@@ -214,6 +248,27 @@ static func _bridge(t: RefCounted) -> void:
 	world.free()
 
 
+## 막대로 냇물에 들어가 바로 옆에서 말을 걸면, 이웃 곁의 마른 자리로 비켜선다(2026-12-30, 진짜 태블릿에서 허리까지 잠긴 첫 대화를 보았다).
+static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chief: Vector3) -> void:
+	var stood: Vector3 = walker.normal
+	var wet := 0
+	for turn: int in range(24):
+		for far: float in [4.0, 7.0, 10.0]:
+			var side: Vector3 = Walker.tangent(Vector3.RIGHT, chief).rotated(chief, TAU * turn / 24.0)
+			var from := (chief + side * far / Walker.RADIUS).normalized()
+			if world.is_deep(PlanetMap.from_sphere(from)):
+				continue
+			walker.normal = from
+			if walker.dry_here():
+				t.ok(far > Walker.TALK_STOP or walker.talk_spot(chief) == from, "마른 자리에 있으면 옮기지 않는다")
+				continue
+			wet += 1
+			walker.normal = walker.talk_spot(chief)
+			t.ok(walker.dry_here() and absf(walker.distance_to(chief) - 8.0) < 0.1, "물이나 다리 위에서 말을 걸면 마른 자리로 비켜선다(%.0f m, %d번째 쪽)" % [far, turn])
+	t.ok(wet > 0, "국장님 곁에 냇물이 흐르는 세계에서 재 보았다(젖은 자리 %d곳)" % wet)
+	walker.normal = stood
+
+
 ## 다리를 건널 수 있어도 국장님 쪽으로 8 m를 남긴 곳은 물속이었다. 착륙장 양쪽에서 이름표를 눌러 본다.
 static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: Node3D) -> void:
 	walker._world = world
@@ -236,6 +291,8 @@ static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: 
 			if walker.distance_to(chief) >= Walker.TALK_GAP or not walker._step_back(minf(0.3, Walker.TALK_GAP - walker.distance_to(chief))):
 				break
 		t.ok(not world.scenery.by_stream(walker.normal, Footprint.FEET) and world.scenery.off_bridge(walker.flat()) > Footprint.FEET, "말을 걸고 뒤로 물러서도 두 발이 강 밖에 있다(%s)" % walker.flat())
+		walker.end_talk()
+		_talk_from_stream(t, walker, world, chief)
 		var gap := INF
 		for from: Vector3 in [walker.normal, chief]:
 			for step: int in range(1, 11):

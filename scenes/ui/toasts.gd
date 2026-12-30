@@ -66,12 +66,16 @@ func show_message(words: String, kind: String = "info", late: bool = false) -> A
 	if MARKS.has(kind):
 		line.add_child(Ui.icon(MARKS[kind][0], 24, MARKS[kind][1]))
 	var most := 820.0
-	if sky.is_valid() and Touch.on and Touch.grow > 1.1:
+	if sky.is_valid():
 		var free: Vector2 = sky.call()
-		most = clampf(free.y - free.x - 130.0, 380.0, 820.0)
-		var aside: float = (free.x + free.y - get_viewport_rect().size.x) * 0.5
-		offset_left = aside - 460.0
-		offset_right = aside + 460.0
+		var middle := get_viewport_rect().size.x * 0.5
+		if Touch.on and Touch.grow > 1.1:
+			most = clampf(free.y - free.x - 130.0, 380.0, 820.0)
+			var aside: float = (free.x + free.y) * 0.5 - middle
+			offset_left = aside - 460.0
+			offset_right = aside + 460.0
+		else:
+			most = clampf(minf(free.y - middle, middle - free.x) * 2.0 - 100.0, 380.0, 820.0)          # 한가운데에 둔 채로 두 종이 사이에 든다
 	var font: Font = Ui.font()
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
 	var label := Ui.para(words) if wide > most else Ui.text(words)

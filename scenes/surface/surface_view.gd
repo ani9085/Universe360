@@ -116,6 +116,7 @@ var _idle := 0.0              ## 아무 일 없이 걷거나 서 있은 시간(�
 var _road_door: Node3D        ## 별길 달리기를 하는 문
 var _use: Dictionary = {}     ## 지금 할 수 있는 일 {kind, words, index}
 var _began := 0                    ## 지금 놀이를 시작한 시각(tick)
+var _waded := Vector3.INF         ## 냇물이나 다리 위에서 말을 걸어 마른 자리로 비켜서기 시작한 곳
 var _talking := -1
 var _chat_wait := 3.0         ## 이야기하는 둘이 다음에 몸을 움직일 때까지(초)
 var _asked := -1              ## 이웃이 알려 준 숨은 물건
@@ -626,8 +627,9 @@ func _fill_title(first: bool, current: Control) -> void:
 	current.position.x = center - current.size.x * 0.5
 
 
+## 폭은 실제로 쓰는 크기로 잰다. 크게 키워서 재면 엔진이 글자마다 그 크기의 그림을 만들어 끝까지 쥐고 있다(글자 하나에 2MB).
 static func _arrival_line(said: String, wide: float) -> Label:
-	if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", 1000, wide * 1000.0 / Ui.BODY) < 1000):
+	if Array(said.split("\n")).any(func(part: String) -> bool: return Ui.fitted(part, "text", Ui.BODY, wide) < Ui.BODY):
 		return Ui.para(said, wide - 60.0)
 	return Ui.text(said)
 
@@ -1190,7 +1192,7 @@ func _just_arrived() -> bool:
 
 func use() -> void:
 	match _use.get("kind", ""):
-		"talk": talk_to(_use["index"])
+		"talk": _talk_ashore(_use["index"])
 		"ship": _main.open_map()
 		"place": open_place()
 		"dig": dig()
@@ -1773,17 +1775,7 @@ func _on_button(event: InputEventMouseButton) -> void:
 				if event.button_index == MOUSE_BUTTON_RIGHT:
 					_choose_build("")
 				elif event.button_index == MOUSE_BUTTON_LEFT:
-					var cell := _cell_under(event.position)
-					if Touch.on and Touch.fingers() and cell != _aimed:
-						_aimed = cell                 # 손끝이 자리를 가리므로 한 번은 보여 주고, 한 번 더 누르면 짓는다
-						yard.show_hover(cell)
-						Sfx.play("tick")
-					elif cell.x >= 0:
-						_aimed = Vector2i(-1, -1)
-						if yard.build_at(cell):
-							_all_feel("wow", 2.6)
-							walker.hero.cheer()
-						yard.show_hover(cell)
+					_build_click(event.position)
 			elif event.button_index == MOUSE_BUTTON_LEFT:
 				_walk_to_click(event.position)
 
@@ -1800,10 +1792,29 @@ func on_foot() -> bool:
 	return not _landing and gazing == null
 
 
-## 걷는 막대 쪽에서 톡 누른 것
+## 걷는 막대 쪽에서 톡 누른 것. 지을 시설을 골라 두었으면 화면 왼쪽의 땅에서도 자리를 고른다.
 func tap(at: Vector2) -> void:
-	if not _landing and gazing == null and not _main.overlay_open():
+	if _landing or gazing != null or _main.overlay_open():
+		return
+	if yard != null and not yard.build_type.is_empty():
+		_build_click(at)
+	else:
 		_walk_to_click(at)
+
+
+## 지을 시설을 골라 둔 채로 땅을 눌렀다.
+func _build_click(at: Vector2) -> void:
+	var cell := _cell_under(at)
+	if Touch.on and Touch.fingers() and cell != _aimed:
+		_aimed = cell                 # 손끝이 자리를 가리므로 한 번은 보여 주고, 한 번 더 누르면 짓는다
+		yard.show_hover(cell)
+		Sfx.play("tick")
+	elif cell.x >= 0:
+		_aimed = Vector2i(-1, -1)
+		if yard.build_at(cell):
+			_all_feel("wow", 2.6)
+			walker.hero.cheer()
+		yard.show_hover(cell)
 
 
 func _on_motion(event: InputEventMouseMotion) -> void:
@@ -1836,6 +1847,17 @@ func _ground_under(screen: Vector2) -> Vector3:
 func _cell_under(screen: Vector2) -> Vector2i:
 	var hit := _ground_under(screen)
 	return Vector2i(-1, -1) if hit == Vector3.INF else PlanetMap.cell_of(PlanetMap.from_sphere(hit))
+
+
+## 가까이에서 말을 건다. 냇물에 잠긴 채나 다리 난간 뒤에서 이야기하지 않도록 마른 자리로 먼저 비켜선다.
+## 가다가 막혀 같은 자리에서 다시 눌렀으면 그대로 이야기한다.
+func _talk_ashore(index: int) -> void:
+	var stuck: bool = _waded != Vector3.INF and walker.distance_to(_waded) < 1.5
+	_waded = Vector3.INF if walker.dry_here() or stuck else walker.normal
+	if _waded == Vector3.INF:
+		talk_to(index)
+	else:
+		_walk_to_person(index)
 
 
 ## 이웃에게 다가가 말을 건다.
