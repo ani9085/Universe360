@@ -78,6 +78,8 @@ func _ready() -> void:
 	if _failed > 0:
 		_done()
 		return
+	# 시험용 보관함이 지난 검사의 여행으로 차 있으면 새 여행이 열리지 않아, 멀쩡한 놀이가 모두 실패로 나온다
+	_main.session.save_store.delete_all()
 	Engine.time_scale = 4.0
 	for id: String in Games.GAMES:
 		if not _only.is_empty() and id not in _only:
@@ -659,7 +661,9 @@ func _frames(count: int) -> void:
 ## 규칙을 건너뛰고 그 자리에 세운다(검사 전용).
 func _put(place: String, on_ground: bool) -> void:
 	if not _main._in_game:
-		_main.start_new(_main.session.worlds.hero_ids().pick_random() if _hero.is_empty() else _hero)
+		if not _main.start_new(_main.session.worlds.hero_ids().pick_random() if _hero.is_empty() else _hero):
+			print("실패  검사할 여행을 열지 못함")
+			_failed += 1
 		if _seed > 0:
 			_main.session.begin(_seed, _main.session.hero_id())
 		print("세계 번호 %d  집배원 %s" % [int(_main.session.state()["world_seed"]), _main.session.hero_id()])
