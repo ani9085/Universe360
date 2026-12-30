@@ -67,6 +67,7 @@ var mat_at := Transform3D.IDENTITY
 var road_door := Vector2.INF   ## 별길 문을 세울 자리
 var rack := Vector2.INF        ## 주소가 지워진 편지를 모으는 분류대의 자리. 지구 우체국 옆에만 있다
 var rack_at := Transform3D.IDENTITY
+const RACK_FRONT := -6.0        ## 분류대 앞에 다가가 서는 자리(m)
 var road_way := Vector2(0, -1) ## 문을 지나 봉투 계단이 뻗는 쪽
 var scenery: Node3D               ## 산과 강(scenery_view)
 var cottages: Array = []         ## 딸린 집과 먼 마을 [{flat, door, size}]
@@ -1068,6 +1069,9 @@ func _scatter(seed: int, deposits: Array) -> void:
 	var keep_out: Array = [{"flat": Vector2.ZERO, "radius": LANDING_CLEAR}, {"flat": wheel, "radius": 7.0}, {"flat": road_door, "radius": 9.0}, {"flat": mat, "radius": 7.5}]
 	if landmark != Vector2.INF:
 		keep_out.append({"flat": landmark, "radius": 17.0})
+	if rack != Vector2.INF:
+		for ahead: float in [0.0, RACK_FRONT]:          # 분류대와 그 앞, 다가가 서는 자리
+			keep_out.append({"flat": PlanetMap.from_sphere(rack_at * Vector3(0.0, 0.0, ahead)), "radius": 6.5})
 	for home: Dictionary in homes:
 		keep_out.append({"flat": home["flat"], "radius": 10.0})
 		keep_out.append({"flat": home["flat"] + home["door"] * 9.0, "radius": 6.0})
