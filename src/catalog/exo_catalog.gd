@@ -137,7 +137,7 @@ static func ids() -> Array:
 	return out
 
 
-## 도감에서 넘겨 보는 차례. key: near, hot, cold, big, small. 크기는 잰 것만, 온도는 아는 것만 넣는다.
+## 도감에서 넘겨 보는 차례. key: all, near, hot, cold, big, small. all 은 찾은 행성 모두를 가까운 별부터 늘어놓는다. 크기는 잰 것만, 온도는 아는 것만 넣는다.
 static func sorted(key: String, most: int = 108) -> Array:
 	if not _sorted.has(key):
 		_prepare()
@@ -145,7 +145,7 @@ static func sorted(key: String, most: int = 108) -> Array:
 		for name: String in _index:
 			var row := _row(name)
 			var flags := int(row[FLAGS])
-			if key == "near":
+			if key in ["near", "all"]:
 				rows.append([Cosmos.vector(Cosmos.hosts()[int(_index[name][0])][PLACE]).length() + float(_index[name][1]) * 1.0e-6, name])
 			elif flags & DOUBTED:
 				continue
@@ -154,8 +154,8 @@ static func sorted(key: String, most: int = 108) -> Array:
 			elif key in ["big", "small"] and row[RADIUS] != null and flags & SIZED:
 				rows.append([float(row[RADIUS]) * (-1.0 if key == "big" else 1.0), name])
 		rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		_sorted[key] = rows.slice(0, most).map(func(entry: Array) -> String: return id_of(entry[1]))
-	return (_sorted[key] as Array).duplicate()
+		_sorted[key] = rows.map(func(entry: Array) -> String: return id_of(entry[1]))
+	return (_sorted[key] as Array).duplicate() if key == "all" else (_sorted[key] as Array).slice(0, most)
 
 
 static func _row(name: String) -> Array:

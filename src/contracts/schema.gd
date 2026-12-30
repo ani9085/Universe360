@@ -28,7 +28,7 @@ const CAPSULE_LENGTH := 60
 const SLIPS: Array = ["neighbour", "lost", "light", "home"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
 const MARKS: Array = ["steps", "rabbits", "hands"]      ## 서윤의 봉투 한가운데에 그릴 수 있는 그림: 두 발자국, 토끼 두 마리, 손잡은 두 사람
 
-const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE"]
+const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE", "GOAL", "GOAL_TOLD"]
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
@@ -59,7 +59,7 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
-		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {}, "home": {},
+		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {}, "home": {}, "goal": {}, "reached": {},
 		"first_letter": body_id != EARTH, "slips": [], "mark": "",
 		"cards": [], "stamps": {},
 		"voyage": new_voyage(), "lost": new_lost(),
@@ -158,7 +158,7 @@ static func normalize(state: Dictionary) -> Dictionary:
 	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
 	if state.get("schema_version") == VERSION:
 		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전, mark 는 서윤의 봉투에 그림을 남기기 전
-		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}})
+		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}, "goal": {}, "reached": {}})
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
@@ -323,6 +323,14 @@ static func _validate_bonds(state: Dictionary) -> String:
 		if not place_id is String or not letter is Dictionary or not _strings(letter.get("stamps")) or letter["stamps"].size() != 3 \
 				or not _ints(letter, ["who", "sent", "back", "trips"]) or typeof(letter.get("read")) != TYPE_BOOL:
 			return Say.t("빛 편지가 올바르지 않습니다.")
+	var goal: Variant = state.get("goal")
+	if not goal is Dictionary or (not goal.is_empty() and (goal.size() != 2 or not _ids(goal, ["place"]) or typeof(goal.get("told")) != TYPE_BOOL)):
+		return Say.t("목표가 올바르지 않습니다.")
+	if not state.get("reached") is Dictionary:
+		return Say.t("reached 가 사전 형식이 아닙니다.")
+	for place_id: Variant in state["reached"]:
+		if not place_id is String or typeof(state["reached"][place_id]) != TYPE_INT or state["reached"][place_id] < 0:
+			return Say.t("닿은 목표의 기록이 올바르지 않습니다.")
 	return _validate_home(state.get("home"))
 
 
@@ -355,6 +363,8 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 	state["capsule"] = null
 	state["light"] = {}
 	state["home"] = {}
+	state["goal"] = {}
+	state["reached"] = {}
 	state["cards"] = []
 	state["stamps"] = {}
 	state["letters"] = {"received": [], "read": [], "right": []}
