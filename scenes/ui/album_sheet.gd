@@ -5,6 +5,8 @@ const LostMail := preload("res://src/content/lost_mail.gd")
 const Stamp := preload("res://scenes/ui/stamp.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Demo := preload("res://src/core/demo.gd")
+const LightMail := preload("res://src/content/light_mail.gd")
+const WallClock := preload("res://src/core/wall_clock.gd")
 
 var _main: Node
 var _sheet_id := ""
@@ -34,6 +36,9 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		add_to_head(Ui.button(Say.t("지워진 편지 보기"), func() -> void: main.open_lost(), Ui.SMALL))
 	if not Demo.on:
 		add_to_head(Ui.button(Say.t("별자리 책 펼치기"), func() -> void: main.open_trips(), Ui.SMALL))
+	if main.can_light():
+		var here := not LightMail.waiting(state, WallClock.now()).is_empty()
+		add_to_head(Ui.button(Say.t("빛 편지 답장 읽기") if here else Say.t("빛 편지 부치기"), func() -> void: main.open_light(), Ui.SMALL))
 	if main.capsule_due():
 		add_to_head(Ui.button(Say.t("그때의 내가 보낸 편지 열기"), func() -> void: main.open_capsule(str(state["capsule"]["place_id"])), Ui.SMALL))
 	body.add_child(tabs)

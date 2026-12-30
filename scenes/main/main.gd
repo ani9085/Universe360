@@ -23,6 +23,9 @@ const PauseSheet := preload("res://scenes/ui/pause_sheet.gd")
 const AlbumSheet := preload("res://scenes/ui/album_sheet.gd")
 const EnvelopeSheet := preload("res://scenes/ui/envelope_sheet.gd")
 const LostSheet := preload("res://scenes/ui/lost_sheet.gd")
+const LightSheet := preload("res://scenes/ui/light_sheet.gd")
+const LightMail := preload("res://src/content/light_mail.gd")
+const WallClock := preload("res://src/core/wall_clock.gd")
 const Homecoming := preload("res://scenes/ui/homecoming.gd")
 const DemoEnd := preload("res://scenes/ui/demo_end.gd")
 const Demo := preload("res://src/core/demo.gd")
@@ -125,6 +128,8 @@ var _was_on_ground := false
 var _last_log_seq := 0
 var greeted_again: Array = []      ## 이번에 들른 곳 중 첫인사를 이미 나눈 곳. 로켓이 떠나면 비운다
 var _away_told := -AWAY_NEWS_TICKS   ## 떠나 있는 기지의 소식을 마지막으로 띄운 때(tick)
+var _light_told: Dictionary = {}  ## 답장이 왔다고 알린 빛 편지 {곳: 답장이 닿은 때}
+var _light_beat := 0.0
 var _capsule_told := -1           ## 도착을 알린 시간 우체통 편지(보낸 때)
 var _loading := false
 var _slow_for := 0.0              ## 느린 화면이 이어진 시간(초)
@@ -249,6 +254,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_watch_pace(delta)
+	_watch_light(delta)
 	if _in_game and (session.shared != null or duel != null or not time_held()):        # 여럿이 함께면 누가 종이를 읽어도 시간은 흐른다
 		session.advance(delta)
 	if not _late_toasts.is_empty() and not _hush() and not _sheet_holds and _toasts.get_child_count() < Toasts.LIMIT and not _toasts.reading():        # 미뤄 둔 쪽지는 한 장씩, 다음 종이의 제목을 덮지 않게 낸다
@@ -463,6 +469,40 @@ func open_lost(page: String = "") -> void:
 	var made := LostSheet.new()
 	made.setup_lost(self, page)
 	open_sheet(made)
+
+
+## 빛 우체통. 답장이 한 곳에서만 와 있으면 그 편지를 바로 편다.
+func open_light(place: String = "") -> void:
+	var here := LightMail.waiting(session.state(), WallClock.now())
+	if place.is_empty() and here.size() == 1:
+		place = here[0]
+	var made := LightSheet.new()
+	made.setup_light(self, place)
+	open_sheet(made)
+
+
+## 빛 편지를 부칠 수 있는가. 친구의 여행에서는 내 편지를 부치지 않는다
+func can_light() -> bool:
+	return not session.visiting() and not session.just_for_fun and LightMail.PLACES.any(func(place: String) -> bool: return LightMail.met(session.state(), place))
+
+
+## 진짜 시각으로 답장이 닿았는지 1초에 한 번 본다. 게임을 꺼 둔 사이에 온 것은 다시 켰을 때 알린다.
+func _watch_light(delta: float) -> void:
+	_light_beat += delta
+	if _light_beat < 1.0:
+		return
+	_light_beat = 0.0
+	if not _in_game or _loading or duel != null or not can_light():
+		return
+	var state: Dictionary = session.state()
+	for place: String in LightMail.waiting(state, WallClock.now()):
+		var back := int(state["light"][place]["back"])
+		if _light_told.get(place) == back:
+			continue
+		_light_told[place] = back
+		if not _sheet is LightSheet:            # 빛 우체통을 펴 놓았으면 그 종이가 알려 준다
+			hud.letter_arrived(Say.t("%s에서 빛 편지의 답장이 왔어요. 우표첩에서 읽을 수 있어요.") % Say.named(session.catalog.short_name(place)))
+			Sfx.play("letter")
 
 
 ## 봉투가 할머니께 돌아간 날. 마지막 편지를 전한 다음에 본다.
@@ -981,6 +1021,7 @@ func _enter_game() -> void:
 	trip_error("")
 	Demo.over = false
 	_capsule_told = -1
+	_light_told = {}
 	_drop_sheet()
 	_free_view()
 	_in_game = true

@@ -1,6 +1,6 @@
 extends "res://scenes/ui/sheet.gd"
 ## 국장님이 보낸 작은 쪽지. 종류마다 여행 내내 한 번만 온다. 단추는 둘뿐이다: 국장님 말대로 해 보거나, 하던 대로 논다.
-## neighbour 는 연료가 모자란데 같은 놀이만 되풀이하는 사람에게(postage.gd 의 stuck), lost 는 지워진 편지를 처음 맡길 때(lost_mail.gd 의 first) 온다.
+## neighbour 는 연료가 모자란데 같은 놀이만 되풀이하는 사람에게(postage.gd 의 stuck), light 는 빛 우체통을 알려 줄 때(light_mail.gd 의 first), lost 는 지워진 편지를 처음 맡길 때(lost_mail.gd 의 first) 온다.
 
 signal looks                   ## 국장님 말대로 해 보겠다고 했다
 
@@ -17,6 +17,9 @@ func setup_slip(session: RefCounted, kind: String = "neighbour") -> Control:
 	if kind == "lost":
 		words = [Say.t("주소가 지워진 편지가 한 통 왔어요."), Say.t("만난 이웃 가운데 누구에게 갈 편지일까요?"), Say.t("잘못 찾아가도 연료는 그 이웃이 채워 줄 거예요.")]
 		acts_ = [Say.t("편지 살펴보기"), Say.t("나중에 볼게요")]
+	elif kind == "light":
+		words = [Say.t("이제 빛 편지를 부칠 수 있어요."), Say.t("진짜 빛의 빠르기로 다녀와요. 달에서는 3초면 답장이 온답니다."), Say.t("우표첩에서 언제든 부칠 수 있어요.")]
+		acts_ = [Say.t("달에 부쳐 보기"), Say.t("나중에 볼게요")]
 	setup("", WIDE, {"side": "bottom", "shade": false, "head": false})
 	var line := Ui.row(28)
 	body.add_child(line)

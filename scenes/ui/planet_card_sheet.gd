@@ -7,6 +7,7 @@ const Card := preload("res://src/content/planet_card.gd")
 const Ephemeris := preload("res://src/catalog/ephemeris.gd")
 const Picture := preload("res://scenes/ui/planet_picture.gd")
 const WhereMap := preload("res://scenes/ui/where_map.gd")
+const LightMail := preload("res://src/content/light_mail.gd")
 
 const LEFT := 520.0
 const RIGHT := 580.0
@@ -76,6 +77,8 @@ func _left(session: RefCounted, id: String, about: String) -> Control:
 	half.add_child(head)
 	half.add_child(map)
 	half.add_child(Ui.para(map.spot["words"], LEFT, Ui.SMALL, Ui.INK_SOFT))
+	if _main.can_light() and LightMail.met(session.state(), id):
+		half.add_child(Ui.link(Say.t("빛 편지 부치기"), func() -> void: _main.open_light(id)))
 	return half
 
 
