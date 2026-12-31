@@ -34,14 +34,17 @@ static func load_default() -> RefCounted:
 	var content: RefCounted = new()
 	var data: Dictionary = content._read(WORLDS_PATH)
 	var raw: Variant = JsonUtil.read_raw(WORLDS_PATH)["data"]
-	for at: int in range((data.get("worlds", []) as Array).size()):
-		# 이웃의 말은 다른 말로 볼 때도 우리말로 적은 소리와 뜻에서 글자와 음을 찾는다
-		for index: int in range((data["worlds"][at]["neighbours"] as Array).size()):
-			data["worlds"][at]["neighbours"][index]["song"] = raw["worlds"][at]["neighbours"][index]["word"]
-			data["worlds"][at]["neighbours"][index]["means"] = raw["worlds"][at]["neighbours"][index]["meaning"]
+	for shelf: String in ["worlds", "hidden"]:
+		for at: int in range((data.get(shelf, []) as Array).size()):
+			# 이웃의 말은 다른 말로 볼 때도 우리말로 적은 소리와 뜻에서 글자와 음을 찾는다
+			for index: int in range((data[shelf][at]["neighbours"] as Array).size()):
+				data[shelf][at]["neighbours"][index]["song"] = raw[shelf][at]["neighbours"][index]["word"]
+				data[shelf][at]["neighbours"][index]["means"] = raw[shelf][at]["neighbours"][index]["meaning"]
 	for world: Dictionary in data.get("worlds", []):
 		content._worlds[world["id"]] = world
 		content._order.append(world["id"])
+	for world: Dictionary in data.get("hidden", []):
+		content._worlds[world["id"]] = world          # 숨은 행성은 다니는 곳의 차례(world_ids)에 들지 않는다
 	for place: Dictionary in data.get("waypoints", []):
 		content._waypoints[place["id"]] = place
 	content._skies = content._read(STARGAZING_PATH).get("skies", {})

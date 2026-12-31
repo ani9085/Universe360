@@ -83,6 +83,7 @@ const PLACES := {
 	"polaris.isle": ["snowwind", 0.5, [["crackle", 1.6, 0.24], ["chime", 15.0, 0.22]], "snow"],
 	"betelgeuse.isle": ["breath", 0.6, [["crackle", 1.9, 0.22]], "cloud"],
 	"psr1257.c": ["waves", 0.65, [["horn", 14.0, 0.34]], "stone"],
+	"maker.desk": ["room", 0.4, [["clock", 2.4, 0.12], ["page", 5.0, 0.3]], "paper"],
 	"andromeda.library": ["room", 0.4, [["clock", 2.0, 0.16], ["page", 7.0, 0.3]], "paper"],
 	"space": ["cabin", 0.4, [["radio", 26.0, 0.14]], ""],
 }

@@ -46,6 +46,7 @@ const PLANS := {
 	"betelgeuse.isle": {"hills": ["dome", 9], "streams": ["cream"]},
 	"psr1257.c": {"hills": ["peak", 8], "streams": ["water"], "sea": 215.0},
 	"andromeda.library": {"hills": ["fold", 9], "streams": ["ink"]},
+	"maker.desk": {"hills": ["fold", 22], "streams": ["ink", "stars"], "hamlets": 7},
 }
 ## 진짜 외계행성은 날씨마다
 const CLIMATES := {
@@ -110,7 +111,7 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 	_raise_hills(made, here, wish["hills"], random)
 	for index: int in range(wish["streams"].size()):
 		_lead_stream(made, here, str(wish["streams"][index]), index, random)
-	_settle(made, here, random, 0 if place == Own.PLANET else (2 if Exo.has(place) else 3))      # 내 행성에는 이웃 마을이 없다
+	_settle(made, here, random, 0 if place == Own.PLANET else (2 if Exo.has(place) else int(wish.get("hamlets", 3))))      # 내 행성에는 이웃 마을이 없다
 	made["cells"] = _cells(made)
 	_reserve_stands(made, here, Terrain.buildable_mask(place, seed, version), ["wheel", "road", "yard"] if place == Own.PLANET else ["wheel", "road", "yard", "gate"])
 	if place == "sol.earth" and here["landmark"] != Vector2.INF:

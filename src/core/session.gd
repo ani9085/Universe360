@@ -23,6 +23,7 @@ const Worlds := preload("res://src/content/worlds.gd")
 const Letters := preload("res://src/letters/letters.gd")
 const Bond := preload("res://src/bond/light_post.gd")
 const Home := preload("res://src/home/home.gd")
+const MakerDesk := preload("res://src/bond/maker_desk.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Postcard := preload("res://src/home/postcard.gd")
 
@@ -42,6 +43,7 @@ var advisor: RefCounted
 var governor: RefCounted
 var missions: RefCounted
 var home: RefCounted
+var maker: RefCounted             ## 숨은 행성의 규칙
 var game: RefCounted
 var router: RefCounted
 var save_store: RefCounted
@@ -66,8 +68,9 @@ func _init(save_path: String = SaveStore.DEFAULT_PATH) -> void:
 	governor = Governor.new(balance, colony, advisor)
 	missions = Missions.new(balance, worlds, catalog, navigation)
 	home = Home.new(balance, bond)
+	maker = MakerDesk.new(balance, catalog, navigation)
 	game = GameState.new(360, balance.start())
-	router = CommandRouter.new(game, navigation, colony, governor, bond, letters, home)
+	router = CommandRouter.new(game, navigation, colony, governor, bond, letters, home, maker)
 	router.state_changed.connect(_on_state_changed)
 	save_store = SaveStore.new(save_path, worlds.hero_ids(), catalog)
 
@@ -93,7 +96,7 @@ static func _arrive(trip: RefCounted, hero_id: String) -> Dictionary:
 ## 출발을 확인했을 때만 부른다. 첫 저장과 교체가 끝나기 전에는 하던 여행과 화면에 손대지 않는다.
 func begin_saved(world_seed: int, hero_id: String, shown: Dictionary = {}) -> Dictionary:
 	var first := GameState.new(world_seed, balance.start())
-	var fresh := CommandRouter.new(first, navigation, colony, governor, bond, letters, home)
+	var fresh := CommandRouter.new(first, navigation, colony, governor, bond, letters, home, maker)
 	var arrived := _arrive(fresh, hero_id)
 	if not arrived["ok"]:
 		return arrived

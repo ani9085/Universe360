@@ -10,6 +10,7 @@ const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Own := preload("res://src/content/own_world.gd")
+const Maker := preload("res://src/content/maker.gd")
 const DEFAULT_PATH := "res://data/catalog/bodies.json"
 const STATUSES: Array = ["observed", "modelled", "generated"]
 const KINDS: Array = ["star", "planet", "moon", "dwarf", "pulsar", "blackhole", "galaxy", "imagined"]
@@ -61,6 +62,9 @@ func has_body(id: Variant) -> bool:
 ## 아직 꺼내지 않은 외계행성이나 별이면 그 식구를 꺼내 온다. 있으면 참.
 func _find(id: String) -> bool:
 	if _bodies.has(id):
+		return true
+	if id == Maker.PLACE:
+		_bodies[id] = Maker.body()          # 목록(ids, list_bodies)에는 나오지 않는다
 		return true
 	if Own.is_own(id):
 		return Own.has(id)
@@ -144,7 +148,7 @@ func distance_ly(id: String) -> float:
 
 
 func is_imagined(id: String) -> bool:
-	return _bodies.has(id) and _bodies[id].get("kind") == "imagined"
+	return _find(id) and _bodies.has(id) and _bodies[id].get("kind") == "imagined"
 
 
 func display_name(id: String) -> String:

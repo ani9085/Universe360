@@ -341,6 +341,19 @@ const LOOKS := {
 		"curtain": 1.0, "lamps": true, "sky": [["psr1257.d", [-40, 40], 40.0]],
 		"tune": {"root": 50, "scale": [0, 3, 5, 7, 10], "tempo": 64},
 	},
+	"maker.desk": {
+		"inks": ["#2b5a4b", "#b0402c"], "board": "#eef2e4",
+		"ground": [15, "#3c7a67", "#336b5a", "#cfe3c6", "#f1f3e2"], "trail": [4, "#f1efdf"],
+		"sun": {"way": [128, 40], "grow": 1.0, "size": 1.6, "color": "#ffe3b4", "energy": 0.86, "disc": "#ffe9c0"},
+		"air": 0.36, "air_height": 0.6, "day": ["#141b33", "#6f7f94"], "dusk": "#e0a878", "night": ["#080d1e", "#1b2742"],
+		"ambient": ["#c4c8c4", 0.58], "ambient_night": ["#8a9bbd", 0.56],
+		"landmark": "desklamp", "house": "mughouse",
+		"cover": [["scrap", 520, 0.6, 1.2, "#e9e2d2", "#ffffff"], ["dot", 260, 0.5, 1.0, "#b0402c", "#e7a13a"]],
+		"scatter": [["pencilstub", 60, 2.2, 4.2], ["brushtree", 54, 1.8, 3.4], ["painttube", 34, 1.8, 2.8], ["eraser", 30, 1.8, 2.8], ["pushpin", 34, 1.6, 2.6], ["bookstack", 20, 1.8, 2.8], ["inkpot", 18, 2.0, 2.8]],
+		"motes": {"color": "#fff6df", "size": 0.55, "count": 30, "rise": 0.4, "drift": 0.8, "kind": "page"},
+		"helmet": false, "lamps": true,
+		"tune": {"root": 60, "scale": [0, 2, 4, 7, 9], "tempo": 80, "song": "title"},      # 게임을 처음 켰을 때의 노래. 만든이가 흥얼거리던 것
+	},
 	"andromeda.library": {
 		"inks": ["#6b3d17", "#1f5672"], "board": "#f8f0dc",
 		"ground": [11, "#d9c79c", "#ebdfbd", "#a58a57", "#f6eed6"], "trail": [2, "#f8f1dc"],

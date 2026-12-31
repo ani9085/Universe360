@@ -13,6 +13,7 @@ const Goal := preload("res://src/navigation/goal.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Gates := preload("res://src/home/gates.gd")
+const Maker := preload("res://src/content/maker.gd")
 
 var drift: RefCounted                    ## 가는 길에 연료가 떨어졌을 때의 규칙
 var postage: RefCounted                  ## 편지를 전하러 가는 길에 우체국이 우표값을 돕는 규칙
@@ -44,6 +45,8 @@ func quote(state: Dictionary, target_id: Variant) -> Dictionary:
 	var target_name: String = _catalog.short_name(target_id)
 	if ship["mode"] == Schema.FLIGHT:
 		return _quote(false, "INVALID_MODE", Say.t("날아가는 동안에는 목적지를 바꿀 수 없어요."))
+	if ship["body_id"] == Maker.PLACE:
+		return _quote(false, "NO_WAY", Say.t("지도에 없는 곳이라 길이 없어요. 먼저 하얀 구멍으로 나가요."))
 	if target_id == ship["body_id"]:
 		return _quote(false, "INVALID_TARGET", Say.t("지금 %s에 있어요.") % target_name)
 	if not Demo.allows(target_id):
@@ -163,9 +166,14 @@ func _gate(state: Dictionary, command: Dictionary) -> Dictionary:
 	if not problem.is_empty() or not _catalog.has_body(target):
 		return _error(state, "NO_GATE", problem)
 	var next := state.duplicate(true)
+	return Schema.result(true, "OK", carry(next, target), next)
+
+
+## 연료 없이 땅에서 땅으로 옮겨 놓는다. 별문과 숨은 행성의 소원이 쓴다. next 를 바꾸고, 쪽지에 띄울 글을 돌려준다
+func carry(next: Dictionary, target: String) -> String:
 	next["lost"]["spent"] = 0
 	_arrive(next, target)
-	return Schema.result(true, "OK", _unload(next, target), next)
+	return _unload(next, target)
 
 
 func _travel(state: Dictionary, command: Dictionary) -> Dictionary:
@@ -247,6 +255,11 @@ func _takeoff(state: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	next["ship"]["mode"] = Schema.ORBIT
 	var body_id: String = next["ship"]["body_id"]
+	if body_id == Maker.PLACE:      # 숨은 행성에서는 끌려왔던 블랙홀 곁으로 나온다
+		next["ship"]["body_id"] = next["maker"]["from"]
+		var out := Say.t("하얀 구멍으로 튀어나왔어요. 다시 블랙홀 곁이에요.")
+		Schema.add_log(next, "TAKEOFF", out, next["maker"]["from"])
+		return Schema.result(true, "OK", out, next)
 	var message := Say.t("%s에서 이륙했어요.") % Say.named(_catalog.short_name(body_id))
 	Schema.add_log(next, "TAKEOFF", message, body_id)
 	return Schema.result(true, "OK", message, next)

@@ -49,6 +49,8 @@ const ROOMS := 16
 const ITEMS := 48
 const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
+## 숨은 행성(src/bond/maker_desk.gd)
+const MAKER_COMMANDS: Array = ["HOLE", "MAKER_MARK", "MAKER_PICK", "MAKER_WISH"]
 
 
 static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
@@ -68,7 +70,7 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
-		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {}, "home": {}, "goal": {}, "reached": {}, "papers": [],
+		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {}, "home": {}, "goal": {}, "reached": {}, "papers": [], "maker": {},
 		"first_letter": body_id != EARTH, "slips": [], "mark": "",
 		"cards": [], "stamps": {},
 		"voyage": new_voyage(), "lost": new_lost(),
@@ -172,7 +174,7 @@ static func normalize(state: Dictionary) -> Dictionary:
 	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
 	if state.get("schema_version") == VERSION:
 		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전, mark 는 서윤의 봉투에 그림을 남기기 전
-		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}, "goal": {}, "reached": {}, "papers": []})
+		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}, "goal": {}, "reached": {}, "papers": [], "maker": {}})
 		if state["home"] is Dictionary and not state["home"].is_empty():
 			state["home"].merge(home_blank())          # 땅에 선을 긋고 땅속을 파기 전에 빚은 내 행성
 		if state.get("bonds") is Dictionary:
@@ -349,7 +351,22 @@ static func _validate_bonds(state: Dictionary) -> String:
 			return Say.t("닿은 목표의 기록이 올바르지 않습니다.")
 	if not state.get("papers") is Array or state["papers"].size() > 64 or not state["papers"].all(func(place: Variant) -> bool: return place is String and place.length() <= 40):
 		return Say.t("papers 가 올바르지 않습니다.")
+	if not _valid_maker(state.get("maker")):
+		return Say.t("숨은 행성의 기록이 올바르지 않습니다.")
 	return _validate_home(state.get("home"))
+
+
+## 숨은 행성. 아직 가 본 적이 없으면 빈 사전이다. 할 일의 이름은 규칙 모듈이 살핀다.
+static func _valid_maker(maker: Variant) -> bool:
+	if not maker is Dictionary:
+		return false
+	if maker.is_empty():
+		return true
+	if not _ids(maker, ["from"]) or not _ints(maker, ["visits", "round"], 1) or typeof(maker.get("half")) != TYPE_BOOL or typeof(maker.get("wished")) != TYPE_BOOL:
+		return false
+	if not _unique_indices(maker.get("letters")) or not _unique_indices(maker.get("heaps")) or maker["letters"].size() > 64 or maker["heaps"].size() > 64 or not maker.get("marks") is Dictionary:
+		return false
+	return maker["marks"].keys().all(func(key: Variant) -> bool: return key is String and key.length() <= 16 and typeof(maker["marks"][key]) == TYPE_INT and maker["marks"][key] >= 0 and maker["marks"][key] <= 3)
 
 
 ## 내 별. 아직 고르지 않았으면 빈 사전이다. 별의 종류와 물건의 이름은 규칙 모듈이 살핀다.
@@ -425,6 +442,7 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 	state["goal"] = {}
 	state["reached"] = {}
 	state["papers"] = []
+	state["maker"] = {}
 	state["cards"] = []
 	state["stamps"] = {}
 	state["letters"] = {"received": [], "read": [], "right": []}

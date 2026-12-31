@@ -6,6 +6,7 @@ const Figure := preload("res://scenes/characters/figure.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Dances := preload("res://src/content/dances.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
+const Maker := preload("res://src/content/maker.gd")
 const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
@@ -21,7 +22,7 @@ const FIGURES := {
 	"proxima.b": "potted", "trappist1.e": "bell", "kepler16.moon": "shadowfolk", "psr1257.c": "keeper", "andromeda.library": "bookworm",
 	"sol.jupiter": "spinner", "sol.saturn": "hula", "sol.uranus": "sleepy", "sol.neptune": "kitefolk",
 	"sirius.isle": "wolfpup", "tauceti.isle": "listener", "altair.isle": "calf", "vega.isle": "yarnfolk",
-	"pleiades.isle": "seedling", "polaris.isle": "compassfolk", "betelgeuse.isle": "balloonfolk",
+	"pleiades.isle": "seedling", "polaris.isle": "compassfolk", "betelgeuse.isle": "balloonfolk", "maker.desk": "draft",
 }
 ## 이웃마다 [꾸밈, 크기]. 같은 종족 다섯을 알아보게 한다.
 const DRESS := {
@@ -49,6 +50,7 @@ const DRESS := {
 	"trappist1.e": [["ribbon", 1.0], ["flower", 0.92], ["tophat", 1.05], ["lantern", 0.95], ["goggles", 1.0]],
 	"kepler16.moon": [["tophat", 1.05], ["band", 1.0], ["ribbon", 0.94], ["star", 0.9], ["beanie", 1.0]],
 	"psr1257.c": [["", 1.0], ["tophat", 1.05], ["shell", 0.92], ["band", 1.08], ["star", 0.95]],
+	"maker.desk": [["", 1.06], ["star", 0.92], ["beanie", 1.0], ["ribbon", 0.95], ["leafcrown", 0.98]],
 	"andromeda.library": [["books", 1.0], ["tophat", 1.04], ["goggles", 0.95], ["ribbon", 0.94], ["star", 0.82]],
 }
 
@@ -72,7 +74,7 @@ static func figure_of(place: String, index: int, person: Dictionary) -> Array:
 	var look := {"size": SIZE * float(own[1]), "seed": index * 1.7 + 0.4}
 	if not str(own[0]).is_empty():
 		look["accessory"] = own[0]
-	return [FIGURES.get(place, "rabbit"), look]
+	return ["beaver" if place == Maker.PLACE and index == 0 else FIGURES.get(place, "rabbit"), look]
 
 
 func setup(world: Node3D, place: String, neighbours: Array) -> void:

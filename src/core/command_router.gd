@@ -16,12 +16,13 @@ var _governor: RefCounted
 var _bond: RefCounted
 var _letters: RefCounted
 var _home: RefCounted
+var _maker: RefCounted
 var _held := false                ## 여러 일을 한꺼번에 옮기는 동안 화면에 알리지 않는다
 var _late := false
 
 
 func _init(game: RefCounted, navigation: RefCounted, colony: RefCounted, governor: RefCounted = null,
-		bond: RefCounted = null, letters: RefCounted = null, home: RefCounted = null) -> void:
+		bond: RefCounted = null, letters: RefCounted = null, home: RefCounted = null, maker: RefCounted = null) -> void:
 	_game = game
 	_navigation = navigation
 	_colony = colony
@@ -29,6 +30,7 @@ func _init(game: RefCounted, navigation: RefCounted, colony: RefCounted, governo
 	_bond = bond
 	_letters = letters
 	_home = home
+	_maker = maker
 
 
 func snapshot() -> Dictionary:
@@ -113,6 +115,8 @@ func dispatch(command: Dictionary) -> Dictionary:
 		response = _bond.apply(current, command.duplicate(true))
 	elif type in Schema.HOME_COMMANDS and _home != null:
 		response = _home.apply(current, command.duplicate(true))
+	elif type in Schema.MAKER_COMMANDS and _maker != null:
+		response = _maker.apply(current, command.duplicate(true))
 	elif type in Schema.LETTER_COMMANDS:
 		response = _letters.apply(current, command.duplicate(true))
 	elif type in Schema.REMOTE_COLONY_COMMANDS:
@@ -123,7 +127,7 @@ func dispatch(command: Dictionary) -> Dictionary:
 		return _failure(response["code"], response["message"])
 	var candidate: Dictionary = response["state"]
 	var message: String = response["message"]
-	if type == "LAND" or type == "GATE":
+	if type in ["LAND", "GATE", "HOLE"] or (type == "MAKER_WISH" and candidate["ship"]["body_id"] != current["ship"]["body_id"]):
 		var founded := _create_colony_if_missing(candidate)
 		if founded < 0:
 			return _failure("INVALID_STATE", Say.t("착륙 지점을 준비하지 못했어요. 다시 내려 보세요."))
