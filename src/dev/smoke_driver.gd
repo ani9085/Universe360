@@ -23,6 +23,8 @@ const Settings := preload("res://src/ui/settings.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const LightSheet := preload("res://scenes/ui/light_sheet.gd")
 const Hearing := preload("res://src/content/hearing.gd")
+const Cities := preload("res://src/content/cities.gd")
+const LightSlip := preload("res://scenes/ui/light_slip.gd")
 const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 const StarBirth := preload("res://scenes/ui/star_birth.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
@@ -277,19 +279,34 @@ func _wheel(at: Vector2, down: bool, notches: int = 1) -> void:
 
 ## 화면에 보이는 단추 가운데 그 글이 들어 있는 것
 func _find(words: String, under: Node = null) -> BaseButton:
-	words = Say.tight(Say.t(words))              # 화면의 단추처럼 관사를 합친다: "em a Lua" → "na Lua"
+	words = _plain(Say.tight(Say.t(words)))              # 화면의 단추처럼 관사를 합친다: "em a Lua" → "na Lua"
+	var near: BaseButton = null                          # 글이 꼭 같은 단추가 먼저다: 프랑스말 "Bien"은 다른 단추의 "Très bien"에도 들어 있다
 	for node: Node in (under if under != null else _main).find_children("*", "BaseButton", true, false):
 		var button := node as BaseButton
-		if button.is_visible_in_tree() and not button.is_queued_for_deletion() and words in _text_of(button):
-			return button
-	return null
+		if button.is_visible_in_tree() and not button.is_queued_for_deletion():
+			var all := _plain(_text_of(button))
+			if all == words:
+				return button
+			if near == null and words in all:
+				near = button
+	return near
+
+
+## 긴 말은 단추에서 두 줄로 나뉜다. 띄어 쓰지 않는 말(일본어)도 있어 줄바꿈과 빈칸을 모두 빼고 견준다
+static func _plain(words: String) -> String:
+	return words.replace("\n", "").replace(" ", "").replace(String.chr(0x2060), "")
+
+
+## 노는 사람이 직접 적는 이름. 다른 말로 돌릴 때 우리말로 적으면 옮기지 않은 글로 잡힌다
+static func _own_name() -> String:
+	return "수아별" if Say.tongue == "ko" else "Sua Star"
 
 
 ## 단추가 아닌 글이 화면에 보이는가. 두 줄로 나눈 글도 한 문장으로 읽고, 낱말을 붙여 두는 안 보이는 글자는 뺀다.
 func _reads(words: String) -> bool:
 	for node: Node in _main.find_children("*", "Label", true, false):
 		var label := node as Label
-		if label.is_visible_in_tree() and Say.tight(Say.t(words)) in label.text.replace("\n", " ").replace(String.chr(0x2060), ""):
+		if label.is_visible_in_tree() and _plain(Say.tight(Say.t(words))) in _plain(label.text):
 			return true
 	return false
 
@@ -639,7 +656,7 @@ func _demo() -> void:
 	await _shot("demo_after")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
-	_check(Touch.on or (_reads("엽서 회전대") and not _reads("별자리 책")), "쉬어 가는 종이의 글쇠에도 별자리 책은 없다")
+	_check(Touch.on or (_reads("별의 기억") and not _reads("별자리 책")), "쉬어 가는 종이의 글쇠에도 별자리 책은 없다")
 	await _shot("demo_pause")
 	await _press("처음 화면으로 가기")
 	await _wait(1.6)
@@ -868,15 +885,15 @@ func _mine() -> void:
 	await _press("직접 적기", sheet)
 	await _wait(0.3)
 	if not Touch.on:
-		await _type("수아별")
+		await _type(_own_name())
 	await _wait(0.3)
 	await _shot("mine_name")
 	if Touch.on:
-		sheet._words.text = "수아별"          # 휴대 기기의 자판은 창에서 띄울 수 없다
+		sheet._words.text = _own_name()          # 휴대 기기의 자판은 창에서 띄울 수 없다
 	await _press("이 이름으로 정하기", sheet)
 	await _wait(1.6)
 	var home: Dictionary = _state()["home"]
-	_check(not home.is_empty() and home["star"] == "orange" and home["reach"] == 2 and home["tilt"] == 2 and home["moons"] == 2 and home["name"] == "수아별", "고른 대로 별과 행성이 정해진다: %s" % [home])
+	_check(not home.is_empty() and home["star"] == "orange" and home["reach"] == 2 and home["tilt"] == 2 and home["moons"] == 2 and home["name"] == _own_name(), "고른 대로 별과 행성이 정해진다: %s" % [home])
 	_check(_main.sheet() == null and _main.view.get("pick") == Own.PLANET, "지도에서 내 별이 골라져 있다")
 	await _shot("mine_map")
 	var fuel: int = int(_state()["ship"]["fuel"])
@@ -897,7 +914,7 @@ func _mine() -> void:
 	await _wait(0.6)
 	var view: Node3D = _main.view
 	var garden: Node3D = view.garden
-	_check(_main.sheet() == null and _reads("수아별"), "이름이 보인다")
+	_check(_main.sheet() == null and _reads(_own_name()), "이름이 보인다")
 
 	# 놓기: 걷는 이의 앞에 하나, 땅을 짚어 하나
 	view.walker.put(Vector2(46, 20), Vector2(0.6, 0.8))
@@ -1250,7 +1267,7 @@ func _through_gate() -> void:
 	await _wait(0.3)
 	await _click(_marked("kind", "stargate").get_global_rect().get_center())
 	await _wait(0.3)
-	if not _check(_marked("act", "짓기").disabled and _find("땅 파러 가기") != null, "재료가 모자라면 얼마나 모았는지 보여 주고, 땅을 파러 갈 수 있다"):
+	if not _check(_marked("act", Say.t("짓기")).disabled and _find("땅 파러 가기") != null, "재료가 모자라면 얼마나 모았는지 보여 주고, 땅을 파러 갈 수 있다"):
 		return
 	await _shot("gate_plan")
 	var rich: Dictionary = _state().duplicate(true)
@@ -1470,16 +1487,19 @@ func _look_up() -> void:
 		await _wait(0.4)
 	await _press("유럽")
 	await _wait(0.3)
-	await _press("베를린")
+	await _press(Cities.name_of(Cities.of("berlin")))
 	await _wait(0.4)
-	_check(Settings.value("city") == "berlin" and _reads("베를린, 2026년 12월 31일"), "고른 도시를 이 기기에 적어 둔다")
+	_check(Settings.value("city") == "berlin" and _reads("%s, %s" % [Cities.name_of(Cities.of("berlin")), LightSlip.day_words({"year": 2026, "month": 12, "day": 31})]), "고른 도시를 이 기기에 적어 둔다")
 	await _press("도시 바꾸기")
 	await _wait(0.4)
 	await _press("아시아")
 	await _wait(0.3)
-	await _press("서울")
+	await _press(Cities.name_of(Cities.of("seoul")))
 	await _wait(1.0)
-	_check(sheet.pick == "sol.saturn" and _reads("다녀온 곳이에요") and _reads("21:00에는 남서쪽 하늘에 있어요"), "지금 떠 있는, 다녀온 이웃부터 알려 준다: %s" % sheet.pick)
+	if not _check(is_instance_valid(sheet._table), "도시를 고르면 시간표가 펼쳐진다"):          # 내보낸 게임은 치워진 것을 만지면 그대로 꺼진다
+		clock.shift = real
+		return
+	_check(sheet.pick == "sol.saturn" and _reads("다녀온 곳이에요") and _reads(Say.t("{time}에는 {sky}에 있어요.").format({"time": "21:00", "sky": Say.t("남서쪽 하늘")})), "지금 떠 있는, 다녀온 이웃부터 알려 준다: %s" % sheet.pick)
 	await _shot("tonight")
 	var table: Control = sheet._table
 	var to_screen := table.get_global_transform_with_canvas()
@@ -1517,7 +1537,7 @@ func _send_postcard() -> void:
 		state["world_seed"] = 11
 		state["ship"]["fuel"] = 30
 		state["colonies"].erase(Own.PLANET)
-		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "나만 아는 이름", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": _own_name(), "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
 	_move(Own.PLANET, true)
 	await _landed()
 	await _wait(0.6)
@@ -1610,7 +1630,7 @@ func _send_postcard() -> void:
 	_check(await _until(func() -> bool: return not _session().calling() and _main._in_game and str(_main._view_kind) == "surface:" + Own.PLANET, 6.0), "하던 여행으로 돌아온다")
 	await _landed()
 	await _wait(0.8)
-	_check(int(_state()["tick"]) - tick < 60 and _state()["home"]["name"] == "나만 아는 이름", "여행은 두고 간 그대로다")
+	_check(int(_state()["tick"]) - tick < 60 and _state()["home"]["name"] == _own_name(), "여행은 두고 간 그대로다")
 	_check(int(_state()["ship"]["fuel"]) == fuel + 3 and Records.parcels() == parcels, "받은 연료가 배에 실린다: %d → %d" % [fuel, _state()["ship"]["fuel"]])
 	_check(int(_state()["home"]["plays"][0]["fuel"]) == 0, "엽서에 담아 보낸 연료는 내 상자에서 비었다")
 
@@ -3768,7 +3788,7 @@ func _run_dry(reload: bool) -> void:
 	await _shot("drift_choose")
 
 
-## 엽서 회전대에서 진짜 외계행성을 골라 날아가 내리고, 이웃과 놀아 우체통을 세운다.
+## 별의 기억에서 진짜 외계행성을 골라 날아가 내리고, 이웃과 놀아 우체통을 세운다.
 func _exo() -> void:
 	_note("■ 진짜 외계행성 (옮김)")
 	const EXO := "exo:Kepler-186 f"
@@ -3784,7 +3804,7 @@ func _exo() -> void:
 	await _wait(1.2)
 	await _key(KEY_P)
 	await _wait(0.8)
-	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_rack"), "P 로 엽서 회전대를 편다"):
+	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_rack"), "P 로 별의 기억을 편다"):
 		return
 	_check(_main.sheet().picked == EXO, "펴자마자 목표로 꽂아 둔 엽서가 앞에 있다(%s)" % _main.sheet().picked)
 	await _press("골라 보기")
@@ -3845,9 +3865,9 @@ func _exo() -> void:
 	_check(_session().balance.has_box(EXO, bond) == view._boxed, "우체통이 선 모습과 기록이 같다(%s, 친밀도 %d)" % [view._boxed, int(bond["points"])])
 
 
-## 엽서 회전대를 돌리고, 뒤집고, 목표를 꽂고, 끝없는 상상의 별까지 가 본다.
+## 별의 기억을 돌리고, 뒤집고, 목표를 꽂고, 끝없는 상상의 별까지 가 본다.
 func _rack() -> void:
-	_note("■ 엽서 회전대 (옮김)")
+	_note("■ 별의 기억 (옮김)")
 	_move(Schema.MOON, true, func(state: Dictionary) -> void:
 		state["ship"]["fuel"] = 12
 		state["goal"] = {}
@@ -3858,7 +3878,7 @@ func _rack() -> void:
 	await _key(KEY_P)
 	await _wait(1.6)
 	var sheet: Control = _main.sheet()
-	if not _check(sheet != null and sheet.has_method("setup_rack"), "땅에서도 P 로 엽서 회전대를 편다"):
+	if not _check(sheet != null and sheet.has_method("setup_rack"), "땅에서도 P 로 별의 기억을 편다"):
 		return
 	var rack: Control = sheet._rack
 	var first: String = sheet.picked
@@ -4362,7 +4382,7 @@ func _measure_lines(each: float) -> void:
 	garden.hold_pen("")
 
 
-## 엽서 회전대: 펴는 데 걸리는 시간, 층마다 돌고 있을 때, 한 장 앞에 멈춰 그림이 움직일 때
+## 별의 기억: 펴는 데 걸리는 시간, 층마다 돌고 있을 때, 한 장 앞에 멈춰 그림이 움직일 때
 func _measure_rack(each: float) -> void:
 	_move(Schema.EARTH, true)
 	await _wait(3.0)
@@ -4375,7 +4395,7 @@ func _measure_rack(each: float) -> void:
 			var before := Time.get_ticks_usec()
 			await get_tree().process_frame
 			long.append(roundi((Time.get_ticks_usec() - before) / 1000.0))
-		_note("엽서 회전대 %s 펴기 %.0f ms, 그 뒤 앞의 여섯 장 %s, 가장 긴 한 장 %d ms" % [turn, made, long.slice(0, 6), long.max()])
+		_note("별의 기억 %s 펴기 %.0f ms, 그 뒤 앞의 여섯 장 %s, 가장 긴 한 장 %d ms" % [turn, made, long.slice(0, 6), long.max()])
 		if turn != "또다시":
 			_main.close_sheet()
 			await _wait(1.0)

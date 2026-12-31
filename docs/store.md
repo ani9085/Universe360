@@ -26,7 +26,7 @@
 
 - **태그**: Cozy, Exploration, Space, Cute, Family Friendly, Wholesome, Adventure, Casual, Relaxing, Education, Minigames, Local Multiplayer, Third Person, Colorful. 앞의 다섯이 가장 중요합니다.
 - **장르**: Adventure, Casual, Indie.
-- **사양**: 윈도우 11과 RTX 4090 한 대에서만 확인했습니다. 저장공간은 230 MB쯤입니다. 최소 사양은 약한 노트북에서 해 본 다음에 적습니다. 지금 적으면 지어낸 숫자입니다.
+- **사양**: 윈도우 11과 RTX 4090 한 대에서만 확인했습니다. 저장공간은 245 MB쯤입니다. 최소 사양은 약한 노트북에서 해 본 다음에 적습니다. 지금 적으면 지어낸 숫자입니다.
 
 ## 그림 차례
 
