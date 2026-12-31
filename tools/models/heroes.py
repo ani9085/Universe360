@@ -258,9 +258,9 @@ def haru():
 # ── 모아: 양갈래 머리 아이 ──
 
 def moa():
-    # 시안(PR 12)의 남보라 머리는 멀리서 하루와 헷갈려, 금발에 보라 소품으로 바꾸었다
+    # 시안(PR 12)의 남보라 머리는 멀리서 하루와 헷갈려, 금발에 분홍 소품으로 바꾸었다
     skin, hair, line, brow, suit = '#f9d3bd', '#f3b548', '#cf8a2c', '#a8692a', '#f7efdf'
-    glove, cuff, tie = '#6f5aa8', '#8d78c6', '#6f5aa8'
+    glove, cuff, tie = '#ec7fa3', '#f8b4c8', '#e76a94'
     b = Field(0.007)
     b.add(ell((0, 0.60, 0.0), (0.40, 0.33, 0.34)), suit, 0)
     b.add(ell((0, 0.86, 0.0), (0.33, 0.25, 0.29)), suit, 0.10)
