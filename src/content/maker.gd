@@ -21,7 +21,7 @@ const STATIONS := 6                ## 기송관 정거장. 0 은 마을, 1~4 는
 const LETTERS := 12
 const HEAPS := 9
 const STARS := 5
-const NEED := {"post": [4, 8, 12], "heap": [3, 6, 9]}      ## 별 하나, 둘, 셋에 드는 수
+const NEED := {"post": [4, 8, 12], "heap": [1, 2, 3]}      ## 별 하나, 둘, 셋에 드는 수. 상자는 셋이면 되고, 나머지 여섯은 열면 든 것이 덤이다
 const KEYS := ["game0", "game1", "game2", "game3", "run", "seek", "post", "heap", "paint", "quiz"]
 const WISHES := ["place", "fuel", "armful"]
 const POOL := ["rps", "tops", "ddakji", "tug", "balloon", "yut", "lavafloor", "jegi", "tuho", "neol"]
@@ -111,10 +111,10 @@ static func name_of(key: String) -> String:
 ## 할 일을 한 줄로
 static func about(key: String) -> String:
 	match key:
-		"run": return Say.t("덜 마른 그림을 안고 정거장 넷을 돌아와요. 빠를수록 별이 많아요.")
+		"run": return Say.t("정거장 넷 가운데 세 곳에 덜 마른 그림을 놓고 돌아와요. 빠를수록 별이 많아요.")
 		"seek": return Say.t("책상에서 떨어진 별 다섯 개를 온도계를 보며 찾아요.")
 		"post": return Say.t("블랙홀이 삼킨 편지가 행성 곳곳에 떨어져 있어요.")
-		"heap": return Say.t("곳곳에 놓인 재료 상자를 열어요. 든 것은 가방에 담아 가요.")
+		"heap": return Say.t("상자 셋을 열면 별 셋이에요. 더 열면 든 것이 덤이에요.")
 		"paint": return Say.t("온도를 보고 별 다섯 개에 알맞은 색을 칠해요.")
 		"quiz": return Say.t("다섯 문제 가운데 셋, 넷, 다섯을 맞히면 별이 하나씩 늘어요.")
 	return Say.t("%d번 정거장에서 초벌이와 겨뤄요.") % (int(key.substr(4)) + 1)

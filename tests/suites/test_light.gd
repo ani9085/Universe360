@@ -136,11 +136,11 @@ static func _clock(t: RefCounted) -> void:
 	t.eq(session.state()["light"]["proxima.b"]["sent"], NOW, "새로 부친 때가 적힌다")
 
 
-## 국장님의 쪽지는 달의 이웃을 만나고 편지 두 통을 전한 다음에 한 번만 온다
+## 국장님의 쪽지는 달의 이웃을 만나고 첫 편지를 전한 다음에 한 번만 온다
 static func _first(t: RefCounted) -> void:
 	var state: Dictionary = _session(["sol.earth.moon"]).state()
 	t.ok(LightMail.first(state), "알려 줄 때다")
-	for change: Callable in [func(one: Dictionary) -> void: one["mail"] = 1, func(one: Dictionary) -> void: one["slips"] = ["light"],
+	for change: Callable in [func(one: Dictionary) -> void: one["mail"] = 0, func(one: Dictionary) -> void: one["slips"] = ["light"],
 			func(one: Dictionary) -> void: one["bonds"].erase("sol.earth.moon"), func(one: Dictionary) -> void: one["light"] = {"sol.mars": {}}]:
 		var other := state.duplicate(true)
 		change.call(other)

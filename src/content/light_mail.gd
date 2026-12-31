@@ -16,7 +16,7 @@ const MOODS: Array = ["hum", "love", "surprise", "sleep", "teary"]
 const DAYS_: Array = ["umbrella", "scope", "sprout", "quilt", "fan"]
 const WISHES: Array = ["dance", "kite", "cake", "ball", "hug"]
 const PAGES: Array = [MOODS, DAYS_, WISHES]
-const FROM_MAIL := 2             ## 첫 편지 길에서 이만큼 전한 다음에 국장님이 알려 준다
+const FROM_MAIL := 1             ## 달의 첫 답장을 받은 다음에 국장님이 알려 준다. 한 통마다 새 소식은 하나씩: 빛 편지 1, 지워진 편지 3, 내 별 4
 const LONG := 86400              ## 이보다 오래 기다리는 편지에는 간직할 그림을 권한다
 
 const NAMES := {"hum": "흥얼흥얼", "love": "두근두근", "surprise": "깜짝", "sleep": "쿨쿨", "teary": "글썽",
@@ -94,6 +94,11 @@ static func step(state: Dictionary, place: String, now: int) -> String:
 	if letter.is_empty() or letter["read"] or now < int(letter["sent"]):
 		return ""
 	return "here" if now >= int(letter["back"]) else "way"
+
+
+## 읽고 간직한 답장이 있는가
+static func kept(state: Dictionary, place: String) -> bool:
+	return of(state, place).get("read", false)
 
 
 ## 답장이 와서 기다리는 곳들

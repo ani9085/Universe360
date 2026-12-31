@@ -167,6 +167,19 @@ func state() -> Dictionary:
 	return router.peek()
 
 
+## 놀이를 이렇게 마치면 받을 것 {points, fuel, box, message}. 여행은 그대로 둔다. 받지 못하는 때면 빈 것
+func foresee(command: Dictionary) -> Dictionary:
+	var before: Dictionary = router.peek()
+	var result: Dictionary = bond.apply(router.snapshot(), command.duplicate(true))
+	if not result["ok"]:
+		return {}
+	var after: Dictionary = result["state"]
+	var place: String = command["place_id"]
+	return {"points": int(Schema.bond_of(after, place)["points"]) - int(Schema.bond_of(before, place)["points"]),
+			"fuel": int(after["ship"]["fuel"]) - int(before["ship"]["fuel"]),
+			"box": balance.boxes(after).size() > balance.boxes(before).size(), "message": result["message"]}
+
+
 func dispatch(command: Dictionary) -> Dictionary:
 	var result: Dictionary
 	if calling():

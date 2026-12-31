@@ -28,6 +28,8 @@ const TRIMS: Array = ["꾸미는 것", ["rug", "small", "frame", "clock", "windo
 const CARD := Vector2(171, 150)
 const LOOKS: Array = [["shape", "모양"], ["paint", "색"], ["paper", "무늬"]]
 const OWN_TABS: Array = [["bits", "조각"], ["place", "자리"], ["paint", "색"], ["paper", "무늬"], ["whole", "전체"]]
+const TAB_TALL := 78.0                ## 휴대폰에서 이름표의 높이
+const TAB_GAP := 18
 const WHOLE := 99                    ## 부분이 아니라 전체(크기)를 고르는 쪽
 const EACH_PAGE := 18
 const UNDO_MOST := 40
@@ -51,6 +53,8 @@ var _foot: HBoxContainer
 var _tell: Label
 var _make: Button
 var _acts: HBoxContainer
+var _phone := Touch.on and Touch.grow > 1.1      ## 휴대폰에서는 부분 이름표를 머리줄로 올리고, 생긴 자리만큼 이름표를 키운다
+var _tall := 64.0 if Touch.on else 46.0          ## 태블릿과 PC 에서 이름표의 높이
 var _brush := [5, 0]                 ## 새 조각에 바를 칠. 마지막에 고른 것을 이어 쓴다
 
 
@@ -71,6 +75,7 @@ func setup_bench(main: Node, start: Dictionary = {}, target: Dictionary = {}) ->
 
 func show_kinds() -> void:
 	Maker.forget()
+	_drop_tabs()
 	design = {}
 	stage = null
 	heading.text = Say.tight(Say.t("공작대"))
@@ -84,12 +89,18 @@ func show_kinds() -> void:
 		left.add_child(_kind_row(group[1]))
 	var right := Ui.column(12)
 	line.add_child(right)
-	right.add_child(Ui.text(Say.t("내 마음대로"), Ui.BODY, Ui.INK, true))
-	right.add_child(_own_card())
+	if knows_own(_main.session.state()):
+		right.add_child(Ui.text(Say.t("내 마음대로"), Ui.BODY, Ui.INK, true))
+		right.add_child(_own_card())
 	right.add_child(Ui.text(Say.t(TRIMS[0]), Ui.BODY, Ui.INK, true))
 	right.add_child(_kind_row(TRIMS[1].slice(0, 3)))
 	right.add_child(_kind_row(TRIMS[1].slice(3)))
 	refit()
+
+
+## 조각 쌓기는 가구를 하나 만들어 본 다음에 나온다. 처음 연 공작대에는 고를 것이 이미 많다
+static func knows_own(state: Dictionary) -> bool:
+	return not state["home"].get("designs", []).is_empty()
 
 
 func _kind_row(kinds: Array) -> HBoxContainer:
@@ -177,10 +188,14 @@ func begin(start: Dictionary) -> void:
 	_right = Ui.column(14)
 	_right.custom_minimum_size.x = SIDE
 	line.add_child(_right)
-	_tabs = Ui.row(10)
-	_right.add_child(_tabs)
-	_looks = Ui.row(10)
-	_looks.custom_minimum_size.y = 46.0
+	_drop_tabs()
+	_tabs = Ui.row(TAB_GAP if _phone else 10)
+	if _phone:
+		add_to_head(_tabs)
+	else:
+		_right.add_child(_tabs)
+	_looks = Ui.row(TAB_GAP if _phone else 10)
+	_looks.custom_minimum_size.y = (TAB_TALL if _phone else _tall) if not _own() else 46.0
 	_right.add_child(_looks)
 	_area = Control.new()
 	_area.custom_minimum_size = Vector2(SIDE, AREA)
@@ -199,6 +214,14 @@ func begin(start: Dictionary) -> void:
 	stage.show_design(design, bit)
 	_fill()
 	refit()
+
+
+## 머리줄에 올려 둔 이름표를 치운다
+func _drop_tabs() -> void:
+	if is_instance_valid(_tabs) and _tabs.get_parent() == _head:
+		_head.remove_child(_tabs)
+		_tabs.queue_free()
+	_tabs = null
 
 
 func _own() -> bool:
@@ -259,6 +282,13 @@ static func _name_spot(node: Node) -> String:
 func _tab(words: String, chosen: bool, key: String, value: Variant, then: Callable, size_: int = Ui.BODY) -> Button:
 	var made_ := Ui.choice(words, chosen, then, size_)
 	made_.set_meta(key, value)
+	if key not in ["tab", "look"]:
+		return made_
+	if not _phone:
+		made_.custom_minimum_size.y = _tall
+	else:
+		made_.add_theme_font_size_override("font_size", maxi(size_, Ui.fitted(words, "bold", 28, 200.0)))
+		made_.custom_minimum_size = Vector2(TAB_TALL * 1.3, TAB_TALL)
 	return made_
 
 

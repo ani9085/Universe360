@@ -9,6 +9,7 @@ const Maker := preload("res://src/content/maker.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
+const Touch := preload("res://src/ui/touch.gd")
 
 const NEAREST := 9.0                 ## 여느 때 다가갈 수 있는 데까지
 const STEPS := [9.0, 7.4, 6.0]       ## 걸음마다 카메라의 거리
@@ -25,6 +26,7 @@ var _main: Node
 var _session: RefCounted
 var _pulled := 0.0
 var _quiet := 99.0
+var _told: Array = []                ## 끌려가는 동안 한 말. 다음 걸음에서는 지난 말이 되므로 거둔다
 
 
 func setup(view: Node3D, session: RefCounted, main: Node) -> Node:
@@ -52,6 +54,23 @@ func _process(delta: float) -> void:
 func let_go() -> void:
 	step = 0
 	_pulled = 0.0
+	if not _told.is_empty():
+		_main.say_now("", _told)
+		_told.clear()
+
+
+func _tell(words: String) -> void:
+	_main.say_now(words, _told)
+	_told = [words]
+
+
+## 돌아 나오는 법. 손에 든 기기에 맞추어 말한다
+static func way_out() -> String:
+	if Touch.on:
+		return Say.t("우주선이 끌려가요! 돌아 나오려면 두 손가락을 오므려요.")
+	if not Input.get_connected_joypads().is_empty():
+		return Say.t("우주선이 끌려가요! 돌아 나오려면 십자 단추 위쪽이나 ↑를 눌러요.")
+	return Say.t("우주선이 끌려가요! 돌아 나오려면 마우스 휠을 아래로 굴리거나 ↑를 눌러요.")
 
 
 ## 다가가려고 했다. much 가 쌓여 한 걸음이 되면 참
@@ -67,10 +86,10 @@ func pull(much: float) -> bool:
 	match step:
 		1:
 			Sfx.play("tock", 0.8, 0.7)
-			_main.toast(Say.t("배의 시계가 조금 느려졌어요. 무거운 것 곁에서는 시간이 천천히 가요."))
+			_tell(Say.t("배의 시계가 조금 느려졌어요. 무거운 것 곁에서는 시간이 천천히 가요."))
 		2:
 			Sfx.play("thud", 0.8)
-			_main.toast(Say.t("우주선이 끌려가요! 여기서는 아직 돌아 나올 수 있어요."))
+			_tell(way_out())
 		_:
 			_fall()
 	return true
@@ -86,7 +105,7 @@ func _fall() -> void:
 		return
 	diving = true
 	Sfx.play("whoosh", 1.0, 0.6)
-	_main.toast(Say.t("여기부터는 아무도 본 적이 없어서, 이다음은 지어낸 이야기예요."))
+	_tell(Say.t("여기부터는 아무도 본 적이 없어서, 이다음은 지어낸 이야기예요."))
 	if Settings.value("calm"):
 		_cross()
 		return

@@ -10,7 +10,7 @@ Noś listy na maleńkie planety i zaprzyjaźnij się z tymi, którzy mówią ina
 
 ## 짧은 소개
 
-Dawno temu pewna babcia wypowiedziała życzenie do księżyca w pełni. Czy Księżycowe Króliki jeszcze je pamiętają? Dołącz do Gwiezdnej Poczty i noś listy na maleńkie planety. Nie znacie wspólnego języka, ale możecie rysować na ziemi, bawić się i razem patrzeć w gwiazdy.
+Zanieś Księżycowym Królikom list siedmioletniej Seoyun i zbieraj na jego kopercie rysunki sąsiadów z różnych gwiazd. Nie znacie wspólnego języka, ale możecie rysować na ziemi, bawić się i razem patrzeć w gwiazdy.
 
 ## 긴 소개
 

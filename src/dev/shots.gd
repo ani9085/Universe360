@@ -155,6 +155,9 @@ func _desk(what: String) -> void:
 				state["maker"]["letters"] = [0, 1, 2, 3, 4]
 				state["maker"]["heaps"] = [0, 1])
 		"board": view.desk.open_board()
+		"ready":
+			await _desk("score840")
+			view.desk.open_board()
 		"tube": view.desk.open_tubes(number)
 		"map": _main.open_map()
 		"quiz", "quizzed":
@@ -175,7 +178,7 @@ func _desk(what: String) -> void:
 		"card": _main.open_planets("sol.saturn.titan", false, true)
 		"run", "seek": view.desk.start(what)
 		"ran":
-			# 곧장 걸어서 다섯 정거장을 돈다. 별 셋을 받을 만한 빠르기인지 적는다
+			# 늘 가장 가까운 정거장으로 걸어 세 곳을 돈다. 별 셋을 받을 만한 빠르기인지 적는다
 			view.desk.start("run")
 			await wait(1.2)
 			var play: Node3D = view.desk.playing
@@ -1818,7 +1821,7 @@ func _gateway(garden: Node3D, options: Dictionary) -> void:
 				await wait(late)
 
 
-## act=come(내려오는 중) · here(기다린다) · talk(부탁) · met(이루어졌다) · gift(선물 받기 전) · thanks(받은 다음) · sit(나란히 앉기) · book(방명록).  late=<초>
+## act=come(내려오는 중) · here(기다린다) · talk(부탁) · show(부탁한 물건을 놓은 직후) · met(이루어졌다) · gift(선물 받기 전) · thanks(받은 다음) · sit(나란히 앉기) · book(방명록).  late=<초>
 func _visit(garden: Node3D, options: Dictionary) -> void:
 	var view: Node = _main.view
 	var act: String = options["act"]
@@ -1849,6 +1852,9 @@ func _visit(garden: Node3D, options: Dictionary) -> void:
 			var sheet: Control = view.VisitorsSheet.new()
 			sheet.setup_visitors(_main)
 			_main.open_sheet(sheet)
+		"show":
+			view.decorate()
+			_main.sheet()._show_met(need)
 		"talk", "gift", "thanks", "sit":
 			if act != "talk":
 				await wait(5.0)
@@ -1987,7 +1993,7 @@ func _rack(value: String, parts: PackedStringArray) -> void:
 			state["bonds"][place[0]] = bond
 			if place[0] not in state["discovered"]:
 				state["discovered"].append(place[0])
-		state["mail"] = 3
+		state["mail"] = 4
 		state["reached"] = {"sol.mars": 24 * 6}
 		state["ship"]["fuel"] = int(parts[2]) if parts.size() > 2 else 40
 	)

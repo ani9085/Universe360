@@ -234,7 +234,7 @@ func _host_mine() -> void:
 	var link: Node = _main.link
 	_main.session.begin(360, "haru")
 	var kept: Dictionary = _main.session.state().duplicate(true)
-	kept["mail"] = 3
+	kept["mail"] = 4
 	kept["first_letter"] = true
 	kept["ship"]["fuel"] = 40
 	kept["slips"] = ["neighbour", "lost", "light", "home"]
@@ -349,7 +349,7 @@ func _host_hole() -> void:
 	var link: Node = _main.link
 	_main.session.begin(360, "haru")
 	var kept: Dictionary = _main.session.state().duplicate(true)
-	kept["mail"] = 3
+	kept["mail"] = 4
 	kept["first_letter"] = true
 	kept["ship"].merge({"fuel": 9, "body_id": HOLE, "mode": Schema.ORBIT}, true)
 	kept["discovered"].append(HOLE)

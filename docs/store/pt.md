@@ -10,7 +10,7 @@ Leve cartas a planetas pequeninos e faça amigos que não falam a sua língua.
 
 ## 짧은 소개
 
-Há muito tempo, uma vovó fez um pedido à lua cheia. Será que os Coelhos da Lua ainda se lembram? Entre para o Correio Luz de Estrela e leve cartas a planetas pequeninos. Vocês não falam a mesma língua, mas podem desenhar no chão, brincar e olhar as estrelas lado a lado.
+Leve a carta de Seoyun, de sete anos, aos Coelhos da Lua e encha o envelope com desenhos de vizinhos de muitas estrelas. Vocês não falam a mesma língua, mas podem desenhar no chão, brincar e olhar as estrelas lado a lado.
 
 ## 긴 소개
 

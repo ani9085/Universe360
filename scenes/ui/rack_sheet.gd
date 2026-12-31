@@ -480,7 +480,9 @@ func _back() -> void:
 	if way["step"] == "ready":
 		_act = Ui.action(Say.t("지도에서 보기"), func() -> void: _main.show_on_map(id), 24)
 	elif captain and not goal:
-		_act = Ui.action(Say.t("여기를 목표로 꽂기"), func() -> void: _aim_at(id), 24)
+		# 첫 세 통을 전하기 전에는 지금 할 일이 따로 있다. 꽂을 수는 있지만 빨갛게 권하지 않는다
+		var aim := func() -> void: _aim_at(id)
+		_act = Ui.action(Say.t("여기를 목표로 꽂기"), aim, 24) if int(session.state()["mail"]) >= 3 else Ui.button(Say.t("여기를 목표로 꽂기"), aim)
 	if _act != null:
 		acts.add_child(_act)
 		_act.focus_neighbor_left = NodePath("")

@@ -16,6 +16,7 @@ var _main: Node
 var _yard: Node3D
 var _page: VBoxContainer
 var _ruler: Control
+var _peek: Button                      ## '모으기 2가지'. 아래에 더 있을 때만 보인다
 var _shown := 0.0                      ## 자의 바늘이 가리키는 점수
 
 
@@ -26,6 +27,9 @@ func setup_board(main: Node, yard: Node3D) -> void:
 	_page = Ui.column(20)
 	body.add_child(_page)
 	_shown = Maker.score(_maker())
+	if is_instance_valid(_scroll):
+		_scroll.get_v_scroll_bar().value_changed.connect(_look_below.unbind(1))
+		_scroll.get_v_scroll_bar().changed.connect(_look_below)
 	refresh()
 
 
@@ -68,21 +72,50 @@ func refresh() -> void:
 	var foot := Ui.row(16)
 	_page.add_child(foot)
 	var ready_: bool = score >= Maker.GOAL and not maker["wished"]
+	var phone: bool = Touch.on and Touch.grow > 1.1
 	var words := Say.t("The Prime Architect가 소원을 하나 들어준대요!") if ready_ else (Say.t("이번 소원은 이루어졌어요. 블랙홀로 다시 떨어지면 새 할 일이 열려요.") if maker["wished"] else Say.t("소원까지 %d점 남았어요.") % (Maker.GOAL - score))
+	if preload("res://src/bond/maker_desk.gd").keeps(maker) and not ready_:
+		words += " " + Say.t("맡아 둔 연료 선물은 탱크에 자리가 나면 드려요.")
 	var told := Ui.para(words, 0.0, Ui.BODY, Ui.INK, )
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	told.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(told)
+	if phone and ready_:                   # 소원 단추를 아래에 붙이면 모으기 두 줄이 가려진다. 더 있다는 것을 곁에 적어 둔다
+		foot = Ui.row(16)
+		foot.custom_minimum_size.x = WIDE + 16.0      # 굴리는 칸은 막대만큼 더 넓다
+		foot.add_child(_more())
+		foot.add_child(Ui.spring())
+		_page.add_child(foot)
 	if ready_:
 		var wish := Ui.action(Say.t("소원 빌기"), func() -> void: _yard.open_wish(), Ui.HEAD)
 		wish.set_meta("act", "wish")
 		foot.add_child(wish)
 		first = wish
-		# 휴대폰에서는 굴리지 않아도 보이게 아래에 붙인다. 너비를 정해 두지 않으면 글이 한 글자씩 꺾인다
-		told.custom_minimum_size.x = WIDE - 16.0 - wish.get_combined_minimum_size().x
+	if phone and ready_:
 		keep_in_reach(foot)
 	if first != null:
 		Ui.focus(first)
+
+
+## 아래에 모으기 두 가지가 더 있다. 누르면 거기까지 굴리고, 다 굴렸으면 사라진다
+func _more() -> Button:
+	var made := Ui.button(Say.t("모으기 2가지"), func() -> void: create_tween().tween_property(_scroll, "scroll_vertical", int(_scroll.get_v_scroll_bar().max_value), 0.01 if Ui.Settings.value("calm") else 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC))
+	made.icon = Icons.texture("down", 30, Ui.INK)
+	made.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	made.add_theme_constant_override("h_separation", 10)
+	made.add_theme_constant_override("icon_max_width", 26)
+	made.set_meta("act", "more")
+	_peek = made
+	return made
+
+
+func _look_below() -> void:
+	if not is_instance_valid(_peek):
+		return
+	var bar := _scroll.get_v_scroll_bar()
+	var more: bool = bar.value + bar.page < bar.max_value - 40.0
+	_peek.modulate.a = 1.0 if more else 0.0
+	_peek.disabled = not more
 
 
 func _group(to: Control, words: String) -> VBoxContainer:
@@ -116,7 +149,9 @@ func _tally(key: String, what: String, most: int) -> Control:
 	made.custom_minimum_size.x = HALF_WIDE
 	var line := Ui.row(14)
 	line.add_child(Ui.icon("letter" if key == "post" else "box", 28.0, Ui.STAR_DEEP))
-	var count := "%d / %d" % [_maker()[what].size(), most]
+	var done: int = _maker()[what].size()
+	var enough: int = Maker.NEED[key][-1]
+	var count := "%d / %d" % [done, enough if done < enough else most]      # 별 셋에 드는 만큼을 먼저 적고, 다 받은 다음에는 덤까지 적는다
 	var name_ := Maker.name_of(key)
 	var words := Ui.text(name_, Ui.fitted(name_, "bold", Ui.BODY + 2, HALF_WIDE - 246.0), Ui.INK, true)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER

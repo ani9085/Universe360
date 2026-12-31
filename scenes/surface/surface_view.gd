@@ -84,6 +84,7 @@ const Cards := preload("res://src/home/cards.gd")
 const Records := preload("res://src/ui/records.gd")
 const HomeThings := preload("res://src/content/home_things.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
+const Guests := preload("res://src/content/home_guests.gd")
 const KilnSheet := preload("res://scenes/ui/kiln_sheet.gd")
 const RideSheet := preload("res://scenes/ui/ride_sheet.gd")
 const Mates := preload("res://scenes/inside/mates.gd")
@@ -300,7 +301,9 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 			walker.frozen = _main.overlay_open()
 			for index: int in range(mini(_friends.size(), map_step["friends"].size())):
 				_friends[index]["way"] = walker.beside_walls(map_step["friends"][index])
-			if map_step["help"]:
+			if not map_step["room"].is_empty():
+				doors.fold_map(map_step["room"])
+			elif map_step["help"]:
 				_show_help()
 			map_step = {}
 			return
@@ -321,6 +324,7 @@ func under_map() -> Dictionary:
 		return {}
 	var step: Dictionary = walker.mark_map()
 	step["place"] = _place
+	step["room"] = doors.mark_map()
 	step["help"] = _main.hud.help_shown()
 	step["walls"] = walker.walls
 	step["folk"] = folk.mark_map()
@@ -1528,7 +1532,7 @@ func _show_pins() -> void:
 		# 새 이웃 한 명만 만나면 우표값이 풀리는 때에는, 쪽지를 기다리지 않고 가장 가까운 새 이웃을 가리킨다
 		if _sought in greeted or not _session.navigation.postage.one_more(state):
 			_sought = -1
-		elif _sought < 0 and target < 0 and _main.duel == null and guest == null:
+		elif _sought < 0 and target < 0 and _main.duel == null and guest == null and desk == null:
 			_sought = _newcomer()
 		for person: Dictionary in folk.people if guest == null else []:
 			var index: int = person["index"]
@@ -1565,7 +1569,8 @@ func _show_pins() -> void:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
 		if _gate != null and walker.flat().distance_to(world.gate) < 40.0:
 			pins.append({"key": "gate", "at": _gate.transform * Vector3(0.0, Stargate.TALL + 0.35, 0.0), "up": PlanetMap.normal_at(world.gate.x, world.gate.y), "words": Say.t("별문")})
-		pins.append_array(doors.pins(walker.flat()))
+		if not starting:
+			pins.append_array(doors.pins(walker.flat()))
 		if garden != null:
 			pins.append_array(garden.pins(walker))
 			pins.append_array(guest.pins(walker))
@@ -1842,7 +1847,7 @@ func _tell_next_letter() -> void:
 ## 그사이에 다른 종이를 펼쳤으면 다음 놀이가 끝난 뒤로 미룬다.
 func _send_slip() -> void:
 	await get_tree().create_timer(2.6).timeout
-	if not is_inside_tree() or _landing or _main.overlay_open() or not _session.navigation.postage.stuck(_session.state()):
+	if not is_inside_tree() or _landing or _main.sheet() != null or _main.overlay_open() or not _session.navigation.postage.stuck(_session.state()):
 		return
 	_session.dispatch({"type": "READ_SLIP", "slip": "neighbour"})
 	var sheet := ChiefSlip.new()
@@ -1859,6 +1864,7 @@ func _send_slip() -> void:
 ## 주소가 지워진 편지를 처음 맡기거나 빛 우체통을 알려 준다. 여기서 전할 편지가 없고 한동안 아무 일이 없을 때 국장님이 쪽지를 보낸다.
 func _offer(delta: float) -> void:
 	var busy: bool = _use.get("kind", "") not in ["", "ship", "place"]      # 분류대나 돌림판 앞에 서서 막 누르려는 참이면 끼어들지 않는다
+	busy = busy or _main.sheet() != null           # 춤, 꾸미기, 달리기처럼 걸으며 쓰는 종이도 밀어내지 않는다(2027-01-01, 춤을 배우는 도중에 끼어들었다)
 	if busy or _landing or _digging or _talking >= 0 or _main.overlay_open() or _main.duel != null or _session.just_for_fun or _session.visiting():
 		_idle = 0.0
 		return
@@ -1944,6 +1950,7 @@ func play_game(index: int, forced_tier: int = -1, other: String = "", bundle: bo
 	var game := Games.create(id)
 	game.setup_game(_main, {"place": _place, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": forced_tier if forced_tier >= 0 else clampi(int(level * 0.75), 0, 2)})
 	game.finished.connect(func(stars: int) -> void: _finish_game(stars, index, id if bundle else ""))
+	game.pay = _pay.bind(id if bundle else "")
 	game.wants_fresh.connect(func() -> void: _main.blink(play_game.bind(index, forced_tier, other, bundle), true))
 	_main.open_sheet(game)
 	_main.hush(game.quiet_music)
@@ -2066,6 +2073,13 @@ func _hide_title() -> void:
 
 
 ## bundle: 놀이 보따리에서 꺼낸 놀이의 이름. 이웃의 놀이면 빈 글
+## 놀이를 마치면 할 일. 결과 종이가 받을 것을 미리 적는 데도 쓴다
+func _pay(stars: int, bundle: String) -> Dictionary:
+	if not bundle.is_empty():
+		return {"type": "YARD", "place_id": _place, "game": bundle, "stars": stars}
+	return {"type": "PLAY", "place_id": _place, "stars": stars, "began": _began}
+
+
 func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 	_main.hush(false)
 	_main.close_sheet()
@@ -2073,13 +2087,13 @@ func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 		return
 	if bundle.is_empty():
 		var fresh: bool = int(Schema.bond_of(_session.state(), _place)["plays"]) == 0
-		_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
+		_session.dispatch(_pay(stars, ""))
 		if fresh:
 			_tell_next_letter()
 		elif _main.duel == null and _session.navigation.postage.stuck(_session.state()):
 			_send_slip()
 	else:
-		_session.dispatch({"type": "YARD", "place_id": _place, "game": bundle, "stars": stars})
+		_session.dispatch(_pay(stars, bundle))
 	var guest: Node3D = folk.people[index]["node"]
 	if stars == 0:
 		walker.hero.feel("oops", 2.2)
@@ -2390,8 +2404,8 @@ func _walk_to_pin(key: String) -> bool:
 		_walk_and_use(PlanetMap.normal_at(world.mat.x, world.mat.y), "bundle")
 	elif key == "rack" and _rack != null:
 		_walk_and_use(world.rack_at.origin.normalized(), "rack")
-	elif key == "inn":
-		_walk_and_use(doors.porch_way(), "door")
+	elif key in ["inn", "hall"]:
+		_walk_and_use(doors.porch_way("inn" if key == "inn" else "post"), "door")
 	elif key == "gate" and _gate != null:
 		_walk_and_use(PlanetMap.normal_at(world.gate.x, world.gate.y), "gate")
 	elif key == "place":
@@ -2457,13 +2471,11 @@ func _talk_to_guest() -> void:
 func _decorate_for(need: Dictionary) -> void:
 	decorate()
 	var sheet: Control = _main.sheet()
-	var stands: Array = garden.things.values().map(func(one: Dictionary) -> String: return one["kind"])
-	for what: String in [need.get("by", ""), need["of"]]:
-		if not what.is_empty() and (what not in stands or need["type"] == "group"):
-			sheet.hold(what)
-			return
-	if need["type"] in ["line", "path"]:
-		sheet.take_pen(need.get("pen", "stones"))
+	var still: Array = Guests.still(need, garden.things.values().map(func(one: Dictionary) -> String: return one["kind"]))
+	if not still.is_empty():
+		sheet.hold(still[0])
+	elif need["type"] in ["line", "path"]:
+		sheet.take_pen(Guests.pen(need))
 
 
 ## 목표 쪽지를 누르면 손님에게 간다
@@ -2923,6 +2935,7 @@ func _bodies() -> Array:
 	if desk != null:
 		bodies.remove_at(2)                 # 별길 문이 없다
 		bodies.append_array(desk.bodies())
+	bodies.append_array(doors.bodies())
 	if world.landmark != Vector2.INF:
 		bodies.append(["place", world.landmark, 13.0, 6.0])
 	if _rack != null and LostMail.open(_session.state(), _session.worlds.world_ids()):

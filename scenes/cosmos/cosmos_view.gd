@@ -992,11 +992,12 @@ func play_slingshot(forced_tier: int = -1) -> void:
 	var best: int = int(state["relays"].get(place, {}).get("best", 0))
 	var game := Games.create("slingshot")
 	game.setup_game(_main, {"place": place, "hero": _session.hero_id(), "tier": forced_tier if forced_tier >= 0 else clampi(best, 0, 2)})
+	game.pay = func(stars: int) -> Dictionary: return {"type": "SLINGSHOT", "place_id": place, "stars": stars}
 	game.finished.connect(func(stars: int) -> void:
 		_main.hush(false)
 		_main.close_sheet()
 		if stars >= 0:
-			_session.dispatch({"type": "SLINGSHOT", "place_id": place, "stars": stars})
+			_session.dispatch(game.pay.call(stars))
 	)
 	game.wants_fresh.connect(func() -> void: _main.blink(play_slingshot.bind(forced_tier), true))
 	_show_papers(false)

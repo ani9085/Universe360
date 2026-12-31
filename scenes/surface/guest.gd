@@ -20,6 +20,7 @@ const HIGH := 58.0                 ## 편지가 나타나는 높이(m)
 const OUT := 25.0                  ## 와 있던 손님은 착륙장에서 이만큼 떨어져 기다린다(m)
 const NEAR := 17.0                 ## 새 손님은 주인이 보는 쪽 이만큼 앞에 내린다(m)
 const BESIDE := 3.0                ## 보러 간 물건의 둘레에서 이만큼 떨어져 선다(m)
+const TALL := 2.0                  ## 반지름이 이만하면(m) 뒤에 선 손님을 가린다. 의자나 꽃은 가리지 않는다
 const LETTER := 2.7
 const FIRST_TRY := 9.0             ## 부탁을 들어준 다음 이만큼 지나면 놀이 푯말로 간다(초)
 const TRIES := 4.5                 ## 놀이 하나를 해 보는 시간
@@ -180,7 +181,8 @@ func _waiting(guest: Dictionary) -> Vector2:
 	for id: int in _garden.things:
 		toward += _garden.things[id]["flat"]
 	toward = toward.normalized() if toward.length() > 1.0 else Vector2(0, -1)
-	return toward.rotated((posmod(hash(guest["from"]), 5) - 2) * 0.24) * OUT
+	var first := (posmod(hash(guest["from"]), 5) - 2) * 0.24
+	return _in_sight([0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI].map(func(turn: float) -> Vector2: return toward.rotated(first + turn) * OUT), PlanetMap.normal_at(0.0, 0.0))
 
 
 ## 새 손님은 행성 주인의 눈앞에 내린다. 함께 온 친구에게도 선장 앞에 내리는 것으로 보인다
@@ -194,7 +196,35 @@ func _before_owner(guest: Dictionary) -> Vector2:
 		here = captain["way"]
 		way = captain["heading"]
 	way = (way - here * way.dot(here)).normalized()
-	return PlanetMap.from_sphere((here + way.rotated(here, 0.35) * NEAR / PlanetMap.radius).normalized())
+	return _in_sight([0.35, -0.35, 0.0, 0.7, -0.7, 1.2, -1.2].map(func(turn: float) -> Vector2: return PlanetMap.from_sphere((here + way.rotated(here, turn) * NEAR / PlanetMap.radius).normalized())), here)
+
+
+## 여럿 가운데 eye 에서 보아 집이나 큰 나무에 가리지 않는 첫 자리. 모두 가리면 첫 자리.
+## 부탁한 집 뒤에 서 있으면 아이가 손님을 찾지 못한다(2027-01-01, 일곱 번째 심사).
+func _in_sight(spots: Array, eye: Vector3) -> Vector2:
+	for spot: Vector2 in spots:
+		if _open_to(eye, PlanetMap.normal_at(spot.x, spot.y)):
+			return spot
+	return spots[0]
+
+
+func _open_to(eye: Vector3, spot: Vector3) -> bool:
+	var whole := eye.angle_to(spot)
+	if whole < 0.001:
+		return true
+	var side := eye.cross(spot).normalized()
+	var ahead := side.cross(eye)
+	return not _walker.walls.any(func(wall: Dictionary) -> bool:
+		var normal: Vector3 = wall["normal"]
+		var along := atan2(normal.dot(ahead), normal.dot(eye))
+		return float(wall["angle"]) * PlanetMap.radius >= TALL and along > 0.0 and along < whole and absf(asin(clampf(normal.dot(side), -1.0, 1.0))) < float(wall["angle"]))
+
+
+## 행성 주인이 선 자리. 함께 온 친구에게는 선장이 보이는 자리
+func _owner_eye() -> Vector3:
+	if _garden.mine() or _view.crew == null or not _view.crew.people.has(0):
+		return _walker.normal
+	return _view.crew.people[0]["way"]
 
 
 func _put(spot: Vector2) -> void:
@@ -388,12 +418,13 @@ func _beside(id: int) -> Vector2:
 	var far := float(Things.of(thing["kind"])["room"]) * 0.1 + BESIDE
 	var stood: Transform3D = thing["stood"]
 	var front := (PlanetMap.from_sphere(stood * Vector3(0, 0, -2.0)) - (thing["flat"] as Vector2)).normalized()
+	var free: Array = []
 	for ring: float in [0.0, 1.5, 3.5]:
 		for turn: int in [0, 1, -1, 2, -2, 3, -3, 4]:
 			var spot: Vector2 = thing["flat"] + front.rotated(turn * PI / 4.0) * (far + ring)
 			if _folk._is_free(person(), spot):
-				return spot
-	return thing["flat"] + front * far
+				free.append(spot)
+	return thing["flat"] + front * far if free.is_empty() else _in_sight(free, _owner_eye())
 
 
 # ── 이름표 ──

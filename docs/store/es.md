@@ -10,7 +10,7 @@ Lleva cartas a planetas diminutos y haz amigos que no hablan tu idioma.
 
 ## 짧은 소개
 
-Hace mucho, una abuela le pidió un deseo a la luna llena. ¿Lo recordarán todavía los conejos lunares? Únete al Correo Luz de Estrella y lleva cartas a planetas diminutos. No habláis el mismo idioma, pero podéis dibujar en el suelo, jugar y mirar las estrellas juntos.
+Lleva la carta de Seoyun, de siete años, a los conejos lunares y llena su sobre con dibujos de vecinos de muchas estrellas. No habláis el mismo idioma, pero podéis dibujar en el suelo, jugar y mirar las estrellas juntos.
 
 ## 긴 소개
 

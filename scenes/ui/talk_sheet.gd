@@ -579,7 +579,7 @@ func _show_choices(all: bool = false) -> void:
 		_acts.add_child(Ui.button(Say.t("번역기 끄고 듣기"), _listen.bind(step)))
 	var wish: Dictionary = session.worlds.wish(_where)
 	if not wish.is_empty() and not bond["gift"] and int(wish.get("from", 0)) == _index:
-		_acts.add_child(Ui.button(Say.t("부탁 듣기"), _show_wish))
+		_acts.add_child(Ui.button(Say.t("재료 나눠 주기"), _show_wish))
 	if session.bond.level(state, _where) >= session.balance.gaze_level() and _acts.get_child_count() < room:
 		_acts.add_child(Ui.button(Say.t("같이 별 보기"), func() -> void: wants_sky.emit()))
 	if _index == session.bond.map_keeper(_where) and not bond["dug"] and _acts.get_child_count() < room:

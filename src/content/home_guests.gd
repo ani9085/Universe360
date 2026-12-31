@@ -164,6 +164,16 @@ static func pictures(need: Dictionary, brook: String) -> Array:
 	return out
 
 
+## 부탁을 들어주려면 더 놓을 물건들. stands 는 이미 서 있는 것들의 종류. 모으는 부탁은 다 모일 때까지 같은 것을 더 놓는다
+static func still(need: Dictionary, stands: Array) -> Array:
+	return [need.get("by", ""), need["of"]].filter(func(what: String) -> bool: return not what.is_empty() and (what not in stands or need["type"] == "group"))
+
+
+## 부탁에 쓰는 붓. 물건만으로 되는 부탁이면 빈 글
+static func pen(need: Dictionary) -> String:
+	return {"path": "stones", "line": need.get("pen", "stones"), "water": "brook"}.get(need["type"], "")
+
+
 ## 이 부탁에 이 물건이 쓰이는가
 static func uses(need: Dictionary, kind: String) -> bool:
 	return kind in [need["of"], need.get("by", "")]

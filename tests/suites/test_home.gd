@@ -28,6 +28,7 @@ const StarBirth := preload("res://scenes/ui/star_birth.gd")
 static func run(t: RefCounted) -> void:
 	_stars(t)
 	_table(t)
+	_one_by_one(t)
 	_founding(t)
 	_travel(t)
 	_reshape(t)
@@ -47,7 +48,7 @@ static func run(t: RefCounted) -> void:
 	Own.show({"home": {}, "ship": {}, "tick": 0}, 1.0)
 
 
-static func _session(mail: int = 3) -> RefCounted:
+static func _session(mail: int = 4) -> RefCounted:
 	var session: RefCounted = Session.new()
 	session.autosave_enabled = false
 	session.new_game(7)
@@ -462,11 +463,23 @@ static func _table(t: RefCounted) -> void:
 	t.ok(Things.owned(state, "laurel", session.balance), "아는 사이가 되면 달에서 계수나무를 준다")
 
 
+## 꾸미기에서 할 수 있는 일은 하나씩 나온다
+static func _one_by_one(t: RefCounted) -> void:
+	var sheet := preload("res://scenes/ui/garden_sheet.gd")
+	var home := func(things: int, more: Dictionary = {}) -> Dictionary:
+		return {"home": {"things": range(things), "lines": [], "dug": 0, "guest": {}}.merged(more, true)}
+	t.eq(sheet.modes(home.call(0)), ["put"], "처음에는 물건 놓기만 있다")
+	t.eq(sheet.modes(home.call(2)), ["put", "draw"], "둘을 놓으면 길을 그린다")
+	t.eq(sheet.modes(home.call(4)), ["put", "draw", "dig"], "넷을 놓으면 땅을 판다")
+	t.eq(sheet.modes(home.call(0, {"guest": {"need": {"type": "path", "of": "rover"}}})), ["put", "draw"], "손님이 길을 부탁하면 바로 나온다")
+	t.eq(sheet.modes(home.call(1, {"dug": 1})), ["put", "draw", "dig"], "판 적이 있으면 치운 다음에도 있다")
+
+
 static func _founding(t: RefCounted) -> void:
-	var early := _session(1)
-	t.eq(_make(early)["code"], "LOCKED", "편지 한 통으로는 아직")
+	var early := _session(3)
+	t.eq(_make(early)["code"], "LOCKED", "편지 세 통으로는 아직")
 	var session := _session()
-	t.ok(session.home.open(session.state()), "편지를 두 통 넘게 전하면 내 별을 가질 수 있다")
+	t.ok(session.home.open(session.state()), "수성의 답장까지 받으면 내 별을 가질 수 있다")
 	var before: Dictionary = session.navigation.quote(session.state(), "own.1")
 	t.ok(not before["ok"] and before["code"] == "LOCKED", "고르기 전에는 갈 수 없다")
 	for wrong: Dictionary in [{"star": "green"}, {"star": 3}, {"reach": 5}, {"reach": -1}, {"reach": 1.0}, {"tilt": 4}, {"moons": 4}, {"words": -1}, {"words": "졸린 별"}]:

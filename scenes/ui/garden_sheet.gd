@@ -12,6 +12,8 @@ const Home := preload("res://src/home/home.gd")
 const Gates := preload("res://src/home/gates.gd")
 const GateSheet := preload("res://scenes/ui/gate_sheet.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
+const Guests := preload("res://src/content/home_guests.gd")
+const Stamp := preload("res://scenes/ui/stamp.gd")
 
 const MODES: Array = [["put", "물건 놓기"], ["draw", "길 그리기"], ["dig", "땅 파기"]]
 const EACH := 8
@@ -37,6 +39,9 @@ var _pace: Button
 var _layers: Array = []            ## 흙심의 세 칸 [{box, art, words}]
 var _shown := ""                   ## 흙심에 적어 둔 것
 var _digs := false                 ## 팔 자리를 고르는 중
+var _known: Array = []             ## 지금 할 수 있는 일들. 늘어나면 한 번 알려 준다
+var _need: Dictionary = {}         ## 아직 들어주지 않은 손님의 부탁
+var _met := false                  ## 부탁이 이루어져 손님에게 보여 주려는 참
 
 
 func setup_garden(main: Node, garden: Node3D) -> void:
@@ -47,11 +52,111 @@ func setup_garden(main: Node, garden: Node3D) -> void:
 	_box.custom_minimum_size = Vector2(WIDE, TALL)
 	body.add_child(_box)
 	_garden.drawn.connect(_measure)
+	_garden.drawn.connect(func() -> void: _came_true.call_deferred())
+	_known = modes(main.session.state())
+	_need = _wish()
+	var still := _still()
+	for number: int in range(Things.pages().size()):
+		if not still.is_empty() and still[0] in Things.pages()[number][1]:
+			_page = number                 # 손님이 부탁한 물건이 있는 쪽부터 편다
 	show_shelf()
+
+
+func _wish() -> Dictionary:
+	var state: Dictionary = _main.session.state()
+	var guest: Dictionary = state["home"].get("guest", {})
+	return {} if guest.is_empty() or guest["done"] or _main.session.home.granted(state) >= 0 else guest["need"]
+
+
+## 부탁을 들어주려면 더 놓을 물건들
+func _still() -> Array:
+	return [] if _need.is_empty() else Guests.still(_need, _main.session.state()["home"]["things"].map(func(thing: Dictionary) -> String: return thing["kind"]))
+
+
+## 방금 한 일로 손님의 부탁이 이루어졌으면 손님에게 보여 주러 갈지 묻는다
+func _came_true() -> bool:
+	if _need.is_empty() or not is_instance_valid(_garden) or _main.sheet() != self:
+		return false
+	var had := _need
+	_need = _wish()
+	if not _need.is_empty() or _main.session.state()["home"].get("guest", {}).is_empty():
+		return false
+	_show_met(had)
+	return true
+
+
+func _show_met(need: Dictionary) -> void:
+	_mode = "put"
+	_layers = []
+	_digs = false
+	_pace = null
+	_tell = null
+	_left = null
+	_garden.drop()
+	Ui.clear(_box)
+	_box.custom_minimum_size.y = TALL
+	_met = true
+	var line := Ui.row(24)
+	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_box.add_child(line)
+	line.add_child(_art("home_" + str(need["of"]), 120.0))
+	var words := Ui.column(6)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(words)
+	words.add_child(Ui.title(Say.t("손님이 부탁한 대로 됐어요!"), 34))
+	words.add_child(Ui.para(Guests.task(need), 460.0))
+	var acts := Ui.row(12)
+	acts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(acts)
+	_act(acts, Say.t("손님에게 보여 주기"), "F", _show_guest, true)
+	_act(acts, Say.t("더 꾸미기"), "", show_shelf)
+
+
+func _show_guest() -> void:
+	_met = false
+	_main.view.see_guest()
+
+
+## 손님이 부탁한 물건의 카드에 붙이는 작은 우표. 손님 머리 위의 빨간 말풍선과 같은 그림이다
+func _add_mark(card: Button) -> void:
+	var mark := Control.new()
+	mark.size = Vector2(40, 44)
+	mark.position = Vector2(5, 5)
+	mark.pivot_offset = mark.size * 0.5
+	mark.rotation = -0.14
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.draw.connect(func() -> void:
+		var edge := Stamp._perforated(mark.size)
+		mark.draw_colored_polygon(Transform2D(0.0, Vector2(0, 2)) * edge, Color(Ui.NIGHT, 0.2))
+		mark.draw_colored_polygon(edge, Ui.STAMP_PAPER))
+	var sign_ := Ui.icon("talk", 27, Ui.POSTBOX)
+	sign_.position = Vector2(6.5, 8.5)
+	mark.add_child(sign_)
+	card.add_child(mark)
+	card.set_meta("asked", true)
+	if not Touch.on:
+		card.tooltip_text = Say.t("손님이 부탁한 물건이에요.")
+
+
+## 할 수 있는 일은 하나씩 나온다: 물건을 둘 놓으면 길, 넷 놓으면 땅 파기.
+## 손님이 길을 부탁하면 그때 바로 나오고, 이미 그렸거나 판 적이 있으면 늘 있다
+static func modes(state: Dictionary) -> Array:
+	var home: Dictionary = state["home"]
+	var things: int = home.get("things", []).size()
+	var asks: String = home.get("guest", {}).get("need", {}).get("type", "")
+	var dug: bool = int(home.get("dug", 0)) > 0 or things >= 4
+	var out: Array = ["put"]
+	if dug or things >= 2 or asks in ["path", "line"] or not home.get("lines", []).is_empty():
+		out.append("draw")
+	if dug:
+		out.append("dig")
+	return out
 
 
 ## 물건을 고르는 쪽
 func show_shelf() -> void:
+	_met = false
 	_tell = null
 	_left = null
 	_pace = null
@@ -65,7 +170,11 @@ func show_shelf() -> void:
 		return
 	var state: Dictionary = _main.session.state()
 	var top := Ui.row(10)
+	if _known.size() < 2:
+		top.add_child(Ui.text(Say.t(MODES[0][1]), Ui.BODY, Ui.INK, true))
 	for one: Array in MODES:
+		if one[0] not in _known or _known.size() < 2:
+			continue
 		var tab := Ui.choice(Say.t(one[1]), one[0] == _mode, func() -> void: show_mode(one[0]), Ui.SMALL)
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.set_meta("tab", one[0])
@@ -391,7 +500,10 @@ func _pen_card(kind: String) -> Button:
 	made.focus_mode = Control.FOCUS_NONE
 	made.custom_minimum_size = CARD
 	made.set_meta("pen", kind)
+	var asked: bool = not _need.is_empty() and Guests.pen(_need) == kind and _still().is_empty()
 	_dress(made, "line_" + (kind if kind != "brook" else _garden.laid.brook_kind()), Say.t("지우개") if kind == _garden.RUB else (Lines.name_of(kind) if kind != "brook" else Lines.brook_name(_garden.laid.brook_kind())), Ui.PAPER if kind == _pen else Ui.INK)
+	if asked:
+		_add_mark(made)
 	return made
 
 
@@ -469,6 +581,8 @@ func _card(kind: String, state: Dictionary) -> Button:
 	made.tooltip_text = "" if Touch.on else why
 	if used:
 		art.modulate.a = 0.45
+	if mine and not used and kind in _still():
+		_add_mark(made)
 	return made
 
 
@@ -526,6 +640,7 @@ func hold(kind: String, id: int = -1) -> void:
 	if Things.is_dug(kind):
 		show_hole(id)
 		return
+	_met = false
 	_mode = "put"
 	_layers = []
 	_digs = false
@@ -577,7 +692,13 @@ func placed() -> void:
 		show_hole(_garden.hole)
 		_pop_layer()
 		return
+	if _came_true():
+		return
 	var state: Dictionary = _main.session.state()
+	var now := modes(state)
+	if now.size() > _known.size():
+		_main.toast({"draw": Say.t("이제 길도 그릴 수 있어요. 울타리, 등불 줄, 시내도 그어 봐요."), "dig": Say.t("이제 땅도 팔 수 있어요. 재료를 모으면 가마에서 물건을 구워요.")}[now[-1]], "home_potted")
+		_known = now
 	if _garden.moving >= 0 or Things.of(_garden.kind).get("one", false) or _main.session.home.placed(state) >= _main.session.home.most():
 		show_shelf()
 	else:
@@ -611,6 +732,10 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _met and event.is_action_pressed("u360_use"):
+		get_viewport().set_input_as_handled()
+		_show_guest()
+		return
 	if is_instance_valid(_garden) and not _garden.kind.is_empty() and event.is_action_pressed("u360_dance"):
 		_garden.rotate_ghost()
 		get_viewport().set_input_as_handled()

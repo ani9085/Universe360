@@ -69,6 +69,9 @@ func show_pins(pins: Array, camera: Camera3D, covers: Array = []) -> void:
 		if pin.get("edge", false) or pin.get("filled", false):
 			tag.position = clear_of(box, busy, area.y, area.x, rim)
 			tag.visible = true
+		elif pin.get("slide", false):          # 문처럼 자리를 옮기지 않는 것의 이름표는, 앞을 지나는 이웃의 이름표를 조금 비켜서라도 보인다
+			tag.position = clear_of(box, busy, area.y, area.x, rim)
+			tag.visible = tag.position.distance_to(box.position) < own.y * 2.6
 		else:
 			tag.visible = not _covered(box, busy)
 		if tag.visible:

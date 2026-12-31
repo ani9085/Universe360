@@ -10,7 +10,7 @@ Carry letters to tiny planets and make friends who don't speak your language.
 
 ## 짧은 소개
 
-Long ago, a grandmother made a wish on the full moon. Do the Moon Rabbits still remember it? Join the Starlight Post Office and carry letters to tiny planets. You don't share a language, but you can draw in the dust, play together and watch the stars side by side.
+Carry seven-year-old Seoyun's letter to the Moon Rabbits, then fill its envelope with drawings from neighbors across the stars. You don't share a language, but you can draw in the dust, play together and watch the stars side by side.
 
 ## 긴 소개
 

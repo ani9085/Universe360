@@ -10,7 +10,7 @@ Porta lettere su pianeti minuscoli e fai amicizia con chi parla un'altra lingua.
 
 ## 짧은 소개
 
-Tanto tempo fa, una nonna espresse un desiderio alla luna piena. I Conigli lunari se lo ricordano ancora? Entra nell'Ufficio postale delle stelle e porta lettere su pianeti minuscoli. Non parlate la stessa lingua, ma potete disegnare per terra, giocare e guardare le stelle insieme.
+Porta ai Conigli lunari la lettera di Seoyun, sette anni, e riempi la sua busta con i disegni dei vicini di tante stelle. Non parlate la stessa lingua, ma potete disegnare per terra, giocare e guardare le stelle insieme.
 
 ## 긴 소개
 

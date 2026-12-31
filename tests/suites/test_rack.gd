@@ -112,7 +112,7 @@ static func _tips(t: RefCounted) -> void:
 	t.ok(stars <= told + 2, "적어 준 별의 수(%d)를 넘기지 않는다: %d" % [told, stars])
 	# 내 행성의 햇빛
 	var home := _session(t, 0)
-	t.patch(home, func(state: Dictionary) -> void: state["mail"] = 3)
+	t.patch(home, func(state: Dictionary) -> void: state["mail"] = 4)
 	home.dispatch({"type": "HOME_MAKE", "star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": Nicknames.make(3, 5)})
 	t.teleport(home, Own.PLANET)
 	home.router.step_ticks(60)
@@ -216,7 +216,7 @@ static func _far(t: RefCounted) -> void:
 		t.ok(not Far.is_far(wrong), "상상의 별이 아니다: %s" % str(wrong))
 	# 마음에 들면 그대로 내 별로 삼을 수 있다
 	var session: RefCounted = t.session(360, false)
-	t.patch(session, func(state: Dictionary) -> void: state["mail"] = 3)
+	t.patch(session, func(state: Dictionary) -> void: state["mail"] = 4)
 	var home := Far.home_of(48_291_003_377)
 	t.ok(session.dispatch({"type": "HOME_MAKE", "star": home["star"], "reach": home["reach"], "tilt": home["tilt"], "moons": home["moons"], "words": home["words"]})["ok"], "상상한 별을 내 별로")
 
