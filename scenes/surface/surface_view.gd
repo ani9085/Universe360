@@ -1424,7 +1424,10 @@ func _uses(pressed_ship: bool = false) -> Array:
 	if _session.bond.hunting(state, _place) and walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y)) <= DIG_REACH:
 		out.append({"kind": "dig", "words": Say.t("여기 파 보기"), "far": -2.0})
 	var here: Vector2 = walker.flat()
-	var near: int = folk.nearest(walker.normal, TALK_REACH)
+	# 지금 찾아온 이웃이 곁에 있으면 그 이웃이 먼저다. 다른 이웃이 더 가까이 걸어와도 대신 대답하지 않는다
+	var near: int = _wanted()
+	if near < 0 or near >= folk.people.size() or walker.distance_to(folk.way_of(near)) > TALK_REACH:
+		near = folk.nearest(walker.normal, TALK_REACH)
 	if near >= 0:
 		var name_: String = folk.people[near]["name"]
 		var words := Say.t("%s에게 말 걸기") % name_
@@ -1433,7 +1436,7 @@ func _uses(pressed_ship: bool = false) -> Array:
 		if not post.is_empty() and post["to"] == _place and post["to_name"] == name_ and not post.get("shows", false):
 			words = Say.t("%s에게 편지 건네기") % name_
 			far *= 0.5          # 편지를 받을 이웃은 곱절 가까이 있는 것으로 친다
-		# 첫 편지를 받을 때까지는 국장님이 먼저다
+		# 첫 편지를 받을 때까지는 말 걸기가 먼저다
 		var first: bool = _place == Schema.EARTH and not state["first_letter"]
 		# 문 앞에 이웃도 서 있으면 바라보는 쪽이 먼저다. 다가가 마주 본 이웃을 두고 집에 들어가지 않게
 		if not door.is_empty() and walker.turn_to(folk.way_of(near)) < minf(walker.turn_to(door["house"]), PI / 3.0):

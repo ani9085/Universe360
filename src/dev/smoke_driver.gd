@@ -3212,6 +3212,7 @@ func _earth() -> void:
 	await _key(KEY_ESCAPE)
 	await _wait(0.8)
 	_check(_main.sheet() == null and _session().missions.current(_state())["id"] == "greet_chief", "인사만 하고 돌아서면 할 일은 아직 첫 편지 받기다")
+	await _someone_between(view, 0)
 	await _key(KEY_F)
 	await _until(func() -> bool: return _main.sheet() != null, 5.0)
 	await _wait(1.6)
@@ -3226,6 +3227,19 @@ func _earth() -> void:
 	await _play_here("earth_game")
 	_check(int(Schema.bond_of(_state(), Schema.EARTH)["plays"]) == 1, "놀이가 기록된다")
 	_check(int(Schema.bond_of(_state(), Schema.EARTH)["points"]) > 6, "친밀도가 오른다")
+
+
+## 다른 이웃이 사이로 걸어와 더 가까이 서도, 지금 찾아온 이웃에게 말을 건다. 진짜 태블릿에서 모아가 국장님 대신 대답해 첫 편지를 받지 못한 적이 있다
+func _someone_between(view: Node3D, wanted: int) -> void:
+	var other: int = 1 if wanted == 0 else 0
+	var person: Dictionary = view.folk.people[other]
+	var was := {"flat": person["flat"], "goal": person["goal"], "route": person["route"], "wait": person["wait"]}
+	var spot: Vector2 = view.walker.flat().lerp(view.folk.people[wanted]["flat"], 0.35)
+	person.merge({"flat": spot, "goal": spot, "route": [], "wait": 9.0}, true)
+	await _wait(0.1)
+	_check(view.folk.nearest(view.walker.normal, 11.0) == other and int(view._use.get("index", -1)) == wanted, "다른 이웃(%s)이 더 가까이 와도 말은 %s에게 건다" % [person["name"], view.folk.people[wanted]["name"]])
+	person.merge(was, true)
+	await _wait(0.1)
 
 
 ## 펼쳐진 이야기 종이에서 놀이를 열어 끝까지 해 본다.
@@ -3424,6 +3438,7 @@ func _deliver() -> void:
 		return
 	_check(await _walk_to_neighbour(who, 11.0, 24.0), "받는 이 앞까지 걸어간다")
 	await _wait(0.3)
+	await _someone_between(view, who)
 	await _meet("first_contact")
 	await _press("편지 건네기")
 	await _wait(0.6)
