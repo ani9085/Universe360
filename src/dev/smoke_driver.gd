@@ -569,7 +569,7 @@ func _run_smoke() -> void:
 	if only == PackedStringArray(["tongue"]):
 		await _press("English")
 		return
-	if Demo.on:
+	if Demo.on and only.is_empty():             # 이 저장은 정식 게임이 이어받는다(tools/takeover_check.sh). 끝난 뒤에 상태를 바꾸지 않는다
 		await _demo()
 		return
 	if only.is_empty() or "net" in only:
@@ -670,7 +670,6 @@ func _demo() -> void:
 	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "다시 켜도 이어진다")
 	_check(_session().missions.current(_state())["id"] == "show:demo", "다시 켜면 끝 장면을 다시 볼 수 있다")
 	_check(int(_state()["mail"]) == Demo.LETTERS, "전한 편지는 세 통으로 남는다")
-	await _visit_inn()                         # 여기부터는 상태를 옮겨 놓고 본다. 체험판에서도 지도를 접으면 방으로 돌아온다
 
 
 ## 앞서 다른 판(체험판)으로 하던 여행을 이어받는가. 저장을 지우지 않고 켠다(tools/takeover_check.sh).
