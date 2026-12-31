@@ -1809,7 +1809,7 @@ func _try_inks(folder: String) -> void:
 	ball.queue_free()
 
 
-## 엽서 회전대. planets=<곳, 별 이름, 상상의 별 번호, mine>/<back 가는 길, goal 꽂은 다음, find 찾기, spin 도는 중, 차례>/<연료>
+## 별의 기억. planets=<곳, 별 이름, 상상의 별 번호, mine>/<back 가는 길, goal 꽂은 다음, find 찾기, spin 도는 중, 차례>/<연료>
 func _rack(value: String, parts: PackedStringArray) -> void:
 	var how := parts[1] if parts.size() > 1 else ""
 	_stage("sol.earth", true, func(state: Dictionary) -> void:

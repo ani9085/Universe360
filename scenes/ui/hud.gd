@@ -348,7 +348,7 @@ func _build_tools() -> void:
 	visibility_changed.connect(func() -> void: _seat_tools.call_deferred())      # 가려진 동안 단추가 늘면 엔진이 줄의 폭을 다시 재지 않는다
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
-	_planets_tool = _tool("planet", Say.t("엽서 회전대"), "P", func() -> void: _main.open_planets())
+	_planets_tool = _tool("planet", Say.t("별의 기억"), "P", func() -> void: _main.open_planets())
 	_lost_tool = _tool("letter", Say.t("지워진 편지"), "L", func() -> void: _main.open_lost())
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
 	_stamps_tool = _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
@@ -512,7 +512,7 @@ func _refresh_task(state: Dictionary) -> void:
 	elif task.is_empty():
 		_task_title.text = Say.t("편지를 모두 전했어요")
 		var boxes: int = _session.balance.boxes(state).size()
-		_task_hint.text = Ui.keep(Say.t("엽서 회전대에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 엽서 회전대에서 다음 별을 골라요.") % boxes)
+		_task_hint.text = Ui.keep(Say.t("별의 기억에서 한 곳을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 별의 기억에서 다음 별을 골라요.") % boxes)
 	else:
 		_task_title.text = Ui.keep(task["title"]) if state["ship"]["mode"] == Schema.FLIGHT else Say.tight(task["title"])
 		_task_hint.text = Ui.keep(task["hint"])

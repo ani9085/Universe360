@@ -1084,7 +1084,7 @@ func open_trips(id: String = "") -> void:
 	open_sheet(made)
 
 
-## 엽서 회전대. id 를 주면 그곳의 엽서를 집어 든다. way: 뒷면(가는 길)을 펼친다
+## 별의 기억(엽서 회전대). id 를 주면 그곳의 엽서를 집어 든다. way: 뒷면(가는 길)을 펼친다
 func open_planets(id: String = "", way: bool = false) -> void:
 	var made := RackSheet.new()
 	made.setup_rack(self, id, way)

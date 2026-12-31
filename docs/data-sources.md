@@ -439,8 +439,11 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - **견우성이 하루에 세 바퀴**: 도는 데 7시간 46분이라는 셈이 있습니다: [arXiv 1912.03138](https://arxiv.org/pdf/1912.03138).
 - **베텔게우스가 어두워진 2019년**: 별이 내뿜은 물질이 먼지가 되어 빛을 가렸다는 것이 가장 널리 받아들여지는 설명입니다: [NASA 허블](https://science.nasa.gov/missions/hubble-space-telescope/hubble-finds-that-betelgeuses-mysterious-dimming-is-due-to-a-traumatic-outburst), [엑서터 대학교](https://news-archive.exeter.ac.uk/2021/june/articles/mysterybehindthegreatdimm.html). 겉이 식은 탓도 있다는 연구가 있습니다([arXiv 2201.10551](https://arxiv.org/pdf/2201.10551.pdf)).
 
-### 엽서 회전대
+### 별의 기억 (엽서 회전대)
 
+- '아카식 레코드'는 산스크리트어 아카샤(하늘, 빈 곳)에서 온 말로, 19세기 끝 무렵 신지학에서 세상의 모든 일이 적혀 있는 기록이라는 뜻으로 쓰기 시작했습니다. 실제로 있다는 증거는 없습니다: [위키백과(영어) Akashic records](https://en.wikipedia.org/wiki/Akashic_records), 2026-12-31 확인. 그래서 화면에는 "상상의 책"이라고 적습니다.
+- 말마다 그 말에서 굳은 이름을 썼습니다(독일어 Akasha-Chronik, 러시아어 Хроники Акаши 등). 모국어로 쓰는 사람의 확인은 받지 않았습니다.
+- 별빛이 오래전 모습을 담고 온다는 것: NASA의 [How Does Webb See Back in Time?](https://science.nasa.gov/mission/webb/science-overview/science-explainers/how-does-webb-see-back-in-time/), 2026-12-31 확인. '별의 기억'이라는 이름이 진짜 과학과도 맞는 까닭입니다.
 - 우리은하의 별은 넷에 셋쯤이 붉은 왜성입니다(약 75%): NASA의 [Star Types](https://science.nasa.gov/universe/stars/types/), 2026-12-30 확인.
 - 우리은하에는 별이 천억 개 넘게 있습니다: NASA의 [Stars](https://science.nasa.gov/universe/stars/). 상상의 별 번호가 천억에서 끝나는 까닭입니다.
 - 지금까지 찾은 외계행성은 대부분 수천 광년 안에 있습니다: NASA의 [Exoplanets: Facts](https://science.nasa.gov/exoplanets/facts/). 그래서 6,460곳을 "사람이 찾은 행성"이라고 적고, 전부라고 말하지 않습니다.
@@ -549,6 +552,6 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 ## 상상으로 만든 것
 
 별빛 우체국과 집배원, 이웃과 그들의 말과 글자, 보물 지도와 돌림판, 부탁과 놀이, 꼬마 행성의 모양·크기·지형, 자원과 시설, 우표값과 이동 시간은 모두 게임 설정입니다.
-이름난 별 일곱 곁의 정거장과 외계행성 6,460곳의 마을도 상상입니다. 엽서 회전대 맨 아래층의 별은 모두 번호로 만든 상상의 별입니다.
+이름난 별 일곱 곁의 정거장과 외계행성 6,460곳의 마을도 상상입니다. 별의 기억 맨 아래층의 별은 모두 번호로 만든 상상의 별입니다.
 **두그림자**(케플러-16 둘레를 도는 달)와 **맨뒷장**(안드로메다의 도서관)은 있는지 확인되지 않은 상상의 장소이고, 화면에도 그렇게 적습니다.
 실제로 이 천체들에서 생명체가 발견된 적은 없습니다.

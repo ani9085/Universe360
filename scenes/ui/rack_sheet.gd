@@ -1,5 +1,5 @@
 extends "res://scenes/ui/sheet.gd"
-## 엽서 회전대. 왼쪽에는 우체국의 회전대가 서 있고(card_rack.gd), 오른쪽에는 집어 든 엽서 한 장이 있다.
+## 별의 기억. 왼쪽에는 우체국의 엽서 회전대가 서 있고(card_rack.gd), 오른쪽에는 집어 든 엽서 한 장이 있다.
 ## 엽서의 앞면은 그곳의 모습과 이야기, 뒷면은 가는 길이다: 얼마나 모자라고 무엇을 하면 되는지, 목표로 꽂을지.
 ## 사람이 찾은 행성은 모두 꽂혀 있고, 마지막 장 다음에는 아직 아무도 못 본 별이 끝없이 이어진다.
 
@@ -24,6 +24,7 @@ const Sfx := preload("res://src/ui/sfx.gd")
 
 const WIDE := 640.0
 const SIDE := WIDE - 80.0
+const SIGN := 330.0                  ## 간판에 적는 글의 폭
 const HIGH := 372.0                  ## 엽서 그림의 높이
 const HIGH_PHONE := 250.0
 const TALL := 760.0                  ## 앞면과 뒷면의 키. 뒤집어도 종이가 커지거나 줄지 않는다
@@ -39,6 +40,7 @@ var _main: Node
 var _rack: CardRack
 var _cards: RackCards
 var _tags: Array = []
+var _sign: Control                  ## 왼쪽 위에 걸린 간판
 var _where: Label
 var _title: Label
 var _side_box: VBoxContainer
@@ -146,6 +148,15 @@ func _build_tags() -> void:
 	move_child(any, 1 + CardRack.TIERS)
 	any.resized.connect(_lay_tags)
 	_tags.append(any)
+	_sign = Ui.paper(20, 12)
+	_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lines := Ui.column(2)
+	lines.add_child(Ui.title(Say.t("별의 기억"), Ui.fitted(Say.t("별의 기억"), "title", 34, SIGN)))
+	if not _small():                                     # 휴대폰에서는 첫 이름표와 겹치므로 이름만 건다
+		lines.add_child(Ui.para(Say.t("세상 모든 일이 적혀 있다는 상상의 책, 아카식 레코드에서 따온 이름이에요."), SIGN, Ui.SMALL, Ui.INK_SOFT))
+	_sign.add_child(lines)
+	add_child(_sign)
+	move_child(_sign, 1)
 
 
 ## 이름표는 제 층의 왼쪽 위에, 단추는 회전대의 발치에 놓는다.
@@ -159,6 +170,7 @@ func _lay_tags() -> void:
 		tag.position = Vector2(maxf(edge, at.x - tag.size.x - 4.0), at.y - tag.size.y * 1.7).round()
 	var any: Button = _tags[-1]
 	any.position = Vector2(edge, size.y - any.size.y - 28.0).round()
+	_sign.position = Vector2(edge, 24.0).round()
 
 
 # ── 돌리기 ──
