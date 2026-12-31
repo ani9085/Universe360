@@ -27,7 +27,9 @@ static func _table(t: RefCounted) -> void:
 	t.suite("dances — 곳마다 이곳의 춤이 있다")
 	var game: RefCounted = t.session()
 	var ids: Array = Dances.LIST.map(func(row: Array) -> String: return row[0])
-	t.eq(ids.slice(0, Dances.HEROES), game.worlds.hero_ids(), "앞의 다섯은 집배원 다섯의 춤이다")
+	t.eq(Dances.HEROES, game.worlds.hero_ids(), "집배원 여섯은 저마다 제 춤을 안다")
+	t.ok(Dances.HEROES.all(func(id: String) -> bool: return id in ids), "그 춤이 모두 목록에 있다")
+	t.eq(ids[37], "ray", "먼저 있던 춤의 번호는 그대로다. 다른 컴퓨터의 친구와 번호로 주고받는다")
 	for id: String in game.worlds.world_ids():
 		t.eq(Dances.of_place(id), id, "%s 의 춤" % id)
 	t.eq(Dances.of_place("gaiabh1"), "", "이웃이 없는 중계소에는 배울 춤이 없다")

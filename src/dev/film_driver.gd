@@ -236,7 +236,7 @@ func _lost_letter() -> void:
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
 		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter", "sol.jupiter.europa", "sol.saturn", "sol.saturn.titan", to]:
 			var bond := Schema.new_bond()
-			bond.merge({"greeted": range(_session().balance.native_count(place)), "plays": 1}, true)
+			bond.merge({"greeted": range(_session().balance.folk_count(place)), "plays": 1}, true)
 			state["bonds"][place] = bond
 			if place not in state["discovered"]:
 				state["discovered"].append(place)

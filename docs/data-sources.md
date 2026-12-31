@@ -103,6 +103,8 @@
 | 프록시마의 2019년 플레어 | [ALMA](https://www.almaobservatory.org/en/press-releases/record-breaking-stellar-flare-from-nearby-star-recorded-in-multiple-wavelengths-for-the-first-time/) |
 | 유로파 바다의 물이 지구의 두 배쯤 | [NASA Europa Clipper](https://science.nasa.gov/mission/europa-clipper/why-europa-evidence-for-an-ocean/) |
 | 물속 소리의 빠르기 | [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound) |
+| 이소연이 2008년 4월 8일에 한국 사람으로는 처음 우주에 나가 실험 열여덟 가지를 함 | [Yi So-yeon](https://en.wikipedia.org/wiki/Yi_So-yeon), [Soyuz TMA-12](https://en.wikipedia.org/wiki/Soyuz_TMA-12) |
+| 우주 정거장에서 나눠 먹은 김치 | [Space.com](https://www.space.com/5247-south-korean-astronaut-shares-laughs-space-food-station-crew.html) |
 | 처음 확인된 외계행성 PSR B1257+12 | [Space.com](https://www.space.com/35253-exoplanet-discovery-anniversary-25-years.html) |
 | 갈릴레이가 1609년에 본 달의 산 | [NASA](https://solarsystem.nasa.gov/news/2009/02/25/our-solar-system-galileos-observations-of-the-moon-jupiter-venus-and-the-sun) |
 | 알파 센타우리 쪽에서 보면 해가 카시오페이아에 0.5등급 안팎으로 보임(이 게임의 셈은 0.40등급) | [telescope.live](https://telescope.live/gallery/alpha-centauri-8), [Centauri Dreams](https://www.centauri-dreams.org/2013/02/25/looking-back-from-deep-space/) |

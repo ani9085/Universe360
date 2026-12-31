@@ -1,5 +1,5 @@
 extends Node3D
-## 첫 화면. 실제 놀이터인 꼬마 지구의 우체국 앞에 집배원 다섯이 서 있다.
+## 첫 화면. 실제 놀이터인 꼬마 지구의 우체국 앞에 집배원 여섯이 서 있다.
 ## 새로 시작하면 카메라가 내려와 한 명을 고른다.
 
 const Say := preload("res://src/core/say.gd")
@@ -21,7 +21,7 @@ const Demo := preload("res://src/core/demo.gd")
 
 const WORLD_SEED := 73
 const HERO_SIZE := 3.2
-const GAP := 5.6
+const GAP := 5.3
 const TAG_WORDS := 238.0        ## 꼬물 앞까지 남은 폭에서 종이 두께와 끈 자리를 뺀 것
 
 var _session: RefCounted
@@ -45,7 +45,7 @@ var _card_before: Label
 var _go: Button
 var _forward := Vector2.ZERO  ## 우체국에서 착륙장 쪽(평면)
 var _side := Vector2.ZERO
-var _spot := Vector2.ZERO     ## 다섯이 선 자리의 가운데
+var _spot := Vector2.ZERO     ## 여섯이 선 자리의 가운데
 var _view_from := Vector3.ZERO
 var _view_at := Vector3.ZERO
 var _time := 0.0
@@ -126,17 +126,17 @@ func _stand(index: int, step: float) -> void:
 
 func _wanted_view() -> Array:
 	var up := PlanetMap.normal_at(_spot.x, _spot.y)
-	# 태블릿처럼 폭이 좁은 화면에서는 그만큼 물러나 다섯이 다 보이게 한다
+	# 태블릿처럼 폭이 좁은 화면에서는 그만큼 물러나 여섯이 다 보이게 한다
 	var room := get_viewport().get_visible_rect().size
 	var back := clampf(16.0 / 9.0 * room.y / maxf(room.x, 1.0), 1.0, 1.4)
 	if _picking:
-		var flat: Vector2 = _heroes[_index]["flat"].lerp(_spot, 0.62)
+		var flat: Vector2 = _heroes[_index]["flat"].lerp(_spot, 0.80)
 		var look: Vector3 = _world.point(flat.x, flat.y, 3.1) - up * 1.9
-		var from := flat + _forward * 26.0 * back
+		var from := flat + _forward * 30.0 * back
 		return [_world.point(from.x, from.y, 5.2), look, up]
-	# 첫 화면: 우체국과 다섯은 오른쪽, 하늘과 제목은 왼쪽
-	var target := _spot + _side * 8.5
-	var from_far := _spot + _forward * 38.0 * back + _side * 3.0
+	# 첫 화면: 우체국과 여섯은 오른쪽, 하늘과 제목은 왼쪽
+	var target := _spot + _side * 9.0
+	var from_far := _spot + _forward * 41.0 * back + _side * 3.0
 	return [_world.point(from_far.x, from_far.y, 7.4), _world.point(target.x, target.y, 8.6), up]
 
 

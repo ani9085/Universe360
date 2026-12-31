@@ -12,7 +12,7 @@
 | | |
 |---|---|
 | ![오프닝, 답장을 나르는 별빛 우체국](docs/evidence/screens/opening.jpg) | ![오프닝의 끝, 봉투에 찍는 소인](docs/evidence/screens/opening_stamp.jpg) |
-| ![시작 화면](docs/evidence/screens/title.jpg) | ![주인공 다섯](docs/evidence/screens/heroes.jpg) |
+| ![시작 화면](docs/evidence/screens/title.jpg) | ![주인공 여섯](docs/evidence/screens/heroes.jpg) |
 | ![다리를 건너는 하루](docs/evidence/screens/earth.jpg) | ![이오의 설탕 화산과 용암 강](docs/evidence/screens/io.jpg) |
 | ![달토끼와 처음 만난 날](docs/evidence/screens/talk.jpg) | ![떠나기 전에 읽는 행성 카드](docs/evidence/screens/card.jpg) |
 | ![보물 지도](docs/evidence/screens/treasure.jpg) | ![탐험 수첩](docs/evidence/screens/stamps.jpg) |

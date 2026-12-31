@@ -50,7 +50,7 @@ func done(state: Dictionary, place_id: String, kind: String) -> bool:
 		"card":
 			return place_id in state["cards"]
 		"greet":
-			return bond["greeted"].size() >= _balance.native_count(place_id)
+			return bond["greeted"].size() >= _balance.folk_count(place_id)
 		"play":
 			return int(bond["best"]) > 0
 		"wish":
@@ -84,7 +84,7 @@ func hunting(state: Dictionary, place_id: String) -> bool:
 ## 여럿을 해야 찍는 도장(인사, 숨은 물건)은 지금까지 몇이나 했는지. Vector2i(한 것, 모두)
 func stamp_part(state: Dictionary, place_id: String, kind: String) -> Vector2i:
 	var bond := Schema.bond_of(state, place_id)
-	return Vector2i(bond["greeted"].size(), _balance.native_count(place_id)) if kind == "greet" else Vector2i(bond["found"].size(), _balance.found_count(place_id))
+	return Vector2i(bond["greeted"].size(), _balance.folk_count(place_id)) if kind == "greet" else Vector2i(bond["found"].size(), _balance.found_count(place_id))
 
 
 func stamped(state: Dictionary, place_id: String) -> Array:

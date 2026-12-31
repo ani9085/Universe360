@@ -1,5 +1,5 @@
 extends Node3D
-## 그곳에 사는 이웃 다섯. 집 앞을 서성이다가 주인공이 오면 돌아보고 손을 흔든다.
+## 그곳에 사는 이웃 다섯(지구는 여섯). 집 앞을 서성이다가 주인공이 오면 돌아보고 손을 흔든다.
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
@@ -80,7 +80,13 @@ func setup(world: Node3D, place: String, neighbours: Array) -> void:
 	_world = world
 	_dance = Dances.of_place(place)
 	_random.seed = hash(place)
-	for index: int in range(mini(neighbours.size(), world.homes.size())):
+	for index: int in range(neighbours.size()):
+		if index >= world.homes.size():
+			# 지구의 여섯째 집배원은 제 집 대신 우체국 옆에서 지낸다.
+			if world.landmark != Vector2.INF:
+				var out: Vector2 = -world.landmark.normalized()
+				_add(figure_of(place, index, neighbours[index]), neighbours[index]["name"], world.landmark + out * 15.0 + out.orthogonal() * 13.0, out)
+			continue
 		var home: Dictionary = world.homes[index]
 		var spot: Vector2 = home["flat"] + home["door"] * 10.5 + home["door"].orthogonal() * (2.4 if index % 2 == 0 else -2.4)
 		if place == "sol.earth" and index == 0 and world.landmark != Vector2.INF:

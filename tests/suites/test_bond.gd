@@ -427,7 +427,7 @@ static func _trips(t: RefCounted) -> void:
 
 
 static func _heroes(t: RefCounted) -> void:
-	t.suite("bond — 집배원 다섯의 특기")
+	t.suite("bond — 집배원 여섯의 특기")
 	var game: RefCounted = t.session(360, false)
 	t.code(game.dispatch({"type": "CHOOSE_HERO", "hero_id": "아무개"}), "INVALID_TARGET", "없는 집배원")
 	t.teleport(game, MOON)
@@ -439,11 +439,27 @@ static func _heroes(t: RefCounted) -> void:
 	t.eq(game.balance.game_rest_ticks("kkomul"), 15, "꼬물은 쉬는 시간이 절반")
 	t.eq(game.balance.perk("nabi", "jump_percent", 100), 150, "나비는 높이 뛴다")
 	t.eq(game.balance.perk("bori", "notice_percent", 100), 200, "보리는 멀리서도 물건 냄새를 맡는다")
+	# 모아는 놀이에서 별을 얻으면 3 을 더 받는다. 별이 없으면 받지 않는다
+	var got := []
+	for hero_id: String in ["haru", "moa"]:
+		var trip: RefCounted = t.session(360, false)
+		trip.dispatch({"type": "CHOOSE_HERO", "hero_id": hero_id})
+		t.teleport(trip, MOON)
+		trip.dispatch({"type": "GREET", "place_id": MOON, "neighbour_id": 1})
+		var before: int = Schema.bond_of(trip.state(), MOON)["points"]
+		trip.dispatch({"type": "PLAY", "place_id": MOON, "stars": 0})
+		var none: int = Schema.bond_of(trip.state(), MOON)["points"]
+		trip.dispatch({"type": "PLAY", "place_id": MOON, "stars": 2})
+		got.append([none - before, Schema.bond_of(trip.state(), MOON)["points"] - none])
+	t.eq(got, [[0, 20], [0, 23]], "모아는 놀이에서 별을 얻으면 친밀도를 3 더 받는다")
 	for hero_id: String in game.worlds.hero_ids():
 		var others: Array = game.worlds.neighbours(EARTH, hero_id)
 		var names: Array = others.map(func(person: Dictionary) -> String: return str(person.get("hero", "")))
-		t.ok(others.size() == 5 and hero_id not in names and others[0]["name"] == "국장님",
-				"%s로 떠나면 지구에는 국장님과 나머지 넷이 남는다" % hero_id)
+		t.ok(others.size() == 6 and hero_id not in names and others[0]["name"] == "국장님" and game.balance.folk_count(EARTH) == others.size(),
+				"%s로 떠나면 지구에는 국장님과 나머지 다섯이 남는다" % hero_id)
+	t.eq([game.balance.native_count(EARTH), game.balance.folk_count(MOON)], [5, 5], "지구의 집은 다섯 채 그대로다. 땅의 모양이 바뀌지 않는다")
+	t.ok(game.dispatch({"type": "GREET", "place_id": EARTH, "neighbour_id": 5})["ok"], "우체국 옆의 여섯째와도 인사한다")
+	t.code(game.dispatch({"type": "GREET", "place_id": EARTH, "neighbour_id": 6}), "INVALID_TARGET", "일곱째는 없다")
 
 
 static func _korean(t: RefCounted) -> void:

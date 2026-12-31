@@ -126,7 +126,7 @@ func _choose_hero(state: Dictionary, command: Dictionary) -> Dictionary:
 func _greet(state: Dictionary, command: Dictionary) -> Dictionary:
 	var place_id: String = command["place_id"]
 	var index: Variant = command.get("neighbour_id")
-	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.native_count(place_id):
+	if typeof(index) != TYPE_INT or index < 0 or index >= _balance.folk_count(place_id):
 		return _error(state, "INVALID_TARGET", Say.t("그런 이웃은 없어요."))
 	if index in Schema.bond_of(state, place_id)["greeted"]:
 		return _error(state, "INVALID_TARGET", Say.t("이미 인사한 이웃이에요."))
@@ -225,7 +225,7 @@ func _play(state: Dictionary, command: Dictionary) -> Dictionary:
 	var before: int = bond["best"]
 	bond["best"] = maxi(before, stars)
 	bond["last_game"] = int(next["tick"])
-	var points: int = maxi(stars - before, 0) * _balance.bond_points("new_star") + mini(stars, before) * _balance.bond_points("star_again")
+	var points: int = maxi(stars - before, 0) * _balance.bond_points("new_star") + mini(stars, before) * _balance.bond_points("star_again") + _balance.perk(str(state["hero"]), "play_bonus")
 	var message := Say.t("별 %d개! %s") % [stars, _gain_text(_add_points(next, place_id, points))]
 	message += _set_box(state, next, place_id)
 	Schema.add_log(next, "PLAY", message, place_id)

@@ -77,7 +77,7 @@ static func _refuel(session: RefCounted, state: Dictionary, short: int, postage:
 	var balance: RefCounted = session.balance
 	var bond: Dictionary = Schema.bond_of(state, place)
 	var percent: int = balance.level_fuel_percent(balance.bond_level(int(bond["points"])))
-	var strangers: int = balance.native_count(place) - bond["greeted"].size()
+	var strangers: int = balance.folk_count(place) - bond["greeted"].size()
 	if strangers > 0:
 		return {"kind": "greet", "place": place, "words": Say.t("여기에 아직 인사하지 않은 이웃이 %d명 있어요. 인사하면 연료가 %d씩 차요.") % [strangers, int(balance.bond_points("greet") * percent / 100.0)]}
 	var fresh: int = balance.max_stars() - int(bond["best"])

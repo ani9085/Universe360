@@ -41,7 +41,7 @@ static func _worlds(t: RefCounted) -> void:
 		for person: Dictionary in people:
 			for key: String in ["name", "word", "meaning", "hello", "talk"]:
 				full = full and not str(person.get(key, "")).is_empty()
-		t.ok(full and people.size() == 5, "%s: 이웃 다섯과 글이 모두 있다" % id)
+		t.ok(full and people.size() == game.balance.folk_count(id), "%s: 이웃 모두와 글이 모두 있다" % id)
 		var items: Array = world["found"]["items"]
 		var ok := items.size() == 5
 		for item: Array in items:
@@ -51,7 +51,7 @@ static func _worlds(t: RefCounted) -> void:
 		t.ok(wish.is_empty() or (wish["resource"] in RESOURCES and int(wish["amount"]) > 0), "%s: 부탁이 올바르다" % id)
 	t.eq(games.size(), 25, "놀이가 모두 다르다")
 	t.ok(species.size() == 25, "이웃의 종이 모두 다르다 (%d)" % species.size())
-	t.eq(game.worlds.hero_ids().size(), 5, "주인공 다섯")
+	t.eq(game.worlds.hero_ids().size(), 6, "주인공 여섯")
 	for hero_id: String in game.worlds.hero_ids():
 		t.ok(not game.balance.data["heroes"].get(hero_id, {}).is_empty(), "%s: 특기 수치가 있다" % hero_id)
 

@@ -19,7 +19,7 @@ const THINGS: Array = ["tree", "flowers", "house", "lamp", "bell", "postbox", "p
 	"carousel", "lollipop", "icebell", "sheep", "windvane", "pillows", "pinwheel", "heart", "parasol", "persimmon", "chime", "lighthouse", "kiln", "jar", "stonearch", "hourglass", "lantern", "telescope",
 	"comet", "snowman", "igloo", "crystals", "fork", "mirror", "volcano", "mars", "pallasite", "compass", "pit", "shaft", "pond"]
 const LINES: Array = ["stones", "fence", "lights", "brook"]
-const HEROES: Array = ["haru", "bori", "nabi", "dalgrak", "kkomul"]
+const HEROES: Array = ["haru", "bori", "nabi", "dalgrak", "kkomul", "moa"]
 const STARS: Array = ["red", "orange", "yellow", "white"]
 const GAMES: Array = ["starroad", "rps", "tops", "ddakji", "tug", "balloon", "yut", "moonjump", "lavafloor", "jegi", "tuho", "neol"]
 const PLAYS: Array = ["game", "route", "stars"]

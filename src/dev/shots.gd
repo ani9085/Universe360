@@ -772,7 +772,7 @@ func _act(word: String) -> void:
 				number += 1
 			_change(func(state: Dictionary) -> void:
 				var bond := Schema.new_bond()
-				bond["greeted"] = range(_main.session.balance.native_count(here))
+				bond["greeted"] = range(_main.session.balance.folk_count(here))
 				state["bonds"][here] = bond
 				state["mail"] = number)
 			await wait(0.3)
@@ -791,7 +791,7 @@ func _act(word: String) -> void:
 					bond["greeted"] = [0]
 					state["bonds"][here] = bond
 					return
-				bond["greeted"] = range(_main.session.balance.native_count(here))
+				bond["greeted"] = range(_main.session.balance.folk_count(here))
 				bond["plays"] = 1
 				if not value.is_empty() and value != "met":
 					bond["hello"] = {"kind": value, "who": 0}
@@ -803,7 +803,7 @@ func _act(word: String) -> void:
 			_change(func(state: Dictionary) -> void:
 				var here: String = state["ship"]["body_id"]
 				var bond := Schema.new_bond()
-				bond["greeted"] = range(_main.session.balance.native_count(here))
+				bond["greeted"] = range(_main.session.balance.folk_count(here))
 				bond["points"] = 95
 				bond["plays"] = 1
 				bond["heard"] = heard
@@ -846,7 +846,7 @@ func _act(word: String) -> void:
 				var worlds: RefCounted = _main.session.worlds
 				for place: String in worlds.world_ids():
 					var bond := Schema.new_bond()
-					bond["greeted"] = range(mini(3, _main.session.balance.native_count(place)))
+					bond["greeted"] = range(mini(3, _main.session.balance.folk_count(place)))
 					bond["points"] = 60
 					state["bonds"][place] = bond
 					if place not in state["discovered"]:

@@ -745,7 +745,7 @@ func _pose() -> void:
 	add_child(stage)
 	stage.position = Vector3(0, 5000, 0)
 	var looks: Dictionary = {}
-	for hero: String in ["haru", "bori", "nabi", "dalgrak", "kkomul"]:
+	for hero: String in ["haru", "bori", "nabi", "dalgrak", "kkomul", "moa"]:
 		looks[hero] = [hero, {"seed": 1.0, "helmet": true}]
 	for place: String in _main.session.worlds.world_ids():
 		var made: Array = Neighbours.figure_of(place, 0, {})

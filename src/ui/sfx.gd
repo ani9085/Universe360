@@ -73,7 +73,7 @@ const PAPER: Array = ["click", "open", "close", "stamp", "letter", "mission", "e
 const FOLDER := "res://assets/sfx/"
 const PLAYED: Array = ["hop", "land", "letter", "build", "good", "mission", "friend", "found", "star", "arrive", "go"]
 ## 걸을 때 나는 "뿅". 주인공마다 다른 악기를 다섯 높이(미디 번호)로 구워 두고, 그 행성 음악의 음에 가까운 것을 조금 옮겨 낸다.
-const FEET: Array = ["haru", "bori", "nabi", "dalgrak", "kkomul"]
+const FEET: Array = ["haru", "bori", "nabi", "dalgrak", "kkomul", "moa"]
 const STEPS: Array = [62, 68, 74, 80, 86]
 ## 발밑에 따라 덧붙는 소리.
 const GROUNDS := {

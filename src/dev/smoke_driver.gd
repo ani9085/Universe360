@@ -1848,7 +1848,7 @@ func _listen_close() -> void:
 	_note("■ 번역기 끄고 듣기")
 	var here := "sol.mars"
 	_move(here, true, func(state: Dictionary) -> void:
-		state["bonds"][here] = Schema.new_bond().merged({"points": 95, "plays": 1, "greeted": range(_session().balance.native_count(here))}, true))
+		state["bonds"][here] = Schema.new_bond().merged({"points": 95, "plays": 1, "greeted": range(_session().balance.folk_count(here))}, true))
 	await _landed()
 	await _wait(0.6)
 	_check(await _walk_to_neighbour(0, 11.0, 24.0), "이웃 앞까지 걸어간다")
@@ -2648,7 +2648,7 @@ func _lost() -> void:
 	var greet := func(state: Dictionary) -> void:
 		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus"]:
 			var bond := Schema.new_bond()
-			bond.merge({"greeted": range(_session().balance.native_count(place)), "plays": 1}, true)
+			bond.merge({"greeted": range(_session().balance.folk_count(place)), "plays": 1}, true)
 			state["bonds"][place] = bond
 			if place not in state["discovered"]:
 				state["discovered"].append(place)
@@ -2729,7 +2729,7 @@ func _come_home() -> void:
 	var last: int = _session().worlds.delivery_count() - 1
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
 		var bond := Schema.new_bond()
-		bond.merge({"greeted": range(_session().balance.native_count(Schema.EARTH)), "plays": 1}, true)
+		bond.merge({"greeted": range(_session().balance.folk_count(Schema.EARTH)), "plays": 1}, true)
 		state["bonds"][Schema.EARTH] = bond
 		state["mail"] = last
 		state["mark"] = "hands")

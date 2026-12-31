@@ -12,6 +12,7 @@ const BREATH := 0.012        ## 숨을 들이쉴 때 더 늘어나는 비율
 ## 어깨에서 오른손 안쪽까지. tools/models/heroes.py, starfolk.py 에서 손을 빚은 자리다.
 const GRIP := {
 	"haru": Vector3(0.265, -0.285, -0.065),
+	"moa": Vector3(0.255, -0.275, -0.062),
 	"bori": Vector3(0.17, -0.24, -0.08),
 	"nabi": Vector3(0.16, -0.25, -0.07),
 	"dalgrak": Vector3(0.215, -0.265, -0.045),
@@ -33,7 +34,18 @@ const FACES := {
 	"sleep": {"eyes": "eye_shut", "mouth": "oh", "mark": "zzz"},
 	"surprise": {"grow": 1.28, "mouth": "oh", "mark": "bang"},
 	"curious": {"grow": 1.12, "mouth": "cat", "mark": "ask"},
+	"sly": {"eyes": "eye_sly", "mouth": "smirk", "blush": true},
+	"feign": {"eyes": "eye_aside", "mouth": "pout", "mark": "note"},
+	"tease": {"eyes": "eye_joy", "mouth": "tongue", "one": true, "blush": true},
 }
+## 같은 기분도 저마다 다르게 짓는 표정. 모아의 찡긋은 메롱이다
+const OWN_FACES := {"moa": {"wink": "tease"}}
+## 물건을 들고 추는 춤. 박마다 물건이 있는 자리 [몸 가운데를 원점으로 한 자리, 기울기(도)] 와 그때의 표정
+const ACTS := {"moa": {"part": "letter", "size": 0.40, "beats": 6.0, "at": [
+	[0.0, Vector3(0.62, 0.88, -0.34), Vector3(4, -30, -14), "curious"],
+	[2.0, Vector3(0.46, 0.16, 0.42), Vector3(0, 40, 24), "feign"],
+	[4.0, Vector3(0.0, 0.42, -0.62), Vector3(10, 0, 0), "sly"],
+]}}
 ## 입만 바꾸던 기분(set_mood)에 어울리는 눈
 const MOOD_EYES := {"sad": {"eyes": "eye_teary"}, "oh": {"grow": 1.18}}
 const FLOWING: Array = ["note", "heart", "zzz"]      ## 하나씩 이어서 떠오르는 표시. 나머지는 하나만 톡 뜬다
@@ -102,6 +114,7 @@ var _mark := ""                      ## 이어서 떠오를 표시
 var _mark_in := 0.0
 var _marked := 0
 var _dance := ""
+var _prop: Node3D                    ## 춤추는 동안 든 물건(ACTS)
 var _dance_left := 0.0
 var _away := 0.0                     ## 등을 돌린 만큼(0 앞, 1 뒤)
 var _dance_on := 0.0                 ## 0 = 평소, 1 = 춤. 그 사이는 부드럽게 섞는다
@@ -457,6 +470,7 @@ func _own_mouth() -> String:
 
 ## 잠깐 짓는 표정(FACES). seconds 가 지나면 평소 얼굴로 돌아온다.
 func feel(face: String, seconds: float = 2.0) -> void:
+	face = OWN_FACES.get(model, {}).get(face, face)
 	if not FACES.has(face):
 		return
 	_feel_left = seconds
@@ -635,6 +649,7 @@ func _move_to_beat(delta: float) -> void:
 		if _dance_left <= 0.0:
 			stop_dance()
 	_dance_on = move_toward(_dance_on, 0.0 if _dance.is_empty() else 1.0, delta * 4.0)
+	_act(delta)
 	if _dance_on <= 0.0:
 		if _all.transform != Transform3D.IDENTITY:
 			_all.transform = Transform3D.IDENTITY
@@ -675,6 +690,29 @@ func _move_to_beat(delta: float) -> void:
 	else:
 		_head.rotation = _head.rotation.lerp(p.head, on * 0.85)
 	_keep_above()
+
+
+## 물건을 들고 추는 춤: 물건을 박에 맞는 자리로 옮기고, 그때의 표정을 짓는다.
+func _act(delta: float) -> void:
+	if not ACTS.has(_dance) or _dance != model or _held != null:
+		if _prop != null and _dance_on <= 0.4:
+			_prop.queue_free()
+			_prop = null
+		return
+	var act: Dictionary = ACTS[_dance]
+	var b := fposmod(Beat.now() + beat_shift, float(act["beats"]))
+	var now: Array = act["at"][0]
+	for step: Array in act["at"]:
+		if b >= float(step[0]):
+			now = step
+	var goal := Transform3D(Basis.from_euler((now[2] as Vector3) * PI / 180.0) * Basis.from_scale(Vector3.ONE * float(act["size"])), now[1])
+	if _prop == null:
+		_prop = Clay.part("gear", act["part"])
+		_body.add_child(_prop)
+		_prop.transform = goal
+	_prop.transform = _prop.transform.interpolate_with(goal, 1.0 - exp(-delta * 16.0))
+	if _feel != now[3]:
+		feel(now[3], minf(_dance_left, 2.5))
 
 
 ## 눕거나 기울거나 팔을 늘어뜨린 자세에서 손발이 땅에 묻히지 않게, 가장 낮은 곳이 땅에 닿을 만큼 온몸을 든다.

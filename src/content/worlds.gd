@@ -13,10 +13,10 @@ const Demo := preload("res://src/core/demo.gd")
 const WORLDS_PATH := "res://data/worlds/worlds.json"
 const STARGAZING_PATH := "res://data/worlds/stargazing.json"
 const HEROES_PATH := "res://data/heroes.json"
-const HEROES_ABROAD := {"ja": {"haru": "ハル", "bori": "ボリ", "nabi": "ナビ", "dalgrak": "ダルグラク", "kkomul": "コムル"},
-		"zh": {"haru": "哈鲁", "bori": "波莉", "nabi": "娜比", "dalgrak": "当啷", "kkomul": "咕咕"},
-		"tw": {"haru": "哈魯", "bori": "波莉", "nabi": "娜比", "dalgrak": "噹啷", "kkomul": "咕咕"},
-		"ru": {"haru": "Хару", "bori": "Бори", "nabi": "Наби", "dalgrak": "Дальграк", "kkomul": "Комуль"}}      ## 로마자를 쓰지 않는 말
+const HEROES_ABROAD := {"ja": {"haru": "ハル", "bori": "ボリ", "nabi": "ナビ", "dalgrak": "ダルグラク", "kkomul": "コムル", "moa": "モア"},
+		"zh": {"haru": "哈鲁", "bori": "波莉", "nabi": "娜比", "dalgrak": "当啷", "kkomul": "咕咕", "moa": "茉雅"},
+		"tw": {"haru": "哈魯", "bori": "波莉", "nabi": "娜比", "dalgrak": "噹啷", "kkomul": "咕咕", "moa": "茉雅"},
+		"ru": {"haru": "Хару", "bori": "Бори", "nabi": "Наби", "dalgrak": "Дальграк", "kkomul": "Комуль", "moa": "Моа"}}      ## 로마자를 쓰지 않는 말
 const POST_PATH := "res://data/post/deliveries.json"
 const EARTH := "sol.earth"
 
@@ -159,12 +159,12 @@ func found(id: String) -> Dictionary:
 	return world(id).get("found", {"name": Say.t("물건"), "items": []})
 
 
-## 그곳의 이웃 다섯. 지구에는 국장님과, 고르지 않은 주인공 넷이 있다(hero 칸에 id 가 있다).
+## 그곳의 이웃 다섯. 지구는 여섯으로, 국장님과, 고르지 않은 주인공 다섯이 있다(hero 칸에 id 가 있다).
 func neighbours(id: String, hero_id: String = "") -> Array:
 	var result: Array = world(id).get("neighbours", []).duplicate(true)
 	if id == EARTH:
 		for other: String in _hero_order:
-			if other != hero_id and result.size() < 5:
+			if other != hero_id:
 				var hero_data: Dictionary = _heroes[other]
 				result.append({"name": hero_data["name"], "word": hero_data["word"], "meaning": hero_data["meaning"],
 						"hello": hero_data["hello"], "talk": hero_data["talk"], "mood": hero_data.get("mood", "happy"), "hero": other})
