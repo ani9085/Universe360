@@ -1,5 +1,5 @@
 extends Control
-## 3D 자리 위에 뜨는 작은 이름표. 화면 밖이면 가장자리에 붙어 어느 쪽인지 알려 준다.
+## 3D 자리 위에 뜨는 작은 이름표. 화면 밖이면 가장자리에 붙고, 그림 대신 걸어갈 쪽을 가리키는 화살표를 단다(위가 앞, 아래가 뒤).
 
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -8,8 +8,10 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const EDGE := Vector2(120, 110)
 const FLOOR := 190.0             ## 아래쪽 가장자리. "F 말 걸기" 쪽지를 가리지 않게 더 띄운다
 
+const ARROW := 26.0              ## 걸어갈 쪽을 가리키는 화살표
 const GAP := 10.0                ## 덮은 것에서 떨어지는 만큼
 
+var ratio := Vector2.ONE        ## 따로 그린 그림 위에 띄울 때, 그 그림의 점과 화면의 점의 비(집 안)
 var _tags: Dictionary = {}
 
 
@@ -33,7 +35,7 @@ func show_pins(pins: Array, camera: Camera3D, covers: Array = []) -> void:
 	for pin: Dictionary in guides + others:
 		var at: Vector3 = pin["at"]
 		var behind := camera.is_position_behind(at)
-		var screen := camera.unproject_position(at)
+		var screen := camera.unproject_position(at) * ratio
 		var hidden := false
 		if pin.has("up") and not pin.get("edge", false):
 			hidden = not PlanetMap.in_sight(camera.global_position, at)
@@ -42,6 +44,7 @@ func show_pins(pins: Array, camera: Camera3D, covers: Array = []) -> void:
 			continue
 		var tag := _tag(pin)
 		alive[pin["key"]] = true
+		_point(tag, pin, camera, outside)
 		var own := tag.get_combined_minimum_size()
 		tag.size = own
 		if outside:
@@ -74,6 +77,30 @@ func show_pins(pins: Array, camera: Camera3D, covers: Array = []) -> void:
 		if not alive.has(key):
 			_tags[key].queue_free()
 			_tags.erase(key)
+
+
+## 보이지 않는 곳이면 화살표로 바꾼다. 땅 위의 것은 화면의 자리가 아니라 땅을 따라 걸어갈 쪽을 가리킨다.
+## 행성 너머에 있는 것은 화면 안에 들어와도 땅에 가려 있으므로 화살표를 단다
+func _point(tag: PanelContainer, pin: Dictionary, camera: Camera3D, outside: bool) -> void:
+	var away: bool = pin.has("up") and pin.get("edge", false) and (outside or not PlanetMap.in_sight(camera.global_position, pin["at"]))
+	var turn: Control = tag.get_meta("turn")
+	turn.visible = away
+	if tag.has_meta("picture"):
+		(tag.get_meta("picture") as Control).visible = not away
+	if away:
+		(turn.get_child(0) as Control).rotation = heading(camera.global_transform, pin["at"])
+
+
+## 보는 쪽에서 at 까지 땅을 따라 돌아야 할 각도. 0 이 앞, 오른쪽이 +
+static func heading(eye: Transform3D, at: Vector3) -> float:
+	var up := eye.origin.normalized()
+	var ahead := (-eye.basis.z).slide(up)
+	if ahead.length() < 0.01:
+		ahead = eye.basis.y.slide(up)
+	var way := at.slide(up)
+	if way.length() < 0.01:
+		return 0.0
+	return -ahead.normalized().signed_angle_to(way.normalized(), up)
 
 
 static func _covered(box: Rect2, covers: Array) -> bool:
@@ -156,7 +183,20 @@ func _tag(pin: Dictionary) -> PanelContainer:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var line := Ui.row(7)
 	if pin.has("icon"):
-		line.add_child(Ui.icon(pin["icon"], 22, Ui.PAPER if filled else ink))
+		var picture := Ui.icon(pin["icon"], 22, Ui.PAPER if filled else ink)
+		line.add_child(picture)
+		tag.set_meta("picture", picture)
+	var turn := Control.new()
+	turn.custom_minimum_size = Vector2(ARROW, ARROW)
+	turn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	turn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	turn.visible = false
+	var arrow := Ui.icon("pointer", ARROW, Ui.PAPER if filled else Ui.INK)
+	arrow.size = Vector2(ARROW, ARROW)
+	arrow.pivot_offset = arrow.size * 0.5
+	turn.add_child(arrow)
+	line.add_child(turn)
+	tag.set_meta("turn", turn)
 	var label := Ui.text(pin["words"], Ui.SMALL, Ui.PAPER if filled else Ui.INK, true)
 	line.add_child(label)
 	tag.add_child(line)

@@ -4,6 +4,8 @@ extends SceneTree
 
 const Clay := preload("res://scenes/common/clay.gd")
 const HomeThings := preload("res://src/content/home_things.gd")
+const Laid := preload("res://scenes/surface/laid.gd")
+const HomeGround := preload("res://src/content/home_ground.gd")
 const OUT := "res://assets/things"
 const SIDE := 512                 ## 크게 찍어 줄인다
 const LAST := 176
@@ -22,6 +24,15 @@ const LIST := {
 	"ddakji": ["+ddakji", Vector2(40, -14), 0.0, true], "bisa": ["+bisa", Vector2(14, -28), 0.0, true], "tuho": ["+tuho", Vector2(8, -10), 0.0, true],
 	"bell": ["t_bell", Vector2(56, 0), 2.9, true], "knob": ["t_knob", Vector2(74, 0), 2.6, false], "inkpad": ["t_inkpad", Vector2(86, 0), 3.0, false, 0.0, 400],
 	"puck": ["t_puck", Vector2(70, 0), 2.7, true],
+	"line_stones": ["+line_stones", Vector2(38, -26), 0.0, true], "line_fence": ["+line_fence", Vector2(16, -30), 0.0, true], "line_lights": ["+line_lights", Vector2(6, -16), 0.0, true],
+	"line_water": ["+line_water", Vector2(46, 0), 0.0, true], "line_frozen": ["+line_frozen", Vector2(46, 0), 0.0, true], "line_dry": ["+line_dry", Vector2(46, 0), 0.0, true],
+	"line_lava": ["+line_lava", Vector2(46, 0), 0.0, true], "line_rub": ["+line_rub", Vector2(34, -34), 0.0, true],
+	"stuff_clay": ["t_clay", Vector2(14, -20), 0.0, true], "stuff_sand": ["t_sand", Vector2(16, -20), 0.0, true], "stuff_ice": ["t_ice", Vector2(16, -26), 0.0, true],
+	"stuff_quartz": ["t_quartz", Vector2(12, -16), 0.0, true], "stuff_olivine": ["t_olivine", Vector2(12, -16), 0.0, true], "stuff_iron": ["t_iron", Vector2(20, -28), 0.0, true],
+	"stuff_obsidian": ["t_obsidian", Vector2(14, -20), 0.0, true], "mole": ["mole", Vector2(8, -18), 0.0, true],
+	"dug_pit": ["pit", Vector2(34, -20), 0.0, true], "dug_shaft": ["shaft", Vector2(34, -20), 0.0, true],
+	"dug_water": ["+pond_water", Vector2(36, -20), 0.0, true], "dug_frozen": ["+pond_frozen", Vector2(36, -20), 0.0, true], "dug_dry": ["+pond_dry", Vector2(36, -20), 0.0, true],
+	"dug_lava": ["+pond_lava", Vector2(36, -20), 0.0, true],
 	"neol": ["+neol", Vector2(12, -24), 0.0, true], "geune": ["+geune", Vector2(6, -24), 0.0, true], "bundle": ["yardmat", Vector2(24, -18), 0.0, true],
 }
 
@@ -39,6 +50,12 @@ func _set_out(name_: String) -> Node3D:
 		node.scale = Vector3.ONE * size
 		all.add_child(node)
 		return node
+	if name_.begins_with("line_"):
+		return _draw_line(name_.trim_prefix("line_"))
+	if name_.begins_with("pond_"):
+		var pool := Clay.prop("pond")
+		HomeGround.fill(pool, name_.trim_prefix("pond_"))
+		return pool
 	match name_:
 		"tops":
 			put.call("tops", "mine", Vector3(0, 0, 0), Vector3(0, 0, 0.12))
@@ -78,6 +95,91 @@ func _set_out(name_: String) -> Node3D:
 	return all
 
 
+## 내 행성에 긋는 선들과 지우개. 땅에 놓이는 것과 같은 모형으로 짧은 토막을 만든다
+func _draw_line(kind: String) -> Node3D:
+	var all := Node3D.new()
+	var put := func(mesh: Mesh, ink: Color, at: Transform3D, paint: String = "clay") -> void:
+		var node := MeshInstance3D.new()
+		node.mesh = _tint(mesh, ink)
+		node.material_override = Clay.material(paint)
+		node.transform = at
+		all.add_child(node)
+	var stone := func(which: int, at: Vector2, size: float, turn: float, ink: Color) -> void:
+		put.call(Laid.shape(["stone_a", "stone_b", "stone_c"][which % 3]), ink, Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(at.x, 0.0, at.y)))
+	var wood := Color("#c08a58")
+	match kind:
+		"stones":
+			for index: int in range(5):
+				stone.call(index, Vector2(sin(index * 1.3) * 1.5, index * 2.9 - 5.8), 1.0 - 0.05 * (index % 2), index * 1.7, Color("#cfc3b4").lerp(Color("#a99f97"), fposmod(index * 0.43, 1.0)))
+		"fence":
+			for index: int in range(3):
+				put.call(Laid.shape("post"), wood.darkened(0.16), Transform3D(Basis.IDENTITY, Vector3(index * 3.4 - 3.4, 0, 0)))
+			for index: int in range(2):
+				for high: float in [Laid.RAIL_TOP * 0.45, Laid.RAIL_TOP]:
+					put.call(Laid.shape("rail"), wood.lightened(0.12), Transform3D(Basis.from_scale(Vector3(3.4, 1.4, 1.4)), Vector3(index * 3.4 - 3.4, high, 0)))
+		"lights":
+			for side: float in [-1.0, 1.0]:
+				put.call(Laid.shape("pole"), wood.darkened(0.3), Transform3D(Basis.from_scale(Vector3(1.7, 0.72, 1.7)), Vector3(side * 4.4, 0, 0)))
+			var seat := func(share: float) -> Vector3: return Vector3(share * 8.8 - 4.4, 7.0 - 9.0 * share * (1.0 - share), 0)
+			for part: int in range(10):
+				put.call(Laid.shape("wire"), Color("#3b3440"), Laid._stretch(seat.call(part / 10.0), seat.call((part + 1) / 10.0)) * Transform3D(Basis.from_scale(Vector3(1.0, 2.4, 2.4)), Vector3.ZERO))
+			for index: int in range(4):
+				put.call(Laid.shape("bulb"), Color(str(Laid.HUES[index])), Transform3D(Basis.from_scale(Vector3.ONE * 1.75), seat.call((index + 0.5) / 4.0)), "glow")
+		"rub":
+			put.call(_block(Vector3(3.0, 1.15, 1.7), 0.32), Color("#fbf3ea"), Transform3D(Basis.IDENTITY, Vector3(0.55, 0, 0)))
+			put.call(_block(Vector3(2.1, 1.3, 1.86), 0.2), Color("#4f86b8"), Transform3D(Basis.IDENTITY, Vector3(1.05, 0, 0)))
+			put.call(_block(Vector3(0.34, 1.34, 1.9), 0.12), Color("#f2c14e"), Transform3D(Basis.IDENTITY, Vector3(0.62, 0, 0)))
+		_:
+			var ink: Color = {"water": Color("#5fb9e2"), "frozen": Color("#e4f4fb"), "lava": Color("#ff8b3d"), "dry": Color("#c79a6c")}[kind]
+			var bank: Color = {"water": Color("#cdbfae"), "frozen": Color("#a9c3d6"), "lava": Color("#5c4a4c"), "dry": Color("#a8805c")}[kind]
+			var middle := func(at: float) -> float: return sin(at * 0.62) * 1.5
+			for index: int in range(57):
+				var at := index * 0.18 - 5.04
+				put.call(_block(Vector3(3.2, 0.34, 0.75), 0.14), ink.lightened(0.12 * (0.5 + 0.5 * sin(index * 0.95))) if kind != "dry" else ink.darkened(0.16 if index % 9 == 4 else 0.0), Transform3D(Basis.IDENTITY, Vector3(middle.call(at), 0, at)), "glow" if kind == "lava" else "clay")
+			for side: float in [-1.0, 1.0]:
+				for index: int in range(9):
+					var at := index * 1.24 - 4.96
+					stone.call(index + int(side), Vector2(middle.call(at) + side * (1.95 + 0.12 * sin(index * 2.1)), at), 0.46 + 0.07 * sin(index * 3.7 + side), index * 2.3, bank.lightened(0.14 * fposmod(index * 0.37, 1.0)))
+	return all
+
+
+## 모형의 꼭짓점 빛깔에 색을 곱한다
+static func _tint(mesh: Mesh, ink: Color) -> ArrayMesh:
+	var lists := mesh.surface_get_arrays(0)
+	var inks: PackedColorArray = lists[Mesh.ARRAY_COLOR]
+	for index: int in range(inks.size()):
+		inks[index] = Color(inks[index].r * ink.r, inks[index].g * ink.g, inks[index].b * ink.b, inks[index].a)
+	lists[Mesh.ARRAY_COLOR] = inks
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, lists)
+	return made
+
+
+## 모서리가 둥근 네모 덩이
+static func _block(size: Vector3, soft: float) -> ArrayMesh:
+	const CUTS := 10
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := size * 0.5
+	var core := half - Vector3.ONE * soft
+	for face: Array in [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.BACK, Vector3.UP], [Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK], [Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT]]:
+		var seat := func(u: int, v: int) -> Array:
+			# 모서리 가까이에 줄을 몰아 둔다
+			var ease_ := func(k: int) -> float: return sin((float(k) / CUTS - 0.5) * PI)
+			var at: Vector3 = (face[0] + face[1] * ease_.call(u) + face[2] * ease_.call(v)) * half
+			var near := at.clamp(-core, core)
+			var out: Vector3 = (at - near).normalized()
+			return [near + out * soft, out]
+		for u: int in range(CUTS):
+			for v: int in range(CUTS):
+				for corner: Array in [[u, v], [u + 1, v + 1], [u + 1, v], [u, v], [u, v + 1], [u + 1, v + 1]]:
+					var spot: Array = seat.call(corner[0], corner[1])
+					tool.set_color(Color.WHITE)
+					tool.set_normal(spot[1])
+					tool.add_vertex(spot[0])
+	return tool.commit()
+
+
 func _init() -> void:
 	_run.call_deferred()
 
@@ -111,7 +213,7 @@ func _run() -> void:
 	view.add_child(camera)
 	var only := OS.get_cmdline_user_args()
 	var all := LIST.duplicate()
-	for kind: String in HomeThings.THINGS:          # 내 행성에 놓는 물건 스물네 가지
+	for kind: String in HomeThings.THINGS:          # 내 행성에 놓는 물건 마흔 가지
 		all["home_" + kind] = [HomeThings.THINGS[kind]["model"], Vector2(12, -24), 0.0, true]
 	for name_: String in all:
 		if not only.is_empty() and name_ not in only and not ("home" in only and name_.begins_with("home_")):

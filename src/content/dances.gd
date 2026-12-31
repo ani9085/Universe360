@@ -1,6 +1,6 @@
 extends RefCounted
 ## 춤의 이름과, 그 춤이 왜 그렇게 생겼는지 한 줄. 몸짓은 scenes/characters/dance_moves.gd 에 있다.
-## 세계마다 춤이 하나씩 있고(진짜 외계행성은 사는 종족마다), 집배원 다섯은 저마다 제 춤을 안다.
+## 세계마다 춤이 하나씩 있고(진짜 외계행성은 사는 종족마다), 집배원 여섯은 저마다 제 춤을 안다.
 ## 차례가 곧 번호다. 다른 컴퓨터의 친구에게는 번호만 보내므로 중간에 끼워 넣지 말고 끝에 더한다.
 ## 적은 사실을 확인한 곳은 docs/data-sources.md 에 있다.
 
@@ -50,8 +50,9 @@ const LIST: Array = [
 	["hedgehog", "오들오들 춤", "추울 때 몸을 떨면 열이 나요. 별빛이 멀면 오들오들 춤이 딱이에요.", "ttttt.d."],
 	["jelly", "출렁 춤", "온통 바다로 덮인 행성도 있을 거라고 해요. 과학자들이 찾고 있어요.", "p...p.p."],
 	["ray", "구름 타기 춤", "목성 같은 가스 행성에는 디딜 땅이 없어요. 그래서 구름을 타요.", "h..rh..r"],
+	["moa", "시치미 춤", "편지를 등 뒤에 감추고 모르는 척해요. 그러다 제일 먼저 웃는 건 늘 모아예요.", "t...k.k.d.hh"],
 ]
-const HEROES := 5                ## 앞의 다섯은 집배원이 처음부터 아는 제 춤
+const HEROES: Array = ["haru", "bori", "nabi", "dalgrak", "kkomul", "moa"]      ## 집배원이 처음부터 아는 제 춤
 const BEATS := {"d": ["drum", 0.42, 1.25], "r": ["rim", 0.4, 1.0], "t": ["tick", 0.5, 1.0], "k": ["tock", 0.5, 1.0], "p": ["pop", 0.4, 1.0], "h": ["hop", 0.34, 0.8], "s": ["sticks", 0.4, 1.2]}
 const FACES: Array = ["happy", "love", "wow", "wink", "oops", "teary"]        ## 직접 지어 보이는 표정(숫자 키 1~6)
 const FACE_NAMES: Array = ["방긋", "하트", "반짝", "찡긋", "아이코", "글썽"]
@@ -90,10 +91,10 @@ static func sound_at(id: String, half: int) -> Array:
 
 ## 그곳의 춤. 이웃이 없는 곳이면 빈 글
 static func of_place(place: String) -> String:
-	if index_of(place) >= HEROES:
+	if index_of(place) >= 0 and place not in HEROES:
 		return place
 	var kind := ExoWorlds.kind_of(place)
-	return kind if index_of(kind) >= HEROES else ""
+	return kind if index_of(kind) >= 0 and kind not in HEROES else ""
 
 
 ## 이웃에게 배운 춤들. 처음 배운 차례가 아니라 정해진 차례대로 준다.
@@ -106,4 +107,4 @@ static func learnt(state: Dictionary) -> Array:
 
 
 static func to_learn() -> int:
-	return LIST.size() - HEROES
+	return LIST.size() - HEROES.size()

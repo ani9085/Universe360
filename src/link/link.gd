@@ -24,6 +24,9 @@ const Pal := preload("res://src/link/pal.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Crew := preload("res://scenes/surface/crew.gd")
 const Shared := preload("res://src/link/shared_trip.gd")
+const Stand := preload("res://src/home/stand.gd")
+const Hearing := preload("res://src/content/hearing.gd")
+const Records := preload("res://src/ui/records.gd")
 const PATIENCE := 12.0                           ## 들어오겠다는 인사나 대답을 기다리는 시간(초)
 const FAR := 25.0                                ## 인터넷에서는 중계소를 찾는 동안 더 기다린다
 const STALL := 30000                             ## 친구의 컴퓨터가 행성을 불러오느라 이만큼(밀리초) 멈춰도 떠난 것으로 보지 않는다. ENet 은 본디 6초쯤이면 끊는다
@@ -547,11 +550,22 @@ func _share() -> void:
 	_session.own_hero = str(crew.get(seat, ""))
 	shared.send.connect(func(kind: String, items: Array) -> void: _post(0 if leading() else 1, kind, items))
 	shared.refused.connect(func(message: String) -> void: told.emit(message, "error"))
+	shared.settled.connect(_take_prize)
 	shared.friend_did.connect(func(who: int, command: Dictionary) -> void:
 		var words := news(who, command)
 		if not words.is_empty():
 			told.emit(words, "info")
 	)
+
+
+## 친구의 행성에서 놀이를 이겨 받은 연료는 내 게임에 꾸러미로 남겨 두었다가, 내 여행으로 돌아가면 싣는다
+func _take_prize(command: Dictionary, before: Dictionary) -> void:
+	if command.get("type") != "HOME_PLAY":
+		return
+	var play := Stand.of(before, int(command["id"]))
+	if Stand.ready(play) and Stand.beats(play, int(command["mark"])) and int(play["fuel"]) > 0:
+		Records.add_parcel(int(play["fuel"]))
+		told.emit(Say.t("상자에 있던 연료 %d 받았어요. 내 여행으로 돌아가면 배에 실려요.") % int(play["fuel"]), "gift")
 
 
 func _send_trip(to: int) -> void:
@@ -568,7 +582,13 @@ func news(who: int, command: Dictionary) -> String:
 		"PLAY": return Say.t("%s 놀이를 하고 연료를 모았어요.") % name_ if int(command.get("stars", 0)) > 0 else ""
 		"SPIN": return Say.t("%s 행성 돌림판을 돌렸어요.") % name_
 		"YARD": return Say.t("%s 마당 놀이에서 별을 땄어요.") % name_ if int(command.get("stars", 0)) > 0 else ""
+		"HOME_PLAY":
+			var play := Stand.of(_session.state(), int(command.get("id", -1)))
+			if play.is_empty():
+				return ""
+			return (Say.t("%s 놀이 푯말에서 이겼어요!") if Stand.beats(play, int(command["mark"])) else Say.t("%s 놀이 푯말의 놀이를 해 봤어요.")) % name_
 		"GIFT": return Say.t("%s 이웃의 부탁을 들어줬어요.") % name_
+		"HEAR": return Say.t("%s 이웃의 말을 번역기 없이 알아들었어요!") % name_ if int(command.get("step", 0)) == Hearing.COUNT - 1 else ""
 		"BUILD": return Say.t("%s 기지에 시설을 지었어요.") % name_
 	return ""
 
@@ -587,7 +607,7 @@ func walking() -> bool:
 func friends_at(place: String) -> Array:
 	if mode != "trip":
 		return []
-	return others().filter(func(who: int) -> bool: return where.has(who) and where[who][0] == place and where[who][1] not in [Crew.PLAY, Crew.GAZE, Crew.AWAY, Crew.MAP])
+	return others().filter(func(who: int) -> bool: return where.has(who) and where[who][0] == place and where[who][1] not in [Crew.PLAY, Crew.GAZE, Crew.AWAY, Crew.MAP, Crew.ROOM, Crew.ROOM_SIT])
 
 
 ## 지금 놀이하고 있는 친구들

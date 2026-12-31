@@ -7,7 +7,6 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Greetings := preload("res://src/content/greetings.gd")
 const Doodles := preload("res://src/content/doodles.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const WIDTH := 0.17            ## 선의 굵기(m)
 const SPEED := 15.0            ## 1초에 긋는 길이(m)
 const HIGH := 0.10             ## 땅에서 띄우는 높이(m)

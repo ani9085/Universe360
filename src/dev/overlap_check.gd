@@ -8,20 +8,23 @@ extends Node
 ## 재는 법: 한쪽 모형의 꼭짓점이 다른 쪽 모형의 속에 들어 있으면, 겉까지 가장 가까운 거리를 파고든 깊이(m)로 본다.
 
 const Shots := preload("res://src/dev/shots.gd")
+const Schema := preload("res://src/contracts/schema.gd")
 const Clay := preload("res://scenes/common/clay.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Figure := preload("res://scenes/characters/figure.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
+const Maker := preload("res://src/content/maker.gd")
 const Dances := preload("res://src/content/dances.gd")
 const Beat := preload("res://src/ui/beat.gd")
-const RADIUS := PlanetMap.RADIUS
 const GamesCheck := preload("res://src/dev/games_check.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const Things := preload("res://src/content/home_things.gd")
 const MINE := "mine"              ## 내 행성. mine0 은 별에 가장 가까운 땅, mine4 는 가장 먼 땅. 물건을 모두 놓고 잰다
 const ALL := "stand+things+walk+folk+trip+dance+pose"
+const DRAWN: Dictionary = {"stone_a": "그은 징검돌", "stone_b": "그은 징검돌", "stone_c": "그은 징검돌", "post": "그은 울타리 기둥", "gate": "그은 울타리 기둥", "rail": "그은 울타리 살",
+		"pole": "그은 등불 기둥", "wire": "그은 등불 줄", "bulb": "그은 등불 줄", "deck": "그은 다리"}
 const LOW := 0.30                ## 이보다 깊이 묻히거나 파고들면 눈에 띈다(m). 인형의 키는 7 m쯤이다
 const RAYS: Array = [Vector3(0.05, 1.0, 0.03), Vector3(-0.04, -1.0, 0.06), Vector3(1.0, 0.05, -0.04), Vector3(-1.0, 0.03, 0.05), Vector3(0.06, -0.04, 1.0), Vector3(-0.03, 0.05, -1.0)]
 
@@ -130,7 +133,7 @@ func _ready() -> void:
 		_sum_up()
 		get_tree().quit()
 		return
-	var places: Array = Array(_places) if not _places.is_empty() else _main.session.worlds.world_ids() + ["exo~Kepler-186_f", "exo~HD_189733_b", "exo~TOI-700_d", "exo~55_Cnc_e"] + range(5).map(func(reach: int) -> String: return MINE + str(reach))
+	var places: Array = Array(_places) if not _places.is_empty() else _main.session.worlds.world_ids() + [Maker.PLACE, "exo~Kepler-186_f", "exo~HD_189733_b", "exo~TOI-700_d", "exo~55_Cnc_e"] + range(5).map(func(reach: int) -> String: return MINE + str(reach))
 	if _jobs != PackedStringArray(["pose"]):
 		for place: String in places:
 			var id := place.replace("~", ":").replace("_", " ") if place.begins_with("exo") else place
@@ -256,7 +259,7 @@ func _touch(a: Dictionary, b: Dictionary) -> Array:
 ## 그려진 땅에서 이 점이 얼마나 위에 있는가(아래면 음수)
 func _above(point: Vector3) -> float:
 	var up := point.normalized()
-	var hit := _ground.intersect_ray(up * (RADIUS + 95.0), -up)
+	var hit := _ground.intersect_ray(up * (PlanetMap.radius + 95.0), -up)
 	return point.length() - (hit["position"] as Vector3).length() if not hit.is_empty() else 0.0
 
 
@@ -281,7 +284,7 @@ func _crew(place: String) -> bool:
 			return false
 		var near := _near(things, body["middle"], body["reach"])
 		for next: int in range(index + 1, bodies.size()):
-			gap = minf(gap, RADIUS * (body["foot"] as Vector3).angle_to(bodies[next]["foot"]))
+			gap = minf(gap, PlanetMap.radius * (body["foot"] as Vector3).angle_to(bodies[next]["foot"]))
 			near.append(bodies[next])
 		for other: Dictionary in near:
 			var met := _touch(body, other)
@@ -293,9 +296,12 @@ func _crew(place: String) -> bool:
 
 func _world(place: String) -> void:
 	if place.begins_with(MINE):
-		await _shots._mine("land", PackedStringArray(["land", "reach=" + place.trim_prefix(MINE), "things=%d" % Things.order().size(), "all"]))
+		await _shots._mine("land", PackedStringArray(["land", "reach=" + place.trim_prefix(MINE), "things=%d" % Things.order().size(), "holes=6", "all"] + (["draw"] if not OS.has_environment("BARE") else [])))      # BARE=1 이면 선을 긋지 않은 땅을 재어 견준다
 	else:
-		_shots._stage(place, true)
+		_shots._stage(place, true, func(state: Dictionary) -> void:              # 마을에는 별문의 짝문도 세워 두고 잰다
+			state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+			if place != Maker.PLACE:                  # 숨은 행성에는 별문이 이어지지 않는다
+				state["home"].merge({"gate": true, "gates": [place]}, true))
 	await get_tree().create_timer(0.3).timeout
 	var view: Node = _main.view
 	for _wait: int in range(900):
@@ -321,7 +327,7 @@ func _world(place: String) -> void:
 		print("기지 %s: 시설 %d채, 돌림판 %s, 별길 문 %s, 가장 가까운 시설 %.1f / %.1f m" % [place, view.yard._nodes.size(), view.world.wheel.round(), view.world.road_door.round(),
 				_nearest(view, view.world.wheel), _nearest(view, view.world.road_door)])
 	if "stand" in _jobs:
-		_check_stand(place, things)
+		_check_stand(place, view, things)
 	if "things" in _jobs:
 		_check_things(place, things)
 	if "walk" in _jobs:
@@ -364,7 +370,9 @@ func _things(view: Node, place: String) -> Array:
 	if view.garden == null:
 		out.append(_gather("돌림판", view._wheel))
 		out.append(_gather("놀이 보따리", view._mat))
-	else:
+	if view._gate != null:
+		out.append(_gather("짝문", view._gate))
+	elif view.garden != null:
 		out.append(_gather("행성 오르골", view.garden.fixed[0]))
 		out.append(_gather("햇빛 모으개", view.garden.fixed[1]))
 	for piece: Node3D in view._road_door.get_children() if view._road_door != null else []:
@@ -381,6 +389,12 @@ func _things(view: Node, place: String) -> Array:
 	if view.garden != null:
 		for one: Dictionary in view.garden.things.values():
 			out.append(_gather("꾸민 " + Things.of(one["kind"])["name"], one["node"]))
+		var laid: Node3D = view.garden.laid
+		for name_: String in laid._pieces:
+			for piece: Array in laid._pieces[name_]:
+				out.append(_thing(DRAWN[name_], [_part(laid.shape(name_), piece[0])], (piece[0] as Transform3D).origin))
+		if laid._planks != null:
+			out.append(_thing(DRAWN["deck"], [_part(laid._planks.mesh, laid._planks.global_transform)], laid._planks.mesh.get_aabb().get_center()))
 	if view.yard != null:
 		for pile: Node in view.yard.get_children():
 			if pile is Node3D and not pile is MeshInstance3D and (pile as Node3D).visible and not pile in view.yard._nodes.values():
@@ -416,10 +430,16 @@ func _things(view: Node, place: String) -> Array:
 	return out
 
 
+## 강이나 못 위에 놓인 자리인가. 그은 길이 받쳐 주는 곳도 물로 친다
+func _afloat(world: Node3D, foot: Vector3) -> bool:
+	var flat := PlanetMap.from_sphere(foot)
+	return world.is_sea(flat) or not world.scenery.liquid(foot.normalized(), flat).is_empty()
+
+
 ## 물건의 발치가 땅에 닿아 있는가: 둘레를 열둘로 나눠 저마다 가장 낮은 점의 높이를 본다.
-func _check_stand(place: String, things: Array) -> void:
+func _check_stand(place: String, view: Node, things: Array) -> void:
 	for thing: Dictionary in things:
-		if thing["name"] in ["다리", "봉투 계단", "로켓", "착륙장"]:
+		if thing["name"] in ["다리", "봉투 계단", "로켓", "착륙장", DRAWN["wire"], DRAWN["rail"], DRAWN["deck"]] or thing["name"] in DRAWN.values() and _afloat(view.world, thing["foot"]):
 			continue
 		var up := (thing["foot"] as Vector3).normalized()
 		var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.UP).normalized()
@@ -463,6 +483,8 @@ func _check_things(place: String, things: Array) -> void:
 				continue
 			if a["name"] == "별길 문" and b["name"] in ["별길 문", "봉투 계단"] or a["name"] == "봉투 계단" and b["name"] == "봉투 계단" or a["name"] == "로켓" and b["name"] == "착륙장":
 				continue
+			if a["name"] in DRAWN.values() and b["name"] in DRAWN.values():
+				continue
 			var met := _touch(a, b)
 			if met[0] > LOW:
 				_note("물건끼리", "%s × %s" % [a["name"], b["name"]], met[0], place, "(%s)" % PlanetMap.from_sphere(b["foot"]).round())
@@ -477,8 +499,8 @@ func _check_walk(place: String, view: Node, things: Array) -> void:
 	walker.elbows = []
 	var kinds: Dictionary = {}
 	for thing: Dictionary in things:
-		if thing["name"] in ["착륙장", "봉투 계단", "숨은 물건"] + view.world.SOFT:
-			continue
+		if thing["name"] in ["착륙장", "봉투 계단", "숨은 물건"] + view.world.SOFT or thing["name"] in DRAWN.values() and thing["name"] != DRAWN["pole"]:
+			continue                          # 울타리는 뛰어넘고 징검돌은 딛는다
 		# 같은 나무는 큰 것과 작은 것 몇 그루만 본다
 		var key := "%s%d" % [thing["name"], int(float(thing.get("size", 0.0)) * 1.5)]
 		kinds[key] = int(kinds.get(key, 0)) + 1
@@ -498,8 +520,8 @@ func _check_walk(place: String, view: Node, things: Array) -> void:
 			var last := Vector3.INF
 			# 밖에서 안으로 0.5 m 씩 들어간다. 벽이 밀어내거나 물이면 멈춘다.
 			while far >= 0.0:
-				var spot := (up + way * far / RADIUS).normalized()
-				if walker._push_out(spot).angle_to(spot) * RADIUS > 0.02 or view.world.is_deep(PlanetMap.from_sphere(spot)):
+				var spot := (up + way * far / PlanetMap.radius).normalized()
+				if walker._push_out(spot).angle_to(spot) * PlanetMap.radius > 0.02 or view.world.is_deep(PlanetMap.from_sphere(spot)):
 					break
 				last = spot
 				far -= 0.5
@@ -532,7 +554,7 @@ func _sole(person: Dictionary, world: Node3D) -> float:
 		for point: Vector3 in (part["shape"] as Shape).points:
 			var at: Vector3 = part["at"] * point
 			var flat := PlanetMap.from_sphere(at)
-			low = minf(low, at.length() - RADIUS - maxf(world.height_at(flat.x, flat.y), world.foot_at(flat.x, flat.y) if world.scenery.on_bridge(flat) > -500.0 else -INF))
+			low = minf(low, at.length() - PlanetMap.radius - maxf(world.height_at(flat.x, flat.y), world.foot_at(flat.x, flat.y) if world.scenery.on_bridge(flat) > -500.0 else -INF))
 	return low
 
 
@@ -612,6 +634,9 @@ func _check_dance(place: String, view: Node, things: Array) -> void:
 		var flat: Vector2 = folk.people[index]["home"]
 		var way: Vector2 = view.world.homes[index]["door"]
 		view.walker.put(view.world.dry_near(flat + way * 9.0), -way)      # 걸어서 닿을 수 있는 빈 자리
+		view.walker.company = folk.ways()
+		view.walker.elbows = folk.rooms()
+		view.walker.normal = view.walker._push_out(view.walker.normal)          # 노닐던 이웃이 그 자리에 서 있을 수 있다. 걸어서는 겹쳐 설 수 없다
 		view.walker._snap = true
 		await get_tree().create_timer(0.5).timeout
 		view.toggle_dance()
@@ -693,7 +718,7 @@ func _look_at_game(game: Control) -> void:
 			for point: Vector3 in (part["shape"] as Shape).points:
 				var at: Vector3 = part["at"] * point
 				var flat := PlanetMap.from_sphere(at)
-				low = minf(low, at.length() - RADIUS - (0.55 if flat.length() < stage.PAD else world.height_at(flat.x, flat.y)))
+				low = minf(low, at.length() - PlanetMap.radius - (0.55 if flat.length() < stage.PAD else world.height_at(flat.x, flat.y)))
 		if low < -0.45:
 			_note("놀이", "%s: %s 땅에 묻힘" % [who, body["name"]], -low, "", "%.1f초, 자리 %s, 산 %.2f, 강 %s" % [float(game.time), PlanetMap.from_sphere(body["foot"]).round(),
 					world.scenery.climb((body["foot"] as Vector3).normalized()), world.scenery.nearest((body["foot"] as Vector3).normalized()).get("kind", "")])
@@ -721,7 +746,7 @@ func _pose() -> void:
 	add_child(stage)
 	stage.position = Vector3(0, 5000, 0)
 	var looks: Dictionary = {}
-	for hero: String in ["haru", "bori", "nabi", "dalgrak", "kkomul"]:
+	for hero: String in ["haru", "bori", "nabi", "dalgrak", "kkomul", "moa"]:
 		looks[hero] = [hero, {"seed": 1.0, "helmet": true}]
 	for place: String in _main.session.worlds.world_ids():
 		var made: Array = Neighbours.figure_of(place, 0, {})

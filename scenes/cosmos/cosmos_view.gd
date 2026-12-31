@@ -26,6 +26,8 @@ const Labels := preload("res://scenes/cosmos/chart_labels.gd")
 const Ruler := preload("res://scenes/cosmos/ruler.gd")
 const PlaceCard := preload("res://scenes/cosmos/place_card.gd")
 const PlaceNotes := preload("res://scenes/cosmos/place_notes.gd")
+const Maker := preload("res://src/content/maker.gd")
+const HoleFall := preload("res://scenes/cosmos/hole_fall.gd")
 const Flight := preload("res://scenes/cosmos/flight.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
@@ -47,6 +49,7 @@ var camera: Camera3D
 var system: Node3D
 var deep: Node3D
 var flight: Node3D
+var fall: Node                 ## 블랙홀에 끌려가는 길
 var ship: Node3D
 var tail: MeshInstance3D
 var flame: MeshInstance3D         ## 날아가는 동안의 불꽃
@@ -84,6 +87,8 @@ var _land_words := ""            ## 막 닿은 곳에서 할 일(아래 가운�
 var _root_spots: Dictionary = {}
 var _help_key := ""
 var _quality_wait := 0.0
+var _sunk := 0.0               ## 블랙홀 쪽으로 내려간 걸음(0~2). 걸음이 바뀌면 미끄러지듯 따라간다
+var _dived := 0.0              ## 까만 원으로 떨어진 만큼(0~1)
 var _own_turn := -1            ## 지금 화면의 내 별을 그린 때(own_world.gd 의 turn)
 
 
@@ -94,6 +99,8 @@ func setup(session: RefCounted, ui: Control, main: Node) -> void:
 	_notes = PlaceNotes.new(session)
 	_build_stage()
 	_build_paper()
+	fall = HoleFall.new().setup(self, session, main)
+	add_child(fall)
 	var state: Dictionary = session.state()
 	place = state["ship"]["body_id"]
 	_mode = state["ship"]["mode"]
@@ -278,6 +285,11 @@ func body_pick() -> String:
 
 
 func go_stop(stop: int) -> void:
+	if stop < 0 and _by_hole():
+		fall.pull(HoleFall.PULL)
+		_reach_to = _closest()
+		return
+	fall.let_go()
 	stop = clampi(stop, 0, STOPS.size() - 1)
 	if stop <= 1:
 		var id := body_pick()
@@ -369,6 +381,10 @@ func zoom_by(notch: float) -> void:
 			_reach = _reach_to * 1.8
 		return
 	var widest := family_reach() * (1.0 if system.kind == "blackhole" else 1.75)
+	if notch < 0.0 and _by_hole() and _reach_to <= _closest() + 0.01:
+		fall.pull(-notch)
+	elif notch > 0.0:
+		fall.let_go()
 	_reach_to = maxf(_reach_to * pow(1.16, notch), _closest())
 	if _reach_to > widest and notch > 0.0:
 		_show_deep()
@@ -390,7 +406,33 @@ func pinch(times: float) -> void:
 
 
 func _closest() -> float:
-	return 9.0 if system.kind == "blackhole" else system.own_radius(_focus_id) * 2.6
+	return fall.closest() if system.kind == "blackhole" else system.own_radius(_focus_id) * 2.6
+
+
+## 배가 떠 있는 블랙홀을 바로 곁에서 보고 있는가
+func _by_hole() -> bool:
+	return not _is_deep and flight == null and system != null and system.kind == "blackhole" and _mode == Schema.ORBIT and _focus_id == place and _reach < near_reach(place) * 1.3
+
+
+## 까만 원을 눌렀는가
+func _on_hole(at: Vector2) -> bool:
+	if not _by_hole():
+		return false
+	var spot: Vector3 = system.spot(place)
+	var middle := camera.unproject_position(spot)
+	return at.distance_to(middle) < middle.distance_to(camera.unproject_position(spot + camera.global_basis.x * 2.6))
+
+
+## 지평선을 넘는다. 배가 앞장서고 카메라가 그 뒤를 따라 까만 원 속으로 들어간다
+func dive(long: float) -> void:
+	labels.visible = false
+	var from := _reach
+	var tween := create_tween()
+	tween.tween_method(func(part: float) -> void:
+		_reach = lerpf(from, 1.15, part)
+		_reach_to = _reach
+		_dived = part
+	, 0.0, 1.0, long).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
 
 
 ## 자 위의 자리(0~7)
@@ -566,13 +608,13 @@ func _process(delta: float) -> void:
 		var papers: Array = _main.hud.papers()
 		papers.append_array([ruler.get_rect(), card.get_rect()])
 		labels.show_marks(_marks(), camera, papers)
-	labels.visible = not _main.time_held()
-	_ui.visible = not (_main.sheet() != null and _main.sheet().has_method("start_play"))        # 놀이 뒤에는 지도의 종이를 치운다
+	labels.visible = not _main.time_held() and not fall.diving
+	_ui.visible = not (_main.sheet() != null and _main.sheet().has_method("start_play")) and not fall.diving        # 놀이 뒤에는 지도의 종이를 치운다
 	ruler.show_level(level(), stop_now(), _notes.about(STOPS[stop_now()]["id"], system.root_id if system != null else "sol", body_pick()))
 	card.set_top(_main.hud.task_bottom() + 16.0)
 	# 막 닿은 곳에서 할 일은 땅에서처럼 아래 가운데에도 적어 준다
 	if not Touch.on:                      # 손가락으로 노는 기기에서는 종이의 빨간 단추가 바로 옆에 있다
-		_main.hud.prompt(_land_words if card.visible and not _main.overlay_open() else "")
+		_main.hud.prompt(_land_words if card.visible and not _main.overlay_open() and not fall.diving else "")
 	else:
 		card.fit(size_y() - 28.0)
 	_keep_pace(delta)
@@ -603,8 +645,11 @@ func _fly(delta: float) -> void:
 		_steered = maxf(_steered - delta, 0.0)
 		if near:
 			# 블랙홀 화면은 하늘 전체가 한 장의 그림이라, 배는 늘 이쪽에 떠 있게 한다
-			_lon = lerp_angle(_lon, _yaw - 0.42 + 0.16 * sin(Time.get_ticks_msec() * 0.00023), delta * 0.8)
-			_lat = lerpf(_lat, 0.34 + 0.05 * sin(Time.get_ticks_msec() * 0.00041), delta * 0.8)
+			# 바짝 다가가면 화면 밖으로 밀려나므로, 가까울수록 까만 원의 앞쪽으로 데려온다
+			var apart_ := clampf((_reach - 7.0) / 10.0, 0.0, 1.0)
+			var haste := delta * (0.8 if fall.step == 0 else 3.0)
+			_lon = lerp_angle(_lon, _yaw - lerpf(0.14, 0.42, apart_) * (1.0 - sqrt(_dived)) + 0.16 * apart_ * sin(Time.get_ticks_msec() * 0.00023), haste)
+			_lat = lerpf(_lat, lerpf(_tilt + 0.05, 0.34, apart_) + 0.05 * apart_ * sin(Time.get_ticks_msec() * 0.00041), haste)
 		elif _steered <= 0.0 and not Settings.value("calm"):
 			_lon += delta * 0.10
 			_lat = lerpf(_lat, 0.22, delta * 0.12)
@@ -617,8 +662,18 @@ func _fly(delta: float) -> void:
 		_head = east
 	var nose := (_head - out * _head.dot(out)).normalized()
 	var unit: float = 2.4 if near else system.radius_of(place)
-	var high := 3.1 if near else (2.75 if BodyStyle.style(place).has("ring") else 1.55)
-	ship.basis = Basis(nose.cross(-out), nose, -out).orthonormalized().scaled(Vector3.ONE * unit * 0.055)
+	var unit_ := unit
+	_sunk = lerpf(_sunk, minf(fall.step, 2.0), 1.0 - exp(-3.0 * delta))
+	if near:
+		unit_ *= 1.0 - 0.28 * _sunk          # 멀어질수록 작아 보인다
+	var high := lerpf(3.1 - 0.85 * _sunk, 0.12, sqrt(_dived)) if near else (2.75 if BodyStyle.style(place).has("ring") else 1.55)
+	ship.basis = Basis(nose.cross(-out), nose, -out).orthonormalized().scaled(Vector3.ONE * unit_ * 0.055)
+	if _dived > 0.0:
+		# 뾰족한 코부터 떨어지며 국수처럼 길쭉해진다
+		var fallen := sqrt(_dived)
+		var tip := nose.lerp(-out, minf(fallen * 1.6, 1.0)).normalized()
+		var flank := tip.cross(east if absf(tip.dot(east)) < 0.9 else north).normalized()
+		ship.basis = Basis(flank, tip, flank.cross(tip)).scaled_local(Vector3(1.0 - 0.6 * fallen, 1.0 + 1.4 * fallen, 1.0 - 0.6 * fallen) * unit_ * 0.055)
 	ship.position = system.spot(place) + out * unit * high
 	tail.scale = Vector3.ONE * (0.7 + 0.9 * push.length() + 0.08 * sin(Time.get_ticks_msec() * 0.02))
 	aim_light(system.sun_at(), ship.position)
@@ -868,6 +923,8 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		var wait: int = _session.bond.relay_wait(state, pick)
 		data["action"] = {"words": Say.t("편지 새총 쏘기") if wait == 0 else Say.t("편지를 싣는 중 (%d초)") % wait, "call": play_slingshot, "off": wait > 0}
 		data["second"] = {"words": Say.t("시간 우체통"), "call": open_capsule}
+		if Maker.found(state) and fall.open():
+			data["note"] = Say.t("까만 원을 거듭 누르면 만든이의 행성으로 떨어져요.")
 	elif here and _session.catalog.get_body(pick)["landable"]:
 		data["action"] = {"words": Say.t("%s에 내리기") % Say.named(_short(pick)), "call": func() -> void: _session.dispatch({"type": "LAND", "body_id": pick})}
 	elif not here:
@@ -986,7 +1043,7 @@ func _end_flight() -> void:
 # ───────────────────────── 입력 ─────────────────────────
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _main.overlay_open():
+	if _main.overlay_open() or fall.diving:
 		return
 	# '떠나기'를 누르면 이 화면이 창에서 떨어져 나가므로 창을 먼저 잡아 둔다.
 	var port := get_viewport()
@@ -1066,6 +1123,10 @@ func _on_button(event: InputEventMouseButton) -> void:
 
 func _click(at: Vector2) -> void:
 	var key: String = labels.pick(at)
+	if key.is_empty() and _on_hole(at):
+		fall.pull(HoleFall.PULL)
+		_reach_to = minf(_reach_to, _closest())
+		return
 	if key.is_empty() and _is_deep and deep.zoom < 5.2:
 		key = _host_under(at)
 	select(key)

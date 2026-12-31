@@ -7,9 +7,9 @@ const Figure := preload("res://scenes/characters/figure.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
-const TOP := PlanetMap.RADIUS + 0.55
 const PAD := 10.2
 
+var top := PlanetMap.radius + 0.55      ## 행성 한가운데에서 착륙장 윗면까지
 var world: Node3D
 var camera := Camera3D.new()
 var hero: Node3D
@@ -45,7 +45,7 @@ func setup(world_: Node3D, info: Dictionary) -> Node3D:
 	_info = info
 	ahead = _pick_way()
 	var forward := Vector3(ahead.x, 0, ahead.y)
-	transform = Transform3D(Basis(forward.cross(Vector3.UP).normalized(), Vector3.UP, -forward), Vector3(0, TOP, 0))
+	transform = Transform3D(Basis(forward.cross(Vector3.UP).normalized(), Vector3.UP, -forward), Vector3(0, top, 0))
 	world.clear_band(Vector2.ZERO, -ahead * 38.0, 13.0)
 	add_child(props)
 	camera.fov = 40.0
@@ -104,11 +104,11 @@ func pick_lap(room: float = 16.0, swept: bool = false) -> Vector3:
 			var at: Vector2 = spot["flat"]
 			if at.length() < 14.0:
 				continue
-			var gap: float = absf(asin(clampf(PlanetMap.normal_at(at.x, at.y).dot(side), -1.0, 1.0))) * PlanetMap.RADIUS - float(spot["radius"])
+			var gap: float = absf(asin(clampf(PlanetMap.normal_at(at.x, at.y).dot(side), -1.0, 1.0))) * PlanetMap.radius - float(spot["radius"])
 			if gap < room:
 				cost += (room - gap) * (3.0 if float(spot["radius"]) > 10.0 else 1.0)
 		for hill: Dictionary in world.scenery.hills:
-			var off: float = absf(asin(clampf((hill["way"] as Vector3).dot(side), -1.0, 1.0))) * PlanetMap.RADIUS - float(hill["radius"]) * 0.8
+			var off: float = absf(asin(clampf((hill["way"] as Vector3).dot(side), -1.0, 1.0))) * PlanetMap.radius - float(hill["radius"]) * 0.8
 			if off < 7.0:
 				cost += (7.0 - off) * 0.5
 		if cost < least:
@@ -125,10 +125,10 @@ func pick_run(long: float, room: float, eye: float = 28.0, far: float = 0.0) -> 
 	const GAP := 14.0
 	const WAYS := 40
 	const ASIDE := 12.0   # 지붕과 장식은 막는 자리보다 넓다
-	var cells := int((TAU * PlanetMap.RADIUS - 40.0) / GAP)
+	var cells := int((TAU * PlanetMap.radius - 40.0) / GAP)
 	var many := int(ceil(long / GAP)) + 1
 	var walls: Array = world.big_spots().map(func(spot: Dictionary) -> Array:
-		return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"]), cos((float(spot["radius"]) + maxf(room, ASIDE)) / PlanetMap.RADIUS)])
+		return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), float(spot["radius"]), cos((float(spot["radius"]) + maxf(room, ASIDE)) / PlanetMap.radius)])
 	var tries: Array = []    # [집과 햇빛만 따진 값, 방향 번호, 시작 칸]
 	for step: int in range(WAYS):
 		var way := _run_way(step, WAYS)
@@ -138,19 +138,19 @@ func pick_run(long: float, room: float, eye: float = 28.0, far: float = 0.0) -> 
 			var up := _run_up(way, 20.0 + number * GAP)
 			var cost := 9.0 * (1.0 - smoothstep(-0.05, 0.4, world.sun_way.dot(up)))
 			for share: float in [0.0, 0.35, 0.7, 1.0]:
-				var at := up * cos(eye * share / PlanetMap.RADIUS) + right * sin(eye * share / PlanetMap.RADIUS)
+				var at := up * cos(eye * share / PlanetMap.radius) + right * sin(eye * share / PlanetMap.radius)
 				for wall: Array in walls:
 					var near: float = at.dot(wall[0])
 					if near > wall[2]:
-						cost += maxf((room if share == 0.0 else ASIDE) - (acos(minf(near, 1.0)) * PlanetMap.RADIUS - float(wall[1])), 0.0) * 4.0
+						cost += maxf((room if share == 0.0 else ASIDE) - (acos(minf(near, 1.0)) * PlanetMap.radius - float(wall[1])), 0.0) * 4.0
 			costs.append(cost)
 		var hills: Array = []     # [길을 따라 어디부터 어디까지]
 		for hill: Dictionary in world.scenery.hills if far > 0.0 else []:
 			var top: Vector3 = hill["way"]
 			var wide := float(hill["radius"])
-			var side := asin(clampf(top.dot(right), -1.0, 1.0)) * PlanetMap.RADIUS
+			var side := asin(clampf(top.dot(right), -1.0, 1.0)) * PlanetMap.radius
 			if side + wide > 0.0 and side - wide < far:
-				var middle := fposmod(atan2(top.dot(way), top.y), TAU) * PlanetMap.RADIUS
+				var middle := fposmod(atan2(top.dot(way), top.y), TAU) * PlanetMap.radius
 				hills.append([middle - wide, middle + wide])
 		for from: int in range(cells - many):
 			var total := from * 0.02
@@ -174,7 +174,7 @@ func pick_run(long: float, room: float, eye: float = 28.0, far: float = 0.0) -> 
 			var cell := int(tried[1]) * 1000 + int(tried[2]) + number
 			if not seen.has(cell):
 				var up := _run_up(way, 20.0 + (int(tried[2]) + number) * GAP)
-				var there := up * cos(eye / PlanetMap.RADIUS) + right * sin(eye / PlanetMap.RADIUS)
+				var there := up * cos(eye / PlanetMap.radius) + right * sin(eye / PlanetMap.radius)
 				seen[cell] = (0.0 if world.open_at(PlanetMap.from_sphere(up), room) else 12.0) + (0.0 if world.open_at(PlanetMap.from_sphere(there), 8.0) else 4.0)
 			total += float(seen[cell])
 			if total >= least:
@@ -191,7 +191,7 @@ static func _run_way(step: int, ways: int) -> Vector3:
 
 
 static func _run_up(way: Vector3, meters: float) -> Vector3:
-	return Vector3.UP * cos(meters / PlanetMap.RADIUS) + way * sin(meters / PlanetMap.RADIUS)
+	return Vector3.UP * cos(meters / PlanetMap.radius) + way * sin(meters / PlanetMap.radius)
 
 
 func _figure(made: Array) -> Node3D:

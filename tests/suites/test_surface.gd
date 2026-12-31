@@ -10,8 +10,15 @@ const Footprint := preload("res://scenes/common/footprint.gd")
 const Company := preload("res://scenes/surface/company.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
+const DanceFloor := preload("res://scenes/surface/dance_floor.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
+## 예전 걸음으로는 못 나오던 자리 [씨앗, 곳, [[떠난 자리, 누른 자리]]]
+const WOODS: Array = [
+	[844459, "exo:Kepler-186 f", [[Vector2(-76.1, -95.0), Vector2(-61.3, -9.23)], [Vector2(-74.3, -97.1), Vector2(141.71, 84.82)], [Vector2(-72.0, -102.3), Vector2(-61.3, -9.23)]]],
+	[5032, "exo:tau Cet f", [[Vector2(-23, 99), Vector2(-24, 67)], [Vector2(98, 191), Vector2(-33, 69)], [Vector2(48, 182), Vector2(6, -34)]]],
+	[5023, "psr1257.c", [[Vector2(-160, -168), Vector2(208, -11)]]],
+]
 
 
 static func run(t: RefCounted) -> void:
@@ -28,6 +35,9 @@ static func run(t: RefCounted) -> void:
 	_rack_front(t)
 	_arrive_together(t)
 	_hop_again(t)
+	_step_aside(t)
+	_out_of_woods(t)
+	_round_dancer(t)
 
 
 ## 뜀의 길이가 달라도 마지막 한 박자 안에 누른 한 번만 받는다. 대화와 춤으로 넘어가면 버린다.
@@ -176,11 +186,11 @@ static func _arrive_together(t: RefCounted) -> void:
 			t.ok(radius + Footprint.FEET <= WorldScene.LANDING_CLEAR and radius - Footprint.FEET >= SurfaceView.SHIP_RADIUS,
 					"%d번 지구의 %d번은 로켓과 바위 사이 빈 자리에 내린다(%.2fm)" % [world_seed, feet.size(), radius])
 			for other: int in range(feet.size()):
-				var gap := PlanetMap.RADIUS * foot.angle_to(feet[other])
+				var gap := PlanetMap.radius * foot.angle_to(feet[other])
 				t.ok(gap > 3.4, "%d번 지구의 %d번과 %d번 사이 %.2fm" % [world_seed, other, feet.size(), gap])
 				# 땅에서 멀어도 앞뒤로 한 줄이면 뒤에 선 친구의 투구가 내 가방을 가린다.
 				var across: Vector3 = view.walker.heading.cross(foot).normalized()
-				var side_gap := absf((feet[other] - foot).dot(across)) * PlanetMap.RADIUS
+				var side_gap := absf((feet[other] - foot).dot(across)) * PlanetMap.radius
 				t.ok(side_gap >= 2.9, "%d번 지구의 %d번과 %d번은 첫 시야에서도 옆으로 떨어진다(%.2fm)" % [world_seed, other, feet.size(), side_gap])
 			feet.append(foot)
 		view.walker.free()
@@ -248,6 +258,97 @@ static func _bridge(t: RefCounted) -> void:
 	world.free()
 
 
+## 국장님이 물가로 산책해 있을 때 다리 끝에서 말을 걸면, 마른 자리를 우체국 뒤편으로 골라 건물을 한 바퀴 돌았다(4.7초, 2026-12-31).
+## 이웃 둘레를 따라 몇 걸음만 비켜선다.
+static func _step_aside(t: RefCounted) -> void:
+	t.suite("surface — 물가의 이웃에게 말을 걸면 집을 돌지 않고 비켜선다")
+	for case: Array in [[5, Vector2(-36.83, -50.31), Vector2(-31.1, -51.1)], [5, Vector2(-35.89, -48.62), Vector2(-28.0, -49.4)],
+			[50908, Vector2(-40.06, -49.36), Vector2(-46.8, -41.5)], [585877, Vector2(-33.77, -46.15), Vector2(-28.8, -43.52)]]:
+		var game: RefCounted = t.session(case[0], false)
+		t.teleport(game, "sol.earth")
+		var land: Dictionary = game.state()["colonies"]["sol.earth"]
+		var world := WorldScene.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(world)
+		world.build("sol.earth", {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()}, {"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var walker := _walker(world.walls(), case[2])
+		walker._world = world
+		var who := PlanetMap.normal_at(case[1].x, case[1].y)
+		walker.company = [who]
+		t.ok(not walker.dry_here(), "씨앗 %d: 물이나 다리 위에 서 있다" % case[0])
+		walker.walk_to(walker.talk_spot(who))
+		var goal: Vector3 = walker.goal
+		var steps := 0
+		while walker.distance_to(goal) > Walker.ARRIVE and steps < 200:
+			_step(walker, walker._next_stop(1.0 / 60.0))
+			steps += 1
+		t.ok(steps * STEP < 45.0 and walker.distance_to(who) < 13.0, "씨앗 %d: %.0f m만 걷고 이야기한다(이웃까지 %.1f m)" % [case[0], steps * STEP, walker.distance_to(who)])
+		walker.free()
+		world.free()
+
+
+## 이웃 뒤편 숲에서 먼 이웃을 누르면 나무 사이에서 두 걸음을 끝없이 오가거나 꼼짝하지 않았다(2026-12-31, 케플러-186 f 와 물가의 좁은 띠).
+static func _out_of_woods(t: RefCounted) -> void:
+	t.suite("surface — 나무가 빽빽한 곳과 좁은 물가에서도 길을 찾아 나온다")
+	for action: String in ["u360_left", "u360_right", "u360_back", "u360_forward", "u360_turn_left", "u360_turn_right", "u360_jump"]:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+	var kepler := "exo:Kepler-186 f"
+	var shy := Vector2(-68.0, -94.0)       # 곁에 서 있는 둘째 이웃
+	for case: Array in WOODS:
+		var game: RefCounted = t.session(case[0], false)
+		t.teleport(game, case[1])
+		var land: Dictionary = game.state()["colonies"][case[1]]
+		var world := WorldScene.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(world)
+		world.build(case[1], {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()}, {"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		for trip: Array in case[2]:
+			var walker: Node3D = Walker.new()
+			(Engine.get_main_loop() as SceneTree).root.add_child(walker)
+			walker.setup(world, "haru", {"helmet": true, "gravity": 1.0})
+			walker.set_walls(world.walls() + [{"flat": Vector2.ZERO, "radius": 4.2}])
+			if case[1] == kepler:
+				walker.company = [PlanetMap.normal_at(shy.x, shy.y)]
+			walker.put(trip[0], Vector2(0, 1))
+			walker.normal = walker._push_out(walker.normal)
+			var goal := PlanetMap.normal_at(trip[1].x, trip[1].y)
+			walker.walk_to(goal)
+			var straight: float = walker.distance_to(goal)
+			var time := 0.0
+			while time < 25.0 and walker.goal != Vector3.INF and walker.distance_to(goal) > 9.0:
+				walker.update(1.0 / 30.0)
+				time += 1.0 / 30.0
+			t.ok(walker.distance_to(goal) <= 9.0, "%s %s → %s: %.0f m 떨어진 곳에 %.1f초 만에 닿는다(남은 %.0f m)" % [case[1], trip[0], trip[1], straight, time, walker.distance_to(goal)])
+			walker.free()
+		world.free()
+
+
+## 춤추자고 부르면 이웃이 주인공의 몸속을 지나 반대편 자리로 왔다. 등 뒤로 돌아온다.
+static func _round_dancer(t: RefCounted) -> void:
+	t.suite("surface — 춤추러 오는 이웃이 주인공을 꿰뚫지 않는다")
+	var dancer := PlanetMap.normal_at(66.0, -5.0)
+	var front: Vector3 = Walker.tangent(Vector3.RIGHT, dancer)
+	var right := front.cross(dancer)
+	var worst := INF
+	var behind := true
+	for turn: int in range(24):
+		for far: float in [5.9, 12.0, 28.0]:
+			var out: Vector3 = front * cos(TAU * turn / 24.0) + right * sin(TAU * turn / 24.0)
+			var from := (dancer + out * far / PlanetMap.radius).normalized()
+			for place: Vector2 in [Vector2(8.0, 0.0), Vector2(-8.0, 0.0), Vector2(4.8, -6.5)]:
+				var spot := (dancer + (right * place.x + front * place.y) / PlanetMap.radius).normalized()
+				var here := from
+				var route: Array = DanceFloor.round_dancer(from, [spot], dancer, front, func(_way: Vector3) -> bool: return true)
+				# 앞에 있던 이웃만 앞을 지난다
+				if out.dot(front) < 0.05:
+					behind = behind and route.all(func(way: Vector3) -> bool: return (way - dancer).normalized().dot(front) < 0.72)
+				for next: Vector3 in route:
+					for part: int in range(0, 21):
+						worst = minf(worst, here.slerp(next, part / 20.0).angle_to(dancer) * PlanetMap.radius)
+					here = next
+	t.ok(worst > 5.0, "가장 가까이 지날 때에도 %.1f m 떨어진다" % worst)
+	t.ok(behind, "카메라와 주인공 사이로 지나가지 않는다")
+
+
 ## 막대로 냇물에 들어가 바로 옆에서 말을 걸면, 이웃 곁의 마른 자리로 비켜선다(2026-12-30, 진짜 태블릿에서 허리까지 잠긴 첫 대화를 보았다).
 static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chief: Vector3) -> void:
 	var stood: Vector3 = walker.normal
@@ -255,7 +356,7 @@ static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chie
 	for turn: int in range(24):
 		for far: float in [4.0, 7.0, 10.0]:
 			var side: Vector3 = Walker.tangent(Vector3.RIGHT, chief).rotated(chief, TAU * turn / 24.0)
-			var from := (chief + side * far / Walker.RADIUS).normalized()
+			var from := (chief + side * far / PlanetMap.radius).normalized()
 			if world.is_deep(PlanetMap.from_sphere(from)):
 				continue
 			walker.normal = from
@@ -264,7 +365,7 @@ static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chie
 				continue
 			wet += 1
 			walker.normal = walker.talk_spot(chief)
-			t.ok(walker.dry_here() and absf(walker.distance_to(chief) - 8.0) < 0.1, "물이나 다리 위에서 말을 걸면 마른 자리로 비켜선다(%.0f m, %d번째 쪽)" % [far, turn])
+			t.ok(walker.dry_here() and walker.distance_to(chief) > 6.3 and walker.distance_to(chief) < 12.1, "물이나 다리 위에서 말을 걸면 마른 자리로 비켜선다(%.0f m, %d번째 쪽)" % [far, turn])
 	t.ok(wet > 0, "국장님 곁에 냇물이 흐르는 세계에서 재 보았다(젖은 자리 %d곳)" % wet)
 	walker.normal = stood
 
@@ -279,7 +380,7 @@ static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: 
 		var goal: Vector3 = walker.talk_spot(chief)
 		var flat := PlanetMap.from_sphere(goal)
 		t.ok(not world.is_wet(flat) and world.scenery.off_bridge(flat) > 1.4, "국장님과 이야기할 자리는 다리와 물 밖에 있다(%s)" % flat)
-		t.ok(absf(goal.angle_to(chief) * Walker.RADIUS - 8.0) < 0.1, "이웃에게 같은 거리까지 다가간다")
+		t.ok(absf(goal.angle_to(chief) * PlanetMap.radius - 8.0) < 0.1, "이웃에게 같은 거리까지 다가간다")
 		walker.walk_to(goal)
 		for step: int in range(240):
 			if walker.distance_to(goal) < 1.4:
@@ -346,11 +447,11 @@ static func _far_side(t: RefCounted) -> void:
 			var down := deg_to_rad(95.0 + ring * 9.0)
 			for turn: int in range(48):
 				var way := Vector3(sin(down) * cos(turn * TAU / 48.0), cos(down), sin(down) * sin(turn * TAU / 48.0))
-				var flat := PlanetMap.from_sphere(way * PlanetMap.RADIUS)
+				var flat := PlanetMap.from_sphere(way * PlanetMap.radius)
 				var here: float = world._ground_height(flat.x, flat.y)
 				var aside := way.cross(Vector3.UP).normalized()
 				for side: Vector3 in [aside, aside.cross(way)]:
-					var near := PlanetMap.from_sphere((way * PlanetMap.RADIUS + side * 1.5).normalized() * PlanetMap.RADIUS)
+					var near := PlanetMap.from_sphere((way * PlanetMap.radius + side * 1.5).normalized() * PlanetMap.radius)
 					steep = maxf(steep, absf(world._ground_height(near.x, near.y) - here) / 1.5)
 		world.free()
 		t.ok(steep < 1.4, "%s 뒤쪽의 비탈은 완만하다(가장 가파른 곳 %.1f)" % [id, steep])
@@ -428,7 +529,7 @@ static func _lakes(t: RefCounted) -> void:
 	t.suite("surface — 호수를 돌아가는 길")
 	var world := Lakes.new()
 	var finder: RefCounted = Route.new().setup(world)
-	var rock := [{"normal": PlanetMap.normal_at(44, -60), "angle": 5.0 / PlanetMap.RADIUS}]
+	var rock := [{"normal": PlanetMap.normal_at(44, -60), "angle": 5.0 / PlanetMap.radius}]
 	for one: Array in [["긴 호수 건너편", Vector2(0, -30), Vector2(0, -95), [], 2.1], ["호수 끝에 바위가 있을 때", Vector2(10, -30), Vector2(10, -95), rock, 2.2],
 			["움푹한 물가 안쪽에서", Vector2(108, 0), Vector2(175, 0), [], 2.6]]:
 		var from := PlanetMap.normal_at(one[1].x, one[1].y)
@@ -438,12 +539,12 @@ static func _lakes(t: RefCounted) -> void:
 		var dry := not line.is_empty()
 		var before := from
 		for stop: Vector3 in line:
-			length += PlanetMap.RADIUS * before.angle_to(stop)
+			length += PlanetMap.radius * before.angle_to(stop)
 			dry = dry and not world.is_deep(PlanetMap.from_sphere(stop))
 			for wall: Dictionary in one[3]:
 				dry = dry and stop.angle_to(wall["normal"]) >= float(wall["angle"])
 			before = stop
-		var straight := PlanetMap.RADIUS * from.angle_to(to)
+		var straight := PlanetMap.radius * from.angle_to(to)
 		t.ok(dry and before == to, "%s: 마른 땅으로 끝까지 이어진다" % one[0])
 		t.ok(length < straight * float(one[4]), "%s: 곧은 길의 %.1f배 안쪽(%.2f배)" % [one[0], one[4], length / straight])
 		t.ok(not finder.is_open(from, to), "%s: 곧은 길은 물에 막혀 있다" % one[0])
@@ -521,6 +622,6 @@ static func _walker(spots: Array, from: Vector2) -> Node3D:
 
 static func _step(walker: Node3D, goal: Vector3) -> void:
 	var way: Vector3 = walker._way_around(goal)
-	walker.normal = walker._push_out((walker.normal + way * STEP / PlanetMap.RADIUS).normalized())
+	walker.normal = walker._push_out((walker.normal + way * STEP / PlanetMap.radius).normalized())
 	if walker._is_jammed(STEP):
 		walker._turn_back()

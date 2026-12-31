@@ -1,4 +1,4 @@
-"""집배원 다섯과 함께 쓰는 물건(모자·가방·목도리·유리 헬멧·눈·입). 키는 모두 2 안팎."""
+"""집배원 여섯과 함께 쓰는 물건(모자·가방·목도리·유리 헬멧·눈·입). 키는 모두 2 안팎."""
 import numpy as np
 
 from sdf import *
@@ -83,6 +83,11 @@ def gear():
         return chain([(r * np.cos(x), r * np.sin(x) + y, 0) for x in t], [w] * n)
     line = '#54342e'
     smile = Field(0).add(arc(0.62, 205, 335, 0.085, 0.42), line, 0)
+    smirk = Field(0).add(bend([(0.50, 0.02, 0), (0.22, -0.20, 0), (-0.12, -0.20, 0), (-0.44, 0.02, 0), (-0.62, 0.26, 0)], [0.07, 0.085, 0.09, 0.085, 0.07]), line, 0)      # 한쪽만 올라간 입꼬리(모아)
+    pout = Field(0).add(union(ell((0.02, 0.10, 0), (0.17, 0.12, 0.10)), ell((0.02, -0.10, 0), (0.15, 0.11, 0.10)), k=0.03), line, 0)      # 시치미 떼며 오므린 입
+    tongue = Field(0).add(arc(0.62, 205, 335, 0.085, 0.42), line, 0)      # 메롱
+    tongue.add(union(ell((-0.14, -0.40, -0.05), (0.21, 0.26, 0.09)), box((-0.14, -0.24, -0.04), (0.20, 0.10, 0.07), 0.05), k=0.04), '#ee7f83', 0.004)
+    tongue.paint(box((-0.14, -0.36, -0.12), (0.012, 0.16, 0.08), 0.0), '#c95a63', 0.02)
     cat = Field(0).add(union(move(arc(0.36, 190, 350, 0.075, 0.2, 7), (-0.36, 0, 0)), move(arc(0.36, 190, 350, 0.075, 0.2, 7), (0.36, 0, 0)), k=0.03), line, 0)
     oh = Field(0).add(ell((0, 0, 0), (0.26, 0.32, 0.12)), '#7c352f', 0)
     open_ = Field(0)
@@ -94,6 +99,15 @@ def gear():
     ink = '#1c1a22'
     front = lambda shape, z=-0.30: move(shape, (0, 0, z))
     joy = Field(0).add(front(arc(0.92, 22, 158, 0.25, -0.46)), ink, 0)                        # ^ 웃는 눈
+    sly = Field(0)                                                                           # 반쯤 감고 히죽 웃는 눈
+    sly.add(minus(inter(ell((0, 0, 0), (0.92, 1.0, 0.55)), below(0.34), k=0.04), sphere((0, -1.62, -0.2), 1.12), 0.05), ink, 0)      # 볼이 밀어 올린 아래 눈꺼풀
+    sly.add(front(chain([(-0.98, 0.20, 0), (-0.45, 0.42, 0), (0.0, 0.48, 0), (0.45, 0.42, 0), (0.98, 0.20, 0)], [0.10, 0.15, 0.16, 0.15, 0.10]), -0.26), ink, 0)
+    sly.paint(sphere((0.26, 0.10, -0.46), 0.18), '#ffffff', 0.05)
+    aside = Field(0)                                                                         # 옆으로 굴린 눈
+    aside.add(ell((0, 0, 0), (0.98, 1.0, 0.50)), '#fffdf6', 0)
+    aside.add(front(chain([(-0.92, 0.52, 0), (0.0, 0.94, 0), (0.92, 0.52, 0)], [0.10, 0.13, 0.10]), -0.20), ink, 0)
+    aside.paint(ell((-0.40, -0.02, -0.42), (0.52, 0.74, 0.5)), ink, 0.04)
+    aside.paint(sphere((-0.26, 0.26, -0.48), 0.17), '#ffffff', 0.05)
     shut = Field(0).add(front(arc(0.92, 202, 338, 0.22, 0.50)), ink, 0)                       # 스르르 감은 눈
     tight = Field(0).add(front(chain([(0.78, 0.62, 0), (0.1, 0.32, 0), (-0.66, 0.0, 0), (0.1, -0.32, 0), (0.78, -0.62, 0)], [0.23] * 5)), ink, 0)      # > 질끈 감은 눈
     star_ = Field(0)
@@ -139,6 +153,8 @@ def gear():
     return dict(parts=dict(
         eye_joy=part(joy, cell=0.075, ext=1.5, mat='gloss'), eye_shut=part(shut, cell=0.075, ext=1.5, mat='gloss'), eye_tight=part(tight, cell=0.075, ext=1.5, mat='gloss'),
         eye_star=part(star_, cell=0.085, ext=2.3, mat='gloss'), eye_heart=part(heart, cell=0.085, ext=2.3, mat='gloss'), eye_teary=part(teary, cell=0.075, ext=1.7, mat='gloss'),
+        eye_sly=part(sly, cell=0.075, ext=1.5, mat='gloss'), eye_aside=part(aside, cell=0.075, ext=1.5, mat='gloss'),
+        smirk=part(smirk, cell=0.045, ext=1.0, ao=0.02), pout=part(pout, cell=0.045, ext=0.6, ao=0.02), tongue=part(tongue, cell=0.045, ext=1.0, ao=0.02),
         blush=part(blush, cell=0.09, ext=1.3, ao=0.02),
         mark_note=part(note, cell=0.06, ext=1.2, ao=0.05), mark_heart=part(love, cell=0.06, ext=1.2, ao=0.05), mark_bang=part(bang, cell=0.06, ext=1.2, ao=0.05),
         mark_ask=part(ask, cell=0.06, ext=1.2, ao=0.05), mark_drop=part(drop, cell=0.06, ext=1.1, ao=0.03), mark_zzz=part(zzz, cell=0.055, ext=1.2, ao=0.03),
@@ -237,6 +253,55 @@ def haru():
                 rig=rig(badge=[0, 0.665, -0.315, 0.25, 6], eyes=[[0.195, 1.385, -0.445, 0.066, 'eye']], mouth=[0, 1.225, -0.452, 0.115, 'smile', 8],
                         cap=[0, 1.795, 0.035, 0.92, -4, -6], scarf=[0, 1.035, 0.0, 1.02], bag=[-0.42, 0.56, -0.05, 0.86, 66],
                         bubble=[0, 1.47, 0.0, 0.74], height=2.0))
+
+
+# ── 모아: 양갈래 머리 아이 ──
+
+def moa():
+    # 시안(PR 12)의 남보라 머리는 멀리서 하루와 헷갈려, 금발에 분홍 소품으로 바꾸었다
+    skin, hair, line, brow, suit = '#f9d3bd', '#f3b548', '#cf8a2c', '#a8692a', '#f7efdf'
+    glove, cuff, tie = '#ec7fa3', '#f8b4c8', '#e76a94'
+    b = Field(0.007)
+    b.add(ell((0, 0.60, 0.0), (0.40, 0.33, 0.34)), suit, 0)
+    b.add(ell((0, 0.86, 0.0), (0.33, 0.25, 0.29)), suit, 0.10)
+    b.add(box((0, 0.74, 0.35), (0.245, 0.265, 0.135), 0.11), RED, 0.02, 0.006)                 # 둥근 책가방
+    b.add(box((0, 0.62, 0.475), (0.17, 0.115, 0.045), 0.045), REDD, 0.012, 0.006)
+    b.add(bend([(-0.08, 0.985, 0.35), (-0.06, 1.045, 0.35), (0.06, 1.045, 0.35), (0.08, 0.985, 0.35)], [0.022] * 4), REDD, 0.01, 0.004)
+    b.paint(box((0, 0.835, 0.49), (0.18, 0.012, 0.05), 0.01), '#7f1f17', 0.008)
+
+    h = Field(0.006)
+    h.add(ell((0, 1.42, -0.01), (0.50, 0.475, 0.455)), skin, 0)
+    # 앞머리는 가지런히 자르고 가운데만 살짝 갈라진다. 뺨 옆머리는 귀를 덮고 턱 높이까지 내려온다
+    face = union(ell((0, 1.235, -0.53), (0.405, 0.30, 0.50)), ell((0, 1.42, -0.56), (0.365, 0.165, 0.36)),
+                 cone((0.095, 1.545, -0.49), (0.05, 1.70, -0.465), 0.088, 0.012), cone((-0.215, 1.525, -0.46), (-0.165, 1.675, -0.445), 0.080, 0.012), k=0.010)
+    bowl = minus(ell((0, 1.455, 0.045), (0.556, 0.535, 0.532)), union(face, below(1.10), k=0.03), 0.018)
+    h.add(bowl, hair, 0.012, 0.005)
+    for a_ in (-0.40, -0.13, 0.13, 0.40):
+        h.paint(lambda p, a_=a_: np.maximum(np.abs(p[:, 0] - a_ * (1.0 - 0.6 * np.clip(p[:, 1] - 1.45, 0, 1) / 0.55)) - 0.007,
+                                            np.maximum(1.62 - p[:, 1], 0.0)), line, 0.03, 0.45)
+    h.paint(ell((0.30, 1.275, -0.36), (0.115, 0.075, 0.15)), BLUSH, 0.06, 0.6, mir=True)
+    h.add(chain([(-0.135, 1.492, -0.432), (-0.190, 1.522, -0.424), (-0.245, 1.540, -0.404)], [0.013, 0.019, 0.019]), brow, 0.004)       # 슬쩍 올린 한쪽 눈썹
+    h.add(chain([(0.222, 1.432, -0.446), (0.262, 1.462, -0.420)], [0.014, 0.010]), '#1c1a22', 0.003)       # 반대쪽 눈꼬리
+
+    tail = Field(0.006)                                                                       # 작은 달처럼 둥글게 묶은 머리
+    tail.add(sphere((0.590, 1.125, 0.03), 0.152), hair, 0)
+    tail.add(rot(torus((0.512, 1.243, 0.02), 0.098, 0.046), (0, 0, 38), (0.512, 1.243, 0.02)), tie, 0.012, 0.005)
+    tail.paint(lambda p: np.maximum(np.abs(p[:, 2] - 0.03) - 0.006, np.maximum(1.13 - p[:, 1], 0.0)), line, 0.02, 0.35)
+
+    arm = Field(0.005)
+    arm.add(cone((0.31, 0.93, 0.0), (0.52, 0.71, -0.05), 0.115, 0.105), suit, 0)
+    arm.add(sphere((0.565, 0.655, -0.062), 0.118), glove, 0.015, 0.006)
+    arm.add(sphere((0.505, 0.635, -0.142), 0.046), glove, 0.03)
+    leg = Field(0.005)
+    leg.add(cone((0.17, 0.40, 0.0), (0.18, 0.20, 0.0), 0.15, 0.125), suit, 0)
+    leg.add(cone((0.185, 0.10, 0.03), (0.19, 0.095, -0.10), 0.128, 0.118), glove, 0.02, 0.006)
+    leg.add(torus((0.18, 0.205, 0.0), 0.118, 0.034), cuff, 0.012, 0.005)
+    leg.cut(below(0.0), 0.015)
+    return dict(parts=dict(body=part(b, pivot=(0, 0.45, 0), cell=0.027), head=part(h, pivot=(0, 1.02, 0), cell=0.025), ear=part(tail, pivot=(0.48, 1.29, 0.03), cell=0.024),
+                           arm=part(arm, pivot=(0.31, 0.93, 0), cell=0.024), leg=part(leg, pivot=(0.17, 0.40, 0), cell=0.026)),
+                rig=rig(badge=[0, 0.665, -0.315, 0.25, 6], eyes=[[0.185, 1.372, -0.448, 0.069, 'eye']], mouth=[0, 1.222, -0.452, 0.115, 'smirk', 8],
+                        cap=[0.02, 1.825, 0.035, 0.94, -6, 9], scarf=[0, 1.035, 0.0, 1.02], bag=[-0.42, 0.56, -0.05, 0.86, 66],
+                        bubble=[0, 1.44, 0.0, 0.83], height=2.02))
 
 
 # ── 보리: 강아지 ──
@@ -366,4 +431,4 @@ def dalgrak():
                         cap=[-0.05, 1.70, 0.02, 0.76, -2, 8], scarf=[0, 1.01, 0.0, 0.86], bag=[-0.41, 0.56, -0.06, 0.82, 66], height=2.05))
 
 
-MODELS = dict(gear=gear, kkomul=kkomul, haru=haru, bori=bori, nabi=nabi, dalgrak=dalgrak)
+MODELS = dict(gear=gear, kkomul=kkomul, haru=haru, bori=bori, nabi=nabi, dalgrak=dalgrak, moa=moa)

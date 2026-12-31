@@ -70,10 +70,10 @@ func prepare() -> void:
 ## 해가 드는 땅: 행성을 덮는 따뜻한 빛 조각. 앞쪽 가장자리가 밝은 금이다.
 func _sunlight() -> Node3D:
 	var pivot := Node3D.new()
-	pivot.position = Vector3(0, -stage.TOP, 0)
+	pivot.position = Vector3(0, -stage.top, 0)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var radius: float = PlanetMap.RADIUS + 0.75
+	var radius: float = PlanetMap.radius + 0.75
 	var columns := 24
 	var rows: Array = [[0.0, 0.95], [0.6, 0.8], [1.0, 0.42], [6.0, 0.34], [20.0, 0.26], [46.0, 0.0]]
 	for row: Array in rows:
@@ -195,7 +195,7 @@ func _stand_all(_delta: float) -> void:
 	for other: Dictionary in _others:
 		stage.put(other["node"], other["x"], START - other["went"], other["x"] * 0.6, START - other["went"] - 10.0)
 	if is_instance_valid(_light):
-		_light.rotation.x = (START - _sun) / PlanetMap.RADIUS
+		_light.rotation.x = (START - _sun) / PlanetMap.radius
 
 
 func _look_on(_delta: float) -> void:

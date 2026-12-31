@@ -6,11 +6,12 @@ WORK="${1:-things+stand}"
 N="${GROUPS_:-6}"
 mapfile -t ALL < <(python -c "import json; [print(w['id']) for w in json.load(open('data/worlds/worlds.json', encoding='utf-8'))['worlds']]" | tr -d '\r')
 [ "${#ALL[@]}" -gt 20 ] || { echo "세계 이름을 읽지 못함"; exit 1; }
-ALL+=("exo~Kepler-186_f" "exo~HD_189733_b" "exo~TOI-700_d" "exo~55_Cnc_e")
+ALL+=("maker.desk" "exo~Kepler-186_f" "exo~HD_189733_b" "exo~TOI-700_d" "exo~55_Cnc_e")
 for ((i = 0; i < N; i++)); do
   part=""
   for ((k = i; k < ${#ALL[@]}; k += N)); do part="$part${part:++}${ALL[k]}"; done
-  NAME="overlap_$i" tools/overlap_check.sh "$WORK" "$part" > "docs/evidence/_tmp/overlap_$i.txt" 2>&1 &
+  home="docs/evidence/_tmp/home/overlap_$i"; mkdir -p "$home"       # 저장 폴더를 같이 쓰면 서로의 여행을 지운다
+  APPDATA="$(cygpath -aw "$home")" NAME="overlap_$i" tools/overlap_check.sh "$WORK" "$part" > "docs/evidence/_tmp/overlap_$i.txt" 2>&1 &
 done
 wait
 bad=0

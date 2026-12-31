@@ -19,6 +19,7 @@ const Touch := preload("res://src/ui/touch.gd")
 const WalkPad := preload("res://scenes/ui/walk_pad.gd")
 const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Maker := preload("res://src/content/maker.gd")
 const Own := preload("res://src/content/own_world.gd")
 const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 
@@ -53,6 +54,7 @@ var _hunt: PanelContainer
 var _hunt_word: Label
 var _hunt_tube: Control
 var _hunt_step := -1
+var _hunt_link: Control            ## 숨은 물건을 찾을 때만 보이는 보물 지도
 var _stamp_badge: Label
 const BADGE_GAP := 12.0
 var reading := false           ## 편지를 읽는 동안. 하트와 연료가 차오르는 것은 다 읽은 다음에 보여 준다
@@ -65,6 +67,8 @@ var _dance_tool: Button
 var _map_tool: Button
 var _trips_tool: Button
 var _planets_tool: Button
+var _indoors := false              ## 집 안에 들어와 있는 동안
+var _calling := false              ## 그림 엽서의 행성에 놀러 온 동안. 내 여행의 물건을 치우고 돌아가기만 둔다
 var _dueling := false              ## 깃발 대결 중. 편지·연료 이름표와 여행 단추를 치운다
 var _score: Control
 var _kind := ""
@@ -97,7 +101,7 @@ func setup(session: RefCounted, main: Node) -> void:
 ## 왼손 엄지는 걷는 막대, 오른손 엄지는 뛰기 도장과 '지금 할 일'
 func _build_thumbs() -> void:
 	_pad = WalkPad.new()
-	_pad.blocked = _covered
+	_pad.blocked = func(at: Vector2) -> bool: return _covered(at) or _under_sheet(at)
 	_pad.tapped.connect(func(at: Vector2) -> void:
 		if _main.view.has_method("tap"):
 			_main.view.call("tap", at)
@@ -140,9 +144,9 @@ func _grow() -> void:
 	_hunt.position = Vector2(home.x, _place.position.y + (_place.size.y + 14.0) * Touch.grow)
 
 
-## 땅에서는 물건 단추가 오른쪽 아래에 있다. 지도에서는 오른쪽에 목적지 종이가 길게 펼쳐지므로 왼쪽 아래로 옮긴다
+## 물건 단추는 오른쪽 아래에 있다. 손가락으로 노는 기기의 지도에서는 오른쪽에 목적지 종이가 길게 펼쳐지므로 왼쪽 아래로 옮긴다
 func _seat_tools() -> void:
-	var left := not _kind.begins_with("surface")
+	var left: bool = Touch.on and not _kind.begins_with("surface")
 	_tools.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if left else Control.PRESET_BOTTOM_RIGHT)
 	_tools.grow_horizontal = Control.GROW_DIRECTION_END if left else Control.GROW_DIRECTION_BEGIN
 	_tools.offset_left = 30.0 + Touch.side if left else -30.0 - Touch.side
@@ -153,11 +157,17 @@ func _seat_tools() -> void:
 	Ui.enlarge(_task, Vector2(1, 0), minf(Touch.grow, 1.12) if left else Touch.grow)
 
 
+## 걸으며 쓰는 종이(꾸미기)가 그 자리를 덮었는가. 덮인 막대가 손가락을 먼저 가져가 종이의 첫 카드가 눌리지 않았다(2026-12-30, 휴대폰 크기)
+func _under_sheet(at: Vector2) -> bool:
+	var sheet: Control = _main.sheet()
+	return sheet != null and sheet.get("panel") != null and sheet.panel.get_global_rect().has_point(at)
+
+
 func _process(_delta: float) -> void:
 	if not Touch.on:
 		return
 	var afoot: bool = visible and Touch.fingers() and _kind.begins_with("surface") and not _main.overlay_open() and _main.view.has_method("on_foot") and _main.view.call("on_foot")
-	_pad.visible = afoot
+	_pad.visible = afoot and not _under_sheet(_pad.home())
 	_jump.visible = afoot and _level == 0
 	if afoot and _help.visible and _help.get_child_count() > 0:
 		_centre(_help)
@@ -231,7 +241,12 @@ func _build_task() -> void:
 	_rocket = FuelRocket.new().setup(492.0)
 	_rocket.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_task.add_child(_rocket)
-	_goal = GoalSlip.new().setup(func() -> void: _main.open_planets(_goal.id, true))
+	_goal = GoalSlip.new().setup(func() -> void:
+		if _goal.wish:
+			_main.view.see_guest()
+		else:
+			_main.open_planets(_goal.id, true)
+	)
 	_task.add_child(_goal)
 
 
@@ -290,10 +305,12 @@ func _build_hunt() -> void:
 	open.focus_mode = Control.FOCUS_NONE
 	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(open)
+	_hunt_link = open
 
 
-## step: 0 차가워요 … 4 바로 여기예요. -1 이면 감춘다.
-func show_hunt(step: int) -> void:
+## step: 0 차가워요 … 4 바로 여기예요. -1 이면 감춘다. mapped: 보물 지도가 있는 물건을 찾는 중인가
+func show_hunt(step: int, mapped: bool = true) -> void:
+	_hunt_link.visible = mapped
 	if step == _hunt_step:
 		return
 	var warmer := step > _hunt_step and _hunt_step >= 0
@@ -330,9 +347,10 @@ func _build_tools() -> void:
 	_tools.offset_bottom = -26
 	add_child(_tools)
 	_tools.minimum_size_changed.connect(_make_room)
+	visibility_changed.connect(func() -> void: _seat_tools.call_deferred())      # 가려진 동안 단추가 늘면 엔진이 줄의 폭을 다시 재지 않는다
 	_map_tool = _tool("map", Say.t("지도"), "M", func() -> void: _main.close_map() if _main.map_open() else _main.open_map())
 	_trips_tool = _tool("constellation", Say.t("별자리 책"), "K", func() -> void: _main.open_trips())
-	_planets_tool = _tool("planet", Say.t("엽서 회전대"), "P", func() -> void: _main.open_planets())
+	_planets_tool = _tool("planet", Say.t("별의 기억"), "P", func() -> void: _main.open_planets())
 	_lost_tool = _tool("letter", Say.t("지워진 편지"), "L", func() -> void: _main.open_lost())
 	_album_tool = _tool("album", Say.t("우표첩"), "B", func() -> void: _main.open_album())
 	_stamps_tool = _tool("book", Say.t("탐험 수첩"), "T", func() -> void: _main.open_stamps())
@@ -384,15 +402,17 @@ func _tool(icon_name: String, words: String, key: String, callback: Callable) ->
 ## 화면 종류가 바뀔 때. surface:<세계> | cosmos
 func set_place(kind: String) -> void:
 	_kind = kind
+	if _indoors:                      # 집 안에서 지도를 펴거나 떠나면 밖으로 나온 것이다
+		indoors(false)
 	_prompt.visible = false
 	_help.visible = false
 	show_hunt(-1)
 	var on_ground := kind.begins_with("surface")
-	if Touch.on:
-		_seat_tools()
+	_seat_tools.call_deferred()
 	_place.visible = on_ground
 	_base_tool.visible = _base_shows(_session.state())
-	_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
+	if not _calling:
+		_map_tool.words = Say.t("지도") if on_ground else Say.t("지도 접기")
 	_dance_tool.visible = on_ground
 	_trips_tool.visible = not on_ground and not Demo.on
 	_planets_tool.visible = not on_ground
@@ -417,7 +437,7 @@ func _base_shows(state: Dictionary) -> bool:
 
 
 func refresh(state: Dictionary) -> void:
-	if not visible or reading:
+	if not visible or reading or _indoors:
 		return
 	var ship: Dictionary = state["ship"]
 	_base_tool.visible = _base_shows(state)
@@ -428,7 +448,7 @@ func refresh(state: Dictionary) -> void:
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
-	_goal.refresh(_session, state, _kind.begins_with("surface") and not _dueling)
+	_goal.refresh(_session, state, _kind.begins_with("surface") and not Maker.here(state) and not _dueling and not _calling, _kind == "surface:" + Own.PLANET)
 	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다
@@ -447,7 +467,7 @@ func _refresh_bond(state: Dictionary, place: String) -> void:
 	if place == Own.PLANET:
 		_face.visible = false
 		_bond_name.text = Say.t("한 해 %s") % HomeSheet.year_text(Own.year_days(Own.now()))
-		_bond_count.text = Say.t("놓은 물건 %d") % state["home"]["things"].size()
+		_bond_count.text = Say.t("놓은 물건 %d") % _session.home.placed(state)
 		return
 	var points: int = Schema.bond_of(state, place)["points"]
 	var level: int = balance.bond_level(points)
@@ -480,7 +500,9 @@ func _inks(place: String) -> Array:
 func _refresh_task(state: Dictionary) -> void:
 	var task: Dictionary = _session.missions.current(state)
 	var postage: RefCounted = _session.navigation.postage
-	var asks: bool = not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
+	if Maker.here(state):
+		task = _desk_task(state["maker"])
+	var asks: bool = not Maker.here(state) and not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
 	var giver: String = postage.giver(state)
 	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [], "" if giver == state["ship"]["body_id"] else _session.catalog.short_name(giver))
 	var key := "%s|%s|%s" % [task.get("id", ""), task.get("title", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
@@ -496,7 +518,7 @@ func _refresh_task(state: Dictionary) -> void:
 	elif task.is_empty():
 		_task_title.text = Say.t("편지를 모두 전했어요")
 		var boxes: int = _session.balance.boxes(state).size()
-		_task_hint.text = Ui.keep(Say.t("엽서 회전대에서 별을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 엽서 회전대에서 다음 별을 골라요.") % boxes)
+		_task_hint.text = Ui.keep(Say.t("별의 기억에서 한 곳을 골라, 외계행성에도 우체통을 세워 봐요.") if boxes == 0 else Say.t("외계행성 %d곳에 우체통을 세웠어요. 별의 기억에서 다음 별을 골라요.") % boxes)
 	else:
 		_task_title.text = Ui.keep(task["title"]) if state["ship"]["mode"] == Schema.FLIGHT else Say.tight(task["title"])
 		_task_hint.text = Ui.keep(task["hint"])
@@ -506,12 +528,22 @@ func _refresh_task(state: Dictionary) -> void:
 		tween.tween_property(_task_title, "modulate:a", 1.0, 0.35)
 
 
+## 지도에 없는 행성에서는 편지 대신 게시판의 할 일을 적는다
+static func _desk_task(maker: Dictionary) -> Dictionary:
+	var score := Maker.score(maker)
+	if maker["wished"]:
+		return {"id": "desk_out", "title": Say.t("소원이 이루어졌어요"), "hint": Say.t("더 놀다가, 로켓을 타면 하얀 구멍으로 나가요.")}
+	if score >= Maker.GOAL:
+		return {"id": "desk_wish", "title": Say.t("소원을 빌 수 있어요!"), "hint": Say.t("착륙장 곁의 게시판에서 소원을 하나 골라요.")}
+	return {"id": "desk", "title": Say.t("만든이의 할 일 %d / %d점") % [score, Maker.GOAL], "hint": Say.t("게시판에서 골라 시작해요. %d점이면 소원을 하나 빌어요.") % Maker.GOAL}
+
+
 func _refresh_fuel(state: Dictionary) -> void:
 	var fuel: int = int(state["ship"]["fuel"])
 	var capacity: int = _session.balance.fuel_capacity_for(state)
 	var need := 0
 	var post: Dictionary = _session.bond.delivery(state)
-	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT:
+	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT and not Maker.here(state):
 		var route: Dictionary = _session.balance.route(state["ship"]["body_id"], post["to"], str(state["hero"]))
 		need = int(route.get("fuel", 0))
 	_rocket.show_value(float(fuel) / maxf(capacity, 1.0), "%d / %d" % [fuel, capacity],
@@ -527,6 +559,15 @@ func show_score(strip: Control) -> void:
 
 func _score_shown() -> bool:
 	return is_instance_valid(_score) and _score.visible and not _score.is_queued_for_deletion()
+
+
+## 엽서의 행성에서는 지도 대신 돌아가기가 나오고, 우표첩과 수첩은 두고 온다
+func set_calling(on: bool) -> void:
+	_calling = on
+	_task.visible = not on
+	for tool: Button in [_album_tool, _stamps_tool]:
+		tool.visible = not on
+	_map_tool.swap("rocket" if on else "map", Say.t("돌아가기") if on else Say.t("지도"))
 
 
 func set_duel(on: bool) -> void:
@@ -629,8 +670,9 @@ func show_help(entries: Array) -> void:
 		group.add_child(Ui.text(entry[1]))
 		line.add_child(group)
 	_help.add_child(line)
-	_centre(_help)
 	_help.visible = true
+	_centre(_help)
+	_make_room.call_deferred()      # 단추 줄이 아직 제 폭이 아닐 수 있다. 글이 긴 말에서 지도 단추를 덮었다(2026-12-31)
 
 
 ## 글이 바뀌어도 늘 화면 가운데에 오도록 폭을 다시 잰다. lift: 화면 아랫변에서 떨어진 높이
@@ -684,6 +726,26 @@ func _make_room() -> void:
 		_centre(_help)
 	if _prompt != null and _prompt.visible and not Touch.on:
 		_centre(_prompt, -_prompt.offset_bottom)
+
+
+## 집 안에 들어와 있는 동안. 마을 이름표와 물건 단추를 치우고, 눈앞의 할 일만 남긴다
+## decor: 내 집이면 꾸미기 단추 하나를 남긴다
+func indoors(on: bool, decor: bool = false) -> void:
+	_indoors = on
+	_place.visible = not on
+	_task.visible = not on and not _dueling and not _calling
+	for tool: Button in _tools.get_children():
+		if on:
+			tool.set_meta("was", tool.visible)
+			tool.visible = decor and tool == _base_tool
+		else:
+			tool.visible = tool.get_meta("was", tool.visible)
+	if on:
+		_hunt.visible = false
+		_help.visible = false
+	else:
+		refresh(_session.state())
+	prompt("")
 
 
 func help_shown() -> bool:

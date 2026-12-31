@@ -69,24 +69,29 @@ static func tall(name: String) -> float:
 
 
 ## 들어가지 못하게 막을 원들 [[가운데(모형의 x, z. m), 반지름(m)], …]. 둥근 것은 하나, 긴 집은 몇 개로 덮는다.
-static func circles(name: String, size: float, most: int = MOST) -> Array:
+## rise: 둘레의 땅이 물건의 밑동보다 높은 만큼(m). 비탈에 선 집배원은 그만큼 위에서 물건과 만난다.
+static func circles(name: String, size: float, most: int = MOST, rise: float = 0.0) -> Array:
 	var near := snappedf(size, 0.25)
-	var key := "%s|%.2f|%d" % [name, near, most]
+	var steps := clampi(ceili(rise * 2.0), 0, 12)
+	var key := "%s|%.2f|%d|%d" % [name, near, most, steps]
 	if not _circles.has(key):
-		_circles[key] = _cover(_shade(points(name), near), most)
+		_circles[key] = _cover(_shade(points(name), near, steps), most)
 	return _circles[key]
 
 
 ## 몸 너비만큼 부풀린 그림자가 덮는 칸들
-static func _shade(spots: PackedVector3Array, size: float) -> Dictionary:
+static func _shade(spots: PackedVector3Array, size: float, steps: int = 0) -> Dictionary:
 	var seen := {}
 	for spot: Vector3 in spots:
 		var high := spot.y * size
-		if high > STEP_OVER and high < BODY.size() * 0.5:
+		if high > STEP_OVER and high < (BODY.size() + steps) * 0.5:
 			seen[Vector3i(roundi(spot.x * size / CELL), int(high * 2.0), roundi(spot.z * size / CELL))] = true
 	var out := {}
 	for key: Vector3i in seen:
-		var more := maxf(float(BODY[key.y]) - BRUSH - FEET, 0.0) / CELL
+		var wide := 0.0
+		for up: int in range(maxi(key.y - steps, 0), mini(key.y, BODY.size() - 1) + 1):      # 평평한 데서 비탈 위까지, 그 높이에 올 수 있는 몸
+			wide = maxf(wide, float(BODY[up]))
+		var more := maxf(wide - BRUSH - FEET, 0.0) / CELL
 		var span := int(more)
 		for x: int in range(-span, span + 1):
 			for z: int in range(-span, span + 1):

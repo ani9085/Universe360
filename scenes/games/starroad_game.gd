@@ -7,7 +7,6 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Road := preload("res://src/content/starroad.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 const Glide := preload("res://scenes/games/glide_game.gd")
-const RADIUS := PlanetMap.RADIUS
 const CLEAR := 7.0                         ## 땅과 언덕에서 이만큼 위로 길을 띄운다
 const LOW := 10.0
 const TOLD := 0.09                         ## 친구 컴퓨터에 자리를 알리는 틈(초)
@@ -43,7 +42,7 @@ var _reach := 5.0                          ## 두 사람의 몸통 반지름을 
 
 
 func info() -> Dictionary:
-	var gravity: Variant = _main.session.catalog.get_body(place).get("surface_gravity_ms2") if _main != null else null
+	var gravity: Variant = _main.session.catalog.get_body(ground).get("surface_gravity_ms2") if _main != null else null
 	_real = float(gravity) if gravity != null else 0.0
 	return {
 		"style": "stage",
@@ -163,13 +162,13 @@ func _height_at(s: float) -> float:
 
 
 func _out(s: float, side: float) -> Vector3:
-	var along := s / RADIUS
+	var along := s / PlanetMap.radius
 	var up := Vector3.UP * cos(along) + _heading * sin(along)
-	return up * cos(side / RADIUS) + _right * sin(side / RADIUS)
+	return up * cos(side / PlanetMap.radius) + _right * sin(side / PlanetMap.radius)
 
 
 func _spot(s: float, x: float, y: float) -> Vector3:
-	return _out(s, _sway_at(s) + x) * (RADIUS + _height_at(s) + y)
+	return _out(s, _sway_at(s) + x) * (PlanetMap.radius + _height_at(s) + y)
 
 
 ## 앞(-Z)이 달리는 쪽, 위(Y)가 하늘. 비탈과 굽이를 따라 기운다.
@@ -739,7 +738,7 @@ func _pose(who: int, delta: float) -> void:
 	if state in ["fall", "lift"]:
 		# 길 아래 땅에 닿으면 땅속으로 꺼지지 않고 주저앉아 거품을 기다린다. 닿기 전에 몸을 바로 세운다.
 		var flat := PlanetMap.from_sphere(at)
-		var above: float = at.length() - RADIUS - maxf(stage.world.height_at(flat.x, flat.y), stage.world.level - 1.5)
+		var above: float = at.length() - PlanetMap.radius - maxf(stage.world.height_at(flat.x, flat.y), stage.world.level - 1.5)
 		if above < 7.0:
 			turn = turn.orthonormalized().slerp(_frame(one["s"], one["x"]), 1.0 - smoothstep(0.5, 7.0, above))
 		if above < 0.0:

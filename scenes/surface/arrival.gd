@@ -7,7 +7,6 @@ signal showed(what: String)         ## "place" 명물, "friend" 이웃
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const PLACE_SECONDS := 5.2
 const FRIEND_SECONDS := 2.8
 const AROUND := 0.5                 ## 명물을 비추며 도는 각도(라디안)
@@ -82,7 +81,7 @@ func _look() -> void:
 ## 명물이 화면 아래 삼분의 이를 채우고, 위쪽 하늘에는 이름이 들어간다
 func _place_shot() -> Dictionary:
 	var way := PlanetMap.normal_at(_world.landmark.x, _world.landmark.y)
-	var foot: Vector3 = way * (RADIUS + _world.height_at(_world.landmark.x, _world.landmark.y))
+	var foot: Vector3 = way * (PlanetMap.radius + _world.height_at(_world.landmark.x, _world.landmark.y))
 	var tall := 14.0
 	var wide := 6.0
 	for skin: MeshInstance3D in _world.symbol.find_children("*", "MeshInstance3D", true, false):
@@ -105,7 +104,7 @@ func _friend_shot(person: Dictionary) -> Dictionary:
 	var flat: Vector2 = person["flat"]
 	var node: Node3D = person["node"]
 	var way := PlanetMap.normal_at(flat.x, flat.y)
-	var foot: Vector3 = way * (RADIUS + _world.height_at(flat.x, flat.y))
+	var foot: Vector3 = way * (PlanetMap.radius + _world.height_at(flat.x, flat.y))
 	var size: float = node.scale.x
 	var face := _lying(PlanetMap.to_sphere(flat.x + person["way"].x, flat.y + person["way"].y) - PlanetMap.to_sphere(flat.x, flat.y), way)
 	var side := _open_side(way, 20.0, face, 0.0, 0.7)
@@ -137,11 +136,11 @@ func _open_side(way: Vector3, far: float, want: Vector3, swing: float, most: flo
 		var room := 9.0
 		for lean: float in ([-swing, 0.0, swing] if swing > 0.0 else [0.0]):
 			for part: float in [0.4, 0.6, 0.8, 1.0]:
-				var spot := (way * RADIUS + side.rotated(way, lean) * far * part).normalized()
+				var spot := (way * PlanetMap.radius + side.rotated(way, lean) * far * part).normalized()
 				for wall: Dictionary in _walker.walls:
-					room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
+					room = minf(room, PlanetMap.radius * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
 				for hill: Dictionary in _world.scenery.hills:
-					room = minf(room, RADIUS * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.8)
+					room = minf(room, PlanetMap.radius * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.8)
 		var worth := minf(room, 4.0) * 1.2 + side.dot(sun) * 1.6 - absf(turn) * 0.7
 		if worth > best_worth:
 			best_worth = worth

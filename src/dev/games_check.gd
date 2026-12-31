@@ -637,7 +637,7 @@ func _behind_ground(game: Control) -> bool:
 		for step: int in range(1, 8):
 			var at := eye.lerp(spot, step / 8.0)
 			var flat := PlanetMap.from_sphere(at.normalized())
-			if at.length() < PlanetMap.RADIUS + world.foot_at(flat.x, flat.y):
+			if at.length() < PlanetMap.radius + world.foot_at(flat.x, flat.y):
 				return true
 	return false
 

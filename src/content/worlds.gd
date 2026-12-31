@@ -13,10 +13,10 @@ const Demo := preload("res://src/core/demo.gd")
 const WORLDS_PATH := "res://data/worlds/worlds.json"
 const STARGAZING_PATH := "res://data/worlds/stargazing.json"
 const HEROES_PATH := "res://data/heroes.json"
-const HEROES_ABROAD := {"ja": {"haru": "ハル", "bori": "ボリ", "nabi": "ナビ", "dalgrak": "ダルグラク", "kkomul": "コムル"},
-		"zh": {"haru": "哈鲁", "bori": "波莉", "nabi": "娜比", "dalgrak": "当啷", "kkomul": "咕咕"},
-		"tw": {"haru": "哈魯", "bori": "波莉", "nabi": "娜比", "dalgrak": "噹啷", "kkomul": "咕咕"},
-		"ru": {"haru": "Хару", "bori": "Бори", "nabi": "Наби", "dalgrak": "Дальграк", "kkomul": "Комуль"}}      ## 로마자를 쓰지 않는 말
+const HEROES_ABROAD := {"ja": {"haru": "ハル", "bori": "ボリ", "nabi": "ナビ", "dalgrak": "ダルグラク", "kkomul": "コムル", "moa": "モア"},
+		"zh": {"haru": "哈鲁", "bori": "波莉", "nabi": "娜比", "dalgrak": "当啷", "kkomul": "咕咕", "moa": "茉雅"},
+		"tw": {"haru": "哈魯", "bori": "波莉", "nabi": "娜比", "dalgrak": "噹啷", "kkomul": "咕咕", "moa": "茉雅"},
+		"ru": {"haru": "Хару", "bori": "Бори", "nabi": "Наби", "dalgrak": "Дальграк", "kkomul": "Комуль", "moa": "Моа"}}      ## 로마자를 쓰지 않는 말
 const POST_PATH := "res://data/post/deliveries.json"
 const EARTH := "sol.earth"
 
@@ -34,14 +34,17 @@ static func load_default() -> RefCounted:
 	var content: RefCounted = new()
 	var data: Dictionary = content._read(WORLDS_PATH)
 	var raw: Variant = JsonUtil.read_raw(WORLDS_PATH)["data"]
-	for at: int in range((data.get("worlds", []) as Array).size()):
-		# 이웃의 말은 다른 말로 볼 때도 우리말로 적은 소리와 뜻에서 글자와 음을 찾는다
-		for index: int in range((data["worlds"][at]["neighbours"] as Array).size()):
-			data["worlds"][at]["neighbours"][index]["song"] = raw["worlds"][at]["neighbours"][index]["word"]
-			data["worlds"][at]["neighbours"][index]["means"] = raw["worlds"][at]["neighbours"][index]["meaning"]
+	for shelf: String in ["worlds", "hidden"]:
+		for at: int in range((data.get(shelf, []) as Array).size()):
+			# 이웃의 말은 다른 말로 볼 때도 우리말로 적은 소리와 뜻에서 글자와 음을 찾는다
+			for index: int in range((data[shelf][at]["neighbours"] as Array).size()):
+				data[shelf][at]["neighbours"][index]["song"] = raw[shelf][at]["neighbours"][index]["word"]
+				data[shelf][at]["neighbours"][index]["means"] = raw[shelf][at]["neighbours"][index]["meaning"]
 	for world: Dictionary in data.get("worlds", []):
 		content._worlds[world["id"]] = world
 		content._order.append(world["id"])
+	for world: Dictionary in data.get("hidden", []):
+		content._worlds[world["id"]] = world          # 숨은 행성은 다니는 곳의 차례(world_ids)에 들지 않는다
 	for place: Dictionary in data.get("waypoints", []):
 		content._waypoints[place["id"]] = place
 	content._skies = content._read(STARGAZING_PATH).get("skies", {})
@@ -159,12 +162,12 @@ func found(id: String) -> Dictionary:
 	return world(id).get("found", {"name": Say.t("물건"), "items": []})
 
 
-## 그곳의 이웃 다섯. 지구에는 국장님과, 고르지 않은 주인공 넷이 있다(hero 칸에 id 가 있다).
+## 그곳의 이웃 다섯. 지구는 여섯으로, 국장님과, 고르지 않은 주인공 다섯이 있다(hero 칸에 id 가 있다).
 func neighbours(id: String, hero_id: String = "") -> Array:
 	var result: Array = world(id).get("neighbours", []).duplicate(true)
 	if id == EARTH:
 		for other: String in _hero_order:
-			if other != hero_id and result.size() < 5:
+			if other != hero_id:
 				var hero_data: Dictionary = _heroes[other]
 				result.append({"name": hero_data["name"], "word": hero_data["word"], "meaning": hero_data["meaning"],
 						"hello": hero_data["hello"], "talk": hero_data["talk"], "mood": hero_data.get("mood", "happy"), "hero": other})

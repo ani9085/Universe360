@@ -4,6 +4,8 @@ extends "res://scenes/games/game_sheet.gd"
 ## 길은 파친스키-비타 위치에너지 -GM/(r - rs) 로 셈한다. 뉴턴 중력을 조금 고쳐, 블랙홀 가까이에서 길이 심하게 휘고
 ## 지평선에 붙들리는 모습을 흉내 내는 방법이다. 화면의 자는 블랙홀마다 실제 크기에 맞춰 적는다.
 
+const Demo := preload("res://src/core/demo.gd")
+
 const RS := 46.0                          ## 슈바르츠실트 반지름(픽셀)
 const LIGHT := 1500.0                     ## 화면 속 빛의 빠르기(픽셀/초)
 const PULL := 0.5 * LIGHT * LIGHT * RS    ## GM = c² rs / 2
@@ -35,6 +37,7 @@ var _own_clock := 0.0
 var _far_clock := 0.0
 var _red := 1.0
 var _frozen := false
+var _swallowed := 0             ## 블랙홀이 삼킨 편지
 var _grid: Array = []
 var _solar := 10.0
 var _head: Label
@@ -207,7 +210,11 @@ func _fly(delta: float) -> void:
 	if _frozen:
 		_red = maxf(_red - delta * 0.9, 0.0)
 		if _clock > 2.2:
-			_miss(Say.t("사건의 지평선에 닿았어요. 밖에서 보면 편지는 거기서 점점 붉고 어두워지며 멈춘 것처럼 보여요."))
+			var words := Say.t("사건의 지평선에 닿았어요. 밖에서 보면 편지는 거기서 점점 붉고 어두워지며 멈춘 것처럼 보여요.")
+			_swallowed += 1
+			if _swallowed % 2 == 0 and not Demo.on:
+				words = Say.t("또 삼켜졌어요. 그런데 안쪽에서 누가 '고마워요!' 하고 대답한 것 같아요.")
+			_miss(words)
 		return
 	var steps := maxi(int(round(delta / STEP)), 1)
 	for _step: int in range(steps):

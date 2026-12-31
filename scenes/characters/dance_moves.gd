@@ -331,6 +331,29 @@ static func strike(id: String, b: float, p: Pose) -> void:
 			p.out(0.9 + 0.5 * sin(TAU * b), 0.9 - 0.5 * sin(TAU * b))
 			p.head = Vector3(0, 0, -0.26 * swing)
 			p.kick(0.2 * swing, -0.2 * swing)
+		"moa":
+			# 봉투에 귀를 대고, 등 뒤에 감추고 딴청, 두 손으로 쓱
+			var act := fposmod(b, 6.0)
+			if act < 2.0:
+				p.out(1.75, 0.15)
+				p.fwd(-0.85, 0.0)
+				p.head = Vector3(0.05, 0.12, -0.26 + 0.05 * sin(TAU * b))
+				p.roll = -0.05
+				p.tall = 0.02 * bounce
+			elif act < 4.0:
+				p.fwd(0.95, 0.95)
+				p.out(0.30, 0.30)
+				p.side = 0.07 * sin(PI * act)
+				p.roll = 0.09 * sin(PI * act)
+				p.head = Vector3(0.16, 0.55, 0.12 * sin(PI * act))
+				p.kick(0.25 * maxf(sin(PI * act), 0.0), 0.25 * maxf(-sin(PI * act), 0.0))
+			else:
+				var give := smoothstep(4.0, 4.35, act) * (1.0 - smoothstep(5.75, 6.0, act))
+				p.fwd(-1.15 * give, -1.15 * give)
+				p.out(-0.62 * give, -0.62 * give)
+				p.pitch = -0.10 * give
+				p.lift = 0.26 * absf(sin(PI * act)) * give
+				p.head = Vector3(-0.08 * give, 0, 0.10 * sin(PI * act))
 		"ember":
 			# 불똥이 톡, 톡, 퍽
 			var spit := fposmod(b, 4.0)

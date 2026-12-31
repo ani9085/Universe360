@@ -13,6 +13,7 @@ const Korean := preload("res://src/core/korean.gd")
 const NumberBoxes := preload("res://scenes/together/number_boxes.gd")
 const NamePlate := preload("res://scenes/together/name_plate.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
+const CardsPage := preload("res://scenes/together/cards_page.gd")
 const RanksPage := preload("res://scenes/together/ranks_page.gd")
 const Demo := preload("res://src/core/demo.gd")
 const LENGTHS: Array = [3, 5, 7]
@@ -64,12 +65,13 @@ static func my_hero() -> String:
 
 func _tab_names() -> Array:
 	if Demo.on:
-		return [["here", Say.t("한 화면에서")]]          # 다른 별로 떠나는 시합과 방은 정식 게임에 있다
+		return [["here", Say.t("한 화면에서")]]          # 다른 별로 떠나는 시합과 방, 엽서는 정식 게임에 있다
 	var out: Array = [["here", Say.t("한 화면에서")], ["wifi", Say.t("같은 와이파이에서")]]
 	if _main.net.awake():
 		out.append(["net", Say.t("인터넷으로")])
 	if _main.steam.awake():
 		out.append(["steam", Say.t("스팀 친구와")])
+	out.append(["cards", Say.t("엽서로")])
 	if _main.net.awake():
 		out.append(["ranks", Say.t("순위표")])
 	return out
@@ -91,6 +93,7 @@ func show_tab(tab: String) -> void:
 		"net": _show_net()
 		"steam": _show_steam()
 		"ranks": _page.add_child(RanksPage.new().setup(_main, _mine))
+		"cards": _page.add_child(CardsPage.new().setup(_main))
 		_: _show_here()
 
 

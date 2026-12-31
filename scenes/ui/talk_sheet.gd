@@ -24,6 +24,7 @@ const Alien := preload("res://src/content/alien.gd")
 const Line := preload("res://scenes/ui/alien_line.gd")
 const TongueSheet := preload("res://scenes/ui/tongue_sheet.gd")
 const Greetings := preload("res://src/content/greetings.gd")
+const Hearing := preload("res://src/content/hearing.gd")
 const FirstEnvelope := preload("res://scenes/ui/first_envelope.gd")
 const MemoryEnvelope := preload("res://scenes/ui/memory_envelope.gd")
 const MarkPick := preload("res://scenes/ui/mark_pick.gd")
@@ -50,7 +51,7 @@ var stops_walk := true
 ## 화면이 작은 기기에서는 이야기하는 내내 미룬다. 종이 위로 둘의 얼굴만 남기기 위해서다.
 var quiet_toasts: bool:
 	get:
-		return _small or _handed or _page in ["first", "understood", "hand", "letter", "mark", "lost"]
+		return _small or _handed or _page in ["first", "understood", "hand", "letter", "mark", "lost", "hear"]
 var opens_map: bool:           ## 이야기하다가 바로 지도를 펴도 되는가. 편지를 주고받는 중에는 마저 읽게 한다
 	get:
 		return _page == "talk"
@@ -80,6 +81,22 @@ var _recorded := false         ## 이번 이야기에서 인사를 적었다
 
 
 func setup_talk(main: Node, place: String, index: int) -> void:
+	_build(main, place, index)
+	var greeted: bool = index in Schema.bond_of(main.session.state(), place)["greeted"]
+	if greeted:
+		_say(Say.t("첫 편지가 아직 여기 있어요. 가방에 넣어 갈래요?") if _gives_first() else _person["talk"])
+		_show_choices()
+		if not remembered.is_empty():
+			_extra.add_child(Ui.para(Say.t(Greetings.again(remembered)) % Korean.josa(_person["name"], "이"), LEFT, Ui.BODY, Ui.INK_SOFT))
+			gestured.emit.call_deferred("again:" + remembered)
+	elif not _how.is_empty() and Schema.bond_of(main.session.state(), place)["greeted"].is_empty():
+		_first_contact()
+	else:
+		_greet()
+
+
+## 말하는 이와 말, 할 일이 놓일 자리를 만든다
+func _build(main: Node, place: String, index: int) -> void:
 	_main = main
 	_where = place
 	_index = index
@@ -136,17 +153,6 @@ func setup_talk(main: Node, place: String, index: int) -> void:
 	line.add_child(shut)
 	if _small:
 		_main.read_quietly.call_deferred(true)      # 종이가 펼쳐진 다음에 둘레를 비운다
-	var greeted: bool = index in Schema.bond_of(session.state(), place)["greeted"]
-	if greeted:
-		_say(Say.t("첫 편지가 아직 여기 있어요. 가방에 넣어 갈래요?") if _gives_first() else _person["talk"])
-		_show_choices()
-		if not remembered.is_empty():
-			_extra.add_child(Ui.para(Say.t(Greetings.again(remembered)) % Korean.josa(_person["name"], "이"), LEFT, Ui.BODY, Ui.INK_SOFT))
-			gestured.emit.call_deferred("again:" + remembered)
-	elif not _how.is_empty() and Schema.bond_of(session.state(), place)["greeted"].is_empty():
-		_first_contact()
-	else:
-		_greet()
 
 
 ## 할 일이 셋이 넘고 두 줄로 나란히 놓아도 글이 다 들어가면 그렇게 놓는다. 글이 긴 말에서는 글자를 조금 줄인다.
@@ -292,7 +298,7 @@ func _say(words: String) -> void:
 		return
 	_last = Alien.speak(_where, Say.source(words), TongueSheet.lexicon(_main.session, _where))
 	_line.visible = true
-	_line.write(_last, _how)
+	_line.write(_last, _how, Line.TALL, Hearing.ripe(_where, _heard()))
 	_speech.say_in(_last, _how, words)
 
 
@@ -340,6 +346,152 @@ func _speak(entry: Dictionary) -> void:
 	_praise += 1
 	cheered.emit("wow")
 	_extra.add_child(Ui.para(Say.t("내가 '%s' 하고 말했어요.") % entry["text"], LEFT, Ui.SMALL, Ui.INK_SOFT))
+
+
+# ── 번역기를 끄고 듣기 ──
+
+func _heard() -> int:
+	return int(Schema.bond_of(_main.session.state(), _where)["heard"])
+
+
+## 지금 들을 수 있는 마디. 없으면 -1
+func _line_waiting() -> int:
+	return -1 if _how.is_empty() else Hearing.waiting(_where, _heard(), TongueSheet.lexicon(_main.session, _where))
+
+
+## 이웃이 배운 낱말로만 짧게 말한다. 번역은 나오지 않고, 무슨 뜻인지는 글자를 읽고 고른다.
+func _listen(step: int) -> void:
+	_page = "hear"
+	_main.read_quietly(true)
+	_links.visible = false
+	Ui.clear(_extra)
+	_speech.hush()
+	_speech.visible = false
+	var book := TongueSheet.lexicon(_main.session, _where)
+	_last = Hearing.told(_where, Hearing.lines(_where)[step][0], book)
+	_line.visible = true
+	_line.write(_last, _how, 40.0, Hearing.ripe(_where, Hearing.COUNT if step == Hearing.COUNT - 1 else step))
+	_sound(_last)
+	_extra.add_child(Ui.para(Say.t("번역기를 껐어요. 뭐라고 했을까요?"), LEFT, Ui.BODY, Ui.INK))
+	if _line.veiled() > 0:
+		_extra.add_child(Ui.para(Say.t("모르는 낱말은 눌러 봐요. 뜻이 보여요."), LEFT, Ui.SMALL, Ui.INK_SOFT))
+	var links := Ui.row(24)
+	links.add_child(Ui.link(Say.t("다시 듣기"), _again, Ui.SMALL))
+	links.add_child(Ui.link(Say.t("다음에 들을래요"), _stop_listening, Ui.SMALL))
+	_extra.add_child(links)
+	Ui.clear(_acts)
+	var first: Button
+	for meaning: String in Hearing.choices(_where, step, book):
+		var one := _wide(Ui.button(Say.t(meaning)))
+		one.set_meta("meaning", meaning)
+		one.pressed.connect(_guess.bind(step, meaning, one))
+		_acts.add_child(one)
+		if first == null:
+			first = one
+	Ui.focus(first)
+
+
+## 긴 말은 두 줄로 접히는 단추. 한 낱말만 아래로 떨어지지 않게 두 줄의 길이가 가장 비슷한 곳에서 나눈다
+func _wide(button: Button) -> Button:
+	const WIDTH := 430.0
+	var words := button.text
+	var font := button.get_theme_font("font")
+	var tall := button.get_theme_font_size("font_size")
+	var long := func(part: String) -> float: return font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x
+	if long.call(words) > WIDTH - 56.0:
+		var best := long.call(words) as float
+		for at: int in range(1, words.length() - 1):
+			if words[at - 1] in [" ", "、", "，"]:
+				var most: float = maxf(long.call(words.left(at).strip_edges()), long.call(words.substr(at)))
+				if words[at - 2] in [",", ":"]:          # 쉼표 다음이면 조금 덜 고르더라도 거기서 나눈다
+					most *= 0.8
+				if most < best:
+					best = most
+					button.text = words.left(at).strip_edges() + "\n" + words.substr(at)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.custom_minimum_size.x = WIDTH
+	return button
+
+
+func _stop_listening() -> void:
+	Ui.clear(_extra)
+	_links.visible = true
+	_say(_person["talk"])
+	_show_choices()
+
+
+func _guess(step: int, meaning: String, button: Button) -> void:
+	if meaning != Hearing.lines(_where)[step][1]:
+		# 틀린 것이 아니라 아직 덜 들린 것이다. 이웃이 낱말마다 쉬어 가며 다시 말하고, 그때마다 뜻이 보인다
+		button.disabled = true
+		cheered.emit("calm")
+		_say_slowly()
+		return
+	var before := Hearing.ripe(_where, step)
+	_main.session.dispatch({"type": "HEAR", "place_id": _where, "step": step})
+	Sfx.play("stamp")
+	cheered.emit("love" if step == Hearing.COUNT - 1 else "happy")
+	_line.lift()
+	Ui.clear(_extra)
+	Ui.clear(_acts)
+	_extra.add_child(Ui.letter(Say.t(meaning), LEFT, 38))
+	if step == Hearing.COUNT - 1:
+		_answer_back()
+		return
+	var fresh: Array = []
+	for word: Dictionary in _last["words"]:
+		if word["known"] and word["means"] not in before and word["gloss"] not in fresh:
+			fresh.append(word["gloss"])
+	if not fresh.is_empty():
+		_extra.add_child(Ui.para(Say.t("이제 뜻이 없어도 읽는 낱말: %s") % ", ".join(fresh), LEFT, Ui.SMALL, Ui.INK_SOFT))
+	_finish_listening()
+
+
+func _finish_listening() -> void:
+	var done := Ui.action(Say.t("다른 이야기 하기"), _stop_listening)
+	_acts.add_child(done)
+	Ui.focus(done)
+
+
+## 낱말마다 쉬어 가며 다시 말한다. 소리가 닿은 낱말부터 뜻이 보인다.
+func _say_slowly() -> void:
+	var slow: Dictionary = _last.duplicate(true)
+	for index: int in range(slow["beats"].size()):
+		var beat: Dictionary = slow["beats"][index]
+		beat["rest"] = float(beat["rest"]) * 1.5
+		if index + 1 < slow["beats"].size() and slow["beats"][index + 1]["word"] != beat["word"]:
+			beat["rest"] += 0.35
+	_sound(slow)
+	var voice: Node = _speech.utterer()
+	if not voice.reached.is_connected(_line.lift):
+		voice.reached.connect(_line.lift)
+		voice.over.connect(func() -> void: voice.reached.disconnect(_line.lift), CONNECT_ONE_SHOT)
+
+
+## 마지막 한마디를 알아들었다. 이번에는 내가 이곳 말로 대답한다. 어느 대답이나 통한다.
+func _answer_back() -> void:
+	_extra.add_child(Ui.para(Say.t("번역기 없이 알아들었어요! 이번에는 이곳 말로 대답해 볼까요?"), LEFT, Ui.BODY, Ui.INK_SOFT))
+	var first: Button
+	for reply: Array in Hearing.REPLIES:
+		var spoken := Hearing.told(_where, reply[0], TongueSheet.lexicon(_main.session, _where))
+		var one := Ui.button(" ".join(spoken["words"].map(func(word: Dictionary) -> String: return word["text"])), _answer.bind(spoken, reply[1]))
+		_acts.add_child(one)
+		if first == null:
+			first = one
+	Ui.focus(first)
+
+
+func _answer(spoken: Dictionary, meaning: String) -> void:
+	_last = spoken
+	_line.write(_last, _how, 40.0)
+	_speech.utterer().play(_last, _how["voice"], str(_main.session.captain_id()), 1.25)
+	gestured.emit("echo")
+	cheered.emit("love")
+	Ui.clear(_extra)
+	Ui.clear(_acts)
+	_extra.add_child(Ui.letter(Say.t(meaning), LEFT, 38))
+	_extra.add_child(Ui.para(Say.t("번역기는 꺼져 있었어요. 그래도 둘 다 알아들었어요."), LEFT, Ui.BODY, Ui.INK_SOFT))
+	_finish_listening()
 
 
 ## 처음 배운 말 한마디.
@@ -422,6 +574,9 @@ func _show_choices(all: bool = false) -> void:
 		_acts.add_child(Ui.button(Say.t("다른 이야기 하기"), _show_choices.bind(true)))
 		Ui.focus(first)
 		return
+	var step := _line_waiting()
+	if step >= 0:
+		_acts.add_child(Ui.button(Say.t("번역기 끄고 듣기"), _listen.bind(step)))
 	var wish: Dictionary = session.worlds.wish(_where)
 	if not wish.is_empty() and not bond["gift"] and int(wish.get("from", 0)) == _index:
 		_acts.add_child(Ui.button(Say.t("부탁 듣기"), _show_wish))
@@ -691,8 +846,7 @@ func _read_lost(letter: Dictionary, to: String) -> void:
 
 ## 존댓말을 쓰는 이웃인가. 첫인사의 말끝으로 안다
 func _polite() -> bool:
-	var hello: String = Say.source(str(_person["hello"])).rstrip(" .!?…~'")
-	return hello.ends_with("요") or hello.ends_with("니다")
+	return Alien.formal(Say.source(str(_person["hello"])))
 
 
 ## 답장을 건넨 이웃이 놀자고 하는 말

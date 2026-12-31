@@ -132,7 +132,7 @@ static func _make_hoop() -> MeshInstance3D:
 
 func _out(along: float, side: float) -> Vector3:
 	var up := Vector3.UP * cos(along) + _heading * sin(along)
-	return up * cos(side / PlanetMap.RADIUS) + _right * sin(side / PlanetMap.RADIUS)
+	return up * cos(side / PlanetMap.radius) + _right * sin(side / PlanetMap.radius)
 
 
 func _ground(along: float, side: float) -> float:
@@ -144,7 +144,7 @@ func _ground(along: float, side: float) -> float:
 func _over(along: float, side: float) -> float:
 	var most := -INF
 	for ahead: float in [0.0, 6.0, 12.0]:
-		most = maxf(most, _ground(minf(along + ahead / PlanetMap.RADIUS, TAU), side))
+		most = maxf(most, _ground(minf(along + ahead / PlanetMap.radius, TAU), side))
 	return most
 
 
@@ -153,7 +153,7 @@ func _ahead_at(along: float) -> Vector3:
 
 
 func _spot(along: float, side: float, high: float) -> Vector3:
-	return _out(along, side) * (PlanetMap.RADIUS + high)
+	return _out(along, side) * (PlanetMap.radius + high)
 
 
 ## 앞(-Z)이 날아가는 쪽, 위(Y)가 하늘
@@ -174,7 +174,7 @@ func play(delta: float) -> void:
 	_climb = lerpf(_climb, RISE if up else (SINK * (1.6 if held.has("down") else 1.0)), 1.0 - exp(-delta * 2.6))
 	_slide = lerpf(_slide, pull * SLIDE, 1.0 - exp(-delta * 4.0))
 	var before := _along
-	_along += SPEED * slow * delta / PlanetMap.RADIUS * lerpf(0.35, 1.0, _lift)
+	_along += SPEED * slow * delta / PlanetMap.radius * lerpf(0.35, 1.0, _lift)
 	_side = clampf(_side + _slide * delta, -24.0, 24.0)
 	_high += _climb * delta
 	var ground := _ground(_along, _side)
@@ -210,7 +210,7 @@ func _teach() -> void:
 
 ## 친구는 다음 고리를 향해 30 m 앞을 난다.
 func _fly_guide() -> void:
-	var along := minf(_along + 34.0 / PlanetMap.RADIUS, TAU - 0.02)
+	var along := minf(_along + 34.0 / PlanetMap.radius, TAU - 0.02)
 	var last := {"along": 0.0, "side": 0.0, "high": 8.0}
 	var next := {"along": TAU, "side": 0.0, "high": 8.0}
 	for hoop: Dictionary in _hoops:
@@ -295,7 +295,7 @@ func _aim(delta: float) -> void:
 ## 한 바퀴를 돌아 착륙장에 내려앉는다.
 func _come_down(delta: float) -> void:
 	_down += delta
-	_along = minf(_along + SPEED * delta / PlanetMap.RADIUS * 0.8, TAU)
+	_along = minf(_along + SPEED * delta / PlanetMap.radius * 0.8, TAU)
 	var pull := 1.0 - exp(-delta * 3.0)
 	_side = lerpf(_side, 0.0, pull)
 	_slide = lerpf(_slide, 0.0, pull)

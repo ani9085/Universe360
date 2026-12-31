@@ -17,7 +17,10 @@ const CELL := Vector2(20, 24)
 const GAP := 4.0
 const SIDE := 16.0
 
+const Guests := preload("res://src/content/home_guests.gd")
+
 var id := ""                      ## 지금 목표로 꽂은 곳
+var wish := false                 ## 목표 대신 손님의 부탁을 적고 있다
 var _words := ""
 var _cells := 0
 var _ready_to_go := false
@@ -35,8 +38,21 @@ func setup(callback: Callable) -> Button:
 
 
 ## 값이 달라진 때에만 다시 셈한다. shown: 이 화면에서 보여 줄지
-func refresh(session: RefCounted, state: Dictionary, shown: bool) -> void:
+func refresh(session: RefCounted, state: Dictionary, shown: bool, own: bool = false) -> void:
 	id = Goal.of(state)
+	var guest: Dictionary = state["home"].get("guest", {}) if own else {}
+	wish = shown and not guest.is_empty() and not guest["done"]
+	if wish:
+		visible = true
+		var seen := "wish|%s|%s|%s" % [str(guest["need"]), str(state["home"]["things"]) + str(state["home"]["lines"]), Say.tongue]
+		if seen == _seen:
+			return
+		_seen = seen
+		_ready_to_go = session.home.granted(state) >= 0
+		_words = Say.tight(Guests.task(guest["need"]))
+		tooltip_text = Say.t("손님에게 가기")
+		queue_redraw()
+		return
 	visible = shown and not id.is_empty()
 	if not visible:
 		return
@@ -59,8 +75,10 @@ func _draw() -> void:
 	CardRack.pin(self, Vector2(SIDE + 11.0, middle - 1.0), 1.5)
 	var from := SIDE + 34.0
 	var right := size.x - SIDE
-	if _ready_to_go:
-		var now := Say.t("떠날 수 있어요")
+	if wish and not _ready_to_go:
+		right += 14.0
+	elif _ready_to_go:
+		var now := Say.t("다 됐어요") if wish else Say.t("떠날 수 있어요")
 		var bold := Ui.font("bold")
 		var wide := bold.get_string_size(now, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL).x
 		right -= wide

@@ -288,7 +288,7 @@ func _build_earth(ids: Array) -> void:
 	var line: Array = ids.slice(1) + [ids[0]]
 	for index: int in range(line.size()):
 		var figure := _figure(line[index], {"seed": index * 1.9})
-		var way := _yard(-1.45 + index * 1.42, 4.3 - absf(index - 2.0) * 0.12)
+		var way := _yard(-1.5 + index * 1.18, 4.3 - absf(index - 2.5) * 0.12)
 		_earth.stand(figure, way, FRONT)
 		if index == line.size() - 1:
 			_walker = figure

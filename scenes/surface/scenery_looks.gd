@@ -28,6 +28,7 @@ const LOOKS := {
 	"polaris.isle": {"hill": ["#8796a8", "#ffffff", 0.44], "bank": ["#dfe8f0", "#a5b4c3"], "bridge": "#a5683c", "frozen": ["#79a9cc", "#eef7fc"], "ice": ["#8fc3e0", "#ffffff"]},
 	"betelgeuse.isle": {"hill": ["#d98a5e", "#ffe2b8", 0.60], "bank": ["#f6d3a4", "#cf9264"], "bridge": "#a34a32", "cream": ["#d8532f", "#ffd7a0"]},
 	"psr1257.c": {"hill": ["#56666e", "#a9c2bd", 0.64], "bank": ["#7c8c8f", "#4c5a60"], "bridge": "#c9a06a", "water": ["#122a38", "#4f9a94"]},
+	"maker.desk": {"hill": ["#cfd6cf", "#ffffff", 0.60], "bank": ["#f2ead6", "#b9ad92"], "bridge": "#d6a23c", "ink": ["#1b2a55", "#5f7fc8"], "stars": ["#182350", "#a9c0f2"]},
 	"andromeda.library": {"hill": ["#cdb892", "#fdf6e4", 0.60], "bank": ["#efe2c4", "#bfa77c"], "bridge": "#7c4a30", "ink": ["#141a30", "#5a6fa8"]},
 }
 

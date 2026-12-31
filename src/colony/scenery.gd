@@ -6,14 +6,16 @@ extends RefCounted
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Own := preload("res://src/content/own_world.gd")
+const Maker := preload("res://src/content/maker.gd")
 
-const RADIUS := 160.0            ## 행성 반지름. 화면의 PlanetMap.RADIUS 와 같다
+const USUAL := 160.0             ## 행성 반지름(m). 화면의 PlanetMap.USUAL 과 같다
 const HALF := 256.0
 const CELL := 16.0
 const GRID := 32
 const STEP := 8.0                ## 강길을 찾는 격자
 const SPAN := 30                 ## 가운데에서 격자 끝까지의 칸 수(240 m)
 const LIP := 3.0                 ## 강둑의 너비
+const FOOT_ROOM := 7.0           ## 산기슭에서 시설의 가운데까지 비워 둘 거리(m)
 
 ## 산의 꼴: peak 뾰족한 산, snow 눈 덮인 산, volcano 화산, dome 둥근 산(구름·베개), mesa 윗면이 납작한 산, shield 넓고 낮은 화산, fold 접은 산
 ## 강의 꼴: water 물, methane 메탄, lava 용암, cream 구름·실·밀랍처럼 뽀얀 것, stars 별빛, ink 먹물, dry 마른 강바닥, ice 빙하, frozen 언 강
@@ -44,6 +46,7 @@ const PLANS := {
 	"betelgeuse.isle": {"hills": ["dome", 9], "streams": ["cream"]},
 	"psr1257.c": {"hills": ["peak", 8], "streams": ["water"], "sea": 215.0},
 	"andromeda.library": {"hills": ["fold", 9], "streams": ["ink"]},
+	"maker.desk": {"hills": ["fold", 22], "streams": ["ink", "stars"], "hamlets": 7},
 }
 ## 진짜 외계행성은 날씨마다
 const CLIMATES := {
@@ -71,6 +74,12 @@ const WIDE := {"ice": 23.0, "dry": 12.0, "frozen": 11.0, "cream": 11.0, "lava": 
 const TALL := {"peak": 0.66, "snow": 0.70, "volcano": 0.60, "dome": 0.52, "mesa": 0.44, "shield": 0.42, "fold": 0.64}
 
 static var _cache: Dictionary = {}
+static var _radius := USUAL        ## 자리를 짜는 동안만 그 행성의 반지름이다. 규칙이 다른 행성을 셈할 때는 늘 USUAL
+
+
+## 행성의 반지름(m). 숨은 행성만 두 배 크다
+static func radius_of(place: String) -> float:
+	return Maker.RADIUS if place == Maker.PLACE else USUAL
 
 
 static func plan(place: String) -> Dictionary:
@@ -82,16 +91,17 @@ static func plan(place: String) -> Dictionary:
 
 
 ## {hills: [{flat, radius, high, kind}], streams: [{kind, points, wide, lake}], bridges: [{flat, way, long, stream}],
-##  cottages: [{flat, door, size}], cells: {칸 번호: true}, stands: {wheel: 평면 좌표, road: 평면 좌표, road_way: 문 뒤쪽, rack: 지구 우체국의 편지 분류대, cells: {칸 번호: true}}}
+##  cottages: [{flat, door, size}], cells: {칸 번호: true}, stands: {wheel: 평면 좌표, road: 평면 좌표, road_way: 문 뒤쪽, rack: 지구 우체국의 편지 분류대, gate: 별문의 짝문, cells: {칸 번호: true}}}
 static func of(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
 	var key := "%s|%d|%d|%d" % [Own.key(place), seed, version, count]
 	if _cache.has(key):
 		return _cache[key]
-	var made := {"hills": [], "streams": [], "bridges": [], "cottages": [], "cells": {}, "stands": {"wheel": Vector2.INF, "road": Vector2.INF, "road_way": Vector2.ZERO, "rack": Vector2.INF, "cells": {}}}
+	var made := {"hills": [], "streams": [], "bridges": [], "cottages": [], "cells": {}, "stands": {"wheel": Vector2.INF, "road": Vector2.INF, "road_way": Vector2.ZERO, "rack": Vector2.INF, "gate": Vector2.INF, "cells": {}}}
 	var wish := plan(place)
 	if wish.is_empty():
 		_cache[key] = made
 		return made
+	_radius = radius_of(place)
 	var random := RandomNumberGenerator.new()
 	random.seed = Terrain.hash32(seed ^ Terrain.hash_string(place) ^ 0x5CE4E ^ (version * 101))
 	var here := _village(place, seed, version, count, deposits)
@@ -101,11 +111,15 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 	_raise_hills(made, here, wish["hills"], random)
 	for index: int in range(wish["streams"].size()):
 		_lead_stream(made, here, str(wish["streams"][index]), index, random)
-	_settle(made, here, random, 0 if place == Own.PLANET else (2 if Exo.has(place) else 3))      # 내 행성에는 이웃 마을이 없다
+	_settle(made, here, random, 0 if place == Own.PLANET else (2 if Exo.has(place) else int(wish.get("hamlets", 3))))      # 내 행성에는 이웃 마을이 없다
 	made["cells"] = _cells(made)
-	_reserve_stands(made, here, Terrain.buildable_mask(place, seed, version))
+	_reserve_stands(made, here, Terrain.buildable_mask(place, seed, version), ["wheel", "road", "yard"] if place == Own.PLANET else ["wheel", "road", "yard", "gate"])
 	if place == "sol.earth" and here["landmark"] != Vector2.INF:
 		_reserve_rack(made, here, Terrain.buildable_mask(place, seed, version))
+	_close_feet(made)
+	for pile: Vector2 in here["piles"]:      # 강가에 놓인 더미도 캘 수 있어야 한다. 막아 두면 눈앞에 두고도 채굴기를 짓지 못한다
+		made["cells"].erase(_cell_at(pile))
+	_radius = USUAL
 	_cache[key] = made
 	return made
 
@@ -115,20 +129,20 @@ static func cells(place: String, seed: int, version: int, count: int, deposits: 
 	return of(place, seed, version, count, deposits)["cells"]
 
 
-## 행성 돌림판, 별길 문, 놀이 보따리가 있어서 시설을 지을 수 없는 칸 {칸 번호: true}
+## 행성 돌림판, 별길 문, 놀이 보따리, 짝문의 자리라서 시설을 지을 수 없는 칸 {칸 번호: true}
 static func stand_cells(place: String, seed: int, version: int, count: int, deposits: Array) -> Dictionary:
 	return of(place, seed, version, count, deposits)["stands"]["cells"]
 
 
-## 착륙장을 둘러싼 열두 칸 가운데 돌림판 한 칸, 별길 문과 그 뒤로 떠 있는 봉투 계단 두 칸, 놀이 보따리를 펴 둔 멍석 한 칸을 맡아 둔다.
+## 착륙장을 둘러싼 열두 칸 가운데 돌림판 한 칸, 별길 문과 그 뒤로 떠 있는 봉투 계단 두 칸, 놀이 보따리를 펴 둔 멍석 한 칸, 내 행성에서 짝문을 부치면 세울 한 칸을 맡아 둔다.
 ## 내려서면 돌림판은 왼쪽 앞, 문은 오른쪽 앞에 보이는 칸부터 본다. 마을로 가는 길을 막지 않는 칸을 먼저 고른다.
-static func _reserve_stands(made: Dictionary, here: Dictionary, mask: PackedByteArray) -> void:
-	const ASIDE := {"wheel": -64.0, "road": 64.0, "yard": -96.0}
+static func _reserve_stands(made: Dictionary, here: Dictionary, mask: PackedByteArray, wants: Array) -> void:
+	const ASIDE := {"wheel": -64.0, "road": 64.0, "yard": -96.0, "gate": 118.0}
 	var stands: Dictionary = made["stands"]
 	var taken: Dictionary = made["cells"].duplicate()
 	for pile: Vector2 in here["piles"]:
 		taken[_cell_at(pile)] = true
-	for what: String in ["wheel", "road", "yard"]:
+	for what: String in wants:
 		var toward: Vector2 = (here["front"] as Vector2).rotated(deg_to_rad(ASIDE[what]))
 		var best: Array = []
 		var least := INF
@@ -184,13 +198,13 @@ static func normal(flat: Vector2) -> Vector3:
 	var reach := flat.length()
 	if reach < 0.0001:
 		return Vector3.UP
-	var sine := sin(reach / RADIUS)
-	return Vector3(flat.x / reach * sine, cos(reach / RADIUS), flat.y / reach * sine)
+	var sine := sin(reach / _radius)
+	return Vector3(flat.x / reach * sine, cos(reach / _radius), flat.y / reach * sine)
 
 
 ## 둥근 땅 위의 거리(m)
 static func gap(a: Vector2, b: Vector2) -> float:
-	return RADIUS * normal(a).angle_to(normal(b))
+	return _radius * normal(a).angle_to(normal(b))
 
 
 # ───────────────────────── 마을이 쓰는 자리 ─────────────────────────
@@ -249,9 +263,9 @@ static func _raise_hills(made: Dictionary, here: Dictionary, wish: Array, random
 		elif near and tries < 2800:
 			flat = Vector2.from_angle(random.randf() * TAU) * random.randf_range(74.0, 175.0)
 		else:
-			flat = Vector2.from_angle(random.randf() * TAU) * acos(clampf(1.0 - 2.0 * random.randf(), -0.985, 0.6)) * RADIUS
+			flat = Vector2.from_angle(random.randf() * TAU) * acos(clampf(1.0 - 2.0 * random.randf(), -0.985, 0.6)) * _radius
 		var reach := flat.length()
-		if reach < radius + 34.0 or reach > 470.0:
+		if reach < radius + 34.0 or reach > 470.0 * _radius / USUAL:
 			continue
 		# 바닷가에 반쯤 걸치면 물에 잠기므로, 뭍에 온전히 서거나 먼바다의 섬이 된다
 		if sea > 0.0 and reach + radius > sea - 14.0 and reach - radius < sea + 62.0:
@@ -468,8 +482,8 @@ static func _settle(made: Dictionary, here: Dictionary, random: RandomNumberGene
 	var made_hamlets := 0
 	while made_hamlets < hamlets and tries < 900:
 		tries += 1
-		var middle := Vector2.from_angle(random.randf() * TAU) * (random.randf_range(120.0, sea - 40.0) if sea > 0.0 else random.randf_range(130.0, 430.0))
-		if middle.length() > 480.0 or not _room_for_house(middle, made, here, 22.0, Vector2.INF):
+		var middle := Vector2.from_angle(random.randf() * TAU) * (random.randf_range(120.0, sea - 40.0) if sea > 0.0 else random.randf_range(130.0, 430.0 * _radius / USUAL))
+		if middle.length() > 480.0 * _radius / USUAL or not _room_for_house(middle, made, here, 22.0, Vector2.INF):
 			continue
 		made_hamlets += 1
 		var turn := random.randf() * TAU
@@ -485,9 +499,9 @@ static func _beside(middle: Vector2, way: float, long: float) -> Vector2:
 	var up := normal(middle)
 	var out := (Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT)
 	out = (out - up * out.dot(up)).normalized().rotated(up, way)
-	var at := (up * cos(long / RADIUS) + out * sin(long / RADIUS)).normalized()
+	var at := (up * cos(long / _radius) + out * sin(long / _radius)).normalized()
 	var side := Vector2(at.x, at.z)
-	return side.normalized() * acos(clampf(at.y, -1.0, 1.0)) * RADIUS
+	return side.normalized() * acos(clampf(at.y, -1.0, 1.0)) * _radius
 
 
 static func _room_for_house(flat: Vector2, made: Dictionary, here: Dictionary, room: float, own: Vector2) -> bool:
@@ -519,6 +533,19 @@ static func _room_for_house(flat: Vector2, made: Dictionary, here: Dictionary, r
 		if gap(flat, other["flat"]) < room + 7.0:
 			return false
 	return true
+
+
+## 산기슭에 바짝 붙은 칸도 막는다. 거기 지은 시설은 비탈에 반쯤 파묻힌다. 광물 더미는 늘 이보다 멀리 있다.
+## 돌림판이나 문의 자리가 옮겨지지 않도록 그것들을 다 고른 다음에 부른다.
+static func _close_feet(made: Dictionary) -> void:
+	for number: int in range(GRID * GRID):
+		if made["stands"]["cells"].has(number):
+			continue
+		var flat := _center(number % GRID, int(number / float(GRID)))
+		for hill: Dictionary in made["hills"]:
+			if gap(flat, hill["flat"]) < float(hill["radius"]) + FOOT_ROOM:
+				made["cells"][number] = true
+				break
 
 
 static func _cells(made: Dictionary) -> Dictionary:

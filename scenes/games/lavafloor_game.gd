@@ -88,7 +88,7 @@ func begin() -> void:
 func _at(col: float, row: float, high: float) -> Vector3:
 	var x := (col - (Lava.COLS - 1) * 0.5) * GAP
 	var z := (row - (Lava.ROWS - 1) * 0.5) * GAP
-	return Vector3(x, _level + high - (x * x + z * z) / (PlanetMap.RADIUS * 2.0), z)
+	return Vector3(x, _level + high - (x * x + z * z) / (PlanetMap.radius * 2.0), z)
 
 
 func _build() -> void:
@@ -96,7 +96,7 @@ func _build() -> void:
 	for x: int in range(-5, 6):
 		for z: int in range(-4, 5):
 			var at := Vector2(x / 5.0 * HALF.x, z / 4.0 * HALF.y)
-			_level = maxf(_level, stage.floor_at(at.x, at.y) + at.length_squared() / (PlanetMap.RADIUS * 2.0) + 0.5)
+			_level = maxf(_level, stage.floor_at(at.x, at.y) + at.length_squared() / (PlanetMap.radius * 2.0) + 0.5)
 	stage.world.clear_band(stage.to_flat(-HALF.x, 0.0), stage.to_flat(HALF.x, 0.0), HALF.y + 6.0)
 	stage.props.add_child(_pool())
 	var stones := ["crackrock", "sulfur", "crackrock", "sugarstone", "crackrock"]
@@ -107,7 +107,7 @@ func _build() -> void:
 		var rock: Node3D = Clay.prop(stones[step % stones.size()])
 		rock.scale = Vector3.ONE * (2.6 + 1.1 * fposmod(step * 0.618, 1.0)) * (0.62 if at.y > HALF.y * 0.6 else 1.0)
 		rock.rotation.y = step * 2.4
-		rock.position = Vector3(at.x, _level - at.length_squared() / (PlanetMap.RADIUS * 2.0) - 0.7, at.y)
+		rock.position = Vector3(at.x, _level - at.length_squared() / (PlanetMap.radius * 2.0) - 0.7, at.y)
 		stage.props.add_child(rock)
 	_swell = _make_swell()
 	_swell.visible = false
@@ -181,7 +181,7 @@ func _pool() -> MeshInstance3D:
 			tool.set_color(Color(clampf((1.0 - float(ring) / rings) * 5.0, 0.0, 1.0), 0, 0))
 			tool.set_uv(at)
 			tool.set_normal(Vector3.UP)
-			tool.add_vertex(Vector3(at.x, _level - at.length_squared() / (PlanetMap.RADIUS * 2.0), at.y))
+			tool.add_vertex(Vector3(at.x, _level - at.length_squared() / (PlanetMap.radius * 2.0), at.y))
 	for ring: int in range(rings):
 		for step: int in range(around):
 			var a := ring * around + step
@@ -237,7 +237,7 @@ func _show_swell() -> void:
 	var part := clampf(absf(x) / HALF.x, 0.0, 0.985)
 	var half := HALF.y * pow(1.0 - pow(part, 4.0), 0.25)
 	var tall := smoothstep(0.0, 0.7, since) * (1.0 - smoothstep(HALF.x - 7.0, HALF.x - 0.5, x))
-	_swell.position = Vector3(x, _level - x * x / (PlanetMap.RADIUS * 2.0) - 0.35, 0.0)
+	_swell.position = Vector3(x, _level - x * x / (PlanetMap.radius * 2.0) - 0.35, 0.0)
 	_swell.scale = Vector3(1.0, maxf(tall * 0.76, 0.05) * (1.0 + 0.06 * sin(lava.clock * 9.0)), half * 0.97)
 
 

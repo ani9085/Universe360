@@ -5,6 +5,7 @@ const Say := preload("res://src/core/say.gd")
 const JsonUtil := preload("res://src/core/json_util.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Own := preload("res://src/content/own_world.gd")
+const EARTH := "sol.earth"
 const DEFAULT_PATH := "res://data/balance/balance.json"
 
 var data: Dictionary = {}
@@ -353,6 +354,11 @@ func native_count(id: String = "") -> int:
 	if Exo.has(id):
 		return int(data.get("exo", {}).get("neighbours", 3))
 	return int(data.get("neighbours", {}).get("count", 5))
+
+
+## 인사할 수 있는 이웃 수. 지구에는 집이 다섯 채뿐이고, 여섯째는 우체국 옆에서 지낸다.
+func folk_count(id: String = "") -> int:
+	return native_count(id) + (1 if id == EARTH else 0)
 
 
 ## 한 곳에 숨은 물건 수.

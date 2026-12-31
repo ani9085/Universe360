@@ -109,11 +109,11 @@ func _exit_tree() -> void:
 
 func _out(along: float, side: float) -> Vector3:
 	var up := Vector3.UP * cos(along) + _heading * sin(along)
-	return up * cos(side / PlanetMap.RADIUS) + _right * sin(side / PlanetMap.RADIUS)
+	return up * cos(side / PlanetMap.radius) + _right * sin(side / PlanetMap.radius)
 
 
 func _spot(along: float, side: float, high: float) -> Vector3:
-	return _out(along, side) * (PlanetMap.RADIUS + high)
+	return _out(along, side) * (PlanetMap.radius + high)
 
 
 ## 앞(-Z)이 달리는 쪽, 위(Y)가 하늘
@@ -155,7 +155,7 @@ func _lay_road() -> void:
 	for row: int in range(rows):
 		var from := TAU * (row + 0.75) / (rows + 0.9)
 		for slot: int in range(each):
-			var along := from + slot * 3.7 / PlanetMap.RADIUS
+			var along := from + slot * 3.7 / PlanetMap.radius
 			var side := _lane(along)
 			var node := MeshInstance3D.new()
 			node.mesh = gem
@@ -233,7 +233,7 @@ func play(delta: float) -> void:
 			_run(delta)
 		"fall":
 			_speed = move_toward(_speed, 0.0, delta * 26.0)
-			_along += _speed * delta / PlanetMap.RADIUS
+			_along += _speed * delta / PlanetMap.radius
 			if _clock > 1.35:
 				_state = "run"
 				_clock = 0.0
@@ -266,7 +266,7 @@ func _run(delta: float) -> void:
 		drag += 9.0                                   # 길섶의 보드라운 얼음 가루
 		_side = clampf(_side, -ROAD - 1.4, ROAD + 1.4)
 	_speed = maxf(_speed - drag * delta, 5.0)
-	_along += _speed * delta / PlanetMap.RADIUS
+	_along += _speed * delta / PlanetMap.radius
 	var shaky := smoothstep(SLOW, 5.5, _speed)
 	_wobble = move_toward(_wobble, shaky, delta * (0.62 if shaky > _wobble else 0.8))
 	if _wobble > 0.97:
@@ -285,14 +285,14 @@ func _fall() -> void:
 
 
 func _wheel_on_screen() -> Vector2:
-	return stage.camera.unproject_position(_spot(_along + AHEAD / PlanetMap.RADIUS, _side, _wheel_high + WHEEL * 2.6))
+	return stage.camera.unproject_position(_spot(_along + AHEAD / PlanetMap.radius, _side, _wheel_high + WHEEL * 2.6))
 
 
 func _gather() -> void:
-	var here := _along + AHEAD / PlanetMap.RADIUS
+	var here := _along + AHEAD / PlanetMap.radius
 	var reach := 2.7 if easy else 2.1
 	for crystal: Dictionary in _crystals:
-		if crystal["got"] or absf(float(crystal["along"]) - here) * PlanetMap.RADIUS > 1.7 or absf(float(crystal["side"]) - _side) > reach:
+		if crystal["got"] or absf(float(crystal["along"]) - here) * PlanetMap.radius > 1.7 or absf(float(crystal["side"]) - _side) > reach:
 			continue
 		crystal["got"] = true
 		_got += 1
@@ -312,11 +312,11 @@ func _gather() -> void:
 
 
 func _dodge() -> void:
-	var here := _along + AHEAD / PlanetMap.RADIUS
+	var here := _along + AHEAD / PlanetMap.radius
 	for rock: Dictionary in _rocks:
 		var gap: float = _side - float(rock["side"])
 		var wide := 0.62 * float(rock["size"]) + 0.7
-		if rock["hit"] or absf(float(rock["along"]) - here) * PlanetMap.RADIUS > wide or absf(gap) > wide:
+		if rock["hit"] or absf(float(rock["along"]) - here) * PlanetMap.radius > wide or absf(gap) > wide:
 			continue
 		rock["hit"] = true
 		_speed *= 0.55
@@ -340,7 +340,7 @@ func _tell() -> void:
 
 func _pose(delta: float) -> void:
 	var soft := 1.0 - exp(-delta * 9.0) if delta > 0.0 else 1.0
-	var there := _along + AHEAD / PlanetMap.RADIUS
+	var there := _along + AHEAD / PlanetMap.radius
 	_wheel_high = maxf(lerpf(_wheel_high, _floor(there, _side), soft), _floor(there, _side))
 	_hero_side = lerpf(_hero_side, _side - LEFT, 1.0 - exp(-delta * 7.0) if delta > 0.0 else 1.0)
 	# 가파른 오르막에서 높이가 늦게 따라와 발이 묻히지 않게, 부드럽게 잇되 발밑보다 낮아지지는 않는다
@@ -376,7 +376,7 @@ func _pose(delta: float) -> void:
 
 ## 이웃은 앞에서 알갱이 길을 따라 달린다.
 func _lead(delta: float) -> void:
-	var along := minf(_along + lerpf(3.0, GUIDE, smoothstep(0.0, 1.0, _lift)) / PlanetMap.RADIUS, TAU + 0.02)
+	var along := minf(_along + lerpf(3.0, GUIDE, smoothstep(0.0, 1.0, _lift)) / PlanetMap.radius, TAU + 0.02)
 	var side := lerpf(-6.0, _lane(along), smoothstep(0.02, 0.24, along))
 	var hold := _hold(along, side)
 	_guest_up = _guest_up.slerp(hold[0], 1.0 - exp(-delta * 9.0) if delta > 0.0 else 1.0).normalized()
@@ -395,7 +395,7 @@ func _hill_between(ahead: float, eye_high: float) -> float:
 	var eye := _spot(along - 0.115, _eye_side + 6.4, eye_high + 12.4)
 	const SPARE := 1.2        # 땅 위로 남기는 틈(m)
 	var need := 0.0
-	for mark: Array in [[0.0, _hero_side, 3.4], [AHEAD / PlanetMap.RADIUS, _side, WHEEL]]:
+	for mark: Array in [[0.0, _hero_side, 3.4], [AHEAD / PlanetMap.radius, _side, WHEEL]]:
 		var there: float = along + float(mark[0])
 		var high: float = _floor(there, mark[1])
 		var spot := _spot(there, mark[1], high + float(mark[2]))
@@ -403,7 +403,7 @@ func _hill_between(ahead: float, eye_high: float) -> float:
 			var part := step / 12.0
 			var at := eye.lerp(spot, part)
 			var flat := PlanetMap.from_sphere(at.normalized())
-			var deep: float = PlanetMap.RADIUS + stage.world.foot_at(flat.x, flat.y) + SPARE - at.length()
+			var deep: float = PlanetMap.radius + stage.world.foot_at(flat.x, flat.y) + SPARE - at.length()
 			if deep > 0.0:
 				need = maxf(need, deep / (1.0 - part))
 	return need
@@ -437,12 +437,12 @@ func _aim(delta: float) -> void:
 ## 한 바퀴를 돌아 착륙장에 선다.
 func _come_home(delta: float) -> void:
 	var left := TAU - _along
-	_speed = maxf(minf(_speed, left * PlanetMap.RADIUS * 1.7), 2.4)
-	_along = minf(_along + _speed * delta / PlanetMap.RADIUS, TAU)
+	_speed = maxf(minf(_speed, left * PlanetMap.radius * 1.7), 2.4)
+	_along = minf(_along + _speed * delta / PlanetMap.radius, TAU)
 	_side = lerpf(_side, 0.0, 1.0 - exp(-delta * 2.5))
 	_slide = 0.0
 	_wobble = move_toward(_wobble, 0.0, delta)
-	if left * PlanetMap.RADIUS > 0.4:
+	if left * PlanetMap.radius > 0.4:
 		return
 	stage.land()
 	stage.camera.fov = 40.0
@@ -483,10 +483,10 @@ func auto_play(_delta: float) -> void:
 		return
 	if _speed < 20.0:
 		tap("act")
-	var here := _along + AHEAD / PlanetMap.RADIUS
-	var target := _lane(here + 7.0 / PlanetMap.RADIUS)
+	var here := _along + AHEAD / PlanetMap.radius
+	var target := _lane(here + 7.0 / PlanetMap.radius)
 	for rock: Dictionary in _rocks:
-		var gap: float = (float(rock["along"]) - here) * PlanetMap.RADIUS
+		var gap: float = (float(rock["along"]) - here) * PlanetMap.radius
 		if gap > -1.0 and gap < 20.0:
 			var clear: float = 0.62 * float(rock["size"]) + 1.8
 			if absf(target - float(rock["side"])) < clear:

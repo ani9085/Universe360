@@ -24,5 +24,5 @@ void fragment() {
 	vec3 inside = mix(paper, print, mark * 0.6 * smoothstep(0.02, 0.5, r));
 	inside = mix(inside, vec3(1.0, 0.93, 0.78) * 1.4, smoothstep(0.30, 0.0, r));
 	ALBEDO = r > 0.84 ? stripe : inside;
-	ALPHA = smoothstep(rim, rim - 0.02, r);
+	ALPHA *= smoothstep(rim, rim - 0.02, r);          // 곱해야 주인공을 가릴 때 비쳐 보이게(transparency) 할 수 있다
 }

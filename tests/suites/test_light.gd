@@ -188,6 +188,8 @@ static func _dates(t: RefCounted) -> void:
 		Say.use(tongue)
 		var words := LightSlip.day_words(day)
 		t.ok(words.contains("2035") and words.contains("6") and words.contains("5") and not words.contains("{"), "%s 로 적은 날짜: %s" % [tongue, words])
+		# 달은 몇 초 사이에도 1km쯤 움직인다. 1km까지 적으면 부치기 전과 후의 보관증이 달라 보인다(2026-12-31, 독일어)
+		t.eq(LightSlip.far(382842.4), LightSlip.far(382843.6), "%s 로 적은 달까지의 거리: %s" % [tongue, LightSlip.far(382842.4)])
 	Say.use("ko")
 	t.eq(LightSlip.day_words(day), "2035년 6월 5일", "우리말 날짜")
 	t.eq(LightSlip.far(384400.0), "38만 km", "달까지의 거리")

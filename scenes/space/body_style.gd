@@ -65,6 +65,7 @@ const STYLES := {
 	"psr1257.b": {"style": 0, "a": "#4c4f58", "b": "#696d77", "c": "#30333a", "seed": 6.2, "craters": 1.0},
 	"psr1257.c": {"style": 0, "a": "#3b4f58", "b": "#587079", "c": "#223038", "seed": 5.7, "air": 0.9, "air_color": "#7fe0b4"},
 	"psr1257.d": {"style": 0, "a": "#51475a", "b": "#6f637a", "c": "#342d3b", "seed": 7.9, "air": 0.8, "air_color": "#8fd8d0"},
+	"maker.desk": {"style": 0, "a": "#3f7f6b", "b": "#5a9a84", "c": "#e6ecd6", "seed": 1.4, "air": 0.5, "air_color": "#cfe8dc"},
 	"andromeda.library": {"style": 0, "a": "#dccaa0", "b": "#efe3c3", "c": "#a78b58", "seed": 2.5, "air": 0.5, "air_color": "#ffdfae"},
 }
 const DEFAULT_STYLE := {"style": 0, "a": "#8b8b8b", "b": "#b5b5b5", "c": "#565656", "seed": 0.5}

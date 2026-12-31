@@ -51,7 +51,7 @@ docs/               설계, 출처, 검증 기록, 원본 명세(spec/)
 - **Bond**: `{points, greeted[이웃 번호], gift, found[물건 번호], best(0~3), last_game, plays, gazed, danced, dug, spins, last_spin, yard{놀이: 1~3}}`
 - **Capsule**: `{text(60자까지), written, due, place_id}` · **mail**: 전한 편지 수 = 다음 편지의 번호
 - **light**: `{곳: {stamps[마음, 오늘, 만나면], who, sent, back, read, trips}}` — 빛 편지. `sent`와 `back`은 **진짜 날짜**(유닉스 초)이고 게임 시각이 아닙니다. 친구에게 상태를 보낼 때는 뺍니다
-- **home**: `{}` 또는 `{star, reach(0~4), tilt(0~3), moons(0~3), words, name, since, fuel_at, next, things[{id, kind, at[x, y (0.1m)], turn(0~23)}]}` — 내 별. 비어 있으면 아직 없음. `words`는 이름표와 같은 낱말 번호, `name`은 직접 적은 이름(친구에게 상태를 보낼 때는 비웁니다)
+- **home**: `{}` 또는 `{star, reach(0~4), tilt(0~3), moons(0~3), words, name, since, fuel_at, next, things[{id, kind, at[x, y (0.1m)], turn(0~23)}]}` — 내 별. 비어 있으면 아직 없음. `words`는 이름표와 같은 낱말 번호, `name`은 직접 적은 이름(친구에게 상태를 보낼 때는 비웁니다). 손님: `guest{from, who, need, again, done}`(비어 있으면 없음), `guest_at`(다음 손님이 올 수 있는 tick), `guest_last`(마지막에 온 마을), `book{마을: 다녀간 번}`. 부탁이 이루어졌는지는 저장하지 않고 `Home.granted(state)`가 놓인 모습에서 셈한다. 놀이 푯말: `plays[{id(푯말의 번호), kind("game" | "route" | "stars"), of, tier, ease(0~2), mark, spots[], fuel, tries, wins, top}]`(뜻은 `src/home/stand.gd`). 별문: `gate`(지을 재료를 냈는가), `gates[짝문이 선 마을]`(뜻은 `src/home/gates.gd`). 그림 엽서: `sent[부친 엽서의 번호]`, `friends[{id(답장의 번호), who, plate, tick}]`(다녀간 친구). 둘 다 예순넷까지
 - **first_letter**: 첫 편지의 봉투를 가방에 넣었는지. 국장님과 인사한 것과 따로 적습니다. 이 칸이 없는 v3 저장은 `Schema.normalize`가 채웁니다: 편지를 한 통이라도 전했거나 로켓이 지구를 떠나 있으면 `true`, 지구에 있고 0통이면 `false`(국장님이 다시 건넴). · **slips**: 받아 본 국장님의 쪽지 이름(`neighbour`, `lost`) · **lost**: 주소가 지워진 편지 `{held: 들고 있는 편지|"", asked{편지: [보여 줬지만 아니었던 곳]}, spent: 마지막 여행에 쓴 연료, done[주인을 찾은 편지], shelf: 분류대에 꽂은 수}`. 이 칸이 없는 저장은 `Schema.normalize`가 빈 것으로 채웁니다
 - **Colony**: `{id, body_id, seed, generator_version, inventory{}, capacity, buildings[], deposits[], research, upgrades[], autopilot}` — 천체당 1기지, `id == body_id`
 - **Building**: `{id("b<n>"), type, grid_x, grid_y, deposit_id|null}` · **Deposit**: `{id("d<n>"), resource(ore|ice|silicon), remaining, grid_x, grid_y}`
@@ -69,7 +69,7 @@ Session.jd_at(tick) -> float                   게임 시각의 율리우스일
 
 Navigation.quote(state, target_id) -> {ok, code, message, fuel, ticks, emergency, short, help, tip}     short: 모자란 채로 떠날 수 있다. help: 우체국이 내 주는 연료, tip: 그러려면 할 일
 Postage.giver / ready / stuck(state)           지금 든 편지를 맡긴 마을 / 거기서 할 일을 다 해 우표 도움을 받는지 / 같은 놀이만 되풀이해 국장님의 쪽지가 올 때인지
-Navigation.apply(state, command) -> Result     TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, RESUPPLY, SET_TARGET, SET_POSE
+Navigation.apply(state, command) -> Result     TRAVEL, CHOOSE_WAY, LAND, TAKEOFF, GATE(별문으로 건너가기. 땅에서 땅으로, 연료 0), RESUPPLY, SET_TARGET, SET_POSE
 Navigation.step(state) -> state
 Drift.is_adrift(state) -> bool                 가는 길에 연료가 떨어져 떠 있는지. 고를 때까지 남은 시간이 줄지 않는다
 
@@ -79,7 +79,19 @@ Bond.delivery(state) -> Dictionary             지금 들고 있는 편지
 Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 남은 tick
 Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 합
 
-Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL
+Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE, HOME_DIG, HOME_FIRE, HOME_HOST, HOME_THANK, HOME_BYE(손님 부르기, 선물 받기, 보내기), HOME_HANG, HOME_FILL, HOME_PLAY, HOME_TRY, HOME_PARCEL(놀이 걸기, 상자 채우기, 친구가 한 놀이, 손님이 한 놀이, 받은 꾸러미 싣기), HOME_GATE, HOME_JOIN, HOME_PART(별문 짓기, 짝문 부치기, 거두기), HOME_POST(엽서를 부쳤다), HOME_REPLY(친구의 답장. 어디에 있든 된다)
+Indoors(Home.apply 를 거친다)                 HOME_OPEN(집에 처음 들어간다), HOME_DESIGN, HOME_UNMAKE(가구와 오브제의 도안), HOME_SET, HOME_SHIFT, HOME_CLEAR(방에 놓기, 옮기기, 치우기), HOME_PAPER(벽과 바닥). PAPER_GET 은 마을의 집에서 포장지를 얻는다(친구도 된다)
+MakerDesk.apply(state, command) -> Result      HOLE(블랙홀에 끌려가 숨은 행성으로), MAKER_MARK(할 일의 별), MAKER_PICK(편지 줍기, 상자 열기), MAKER_WISH(소원). HOLE 과 MAKER_WISH 는 선장만
+MakerDesk.open(state) / can_go(state, id)      지금 끌려갈 수 있는가 / 소원으로 갈 수 있는 곳인가. 숨은 행성(`Maker.PLACE`)은 `worlds` 목록에 없다: 도장, 우체통 수, 편지, 별문에 넣지 않는다
+Inside.why_not(room, designs, item) -> String  방의 그 자리에 놓을 수 없는 까닭(놓을 수 있으면 빈 글). 자리는 0.25 씩 센 정수
+Postcard.pack(state, id, plate, season, gift) -> bytes / pack_reply / unpack(bytes) -> {} | {"kind": "planet" | "reply", …}    그림 엽서에 담는 것. 목록의 차례가 곧 번호라 뒤에만 덧붙인다
+Postcard.visit(card, balance) -> state         엽서의 행성에 내려 있는 상태. 저장하지 않는다
+Weave.make(bytes) -> {rows, cells} / look(image) -> {words, eye, step}    무늬 띠를 짜고, 그림에서 찾아 읽는다
+Session.call_on(card, hero) / calling() / end_call()    엽서의 행성에 놀러 가 있는 동안. HOME_PLAY 말고는 고치지 못하고 저장도 하지 않는다
+Cards                                          받은 엽서와 기다리는 답장(`user://postcards.cfg`). 여행의 저장과 따로 둔다
+Stand.of(state, id) / goal / beats / ready     놀이 푯말 하나, 이기는 선, 이겼는가, 할 수 있는가. 친구가 받은 연료는 Records.parcels()에 두었다가 자기 여행에서 HOME_PARCEL 로 싣는다
+Gates.why_not(state, target) -> String         지금 있는 곳에서 별문으로 target 에 갈 수 없는 까닭(갈 수 있으면 빈 글)
+Schema.home_blank() -> Dictionary              내 행성의 새 칸들(놓은 것, 선, 재료, 만든 것 …). 칸을 더하면 여기에만 적는다. 옛 저장은 여기서 채운다
 Home.open(state) / why_not(…) -> String        내 별을 가질 수 있는지 / 물건을 놓지 못하는 까닭(놓을 수 있으면 빈 글)
 
 Letters.apply(state, command) -> Result        READ_LETTER
@@ -179,7 +191,7 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 
 `Terrain`은 (천체 ID, 기지 seed, 생성기 버전)에서 512 m × 512 m 높이 격자(16 m 칸 32 × 32), 건설 가능 자리, 자원 더미, 이웃 자리를 만듭니다.
 정수 해시와 사칙연산·sqrt만 쓰고 높이를 cm 정수로 양자화해 다시 만들어도 같습니다. 기지 seed = `hash(world_seed, body_id)`.
-꼬마 행성 화면은 이 평면 격자를 반지름 160 m 구에 입혀 보여 줄 뿐입니다(`scenes/surface/planet_projection.gd`).
+꼬마 행성 화면은 이 평면 격자를 반지름 160 m 구에 입혀 보여 줄 뿐입니다(`scenes/surface/planet_projection.gd`). 숨은 행성만 반지름이 320 m 라서, 땅 위의 거리는 160 을 적지 않고 `PlanetMap.radius`로 셈합니다.
 
 ## 다른 말
 

@@ -103,6 +103,8 @@
 | 프록시마의 2019년 플레어 | [ALMA](https://www.almaobservatory.org/en/press-releases/record-breaking-stellar-flare-from-nearby-star-recorded-in-multiple-wavelengths-for-the-first-time/) |
 | 유로파 바다의 물이 지구의 두 배쯤 | [NASA Europa Clipper](https://science.nasa.gov/mission/europa-clipper/why-europa-evidence-for-an-ocean/) |
 | 물속 소리의 빠르기 | [Speed of sound](https://en.wikipedia.org/wiki/Speed_of_sound) |
+| 이소연이 2008년 4월 8일에 한국 사람으로는 처음 우주에 나가 실험 열여덟 가지를 함 | [Yi So-yeon](https://en.wikipedia.org/wiki/Yi_So-yeon), [Soyuz TMA-12](https://en.wikipedia.org/wiki/Soyuz_TMA-12) |
+| 우주 정거장에서 나눠 먹은 김치 | [Space.com](https://www.space.com/5247-south-korean-astronaut-shares-laughs-space-food-station-crew.html) |
 | 처음 확인된 외계행성 PSR B1257+12 | [Space.com](https://www.space.com/35253-exoplanet-discovery-anniversary-25-years.html) |
 | 갈릴레이가 1609년에 본 달의 산 | [NASA](https://solarsystem.nasa.gov/news/2009/02/25/our-solar-system-galileos-observations-of-the-moon-jupiter-venus-and-the-sun) |
 | 알파 센타우리 쪽에서 보면 해가 카시오페이아에 0.5등급 안팎으로 보임(이 게임의 셈은 0.40등급) | [telescope.live](https://telescope.live/gallery/alpha-centauri-8), [Centauri Dreams](https://www.centauri-dreams.org/2013/02/25/looking-back-from-deep-space/) |
@@ -362,6 +364,30 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - 이웃이 받자마자 답장을 부친다고 봅니다. 행성이 그사이 움직인 거리는 넣지 않았습니다. 명왕성까지도 분 단위로는 거의 달라지지 않는 크기입니다.
 - 프록시마 b의 하늘에서 우리 태양이 밝은 별로 보인다는 말은 4.2광년에서 태양의 밝기를 셈해 적었습니다(겉보기 등급 0.4쯤).
 
+### 오늘 밤 진짜 하늘
+
+`src/catalog/night_sky.gd`의 셈과 `data/cities.json`, 종이에 적은 말을 확인한 곳입니다(2026-12-31).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 달과 행성이 뜨는 방향과 높이 | [NASA JPL Horizons](https://ssd.jpl.nasa.gov/api/horizons.api)에서 서울과 시드니의 값 스물넷을 받아 견줌. 가장 크게 어긋난 것이 0.08도. 값은 `tests/suites/test_tonight.gd`에 적어 둠 |
+| 별이 뜨는 방향과 높이 | 게임이 원래 쓰던 히파르코스 별 목록의 자리를 도시와 시각에 맞춰 돌림. 따로 견주어 본 값은 없음 |
+| 해와 달의 셈 | 천문력(Astronomical Almanac)의 간단한 식 |
+| 도시 44곳의 자리 | 위키백과의 좌표를 소수 둘째 자리까지 |
+| 여름 시간 | [나라별 여름 시간](https://en.wikipedia.org/wiki/Daylight_saving_time_by_country), 밴쿠버가 한 해 내내 UTC−7로 바뀐 것은 [브리티시컬럼비아주 발표](https://news.gov.bc.ca/releases/2026AG0013-000209) |
+| 팔을 뻗은 주먹이 10도쯤 | [timeanddate](https://www.timeanddate.com/astronomy/measuring-the-sky-by-hand.html), [EarthSky](https://earthsky.org/astronomy-essentials/sky-measurements-degrees-arc-minutes-arc-seconds/), [NASA Night Sky Network](https://nightsky.jpl.nasa.gov/news/236) |
+| 금성은 달 다음으로 밝고, 목성은 대개 금성 다음으로 밝은 행성 | [Astronomy](https://www.astronomy.com/observing/venus-dazzles-before-dawn/), [NASA](https://science.nasa.gov/solar-system/skywatching/night-sky-network/octobers-night-sky-notes-from-galileo-to-clipper-exploring-jupiters-moons) (화성이 가장 밝은 때에는 목성을 앞지르기도 해서 "대개"라고 적음) |
+| 쌍안경으로 목성의 달이 보임 | 같은 NASA 글 |
+| 행성은 별보다 덜 깜빡임 | [NASA](https://science.nasa.gov/solar-system/skywatching/planetary-alignments-and-planet-parades) |
+| 토성은 노르스름하고, 고리는 망원경이 있어야 보임 | [NASA](https://www.nasa.gov/blogs/watch-the-skies/2023/08/24/saturn-shines-this-week-3-ways-to-view-the-planets-opposition), [timeanddate](https://www.timeanddate.com/astronomy/planets/saturn) |
+| 견우성 양옆의 작은 별 둘 | [Sky & Telescope](https://skyandtelescope.org/stargazing-and-observing/meet-altair-eagle/) |
+| 베텔게우스는 오리온의 어깨에 있는 붉은 별 | [NASA](https://science.nasa.gov/universe/stories/quick-reads/discovering-the-universe-through-the-constellation-orion/) |
+| 안드로메다은하는 맨눈으로 쉽게 볼 수 있는 가장 먼 것이고 뿌옇게 보임 | [NASA APOD](https://apod.nasa.gov/rjn/apod/ap190909.html) |
+| 고래자리 타우 3.50등급, 안드로메다은하 3.44등급 | [Tau Ceti](https://en.wikipedia.org/wiki/Tau_Ceti), [Andromeda Galaxy](https://en.wikipedia.org/wiki/Andromeda_Galaxy) |
+
+- 집과 산으로 가려지는 것, 날씨, 도시의 불빛은 셈하지 않습니다. 그래서 "맑은 밤에"라고 적었고, 흐린 별에는 불빛이 적은 곳에서 찾으라고 적었습니다.
+- 지평선의 언덕과 집은 상상으로 그린 것입니다.
+
 ### 내 별과 내 행성
 
 내 별(`src/content/own_world.gd`)은 **상상으로 만든 별**입니다. 지도에서도 "상상한 별이고 천문학 목록에는 없어요"라고 적습니다. 상상인 것은 별이 거기 있다는 것뿐이고, 고른 것에 따라 바뀌는 값은 아래 자료와 셈을 따릅니다(2026-12-30 확인).
@@ -375,6 +401,7 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 
 - 값은 [Mamajek의 표(v2022.04.16)](https://www.pas.rochester.edu/~emamajek/EEM_dwarf_UBVIJHK_colors_Teff.txt)에서 옮겼습니다. 표의 바탕은 [Pecaut & Mamajek 2013](http://adsabs.harvard.edu/abs/2013ApJS..208....9P)입니다. 노란 별은 국제천문연맹이 정한 태양의 값입니다.
 - 별까지의 거리 다섯 걸음은 지구가 받는 햇빛의 400배, 6배, 1배, 0.1배, 0.01배를 받는 자리입니다. 밝기에서 거리를, 케플러의 셋째 법칙에서 한 해의 길이를 셈합니다. 다섯 걸음의 땅(용암, 사막, 숲, 눈, 얼음)은 받는 빛의 차례에 맞춘 그림이며, 진짜 행성은 공기와 물에 따라 크게 달라집니다.
+- **시내에 흐르는 것**(길 그리기, 2026-12-31 확인): 별에 가까우면 물이 말라 없어지고 멀면 얼어붙는 것은 NASA의 [Habitable Zone](https://science.nasa.gov/exoplanets/what-is-the-habitable-zone-or-goldilocks-zone/)과 [Habitable Zones of Different Stars](https://www.nasa.gov/image-article/habitable-zones-of-different-stars/), 별에 바짝 붙은 행성의 겉이 녹은 바위의 바다일 것이라는 이야기는 [게자리 55 e](https://www.jpl.nasa.gov/news/nasas-webb-hints-at-possible-atmosphere-surrounding-rocky-exoplanet/)에서 확인했습니다. 게자리 55 e는 공기가 있을 수도 있다고 합니다. 게임은 거리만 보고 넷으로 나누었고, 진짜 행성은 공기에 따라 달라집니다.
 - 기울기가 0도이면 계절이 없고, 90도이면 천왕성처럼 누워서 돕니다. 계절은 한 해를 넷으로 나누어 보여 줍니다.
 - 달이 도는 때는 지구만 한 무게의 행성을 도는 것으로 셈합니다. 별에 가까울수록 행성이 붙잡아 둘 수 있는 자리가 좁아지므로, 힐 반지름의 0.4배를 넘지 않게 당깁니다.
 - 별에 바짝 붙은 행성이 늘 한쪽만 별을 보는 것: [Astronomy](https://www.astronomy.com/science/beyond-the-twilight-zone-could-life-survive-on-a-two-faced-world/). 공기의 움직임이 이를 막을 수도 있다는 연구가 있어([Physics World](https://physicsworld.com/a/exoplanets-could-avoid-tidal-locking-if-they-have-atmospheres/)) 모든 행성이 꼭 그런 것은 아닙니다.
@@ -383,8 +410,88 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
   - 무거운 별일수록 뜨겁고 밝다는 것도 같은 글에 있습니다. 켜기 전에 보이는 무게는 위 표의 값입니다. 구름의 몇 할을 모으면 어느 별이 되는지(0.28, 0.5, 0.7, 0.93)와 몇 초가 걸리는지는 게임 설정입니다.
   - 상상으로 바꾼 것: 진짜 구름은 손으로 젓지 않아도 제 무게로 무너집니다. 구름의 대부분은 눈에 보이지 않는 가스이고, 색은 그림입니다. 별이 켜지기 전에도 뜨거워져 빛나지만 여기서는 켜는 순간에 제 색이 드러나게 했습니다.
 
-### 엽서 회전대
+### 땅속과 가마
 
+캐기와 가마의 이야기(`src/content/home_ground.gd`, `src/content/home_things.gd`)는 아래에서 확인했습니다(2026-12-31). 재료 일곱 가지와 짝, 층마다 나오는 수, 두더지는 게임이 정한 것입니다.
+
+- **행성 속의 층**: 지각은 땅 밑이 약 30 km, 바다 밑이 약 5 km이고 맨틀이 가장 두꺼우며 속에는 쇠와 니켈의 핵이 있습니다: NASA의 [Facts About Earth](https://science.nasa.gov/earth/facts/). 녹아 있던 시절에 무거운 쇠가 가라앉은 것: NASA의 [Moon: Composition](https://science.nasa.gov/moon/composition/), [Cores, Planets and the Mission to Psyche](https://astrobiology.nasa.gov/news/cores-planets-and-the-mission-to-psyche/).
+- **감람석**이 맨틀 윗부분에 가장 많은 광물인 것: [Smithsonian](https://naturalhistory.si.edu/explore/collections/geogallery/10026173).
+- **수성의 얼음**은 "있을지도 몰라요"라고 적습니다. 늘 그늘진 구덩이에 있을 수 있다고 하기 때문입니다: NASA의 [Mercury: Facts](https://science.nasa.gov/mercury/facts/).
+- **모래와 유리**: 바닷가 모래에 석영이 많은 것은 NOAA의 [How does sand form?](https://oceanservice.noaa.gov/facts/sand.html), 용암이 재빨리 식은 흑요석이 천연 유리인 것은 USGS의 [igneous rocks](https://www.usgs.gov/faqs/what-are-igneous-rocks)와 코닝 유리박물관의 [Glass in Nature](https://whatson.cmog.org/exhibitions-galleries/glass-nature), 사람이 유리를 만든 때는 같은 곳의 [Origins of Glassmaking](https://whatson.cmog.org/exhibitions-galleries/origins-glassmaking).
+- **항아리**에 모래를 섞으면 덜 갈라지는 것: 미국 국립공원청의 [Cultural Contributions](https://www.nps.gov/teachers/classrooms/cultural-contributions.htm)와 [부록 P](https://www.nps.gov/subjects/museums/upload/MHI_AppP_CeramicGlassStoneObjects.pdf).
+- **돌문**: 사암과 비와 얼음은 [Arches 국립공원](https://www.nps.gov/arch/learn/nature/geologicformations.htm).
+- **수정**이 여섯 모로 자라고 빈 곳이 있어야 곧게 자라는 것: [미네소타 대학교 Quartz](https://commonminerals.esci.umn.edu/minerals-o-s/quartz). **소리굽쇠**의 32,768번: [세이코 박물관](https://museum.seiko.co.jp/en/seiko_history/milestone/milestone_02/), [NIST SP 432](https://tf.nist.gov/general/pdf/1383.pdf#page=27).
+- **혜성**은 "더러운 눈덩이": NASA의 [Comets: Facts](https://science.nasa.gov/solar-system/comets/facts/). **눈사람** 모양의 아로코스: NASA의 [Arrokoth](https://science.nasa.gov/solar-system/kuiper-belt/arrokoth-2014-mu69/facts/). **눈집**이 덜 추운 까닭: NSIDC의 [Science of Snow](https://nsidc.org/learn/parts-cryosphere/snow/science-snow).
+- **검은 거울**: 터키의 흑요석 거울이 기원전 6200년 무렵의 것입니다: [Smithsonian Magazine](https://www.smithsonianmag.com/innovation/history-mirror-selfie-culture-180976038/).
+- **작은 화산**: 맨틀의 감람암이 조금 녹아 하와이의 마그마가 되는 것은 [USGS](https://pubs.usgs.gov/publication/70001661). **화성의**: 쇠가 녹슬어 붉은 것은 NASA의 [Mars: Facts](https://science.nasa.gov/mars/facts/).
+- **감람석 운석**(팔라사이트)이 핵과 맨틀 사이에서 왔다는 것은 아직 이야기가 갈려 "왔을지 몰라요"라고 적습니다: [런던 자연사박물관](https://www.nhm.ac.uk/discover/types-of-meteorites.html), [NASA NTRS](https://ntrs.nasa.gov/citations/19840045323).
+- **나침반**: 핵에서 녹은 쇠가 흐르며 지구의 자기장을 만듭니다: NASA의 [Earth's Magnetosphere](https://science.nasa.gov/science-research/earth-science/earths-magnetosphere-protecting-our-planet-from-harmful-space-energy/). **망원경**과 갈릴레이의 1610년: [NASA](https://www.nasa.gov/general/415-years-ago-astronomer-galileo-discovers-jupiters-moons/).
+
+- **별문**(`scenes/ui/garden_sheet.gd`, `gate_sheet.gd`): 석영 유리가 수정과 같은 이산화 규소로 된 유리인 것은 위키백과의 [Fused quartz](https://en.wikipedia.org/wiki/Fused_quartz), 아폴로부터 우주 정거장까지 우주선 창문에 가장 많이 쓰인 투명한 재료인 것은 NASA NTRS의 [20160010278](https://ntrs.nasa.gov/citations/20160010278)과 [20170005664](https://ntrs.nasa.gov/citations/20170005664). 다른 재료를 쓴 창문도 있어 "많이 써요"라고 적습니다. **웜홀**이 일반 상대성 이론에서 나온 가설인 것은 위키백과의 [Wormhole](https://en.wikipedia.org/wiki/Wormhole), 관측된 증거가 없는 것은 [포츠머스 대학교의 글](https://www.port.ac.uk/news-events-and-blogs/blogs/academic-expertise/wormholes-may-not-exist-weve-found-they-reveal-something-deeper-about-time-and-the-universe)(2026-01-15). 별문과 짝문, 드는 재료의 수는 게임이 지은 것입니다.
+
+### 손님의 이야기
+
+내 행성에 놀러 온 이웃이 하는 말(`src/content/home_guests.gd`)에 새로 들어간 것을 확인한 곳입니다(2026-12-31). 수성의 온도, 목성의 하루, 이오의 화산, 시리우스의 50년, 플레이아데스가 한 구름에서 태어난 것, 두 해와 두 그림자, 박자를 맞춰 도는 일곱 행성, 1초에 160번 도는 별, 안드로메다의 250만 광년은 다른 절에서 이미 확인한 것입니다. 부탁과 물건은 게임이 지은 것입니다.
+
+- **화성 탐사차의 빠르기**: 바퀴가 내는 가장 빠른 속도가 초속 4.2 cm쯤입니다: [JPL Robotics](https://robotics.jpl.nasa.gov/what-we-do/flight-projects/mars-2020-rover/m2020mobility/), [NASA](https://science.nasa.gov/mission/mars-2020-perseverance/rover-components/).
+- **천왕성의 21년 겨울밤**: 한쪽 극이 해를 보는 동안 다른 쪽 극은 21년 동안 어둡습니다: [Climate of Uranus](https://en.wikipedia.org/wiki/Climate_of_Uranus), [Cosmos](https://cosmosmagazine.com/space/seasonal-quirks-on-the-solar-systems-giant-planets).
+- **해왕성의 바람**: 시속 1,500마일(약 2,400 km)까지: NASA의 [Hubble Reveals Dynamic Atmospheres](https://science.nasa.gov/missions/hubble/hubble-reveals-dynamic-atmospheres-of-uranus-neptune). 게임은 "2,000킬로미터도 넘게"라고 적습니다.
+- **양치기 달**: 프로메테우스와 판도라가 F 고리를 붙잡아 둡니다: JPL의 [F Ring Shepherds](https://www.jpl.nasa.gov/images/pia07544-f-ring-shepherds), [Shepherd and Flock](https://www.jpl.nasa.gov/images/pia18271-shepherd-and-flock/).
+- **1960년의 귀 기울이기**(오즈마 계획): 프랭크 드레이크가 그린뱅크의 85피트 망원경으로 타우 세티와 에리다누스자리 엡실론을 들었습니다: [SETI Institute](https://archive.seti.org/project-ozma), [Astronomy](https://www.astronomy.com/today-in-the-history-of-astronomy/april-8-1960-frank-drake-begins-project-ozma/).
+- **견우성이 하루에 세 바퀴**: 도는 데 7시간 46분이라는 셈이 있습니다: [arXiv 1912.03138](https://arxiv.org/pdf/1912.03138).
+- **베텔게우스가 어두워진 2019년**: 별이 내뿜은 물질이 먼지가 되어 빛을 가렸다는 것이 가장 널리 받아들여지는 설명입니다: [NASA 허블](https://science.nasa.gov/missions/hubble-space-telescope/hubble-finds-that-betelgeuses-mysterious-dimming-is-due-to-a-traumatic-outburst), [엑서터 대학교](https://news-archive.exeter.ac.uk/2021/june/articles/mysterybehindthegreatdimm.html). 겉이 식은 탓도 있다는 연구가 있습니다([arXiv 2201.10551](https://arxiv.org/pdf/2201.10551.pdf)).
+
+### 마을의 집 안
+
+마을마다 한 채씩 들어가 볼 수 있는 집의 물건에 적은 말(`src/content/inns.gd`)을 확인한 곳입니다(2026-12-31). 집, 가구, 집주인의 말은 상상이고, 물건에 붙은 설명의 사실만 여기에 적습니다. 이오의 화산, 유로파 바다의 물, 타이탄에서 날기, 천왕성의 21년 겨울, 오즈마 계획, 플레이아데스와 북극성, 안드로메다의 250만 광년은 다른 절에서 이미 확인한 것입니다.
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 달은 늘 같은 얼굴을 지구에 보이고, 달에서 본 지구는 거의 같은 자리에서 차고 기움(조금은 흔들림) | [NASA StarChild](https://starchild.gsfc.nasa.gov/docs/StarChild/questions/question58.html), [Sky & Telescope](https://skyandtelescope.org/astronomy-blogs/explore-night-bob-king/observing-earth-from-the-moon/) |
+| 달의 중력은 지구의 6분의 1 | [ESA](https://www.esa.int/ESA_Multimedia/Images/2021/09/Moon_facts_Gravity) |
+| 화성의 노을은 해 둘레가 푸르고 나머지 하늘은 노랗거나 주황 | [JPL](https://www.jpl.nasa.gov/news/nasas-curiosity-rover-views-serene-sundown-on-mars/), [NASA SVS](https://svs.gsfc.nasa.gov/11875) |
+| 금성의 한 바퀴는 243일이고 거꾸로 돎, 목성의 하루는 9.9시간 | [NASA Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html), [캐나다 우주국](https://www.asc-csa.gc.ca/eng/astronomy/solar-system/venus.asp) |
+| 수성은 낮에 430도, 밤에 영하 180도까지. 열을 붙잡을 공기가 거의 없음 | [NASA Mercury: Facts](https://science.nasa.gov/mercury/facts/) |
+| 토성의 고리는 행성에서 282,000 km까지 뻗고, 큰 고리의 두께는 10 m쯤. 지구 스무 개를 늘어놓으면 약 255,000 km이고 큰 고리의 지름은 그보다 큼(셈) | [Live Science(NASA를 따옴)](https://www.livescience.com/facts-about-saturn), [NASA Space Place](https://spaceplace.nasa.gov/all-about/saturn-rings) |
+| 해왕성은 셈으로 자리를 먼저 찾았고, 1846년 9월 23일 망원경을 돌린 첫 밤에 보임 | [미국물리학회](https://www.aps.org/apsnews/2020/08/neptunes-existence-confirmed), [NASA](https://www.nasa.gov/history/175-years-ago-astronomers-discover-neptune-the-eighth-planet) |
+| 뉴허라이즌스가 9년 반을 날아 2015년에 명왕성의 하트를 찍음 | [NASA APOD](https://science.nasa.gov/image-article/apod-2015-july-18-fly-over-pluto/), [Space.com](https://www.space.com/29971-pluto-heart-named-for-clyde-tombaugh.html) |
+| 붉은 난쟁이별의 행성에 식물이 있다면 검을지도 모름(추측. 화면에도 상상이라고 적음) | [NASA](https://www.nasa.gov/news-release/nasa-nasa-predicts-non-green-plants-on-other-planets/), [Scientific American](https://www.scientificamerican.com/article/the-shocking-colors-of-alien-plants/) |
+| TRAPPIST-1의 일곱 행성은 모두 수성의 궤도 안에 들어가고, 하늘에 이웃 행성이 또렷이 보임 | [JPL](https://www.jpl.nasa.gov/images/pia21423-surface-of-trappist-1f/), [JPL, The Art of Exoplanets](https://www.jpl.nasa.gov/news/the-art-of-exoplanets/) |
+| 케플러-16의 두 별은 41일마다 서로를 돎 | [Doyle et al. 2011](https://arxiv.org/pdf/1109.3432) |
+| 시리우스 B는 지구보다 조금 작고 무게는 해의 98%. 흰 난쟁이별 한 찻숟가락은 코끼리만큼 무거움(시리우스 B는 1 cm³에 2.7톤이라 더 무거움) | [ESA/Hubble](https://esahubble.org/news/heic0516/), [National Geographic](https://www.nationalgeographic.com/science/article/white-dwarfs) |
+| 까치와 까마귀가 놓은 다리(오작교)와 칠석 | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0002170) |
+| 견우성과 직녀성 사이는 빛으로 15년쯤 | 셈: 지구에서 16.73광년과 25.04광년, 하늘에서 34도 떨어져 있어 두 별 사이는 약 14.6광년 |
+| 직녀성 같은 A형 별은 수소의 검은 줄이 가장 진함 | [A형 주계열성](https://en.wikipedia.org/wiki/A-type_main-sequence_star) |
+| 베텔게우스는 천만 살쯤이고, 무거운 별일수록 빨리 타 버림 | [NASA](https://www.nasa.gov/blogs/watch-the-skies/2024/09/06/betelgeuse-betelgeuse-betelgeuse-stargazers-wont-see-ghosts-but-supergiant-star-for-spooky-season) |
+| PSR B1257+12는 6.22밀리초에 한 바퀴, 1초에 160번쯤 | [PSR B1257+12](https://en.wikipedia.org/wiki/PSR_B1257%2B12), [arXiv astro-ph/9804096](https://arxiv.org/pdf/astro-ph/9804096) |
+
+### 블랙홀 너머, 만든이의 행성
+
+행성과 이웃과 물건은 모두 지어낸 것이고 화면에도 그렇게 적습니다. 문제와 숨은 물건과 화면의 글에 든 사실만 확인한 곳을 적습니다(2026-12-31).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 블랙홀 안쪽에서는 빛도 나오지 못함, 우리은하 한가운데의 궁수자리 A*는 태양의 약 430만 배, 백조자리 X-1, 다가가면 몸이 늘어남(스파게티화) | [NASA 블랙홀의 구조](https://science.nasa.gov/universe/black-holes/anatomy/), [NASA 너무 다가가면](https://science.nasa.gov/universe/what-happens-when-something-gets-too-close-to-a-black-hole/) |
+| 처음 찍은 블랙홀은 M87의 것, 전파 망원경 여덟 곳, 2019년 4월에 공개 | [ESO](https://eso.org/public/images/eso1907a), [UCL](https://www.ucl.ac.uk/mathematical-physical-sciences/news/2019/apr/black-hole-images-captured-world-first) |
+| 무거운 것 곁의 시계가 느림. 위성의 시계는 땅 위의 시계보다 하루에 100만분의 38초쯤 빨리 감 | [NIST](https://www.nist.gov/blogs/taking-measure/putting-einstein-test-worlds-most-accurate-clocks) |
+| 하얀 구멍은 아인슈타인의 식에서 나오지만 본 적이 없음 | [White hole](https://en.wikipedia.org/wiki/White_hole), [Space.com](https://www.space.com/white-holes.html) |
+| 찬 별은 붉고 뜨거운 별은 푸름(약 3,000 K, 4,000 K, 6,000 K, 10,000 K, 25,000 K) | [OpenStax 천문학 교재에서 온 Colors of Stars](https://open.maricopa.edu/mccasth5p/chapter/colors-of-stars/) |
+| 맨눈에는 별이 거의 하얗게 보임, 태양도 우주에서 보면 흼 | [Scientific American](https://www.scientificamerican.com/article/the-colors-of-stars-explained1/), [NASA 고더드](https://eclipse2017.nasa.gov/what-color-sun) |
+| 파리의 기송관: 1866년부터 1984년까지, 1934년에 427 km | [Paris pneumatic post](https://en.wikipedia.org/wiki/Paris_pneumatic_post), [History of Information](https://www.historyofinformation.com/detail.php?id=5501) |
+| 앨런 빈이 그림에 달 먼지를 섞음 | [Astronomy](https://www.astronomy.com/space-exploration/alan-bean-the-artist-who-walked-on-the-moon/), [Space.com](https://www.space.com/20518-alan-bean-astronaut-biography.html) |
+| 케플러가 타원에 앞서 달걀 꼴을 시험함 | [Astronomia nova](https://en.wikipedia.org/wiki/Astronomia_nova), [Linda Hall Library](https://www.lindahall.org/about/news/scientist-of-the-day/johannes-kepler-4/) |
+| 1995년 일본의 위성(SFU)이 미우라 접기로 접은 판을 펼침 | [Miura fold](https://en.wikipedia.org/wiki/Miura_fold), [JPL](https://www.jpl.nasa.gov/news/solar-power-origami-style/) |
+| 우주에서 쓴 연필과 우주 펜 | [NASA](https://www.nasa.gov/technology/tech-transfer-spinoffs/space-pens-pencils-and-how-nasa-takes-notes-in-space/), [Scientific American](https://www.scientificamerican.com/article/fact-or-fiction-nasa-spen/), [Writing in space](https://en.wikipedia.org/wiki/Writing_in_space) |
+| 주노호의 인형 셋(약 4 cm, 하나는 갈릴레이) | [JPL](https://www.jpl.nasa.gov/news/juno-spacecraft-to-carry-three-figurines-to-jupiter-orbit/), [Space.com](https://www.space.com/12546-lego-figures-jupiter-juno-spacecraft.html) |
+
+- 별 다섯에 칠하는 색의 경계(붉은색, 주황, 노랑, 푸른색을 나누는 온도)는 게임이 정한 것입니다. 별의 온도는 `data/catalog/bodies.json`의 값입니다.
+- 끌려가는 동안 화면의 배가 늘어나는 정도와 걸리는 시간은 연출입니다.
+
+### 별의 기억 (엽서 회전대)
+
+- '아카식 레코드'는 산스크리트어 아카샤(하늘, 빈 곳)에서 온 말로, 19세기 끝 무렵 신지학에서 세상의 모든 일이 적혀 있는 기록이라는 뜻으로 쓰기 시작했습니다. 실제로 있다는 증거는 없습니다: [위키백과(영어) Akashic records](https://en.wikipedia.org/wiki/Akashic_records), 2026-12-31 확인. 그래서 화면에는 "상상의 책"이라고 적습니다.
+- 말마다 그 말에서 굳은 이름을 썼습니다(독일어 Akasha-Chronik, 러시아어 Хроники Акаши 등). 모국어로 쓰는 사람의 확인은 받지 않았습니다.
+- 별빛이 오래전 모습을 담고 온다는 것: NASA의 [How Does Webb See Back in Time?](https://science.nasa.gov/mission/webb/science-overview/science-explainers/how-does-webb-see-back-in-time/), 2026-12-31 확인. '별의 기억'이라는 이름이 진짜 과학과도 맞는 까닭입니다.
 - 우리은하의 별은 넷에 셋쯤이 붉은 왜성입니다(약 75%): NASA의 [Star Types](https://science.nasa.gov/universe/stars/types/), 2026-12-30 확인.
 - 우리은하에는 별이 천억 개 넘게 있습니다: NASA의 [Stars](https://science.nasa.gov/universe/stars/). 상상의 별 번호가 천억에서 끝나는 까닭입니다.
 - 지금까지 찾은 외계행성은 대부분 수천 광년 안에 있습니다: NASA의 [Exoplanets: Facts](https://science.nasa.gov/exoplanets/facts/). 그래서 6,460곳을 "사람이 찾은 행성"이라고 적고, 전부라고 말하지 않습니다.
@@ -493,6 +600,7 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 ## 상상으로 만든 것
 
 별빛 우체국과 집배원, 이웃과 그들의 말과 글자, 보물 지도와 돌림판, 부탁과 놀이, 꼬마 행성의 모양·크기·지형, 자원과 시설, 우표값과 이동 시간은 모두 게임 설정입니다.
-이름난 별 일곱 곁의 정거장과 외계행성 6,460곳의 마을도 상상입니다. 엽서 회전대 맨 아래층의 별은 모두 번호로 만든 상상의 별입니다.
+이름난 별 일곱 곁의 정거장과 외계행성 6,460곳의 마을도 상상입니다. 별의 기억 맨 아래층의 별은 모두 번호로 만든 상상의 별입니다.
 **두그림자**(케플러-16 둘레를 도는 달)와 **맨뒷장**(안드로메다의 도서관)은 있는지 확인되지 않은 상상의 장소이고, 화면에도 그렇게 적습니다.
+블랙홀 너머의 **만든이의 행성**은 처음부터 끝까지 지어낸 곳입니다. 블랙홀 안쪽은 아무도 본 적이 없으므로, 끌려가는 도중에 "이다음은 지어낸 이야기예요"라고 알립니다.
 실제로 이 천체들에서 생명체가 발견된 적은 없습니다.

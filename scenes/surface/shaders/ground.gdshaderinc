@@ -33,6 +33,9 @@ uniform vec3 hill_rock : source_color = vec3(0.5);
 uniform vec3 hill_cap : source_color = vec3(1.0);
 uniform float cap_from = 0.6;
 varying vec3 place;
+#if HILLS == 1
+varying flat ivec2 close_hills;    // 이 모서리에서 가장 가까운 산 둘. 산은 서로 떨어져 있어서 점마다 스무 개를 다 훑지 않아도 된다
+#endif
 
 // 점마다 다시 셈하지 않도록 미리 셈해 둔 자리들(아무렇게나 고른 수다)
 #if STYLE == 5
@@ -128,6 +131,24 @@ vec3 yarn(float which, float side) {
 
 void vertex() {
 	place = VERTEX;
+#if HILLS == 1
+	vec3 way = normalize(VERTEX);
+	ivec2 found = ivec2(0);
+	vec2 least = vec2(1.0e6);
+	for (int i = 0; i < hill_count; i++) {
+		float off = (1.0 - dot(way, hills[i].xyz)) / (hills[i].w * hills[i].w);
+		if (off < least.x) {
+			least.y = least.x;
+			found.y = found.x;
+			least.x = off;
+			found.x = i;
+		} else if (off < least.y) {
+			least.y = off;
+			found.y = i;
+		}
+	}
+	close_hills = found;
+#endif
 }
 
 void fragment() {
@@ -446,7 +467,8 @@ void fragment() {
 	// 산: 산자락에서 바위로, 꼭대기에서 눈이나 구름으로 바뀐다
 	float on_hill = 0.0;
 #if HILLS == 1
-	for (int i = 0; i < hill_count; i++) {
+	for (int k = 0; k < min(hill_count, 2); k++) {
+		int i = k == 0 ? close_hills.x : close_hills.y;
 		float facing = dot(p, hills[i].xyz);
 		if (facing < 1.0 - 0.55125 * hills[i].w * hills[i].w) {      // 산자락보다 확실히 먼 곳. acos 는 비싸서 가까울 때만 부른다
 			continue;

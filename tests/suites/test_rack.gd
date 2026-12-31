@@ -1,5 +1,5 @@
 extends RefCounted
-## 엽서 회전대: 가는 길의 셈(지금 갈 수 있음·모으면·아직 먼 곳), 목표 꽂기와 소인, 저장, 함께 가는 여행, 끝없는 상상의 별.
+## 별의 기억: 가는 길의 셈(지금 갈 수 있음·모으면·아직 먼 곳), 목표 꽂기와 소인, 저장, 함께 가는 여행, 끝없는 상상의 별.
 
 const Schema := preload("res://src/contracts/schema.gd")
 const Way := preload("res://src/navigation/way.gd")

@@ -9,6 +9,8 @@ const Exo := preload("res://src/catalog/exo_catalog.gd")
 const WorldLooks := preload("res://scenes/surface/world_looks.gd")
 const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const Land := preload("res://src/content/land.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const WorldScene := preload("res://scenes/surface/world_scene.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -18,6 +20,7 @@ static func run(t: RefCounted) -> void:
 	_stands(t)
 	_rivers(t)
 	_stories(t)
+	_firm_ground(t)
 
 
 ## 날씨마다 진짜 외계행성 하나씩
@@ -134,7 +137,7 @@ static func _stands(t: RefCounted) -> void:
 			var made: Dictionary = Scenery.of(place, land["seed"], land["generator_version"], game.balance.native_count(place), land["deposits"])
 			var held: Array = made["stands"]["cells"].keys()
 			var tag := "%s/%d " % [place, seed]
-			t.ok(made["stands"]["wheel"] != Vector2.INF and made["stands"]["road"] != Vector2.INF and made["stands"]["yard"] != Vector2.INF and held.size() == (5 if place == "sol.earth" else 4), tag + "돌림판 한 칸, 별길 문과 계단 두 칸, 놀이 보따리 한 칸(지구는 편지 분류대 한 칸 더)")
+			t.ok(made["stands"]["wheel"] != Vector2.INF and made["stands"]["road"] != Vector2.INF and made["stands"]["yard"] != Vector2.INF and made["stands"]["gate"] != Vector2.INF and held.size() == (6 if place == "sol.earth" else 5), tag + "돌림판 한 칸, 별길 문과 계단 두 칸, 놀이 보따리 한 칸, 짝문 한 칸(지구는 편지 분류대 한 칸 더)")
 			t.ok(held.all(func(cell: int) -> bool: return not made["cells"].has(cell)), tag + "산과 강을 비켜 있다")
 			t.ok(land["deposits"].all(func(pile: Dictionary) -> bool: return not held.has(int(pile["grid_y"]) * Terrain.GRID + int(pile["grid_x"]))), tag + "광물을 비켜 있다")
 			var free: Vector2i = game.advisor.free_cell(land)
@@ -169,6 +172,49 @@ static func _rivers(t: RefCounted) -> void:
 				last = high
 			t.near(last, 0.0, 0.01, "%s 산자락은 땅과 이어진다" % kind)
 		t.ok(top > 14.0 and top < 23.0 and jump < 2.6, "%s 산 높이 %.1f, 가장 큰 턱 %.2f" % [kind, top, jump])
+
+
+## 산에서 내려온 강의 둑이 다진 집터를 덮어 북극성의 집이 2.6 m 묻혀 있었고, 산기슭 칸에 지은 시설은 5.7 m 까지 묻혔다(2026-12-31).
+static func _firm_ground(t: RefCounted) -> void:
+	t.suite("scenery — 집과 광물 더미의 밑은 평평하고, 시설은 산기슭에 붙지 않는다")
+	var game: RefCounted = t.session(360, false)
+	for place: String in ["polaris.isle", "psr1257.c", "sol.saturn.titan"]:
+		t.teleport(game, place)
+		var land: Dictionary = game.state()["colonies"][place]
+		var count: int = game.balance.native_count(place)
+		var made: Dictionary = Scenery.of(place, land["seed"], land["generator_version"], count, land["deposits"])
+		var nearest := INF
+		for cell: Vector2 in _open_cells(place, land, made):
+			for hill: Dictionary in made["hills"]:
+				nearest = minf(nearest, Scenery.gap(cell, hill["flat"]) - float(hill["radius"]))
+		t.ok(nearest >= Scenery.FOOT_ROOM, "%s: 지을 수 있는 칸은 산기슭에서 %.1f m 넘게 떨어져 있다" % [place, nearest])
+		var shut: Array = []
+		for world_seed: int in [360, 77, 1234, 50908, 271494]:
+			var other: Dictionary = game.colony.create(place, world_seed)
+			var there: Dictionary = Scenery.of(place, other["seed"], other["generator_version"], count, other["deposits"])
+			shut += other["deposits"].filter(func(pile: Dictionary) -> bool: return there["cells"].has(int(pile["grid_y"]) * Terrain.GRID + int(pile["grid_x"])))
+		shut += land["deposits"].filter(func(pile: Dictionary) -> bool: return made["cells"].has(int(pile["grid_y"]) * Terrain.GRID + int(pile["grid_x"])))
+		t.eq(shut.size(), 0, "%s: 막힌 광물 더미가 없다(여섯 판)" % place)
+		var world := WorldScene.new()
+		world.build(place, {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()},
+				{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var most := 0.0
+		for spot: Vector2i in Terrain.native_spots(place, land["seed"], land["generator_version"], count, land["deposits"]):
+			var at := PlanetMap.cell_center(spot.x, spot.y)
+			for turn: int in range(12):
+				var side := at + Vector2.from_angle(TAU * turn / 12.0) * 5.5
+				most = maxf(most, world.height_at(side.x, side.y) - world.height_at(at.x, at.y))
+		t.ok(most < 1.0, "%s: 집 둘레의 땅이 집터보다 %.2f m 넘게 높지 않다" % [place, most])
+		world.free()
+
+
+static func _open_cells(place: String, land: Dictionary, made: Dictionary) -> Array:
+	var mask := Terrain.buildable_mask(place, land["seed"], land["generator_version"])
+	var out: Array = []
+	for number: int in range(Terrain.GRID * Terrain.GRID):
+		if mask[number] == 1 and not made["cells"].has(number):
+			out.append(PlanetMap.cell_center(number % Terrain.GRID, int(number / float(Terrain.GRID))))
+	return out
 
 
 static func _stories(t: RefCounted) -> void:

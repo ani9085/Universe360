@@ -3,6 +3,7 @@ extends "res://scenes/ui/sheet.gd"
 
 const Settings := preload("res://src/ui/settings.gd")
 const Wire := preload("res://src/link/wire.gd")
+const NightSheet := preload("res://scenes/ui/night_sheet.gd")
 const Demo := preload("res://src/core/demo.gd")
 
 const OPTIONS: Array = [
@@ -13,7 +14,7 @@ const LEVELS: Array = [["sound", "소리 크기"], ["music", "음악 크기"]]
 const KEYS: Array = [
 	[["W", "A", "S", "D"], "걷기"], [["Space"], "뛰기"], [["F"], "말 걸기, 줍기"], [["Q", "E"], "둘러보기"],
 	[["M"], "지도"], [["B"], "우표첩"], [["C"], "기지"], [["Esc"], "메뉴"],
-	[["K"], "별자리 책"], [["P"], "엽서 회전대"], [["T"], "탐험 수첩"], [["R"], "보물 지도"],
+	[["K"], "별자리 책"], [["P"], "별의 기억"], [["T"], "탐험 수첩"], [["R"], "보물 지도"],
 ]
 const FINGERS: Array = [["stick", "걷기"], ["tap", "그리로 가기"], ["drag", "둘러보기"], ["pinch", "가까이, 멀리"]]
 const CREDITS: Array = [
@@ -51,6 +52,8 @@ func _show_main() -> void:
 		acts.custom_minimum_size.x = 270
 		var go := Ui.action(Say.t("이어서 하기"), close, Ui.HEAD)
 		acts.add_child(go)
+		if _main.duel == null and _main.view != null and _main.view.has_method("can_watch") and _main.view.can_watch():
+			acts.add_child(Ui.button(Say.t("가만히 구경하기"), func() -> void: _main.view.watch()))
 		if _main.duel != null:
 			acts.add_child(Ui.button(Say.t("대결 그만두기"), func() -> void: _main.leave_duel()))
 			acts.add_child(Ui.para(Say.t("대결은 저장하지 않아요. 하던 여행은 그대로 있어요."), 270.0, Ui.SMALL, Ui.INK_SOFT))
@@ -59,6 +62,18 @@ func _show_main() -> void:
 			line.add_child(_options())
 			_show_keys()
 			return
+		if _main.session.calling():
+			acts.add_child(Ui.button(Say.t("집으로 돌아가기"), func() -> void: _main.end_card()))
+			acts.add_child(Ui.para(Say.t("엽서에 담긴 행성이에요. 하던 여행은 그대로 있어요."), 270.0, Ui.SMALL, Ui.INK_SOFT))
+			line.add_child(acts)
+			Ui.focus(go)
+			line.add_child(_options())
+			_show_keys()
+			return
+		acts.add_child(Ui.button(Say.t("오늘 밤 진짜 하늘"), func() -> void: _main.open_tonight()))
+		var out: Array = NightSheet.out_now(_main.session)
+		if not out.is_empty():
+			acts.add_child(Ui.para(Say.t("지금 창밖에 보여요: %s") % Say.listed(out.slice(0, 3).map(func(place: String) -> String: return NightSheet.name_in_sky(_main.session, place))), 270.0, Ui.SMALL, Ui.INK_SOFT))
 		var guest: bool = _main.session.visiting()
 		if not guest:
 			acts.add_child(Ui.button(Say.t("저장하기"), _save))
@@ -124,6 +139,7 @@ func _show_keys() -> void:
 		body.add_child(Ui.text(Say.t("마우스를 끌면 둘러보고, 휠을 굴리면 가까이 또는 멀리 봐요."), Ui.SMALL, Ui.INK_SOFT))
 	var links := Ui.row(36)
 	if not _in_game:
+		links.add_child(Ui.link(Say.t("오늘 밤 진짜 하늘"), func() -> void: _main.open_tonight(), Ui.SMALL))
 		links.add_child(Ui.link(Say.t("오프닝 다시 보기"), func() -> void: _main.show_opening(), Ui.SMALL))
 	links.add_child(Ui.link(Say.t("글꼴과 자료를 만든 곳 보기"), _show_credits, Ui.SMALL))
 	body.add_child(links)

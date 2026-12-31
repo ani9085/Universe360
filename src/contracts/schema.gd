@@ -3,6 +3,10 @@ extends RefCounted
 ## 상태는 순수 Dictionary/Array/int/bool/String 으로만 구성한다(local_pose 만 float).
 
 const Say := preload("res://src/core/say.gd")
+const Stand := preload("res://src/home/stand.gd")
+const Goods := preload("res://src/content/goods.gd")
+const Papers := preload("res://src/content/papers.gd")
+const Inside := preload("res://src/home/rooms.gd")
 
 
 const VERSION := 3
@@ -25,21 +29,28 @@ const CELL_M := 16.0
 const LOG_LIMIT := 40
 const HELLOS: Array = ["wave", "echo", "draw", "dance"]      ## 말이 통하지 않을 때의 첫인사 몸짓
 const CAPSULE_LENGTH := 60
+const GATES := 16                  ## 저장 파일이 담을 수 있는 짝문의 수(놀이의 한도는 balance.json 의 gates_most)
 const SLIPS: Array = ["neighbour", "lost", "light", "home"]      ## 국장님이 여행 중에 한 번만 보내는 쪽지
 const MARKS: Array = ["steps", "rabbits", "hands"]      ## 서윤의 봉투 한가운데에 그릴 수 있는 그림: 두 발자국, 토끼 두 마리, 손잡은 두 사람
 
-const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "RESUPPLY", "SET_TARGET", "SET_POSE", "GOAL", "GOAL_TOLD"]
+const NAVIGATION_COMMANDS: Array = ["TRAVEL", "CHOOSE_WAY", "LAND", "TAKEOFF", "GATE", "RESUPPLY", "SET_TARGET", "SET_POSE", "GOAL", "GOAL_TOLD"]
 const SURFACE_COLONY_COMMANDS: Array = ["BUILD", "TRANSFER"]
 const REMOTE_COLONY_COMMANDS: Array = ["SET_AUTOPILOT"]
 # 이웃·편지 명령. 앞의 것은 그곳 표면에 내려 있어야 하고, 뒤의 것은 어디서나 할 수 있다(규칙 모듈이 따로 살핀다).
-const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "LOST_SHOW"]
+const SURFACE_BOND_COMMANDS: Array = ["GREET", "GIFT", "COLLECT", "PLAY", "DELIVER", "GAZE", "DANCE", "DIG", "SPIN", "YARD", "LOST_SHOW", "HEAR"]
 const BOND_COMMANDS: Array = ["CHOOSE_HERO", "SLINGSHOT", "TRIP", "WRITE_CAPSULE", "OPEN_CAPSULE", "READ_CARD", "STAMP", "TAKE_LETTER", "READ_SLIP", "MARK", "LOST_TAKE", "LOST_SHELVE", "LIGHT_SEND", "LIGHT_READ"]
 ## 이 컴퓨터에만 남는 일. 함께 여행하는 친구에게 알리지 않는다
-const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN"]
+const OWN_COMMANDS: Array = ["LIGHT_SEND", "LIGHT_READ", "HOME_SIGN", "HOME_PARCEL"]
+const CARDS := 64                      ## 부친 엽서의 번호와 다녀간 친구를 기억하는 수
 ## 내 별과 내 행성(src/home/home.gd)
-const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_FUEL"]
+const HOME_COMMANDS: Array = ["HOME_MAKE", "HOME_SIGN", "HOME_PUT", "HOME_MOVE", "HOME_TAKE", "HOME_DRAW", "HOME_ERASE", "HOME_FUEL", "HOME_DIG", "HOME_FIRE", "HOME_HOST", "HOME_THANK", "HOME_BYE", "HOME_HANG", "HOME_FILL", "HOME_PLAY", "HOME_TRY", "HOME_PARCEL", "HOME_GATE", "HOME_JOIN", "HOME_PART", "HOME_POST", "HOME_REPLY", "HOME_OPEN", "HOME_DESIGN", "HOME_UNMAKE", "HOME_SET", "HOME_SHIFT", "HOME_CLEAR", "HOME_PAPER", "PAPER_GET"]
+const DESIGNS := 64                 ## 저장에 담는 도안과 방의 가장 많은 수. 놓을 수 있는 수는 balance.json 의 home 이 정한다
+const ROOMS := 16
+const ITEMS := 48
 const HOME_NAME := 14
 const LETTER_COMMANDS: Array = ["READ_LETTER"]
+## 숨은 행성(src/bond/maker_desk.gd)
+const MAKER_COMMANDS: Array = ["HOLE", "MAKER_MARK", "MAKER_PICK", "MAKER_WISH"]
 
 
 static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
@@ -59,7 +70,7 @@ static func new_state(world_seed: int, start: Dictionary = {}) -> Dictionary:
 			"fuel": int(start.get("fuel", 100)), "cargo": cargo,
 			"local_pose": {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]},
 		},
-		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {}, "home": {}, "goal": {}, "reached": {},
+		"hero": "", "bonds": {}, "relays": {}, "trips": {}, "mail": 0, "capsule": null, "light": {}, "home": {}, "goal": {}, "reached": {}, "papers": [], "maker": {},
 		"first_letter": body_id != EARTH, "slips": [], "mark": "",
 		"cards": [], "stamps": {},
 		"voyage": new_voyage(), "lost": new_lost(),
@@ -100,7 +111,7 @@ static func new_colony(body_id: String, seed: int, generator_version: int, capac
 ## yard 는 놀이 보따리의 놀이마다 그곳에서 딴 별 {놀이: 1~3}. hello 는 첫인사 때의 몸짓과 그때 만난 이웃 {kind, who}.
 static func new_bond() -> Dictionary:
 	return {"points": 0, "greeted": [], "gift": false, "found": [], "best": 0, "last_game": -1, "plays": 0, "gazed": false, "danced": false,
-			"dug": false, "spins": 0, "last_spin": -1, "yard": {}, "hello": {}}
+			"dug": false, "spins": 0, "last_spin": -1, "yard": {}, "hello": {}, "heard": 0}
 
 
 ## 그곳의 사이. 아직 없으면 빈 값(상태에 넣지는 않는다).
@@ -138,6 +149,11 @@ static func add_log(state: Dictionary, kind: String, text: String, body_id: Stri
 	state["log"] = entries
 
 
+## 갓 빚은 내 행성에 비어 있는 것들. 새 일이 생기면 여기에 더한다. 그전에 빚은 행성도 이것으로 채워 읽는다
+static func home_blank() -> Dictionary:
+	return {"things": [], "lines": [], "dug": 0, "stock": {}, "made": [], "tried": [], "guest": {}, "guest_at": 0, "guest_last": "", "book": {}, "plays": [], "gate": false, "gates": [], "sent": [], "friends": [], "designs": [], "rooms": []}
+
+
 ## JSON 에서 읽은 상태를 메모리 형식으로 맞춘다(local_pose 숫자는 float).
 static func normalize(state: Dictionary) -> Dictionary:
 	var ship: Variant = state.get("ship")
@@ -158,11 +174,13 @@ static func normalize(state: Dictionary) -> Dictionary:
 	# 행성 카드·보물·돌림판·탐험 수첩이 생기기 전의 v3 저장
 	if state.get("schema_version") == VERSION:
 		# first_letter 는 첫 편지의 봉투를 국장님과의 인사와 따로 적기 전, slips 는 국장님의 쪽지가 생기기 전, mark 는 서윤의 봉투에 그림을 남기기 전
-		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}, "goal": {}, "reached": {}})
+		state.merge({"cards": [], "stamps": {}, "first_letter": left_with_letter(state), "slips": [], "mark": "", "lost": new_lost(), "light": {}, "home": {}, "goal": {}, "reached": {}, "papers": [], "maker": {}})
+		if state["home"] is Dictionary and not state["home"].is_empty():
+			state["home"].merge(home_blank())          # 땅에 선을 긋고 땅속을 파기 전에 빚은 내 행성
 		if state.get("bonds") is Dictionary:
 			for bond: Variant in state["bonds"].values():
 				if bond is Dictionary:
-					bond.merge({"dug": false, "spins": 0, "last_spin": -1, "danced": false, "yard": {}, "hello": {}})
+					bond.merge({"dug": false, "spins": 0, "last_spin": -1, "danced": false, "yard": {}, "hello": {}, "heard": 0})
 	if ship is Dictionary:
 		ship.merge({"drift_at": 0, "way": "", "helper": null, "slow": null})
 	return state
@@ -277,7 +295,7 @@ static func _validate_bonds(state: Dictionary) -> String:
 		var bond: Variant = state["bonds"][place_id]
 		if not place_id is String or not bond is Dictionary:
 			return Say.t("사이 기록이 올바르지 않습니다.")
-		if not _ints(bond, ["points", "best", "plays", "spins"]) or not _ints(bond, ["last_game", "last_spin"], -1) or bond["best"] > 3 \
+		if not _ints(bond, ["points", "best", "plays", "spins", "heard"]) or not _ints(bond, ["last_game", "last_spin"], -1) or bond["best"] > 3 or bond["heard"] > 4 \
 				or typeof(bond.get("gift")) != TYPE_BOOL or typeof(bond.get("gazed")) != TYPE_BOOL or typeof(bond.get("dug")) != TYPE_BOOL \
 				or typeof(bond.get("danced")) != TYPE_BOOL:
 			return Say.t("%s 의 친밀도가 올바르지 않습니다.") % place_id
@@ -331,7 +349,24 @@ static func _validate_bonds(state: Dictionary) -> String:
 	for place_id: Variant in state["reached"]:
 		if not place_id is String or typeof(state["reached"][place_id]) != TYPE_INT or state["reached"][place_id] < 0:
 			return Say.t("닿은 목표의 기록이 올바르지 않습니다.")
+	if not state.get("papers") is Array or state["papers"].size() > 64 or not state["papers"].all(func(place: Variant) -> bool: return place is String and place.length() <= 40):
+		return Say.t("papers 가 올바르지 않습니다.")
+	if not _valid_maker(state.get("maker")):
+		return Say.t("숨은 행성의 기록이 올바르지 않습니다.")
 	return _validate_home(state.get("home"))
+
+
+## 숨은 행성. 아직 가 본 적이 없으면 빈 사전이다. 할 일의 이름은 규칙 모듈이 살핀다.
+static func _valid_maker(maker: Variant) -> bool:
+	if not maker is Dictionary:
+		return false
+	if maker.is_empty():
+		return true
+	if not _ids(maker, ["from"]) or not _ints(maker, ["visits", "round"], 1) or typeof(maker.get("half")) != TYPE_BOOL or typeof(maker.get("wished")) != TYPE_BOOL:
+		return false
+	if not _unique_indices(maker.get("letters")) or not _unique_indices(maker.get("heaps")) or maker["letters"].size() > 64 or maker["heaps"].size() > 64 or not maker.get("marks") is Dictionary:
+		return false
+	return maker["marks"].keys().all(func(key: Variant) -> bool: return key is String and key.length() <= 16 and typeof(maker["marks"][key]) == TYPE_INT and maker["marks"][key] >= 0 and maker["marks"][key] <= 3)
 
 
 ## 내 별. 아직 고르지 않았으면 빈 사전이다. 별의 종류와 물건의 이름은 규칙 모듈이 살핀다.
@@ -341,14 +376,55 @@ static func _validate_home(home: Variant) -> String:
 	if home.is_empty():
 		return ""
 	if not _ids(home, ["star"]) or not _ints(home, ["reach", "tilt", "moons", "words", "since", "fuel_at"]) or not _ints(home, ["next"], 1) or home["reach"] > 4 or home["tilt"] > 3 \
-			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array:
+			or home["moons"] > 3 or not home.get("name") is String or home["name"].length() > HOME_NAME or not home.get("things") is Array or not home.get("lines") is Array \
+			or not _ints(home, ["dug", "guest_at"]) or not home.get("guest_last") is String or not home.get("guest") is Dictionary or not home.get("book") is Dictionary or not home.get("stock") is Dictionary or not home.get("made") is Array or not home.get("tried") is Array:
 		return Say.t("내 별이 올바르지 않습니다.")
+	for stuff: Variant in home["stock"]:
+		if not stuff is String or typeof(home["stock"][stuff]) != TYPE_INT or home["stock"][stuff] < 0:
+			return Say.t("내 행성의 재료가 올바르지 않습니다.")
+	if not (home["made"] + home["tried"]).all(func(word: Variant) -> bool: return word is String and word.length() <= 32) or home["made"].size() > 64 or home["tried"].size() > 64:
+		return Say.t("내 행성의 재료가 올바르지 않습니다.")
+	if not home["book"].values().all(func(times: Variant) -> bool: return typeof(times) == TYPE_INT and times > 0) or not home["book"].keys().all(func(place: Variant) -> bool: return place is String):
+		return Say.t("내 행성의 방명록이 올바르지 않습니다.")
+	var guest: Dictionary = home["guest"]
+	if not guest.is_empty() and (not _ids(guest, ["from"]) or not _ints(guest, ["who"]) or typeof(guest.get("again")) != TYPE_BOOL or typeof(guest.get("done")) != TYPE_BOOL \
+			or not guest.get("need") is Dictionary or not _ids(guest["need"], ["type", "of"]) or not guest["need"].get("by", "") is String or not guest["need"].get("pen", "") is String or not _ints({"many": guest["need"].get("many", 1)}, ["many"], 1)):
+		return Say.t("내 행성의 손님이 올바르지 않습니다.")
 	var seen := {}
 	for thing: Variant in home["things"]:
 		if not thing is Dictionary or not _ids(thing, ["kind"]) or not _ints(thing, ["id"], 1) or not _ints(thing, ["turn"]) or thing["turn"] > 23 or seen.has(thing["id"]) \
 				or not thing.get("at") is Array or thing["at"].size() != 2 or typeof(thing["at"][0]) != TYPE_INT or typeof(thing["at"][1]) != TYPE_INT:
 			return Say.t("내 행성의 물건이 올바르지 않습니다.")
 		seen[thing["id"]] = true
+	for line: Variant in home["lines"]:
+		if not line is Dictionary or not _ids(line, ["kind"]) or not _ints(line, ["id"], 1) or seen.has(line["id"]) or not line.get("pts") is Array or line["pts"].size() < 2 or line["pts"].size() > 64 \
+				or not line["pts"].all(func(at: Variant) -> bool: return at is Array and at.size() == 2 and typeof(at[0]) == TYPE_INT and typeof(at[1]) == TYPE_INT):
+			return Say.t("내 행성에 그은 선이 올바르지 않습니다.")
+		seen[line["id"]] = true
+	if not home.get("plays") is Array or home["plays"].size() > 16 or not home["plays"].all(Stand.sound):
+		return Say.t("내 행성의 놀이가 올바르지 않습니다.")
+	if typeof(home.get("gate")) != TYPE_BOOL or not home.get("gates") is Array or home["gates"].size() > GATES or not home["gates"].all(func(place: Variant) -> bool: return place is String and home["gates"].count(place) == 1):
+		return Say.t("내 행성의 별문이 올바르지 않습니다.")
+	if not home.get("sent") is Array or home["sent"].size() > CARDS or not home["sent"].all(func(id: Variant) -> bool: return typeof(id) == TYPE_INT and id >= 0) or not home.get("friends") is Array or home["friends"].size() > CARDS \
+			or not home["friends"].all(func(friend: Variant) -> bool: return friend is Dictionary and _ints(friend, ["id", "tick"]) and _ids(friend, ["who"]) and typeof(friend.get("plate")) == TYPE_INT and friend["plate"] >= -1):
+		return Say.t("내 행성의 엽서 기록이 올바르지 않습니다.")
+	return _validate_rooms(home)
+
+
+## 만든 가구의 도안과 집 안. 도안이 제대로 생겼는지, 방에 놓인 것이 모두 있는 도안인지 본다
+static func _validate_rooms(home: Dictionary) -> String:
+	if not home.get("designs") is Array or home["designs"].size() > DESIGNS or not home.get("rooms") is Array or home["rooms"].size() > ROOMS:
+		return Say.t("내 행성의 집 안이 올바르지 않습니다.")
+	var known: Array = []
+	for design: Variant in home["designs"]:
+		if not Goods.sound(design, Papers.size()) or not _ints(design, ["id"], 1) or design["id"] in known:
+			return Say.t("내가 만든 가구가 올바르지 않습니다.")
+		known.append(design["id"])
+	var ids: Array = []
+	for room: Variant in home["rooms"]:
+		if not Inside.sound(room, known, Papers.size(), ITEMS) or (room["id"] != 0 and room["id"] in ids):
+			return Say.t("내 행성의 집 안이 올바르지 않습니다.")
+		ids.append(room["id"])
 	return ""
 
 
@@ -365,6 +441,8 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 	state["home"] = {}
 	state["goal"] = {}
 	state["reached"] = {}
+	state["papers"] = []
+	state["maker"] = {}
 	state["cards"] = []
 	state["stamps"] = {}
 	state["letters"] = {"received": [], "read": [], "right": []}

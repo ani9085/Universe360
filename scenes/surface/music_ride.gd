@@ -7,7 +7,6 @@ const Things := preload("res://src/content/home_things.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const STEPS := 48                 ## 한 바퀴를 나눈 박자
 const BEAT := 0.27                ## 한 박자(초)
 const HIGH := 0.72                ## 카메라가 올려다보는 위도(라디안)
@@ -60,9 +59,9 @@ func _draw_comb() -> void:
 		var part := float(index) / PARTS
 		var down := lerpf(0.12, PI * 0.56, part)
 		mesh.set_color(Color(1.0, 0.95, 0.78, 0.5 * sin(PI * part)))
-		mesh.add_vertex(Vector3(sin(down), cos(down), 0.0) * (RADIUS + 14.0) + Vector3(0, 0, -0.55))
+		mesh.add_vertex(Vector3(sin(down), cos(down), 0.0) * (PlanetMap.radius + 14.0) + Vector3(0, 0, -0.55))
 		mesh.set_color(Color(1.0, 0.95, 0.78, 0.5 * sin(PI * part)))
-		mesh.add_vertex(Vector3(sin(down), cos(down), 0.0) * (RADIUS + 14.0) + Vector3(0, 0, 0.55))
+		mesh.add_vertex(Vector3(sin(down), cos(down), 0.0) * (PlanetMap.radius + 14.0) + Vector3(0, 0, 0.55))
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -89,14 +88,14 @@ func update(delta: float) -> void:
 	_turn = fposmod(_turn + delta / BEAT, float(STEPS))
 	var way := TAU * _turn / STEPS
 	var eye := Vector3(cos(way) * cos(HIGH), sin(HIGH), sin(way) * cos(HIGH))
-	var goal := Transform3D(Basis.IDENTITY, eye * RADIUS * AWAY).looking_at(Vector3.DOWN * RADIUS * 0.12, Vector3.UP)
+	var goal := Transform3D(Basis.IDENTITY, eye * PlanetMap.radius * AWAY).looking_at(Vector3.DOWN * PlanetMap.radius * 0.12, Vector3.UP)
 	var share := smoothstep(0.0, 1.0, _rise)
 	camera.global_transform = _from.interpolate_with(goal, share) if share < 1.0 else goal
 	up = camera.global_position.normalized()
 	_comb.rotation.y = -way
 	_comb.visible = share > 0.6
 	_world.clear_sky = share          # 하늘 밖에서 보는 셈이라 별이 보인다
-	_world.follow(camera.global_transform, up, up * RADIUS, delta)
+	_world.follow(camera.global_transform, up, up * PlanetMap.radius, delta)
 	var beat := int(_turn)
 	if beat != _last:
 		_last = beat

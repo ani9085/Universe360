@@ -120,6 +120,10 @@ const EXTRA_PROFILES := {
 		"label": "PSR c 검은 돌밭", "amplitude_cm": 540.0, "wavelength_m": 150.0, "octaves": 4,
 		"craters": 10, "crater_min_m": 14.0, "crater_max_m": 48.0, "crater_depth": 0.13, "stretch": 1.0,
 	},
+	"maker.desk": {
+		"label": "책상 위 재단판", "amplitude_cm": 260.0, "wavelength_m": 260.0, "octaves": 2,
+		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,
+	},
 	"andromeda.library": {
 		"label": "맨뒷장 도서관 마당", "amplitude_cm": 180.0, "wavelength_m": 240.0, "octaves": 2,
 		"craters": 0, "crater_min_m": 14.0, "crater_max_m": 30.0, "crater_depth": 0.0, "stretch": 1.0,

@@ -40,6 +40,10 @@ const THICK := 4                      ## 단추의 두께
 const WOOD := Color("#dfae72")         ## 놀이의 자와 판
 const WOOD_DEEP := Color("#9a6430")
 const PAINT_BLUE := Color("#86b3d6")   ## 나무 자에 칠한 파란 칸
+const PAINTS := {"red": Color("#cf5b43"), "orange": Color("#e58f3c"), "yellow": Color("#efc54a"), "blue": Color("#7fb0dc")}      ## 별에 색칠하는 물감 넷
+const SOIL := Color("#e3bf9c")          ## 땅속의 세 층(흙심). 위에 INK 로 글을 쓴다
+const ROCK := Color("#c9d3a0")
+const METAL := Color("#c6cfd9")
 const POSTBOX_DEEP := Color("#7f1a13")
 const AIRBLUE_DEEP := Color("#173c69")
 
@@ -261,11 +265,15 @@ const SMALL_KANA := "ぁぃぅぇぉっゃゅょァィゥェォッャュョー" 
 
 
 const GLUE := 0x2060
+static var _unit: RegEx
 
 
 ## 낱말 가운데서 줄이 바뀌지 않게, 붙어 있는 한글 사이에 '이음표(U+2060)'를 넣는다.
 static func keep(words: String) -> String:
 	words = Say.tight(words)
+	if _unit == null:
+		_unit = RegEx.create_from_string("(\\d) (km|cm|mm|m|kg|t|\\d{3})(?![A-Za-z\\d])")
+	words = _unit.sub(words, "$1\u00a0$2", true)          # 수와 단위, 세 자리씩 띄운 수는 줄이 바뀌어도 떨어지지 않는다
 	var out := PackedStringArray()
 	var before := 0
 	for index: int in range(words.length()):
@@ -282,6 +290,20 @@ static func _is_hangul(letter_: int) -> bool:
 
 
 ## 줄이 바뀌는 글. 줄 높이는 글자 크기의 약 1.5배. 나중에 글을 바꿀 때는 keep() 을 거친다.
+## 좁은 자리에 적는 이름. 한 줄에 들어갈 만큼만 줄이고, smallest 보다 작아져야 하면 그 크기로 두 줄에 나눈다
+static func name_in(words: String, wide: float, biggest: int = BODY, centred: bool = false, smallest: int = SMALL) -> Label:
+	var least := fitted(words, "bold", biggest, wide)
+	var out := text(words, maxi(least, smallest), INK, true)
+	out.custom_minimum_size.x = wide
+	if centred:
+		out.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if least < smallest:
+		out.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		out.max_lines_visible = 2
+		out.add_theme_constant_override("line_spacing", -4)
+	return out
+
+
 static func para(words: String, width: float = 0.0, size: int = BODY, color: Color = INK) -> Label:
 	var label := text(keep(words), size, color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -9,7 +9,6 @@ const Walker := preload("res://scenes/surface/walker.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Dances := preload("res://src/content/dances.gd")
-const RADIUS := PlanetMap.RADIUS
 const FAR := 60.0                      ## 한 번에 이보다 멀리 옮겨 갔으면 잇지 않고 바로 옮긴다(m)
 const INKS: Array = [Seats.INKS[0], Seats.INKS[1], Ui.STAR_DEEP, Ui.INK]      ## 자리마다의 이름표 색
 ## 지금 하는 일. 몸짓과 함께 숫자로 오간다
@@ -20,9 +19,12 @@ const PLAY := 3
 const GAZE := 4
 const MAP := 5
 const AWAY := 6                         ## 로켓 안
+const SIT := 7                          ## 내 행성의 의자에 앉아 쉰다
+const ROOM := 8                          ## 집 안. 바라보는 쪽 칸에 방 안의 자리가 담겨 온다(scenes/inside/mates.gd)
+const ROOM_SIT := 9                      ## 집 안의 의자에 앉아 있다
 const HOP := 16                        ## 뛰는 중이면 더한다
 const KEEP := 9.0                      ## 춤추는 동안 4초마다 다시 알려 오므로, 이만큼 소식이 없으면 그만둔 것으로 본다(초)
-const ICONS := {READ: "book", TALK: "talk", PLAY: "game", GAZE: "star_line", MAP: "map"}
+const ICONS := {READ: "book", TALK: "talk", PLAY: "game", GAZE: "star_line", MAP: "map", ROOM: "door", ROOM_SIT: "door"}
 
 var people: Dictionary = {}            ## 자리 → {node, hero, way, heading, goal, goal_heading, up, speed, doing}
 
@@ -70,11 +72,16 @@ func _on_posed(seat: int, place: String, pose: Dictionary) -> void:
 		person["node"].hop(0.62)
 	person["hopping"] = hopping
 	person["goal"] = pose["way"]
-	person["goal_heading"] = pose["heading"]
+	var within: bool = int(pose["doing"]) & 15 in [ROOM, ROOM_SIT]
+	if within:
+		person["room"] = pose["heading"]
+	else:
+		person["goal_heading"] = pose["heading"]
+	person["goal_heading"] = person.get("goal_heading", person["heading"])
 	person["goal_up"] = pose["up"]
 	person["speed"] = pose["speed"]
 	person["doing"] = int(pose["doing"]) & 15
-	if RADIUS * (person["way"] as Vector3).angle_to(pose["way"]) > FAR:
+	if PlanetMap.radius * (person["way"] as Vector3).angle_to(pose["way"]) > FAR:
 		person["way"] = pose["way"]
 
 
@@ -105,6 +112,7 @@ func update(delta: float) -> void:
 		person["heading"] = Walker.tangent((person["heading"] as Vector3).lerp(person["goal_heading"], pull), way)
 		person["up"] = lerpf(person["up"], person["goal_up"], pull)
 		node.walk_speed = person["speed"]
+		node.seated = move_toward(node.seated, 1.0 if person["doing"] == SIT else 0.0, delta * 4.0)
 		if person["speed"] > 0.05 and not node.dancing().is_empty():
 			node.stop_dance()
 			node.relax()
@@ -112,8 +120,8 @@ func update(delta: float) -> void:
 		var ground: Array = _world.foothold(flat)
 		person["lean"] = (person.get("lean", ground[0]) as Vector3).lerp(ground[0], pull).normalized()
 		node.transform = Transform3D(Basis(Quaternion(way, person["lean"])) * PlanetMap.basis_for(way, person["heading"]) * Basis.from_scale(Vector3.ONE * Walker.SIZE),
-				way * (RADIUS + float(ground[1]) + float(person["up"])))
-		node.visible = person["doing"] != AWAY
+				way * (PlanetMap.radius + float(ground[1]) + float(person["up"])))
+		node.visible = not person["doing"] in [AWAY, ROOM, ROOM_SIT]
 
 
 ## 머리 위 이름표. 멀거나 화면 밖이면 가장자리에서 어느 쪽인지 알려 준다.
@@ -136,7 +144,11 @@ func pins(walker: Node3D) -> Array:
 
 ## 이 행성에 서 있는 친구들의 자리
 func ways() -> Array:
-	return people.values().filter(func(person: Dictionary) -> bool: return person["doing"] != AWAY).map(func(person: Dictionary) -> Vector3: return person["way"])
+	return people.values().filter(func(person: Dictionary) -> bool: return not person["doing"] in [AWAY, ROOM, ROOM_SIT]).map(func(person: Dictionary) -> Vector3: return person["way"])
+
+
+func name_of(seat: int) -> String:
+	return _link.seat_name(seat)
 
 
 func head(seat: int) -> Vector3:

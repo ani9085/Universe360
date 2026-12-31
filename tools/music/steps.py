@@ -1,6 +1,6 @@
 """걷는 소리와 짧은 가락 소리를 진짜 악기 녹음으로 굽는다 → assets/sfx/*.wav
 
-    python tools/music/steps.py
+    python tools/music/steps.py [이름 …]        이름을 적으면 그 소리만(moa, letter 따위)
 
 걸음 하나는 그 행성 음악의 음계에서 한 음씩 골라 나므로(sfx.gd 의 pace), 주인공마다 다섯 높이(NOTES)로 구워 두고 가까운 것을 옮겨 쓴다.
 "뿅" 하는 느낌은 줄을 뜯거나 분 소리의 높이를 짧게 밀어 올려서(slide) 낸다. slide 는 [[초, 반음]…]이다.
@@ -34,6 +34,7 @@ FEET = {
     "nabi": [L("harp", slide=SOFT, loud=0.45, long=0.3), L("glock", 12, 0.02, 0.3, long=0.22, trim=-13)],               # 사뿐
     "dalgrak": [L("rim", loud=0.6, long=0.08, trim=-4), L("gayageum", slide=None, loud=0.55, long=0.16), L("rim", at=0.055, loud=0.4, long=0.07, trim=-9), L("glock", 19, 0.0, 0.3, long=0.12, trim=-14)],  # 달그락
     "kkomul": [L("clarinet_s", slide=BOING, long=0.24), L("pizz", 0, 0.1, 0.4, long=0.14, trim=-8)],                    # 뾰용
+    "moa": [L("pizz", 0, slide=UP, loud=0.5, long=0.13), L("flute_s", 0, 0.075, 0.5, SOFT, 0.13, trim=-5), L("glock", 12, 0.075, 0.35, long=0.16, trim=-14)],      # 뿅뾱, 두 발을 구르듯
 }
 
 # 짧은 가락 소리. 이름은 sfx.gd 와 같다. 음은 C5 = 72
@@ -96,7 +97,7 @@ def heard(wave, rate):
 
 
 # 예전에 셈으로 만든 소리의 크기(heard 로 잰 값). 새 소리도 같은 크기로 들리게 맞춘다
-LEVEL = {"foot_haru": -16.4, "foot_bori": -15.9, "foot_nabi": -21.8, "foot_dalgrak": -21.0, "foot_kkomul": -14.5, "hop": -14.6, "land": -19.4, "letter": -14.7,
+LEVEL = {"foot_haru": -16.4, "foot_bori": -15.9, "foot_nabi": -21.8, "foot_dalgrak": -21.0, "foot_kkomul": -14.5, "foot_moa": -16.0, "hop": -14.6, "land": -19.4, "letter": -14.7,
          "build": -13.0, "good": -13.9, "mission": -12.8, "friend": -15.7, "found": -16.5, "star": -14.2, "arrive": -14.4, "go": -13.7}
 
 
@@ -111,9 +112,14 @@ def save(name, wave, level):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[1:]
     for who, layers in FEET.items():
+        if only and who not in only:
+            continue
         waves = [mix(layers, note) for note in NOTES]
         for note, wave in zip(NOTES, waves):
             print(save("foot_%s_%d" % (who, note), wave, LEVEL["foot_" + who]))
     for name, layers in CALLS.items():
+        if only and name not in only:
+            continue
         print(save(name, mix(layers, 0), LEVEL[name]))

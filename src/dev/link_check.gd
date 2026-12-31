@@ -10,12 +10,20 @@ const Crew := preload("res://scenes/surface/crew.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const RoomView := preload("res://scenes/together/room_view.gd")
 const RoomSheet := preload("res://scenes/together/room_sheet.gd")
+const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
 const TitleView := preload("res://scenes/title/title_view.gd")
 const DuelSheet := preload("res://scenes/together/duel_sheet.gd")
 const LatePeer := preload("res://src/dev/late_peer.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Home := preload("res://src/home/home.gd")
+const Stand := preload("res://src/home/stand.gd")
+const Records := preload("res://src/ui/records.gd")
+const Maker := preload("res://src/content/maker.gd")
+const PlaySheet := preload("res://scenes/ui/play_sheet.gd")
 const RADIUS := 160.0
+const HOLE := "gaiabh1"
+const FAR := "andromeda.library"        ## 소원으로 데려가는 가장 먼 마을
 const TYPED := "수아별"          ## 선장이 직접 적은 행성 이름
 const ROUNDS := 7                 ## 시합 한 번에 일곱 놀이를 모두 해 본다
 const SINGLES := ["pairmail", "moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
@@ -35,13 +43,13 @@ func _singles() -> Array:
 	return SINGLES if not OS.has_environment("GAME") else [OS.get_environment("GAME")]
 
 
-## 이름 뒤에 +trip, +mine, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 다섯을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
+## 이름 뒤에 +trip, +mine, +hole, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 여섯을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
 func setup(main: Node, argument: String) -> void:
 	_main = main
 	var words := argument.trim_prefix("--link=").split("+")
 	_role = words[0]
 	_only = words[1] if words.size() > 1 else ""
-	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel", "mine"].find(_only)) + (50 if OS.has_environment("LATE") else 0)      # 보통 길과 늦은 길을 함께 돌려도 방이 섞이지 않는다
+	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel", "mine", "hole"].find(_only)) + (100 if OS.has_environment("LATE") else 0)      # 보통 길과 늦은 길을 함께 돌려도 방이 섞이지 않는다
 
 
 func _ready() -> void:
@@ -111,7 +119,7 @@ func _on_ground(place: String) -> bool:
 
 func _gap(seat: int, to: Vector3) -> float:
 	var crew: Node3D = _main.view.get("crew")
-	return RADIUS * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
+	return PlanetMap.radius * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
 
 
 ## 사람이 들어오면 함께 지구로 떠나, 말카드와 춤을 보이고 친구가 하는 일을 적는다.
@@ -150,6 +158,8 @@ func _host() -> void:
 		await _host_trip()
 	if _only == "mine":
 		await _host_mine()
+	elif _only == "hole":
+		await _host_hole()
 	elif _only != "trip":
 		await _host_match()
 
@@ -228,7 +238,9 @@ func _host_mine() -> void:
 	kept["first_letter"] = true
 	kept["ship"]["fuel"] = 40
 	kept["slips"] = ["neighbour", "lost", "light", "home"]
-	kept["home"] = {"star": "orange", "reach": 2, "tilt": 1, "moons": 2, "words": 312, "name": TYPED, "since": 0, "fuel_at": 0, "next": 1, "things": []}
+	kept["home"] = {"star": "orange", "reach": 2, "tilt": 1, "moons": 2, "words": 312, "name": TYPED, "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+	kept["home"]["stock"] = {"iron": 20, "quartz": 20}
+	kept["bonds"]["sol.mars"] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
 	_ok(_main.session.save_store.save(kept)["ok"], "내 별이 있는 여행을 저장해 두었다")
 	if _open("haru") != OK:
 		_ok(false, "방을 연다")
@@ -254,13 +266,211 @@ func _host_mine() -> void:
 		await _wait(1.0)
 	var first: Dictionary = _state()["home"]["things"][0]
 	_ok(_main.session.dispatch({"type": "HOME_MOVE", "id": first["id"], "at": first["at"], "turn": 7})["ok"], "종을 돌려 놓는다")
+	# 시내를 내고 그 위로 길을 긋는다. 울타리는 그었다가 지운다
+	var out := _dry_way()
+	for line: Array in [["brook", 60.0, -16.0, 60.0, 16.0], ["stones", 44.0, 0.0, 76.0, 0.0], ["fence", 70.0, -14.0, 70.0, 14.0]]:
+		var points: Array = []
+		for step: int in range(9):
+			var share := step / 8.0
+			points.append(Home.pack(Vector2.from_angle(out) * lerpf(line[1], line[3], share) + Vector2.from_angle(out + PI * 0.5) * lerpf(line[2], line[4], share)))
+		_ok(_main.session.dispatch({"type": "HOME_DRAW", "kind": line[0], "points": points})["ok"], "선을 긋는다: %s" % line[0])
+	_ok(_main.session.dispatch({"type": "HOME_ERASE", "id": _state()["home"]["lines"][-1]["id"]})["ok"], "울타리를 지운다")
+	await _wait(0.5)
+	_ok(_main.view.garden.laid.decks.size() == 1, "길이 시내를 건너는 자리에 다리가 선다")
+	# 핵까지 파서 얻은 쇠 둘로 나침반을 만든다
+	_ok(_main.view.garden.dig({"at": Home.pack(Vector2.from_angle(out) * 50.0), "turn": 0}).is_empty(), "땅을 판다")
+	var pit: int = _state()["home"]["things"][-1]["id"]
+	_ok(_main.view.garden.dig({"id": pit}).is_empty() and _main.view.garden.dig({"id": pit}).is_empty(), "핵까지 판다")
+	_ok(_main.session.dispatch({"type": "HOME_FIRE", "one": "iron", "two": "iron"})["ok"] and _state()["home"]["made"] == ["compass"], "가마에서 나침반을 만든다")
+	await _wait(0.5)
+	print("선  %d" % _main.view.garden.laid.print_of())            # 연못이 앉은 자리의 징검돌까지 비킨 다음
 	_ok(_main.session.dispatch({"type": "HOME_FUEL"})["ok"], "햇빛 연료를 담는다(%d)" % int(_state()["ship"]["fuel"]))
+	# 셋을 놓았으니 지구의 이웃이 놀러 온다. 부탁을 들어주고 의자에 앉는다
+	await _until(func() -> bool: return _main.view.guest.ready_to_talk(), "손님이 내려왔다", 30.0)
+	await _wait(16.0)            # 친구가 그사이 손님에게 걸어가 이야기한다
+	var house: Vector2 = _main.view.garden.things[_state()["home"]["things"][2]["id"]]["flat"]
+	for step: int in range(120):
+		var spot := house + Vector2.from_angle(step * 0.7) * (9.0 + step * 0.08)
+		if _main.view.garden.why_not("postbox", spot).is_empty():
+			_ok(_main.session.dispatch({"type": "HOME_PUT", "kind": "postbox", "at": Home.pack(spot), "turn": 0})["ok"], "빨간 집에서 %.1f m 떨어진 곳에 우체통을 놓는다" % spot.distance_to(house))
+			break
+	await _wait(0.5)
+	_ok(_main.view.guest.met() and _main.session.dispatch({"type": "HOME_THANK"})["ok"], "부탁을 들어주고 선물을 받는다: %s" % [_state()["home"]["stock"]])
+	_ok(_put("bench"), "긴 의자 놓기")
+	await _wait(0.6)
+	_main.view.rest_on(_state()["home"]["things"][-1]["id"])
 	await _wait(6.0)
+	_ok(_main.view.resting >= 0, "의자에 앉아 쉰다")
+	_main.close_sheet()
+	# 배달 길을 걸고 햇빛 연료를 상에 담는다. 첫째 친구는 이기고 둘째 친구는 진다
+	_ok(_put("playstand"), "놀이 푯말 놓기")
+	await _wait(0.5)
+	var stand: int = _state()["home"]["things"][-1]["id"]
+	_ok(_main.session.dispatch({"type": "HOME_HANG", "id": stand, "kind": "route", "of": "", "tier": 0, "ease": 0, "mark": 300, "spots": [_state()["home"]["things"][0]["id"], _state()["home"]["things"][1]["id"]]})["ok"], "배달 길을 건다")
+	_ok(_main.session.dispatch({"type": "HOME_FILL", "id": stand})["ok"] and Stand.of(_state(), stand)["fuel"] > 0, "상자에 연료를 담는다(%d)" % int(Stand.of(_state(), stand)["fuel"]))
+	await _until(func() -> bool: return Stand.of(_state(), stand)["tries"] == 2, "친구 둘이 놀이를 했다", 40.0)
+	var play := Stand.of(_state(), stand)
+	_ok(play["wins"] == 1 and play["fuel"] == 0 and play["top"] == {"mark": 250, "who": play["top"].get("who", "")}, "이긴 친구가 상을 받아 가고 가장 빠른 기록이 남았다: %s" % [play])
+	await _wait(3.0)
+	# 별문을 짓고 화성에 짝문을 부쳐, 친구들과 함께 건너갔다가 돌아온다
+	_ok(_main.session.dispatch({"type": "HOME_GATE"})["ok"] and _put("stargate") and _main.session.dispatch({"type": "HOME_JOIN", "place": "sol.mars"})["ok"], "별문을 세우고 화성에 짝문을 부친다")
+	await _wait(1.0)
+	var fuel: int = _state()["ship"]["fuel"]
+	_main.pass_gate("sol.mars")
+	await _until(func() -> bool: return _on_ground("sol.mars") and _main.view._gate != null and not _main.view._landing and _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들과 별문을 지나 화성에 섰다", 30.0)
+	_ok(int(_state()["ship"]["fuel"]) == fuel, "연료를 쓰지 않았다")
+	await _wait(6.0)
+	_main.pass_gate(Own.PLANET)
+	await _until(func() -> bool: return _on_ground(Own.PLANET) and not _main.view._landing and _main.view.crew != null and _main.view.crew.people.size() == 2, "함께 내 행성으로 돌아왔다", 30.0)
+	await _wait(3.0)
+	# 빨간 집에 들어가 앉는다. 친구 둘도 따라 들어와 서로의 모습이 보인다
+	var red: int = _state()["home"]["things"].filter(func(one: Dictionary) -> bool: return one["kind"] == "house")[0]["id"]
+	_main.view.doors.enter({"kind": "home", "id": red})
+	if await _until(func() -> bool: return _main.view.doors.inside != null and not _main.view.doors.busy, "빨간 집에 들어갔다", 20.0):
+		var room: Control = _main.view.doors.inside
+		var chair: int = room.scene.room["items"].filter(func(one: Dictionary) -> bool: return room.Inside.design_of(room.scene.designs, one["design"])["kind"] == "chair")[0]["id"]
+		_ok(_main.session.dispatch({"type": "HOME_PAPER", "room": red, "side": "wall", "skin": [5, 1]})["ok"], "벽지를 바꾼다")
+		await _wait(1.0)
+		room.sit_on(chair)
+		await _until(func() -> bool: return room.seat == chair, "의자에 앉았다", 12.0)
+		await _until(func() -> bool: return room.tags.size() == 2, "친구 둘이 같은 방에 들어와 있다", 40.0)
+		await _until(func() -> bool: return room.tags.is_empty(), "친구들이 먼저 나갔다", 40.0)
+		_main.view.doors.leave()
+		await _until(func() -> bool: return _main.view.doors.inside == null and not _main.view.doors.busy, "문밖으로 나왔다", 12.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _wait(6.0)
 	_main.show_title()
 	_ok(not link.on(), "여행을 마치고 방을 닫았다")
+
+
+## 블랙홀 곁의 선장이 친구 둘과 함께 떨어진다. 할 일은 나눠 하고, 소원은 선장이 빌어 모두를 먼 곳으로 데려간다
+func _host_hole() -> void:
+	var link: Node = _main.link
+	_main.session.begin(360, "haru")
+	var kept: Dictionary = _main.session.state().duplicate(true)
+	kept["mail"] = 3
+	kept["first_letter"] = true
+	kept["ship"].merge({"fuel": 9, "body_id": HOLE, "mode": Schema.ORBIT}, true)
+	kept["discovered"].append(HOLE)
+	_ok(_main.session.save_store.save(kept)["ok"], "블랙홀 곁에 있는 여행을 저장해 두었다")
+	if _open("haru") != OK:
+		_ok(false, "방을 연다")
+		return
+	_main.open_room()
+	if not await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 들어왔다"):
+		return
+	_main.travel_together()
+	if not await _until(func() -> bool: return _by_hole(), "친구들과 블랙홀 곁에 떴다", 40.0):
+		return
+	await _wait(6.0)                   # 친구들이 먼저 떨어지려다 거절당하는 동안
+	_ok(_state()["ship"]["body_id"] == HOLE, "친구가 다가가도 배는 그대로다")
+	if not await _fall_step(3):
+		return
+	if not await _until(func() -> bool: return _on_ground(Maker.PLACE) and _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들과 숨은 행성에 내렸다", 60.0):
+		return
+	_ok(int(_state()["ship"]["fuel"]) == 9, "떨어지는 데는 연료가 들지 않는다")
+	await _until(func() -> bool: return int(_state()["maker"]["marks"].get("quiz", 0)) == 3, "첫째 친구가 푼 문제가 내 여행에 적혔다", 60.0)
+	await _until(func() -> bool: return _state()["maker"]["letters"] == [0], "둘째 친구가 주운 편지가 내 여행에 적혔다", 60.0)
+	for key: String in Maker.KEYS:
+		if not Maker.NEED.has(key) and key != "quiz":
+			_ok(_main.session.dispatch({"type": "MAKER_MARK", "key": key, "stars": 3})["ok"], "할 일을 마쳤다: %s" % key)
+	_ok(Maker.score(_state()["maker"]) >= Maker.GOAL and _state()["maker"]["half"], "소원을 빌 점수가 모였다(%d점)" % Maker.score(_state()["maker"]))
+	await _wait(4.0)
+	print("선  %s" % [_state()["maker"]])
+	_main.make_wish("place", FAR)
+	await _until(func() -> bool: return _state()["ship"]["body_id"] == FAR, "소원대로 먼 곳에 닿았다: %s" % FAR, 60.0)
+	if _state()["ship"]["mode"] != Schema.SURFACE:
+		await _wait(1.0)
+		_main.session.dispatch({"type": "LAND", "body_id": FAR})
+	await _until(func() -> bool: return _on_ground(FAR) and _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들과 함께 내렸다", 60.0)
+	_ok(is_equal_approx(PlanetMap.radius, RADIUS), "여기서는 다시 보통 크기다")
+	await _wait(3.0)
+	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
+	_main.show_title()
+	_ok(not link.on(), "여행을 마치고 방을 닫았다")
+
+
+func _by_hole() -> bool:
+	return _state()["ship"]["body_id"] == HOLE and _state()["ship"]["mode"] == Schema.ORBIT and _main.view != null and _main.view.get("fall") != null
+
+
+## 까만 원으로 steps 걸음 다가간다
+func _fall_step(steps: int) -> bool:
+	var fall: Node = _main.view.fall
+	for step: int in range(steps):
+		await _wait(1.4)
+		if not is_instance_valid(fall) or not fall.pull(10.0):
+			_ok(false, "%d걸음째 다가가지 못했다" % (step + 1))
+			return false
+	return true
+
+
+func _guest_hole(number: int) -> void:
+	var link: Node = _main.link
+	await _wait(1.0 + number * 0.4)
+	if not await _knock("haru"):
+		return
+	if not await _until(func() -> bool: return _by_hole(), "선장의 여행을 받아 블랙홀 곁에 떴다", 60.0):
+		return
+	if number == 1:
+		await _fall_step(3)
+		await _wait(0.4)
+		_ok(_by_hole() and not _main.view.fall.diving, "친구 혼자서는 떨어지지 않는다")
+	if not await _until(func() -> bool: return _on_ground(Maker.PLACE) and _main.view.crew != null and _main.view.crew.people.has(0), "선장을 따라 숨은 행성에 내렸다", 90.0):
+		return
+	_ok(is_equal_approx(PlanetMap.radius, Maker.RADIUS), "내 게임에서도 두 배 크다")
+	var gap := _gap(0, _main.view.walker.normal)
+	_ok(gap > 1.6 and gap < 40.0, "선장 곁에, 겹치지 않게 섰다(%.1fm)" % gap)
+	for command: Dictionary in [{"type": "HOLE"}, {"type": "TAKEOFF"}, {"type": "MAKER_WISH", "wish": "fuel", "body_id": ""}]:
+		_ok(not _main.session.dispatch(command)["ok"], "손님은 할 수 없다: %s" % command["type"])
+	await _wait(1.0)
+	if number == 1:
+		_ok(_main.session.dispatch({"type": "MAKER_MARK", "key": "quiz", "stars": 3})["ok"], "친구도 할 일을 한다")
+	else:
+		_ok(_main.session.dispatch({"type": "MAKER_PICK", "what": "letters", "index": 0})["ok"], "친구도 편지를 줍는다")
+	await _until(func() -> bool: return Maker.score(_state()["maker"]) >= Maker.GOAL, "선장이 모은 점수가 내 화면에도 있다", 60.0)
+	await _wait(1.0)
+	print("선  %s" % [_state()["maker"]])
+	_main.make_wish("place", FAR)
+	await _wait(0.5)
+	_ok(not _state()["maker"]["wished"] or _state()["ship"]["body_id"] == FAR, "소원은 친구가 빌지 못한다")
+	await _until(func() -> bool: return _on_ground(FAR), "선장의 소원을 따라 먼 곳에 내렸다", 90.0)
+	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 60.0)
+	_ok(not _main.session.save_store.has_save(), "내 저장 파일에는 아무것도 적지 않았다")
+
+
+## 선장이 꾸민 집에 따라 들어가, 앉아 있는 선장과 다른 친구를 만나고 나온다
+func _visit_captain() -> void:
+	if not await _until(func() -> bool: return _state()["home"]["rooms"].size() == 1 and _state()["home"]["rooms"][0]["wall"] == [5, 1], "선장이 꾸민 방이 내 게임에도 있다", 60.0):
+		return
+	var view: Node3D = _main.view
+	await _until(func() -> bool: return _main.view.crew.people[0]["doing"] in [Crew.ROOM, Crew.ROOM_SIT] and not _main.view.crew.people[0]["node"].visible, "집에 들어간 선장은 밖에서 보이지 않는다", 5.0)
+	view.doors.enter({"kind": "home", "id": _state()["home"]["rooms"][0]["id"]})
+	if not await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, "선장의 집에 들어갔다", 20.0):
+		return
+	var room: Control = view.doors.inside
+	_ok(not view.doors.mine() and not _main.hud._base_tool.visible, "남의 집은 꾸미지 못한다")
+	await _until(func() -> bool: return room.tags.size() == 2, "선장과 다른 친구가 같은 방에 있다", 40.0)
+	await _until(func() -> bool: return room.people.any(func(one: Dictionary) -> bool: return one.get("friend", -1) == 0 and one["node"].seated > 0.9), "선장이 의자에 앉아 있는 모습이 보인다", 20.0)
+	room.walk_to(Vector2(-3.0 if _main.link.seat == 1 else 3.0, 2.0))
+	await _wait(4.0)
+	view.doors.leave()
+	await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, "문밖으로 나왔다", 12.0)
+
+
+## 시내와 길을 그어 볼 만한 마른 들이 있는 쪽
+func _dry_way() -> float:
+	for step: int in range(48):
+		var way := step * TAU / 48.0
+		var dry := true
+		for ahead: int in range(40, 81, 5):
+			for side: int in range(-20, 21, 5):
+				if _main.view.world.is_wet(Vector2.from_angle(way) * ahead + Vector2.from_angle(way + PI * 0.5) * side):
+					dry = false
+		if dry:
+			return way
+	return 0.0
 
 
 ## 행성을 빙 돌며 처음으로 놓을 수 있는 자리에 놓는다.
@@ -311,6 +521,8 @@ func _guest(number: int) -> void:
 		await _guest_trip(number)
 	if _only == "mine":
 		await _guest_mine(number)
+	elif _only == "hole":
+		await _guest_hole(number)
 	elif _only != "trip":
 		await _guest_match(number)
 
@@ -434,17 +646,66 @@ func _guest_mine(number: int) -> void:
 		return
 	_ok(not _main.hud._base_tool.visible and not _main.view.garden.mine(), "손님에게는 꾸미기 단추가 없다")
 	for command: Dictionary in [{"type": "HOME_PUT", "kind": "bell", "at": [400, 0], "turn": 0}, {"type": "HOME_FUEL"}, {"type": "HOME_SIGN", "name": "내 것"},
+			{"type": "HOME_DRAW", "kind": "stones", "points": [[400, 0], [600, 0]]}, {"type": "HOME_ERASE", "id": 1},
+			{"type": "HOME_DIG", "at": [400, 0], "turn": 0}, {"type": "HOME_FIRE", "one": "iron", "two": "iron"},
+			{"type": "HOME_HOST"}, {"type": "HOME_THANK"}, {"type": "HOME_BYE"}, {"type": "HOME_GATE"}, {"type": "HOME_JOIN", "place": "sol.mars"}, {"type": "GATE", "body_id": "sol.mars"},
 			{"type": "HOME_MAKE", "star": "red", "reach": 0, "tilt": 0, "moons": 0, "words": 3}]:
 		var result: Dictionary = _main.session.dispatch(command)
 		_ok(not result["ok"] and "선장" in str(result["message"]), "손님은 할 수 없다: %s" % command["type"])
 	await _until(func() -> bool: return _main.view.garden.things.size() == 3, "선장이 놓는 물건이 내 화면에도 선다", 60.0)
 	await _until(func() -> bool: return _state()["home"]["things"].size() == 3 and _state()["home"]["things"][0]["turn"] == 7, "돌려 놓은 것도 보인다", 40.0)
+	await _until(func() -> bool: return _state()["home"]["lines"].size() == 2 and _main.view.garden.laid.decks.size() == 1, "선장이 낸 시내와 길과 다리가 내 화면에도 있다", 40.0)
+	await _until(func() -> bool: return _state()["home"]["things"].size() == 4 and _state()["home"]["things"][3]["kind"] == "pond" and _state()["home"]["made"] == ["compass"], "선장이 판 연못과 만든 물건이 내 게임에도 있다", 40.0)
+	await _wait(0.4)
+	_ok(_main.view.garden.things.values().any(func(one: Dictionary) -> bool: return one["kind"] == "pond"), "연못이 내 화면에도 보인다")
+	var deck: Dictionary = _main.view.garden.laid.decks[0] if not _main.view.garden.laid.decks.is_empty() else {}
+	if not deck.is_empty() and number == 2:
+		_main.view.walker.put(PlanetMap.from_sphere(deck["way"]), Vector2.RIGHT)
+		await _wait(0.4)
+		_ok(_main.view.walker.hero.global_position.length() > 160.0 + _main.view.garden.laid._ground(deck["way"]) + 1.0, "손님도 다리 위에 선다")
+	print("선  %d" % _main.view.garden.laid.print_of())
 	if number == 1:
 		_main.view.ride()
 		await _wait(2.0)
 		_ok(_main.view.get("riding") != null, "손님도 오르골을 듣는다")
 		_main.close_sheet()
-	await _wait(1.0)
+	await _until(func() -> bool: return _main.view.guest.ready_to_talk(), "선장의 행성에 온 손님이 내 화면에도 내려왔다", 60.0)
+	if number == 2:
+		_main.view.see_guest()
+		await _until(func() -> bool: return _main.sheet() is GuestSheet, "친구도 손님과 이야기한다", 40.0)
+		await _wait(0.5)
+		_main.close_sheet()
+	await _until(func() -> bool: return not _state()["home"]["guest"].is_empty() and _state()["home"]["guest"]["done"], "선장이 부탁을 들어주었다", 60.0)
+	await _until(func() -> bool: return _main.view.crew != null and _main.view.crew.people[0]["node"].seated > 0.9, "선장이 의자에 앉은 모습이 보인다", 60.0)
+	# 친구가 건 놀이를 하고, 이기면 받은 연료가 내 게임의 꾸러미에 남는다
+	await _until(func() -> bool: return _state()["home"]["plays"].size() == 1 and _state()["home"]["plays"][0]["fuel"] > 0, "선장이 건 놀이와 상이 내 화면에도 있다", 60.0)
+	if not _state()["home"]["plays"].is_empty():
+		var stand: int = _state()["home"]["plays"][0]["id"]
+		var prize: int = _state()["home"]["plays"][0]["fuel"]
+		var had := Records.parcels()
+		if number == 2:
+			await _until(func() -> bool: return Stand.of(_state(), stand)["tries"] == 1, "첫째 친구가 먼저 했다", 30.0)
+		else:
+			_main.view.open_stand(stand)
+			await _wait(1.0)
+			_ok(_main.sheet() is PlaySheet, "푯말의 종이를 편다")
+		_main.view._report(stand, 250 if number == 1 else 900)
+		await _until(func() -> bool: return Stand.of(_state(), stand)["tries"] == 2, "둘 다 놀이를 했다", 30.0)
+		await _wait(0.5)
+		_ok(Records.parcels() - had == (prize if number == 1 else 0), "이긴 친구만 상을 꾸러미로 받는다(%d)" % (Records.parcels() - had))
+		_main.close_sheet()
+	if await _until(func() -> bool: return _on_ground("sol.mars") and _main.view.passing and not _main.view._landing and _main.view.walker.perch == null, "선장을 따라 별문에서 걸어 나왔다", 60.0):
+		_ok(_main.view._gate != null and _main.view.walker.flat().distance_to(_main.view.world.gate) < 14.0, "짝문 곁에 섰다")
+		await _wait(1.5)
+		var least := INF
+		for one: Dictionary in _main.view.crew.people.values():
+			least = minf(least, one["node"].global_position.distance_to(_main.view.walker.hero.global_position))
+		_ok(least > 1.6, "서로 겹쳐 서지 않는다(%.1f m)" % least)
+		_main.pass_gate(Own.PLANET)
+		await _wait(0.5)
+		_ok(_on_ground("sol.mars"), "손님은 혼자 문으로 떠나지 못한다")
+	await _until(func() -> bool: return _on_ground(Own.PLANET) and not _main.view._landing, "선장을 따라 돌아왔다", 40.0)
+	await _visit_captain()
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 60.0)
 	_ok(not _main.session.save_store.has_save(), "내 저장 파일에는 아무것도 적지 않았다")
