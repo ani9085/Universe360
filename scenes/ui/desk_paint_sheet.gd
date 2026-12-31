@@ -36,11 +36,13 @@ func setup_paint(main: Node, stars: Array, kelvins: Dictionary) -> void:
 	_kelvins = kelvins
 	setup(Maker.name_of("paint"), WIDE + 80.0, {"subtitle": Say.t("물감을 집고 별을 눌러요. 차가운 별은 붉고, 뜨거울수록 푸르스름해요.")})
 	var line := Ui.row(15)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER      # 단추의 글이 긴 말에서는 종이가 넓어진다
 	body.add_child(line)
 	for id: String in stars:
 		line.add_child(_star(id))
 	_scale = Control.new()
 	_scale.custom_minimum_size = Vector2(WIDE, SCALE_HIGH)
+	_scale.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_scale.draw.connect(_draw_scale)
 	body.add_child(_scale)
 	_line = Ui.row(12)

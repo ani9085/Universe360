@@ -78,6 +78,9 @@ func refresh() -> void:
 		wish.set_meta("act", "wish")
 		foot.add_child(wish)
 		first = wish
+		# 휴대폰에서는 굴리지 않아도 보이게 아래에 붙인다. 너비를 정해 두지 않으면 글이 한 글자씩 꺾인다
+		told.custom_minimum_size.x = WIDE - 16.0 - wish.get_combined_minimum_size().x
+		keep_in_reach(foot)
 	if first != null:
 		Ui.focus(first)
 

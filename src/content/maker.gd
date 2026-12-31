@@ -150,7 +150,7 @@ static func quiz(round_: int) -> Array:
 
 
 static func paint_name(paint: String) -> String:
-	return {"red": Say.t("빨강"), "orange": Say.t("주황"), "yellow": Say.t("노랑"), "blue": Say.t("파랑")}[paint]
+	return {"red": Say.t("빨간 물감"), "orange": Say.t("주황 물감"), "yellow": Say.t("노란 물감"), "blue": Say.t("파란 물감")}[paint]
 
 
 ## 맞힌 수로 받는 별. 셋부터 하나

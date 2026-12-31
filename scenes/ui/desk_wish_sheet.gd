@@ -18,6 +18,7 @@ func setup_wish(main: Node) -> void:
 	_main = main
 	setup(Say.t("소원 하나를 골라요"), CARD.x * 3.0 + 48.0 + 80.0, {"subtitle": Say.t("이만큼 해낸 집배원은 처음이라며, 만든이가 연필을 귀에 꽂고 기다려요.")})
 	var line := Ui.row(24)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(line)
 	for one: Array in [["place", "rocket", Say.t("가고 싶은 곳으로"), Say.t("아무리 먼 곳이라도 하얀 구멍을 그 하늘에 열어 줘요. 연료는 들지 않아요.")],
 			["fuel", "fuel", Say.t("연료 가득"), Say.t("탱크를 끝까지 채워 줘요. 지금 %d / %d예요.") % [int(main.session.state()["ship"]["fuel"]), int(main.session.balance.fuel_capacity_for(main.session.state()))]],
