@@ -8,6 +8,7 @@ const Inn := preload("res://scenes/inside/inn.gd")
 const Inns := preload("res://src/content/inns.gd")
 const InsideView := preload("res://scenes/inside/inside_view.gd")
 const Visit := preload("res://scenes/inside/visit.gd")
+const Mates := preload("res://scenes/inside/mates.gd")
 const Props := preload("res://scenes/inside/props.gd")
 const Lookout := preload("res://scenes/surface/lookout.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
@@ -121,6 +122,11 @@ func enter(door: Dictionary) -> void:
 	_main.blink(_open.bind(photo), true)
 
 
+## 들어와 있는 집이 선 쪽. 친구가 같은 집에 있는지 이것으로 안다
+func way() -> Vector3:
+	return _stood().origin.normalized()
+
+
 func _stood() -> Transform3D:
 	if where["kind"] == "inn":
 		return _view.world.homes[Inns.of(_view.world.id)["home"]]["node"].transform
@@ -129,6 +135,10 @@ func _stood() -> Transform3D:
 
 ## 집 뒤쪽의 풍경을 찍어 창에 건다. 그래서 창밖에 지금의 철과 날씨와 달이 보인다
 func _photo() -> Image:
+	if DisplayServer.get_name() == "headless":          # 창 없이 돌리는 검사에서는 찍을 화면이 없다
+		var plain := Image.create(PHOTO.x, PHOTO.y, false, Image.FORMAT_RGB8)
+		plain.fill(Color("#cfe3ee"))
+		return plain
 	var stood: Transform3D = _stood()
 	var flat := PlanetMap.from_sphere(stood.origin)
 	var away := (PlanetMap.from_sphere(stood.origin + stood.basis.z.normalized()) - flat).normalized()          # 모형의 앞은 -Z 다
@@ -176,6 +186,7 @@ func _open(photo: Image) -> void:
 	elif _view.guest != null and _view.guest.ready_to_talk() and _view.guest.of(state).get("done", false):          # 부탁을 들어준 손님은 따라 들어온다
 		visit = Visit.new().setup(_main, _session, inside, _view.guest.of(state))
 		inside.add_child(visit)
+	inside.add_child(Mates.new().setup(_view, inside, way()))
 	inside.left.connect(leave)
 	inside.used.connect(_on_used)
 	_main.hud.indoors(true, mine())
@@ -274,6 +285,8 @@ func open_bench(start: Dictionary, target: Dictionary) -> void:
 func refresh() -> void:
 	if inside == null:
 		return
+	if inn != null:
+		inn.refresh()
 	if where["kind"] == "post":
 		inside.spots = _post_spots()
 	elif where["kind"] == "inn":

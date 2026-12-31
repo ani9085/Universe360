@@ -1955,6 +1955,15 @@ func _send_postcard() -> void:
 	var hung: Dictionary = _session().dispatch({"type": "HOME_HANG", "id": stand, "kind": "game", "of": game, "tier": 0, "ease": 0, "mark": 2, "spots": []})
 	if not _check(hung["ok"], "푯말에 놀이를 건다: %s %s" % [game, hung["message"]]):
 		return
+	# 빨간 집을 놓고 안을 조금 꾸며 둔다
+	for step: int in range(160):
+		var there := Vector2.from_angle(way + step * 0.7) * (52.0 + step * 0.2)
+		if garden.why_not("house", there).is_empty():
+			_check(_session().dispatch({"type": "HOME_PUT", "kind": "house", "at": garden.Home.pack(there), "turn": 0})["ok"], "빨간 집을 놓는다")
+			break
+	var house: int = _state()["home"]["things"][-1]["id"]
+	_check(_session().dispatch({"type": "HOME_OPEN", "id": house})["ok"] and _session().dispatch({"type": "HOME_PAPER", "room": house, "side": "wall", "skin": [6, 2]})["ok"], "집 안의 벽지를 바꾼다")
+	var furnished: int = _state()["home"]["rooms"][0]["items"].size()
 	var full: Dictionary = _state().duplicate(true)
 	full["home"]["plays"][0]["fuel"] = 3
 	_main.session.router.restore(full)
@@ -1996,11 +2005,23 @@ func _send_postcard() -> void:
 	await _landed()
 	await _wait(0.8)
 	view = _main.view
-	_check(_state()["home"]["name"].is_empty() and view.garden.things.size() == 1, "친구가 놓은 물건이 있고, 직접 적은 이름은 담겨 있지 않다")
-	_check(not _session().dispatch({"type": "HOME_TAKE", "id": stand})["ok"] and view.garden.things.size() == 1, "친구의 행성은 고치지 못한다")
+	_check(_state()["home"]["name"].is_empty() and view.garden.things.size() == 2, "친구가 놓은 물건이 있고, 직접 적은 이름은 담겨 있지 않다")
+	_check(not _session().dispatch({"type": "HOME_TAKE", "id": stand})["ok"] and view.garden.things.size() == 2, "친구의 행성은 고치지 못한다")
 	await _shot("post_visit")
 	var play: Dictionary = _state()["home"]["plays"][0]
 	_check(int(play["fuel"]) == 3, "상자에 담은 연료가 엽서로 왔다")
+	# 친구가 꾸민 집 안도 엽서로 왔다
+	var red: int = _state()["home"]["rooms"][0]["id"] if not _state()["home"]["rooms"].is_empty() else -1
+	if _check(red > 0 and _state()["home"]["rooms"][0]["wall"] == [6, 2], "꾸민 방이 엽서로 왔다"):
+		if await _go_in_house(red):
+			var inside: Control = view.doors.inside
+			_check(inside.scene.nodes.size() == furnished, "가구가 그대로 있다: %d" % inside.scene.nodes.size())
+			_check(not _main.hud._base_tool.is_visible_in_tree() and not _session().dispatch({"type": "HOME_PAPER", "room": red, "side": "wall", "skin": [1, 0]})["ok"], "친구의 집은 꾸미지 못한다")
+			await _wait(0.8)
+			await _shot("post_house")
+			inside.go(inside._all_spots()[0])
+			_check(await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 12.0), "문밖으로 나온다")
+			await _wait(0.4)
 	view._report(stand, 3)
 	await _wait(0.5)
 	await _shot("post_won")

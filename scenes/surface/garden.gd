@@ -6,6 +6,7 @@ const Say := preload("res://src/core/say.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Home := preload("res://src/home/home.gd")
+const Indoors := preload("res://src/home/indoors.gd")
 const Ground := preload("res://src/content/home_ground.gd")
 const Lines := preload("res://src/content/home_lines.gd")
 const Laid := preload("res://scenes/surface/laid.gd")
@@ -238,7 +239,7 @@ func uses(here: Vector2) -> Array:
 	if box < 1.0:
 		out.append({"kind": "music", "words": Say.t("행성 오르골 틀기"), "far": box})
 	var near := nearest(here)
-	if near >= 0 and (mine() or things[near]["kind"] in OPEN):
+	if near >= 0 and (mine() or things[near]["kind"] in OPEN or Indoors.room_at(state["home"], near) >= 0):          # 친구의 집은 주인이 꾸며 둔 것만 들어간다
 		var one: Dictionary = things[near]
 		out.append({"kind": "thing", "index": near, "words": _call(one["kind"]), "far": 0.5 + rim(one, here) / REACH * 0.5})
 	if not mine():

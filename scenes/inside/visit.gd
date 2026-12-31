@@ -168,7 +168,8 @@ func _settle() -> void:
 
 
 func _sit() -> void:
-	_room.seat_figure(one["node"], one["seat"], -1.0)
+	one["side"] = _room.free_side(one["seat"], one)
+	_room.seat_figure(one["node"], one["seat"], one["side"])
 	var at: Vector3 = _room.scene.nodes[one["seat"]].position
 	one["flat"] = Vector2(at.x, at.z)
 

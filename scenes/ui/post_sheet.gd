@@ -114,7 +114,12 @@ func _fill() -> void:
 		_right.add_child(Ui.para(Say.t("담으면 내 상자는 비어요. 엽서를 받은 친구가 놀이를 이기면 가져가요."), SIDE, Ui.SMALL, Ui.INK_SOFT))
 	if kind == "planet":
 		_right.add_child(Ui.gap(2))
-		_right.add_child(Ui.para(Say.t("엽서 아래의 무늬에 별과 행성, 놓은 물건과 길, 걸어 둔 놀이가 담겨요. 직접 적은 이름은 담지 않아요."), SIDE, Ui.SMALL, Ui.INK_SOFT))
+		_right.add_child(Ui.para(Say.t("엽서 아래의 무늬에 별과 행성, 놓은 물건과 길, 집 안, 걸어 둔 놀이가 담겨요. 직접 적은 이름은 담지 않아요."), SIDE, Ui.SMALL, Ui.INK_SOFT))
+		var state: Dictionary = _main.session.state()
+		var rooms: int = state["home"]["rooms"].filter(func(room: Dictionary) -> bool: return room["id"] != 0).size()
+		var carried: int = Postcard.rooms_in(words())
+		if carried < rooms:
+			_right.add_child(Ui.para(Say.t("집 안은 %d채 가운데 %d채만 담겨요. 가구가 많은 집부터 담아요.") % [rooms, carried], SIDE, Ui.SMALL, Ui.INK_SOFT))
 	_right.add_child(Ui.spring())
 	var go := Ui.action(Say.t("사진 폴더에 넣기"), send)
 	go.set_meta("act", "send")

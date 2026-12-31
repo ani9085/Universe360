@@ -1322,6 +1322,18 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 			break
 		await wait(0.1)
 	var inside: Control = _main.view.doors.inside
+	if options.has("mates"):                 # mates: 같이 여행하는 친구 둘이 같은 방에 있다. 하나는 앉고 하나는 선다
+		_open_lobby()
+		_main.link.begin("trip")
+		await wait(0.6)
+		var spots: Array = [Vector2(2.2, 1.8), Vector2(-2.6, 1.6)]
+		for item: Dictionary in inside.scene.room["items"]:
+			if inside.Goods.seat_of(inside.Inside.design_of(inside.scene.designs, item["design"])) > 0.0:
+				spots[0] = Vector2(inside.scene.nodes[item["id"]].position.x, inside.scene.nodes[item["id"]].position.z)
+		var mates := preload("res://scenes/inside/mates.gd")
+		for who: int in [1, 2]:
+			_main.link._seen(who, _main.view._place, {"way": _main.view.doors.way(), "heading": mates.fold(spots[who - 1]), "speed": 0.0, "up": 0.0, "doing": 9 if who == 1 else 8})
+		await wait(1.6)
 	if options.has("at"):
 		inside.flat = Vector2(float(str(options["at"]).get_slice("_", 0)), float(str(options["at"]).get_slice("_", 1)))
 	if options.has("loft"):

@@ -127,6 +127,12 @@ static func _times(value: float) -> String:
 	return Say.fit(("%.1f" % value).trim_suffix(".0"))
 
 
+## 상태가 바뀌었다. 함께 온 친구가 포장지를 먼저 잡았으면 내 화면에서도 사라진다
+func refresh() -> void:
+	if place in _session.state()["papers"] and _room.hero != null and not _room.airborne():
+		_room.drop_roll()
+
+
 ## 할 일이 있는 자리들
 func spots() -> Array:
 	if _plan.is_empty():

@@ -16,6 +16,10 @@ const Ground := preload("res://src/content/home_ground.gd")
 const Guests := preload("res://src/content/home_guests.gd")
 const Race := preload("res://src/content/race.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
+const Goods := preload("res://src/content/goods.gd")
+const Papers := preload("res://src/content/papers.gd")
+const Rooms := preload("res://src/content/rooms.gd")
+const Inside := preload("res://src/home/rooms.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -23,6 +27,7 @@ static func run(t: RefCounted) -> void:
 	_weave(t)
 	_lists(t)
 	_pack(t)
+	_rooms(t)
 	_visit(t)
 	_send_and_reply(t)
 	_kept(t)
@@ -104,6 +109,8 @@ static func _lists(t: RefCounted) -> void:
 	t.ok(Guests.GUESTS.keys().all(func(place: String) -> bool: return place in Postcard.GUESTS) and Guests.GUESTS.size() == Postcard.GUESTS.size(), "손님이 오는 마을의 번호")
 	t.ok(Ground.STUFF.keys().all(func(stuff: String) -> bool: return stuff in Postcard.STUFF), "재료의 번호")
 	t.eq(Postcard.HEROES, Session.new().worlds.hero_ids(), "집배원의 번호")
+	t.ok(Goods.KIND_LIST.all(func(kind: String) -> bool: return kind in Postcard.GOODS) and Postcard.GOODS.size() == Goods.KIND_LIST.size() and Postcard.GOODS.size() <= 32, "가구의 번호")
+	t.ok(Goods.BITS.size() <= 32 and Goods.BITS_MOST < 32 and Goods.PLOT_HIGH < 16 and Goods.PLOT * 2 < 16, "조각의 번호와 자리")
 	t.ok(Postcard.THINGS.size() <= 128 and Postcard.GAMES.size() <= 64 and Postcard.LINES.size() <= 8, "번호가 자리에 들어간다")
 
 
@@ -188,6 +195,85 @@ static func _pack(t: RefCounted) -> void:
 			broken += 1
 	t.eq(broken, 0, "망가진 엽서를 펴도 올바르지 않은 여행이 되지 않는다")
 	t.ok(Postcard.unpack(PackedByteArray()).is_empty() and Postcard.unpack(PackedByteArray([0x20, 0, 0])).is_empty(), "빈 것과 다른 판의 것은 열지 않는다")
+
+
+## 방의 모습만 남긴 것. 도안의 번호와 물건의 번호는 엽서에서 새로 매기므로 견주지 않는다
+static func _look(home: Dictionary, room: Dictionary) -> Array:
+	var out: Array = [room["kind"], room["wall"], room["floor"]]
+	var laid: Array = room["items"].map(func(item: Dictionary) -> String:
+		var under := Inside.item_of(room, item["on"])
+		return "%s %s %s / %s" % [Goods.key_of(Inside.design_of(home["designs"], item["design"])), item["at"], item["turn"], "" if under.is_empty() else str(under["at"])])
+	laid.sort()
+	return out + laid
+
+
+## 집 두 채를 꾸민 행성. 빨간 집에는 직접 지은 것이 탁자 위에 있고, 탁자를 그것보다 나중에 놓았다
+static func _furnished() -> Dictionary:
+	var state: Dictionary = _planet().router.snapshot()
+	var home: Dictionary = state["home"]
+	home["next"] = 100
+	home["things"] += [{"id": 20, "kind": "house", "at": [2000, 0], "turn": 0}, {"id": 21, "kind": "igloo", "at": [-2000, 0], "turn": 0}]
+	for house: Array in [[20, "house"], [21, "igloo"]]:
+		var first: Dictionary = Rooms.FIRST[house[1]]
+		var room := {"id": house[0], "kind": house[1], "wall": first["wall"].duplicate(), "floor": first["floor"].duplicate(), "items": []}
+		for row: Array in first["items"]:
+			home["designs"].append({"id": home["next"]}.merged(Rooms.first_design(row)))
+			room["items"].append({"id": home["next"] + 1, "design": home["next"], "at": row[2].duplicate(), "turn": row[3], "on": 0})
+			home["next"] += 2
+		home["rooms"].append(room)
+	var red: Dictionary = home["rooms"][0]
+	red["wall"] = [23, Papers.size() - 1]
+	var table: Dictionary = red["items"].filter(func(item: Dictionary) -> bool: return Inside.design_of(home["designs"], item["design"])["kind"] == "table")[0]
+	home["designs"].append({"id": 90, "kind": Goods.OWN, "size": 0, "parts": [0], "skins": [], "bits": [[0, 0, 0, 0, 0, 0, 1, 3, 0], [3, -1, 4, 1, 7, 2, 0, 30, 35]]})
+	red["items"].push_front({"id": 91, "design": 90, "at": [0, 0], "turn": 5, "on": table["id"]})
+	return state
+
+
+static func _rooms(t: RefCounted) -> void:
+	t.suite("postcard — 집 안을 접고 펴기")
+	var state := _furnished()
+	var home: Dictionary = state["home"]
+	t.eq(Schema.validate_state(state), "", "본보기 집이 올바르다")
+	var words := Postcard.pack(state, 5, -1, 0, true)
+	var card := Postcard.unpack(words)
+	if not t.ok(card.get("home", {}).get("rooms", []).size() == 2, "방 둘이 담긴다"):
+		return
+	for room: Dictionary in card["home"]["rooms"]:
+		t.eq(_look(card["home"], room), _look(home, home["rooms"].filter(func(one: Dictionary) -> bool: return one["id"] == room["id"])[0]), "%s 안의 벽지와 가구가 그대로다" % room["kind"])
+	t.eq(Postcard.rooms_in(words), 2, "몇 채가 담겼는지 센다")
+	var visited := Postcard.visit(card, _planet().balance)
+	t.eq(Schema.validate_state(visited), "", "방이 있는 엽서의 행성에 내린다")
+	t.ok(words.size() < 320, "방 둘까지 담아도 짧다(%d바이트)" % words.size())
+	# 처음 판의 엽서: 방명록에서 끝난다
+	var plain := state.duplicate(true)
+	plain["home"]["rooms"] = []
+	var old := Postcard.pack(plain, 5, -1, 0, true)
+	t.ok(old == words.slice(0, old.size() - 1) + old.slice(old.size() - 1) and Postcard.unpack(old)["home"]["rooms"].is_empty() and Postcard.unpack(old)["home"]["designs"].is_empty(), "방이 없던 때의 엽서도 연다")
+	# 다 들어가지 않으면 살림이 적은 방부터 뺀다
+	var big := state.duplicate(true)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 8
+	var red: Dictionary = big["home"]["rooms"][0]
+	for index: int in range(30):
+		var bits: Array = []
+		for _bit: int in range(Goods.BITS_MOST):
+			bits.append([dice.randi_range(0, 15), dice.randi_range(-7, 7), dice.randi_range(0, 14), dice.randi_range(-7, 7), dice.randi_range(0, 7), dice.randi_range(0, 2), dice.randi_range(0, 2), dice.randi_range(0, 23), dice.randi_range(1, 30)])
+		big["home"]["designs"].append({"id": 200 + index, "kind": Goods.OWN, "size": 0, "parts": [0], "skins": [], "bits": bits})
+		red["items"].append({"id": 300 + index, "design": 200 + index, "at": [-24, 14], "turn": 0, "on": 0})
+	var full := Postcard.pack(big, 5, -1, 0, true)
+	var left: Array = Postcard.unpack(full)["home"]["rooms"].map(func(room: Dictionary) -> int: return room["id"])
+	t.ok(full.size() <= Weave.LONGEST and left.size() < 2, "넘치는 살림은 빼고 부친다(%d바이트, 남은 방 %s)" % [full.size(), left])
+	# 망가진 것
+	var broken := 0
+	for round_: int in range(400):
+		var hurt := words.duplicate()
+		hurt[dice.randi_range(old.size() - 1, hurt.size() - 1)] = dice.randi() & 255
+		if round_ % 4 == 0:
+			hurt.resize(dice.randi_range(old.size(), hurt.size()))
+		var read := Postcard.unpack(hurt)
+		if read.get("kind") == "planet" and Schema.validate_state(Postcard.visit(read, _planet().balance)) != "":
+			broken += 1
+	t.eq(broken, 0, "망가진 방을 펴도 올바르지 않은 여행이 되지 않는다")
 
 
 static func _visit(t: RefCounted) -> void:

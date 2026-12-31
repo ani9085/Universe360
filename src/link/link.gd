@@ -607,7 +607,7 @@ func walking() -> bool:
 func friends_at(place: String) -> Array:
 	if mode != "trip":
 		return []
-	return others().filter(func(who: int) -> bool: return where.has(who) and where[who][0] == place and where[who][1] not in [Crew.PLAY, Crew.GAZE, Crew.AWAY, Crew.MAP])
+	return others().filter(func(who: int) -> bool: return where.has(who) and where[who][0] == place and where[who][1] not in [Crew.PLAY, Crew.GAZE, Crew.AWAY, Crew.MAP, Crew.ROOM, Crew.ROOM_SIT])
 
 
 ## 지금 놀이하고 있는 친구들

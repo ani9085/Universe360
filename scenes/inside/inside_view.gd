@@ -40,8 +40,10 @@ var camera: Camera3D
 var flat := Vector2.ZERO
 var heading := 0.0
 var spots: Array = []          ## [{key, at(Vector2), reach, words, icon, high}]
+var tags: Array = []           ## 함께 들어온 친구들의 이름표(mates.gd)
 var people: Array = []         ## 방에 있는 다른 이 [{node, flat}]
 var seat := 0                  ## 앉아 있는 가구의 id
+var _my_side := 1.0            ## 둘이 앉는 의자에서 내가 앉은 쪽
 var still := false             ## 꾸미는 동안에는 걷지 않는다
 var clear_area := Rect2(0, 0, 1, 1)  ## 종이에 가리지 않는 화면의 자리(0에서 1)
 var gravity := 1.0
@@ -416,6 +418,15 @@ func hang_roll(node: Node3D, at: Vector2, tag: String) -> void:
 	roll = {"node": node, "cord": cord, "at": at, "high": high, "tag": tag}
 
 
+## 함께 온 친구가 먼저 잡았다
+func drop_roll() -> void:
+	if roll.is_empty():
+		return
+	(roll["cord"] as Node3D).queue_free()
+	(roll["node"] as Node3D).queue_free()
+	roll = {}
+
+
 func _catch() -> void:
 	if roll.is_empty() or flat.distance_to(roll["at"]) > 0.95 or height + GRAB < float(roll["high"]):
 		return
@@ -458,6 +469,7 @@ func _shade() -> void:
 
 func sit_on(id: int) -> void:
 	stop()
+	_my_side = free_side(id)
 	seat = id
 	_place_on_seat()
 	Sfx.play("wood", 0.6)
@@ -468,8 +480,16 @@ func _on_bed() -> bool:
 	return Goods.is_bed(Inside.design_of(scene.designs, Inside.item_of(scene.room, seat)["design"]))
 
 
+## 둘이 앉는 의자에서 비어 있는 쪽. me 는 앉으려는 이(people 의 하나). 주지 않으면 나다
+func free_side(id: int, me: Dictionary = {}) -> float:
+	for one: Dictionary in people:
+		if not is_same(one, me) and one.get("seat", 0) == id:
+			return -float(one.get("side", -1.0))
+	return -_my_side if not me.is_empty() and seat == id else 1.0
+
+
 func _place_on_seat() -> void:
-	seat_figure(hero, seat, 1.0)
+	seat_figure(hero, seat, _my_side)
 	var spot: Transform3D = scene.nodes[seat].transform
 	flat = Vector2(spot.origin.x, spot.origin.z)
 	_blot.visible = false
@@ -662,11 +682,12 @@ func _find_use(held: bool) -> void:
 		for spot: Dictionary in _all_spots():
 			if _use.get("key") != spot["key"]:
 				pins.append({"key": spot["key"], "at": Vector3(spot.get("pin", spot["at"]).x, spot.get("high", 1.6), spot.get("pin", spot["at"]).y), "words": spot.get("tag", spot["words"]), "icon": spot["icon"]})
-	_pins.show_pins(pins, camera, _main.hud.covers())
+	_pins.show_pins(pins + (tags if not still else []), camera, _main.hud.covers())
 
 
 func _taken(id: int) -> bool:
-	return people.any(func(one: Dictionary) -> bool: return one.get("seat", 0) == id) and not Goods.for_two(Inside.design_of(scene.designs, Inside.item_of(scene.room, id)["design"]))
+	var places := 2 if Goods.for_two(Inside.design_of(scene.designs, Inside.item_of(scene.room, id)["design"])) else 1
+	return people.filter(func(one: Dictionary) -> bool: return one.get("seat", 0) == id).size() >= places
 
 
 func use() -> void:

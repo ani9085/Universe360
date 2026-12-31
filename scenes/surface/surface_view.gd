@@ -87,6 +87,7 @@ const HomeThings := preload("res://src/content/home_things.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
 const KilnSheet := preload("res://scenes/ui/kiln_sheet.gd")
 const RideSheet := preload("res://scenes/ui/ride_sheet.gd")
+const Mates := preload("res://scenes/inside/mates.gd")
 const Guest := preload("res://scenes/surface/guest.gd")
 const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
 const SeatSheet := preload("res://scenes/ui/seat_sheet.gd")
@@ -414,7 +415,7 @@ func _doing() -> int:
 	if _landing:
 		return Crew.AWAY
 	if indoors():
-		return Crew.AWAY                  # 집 안에 들어간 친구는 밖에서 보이지 않는다
+		return Crew.ROOM if doors.inside != null and doors.inside.seat == 0 else Crew.ROOM_SIT if doors.inside != null else Crew.AWAY          # 집 안에 들어간 친구는 밖에서 보이지 않는다
 	if stage != null:
 		return Crew.PLAY
 	if gazing != null:
@@ -427,6 +428,10 @@ func _doing() -> int:
 
 
 func _tell_friends(doing: int) -> void:
+	if doing in [Crew.ROOM, Crew.ROOM_SIT]:
+		var inside: Control = doors.inside
+		_main.link.pose(_place, Wire.pack_pose(doors.way(), Mates.fold(inside.flat), inside.hero.walk_speed, inside.height, doing))
+		return
 	if walker.hero.is_inside_tree():
 		var here: Vector2 = walker.flat()
 		_lift = maxf(walker.hero.global_position.length() - RADIUS - float(world.foothold(here)[1]), 0.0)
@@ -446,7 +451,8 @@ func _keep_crew(delta: float) -> void:
 	var doing := _doing()
 	if _tell_in <= 0.0 or doing != _told_doing:
 		_told_doing = doing
-		_tell_in = POSE_EVERY if walker.hero.walk_speed > 0.05 or walker.hero.is_hopping() else 0.5
+		var mover: Node3D = doors.inside.hero if doors.inside != null else walker.hero
+		_tell_in = POSE_EVERY if mover.walk_speed > 0.05 or mover.is_hopping() else 0.5
 		_tell_friends(doing)
 	_calls.show_tray(doing == Crew.WALK and yard_idle() and floor_.id.is_empty())
 	_calls.visible = stage == null and gazing == null and watching == null and not indoors()

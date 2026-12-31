@@ -318,11 +318,44 @@ func _host_mine() -> void:
 	_main.pass_gate(Own.PLANET)
 	await _until(func() -> bool: return _on_ground(Own.PLANET) and not _main.view._landing and _main.view.crew != null and _main.view.crew.people.size() == 2, "함께 내 행성으로 돌아왔다", 30.0)
 	await _wait(3.0)
+	# 빨간 집에 들어가 앉는다. 친구 둘도 따라 들어와 서로의 모습이 보인다
+	var red: int = _state()["home"]["things"].filter(func(one: Dictionary) -> bool: return one["kind"] == "house")[0]["id"]
+	_main.view.doors.enter({"kind": "home", "id": red})
+	if await _until(func() -> bool: return _main.view.doors.inside != null and not _main.view.doors.busy, "빨간 집에 들어갔다", 20.0):
+		var room: Control = _main.view.doors.inside
+		var chair: int = room.scene.room["items"].filter(func(one: Dictionary) -> bool: return room.Inside.design_of(room.scene.designs, one["design"])["kind"] == "chair")[0]["id"]
+		_ok(_main.session.dispatch({"type": "HOME_PAPER", "room": red, "side": "wall", "skin": [5, 1]})["ok"], "벽지를 바꾼다")
+		await _wait(1.0)
+		room.sit_on(chair)
+		await _until(func() -> bool: return room.seat == chair, "의자에 앉았다", 12.0)
+		await _until(func() -> bool: return room.tags.size() == 2, "친구 둘이 같은 방에 들어와 있다", 40.0)
+		await _until(func() -> bool: return room.tags.is_empty(), "친구들이 먼저 나갔다", 40.0)
+		_main.view.doors.leave()
+		await _until(func() -> bool: return _main.view.doors.inside == null and not _main.view.doors.busy, "문밖으로 나왔다", 12.0)
 	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _wait(6.0)
 	_main.show_title()
 	_ok(not link.on(), "여행을 마치고 방을 닫았다")
+
+
+## 선장이 꾸민 집에 따라 들어가, 앉아 있는 선장과 다른 친구를 만나고 나온다
+func _visit_captain() -> void:
+	if not await _until(func() -> bool: return _state()["home"]["rooms"].size() == 1 and _state()["home"]["rooms"][0]["wall"] == [5, 1], "선장이 꾸민 방이 내 게임에도 있다", 60.0):
+		return
+	var view: Node3D = _main.view
+	await _until(func() -> bool: return _main.view.crew.people[0]["doing"] in [Crew.ROOM, Crew.ROOM_SIT] and not _main.view.crew.people[0]["node"].visible, "집에 들어간 선장은 밖에서 보이지 않는다", 5.0)
+	view.doors.enter({"kind": "home", "id": _state()["home"]["rooms"][0]["id"]})
+	if not await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, "선장의 집에 들어갔다", 20.0):
+		return
+	var room: Control = view.doors.inside
+	_ok(not view.doors.mine() and not _main.hud._base_tool.visible, "남의 집은 꾸미지 못한다")
+	await _until(func() -> bool: return room.tags.size() == 2, "선장과 다른 친구가 같은 방에 있다", 40.0)
+	await _until(func() -> bool: return room.people.any(func(one: Dictionary) -> bool: return one.get("friend", -1) == 0 and one["node"].seated > 0.9), "선장이 의자에 앉아 있는 모습이 보인다", 20.0)
+	room.walk_to(Vector2(-3.0 if _main.link.seat == 1 else 3.0, 2.0))
+	await _wait(4.0)
+	view.doors.leave()
+	await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, "문밖으로 나왔다", 12.0)
 
 
 ## 시내와 길을 그어 볼 만한 마른 들이 있는 쪽
@@ -569,7 +602,7 @@ func _guest_mine(number: int) -> void:
 		await _wait(0.5)
 		_ok(_on_ground("sol.mars"), "손님은 혼자 문으로 떠나지 못한다")
 	await _until(func() -> bool: return _on_ground(Own.PLANET) and not _main.view._landing, "선장을 따라 돌아왔다", 40.0)
-	await _wait(1.0)
+	await _visit_captain()
 	print("꾸밈  %s" % [_state()["home"]["things"]])
 	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 60.0)
 	_ok(not _main.session.save_store.has_save(), "내 저장 파일에는 아무것도 적지 않았다")

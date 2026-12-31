@@ -8,6 +8,11 @@ const Own := preload("res://src/content/own_world.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
 const Stand := preload("res://src/home/stand.gd")
 const GameState := preload("res://src/core/game_state.gd")
+const Goods := preload("res://src/content/goods.gd")
+const Papers := preload("res://src/content/papers.gd")
+const Rooms := preload("res://src/content/rooms.gd")
+const Inside := preload("res://src/home/rooms.gd")
+const Weave := preload("res://src/home/weave.gd")
 
 const VERSION := 1
 const THINGS: Array = ["tree", "flowers", "house", "lamp", "bell", "postbox", "potted", "tent", "bench", "mat", "guestbook", "playstand", "bouncer", "stargate", "laurel", "rover", "clock", "sundial",
@@ -20,6 +25,7 @@ const GAMES: Array = ["starroad", "rps", "tops", "ddakji", "tug", "balloon", "yu
 const PLAYS: Array = ["game", "route", "stars"]
 const GUESTS: Array = ["sol.earth", "sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter", "sol.jupiter.io", "sol.jupiter.europa", "sol.saturn", "sol.saturn.titan", "sol.uranus",
 	"sol.neptune", "sol.pluto", "proxima.b", "sirius.isle", "tauceti.isle", "altair.isle", "vega.isle", "trappist1.e", "kepler16.moon", "pleiades.isle", "polaris.isle", "betelgeuse.isle", "psr1257.c", "andromeda.library"]
+const GOODS: Array = ["own", "chair", "sofa", "table", "bed", "shelf", "drawers", "lamp", "rug", "plant", "stove", "cushion", "tank", "small", "frame", "ledge", "clock", "window", "mobile"]
 const STUFF: Array = ["clay", "sand", "ice", "quartz", "iron", "obsidian", "olivine"]
 const EDGE := 4700                     ## 착륙장에서 가장 먼 자리(0.1 m)
 const MOST := 160                      ## 물건도 선도 이보다 많지 않다
@@ -82,7 +88,71 @@ static func pack(state: Dictionary, id: int, plate: int, season: int, gift: bool
 					out.spot(at)
 	for place: String in GUESTS:
 		out.put(int(home["book"].has(place)), 1)
+	# 집 안. 처음 판의 엽서에는 여기까지만 있었으므로, 읽을 때 남은 것이 없으면 꾸민 방이 없는 것으로 본다
+	var rooms: Array = home["rooms"].filter(func(room: Dictionary) -> bool: return things.any(func(thing: Dictionary) -> bool: return thing["id"] == room["id"]))
+	rooms.sort_custom(func(one: Dictionary, two: Dictionary) -> bool: return one["items"].size() > two["items"].size() or (one["items"].size() == two["items"].size() and one["id"] < two["id"]))
+	while not rooms.is_empty():                # 무늬 띠에 다 들지 않으면 살림이 적은 방부터 뺀다
+		var trial := out.copy()
+		_put_rooms(trial, rooms, home["designs"])
+		if trial.words().size() <= Weave.LONGEST:
+			return trial.words()
+		rooms.pop_back()
 	return out.words()
+
+
+## 엽서에 담긴 방의 수. 다 담지 못했으면 보낼 때 알려 준다
+static func rooms_in(words: PackedByteArray) -> int:
+	return unpack(words).get("home", {}).get("rooms", []).size()
+
+
+## 쓰인 도안을 먼저 적고, 방마다 벽과 바닥과 놓인 것을 적는다. 번호는 새로 매긴다
+static func _put_rooms(out: Ink, rooms: Array, designs: Array) -> void:
+	var used: Array = designs.filter(func(design: Dictionary) -> bool: return rooms.any(func(room: Dictionary) -> bool: return room["items"].any(func(item: Dictionary) -> bool: return item["design"] == design["id"])))
+	out.put(1, 1)
+	out.count(used.size())
+	for design: Dictionary in used:
+		out.put(GOODS.find(design["kind"]), 5)
+		out.put(design["size"], 2)
+		for part: int in design["parts"]:
+			out.put(part, 4)
+		for skin: Array in design["skins"]:
+			_put_skin(out, skin)
+		if design["kind"] == Goods.OWN:
+			out.count(design["bits"].size())
+			for bit: Array in design["bits"]:
+				out.put(bit[0], 5)
+				for axis: int in [bit[1] + Goods.PLOT, bit[2], bit[3] + Goods.PLOT]:
+					out.put(axis, 4)
+				out.put(bit[4], 3)
+				out.put(bit[5], 2)
+				out.put(bit[6], 2)
+				_put_skin(out, [bit[7], bit[8]])
+	out.count(rooms.size())
+	for room: Dictionary in rooms:
+		out.count(room["id"])
+		_put_skin(out, room["wall"])
+		_put_skin(out, room["floor"])
+		var laid: Array = room["items"].filter(func(item: Dictionary) -> bool: return item["on"] == 0) + room["items"].filter(func(item: Dictionary) -> bool: return item["on"] != 0)
+		out.count(laid.size())
+		for item: Dictionary in laid:
+			for index: int in range(used.size()):
+				if used[index]["id"] == item["design"]:
+					out.put(index, 6)
+			out.put(int(item["at"][0]) + 256, 9)
+			out.put(int(item["at"][1]) + 64, 7)
+			out.put(item["turn"], 3)
+			var under := 0                        # 얹힌 것은 몇째 가구 위인지. 가구를 얹힌 것보다 먼저 적는다
+			for index: int in range(laid.size()):
+				if laid[index]["id"] == item["on"]:
+					under = index + 1
+			out.put(under, 5)
+
+
+static func _put_skin(out: Ink, skin: Array) -> void:
+	out.put(skin[0], 5)
+	out.put(int(skin[1] != 0), 1)
+	if skin[1] != 0:
+		out.put(skin[1], 6)
 
 
 ## 다녀온 사람이 보내는 답장. to 다녀온 엽서의 번호, marks [[푯말의 번호, 기록]…], stuff 두고 가는 재료
@@ -181,10 +251,60 @@ static func _planet(ink: Ink, card: Dictionary) -> Dictionary:
 	for place: String in GUESTS:
 		if ink.take(1) == 1:
 			home["book"][place] = 1
-	if ink.over:
+	if ink.over or not _rooms(ink, home):
 		return {}
 	card["home"] = home
 	return card
+
+
+## 방들을 펴서 home 에 넣는다. 모르는 것이 들었으면 거짓
+static func _rooms(ink: Ink, home: Dictionary) -> bool:
+	if ink.left() < 8 or ink.take(1) == 0:
+		return true
+	for _index: int in range(ink.uncount(Schema.DESIGNS)):
+		var design := {"id": home["next"], "kind": _pick(ink, GOODS, 5), "size": ink.take(2), "parts": [], "skins": []}
+		if design["kind"].is_empty():
+			return false
+		var parts: int = 1 if design["kind"] == Goods.OWN else Goods.of(design["kind"])["parts"].size()
+		for _part: int in range(parts):
+			design["parts"].append(ink.take(4))
+		for _part: int in range(0 if design["kind"] == Goods.OWN else parts):
+			design["skins"].append(_skin(ink))
+		if design["kind"] == Goods.OWN:
+			design["bits"] = []
+			for _bit: int in range(ink.uncount(Goods.BITS_MOST)):
+				design["bits"].append([ink.take(5), ink.take(4) - Goods.PLOT, ink.take(4), ink.take(4) - Goods.PLOT, ink.take(3), ink.take(2), ink.take(2)] + _skin(ink))
+		if ink.over or not Goods.sound(design, Papers.size()):
+			return false
+		home["designs"].append(design)
+		home["next"] += 1
+	for _index: int in range(ink.uncount(Schema.ROOMS)):
+		var id := ink.uncount(ID)
+		var house: Array = home["things"].filter(func(thing: Dictionary) -> bool: return thing["id"] == id and Rooms.has(thing["kind"]))
+		var room := {"id": id, "kind": "" if house.is_empty() else house[0]["kind"], "wall": _skin(ink), "floor": _skin(ink), "items": []}
+		if house.is_empty() or home["rooms"].any(func(other: Dictionary) -> bool: return other["id"] == id) or not Inside.paper_sound(room["wall"], Papers.size()) or not Inside.paper_sound(room["floor"], Papers.size()):
+			return false
+		var ids: Array = [0]
+		for _item: int in range(ink.uncount(31)):
+			var which := ink.take(6)
+			var item := {"id": home["next"], "design": home["designs"][which]["id"] if which < home["designs"].size() else 0, "at": [ink.take(9) - 256, ink.take(7) - 64], "turn": ink.take(3), "on": 0}
+			var under := ink.take(5)
+			if ink.over or item["design"] == 0 or under >= ids.size():
+				return false
+			item["on"] = ids[under]
+			if Inside.why_not(room, home["designs"], item).is_empty():          # 놓을 수 없는 자리의 것은 빼고 연다
+				room["items"].append(item)
+				ids.append(item["id"])
+			else:
+				ids.append(0)
+			home["next"] += 1
+		home["rooms"].append(room)
+	return not ink.over
+
+
+static func _skin(ink: Ink) -> Array:
+	var paint := ink.take(5)
+	return [paint, ink.take(6) if ink.take(1) == 1 else 0]
 
 
 static func _play(ink: Ink) -> Dictionary:
@@ -265,6 +385,16 @@ class Ink extends RefCounted:
 
 	func words() -> PackedByteArray:
 		return _bytes
+
+	## 여기까지 적은 것을 베낀 새 붓
+	func copy() -> Ink:
+		var other := Ink.new(_bytes.duplicate())
+		other._at = _at
+		return other
+
+	## 아직 읽지 않은 비트
+	func left() -> int:
+		return _bytes.size() * 8 - _at
 
 	func put(value: int, bits: int) -> void:
 		for index: int in range(bits - 1, -1, -1):
