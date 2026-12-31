@@ -1136,6 +1136,16 @@ func _draw_paths() -> void:
 
 
 ## 집 안: 내 행성의 빨간 집에 들어가 걷고 앉고, 가구를 만들어 놓고 끌어 옮기고, 벽지를 바르고, 조각을 쌓고, 나왔다 다시 들어간다.
+## 두 칸 옮겨도 겹치지 않는 쪽
+func _free_way(rules: GDScript, room: Dictionary, designs: Array, item: Dictionary) -> Vector2i:
+	for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var moved: Dictionary = item.duplicate(true)
+		moved["at"] = [int(item["at"][0]) + way.x * 2, int(item["at"][1]) + way.y * 2]
+		if rules.why_not(room, designs, moved).is_empty():
+			return way
+	return Vector2i.LEFT
+
+
 func _go_inside() -> void:
 	_note("■ 집 안 꾸미기")
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
@@ -1277,7 +1287,7 @@ func _go_inside() -> void:
 	await _wait(0.3)
 	_check(bench.bit == 2 and bench.design["bits"][2][1] != 0 and bench.design["bits"][2][2] < 7, "끌면 옮겨 가고 밑이 비면 내려앉는다: %s" % [bench.design["bits"][2]])
 	await _press("자리", bench)
-	await _press("돌리기", bench)
+	await _press("방향 돌리기", bench)
 	await _press("왼쪽으로", bench)
 	await _press("되돌리기", bench)
 	await _wait(0.2)
@@ -1290,6 +1300,37 @@ func _go_inside() -> void:
 	shelf = _main.sheet()
 	_check(shelf.has_method("setup_decor") and inside.Inside.design_of(_state()["home"]["designs"], shelf._item()["design"])["kind"] == "own", "조각 작품이 방에 놓인다")
 	await _shot("inside_own")
+	# 글쇠와 게임패드로 옮기기
+	before = shelf._item()["at"].duplicate()
+	var way := _free_way(inside.Inside, view.doors.room(), _state()["home"]["designs"], shelf._item())
+	await _key(KEY_LEFT)
+	await _wait(0.2)
+	await _key(KEY_ENTER)
+	_check(shelf._carrying, "방향 글쇠를 누르면 옮기기가 나오고, 확인으로 고른다")
+	for step: int in range(2):
+		await _key({Vector2i.LEFT: KEY_LEFT, Vector2i.RIGHT: KEY_RIGHT, Vector2i.UP: KEY_UP, Vector2i.DOWN: KEY_DOWN}[way])
+	await _shot("inside_carry")
+	await _key(KEY_ENTER)
+	await _wait(0.3)
+	var carried := [int(before[0]) + way.x * 2, int(before[1]) + way.y * 2]
+	_check(not shelf._carrying and shelf._item()["at"] == carried, "방향 글쇠로 두 칸 옮겨 확인으로 놓는다: %s → %s" % [before, shelf._item()["at"]])
+	await _key(KEY_ENTER)
+	await _key({Vector2i.LEFT: KEY_RIGHT, Vector2i.RIGHT: KEY_LEFT, Vector2i.UP: KEY_DOWN, Vector2i.DOWN: KEY_UP}[way])
+	await _key(KEY_ESCAPE)
+	await _wait(0.3)
+	_check(_main.sheet() == shelf and not shelf._carrying and shelf._item()["at"] == carried, "Esc는 옮기던 것만 물리고 종이는 그대로다: %s" % [shelf._item()["at"]])
+	var chosen: int = shelf.id
+	await _pad(0, JOY_BUTTON_RIGHT_SHOULDER)
+	await _wait(0.2)
+	_check(shelf.id != chosen and shelf.id != 0, "게임패드의 어깨 단추로 다른 가구를 고른다: %d → %d" % [chosen, shelf.id])
+	var turned: int = shelf._item()["turn"]
+	before = shelf._item()["at"].duplicate()
+	await _pad(0, JOY_BUTTON_A)
+	_check(shelf._carrying, "게임패드의 A로 옮기기를 고른다")
+	await _pad(0, JOY_BUTTON_DPAD_LEFT)
+	await _pad(0, JOY_BUTTON_B)
+	await _wait(0.3)
+	_check(_main.sheet() == shelf and shelf._item()["at"] == before and shelf._item()["turn"] == turned, "게임패드의 B는 옮기던 것만 물린다")
 	await _key(KEY_ESCAPE)
 	await _wait(0.6)
 	_check(_main.sheet() == null and not inside.still, "종이를 접으면 다시 걷는다")

@@ -445,10 +445,17 @@ func let_go_item() -> void:
 		Sfx.play("wood", 0.7)
 		_say_how()
 		return
-	_doors.refresh()                              # 제자리로
-	_view.scene.mark(id)
+	_put_back()
 	_say_how()
 	Sfx.play("miss", 0.6)
+
+
+## 옮기던 것을 제자리로 돌려놓는다
+func _put_back() -> void:
+	_trial = {}
+	_why = ""
+	_doors.refresh()
+	_view.scene.mark(id)
 
 
 # ── 글쇠와 게임패드 ──
@@ -486,10 +493,11 @@ func _on_keys(event: InputEvent) -> void:
 		item["turn"] = (int(item["turn"]) + 1) % Goods.TURNS
 		_try(item)
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
-		if event.is_action_pressed("ui_cancel"):
-			_why = " "
 		_carrying = false
-		let_go_item()
+		if event.is_action_pressed("ui_cancel"):
+			_put_back()
+		else:
+			let_go_item()
 		_say_how()
 
 
