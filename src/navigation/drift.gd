@@ -139,7 +139,7 @@ func helper_of(state: Dictionary) -> String:
 	var most := -1
 	for id: String in state["bonds"]:
 		var points: int = int(state["bonds"][id]["points"])
-		if not _worlds.has_world(id) or _balance.bond_level(points) < least:
+		if not _worlds.has_world(id) or not _balance.has_route(id) or _balance.bond_level(points) < least:
 			continue
 		if id == ship["destination_id"]:
 			return id

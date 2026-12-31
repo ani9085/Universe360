@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## of(session, id) -> {step, need, have, short, tank, levels, help, free, tip}
 ##   step   here 지금 있는 곳 · flying 가는 중 · ready 지금 갈 수 있음 · gather 모으면 갈 수 있음 · far 탱크부터 키워야 함
+##          hidden 블랙홀 너머의 숨은 행성에 있어서 먼저 나가야 함
 ##          unmade 아직 빚지 않은 내 별 · demo 체험판에서는 못 가는 곳
 ##   levels 탱크가 그만큼 커지려면 이웃과 더 친해져야 하는 단계의 수
 ##   tip    가장 가까운 방법 하나 {kind, place, words}
@@ -12,6 +13,7 @@ const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
 const Korean := preload("res://src/core/korean.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Maker := preload("res://src/content/maker.gd")
 const Own := preload("res://src/content/own_world.gd")
 
 const CELLS := 10                ## 엽서에 그리는 우표 칸의 수
@@ -34,6 +36,9 @@ static func of(session: RefCounted, id: String) -> Dictionary:
 		out["step"] = "flying"
 		return out
 	if not flying and id == ship["body_id"]:
+		return out
+	if ship["body_id"] == Maker.PLACE:
+		out["step"] = "hidden"
 		return out
 	# 가는 중에는 닿을 곳에서 떠나는 셈으로 본다
 	out["need"] = int(balance.route(str(ship["destination_id"]) if flying else ship["body_id"], id, str(state["hero"])).get("fuel", 0))
@@ -98,6 +103,8 @@ static func _friend(session: RefCounted, state: Dictionary) -> Dictionary:
 	if session.worlds.has_world(here) and here not in known:
 		known.append(here)
 	for place: String in known:
+		if place == Maker.PLACE:
+			continue
 		var points := int(Schema.bond_of(state, place)["points"])
 		var next: int = balance.next_level_points(points)
 		if next < 0:

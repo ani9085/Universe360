@@ -107,8 +107,11 @@ func _settle(next: Dictionary, before: int, message: String) -> Dictionary:
 	if now > before:
 		message = (message + " " + Say.t("%d점을 얻어 모두 %d점이에요.") % [now - before, now]).strip_edges()
 	if now >= Maker.HALF and not maker["half"]:
-		maker["half"] = true
-		message += " " + Say.t("만든이가 연료 %d만큼을 선물했어요.") % _fuel(next, Maker.HALF_FUEL)
+		# 탱크가 가득 차 있으면 선물을 아껴 두었다가 다음에 점수를 얻을 때 준다
+		var put := _fuel(next, Maker.HALF_FUEL)
+		if put > 0:
+			maker["half"] = true
+			message = (message + " " + Say.t("만든이가 연료 %d만큼을 선물했어요.") % put).strip_edges()
 	return Schema.result(true, "OK", message, next)
 
 

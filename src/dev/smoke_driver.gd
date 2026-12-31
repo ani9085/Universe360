@@ -50,6 +50,7 @@ const WatchSheet := preload("res://scenes/ui/watch_sheet.gd")
 const NightSheet := preload("res://scenes/ui/night_sheet.gd")
 const CardsSheet := preload("res://scenes/together/cards_sheet.gd")
 const Seats := preload("res://scenes/games/seats.gd")
+const Maker := preload("res://src/content/maker.gd")
 
 const SLOWEST := 8.0 / 60.0      ## 엔진이 한 장에 나아가게 하는 가장 긴 시간(초)
 
@@ -550,7 +551,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "follow": _follow_in, "hall": _post_hall, "inn": _visit_inn, "inns": _visit_every, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "hole": _fall_in, "desk": _maker_desk, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "follow": _follow_in, "hall": _post_hall, "inn": _visit_inn, "inns": _visit_every, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -4597,6 +4598,217 @@ func _relay() -> void:
 	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == Schema.EARTH, 20.0), "웜홀을 지나 지구에 닿는다")
 	await _wait(1.0)
 	await _shot("earth_orbit")
+
+
+## 블랙홀 곁에서 더 다가가고 싶은 만큼 당기고, 까만 원을 눌러 숨은 행성으로 떨어진다
+func _fall_in() -> void:
+	_note("■ 블랙홀에 끌려가는 길 (옮김)")
+	_move("gaiabh1", false, func(state: Dictionary) -> void:
+		state["ship"]["fuel"] = 9
+		state["maker"] = {})
+	await _wait(2.0)
+	var view: Node3D = _main.view
+	var hole := func() -> Vector2: return view.camera.unproject_position(view.system.spot("gaiabh1"))
+	if Touch.on:
+		await _click(hole.call())
+	else:
+		await _wheel(hole.call(), false, 14)
+	_check(await _until(func() -> bool: return view.fall.step == 1, 2.0), "바짝 다가가면 배의 시계가 느려진다")
+	await _wait(1.3)
+	await _shot("hole_near")
+	await _click(hole.call())
+	_check(await _until(func() -> bool: return view.fall.step == 2, 2.0) and _state()["ship"]["mode"] == Schema.ORBIT, "한 번 더 다가가면 배가 끌려가지만 아직 돌아 나올 수 있다")
+	await _wait(1.2)
+	await _shot("hole_pull")
+	if Touch.on:
+		view.zoom_by(1.0)                 # 두 손가락을 오므린 것처럼
+	else:
+		await _wheel(hole.call(), true, 1)
+	await _wait(0.4)
+	_check(view.fall.step == 0, "물러나면 풀려난다")
+	for step: int in range(3):
+		await _wait(1.4)
+		await _click(hole.call())
+	_check(await _until(func() -> bool: return _state()["ship"]["body_id"] == Maker.PLACE, 6.0), "세 번째에 지평선을 넘어 숨은 행성에 닿는다")
+	_check(await _landed(), "로켓이 책상 위에 내린다")
+	_check(int(_state()["ship"]["fuel"]) == 9, "떨어지는 데는 연료가 들지 않는다")
+	_check(is_equal_approx(PlanetMap.radius, Maker.RADIUS), "다른 행성보다 두 배 크다")
+	await _wait(1.0)
+	await _shot("desk_first")
+
+
+## 게시판의 단추를 눌러 할 일을 시작한다
+func _from_board(act: String) -> void:
+	_main.view.desk.open_board()
+	await _wait(0.8)
+	var made: Control = _marked("act", act)
+	if Touch.on:
+		await _roll_to(made)
+	await _click(made.get_global_rect().get_center())
+	await _wait(1.2)
+
+
+func _stars_got(key: String) -> int:
+	return Maker.stars(_state()["maker"], key)
+
+
+## 숨은 행성의 할 일을 하나씩 다 해 보고, 소원을 두 번 빈다
+func _maker_desk() -> void:
+	_note("■ 만든이의 행성 (옮김)")
+	if _state()["ship"]["body_id"] != Maker.PLACE or _main.view.get("desk") == null:
+		_move(Maker.PLACE, true, func(state: Dictionary) -> void:
+			state["maker"] = Maker.blank("gaiabh1")
+			state["ship"]["fuel"] = 9)
+		await _landed()
+		await _wait(1.0)
+	var view: Node3D = _main.view
+	var desk: Node3D = view.desk
+	var walker: Node3D = view.walker
+	_check(desk.stops.size() == 6 and desk.signs.size() == 4 and desk.letters.size() == Maker.LETTERS and desk.heaps.size() == Maker.HEAPS, "정거장 여섯, 놀이 푯말 넷, 편지 열둘, 상자 아홉이 놓인다")
+	view._walk_to_pin("k_board")
+	_check(await _until(func() -> bool: return _main.sheet() != null, 20.0), "게시판 이름표를 누르면 걸어가 펼친다")
+	await _wait(0.6)
+	await _shot("desk_board")
+	_main.close_sheet()
+	await _wait(0.5)
+	# 다섯 고개
+	await _from_board("quiz")
+	await _shot("desk_quiz")
+	for one: Dictionary in Maker.quiz(int(_state()["maker"]["round"])):
+		await _tap_cell(_marked("answer", one["right"]))
+		await _wait(0.4)
+		await _tap_cell(_marked("act", "next"))
+		await _wait(0.4)
+	_check(_stars_got("quiz") == 3 and _main.sheet() == null, "다섯 고개를 다 맞히면 별 셋")
+	await _wait(0.5)
+	# 별에 색칠하기
+	await _from_board("paint")
+	var kelvins: Dictionary = Maker.kelvins(_session().catalog)
+	for id: String in Maker.drawn(int(_state()["maker"]["round"]), kelvins):
+		await _tap_cell(_marked("paint", Maker.paint_for(float(kelvins[id]))))
+		await _wait(0.1)
+		await _tap_cell(_marked("star", id))
+		await _wait(0.1)
+	await _tap_cell(_marked("act", "check"))
+	await _wait(0.5)
+	await _shot("desk_paint")
+	await _tap_cell(_marked("act", "done"))
+	await _wait(0.6)
+	_check(_stars_got("paint") == 3, "온도에 맞는 색을 다 칠하면 별 셋")
+	# 별 떼어 붙이기
+	await _from_board("seek")
+	for spot: Array in desk.stars:
+		walker.put(preload("res://src/home/home.gd").spot(spot), Vector2.RIGHT)
+		await _wait(0.5)
+		if desk.playing.at == 3:
+			await _shot("desk_seek")
+	_check(await _until(func() -> bool: return _stars_got("seek") == 3 and _main.sheet() == null, 4.0), "떨어진 별 다섯을 찾아 붙인다")
+	await _wait(0.6)
+	# 마르기 전에!
+	await _from_board("run")
+	var play: Node3D = desk.playing
+	_check(play.mode == "run", "그림엽서를 들고 마을 정거장에서 떠난다")
+	await _hold(KEY_W, 0.3)
+	for index: int in [1, 2, 3, 4, 0]:
+		var stop: Dictionary = desk.stops[index]
+		walker.put(desk._aside(stop["flat"], Vector2.RIGHT, 9.0), Vector2.LEFT)
+		await _wait(0.3)
+		if index == 3:
+			await _shot("desk_run")
+		if play.mode == "run" and play.at <= maxi(index, 0):
+			walker.walk_to(stop["way"])
+			await _until(func() -> bool: return play.mode.is_empty() or play.at > index and index > 0, 4.0)
+	_check(await _until(func() -> bool: return _stars_got("run") == 3 and _main.sheet() == null, 4.0), "정거장 넷을 다 돌아오면 별을 받는다")
+	_check(_state()["maker"]["half"] and int(_state()["ship"]["fuel"]) > 9, "400점을 넘으면 연료를 받는다(%d점, 연료 %d)" % [Maker.score(_state()["maker"]), _state()["ship"]["fuel"]])
+	await _wait(0.8)
+	# 정거장의 놀이
+	await _from_board("game0")
+	_check(await _until(func() -> bool: return not desk.riding and walker.distance_to(desk.stops[1]["way"]) < 12.0 and walker.perch == null, 5.0), "게시판에서 놀이를 고르면 그 정거장으로 데려다준다")
+	await _wait(0.8)
+	await _shot("desk_stop")
+	view._walk_to_pin("k_match0")
+	if _check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().has_method("start_play"), 12.0), "푯말 앞에서 놀이가 열린다"):
+		await _wait(0.8)
+		await _play_out("desk_match")
+		_check(_stars_got("game0") > 0, "놀이에서 받은 별이 게시판에 적힌다(%d)" % _stars_got("game0"))
+	await _wait(0.6)
+	# 기송관을 타고 반대쪽 끝까지
+	view._walk_to_pin("k_tube1")
+	if _check(await _until(func() -> bool: return _main.sheet() != null, 12.0), "정거장 앞에서 노선도가 펼쳐진다"):
+		await _wait(0.6)
+		await _shot("desk_tube")
+		await _tap_cell(_marked("stop", 5))
+		_check(await _until(func() -> bool: return not desk.riding and walker.distance_to(desk.stops[5]["way"]) < 12.0, 6.0), "기송관이 행성의 반대쪽 끝에 내려 준다")
+		await _wait(1.4)
+		_check(walker.perch == null, "통에서 내린 다음에는 제 발로 선다")
+		await _shot("desk_far")
+	await _wait(0.8)
+	# 편지와 상자
+	var first: int = desk.letters.keys()[0]
+	walker.put(desk.letters[first]["flat"], Vector2.RIGHT)
+	_check(await _until(func() -> bool: return first in _state()["maker"]["letters"] and not desk.letters.has(first), 3.0), "삼켜진 편지는 곁을 지나면 주워진다")
+	await _wait(0.4)
+	var box: int = desk.heaps.keys()[0]
+	walker.put(desk._aside(desk.heaps[box]["flat"], Vector2.RIGHT, 4.6), Vector2.LEFT)
+	await _wait(0.7)
+	await _press_use()
+	_check(await _until(func() -> bool: return box in _state()["maker"]["heaps"] and not desk.heaps.has(box), 3.0), "재료 상자를 열면 가방에 담긴다")
+	await _wait(1.4)
+	await _shot("desk_letter")
+	# 첫 소원: 연료 가득
+	_finish_marks()
+	await _from_board("wish")
+	await _shot("desk_wish")
+	await _tap_cell(_marked("wish", "fuel"))
+	await _wait(0.2)
+	await _tap_cell(_marked("act", "wish"))
+	await _wait(0.6)
+	_check(_state()["maker"]["wished"] and int(_state()["ship"]["fuel"]) == _session().balance.fuel_capacity_for(_state()), "연료를 가득 채우는 소원이 이루어진다")
+	_check(_main.sheet() == null, "소원을 빌면 종이가 접힌다")
+	await _wait(0.8)
+	# 하얀 구멍으로 나갔다가 다시 들어오면 새 판이다
+	var full := int(_state()["ship"]["fuel"])
+	_main.open_map()
+	await _wait(0.8)
+	await _shot("desk_way_out")
+	await _tap_cell(_marked("act", "leave"))
+	_check(await _until(func() -> bool: return _state()["ship"]["mode"] == Schema.ORBIT and _state()["ship"]["body_id"] == "gaiabh1", 12.0), "하얀 구멍으로 튀어나오면 들어온 블랙홀 곁이다")
+	await _wait(2.4)
+	await _shot("desk_out")
+	_check(_main.view.has_method("go_stop"), "바깥 풍경으로 돌아온다")
+	var space: Node3D = _main.view
+	for step: int in range(2):
+		await _click(space.camera.unproject_position(space.system.spot("gaiabh1")))
+		await _wait(1.5)
+	_check(await _until(func() -> bool: return _state()["ship"]["body_id"] == Maker.PLACE, 6.0), "한 번 다녀온 뒤에는 두 걸음 만에 떨어진다")
+	await _landed()
+	await _wait(1.0)
+	_check(int(_state()["maker"]["round"]) == 2 and Maker.score(_state()["maker"]) == 0 and _main.view.desk.letters.size() == Maker.LETTERS, "소원을 빈 다음에 오면 새 할 일이 놓인다")
+	# 둘째 소원: 가고 싶은 곳으로
+	_finish_marks()
+	await _from_board("wish")
+	await _tap_cell(_marked("wish", "place"))
+	await _wait(0.2)
+	await _tap_cell(_marked("act", "wish"))
+	await _wait(1.6)
+	_check(_main.sheet() != null and _main.sheet().get("wishing") == true, "갈 곳을 별의 기억에서 고른다")
+	_main.open_planets("sol.saturn.titan", false, true)
+	await _wait(1.6)
+	await _shot("desk_wish_place")
+	await _tap_cell(_marked("act", "wish"))
+	_check(await _until(func() -> bool: return _state()["ship"]["body_id"] == "sol.saturn.titan" and _state()["ship"]["mode"] == Schema.SURFACE, 12.0), "고른 곳에 바로 내린다")
+	_check(int(_state()["ship"]["fuel"]) == full, "소원으로 간 길에는 연료가 들지 않는다")
+	await _landed()
+	await _wait(1.0)
+	await _shot("desk_wished")
+	_check(is_equal_approx(PlanetMap.radius, PlanetMap.USUAL), "다른 행성의 크기는 그대로다")
+
+
+## 옮김: 나머지 할 일을 다 한 것으로 적는다
+func _finish_marks() -> void:
+	for key: String in Maker.KEYS:
+		if key not in ["post", "heap"] and _stars_got(key) < 3:
+			_session().dispatch({"type": "MAKER_MARK", "key": key, "stars": 3})
 
 
 func _tour() -> void:

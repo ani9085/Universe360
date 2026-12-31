@@ -1047,6 +1047,10 @@ func _drop_slip() -> void:
 
 
 ## 놀이하는 친구가 있으면 한 번 말리고, 곧바로 다시 누르면 그대로 떠난다.
+func friends_ready() -> bool:
+	return session.shared == null or _friends_ready()
+
+
 func _friends_ready() -> bool:
 	var busy: Array = link.playing()
 	if busy.is_empty() or Time.get_ticks_msec() - _force_lift < 12000.0:
@@ -1085,9 +1089,9 @@ func open_trips(id: String = "") -> void:
 
 
 ## 별의 기억(엽서 회전대). id 를 주면 그곳의 엽서를 집어 든다. way: 뒷면(가는 길)을 펼친다
-func open_planets(id: String = "", way: bool = false) -> void:
+func open_planets(id: String = "", way: bool = false, wish: bool = false) -> void:
 	var made := RackSheet.new()
-	made.setup_rack(self, id, way)
+	made.setup_rack(self, id, way, wish)
 	open_sheet(made)
 
 
@@ -1334,6 +1338,9 @@ func open_map() -> void:
 	if session.calling():
 		leave_card()
 		return
+	if view is SurfaceView and view.desk != null:
+		view.desk.open_tubes()
+		return
 	_map_open = true
 	_drop_sheet()
 	var step: Dictionary = view.under_map() if view is SurfaceView else {}
@@ -1373,6 +1380,44 @@ func depart(target: String, short: bool = false, read: bool = false) -> void:
 	if session.shared != null:
 		link.lift()
 	view.call("depart", go)
+
+
+## 숨은 행성에서 나간다. 로켓이 떠올라 하얀 구멍으로 튀어나가면 들어온 블랙홀의 곁이다
+func leave_desk() -> void:
+	_white_hole({"type": "TAKEOFF"})
+
+
+## 만든이에게 소원을 빈다. 가고 싶은 곳(body_id)이면 그리로 바로 떠난다
+func make_wish(wish: String, body_id: String = "") -> void:
+	if wish == "place":
+		_white_hole({"type": "MAKER_WISH", "wish": wish, "body_id": body_id})
+		return
+	var done: Dictionary = session.dispatch({"type": "MAKER_WISH", "wish": wish, "body_id": ""})
+	if not done["ok"]:
+		return                           # 까닭은 session.notice 가 알린다
+	close_sheet()
+	Sfx.play("mission")
+
+
+func _white_hole(command: Dictionary) -> void:
+	if session.visiting():
+		toast(Shared.refusal("CAPTAIN_ONLY"), "error")
+		Sfx.play("error")
+		return
+	if session.shared != null and not _friends_ready():
+		return
+	_drop_sheet()
+	hud.set_quiet(0)
+	if session.shared != null:
+		link.lift()
+	view.call("depart", func() -> void:
+		blink(func() -> void:
+			var done: Dictionary = session.dispatch(command)
+			if not done["ok"]:
+				_view_kind = ""
+				_apply_screen(session.state())
+		, true, true)
+	)
 
 
 ## 별문으로 건너간다. 문 속의 빛이 화면을 덮은 사이에 그곳으로 옮겨 선다

@@ -13,6 +13,7 @@ const LightMail := preload("res://src/content/light_mail.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
 const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Maker := preload("res://src/content/maker.gd")
 const Cards := preload("res://src/home/cards.gd")
 const Postcard := preload("res://src/home/postcard.gd")
 const Nicknames := preload("res://src/content/nicknames.gd")
@@ -131,6 +132,8 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable(), arriv
 	state["ship"].merge({"drift_at": 0, "way": "", "helper": null, "slow": null}, true)
 	if place not in state["discovered"]:
 		state["discovered"].append(place)
+	if place == Maker.PLACE and state["maker"].is_empty():
+		state["maker"] = Maker.blank("gaiabh1")
 	if change.is_valid():
 		change.call(state)
 	state["first_letter"] = state["first_letter"] or Schema.left_with_letter(state)
@@ -138,6 +141,62 @@ func _stage(place: String, on_ground: bool, change: Callable = Callable(), arriv
 		push_error("찍기용 상태가 올바르지 않습니다: %s" % _main.session.game.last_error)
 	if on_ground:
 		_main.session.dispatch({"type": "LAND", "body_id": place})
+
+
+## 만든이의 행성. desk=score<점>·board·tube[번호]·stop<번호>·match<번호>·letter<번호>·heap<번호>·quiz·quizzed·paint·painted·wish·wished·card·run·seek·map
+func _desk(what: String) -> void:
+	var view: Node = _main.view
+	var number := int(what.lstrip("abcdefghijklmnopqrstuvwxyz"))
+	match what.rstrip("0123456789"):
+		"score":
+			_change(func(state: Dictionary) -> void:
+				for key: String in ["game0", "game1", "game2", "game3", "run", "seek", "paint", "quiz"].slice(0, ceili(number / 100.0)):
+					state["maker"]["marks"][key] = 3
+				state["maker"]["letters"] = [0, 1, 2, 3, 4]
+				state["maker"]["heaps"] = [0, 1])
+		"board": view.desk.open_board()
+		"tube": view.desk.open_tubes(number)
+		"map": _main.open_map()
+		"quiz", "quizzed":
+			view.desk.open_quiz()
+			if what.begins_with("quizzed"):
+				_main.sheet()._choose(number)
+		"paint", "painted":
+			view.desk.open_paint()
+			for index: int in range(5 if what == "painted" else 2):
+				_main.sheet().pick(Maker.PAINTS[index % 4])
+				_main.sheet().paint(_main.sheet()._stars[index])
+			if what == "painted":
+				_main.sheet()._check()
+		"wish", "wished":
+			view.desk.open_wish()
+			if what == "wished":
+				_main.sheet().pick("place")
+		"card": _main.open_planets("sol.saturn.titan", false, true)
+		"run", "seek": view.desk.start(what)
+		"ran":
+			# 곧장 걸어서 다섯 정거장을 돈다. 별 셋을 받을 만한 빠르기인지 적는다
+			view.desk.start("run")
+			await wait(1.2)
+			var play: Node3D = view.desk.playing
+			Engine.time_scale = 4.0
+			var last := 0.0
+			for tick: int in range(4000):
+				if play.mode.is_empty():
+					break
+				last = play.time
+				if view.walker.goal == Vector3.INF:
+					play.walk("stop")
+				await get_tree().process_frame
+			Engine.time_scale = 1.0
+			print("마르기 전에! %.1f초, 곧장 갈 때 %.1f초, 별 %d" % [last, play.par(), play.stars_for(int(last * 10.0))])
+		"stop", "match", "letter", "heap", "pin":
+			var spot: Dictionary = {"stop": view.desk.stops, "match": view.desk.signs, "letter": view.desk.letters, "heap": view.desk.heaps, "pin": [view.desk.board]}[what.rstrip("0123456789")][number]
+			var front: Vector3 = (spot["at"] as Transform3D) * Vector3(0, 0, -1.0)
+			var flat: Vector2 = spot["flat"]
+			var out := (PlanetMap.from_sphere(front) - flat).normalized()
+			view.walker.put(view.desk._aside(flat, out, 15.0), -out.rotated(0.4))
+	await wait(1.6)
 
 
 ## 저장된 여행을 count 개 만든다. 마지막 것이 하던 여행이고 나머지는 보관함에 들어간다.
@@ -293,6 +352,13 @@ func _go(name_: String) -> void:
 			# 여기부터는 가볍게 그리기로 찍는다. light=0 이면 되돌린다.
 			preload("res://src/ui/settings.gd").preview_light(value != "0")
 			await wait(0.3)
+		"hole":
+			# 블랙홀에 끌려가는 길. hole=<걸음>@<초> 이면 그만큼 다가간 다음 초만큼 기다려 찍는다
+			_stage(parts[1] if parts.size() > 1 else "gaiabh1", false)
+			await wait(1.6)
+			for step: int in range(int(value)):
+				_main.view.go_stop(-1)
+				await wait(1.3 if step < int(value) - 1 else seconds)
 		"w", "arrive":
 			_stage(value, true, Callable(), head.begins_with("arrive"))
 			await wait(seconds)
@@ -1004,6 +1070,8 @@ func _act(word: String) -> void:
 				await wait(0.6)
 				_main.sheet().start_play()
 				await wait(float(value) + 0.9)
+		"desk":
+			await _desk(value)
 		"see":
 			# see=<가로>_<세로>_<거리>: 그 자리를 착륙장 쪽에서 바라본다
 			var part := value.split("_")

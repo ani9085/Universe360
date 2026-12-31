@@ -6,6 +6,7 @@ const Korean := preload("res://src/core/korean.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Alien := preload("res://src/content/alien.gd")
 const Land := preload("res://src/content/land.gd")
+const Maker := preload("res://src/content/maker.gd")
 
 var _main: Node
 
@@ -65,7 +66,8 @@ func setup_place(main: Node, place: String, sky_sentence: String) -> void:
 	body.add_child(Ui.para(made_up, 1020, Ui.SMALL, Ui.INK_SOFT))
 	var more := Ui.link(Say.t("진짜 숫자가 적힌 카드 보기"), func() -> void: main.open_card(place), Ui.BODY)
 	var links := Ui.row(32)
-	links.add_child(more)
+	if place != Maker.PLACE:                  # 상상으로 지은 행성에는 진짜 숫자가 없다
+		links.add_child(more)
 	if Alien.has(place):
 		links.add_child(Ui.link(Say.t("이곳의 말 보기"), func() -> void: main.open_tongue(place), Ui.BODY))
 	if session.worlds.allows_base(place) and main.view.has_method("toggle_base"):
@@ -119,6 +121,10 @@ static func facts(session: RefCounted, place: String) -> Array:
 	elif gravity != null and place != Schema.EARTH:
 		var weight: float = 30.0 * float(gravity) / 9.80665
 		out.append([Say.t("몸무게"), Say.fit(Say.t("지구에서 30 kg인 아이가 %s kg쯤으로 느껴요.") % ("%.1f" % weight if weight < 10.0 else str(int(round(weight)))))])
+	if place == Maker.PLACE:
+		out.append([Say.t("거리"), Say.t("블랙홀 너머라 아무도 재지 못했어요.")])
+		out.append([Say.t("크기"), Say.t("내려 볼 수 있는 다른 행성보다 두 배 커요. 걸어서 한 바퀴 돌면 1분이 넘게 걸려요.")])
+		return out
 	if place == Schema.EARTH:
 		out.append([Say.t("햇빛"), Say.t("해를 떠난 빛은 8분 20초쯤 뒤에 이 마당에 닿아요.")])
 	var distance := light_text(session, place)

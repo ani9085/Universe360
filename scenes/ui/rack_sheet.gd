@@ -36,6 +36,8 @@ const FOUND_MOST := 6                ## 찾기에서 한 번에 보여 주는 �
 var picked := ""                     ## 집어 든 엽서
 var face := "front"                  ## front 앞면, back 뒷면(가는 길), find 찾기
 
+var wishing := false                 ## 만든이에게 데려다 달라고 할 곳을 고르는 중
+
 var _main: Node
 var _rack: CardRack
 var _cards: RackCards
@@ -55,7 +57,8 @@ var _shown := ""                    ## 앞면을 다 차려 놓은 곳
 
 
 ## id: 처음에 보여 줄 곳. back: 가는 길 쪽을 펼친다
-func setup_rack(main: Node, id: String = "", back: bool = false) -> void:
+func setup_rack(main: Node, id: String = "", back: bool = false, wish: bool = false) -> void:
+	wishing = wish
 	_main = main
 	_cards = RackCards.new(main.session)
 	setup("", WIDE, {"side": "right", "shade": false, "head": false, "roll": true})
@@ -345,10 +348,13 @@ func _para(words: String, color: Color = Ui.INK) -> Label:
 
 ## 앞면의 맨 아래: 갈 수 있는지 한 줄과 가는 길 단추
 func _way_foot(id: String) -> void:
+	if wishing:
+		_wish_foot(id)
+		return
 	var way := Way.of(_main.session, id)
 	_side_box.add_child(Ui.spring())
 	var go: Button = null
-	if way["step"] not in ["here", "flying", "demo"]:
+	if way["step"] not in ["here", "flying", "demo", "hidden"]:
 		go = Ui.action(Say.t("가는 길 보기"), func() -> void: _flip("back"), 24)
 	if go != null and _small():
 		# 휴대폰에서는 한 줄에 놓아 굴리지 않아도 보이게 한다
@@ -363,6 +369,18 @@ func _way_foot(id: String) -> void:
 	_side_box.add_child(_state_line(way, SIDE))
 	if go != null:
 		_offer(go)
+
+
+## 소원으로 갈 곳을 고르는 중이면 갈 길 대신 데려다 달라는 단추를 둔다
+func _wish_foot(id: String) -> void:
+	_side_box.add_child(Ui.spring())
+	if not _main.session.maker.can_go(_main.session.state(), id):
+		_side_box.add_child(_para(Say.t("발을 디딜 땅이 없어요. 내릴 수 있는 곳을 골라 봐요."), Ui.INK_SOFT))
+		return
+	_side_box.add_child(_para(Say.t("만든이가 이곳 하늘에 하얀 구멍을 열어 준대요.")))
+	var go := Ui.action(Say.t("여기로 보내 주세요"), func() -> void: _main.make_wish("place", id), 24)
+	go.set_meta("act", "wish")
+	_offer(go)
 
 
 ## 갈 수 있는지를 우표 모양과 말로 적은 줄
@@ -413,6 +431,7 @@ static func state_words(way: Dictionary) -> String:
 		"here": return Say.t("지금 여기 있어요.")
 		"flying": return Say.t("지금 이곳으로 가고 있어요.")
 		"demo": return Demo.refusal()
+		"hidden": return Say.t("지금은 블랙홀 너머예요. 하얀 구멍으로 나가면 길이 다시 이어져요.")
 		"unmade": return Say.t("아직 이름 없는 별이에요.")
 		"gather": return Say.t("모으면 갈 수 있어요. 연료가 %d만큼 더 있으면 돼요.") % way["short"]
 		"far": return Say.t("아직 먼 곳이에요. 탱크를 %d까지 키워야 해요.") % way["need"]
@@ -524,6 +543,8 @@ func _mine_front() -> void:
 	(_frame.get_child(0) as Control).show_behind_parent = true
 	_side_box.add_child(_para(Say.t("아직 비어 있는 엽서예요. 먼지를 모아 별을 켜고 행성을 빚으면 여기에 꽂혀요.")))
 	_side_box.add_child(Ui.spring())
+	if wishing:
+		return
 	if session.visiting() or not session.home.open(session.state()):
 		_side_box.add_child(_para(Say.t("편지를 조금 더 전하면 내 별을 가질 수 있어요."), Ui.INK_SOFT))
 	else:
@@ -561,6 +582,8 @@ func _far_front() -> void:
 		_side_box.add_child(_para(Say.t("우리은하의 별은 넷에 셋이 이런 붉은 별이에요."), Ui.INK_SOFT))
 	_side_box.add_child(Ui.spring())
 	if session.visiting() or not session.home.open(session.state()):
+		return
+	if wishing:
 		return
 	var fresh: bool = session.state()["home"].is_empty()
 	var words := Say.t("내 별로 삼기") if fresh else Say.t("내 별을 이렇게 다시 빚기")

@@ -40,6 +40,7 @@ const THICK := 4                      ## 단추의 두께
 const WOOD := Color("#dfae72")         ## 놀이의 자와 판
 const WOOD_DEEP := Color("#9a6430")
 const PAINT_BLUE := Color("#86b3d6")   ## 나무 자에 칠한 파란 칸
+const PAINTS := {"red": Color("#cf5b43"), "orange": Color("#e58f3c"), "yellow": Color("#efc54a"), "blue": Color("#7fb0dc")}      ## 별에 색칠하는 물감 넷
 const SOIL := Color("#e3bf9c")          ## 땅속의 세 층(흙심). 위에 INK 로 글을 쓴다
 const ROCK := Color("#c9d3a0")
 const METAL := Color("#c6cfd9")

@@ -68,20 +68,14 @@ func _tell() -> void:
 	if _play.mode.is_empty():
 		return
 	var spots: int = _play.spots.size()
-	var words := ""
 	match _play.mode:
 		"lay":
-			words = Say.t("물건 곁이나 산꼭대기로 가서 차례로 골라요.")
 			_count.text = "%d / %d" % [spots, Stand.STOPS[1]]
 		"hide":
-			words = Say.t("별을 숨길 곳으로 걸어가요. 집 뒤나 산 너머가 좋아요.")
 			_count.text = "%d / %d" % [spots, Stand.STARS[1]]
-		"run":
-			words = Say.t("차례대로 편지를 놓아요. 첫걸음부터 시간을 재요.") if _play.at < spots else Say.t("다 놓았어요! 놀이 푯말로 돌아가요.")
 		"seek":
-			words = Say.t("숨은 별을 찾아요. 가까워지면 온도계가 올라가요.")
 			_count.text = "%d / %d" % [_play.at, spots]
-	_told.text = words
+	_told.text = _play.slip_words()
 	if _makes():
 		_do.disabled = _play.mode == "lay" and _play.near_ == _play.NOWHERE
 		_undo.disabled = spots == 0

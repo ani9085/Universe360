@@ -9,6 +9,8 @@ const Demo := preload("res://src/core/demo.gd")
 const Ground := preload("res://src/content/home_ground.gd")
 const Race := preload("res://src/content/race.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
+const Way := preload("res://src/navigation/way.gd")
+const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
 
 const HOLE := "gaiabh1"
 
@@ -19,6 +21,7 @@ static func run(t: RefCounted) -> void:
 	_tasks(t)
 	_wishes(t)
 	_saving(t)
+	_around(t)
 
 
 ## 블랙홀 곁에 떠 있는 세션
@@ -161,6 +164,30 @@ static func _tasks(t: RefCounted) -> void:
 	t.fuel(game, 10)
 	game.dispatch({"type": "MAKER_MARK", "key": "game0", "stars": 3})
 	t.eq(game.state()["ship"]["fuel"], 10, "선물은 한 판에 한 번")
+
+
+## 숨은 행성이 다른 화면과 규칙에 섞여 들지 않는가
+static func _around(t: RefCounted) -> void:
+	var names := {}
+	for index: int in range(Maker.STATIONS):
+		names[Maker.stop_name(index)] = true
+	t.eq(names.size(), Maker.STATIONS, "정거장마다 이름이 다르다")
+	t.eq(range(6).map(func(right: int) -> int: return Maker.right_stars(right)), [0, 0, 0, 1, 2, 3], "셋부터 별을 받는다")
+	var game := _fallen(t)
+	t.eq(Way.of(game, "sol.mars")["step"], "hidden", "숨은 행성에서는 다른 곳까지의 연료를 셈하지 않는다")
+	t.patch(game, func(state: Dictionary) -> void: state["bonds"][Maker.PLACE] = Schema.new_bond().merged({"points": 100}, true))
+	t.ok(not game.home.can_join(game.state(), Maker.PLACE), "별문은 숨은 행성으로 이어지지 않는다")
+	var told: Array = PlaceSheet.facts(game, Maker.PLACE).map(func(fact: Array) -> String: return fact[1])
+	t.ok(told.size() == 3 and told.all(func(words: String) -> bool: return "0.0" not in words), "이곳은 종이에 엉뚱한 거리를 적지 않는다")
+	# 탱크가 가득 차 있으면 연료 선물을 아껴 둔다
+	game = _fallen(t)
+	t.fuel(game, game.balance.fuel_capacity_for(game.state()))
+	for key: String in ["run", "seek", "quiz", "paint"]:
+		game.dispatch({"type": "MAKER_MARK", "key": key, "stars": 3})
+	t.ok(Maker.score(game.state()["maker"]) >= Maker.HALF and not game.state()["maker"]["half"], "탱크가 가득하면 선물이 남아 있다")
+	t.fuel(game, 5)
+	game.dispatch({"type": "MAKER_PICK", "what": "letters", "index": 0})
+	t.ok(game.state()["maker"]["half"] and int(game.state()["ship"]["fuel"]) > 5, "탱크에 자리가 나면 다음 할 일을 할 때 받는다")
 
 
 static func _wishes(t: RefCounted) -> void:

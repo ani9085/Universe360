@@ -19,6 +19,7 @@ const Touch := preload("res://src/ui/touch.gd")
 const WalkPad := preload("res://scenes/ui/walk_pad.gd")
 const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
 const Demo := preload("res://src/core/demo.gd")
+const Maker := preload("res://src/content/maker.gd")
 const Own := preload("res://src/content/own_world.gd")
 const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 
@@ -447,7 +448,7 @@ func refresh(state: Dictionary) -> void:
 		_refresh_bond(state, _kind.trim_prefix("surface:"))
 	_refresh_task(state)
 	_refresh_fuel(state)
-	_goal.refresh(_session, state, _kind.begins_with("surface") and not _dueling and not _calling, _kind == "surface:" + Own.PLANET)
+	_goal.refresh(_session, state, _kind.begins_with("surface") and not Maker.here(state) and not _dueling and not _calling, _kind == "surface:" + Own.PLANET)
 	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
 	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다
@@ -499,7 +500,9 @@ func _inks(place: String) -> Array:
 func _refresh_task(state: Dictionary) -> void:
 	var task: Dictionary = _session.missions.current(state)
 	var postage: RefCounted = _session.navigation.postage
-	var asks: bool = not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
+	if Maker.here(state):
+		task = _desk_task(state["maker"])
+	var asks: bool = not Maker.here(state) and not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
 	var giver: String = postage.giver(state)
 	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [], "" if giver == state["ship"]["body_id"] else _session.catalog.short_name(giver))
 	var key := "%s|%s|%s" % [task.get("id", ""), task.get("title", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
@@ -525,12 +528,22 @@ func _refresh_task(state: Dictionary) -> void:
 		tween.tween_property(_task_title, "modulate:a", 1.0, 0.35)
 
 
+## 지도에 없는 행성에서는 편지 대신 게시판의 할 일을 적는다
+static func _desk_task(maker: Dictionary) -> Dictionary:
+	var score := Maker.score(maker)
+	if maker["wished"]:
+		return {"id": "desk_out", "title": Say.t("소원이 이루어졌어요"), "hint": Say.t("더 놀다가, 로켓을 타면 하얀 구멍으로 나가요.")}
+	if score >= Maker.GOAL:
+		return {"id": "desk_wish", "title": Say.t("소원을 빌 수 있어요!"), "hint": Say.t("착륙장 곁의 게시판에서 소원을 하나 골라요.")}
+	return {"id": "desk", "title": Say.t("만든이의 할 일 %d / %d점") % [score, Maker.GOAL], "hint": Say.t("게시판에서 골라 시작해요. %d점이면 소원을 하나 빌어요.") % Maker.GOAL}
+
+
 func _refresh_fuel(state: Dictionary) -> void:
 	var fuel: int = int(state["ship"]["fuel"])
 	var capacity: int = _session.balance.fuel_capacity_for(state)
 	var need := 0
 	var post: Dictionary = _session.bond.delivery(state)
-	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT:
+	if not post.is_empty() and post["to"] != state["ship"]["body_id"] and state["ship"]["mode"] != Schema.FLIGHT and not Maker.here(state):
 		var route: Dictionary = _session.balance.route(state["ship"]["body_id"], post["to"], str(state["hero"]))
 		need = int(route.get("fuel", 0))
 	_rocket.show_value(float(fuel) / maxf(capacity, 1.0), "%d / %d" % [fuel, capacity],

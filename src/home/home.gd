@@ -21,6 +21,7 @@ extends RefCounted
 
 const Say := preload("res://src/core/say.gd")
 const Schema := preload("res://src/contracts/schema.gd")
+const Maker := preload("res://src/content/maker.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
 const Lines := preload("res://src/content/home_lines.gd")
@@ -568,7 +569,7 @@ func gates_most() -> int:
 
 ## 짝문을 부칠 수 있는 마을: 아는 사이가 되었고 아직 짝문이 없는 곳
 func can_join(state: Dictionary, place: Variant) -> bool:
-	return place is String and state["bonds"].has(place) and place != Own.PLANET and not Gates.at(state, place) and _bond.level(state, place) >= int(_rules().get("gate_level", 1))
+	return place is String and state["bonds"].has(place) and place not in [Own.PLANET, Maker.PLACE] and not Gates.at(state, place) and _bond.level(state, place) >= int(_rules().get("gate_level", 1))
 
 
 func _gate(state: Dictionary) -> Dictionary:

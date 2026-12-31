@@ -75,6 +75,11 @@ static func here(state: Dictionary) -> bool:
 	return found(state) and state["ship"]["body_id"] == PLACE and state["ship"]["mode"] == "SURFACE"
 
 
+## 기송관 정거장의 이름
+static func stop_name(index: int) -> String:
+	return [Say.t("마을 정거장"), Say.t("연필 숲 정거장"), Say.t("물감 들 정거장"), Say.t("가위 언덕 정거장"), Say.t("빈칸 마당 정거장"), Say.t("책상 끝 정거장")][index]
+
+
 # ── 할 일과 점수 ──
 
 static func stars(maker: Dictionary, key: String) -> int:
@@ -108,7 +113,7 @@ static func about(key: String) -> String:
 	match key:
 		"run": return Say.t("덜 마른 그림을 안고 정거장 넷을 돌아와요. 빠를수록 별이 많아요.")
 		"seek": return Say.t("책상에서 떨어진 별 다섯 개를 온도계를 보며 찾아요.")
-		"post": return Say.t("블랙홀이 삼킨 편지가 행성 곳곳에 떨어져 있어요. 모두 열두 통이에요.")
+		"post": return Say.t("블랙홀이 삼킨 편지가 행성 곳곳에 떨어져 있어요.")
 		"heap": return Say.t("곳곳에 놓인 재료 상자를 열어요. 든 것은 가방에 담아 가요.")
 		"paint": return Say.t("온도를 보고 별 다섯 개에 알맞은 색을 칠해요.")
 		"quiz": return Say.t("다섯 문제 가운데 셋, 넷, 다섯을 맞히면 별이 하나씩 늘어요.")
@@ -142,6 +147,15 @@ static func quiz(round_: int) -> Array:
 	return _draw(5, QUIZ.size(), round_, 2).map(func(index: int) -> Dictionary:
 		var order := _draw(3, 3, round_ * 31 + index, 3)
 		return {"ask": Say.t(QUIZ[index][0]), "answers": order.map(func(at: int) -> String: return Say.t(QUIZ[index][1][at])), "right": order.find(0), "why": Say.t(QUIZ[index][2])})
+
+
+static func paint_name(paint: String) -> String:
+	return {"red": Say.t("빨강"), "orange": Say.t("주황"), "yellow": Say.t("노랑"), "blue": Say.t("파랑")}[paint]
+
+
+## 맞힌 수로 받는 별. 셋부터 하나
+static func right_stars(right: int) -> int:
+	return clampi(right - 2, 0, 3)
 
 
 static func paint_for(kelvin: float) -> String:

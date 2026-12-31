@@ -92,6 +92,8 @@ const GuestSheet := preload("res://scenes/ui/guest_sheet.gd")
 const SeatSheet := preload("res://scenes/ui/seat_sheet.gd")
 const VisitorsSheet := preload("res://scenes/ui/visitors_sheet.gd")
 const GateSheet := preload("res://scenes/ui/gate_sheet.gd")
+const MakerYard := preload("res://scenes/surface/maker_yard.gd")
+const Maker := preload("res://src/content/maker.gd")
 const StandPlay := preload("res://scenes/surface/stand_play.gd")
 const Stand := preload("res://src/home/stand.gd")
 const PlaySheet := preload("res://scenes/ui/play_sheet.gd")
@@ -122,6 +124,7 @@ var _hill_wait: Tween         ## 산을 가리키기까지 기다리는 시간
 var _hill_shown := false      ## 이번 이야기에서 산을 이미 가리켰는가
 var garden: Node3D            ## 내 행성에 놓아 둔 물건들. 내 행성이 아니면 null
 var guest: Node3D             ## 내 행성에 놀러 온 손님. 내 행성이 아니면 null
+var desk: Node3D              ## 만든이의 행성에 놓인 것들. 다른 곳에서는 null
 var playing: Node3D           ## 놀이 푯말의 놀이를 만들거나 하는 자리. 내 행성이 아니면 null
 var resting := -1             ## 앉아 쉬고 있는 의자의 번호. 서 있으면 -1
 var posing := false            ## 엽서의 사진을 찍는 중. 하늘과 빛을 사진기가 정한다
@@ -244,7 +247,8 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 	else:
 		_stand_wheel()
 		_lay_mat()
-		_stand_road_door()
+		if _place != Maker.PLACE:
+			_stand_road_door()
 		_stand_rack()
 		_stand_gate()
 	_bring_friends(state)
@@ -261,6 +265,13 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		_see.add(piece, _road_door.transform)          # 봉투 계단은 문 뒤로 길게 떠 있어서 한 칸씩 따로 본다
 		if piece.position.z < -2.0:
 			walker.shades.append((_road_door.transform * piece.position).normalized())
+	if _place == Maker.PLACE:
+		desk = MakerYard.new()
+		add_child(desk)
+		desk.setup(self, session, main)
+		playing = desk.playing
+		for spot: Dictionary in desk.stops + desk.signs + [desk.board]:
+			_see.add(spot["node"])
 	_refresh_walls()
 	if garden != null:
 		garden.changed.connect(_refresh_walls)
@@ -341,6 +352,8 @@ func on_sheet_closed() -> void:
 	if garden != null:
 		garden.drop()
 		playing.clear()
+	if desk != null:
+		desk.on_sheet_closed()
 	if gazing != null:
 		_main.blink(_fold_sky)
 	if watching != null:
@@ -1234,13 +1247,16 @@ func _process(delta: float) -> void:
 			if playing.broken():
 				_main.close_sheet()
 				_main.toast(Say.t("그사이에 길이 달라졌어요."))
+		if desk != null:
+			desk.sync(_session.state())
+			_refresh_walls()
 		doors.refresh()
 		if not _boxed and stage == null and _session.balance.has_box(_place, Schema.bond_of(_session.state(), _place)):
 			_raise_box()
 		if crew != null:
 			_match_finds()
 	_keep_crew(delta)
-	walker.frozen = _landing or _digging or _main.overlay_open() or indoors()
+	walker.frozen = _landing or _digging or _main.overlay_open() or indoors() or (desk != null and desk.riding)
 	if posing or doors.inside != null:
 		return
 	if stage != null:
@@ -1292,6 +1308,8 @@ func _process(delta: float) -> void:
 			_lift_pen()                   # 종이 위에서 손을 떼어 뗀 소식이 여기까지 오지 않았다
 		garden.aim(walker)
 		playing.update(delta)
+	if desk != null:
+		desk.update(delta)
 	world.follow(walker.camera.global_transform, walker.normal if arrival == null else arrival.up, walker.hero.global_position, delta)
 	var feet: Array = [Vector4(walker.hero.global_position.x, walker.hero.global_position.y, walker.hero.global_position.z, 2.5)]
 	for one: Dictionary in folk.people + _friends:
@@ -1375,6 +1393,8 @@ func _refresh_walls() -> void:
 		spots.append_array(yard.walls)
 	if garden != null:
 		spots.append_array(garden.solid)
+	if desk != null:
+		spots.append_array(desk.walls)
 	if _chest != null:
 		spots.append({"flat": _buried, "radius": 1.6})
 	var key: String = str(spots.size()) if garden == null else garden.shape
@@ -1417,13 +1437,15 @@ func _uses(pressed_ship: bool = false) -> Array:
 		out.append({"kind": "talk", "index": near, "words": words, "far": -1.0 if first else far})
 	if garden != null:
 		out.append_array(garden.uses(here))
+	if desk != null:
+		out.append_array(desk.uses(here))
 	for stand: Array in [["wheel", _wheel_flat, WHEEL_REACH], ["road", world.road_door, ROAD_REACH], ["bundle", world.mat, MAT_REACH], ["rack", world.rack, RACK_REACH], ["gate", world.gate, GATE_REACH]] if garden == null else []:
 		var far: float = here.distance_to(stand[1]) / float(stand[2])
 		if far >= 1.0:
 			continue
 		match stand[0]:
 			"wheel": out.append({"kind": "wheel", "words": Say.t("행성 돌림판 돌리기"), "far": far})
-			"road": out.append({"kind": "road", "words": Games.verb("starroad"), "far": far})
+			"road" when _road_door != null: out.append({"kind": "road", "words": Games.verb("starroad"), "far": far})
 			"bundle": out.append({"kind": "bundle", "words": Say.t("놀이 보따리 풀기"), "far": far})
 			"gate": out.append({"kind": "gate", "words": Say.t("별문으로 내 행성에 가기"), "far": far})
 			"rack":
@@ -1469,6 +1491,7 @@ func use() -> void:
 		"bundle": open_bundle()
 		"rack": open_rack()
 		"gate": _main.pass_gate(Own.PLANET)
+		"desk": desk.use(_use)
 		"music": ride()
 		"sun": _gather_sun()
 		"thing": use_thing(_use["index"])
@@ -1529,7 +1552,9 @@ func _show_pins() -> void:
 						"words": pile["name"] if near < 40.0 else "%s %s" % [pile["name"], Say.metres(str(int(near)))]})
 		if not starting and walker.flat().distance_to(_wheel_flat) < 34.0:
 			pins.append({"key": "wheel", "at": PlanetMap.to_sphere(_wheel_flat.x, _wheel_flat.y, 12.6), "up": PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "words": Say.t("행성 돌림판")})
-		if not starting and walker.flat().distance_to(world.road_door) < 38.0:
+		if desk != null:
+			pins.append_array(desk.pins())
+		elif not starting and walker.flat().distance_to(world.road_door) < 38.0:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
 		if _gate != null and walker.flat().distance_to(world.gate) < 40.0:
 			pins.append({"key": "gate", "at": _gate.transform * Vector3(0.0, Stargate.TALL + 0.35, 0.0), "up": PlanetMap.normal_at(world.gate.x, world.gate.y), "words": Say.t("별문")})
@@ -2013,6 +2038,8 @@ func _stage_hides() -> Array:
 		all.append(_chest)
 	if _rack != null:
 		all.append(_rack)
+	if desk != null:
+		all.append(desk)
 	if crew != null:
 		all.append(crew)
 	if garden != null:
@@ -2332,6 +2359,8 @@ func _walk_to_pin(key: String) -> bool:
 		return false
 	if playing != null and not playing.mode.is_empty():
 		return playing.walk(key)
+	if key.begins_with("k_") and desk != null:
+		return desk.walk(key)
 	if key == "post":
 		if _wanted() < 0:
 			return false
@@ -2884,6 +2913,9 @@ func _bodies() -> Array:
 	if garden != null:
 		return [["ship", Vector2.ZERO, SHIP_HEIGHT, SHIP_RADIUS]] + garden.bodies()
 	var bodies: Array = [["ship", Vector2.ZERO, SHIP_HEIGHT, SHIP_RADIUS], ["wheel", _wheel_flat, 12.0, 4.6], ["road", world.road_door, 14.0, 7.0], ["bundle", world.mat, 4.0, 4.2]]
+	if desk != null:
+		bodies.remove_at(2)                 # 별길 문이 없다
+		bodies.append_array(desk.bodies())
 	if world.landmark != Vector2.INF:
 		bodies.append(["place", world.landmark, 13.0, 6.0])
 	if _rack != null and LostMail.open(_session.state(), _session.worlds.world_ids()):

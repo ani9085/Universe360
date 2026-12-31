@@ -108,6 +108,30 @@ func name_of(spot: int) -> String:
 	return Say.t("산꼭대기") if spot < 0 else _garden.name_of(_garden.things[spot]["kind"])
 
 
+## 그 물건이 내는 소리
+func _voice(spot: int) -> String:
+	return Things.of(_garden.things[spot]["kind"])["voice"] if spot >= 0 else "bell"
+
+
+## 다 돌고 돌아오는 곳의 이름
+func _end_name() -> String:
+	return Say.t("놀이 푯말")
+
+
+## 쪽지에 적는 한 줄
+func slip_words() -> String:
+	match mode:
+		"lay":
+			return Say.t("물건 곁이나 산꼭대기로 가서 차례로 골라요.")
+		"hide":
+			return Say.t("별을 숨길 곳으로 걸어가요. 집 뒤나 산 너머가 좋아요.")
+		"run":
+			return Say.t("차례대로 편지를 놓아요. 첫걸음부터 시간을 재요.") if at < spots.size() else Say.t("다 놓았어요! 놀이 푯말로 돌아가요.")
+		"seek":
+			return Say.t("숨은 별을 찾아요. 가까워지면 온도계가 올라가요.")
+	return ""
+
+
 ## 그곳의 위쪽 up 미터
 func _above(spot: Variant, up: float) -> Vector3:
 	var way := way_of(spot)
@@ -214,7 +238,7 @@ func _run(delta: float) -> void:
 
 ## 편지가 그 물건 위로 내려앉고, 물건이 제 소리를 낸다
 func _deliver(spot: int) -> void:
-	Sfx.pluck(Things.of(_garden.things[spot]["kind"])["voice"] if spot >= 0 else "bell", SCALE[at % SCALE.size()], 0.8)
+	Sfx.pluck(_voice(spot), SCALE[at % SCALE.size()], 0.8)
 	_walker.hero.feel("happy", 1.2)
 	var node: Node3D = _marks[str(spot)]
 	_marks.erase(str(spot))
@@ -272,7 +296,7 @@ func act() -> String:
 			return Say.t("%d곳까지 고를 수 있어요.") % Stand.STOPS[1]
 		spots.append(near_)
 		_mark(near_, "skyletter", 1.5)
-		Sfx.pluck(Things.of(_garden.things[near_]["kind"])["voice"] if near_ >= 0 else "bell", SCALE[(spots.size() - 1) % SCALE.size()], 0.8)
+		Sfx.pluck(_voice(near_), SCALE[(spots.size() - 1) % SCALE.size()], 0.8)
 		near_ = NOWHERE
 		told.emit()
 	elif mode == "hide":
@@ -329,8 +353,8 @@ func pins() -> Array:
 		"run":
 			var goal := stand if at >= spots.size() else int(spots[at])
 			var gap: float = _walker.distance_to(way_of(goal))
-			var words := Say.t("놀이 푯말") if goal == stand else "%d  %s" % [at + 1, name_of(goal)]
-			out.append({"key": "stop", "at": _above(goal, 6.0), "up": way_of(goal), "icon": "box" if goal == stand else "letter", "ink": Ui.POSTBOX, "filled": true, "edge": true,
+			var words := _end_name() if at >= spots.size() else "%d  %s" % [at + 1, name_of(goal)]
+			out.append({"key": "stop", "at": _above(goal, 6.0), "up": way_of(goal), "icon": "box" if at >= spots.size() else "letter", "ink": Ui.POSTBOX, "filled": true, "edge": true,
 					"words": words if gap < 20.0 else "%s %s" % [words, Say.metres(str(int(gap)))]})
 		"hide":
 			for index: int in range(spots.size()):
