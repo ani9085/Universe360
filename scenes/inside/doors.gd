@@ -27,6 +27,7 @@ const Sfx := preload("res://src/ui/sfx.gd")
 
 const RADIUS := 160.0
 const REACH := 6.0
+const CLEAR := 4.2                  ## 문 앞에서 이웃이 비켜서는 거리
 const FRONT := 8.0                  ## 마을 집의 한가운데에서 문 앞까지
 const PHOTO := Vector2i(512, 400)
 
@@ -65,6 +66,16 @@ func _porch(kind: String) -> Vector2:
 			var stood: Transform3D = _view.world.homes[home]["node"].transform
 			return PlanetMap.from_sphere(stood.origin - stood.basis.z.normalized() * FRONT)
 	return Vector2.INF
+
+
+## 이웃이 서지 않을 문 앞 [{normal, angle, near}]. 문을 막고 서면 들어가기보다 말 걸기가 먼저 골라진다
+func kept_clear() -> Array:
+	var out: Array = []
+	for kind: String in ["post", "inn"]:
+		var porch := _porch(kind)
+		if porch != Vector2.INF:
+			out.append({"normal": PlanetMap.normal_at(porch.x, porch.y), "angle": CLEAR / RADIUS, "near": cos(CLEAR / RADIUS)})
+	return out
 
 
 ## 여기서 들어갈 수 있는 문 [{kind, door, words, far}]

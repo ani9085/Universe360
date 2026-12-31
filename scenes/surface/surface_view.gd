@@ -1383,7 +1383,9 @@ func _refresh_walls() -> void:
 		_walls_key = key
 		walker.set_walls(spots)
 		# 이웃은 숨은 물건을 밟고 서지 않는다. 주인공은 다가가 주워야 하므로 막지 않는다
-		folk.mind(walker.walls + _hidden.map(func(thing: Dictionary) -> Dictionary: return {"normal": thing["way"], "angle": 3.4 / RADIUS, "near": cos(3.4 / RADIUS)}))
+		var kept: Array = _hidden.map(func(thing: Dictionary) -> Dictionary: return {"normal": thing["way"], "angle": 3.4 / RADIUS, "near": cos(3.4 / RADIUS)})
+		kept.append_array(doors.kept_clear())
+		folk.mind(walker.walls + kept)
 		_buried = _bury()
 
 
