@@ -10,7 +10,7 @@ Porte des lettres sur de minuscules planètes et fais-toi des amis d'ailleurs.
 
 ## 짧은 소개
 
-Il y a longtemps, une grand-mère a fait un vœu à la pleine lune. Les Lapins de lune s'en souviennent-ils encore ? Entre à la Poste Lumière d'Étoile et porte des lettres sur de minuscules planètes. Même sans parler la même langue, on peut dessiner, jouer et regarder les étoiles côte à côte.
+Porte la lettre de Seoyun, sept ans, aux Lapins de lune, puis remplis son enveloppe de dessins faits par des voisins venus de toutes les étoiles. Même sans parler la même langue, on peut dessiner, jouer et regarder les étoiles côte à côte.
 
 ## 긴 소개
 

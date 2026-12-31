@@ -10,7 +10,7 @@ Bring Briefe zu winzigen Planeten und finde Freunde, die anders sprechen als du.
 
 ## 짧은 소개
 
-Vor langer Zeit hat sich eine Oma beim Vollmond etwas gewünscht. Ob die Mondhasen das noch wissen? Komm zur Sternenlichtpost und bring Briefe zu winzigen Planeten. Ihr sprecht nicht dieselbe Sprache, aber ihr könnt in den Staub malen, spielen und zusammen die Sterne anschauen.
+Bring den Brief der siebenjährigen Seoyun zu den Mondhasen und sammle auf dem Umschlag Bilder von Nachbarn auf vielen Sternen. Ihr sprecht nicht dieselbe Sprache, aber ihr könnt in den Staub malen, spielen und zusammen die Sterne anschauen.
 
 ## 긴 소개
 
