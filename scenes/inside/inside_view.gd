@@ -381,8 +381,8 @@ func _fly(delta: float) -> void:
 		flat += _drift * delta
 	elif height < 1.0 and not _roomy(flat, 0.08):
 		flat = flat.move_toward(_nearest_free(flat), SPEED * delta)
+	height += _rise * delta - 0.5 * _pull() * delta * delta          # 한 장이 길어도 꼭대기의 높이가 깎이지 않게 포물선 그대로 셈한다
 	_rise -= _pull() * delta
-	height += _rise * delta
 	_catch()
 	if _rise < 0.0 and height <= ground:          # 이 순간에 들어서기 전의 바닥으로 본다. 지금 높이로 다시 재면 다락을 지나쳐 떨어진다
 		height = ground
@@ -547,8 +547,8 @@ func _process(delta: float) -> void:
 	# 한 장이 늦게 그려지는 기기에서도 뛰는 시간은 몸짓과 똑같이 흘러야 한다. 길게 밀린 만큼은 잘게 나눠 셈한다
 	var left := minf(delta, 0.4)
 	while left > 0.0:
-		_fly(minf(left, 0.05))
-		left -= 0.05
+		_fly(minf(left, 0.02))
+		left -= 0.02
 	hero.walk_speed = 1.0 if walking and not airborne() else 0.0
 	if seat == 0:
 		_stand()
