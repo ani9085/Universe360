@@ -49,12 +49,20 @@ const SUITES := {
 }
 
 
+const TEMP := "user://test_tmp_"     ## 끝나고 치워도 되는 폴더의 앞머리(harness.gd)
+
+
 ## 장면을 세워 보는 묶음이 있어, 나무가 다 선 첫 프레임에 시작한다.
 func _init() -> void:
 	process_frame.connect(_run, CONNECT_ONE_SHOT)
 
 
 func _run() -> void:
+	# 스크립트 하나라도 풀리지 않으면 시험 폴더의 이름이 비고, 빈 이름으로 연 폴더는 프로젝트의 맨 위다. 그대로 치우면 project.godot 까지 지워진다.
+	if not str(Harness.TEST_FOLDER).begins_with(TEMP):
+		printerr("시험을 시작하지 못했다: 풀리지 않는 스크립트가 있다. tools/check_scripts.sh 로 찾는다.")
+		quit(1)
+		return
 	var filters: PackedStringArray = OS.get_cmdline_user_args()
 	preload("res://src/ui/settings.gd").set_aside()       # 시험이 사람의 설정 파일을 고쳐 쓰지 않게 한다
 	var harness := Harness.new()
