@@ -465,6 +465,28 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 | 베텔게우스는 천만 살쯤이고, 무거운 별일수록 빨리 타 버림 | [NASA](https://www.nasa.gov/blogs/watch-the-skies/2024/09/06/betelgeuse-betelgeuse-betelgeuse-stargazers-wont-see-ghosts-but-supergiant-star-for-spooky-season) |
 | PSR B1257+12는 6.22밀리초에 한 바퀴, 1초에 160번쯤 | [PSR B1257+12](https://en.wikipedia.org/wiki/PSR_B1257%2B12), [arXiv astro-ph/9804096](https://arxiv.org/pdf/astro-ph/9804096) |
 
+### 블랙홀 너머, 만든이의 행성
+
+행성과 이웃과 물건은 모두 지어낸 것이고 화면에도 그렇게 적습니다. 문제와 숨은 물건과 화면의 글에 든 사실만 확인한 곳을 적습니다(2026-12-31).
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 블랙홀 안쪽에서는 빛도 나오지 못함, 우리은하 한가운데의 궁수자리 A*는 태양의 약 430만 배, 백조자리 X-1, 다가가면 몸이 늘어남(스파게티화) | [NASA 블랙홀의 구조](https://science.nasa.gov/universe/black-holes/anatomy/), [NASA 너무 다가가면](https://science.nasa.gov/universe/what-happens-when-something-gets-too-close-to-a-black-hole/) |
+| 처음 찍은 블랙홀은 M87의 것, 전파 망원경 여덟 곳, 2019년 4월에 공개 | [ESO](https://eso.org/public/images/eso1907a), [UCL](https://www.ucl.ac.uk/mathematical-physical-sciences/news/2019/apr/black-hole-images-captured-world-first) |
+| 무거운 것 곁의 시계가 느림. 위성의 시계는 땅 위의 시계보다 하루에 100만분의 38초쯤 빨리 감 | [NIST](https://www.nist.gov/blogs/taking-measure/putting-einstein-test-worlds-most-accurate-clocks) |
+| 하얀 구멍은 아인슈타인의 식에서 나오지만 본 적이 없음 | [White hole](https://en.wikipedia.org/wiki/White_hole), [Space.com](https://www.space.com/white-holes.html) |
+| 찬 별은 붉고 뜨거운 별은 푸름(약 3,000 K, 4,000 K, 6,000 K, 10,000 K, 25,000 K) | [OpenStax 천문학 교재에서 온 Colors of Stars](https://open.maricopa.edu/mccasth5p/chapter/colors-of-stars/) |
+| 맨눈에는 별이 거의 하얗게 보임, 태양도 우주에서 보면 흼 | [Scientific American](https://www.scientificamerican.com/article/the-colors-of-stars-explained1/), [NASA 고더드](https://eclipse2017.nasa.gov/what-color-sun) |
+| 파리의 기송관: 1866년부터 1984년까지, 1934년에 427 km | [Paris pneumatic post](https://en.wikipedia.org/wiki/Paris_pneumatic_post), [History of Information](https://www.historyofinformation.com/detail.php?id=5501) |
+| 앨런 빈이 그림에 달 먼지를 섞음 | [Astronomy](https://www.astronomy.com/space-exploration/alan-bean-the-artist-who-walked-on-the-moon/), [Space.com](https://www.space.com/20518-alan-bean-astronaut-biography.html) |
+| 케플러가 타원에 앞서 달걀 꼴을 시험함 | [Astronomia nova](https://en.wikipedia.org/wiki/Astronomia_nova), [Linda Hall Library](https://www.lindahall.org/about/news/scientist-of-the-day/johannes-kepler-4/) |
+| 1995년 일본의 위성(SFU)이 미우라 접기로 접은 판을 펼침 | [Miura fold](https://en.wikipedia.org/wiki/Miura_fold), [JPL](https://www.jpl.nasa.gov/news/solar-power-origami-style/) |
+| 우주에서 쓴 연필과 우주 펜 | [NASA](https://www.nasa.gov/technology/tech-transfer-spinoffs/space-pens-pencils-and-how-nasa-takes-notes-in-space/), [Scientific American](https://www.scientificamerican.com/article/fact-or-fiction-nasa-spen/), [Writing in space](https://en.wikipedia.org/wiki/Writing_in_space) |
+| 주노호의 인형 셋(약 4 cm, 하나는 갈릴레이) | [JPL](https://www.jpl.nasa.gov/news/juno-spacecraft-to-carry-three-figurines-to-jupiter-orbit/), [Space.com](https://www.space.com/12546-lego-figures-jupiter-juno-spacecraft.html) |
+
+- 별 다섯에 칠하는 색의 경계(붉은색, 주황, 노랑, 푸른색을 나누는 온도)는 게임이 정한 것입니다. 별의 온도는 `data/catalog/bodies.json`의 값입니다.
+- 끌려가는 동안 화면의 배가 늘어나는 정도와 걸리는 시간은 연출입니다.
+
 ### 별의 기억 (엽서 회전대)
 
 - '아카식 레코드'는 산스크리트어 아카샤(하늘, 빈 곳)에서 온 말로, 19세기 끝 무렵 신지학에서 세상의 모든 일이 적혀 있는 기록이라는 뜻으로 쓰기 시작했습니다. 실제로 있다는 증거는 없습니다: [위키백과(영어) Akashic records](https://en.wikipedia.org/wiki/Akashic_records), 2026-12-31 확인. 그래서 화면에는 "상상의 책"이라고 적습니다.
@@ -580,4 +602,5 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 별빛 우체국과 집배원, 이웃과 그들의 말과 글자, 보물 지도와 돌림판, 부탁과 놀이, 꼬마 행성의 모양·크기·지형, 자원과 시설, 우표값과 이동 시간은 모두 게임 설정입니다.
 이름난 별 일곱 곁의 정거장과 외계행성 6,460곳의 마을도 상상입니다. 별의 기억 맨 아래층의 별은 모두 번호로 만든 상상의 별입니다.
 **두그림자**(케플러-16 둘레를 도는 달)와 **맨뒷장**(안드로메다의 도서관)은 있는지 확인되지 않은 상상의 장소이고, 화면에도 그렇게 적습니다.
+블랙홀 너머의 **만든이의 행성**은 처음부터 끝까지 지어낸 곳입니다. 블랙홀 안쪽은 아무도 본 적이 없으므로, 끌려가는 도중에 "이다음은 지어낸 이야기예요"라고 알립니다.
 실제로 이 천체들에서 생명체가 발견된 적은 없습니다.

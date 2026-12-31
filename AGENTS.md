@@ -27,6 +27,7 @@
   누르는 것을 고쳤으면 `TOUCH=phone SIZE=2400x1080`과 `TOUCH=pad SIZE=1920x1200`으로도 `tools/smoke.sh`를 돌립니다. 크기나 자리를 고쳤으면 `TOUCH=phone`, `TOUCH=pad`로 찍은 화면도 봅니다.
   오프닝(`scenes/title/opening_view.gd`)을 고쳤으면 `tools/shots.sh 폴더 opening=1,opening=3,…,opening=39`처럼 2초마다 찍어 처음부터 끝까지 봅니다(`opening=0-41`은 끝까지 틀고 마지막 한 장만 찍습니다). 장면의 때는 곡의 마디에 맞춰져 있습니다. 플레이 영상은 `tools/film.sh`로 찍습니다.
   집 안은 `tools/shots.sh 폴더 "indoor=house,indoor=post,indoor=sol.mars"`로 찍고, 가구나 방을 고쳤으면 `ONLY=inns tools/smoke.sh`로 마을의 집을 다 들어가 봅니다. 가구, 포장지, 조각의 목록은 차례가 곧 번호라 뒤에만 덧붙입니다(저장과 그림 엽서에 번호로 담깁니다).
+  숨은 행성은 `ONLY=hole,desk tools/smoke.sh`로 떨어지고 할 일을 하고 소원을 빌어 보고, 친구와 함께 떨어지는 것은 `ONLY=hole tools/link_check.sh`로 봅니다. 반지름이 320이라 땅 위의 거리는 `PlanetMap.radius`로 셈합니다. 있다는 것을 게임 안에서 먼저 알려 주지 않습니다.
   시험이나 촬영으로 켜는 새 길(`--무엇=`)은 `src/dev/args.gd`의 `RUNS`에만 적습니다. 그래야 사람이 하던 저장을 덮지 않습니다.
   창을 띄우는 검사는 소리 없이 돕니다(`--audio-driver Dummy`). 소리를 들어야 할 때만 `SOUND=1`을 앞에 붙입니다.
   사용자가 같은 컴퓨터로 일하고 있으면 `GODOT="$PWD/tools/aside.sh"`를 앞에 붙입니다. 창이 따로 만든 바탕 화면에 떠서 앞을 가리거나 글쇠를 빼앗지 않습니다(윈도우).

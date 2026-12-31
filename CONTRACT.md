@@ -81,6 +81,8 @@ Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 �
 
 Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE, HOME_DIG, HOME_FIRE, HOME_HOST, HOME_THANK, HOME_BYE(손님 부르기, 선물 받기, 보내기), HOME_HANG, HOME_FILL, HOME_PLAY, HOME_TRY, HOME_PARCEL(놀이 걸기, 상자 채우기, 친구가 한 놀이, 손님이 한 놀이, 받은 꾸러미 싣기), HOME_GATE, HOME_JOIN, HOME_PART(별문 짓기, 짝문 부치기, 거두기), HOME_POST(엽서를 부쳤다), HOME_REPLY(친구의 답장. 어디에 있든 된다)
 Indoors(Home.apply 를 거친다)                 HOME_OPEN(집에 처음 들어간다), HOME_DESIGN, HOME_UNMAKE(가구와 오브제의 도안), HOME_SET, HOME_SHIFT, HOME_CLEAR(방에 놓기, 옮기기, 치우기), HOME_PAPER(벽과 바닥). PAPER_GET 은 마을의 집에서 포장지를 얻는다(친구도 된다)
+MakerDesk.apply(state, command) -> Result      HOLE(블랙홀에 끌려가 숨은 행성으로), MAKER_MARK(할 일의 별), MAKER_PICK(편지 줍기, 상자 열기), MAKER_WISH(소원). HOLE 과 MAKER_WISH 는 선장만
+MakerDesk.open(state) / can_go(state, id)      지금 끌려갈 수 있는가 / 소원으로 갈 수 있는 곳인가. 숨은 행성(`Maker.PLACE`)은 `worlds` 목록에 없다: 도장, 우체통 수, 편지, 별문에 넣지 않는다
 Inside.why_not(room, designs, item) -> String  방의 그 자리에 놓을 수 없는 까닭(놓을 수 있으면 빈 글). 자리는 0.25 씩 센 정수
 Postcard.pack(state, id, plate, season, gift) -> bytes / pack_reply / unpack(bytes) -> {} | {"kind": "planet" | "reply", …}    그림 엽서에 담는 것. 목록의 차례가 곧 번호라 뒤에만 덧붙인다
 Postcard.visit(card, balance) -> state         엽서의 행성에 내려 있는 상태. 저장하지 않는다
@@ -189,7 +191,7 @@ GREET·GIFT·COLLECT·PLAY·GAZE·DANCE·DELIVER·DIG·SPIN·YARD와 BUILD·TRAN
 
 `Terrain`은 (천체 ID, 기지 seed, 생성기 버전)에서 512 m × 512 m 높이 격자(16 m 칸 32 × 32), 건설 가능 자리, 자원 더미, 이웃 자리를 만듭니다.
 정수 해시와 사칙연산·sqrt만 쓰고 높이를 cm 정수로 양자화해 다시 만들어도 같습니다. 기지 seed = `hash(world_seed, body_id)`.
-꼬마 행성 화면은 이 평면 격자를 반지름 160 m 구에 입혀 보여 줄 뿐입니다(`scenes/surface/planet_projection.gd`).
+꼬마 행성 화면은 이 평면 격자를 반지름 160 m 구에 입혀 보여 줄 뿐입니다(`scenes/surface/planet_projection.gd`). 숨은 행성만 반지름이 320 m 라서, 땅 위의 거리는 160 을 적지 않고 `PlanetMap.radius`로 셈합니다.
 
 ## 다른 말
 
