@@ -15,7 +15,7 @@ const COMMA := ["es", "fr", "de", "it", "pt", "pl", "ru"]      ## 소수점을 �
 
 ## 문장 속에서 관사를 붙여 부르는 이름. 문장은 이 이름이 그대로 들어가도 맞게 옮겨 둔다("Destino: %s").
 const NAMED := {
-	"en": {"Moon": "the Moon", "Sun": "the Sun", "Star with no name": "a star with no name"},
+	"en": {"Moon": "the Moon", "Sun": "the Sun", "Star with no name": "a star with no name", "The Prime Architect": "The Prime Architect"},
 	"es": {"Luna": "la Luna", "Sol": "el Sol", "Tierra": "la Tierra"},
 	"fr": {"Lune": "la Lune", "Soleil": "le Soleil", "Terre": "la Terre"},
 	"it": {"Luna": "la Luna", "Sole": "il Sole", "Terra": "la Terra"},
@@ -145,7 +145,7 @@ static func source(words: String) -> String:
 
 ## 문장 속에 넣을 이름. 영어로는 달과 해 앞에 the 를 붙이고(Fly to the Moon), 이름 앞의 The 는 작게 쓴다
 static func named(name: String) -> String:
-	if tongue == "en" and name.begins_with("The "):
+	if tongue == "en" and name.begins_with("The ") and not NAMED["en"].has(name):
 		return "the " + name.substr(4)
 	return NAMED.get(tongue, {}).get(name, name)
 

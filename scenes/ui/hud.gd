@@ -462,6 +462,8 @@ func refresh(state: Dictionary) -> void:
 func _refresh_bond(state: Dictionary, place: String) -> void:
 	var balance: RefCounted = _session.balance
 	_place_name.text = _session.catalog.short_name(place)
+	# 긴 이름은 글자를 줄인다. 종이가 길어지면 도착했을 때의 큰 제목을 덮는다
+	_place_name.add_theme_font_size_override("font_size", Ui.fitted(_place_name.text, "title", 40, 350.0))
 	_place_title.text = _session.worlds.title(place)
 	_hearts.visible = place != Own.PLANET
 	if place == Own.PLANET:
@@ -535,7 +537,7 @@ static func _desk_task(maker: Dictionary) -> Dictionary:
 		return {"id": "desk_out", "title": Say.t("소원이 이루어졌어요"), "hint": Say.t("더 놀다가, 로켓을 타면 하얀 구멍으로 나가요.")}
 	if score >= Maker.GOAL:
 		return {"id": "desk_wish", "title": Say.t("소원을 빌 수 있어요!"), "hint": Say.t("착륙장 곁의 게시판에서 소원을 하나 골라요.")}
-	return {"id": "desk", "title": Say.t("만든이의 할 일 %d / %d점") % [score, Maker.GOAL], "hint": Say.t("게시판에서 골라 시작해요. %d점이면 소원을 하나 빌어요.") % Maker.GOAL}
+	return {"id": "desk", "title": Say.t("게시판의 할 일 %d / %d점") % [score, Maker.GOAL], "hint": Say.t("게시판에서 골라 시작해요. %d점이면 소원을 하나 빌어요.") % Maker.GOAL}
 
 
 func _refresh_fuel(state: Dictionary) -> void:

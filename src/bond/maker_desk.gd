@@ -27,7 +27,7 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 	if command.get("type") == "HOLE":
 		return _fall(state)
 	if not Maker.here(state):
-		return _error(state, "INVALID_MODE", Say.t("만든이의 행성에 내려 있을 때만 할 수 있어요."))
+		return _error(state, "INVALID_MODE", Say.t("The Prime Architect의 행성에 내려 있을 때만 할 수 있어요."))
 	match command.get("type"):
 		"MAKER_MARK":
 			return _mark(state, command)
@@ -111,7 +111,7 @@ func _settle(next: Dictionary, before: int, message: String) -> Dictionary:
 		var put := _fuel(next, Maker.HALF_FUEL)
 		if put > 0:
 			maker["half"] = true
-			message = (message + " " + Say.t("만든이가 연료 %d만큼을 선물했어요.") % put).strip_edges()
+			message = (message + " " + Say.t("The Prime Architect가 연료 %d만큼을 선물했어요.") % put).strip_edges()
 	return Schema.result(true, "OK", message, next)
 
 
@@ -147,7 +147,7 @@ func _wish(state: Dictionary, command: Dictionary) -> Dictionary:
 				got.append(Say.t("내 행성의 재료 한 아름"))
 			if got.is_empty():
 				return _error(state, "FULL", Say.t("가방이 가득 차 있어요. 다른 소원을 골라 봐요."))
-			message = Say.t("만든이가 챙겨 줬어요: %s.") % Say.listed(got)
+			message = Say.t("The Prime Architect가 챙겨 줬어요: %s.") % Say.listed(got)
 		_:
 			return _error(state, "INVALID_TARGET", Say.t("소원을 골라 주세요."))
 	Schema.add_log(next, "WISH", message, Maker.PLACE)

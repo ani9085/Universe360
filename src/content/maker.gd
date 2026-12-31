@@ -1,5 +1,5 @@
 extends RefCounted
-## 숨은 행성, 만든이의 책상. 블랙홀의 까만 원 너머로 끌려가야만 닿는다. 지도에도, 다니는 행성 스물다섯 곳에도 들어 있지 않다.
+## 숨은 행성, 만든이의 책상. 만든이의 이름은 The Prime Architect 이고 어느 말에서나 그대로 적는다. 블랙홀의 까만 원 너머로 끌려가야만 닿는다. 지도에도, 다니는 행성 스물다섯 곳에도 들어 있지 않다.
 ## 블랙홀 안쪽은 아무도 본 적이 없으므로, 여기서부터는 지어낸 이야기라고 화면에도 적는다.
 ##
 ## 아직 덜 만든 것들의 행성이라 할 일 열 가지가 있다. 하나에 100점, 모두 1,000점. 규칙은 src/bond/maker_desk.gd 에 있다.
@@ -53,7 +53,7 @@ const SUN_K := 5772.0
 
 ## 카탈로그의 꼴
 static func body() -> Dictionary:
-	var name_ := Say.t("만든이의 행성")
+	var name_ := Say.t("The Prime Architect의 행성")
 	return {
 		"id": PLACE, "parent_id": null, "name": name_, "name_ko": name_, "name_en": name_, "kind": "imagined", "subtype": "imagined",
 		"radius_km": null, "orbit_radius_km": null, "distance_ly": null, "landable": true, "mass_kg": null, "surface_gravity_ms2": 6.0,
@@ -206,5 +206,5 @@ static func letter(index: int) -> String:
 		Say.t("봉투 안에 모래 한 줌과 '우리 바다예요'라는 쪽지가 들었어요."),
 		Say.t("별 그림이에요. 뾰족한 데가 여섯 개라고 두 번 고쳤어요."),
 		Say.t("'잃어버린 편지는 어디로 가나요?'라고 물어보는 편지예요. 여기로 와요."),
-		Say.t("만든이에게. 다음에는 고래도 만들어 주세요."),
+		Say.t("The Prime Architect에게. 다음에는 고래도 만들어 주세요."),
 	][index]

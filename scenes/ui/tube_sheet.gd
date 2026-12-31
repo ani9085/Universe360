@@ -79,7 +79,7 @@ func _stop(index: int, maker: Dictionary) -> Button:
 		under.add_child(Ui.text(play, Ui.fitted(play, "text", Ui.SMALL, STOP.x - 130.0), ink))
 		under.add_child(Ui.stars(Maker.stars(maker, "game%d" % (index - 1)), 3, 20.0))
 	else:
-		var said := Say.t("지금 여기예요") if here else (Say.t("만든이와 게시판이 있어요") if index == 0 else Say.t("행성의 반대쪽 끝이에요"))
+		var said := Say.t("지금 여기예요") if here else (Say.t("할 일 게시판이 있어요") if index == 0 else Say.t("행성의 반대쪽 끝이에요"))
 		under.add_child(Ui.text(said, Ui.fitted(said, "text", Ui.SMALL, STOP.x - 40.0), ink))
 	lines.add_child(under)
 	made.add_child(lines)

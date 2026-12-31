@@ -108,6 +108,10 @@ static func _circle_text(sheet: Control, words: String, radius: float, center: f
 		var wide := face.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 7.0
 		widths.append(wide)
 		total += wide
+	var room := radius * 2.46      # 양옆의 별에 닿지 않는 데까지
+	if total > room:
+		_circle_text(sheet, words, radius, center, int(size * room / total), bottom)
+		return
 	var way := -1.0 if bottom else 1.0
 	var turn := center - way * total / radius * 0.5
 	for index: int in range(words.length()):

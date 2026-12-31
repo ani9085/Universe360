@@ -924,7 +924,7 @@ func _add_actions(data: Dictionary, state: Dictionary) -> void:
 		data["action"] = {"words": Say.t("편지 새총 쏘기") if wait == 0 else Say.t("편지를 싣는 중 (%d초)") % wait, "call": play_slingshot, "off": wait > 0}
 		data["second"] = {"words": Say.t("시간 우체통"), "call": open_capsule}
 		if Maker.found(state) and fall.open():
-			data["note"] = Say.t("까만 원을 거듭 누르면 만든이의 행성으로 떨어져요.")
+			data["note"] = Say.t("까만 원을 거듭 누르면 The Prime Architect의 행성으로 떨어져요.")
 	elif here and _session.catalog.get_body(pick)["landable"]:
 		data["action"] = {"words": Say.t("%s에 내리기") % Say.named(_short(pick)), "call": func() -> void: _session.dispatch({"type": "LAND", "body_id": pick})}
 	elif not here:

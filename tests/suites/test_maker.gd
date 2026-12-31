@@ -11,17 +11,36 @@ const Race := preload("res://src/content/race.gd")
 const Scenery := preload("res://src/colony/scenery.gd")
 const Way := preload("res://src/navigation/way.gd")
 const PlaceSheet := preload("res://scenes/ui/place_sheet.gd")
+const Korean := preload("res://src/core/korean.gd")
+const Say := preload("res://src/core/say.gd")
 
 const HOLE := "gaiabh1"
+const OWNER := "The Prime Architect"
 
 
 static func run(t: RefCounted) -> void:
+	_owner(t)
 	_words(t)
 	_falling(t)
 	_tasks(t)
 	_wishes(t)
 	_saving(t)
 	_around(t)
+
+
+## 주인의 이름은 어느 말에서나 그대로 적힌다
+static func _owner(t: RefCounted) -> void:
+	var kept: String = Say.tongue
+	Say.use("ko")
+	t.eq(Korean.josa(OWNER, "이"), OWNER + "가", "아키텍트로 읽어 조사를 붙인다")
+	t.eq(Korean.josa(OWNER, "와"), OWNER + "와", "아키텍트와")
+	for tongue: String in Say.TONGUES:
+		Say.use(tongue)
+		var people: Array = t.session().worlds.neighbours(Maker.PLACE, "")
+		t.eq(people[0]["name"], OWNER, "%s: 주인의 이름" % tongue)
+		t.eq(Say.named(people[0]["name"]), OWNER, "%s: 문장 속에서도 그대로" % tongue)
+		t.ok(OWNER in Maker.body()["name"], "%s: 행성의 이름" % tongue)
+	Say.use(kept)
 
 
 ## 블랙홀 곁에 떠 있는 세션
@@ -108,7 +127,7 @@ static func _falling(t: RefCounted) -> void:
 	t.ok(state["ship"]["fuel"] == fuel and state["discovered"] == known, "연료를 쓰지 않고, 다닌 곳에도 적지 않는다")
 	t.ok(state["colonies"].has(Maker.PLACE), "땅이 생긴다")
 	t.ok(not game.navigation.quote(state, "sol.earth")["ok"], "여기서는 길을 떠날 수 없다")
-	t.ok(game.dispatch({"type": "GREET", "place_id": Maker.PLACE, "neighbour_id": 0})["ok"], "만든이와 인사한다")
+	t.ok(game.dispatch({"type": "GREET", "place_id": Maker.PLACE, "neighbour_id": 0})["ok"], "The Prime Architect와 인사한다")
 	t.eq(game.dispatch({"type": "HOLE"})["code"], "INVALID_MODE", "내려 있을 때는 끌려가지 않는다")
 	t.ok(game.dispatch({"type": "TAKEOFF"})["ok"], "로켓을 타면")
 	state = game.state()

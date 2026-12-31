@@ -22,7 +22,7 @@ var _shown := 0.0                      ## 자의 바늘이 가리키는 점수
 func setup_board(main: Node, yard: Node3D) -> void:
 	_main = main
 	_yard = yard
-	setup(Say.t("만든이의 할 일 게시판"), WIDE + 80.0, {"subtitle": Say.t("별 하나는 40점, 둘은 70점, 셋은 100점이에요. 다시 하면 더 나은 쪽만 남아요.")})
+	setup(Say.t("The Prime Architect의 할 일 게시판"), WIDE + 80.0, {"subtitle": Say.t("별 하나는 40점, 둘은 70점, 셋은 100점이에요. 다시 하면 더 나은 쪽만 남아요.")})
 	_page = Ui.column(20)
 	body.add_child(_page)
 	_shown = Maker.score(_maker())
@@ -68,7 +68,7 @@ func refresh() -> void:
 	var foot := Ui.row(16)
 	_page.add_child(foot)
 	var ready_: bool = score >= Maker.GOAL and not maker["wished"]
-	var words := Say.t("만든이가 소원을 하나 들어준대요!") if ready_ else (Say.t("이번 소원은 이루어졌어요. 블랙홀로 다시 떨어지면 새 할 일이 열려요.") if maker["wished"] else Say.t("소원까지 %d점 남았어요.") % (Maker.GOAL - score))
+	var words := Say.t("The Prime Architect가 소원을 하나 들어준대요!") if ready_ else (Say.t("이번 소원은 이루어졌어요. 블랙홀로 다시 떨어지면 새 할 일이 열려요.") if maker["wished"] else Say.t("소원까지 %d점 남았어요.") % (Maker.GOAL - score))
 	var told := Ui.para(words, 0.0, Ui.BODY, Ui.INK, )
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	told.size_flags_vertical = Control.SIZE_SHRINK_CENTER
