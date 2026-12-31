@@ -168,7 +168,7 @@ func _light(sky: Color) -> void:
 ## 방이 달라졌다. 벽지, 가구, 부딪히는 자리를 다시 맞춘다
 func sync(room: Dictionary, designs: Array) -> void:
 	scene.sync(room, designs)
-	_refresh_walls()
+	refresh_walls()
 	if seat != 0 and Inside.item_of(scene.room, seat).is_empty():
 		stand_up()
 	if seat != 0:
@@ -177,23 +177,26 @@ func sync(room: Dictionary, designs: Array) -> void:
 		flat = _nearest_free(flat)
 
 
-func add_person(figure: Node3D, at: Vector2, turn: float) -> void:
+func add_person(figure: Node3D, at: Vector2, turn: float, entry: Dictionary = {}) -> void:
 	_port.add_child(figure)
 	figure.position = Vector3(at.x, 0, at.y)
 	figure.rotation.y = turn
-	people.append({"node": figure, "flat": at})
+	entry.merge({"node": figure, "flat": at}, true)
+	people.append(entry)
 	if not scene.room.is_empty():
-		_refresh_walls()
+		refresh_walls()
 
 
 # ───────────────────────── 걷기 ─────────────────────────
 
-func _refresh_walls() -> void:
+func refresh_walls() -> void:
 	_walls = scene.walls()
 	for one: Dictionary in people:
+		if one.get("moving", false) or one.has("seat"):          # 걷는 이는 스스로 비키고, 앉은 이는 의자가 막는다
+			continue
 		var ring := PackedVector2Array()
 		for index: int in range(8):
-			ring.append(one["flat"] + Vector2.from_angle(TAU * index / 8.0) * 0.42)
+			ring.append(one["flat"] + Vector2.from_angle(TAU * index / 8.0) * Vector2(one.get("wide", 0.42), 0.42))
 		_walls.append(ring)
 	var x := ceili(float(scene.shell["x"]) / STEP)
 	var z := ceili(float(scene.shell["z"]) / STEP)
@@ -287,13 +290,18 @@ func walk_to(at: Vector2, then: Callable = Callable()) -> void:
 		_then = then
 		return
 	var goal := at if _roomy(at) else _nearest_free(at)
-	var path := _grid.get_point_path(_cell(_nearest_free(flat)), _cell(_nearest_free(goal)), true)
-	_route.clear()
-	for point: Vector2 in path:
-		_route.append(point)
-	if _roomy(goal):
-		_route.append(goal)
+	_route = path(flat, goal)
 	_then = then
+
+
+## 가구를 돌아서 가는 길. 모눈의 점들을 차례로 지난다
+func path(from: Vector2, to: Vector2) -> Array:
+	var out: Array = Array(_grid.get_point_path(_cell(_nearest_free(from)), _cell(_nearest_free(to)), true))
+	if _roomy(to):
+		out.append(to)
+	while out.size() > 1 and _open(from, out[1]):
+		out.remove_at(0)
+	return out
 
 
 func stop() -> void:
@@ -461,13 +469,13 @@ func _on_bed() -> bool:
 
 
 func _place_on_seat() -> void:
-	seat_figure(hero, seat)
+	seat_figure(hero, seat, 1.0)
 	var spot: Transform3D = scene.nodes[seat].transform
 	flat = Vector2(spot.origin.x, spot.origin.z)
 	_blot.visible = false
 
 
-## 인형 하나를 앉힌다. 침대에는 머리판 쪽에 머리를 두고 눕는다
+## 인형 하나를 앉힌다. 침대에는 머리판 쪽에 머리를 두고 눕는다. 둘이 앉는 긴 의자에 다른 이가 있으면 side(-1, 1) 쪽으로 비켜 앉는다
 func seat_figure(figure: Node3D, id: int, side: float = 0.0) -> void:
 	var design := Inside.design_of(scene.designs, Inside.item_of(scene.room, id)["design"])
 	var here: Transform3D = scene.nodes[id].transform
@@ -476,10 +484,10 @@ func seat_figure(figure: Node3D, id: int, side: float = 0.0) -> void:
 	if Goods.is_bed(design):
 		figure.seated = 0.0
 		var lying := Basis(-here.basis.x.normalized(), -here.basis.z.normalized(), -here.basis.y.normalized())
-		figure.transform = Transform3D(lying, here * Vector3(side, high + 0.30, 0.95))
+		figure.transform = Transform3D(lying, here * Vector3(0, high + 0.30, 0.95))
 	else:
 		figure.seated = 1.0
-		figure.transform = Transform3D(here.basis.orthonormalized().rotated(Vector3.UP, PI), here * Vector3(side, high, size.y * 0.06))
+		figure.transform = Transform3D(here.basis.orthonormalized().rotated(Vector3.UP, PI), here * Vector3(side * size.x * 0.22 if Goods.for_two(design) and people.any(func(one: Dictionary) -> bool: return one.get("seat", 0) == id) else 0.0, high, size.y * 0.06))
 
 
 func stand_up() -> void:
@@ -658,7 +666,7 @@ func _find_use(held: bool) -> void:
 
 
 func _taken(id: int) -> bool:
-	return people.any(func(one: Dictionary) -> bool: return one.get("seat", 0) == id)
+	return people.any(func(one: Dictionary) -> bool: return one.get("seat", 0) == id) and not Goods.for_two(Inside.design_of(scene.designs, Inside.item_of(scene.room, id)["design"]))
 
 
 func use() -> void:
@@ -694,7 +702,8 @@ func go(spot: Dictionary) -> void:
 func face(one: Dictionary) -> void:
 	var way: Vector2 = one["flat"] - flat
 	heading = atan2(-way.x, -way.y)
-	(one["node"] as Node3D).rotation.y = atan2(way.x, way.y)
+	if not one.has("seat"):                    # 앉은 이는 앉은 채로 듣는다
+		(one["node"] as Node3D).rotation.y = atan2(way.x, way.y)
 
 
 func _unhandled_input(event: InputEvent) -> void:

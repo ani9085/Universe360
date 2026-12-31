@@ -360,6 +360,16 @@ func _stand_up() -> void:
 	_time = 0.0
 
 
+## 집 안에 들어갔던 손님이 문 앞에 나와 선다. 곧 부탁했던 물건 곁으로 돌아간다
+func step_out(house: Transform3D) -> void:
+	if _act != "here":
+		return
+	_stand_up()
+	var door := house.origin - house.basis.z.normalized() * 11.0 + house.basis.x.normalized() * 3.4
+	_put(PlanetMap.from_sphere(door))
+	_go_back()
+
+
 ## 그리로 걸어간다. 길이 막혔으면 한 번에 옮겨 선다
 func _go(spot: Vector2) -> void:
 	var one := person()

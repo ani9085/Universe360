@@ -1296,6 +1296,10 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 			state["home"]["things"] = [{"id": 1, "kind": value, "at": [900, 0], "turn": 0}]
 			state["home"]["stock"] = {"clay": 5, "quartz": 2, "iron": 1}
 			state["papers"] = ["sol.mars", "sol.earth", "sol.pluto"]
+			if options.has("from"):          # from=<마을>[/who=1]: 부탁을 들어준 손님이 따라 들어온다
+				var need: Dictionary = preload("res://src/content/home_guests.gd").GUESTS[options["from"]]["need"].duplicate()
+				state["home"]["guest"] = {"from": options["from"], "who": int(options.get("who", 0)), "need": need, "again": false, "done": true, "tried": true}
+				state["home"]["guest_at"] = 9000000
 	)
 	await wait(1.2)
 	if options.has("door"):                  # 문 앞의 바깥 모습
@@ -1303,6 +1307,15 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 		_main.view.walker.put(home["flat"] + home["door"] * 21.0 + home["door"].orthogonal() * 3.0, home["flat"])
 		await wait(7.0)
 		return
+	if options.has("sofa"):                  # 처음 놓인 의자 대신 긴 의자
+		var session: RefCounted = _main.session
+		session.dispatch({"type": "HOME_OPEN", "id": 1})
+		var goods := preload("res://src/content/goods.gd")
+		session.dispatch({"type": "HOME_DESIGN", "design": goods.fresh("sofa")})
+		var made: int = session.state()["home"]["designs"][-1]["id"]
+		for item: Dictionary in session.state()["home"]["rooms"][0]["items"].duplicate():
+			session.dispatch({"type": "HOME_CLEAR", "room": 1, "id": item["id"]})
+		session.dispatch({"type": "HOME_SET", "room": 1, "design": made, "at": [2, -5], "turn": 0})
 	_main.view.doors.enter({"kind": "home", "id": 1} if mine else {"kind": "inn" if inn else "post"})
 	for _turn: int in range(60):
 		if _main.view.doors.inside != null:
@@ -1319,6 +1332,8 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 		inside.flat = inside.roll["at"]
 		inside.jump()
 		await wait(float(options["jump"]))
+	if options.has("from"):
+		await wait(float(options.get("after", 7.0)))
 	if options.has("use"):
 		inside.used.emit(options["use"])
 		await wait(1.6)

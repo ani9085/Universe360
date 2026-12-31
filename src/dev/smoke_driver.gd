@@ -550,7 +550,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "hall": _post_hall, "inn": _visit_inn, "inns": _visit_every, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "follow": _follow_in, "hall": _post_hall, "inn": _visit_inn, "inns": _visit_every, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1331,6 +1331,53 @@ func _go_in_house(id: int) -> bool:
 	_check(_reads("집 안에 들어가기"), "문 앞에서 들어가기가 보인다")
 	await _press_use()
 	return _check(await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, 6.0), "집 안에 들어간다")
+
+
+## 부탁을 들어준 손님이 집 안까지 따라 들어와 앉고, 말을 걸면 방을 보고 한마디 하고, 앉은 의자를 치우면 일어나는지 본다.
+func _follow_in() -> void:
+	_note("■ 집에 들어온 손님")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["world_seed"] = 11
+		state["colonies"].erase(Own.PLANET)
+		state["bonds"][Schema.MOON] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 2}.merged(Schema.home_blank())
+		state["home"]["things"] = [{"id": 1, "kind": "house", "at": [900, 0], "turn": 0}]
+		state["home"]["guest"] = {"from": Schema.MOON, "who": 0, "need": Guests.GUESTS[Schema.MOON]["need"].duplicate(), "again": false, "done": true, "tried": true}
+		state["home"]["guest_at"] = 9000000)
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	if not await _go_in_house(1):
+		return
+	var inside: Control = view.doors.inside
+	var visit: Node = view.doors.visit
+	if not _check(visit != null and inside.people.is_empty(), "처음에는 나 혼자다"):
+		return
+	inside.walk_to(Vector2(-2.6, 1.6))
+	_check(await _until(func() -> bool: return inside.people.size() == 1, 5.0), "손님이 문으로 따라 들어온다")
+	_check(await _until(func() -> bool: return visit.arrived(), 14.0) and visit.one.has("seat"), "빈 의자에 가서 앉는다")
+	await _wait(0.6)
+	await _shot("follow_seat")
+	var chair: int = visit.one["seat"]
+	_check(inside._taken(chair), "손님이 앉은 의자에는 겹쳐 앉지 않는다")
+	for _time: int in range(2):
+		inside.go(inside.spots[0])
+		_check(await _until(func() -> bool: return _main.sheet() != null, 8.0), "말을 걸면 방을 보고 한마디 한다: %s" % [visit._notices()])
+		await _wait(1.0)
+		await _shot("follow_talk")
+		_main.close_sheet()
+		await _wait(0.4)
+	_check(_session().dispatch({"type": "HOME_CLEAR", "room": 1, "id": chair})["ok"], "그 의자를 치운다")
+	await _wait(0.2)
+	_check(not visit.one.has("seat") or visit.one["seat"] != chair, "앉아 있던 손님이 일어난다")
+	_check(await _until(func() -> bool: return visit.arrived(), 14.0) and visit.one["node"].seated == (1.0 if visit.one.has("seat") else 0.0), "다른 자리를 찾아간다")
+	await _wait(0.3)
+	await _shot("follow_stand")
+	inside.go(inside._all_spots()[0])
+	_check(await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 12.0), "문밖으로 나온다")
+	_check(view.guest.ready_to_talk() and view.walker.distance_to(view.folk.way_of(0)) < 12.0, "손님도 문 앞에 나와 있다: %.1f" % view.walker.distance_to(view.folk.way_of(0)))
 
 
 ## 별빛 우체국 안: 들어가서 할 일이 있는 자리마다 종이가 펼쳐지고, 접으면 그 방 그대로인지 본다.

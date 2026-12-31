@@ -846,8 +846,7 @@ func _read_lost(letter: Dictionary, to: String) -> void:
 
 ## 존댓말을 쓰는 이웃인가. 첫인사의 말끝으로 안다
 func _polite() -> bool:
-	var hello: String = Say.source(str(_person["hello"])).rstrip(" .!?…~'")
-	return hello.ends_with("요") or hello.ends_with("니다")
+	return Alien.formal(Say.source(str(_person["hello"])))
 
 
 ## 답장을 건넨 이웃이 놀자고 하는 말

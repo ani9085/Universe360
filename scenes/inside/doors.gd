@@ -7,6 +7,7 @@ const BenchSheet := preload("res://scenes/inside/bench_sheet.gd")
 const Inn := preload("res://scenes/inside/inn.gd")
 const Inns := preload("res://src/content/inns.gd")
 const InsideView := preload("res://scenes/inside/inside_view.gd")
+const Visit := preload("res://scenes/inside/visit.gd")
 const Props := preload("res://scenes/inside/props.gd")
 const Lookout := preload("res://scenes/surface/lookout.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
@@ -33,6 +34,7 @@ var where: Dictionary = {}          ## {"kind": home | post | inn, "id"}
 var busy := false                   ## 문을 여닫는 중
 
 var inn: RefCounted                 ## 마을의 집이나 우체국에 들어와 있을 때 그 방의 살림
+var visit: Node                     ## 나를 따라 들어온 손님. 없으면 null
 var _view: Node3D
 var _session: RefCounted
 var _main: Node
@@ -171,6 +173,9 @@ func _open(photo: Image) -> void:
 	if not home:
 		inn = Inn.new().setup(_main, _session, inside, place)
 		inside.spots = _post_spots() if post else inn.spots()
+	elif _view.guest != null and _view.guest.ready_to_talk() and _view.guest.of(state).get("done", false):          # 부탁을 들어준 손님은 따라 들어온다
+		visit = Visit.new().setup(_main, _session, inside, _view.guest.of(state))
+		inside.add_child(visit)
 	inside.left.connect(leave)
 	inside.used.connect(_on_used)
 	_main.hud.indoors(true, mine())
@@ -223,6 +228,7 @@ func _on_used(key: String) -> void:
 		"night": _main.open_tonight()
 		"lost": _main.open_lost()
 		"light": _main.open_light()
+		Visit.KEY: visit.talk()
 		_: inn.used(key)
 
 
@@ -276,6 +282,8 @@ func refresh() -> void:
 		leave()                        # 그사이에 집이 치워졌다
 	else:
 		inside.sync(room(), _session.state()["home"]["designs"])
+		if visit != null:
+			visit.sync()
 
 
 func leave() -> void:
@@ -294,6 +302,9 @@ func _close() -> void:
 	inside.queue_free()
 	inside = null
 	inn = null
+	if visit != null and _view.guest != null:                  # 손님도 문 앞으로 나온다
+		_view.guest.step_out(_stood())
+	visit = null
 	where = {}
 	_main.hud.indoors(false)
 	_view.on_inside(false)

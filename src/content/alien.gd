@@ -119,6 +119,12 @@ static func _mix(value: int) -> int:
 	return (mixed ^ (mixed >> 16)) & 0x7FFFFFFF
 
 
+## 인사말이 높임말인 이웃인가. 우리말 원문으로 본다
+static func formal(hello: String) -> bool:
+	var end := hello.rstrip(" .!?…~'")
+	return end.ends_with("요") or end.ends_with("니다")
+
+
 static func polite(word: String) -> bool:
 	for bad: String in RUDE:
 		if word.contains(bad):

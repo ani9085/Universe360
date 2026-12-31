@@ -215,6 +215,11 @@ static func seat_of(design: Dictionary) -> float:
 	return 0.0 if design["kind"] == OWN else float(GOODS[design["kind"]].get("seat", 0.0)) * scale_of(design)
 
 
+## 둘이 나란히 앉을 만큼 넓은 의자인가
+static func for_two(design: Dictionary) -> bool:
+	return seat_of(design) > 0.0 and not is_bed(design) and room_of(design).x >= 2.1
+
+
 static func is_bed(design: Dictionary) -> bool:
 	return design["kind"] != OWN and GOODS[design["kind"]].get("bed", false)
 
