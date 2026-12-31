@@ -113,6 +113,16 @@ func _voice(spot: int) -> String:
 	return Things.of(_garden.things[spot]["kind"])["voice"] if spot >= 0 else "bell"
 
 
+## 이만큼 놓으면 돌아온다
+func _need() -> int:
+	return spots.size()
+
+
+## 지금 갈 수 있는 곳들. 배달 길은 정한 차례대로 하나씩이다
+func _goals() -> Array:
+	return [stand] if at >= _need() else [spots[at]]
+
+
 ## 다 돌고 돌아오는 곳의 이름
 func _end_name() -> String:
 	return Say.t("놀이 푯말")
@@ -126,7 +136,7 @@ func slip_words() -> String:
 		"hide":
 			return Say.t("별을 숨길 곳으로 걸어가요. 집 뒤나 산 너머가 좋아요.")
 		"run":
-			return Say.t("차례대로 편지를 놓아요. 첫걸음부터 시간을 재요.") if at < spots.size() else Say.t("다 놓았어요! 놀이 푯말로 돌아가요.")
+			return Say.t("차례대로 편지를 놓아요. 첫걸음부터 시간을 재요.") if at < _need() else Say.t("다 놓았어요! 놀이 푯말로 돌아가요.")
 		"seek":
 			return Say.t("숨은 별을 찾아요. 가까워지면 온도계가 올라가요.")
 	return ""
@@ -223,16 +233,20 @@ func _run(delta: float) -> void:
 		moving = true
 	if moving:
 		time += delta
-	var here := stand if at >= spots.size() else int(spots[at])
-	if _far(here) > CLOSE:
+	var here: Array = _goals().filter(func(spot: int) -> bool: return _far(spot) <= CLOSE)
+	if here.is_empty():
 		return
-	if at >= spots.size():
+	if at >= _need():
 		var mark := maxi(roundi(time * 10.0), 1)
 		mode = ""
 		over.emit(mark)
 		return
-	_deliver(here)
+	_deliver(here[0])
 	at += 1
+	if at >= _need():                      # 들르지 않아도 되는 곳의 편지는 걷는다
+		for mark_: Node3D in _marks.values():
+			mark_.queue_free()
+		_marks = {}
 	told.emit()
 
 
@@ -351,10 +365,10 @@ func pins() -> Array:
 			if near_ != NOWHERE:
 				out.append({"key": "s_near", "at": _above(near_, 4.0), "up": way_of(near_), "words": name_of(near_)})
 		"run":
-			var goal := stand if at >= spots.size() else int(spots[at])
+			var goal: int = _goals()[0]
 			var gap: float = _walker.distance_to(way_of(goal))
-			var words := _end_name() if at >= spots.size() else "%d  %s" % [at + 1, name_of(goal)]
-			out.append({"key": "stop", "at": _above(goal, 6.0), "up": way_of(goal), "icon": "box" if at >= spots.size() else "letter", "ink": Ui.POSTBOX, "filled": true, "edge": true,
+			var words := _end_name() if at >= _need() else "%d  %s" % [at + 1, name_of(goal)]
+			out.append({"key": "stop", "at": _above(goal, 6.0), "up": way_of(goal), "icon": "box" if at >= _need() else "letter", "ink": Ui.POSTBOX, "filled": true, "edge": true,
 					"words": words if gap < 20.0 else "%s %s" % [words, Say.metres(str(int(gap)))]})
 		"hide":
 			for index: int in range(spots.size()):
@@ -365,7 +379,7 @@ func pins() -> Array:
 ## 이름표나 물건을 누르면 그리로 걷기만 한다. 놀이하는 동안에는 물건을 쓰지 않는다
 func walk(key: String) -> bool:
 	if key == "stop":
-		_walker.walk_to(way_of(stand if at >= spots.size() else spots[at]))
+		_walker.walk_to(way_of(_goals()[0]))
 	elif key.begins_with("g") and _garden.things.has(int(key.substr(1))):
 		_walker.walk_to(way_of(int(key.substr(1))))
 	else:

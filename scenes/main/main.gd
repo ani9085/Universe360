@@ -1532,6 +1532,7 @@ func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = 
 		greeted_again.clear()
 	if on_ground and ship["body_id"] != _here:
 		_map_open = false          # 별문으로 건너왔다. 앞의 마을에서 펴 둔 지도는 접는다
+	var moved: bool = ship["body_id"] != _here
 	_here = ship["body_id"]
 	var kind := "surface:%s" % ship["body_id"] if on_ground and not _map_open else "cosmos"
 	if kind == _view_kind and view != null:
@@ -1540,6 +1541,8 @@ func _apply_screen(state: Dictionary, leaving: bool = false, step: Dictionary = 
 	# 눈금자와 마을 우표의 폭이 다르다. 읽던 쪽지는 새 화면의 빈자리에 다시 띄운다.
 	if on_ground and not leaving and (view is SurfaceView or view is CosmosView):
 		_put_off(_toasts.sweep(true))
+	if moved:
+		_forget_answers()                  # 별문이나 하얀 구멍으로 건너왔다. 앞의 마을에서 받은 것의 쪽지는 두고 온다
 	# 화면이 통째로 바뀌면 앞 화면에 딸린 종이(기지 종이 등)도 함께 접는다.
 	# 여럿이 함께면 읽던 편지나 하던 놀이도 접는다: 로켓은 모두를 태우고 떠난다.
 	if _sheet != null and (not _sheet_holds or session.shared != null):

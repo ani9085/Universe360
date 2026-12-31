@@ -268,7 +268,13 @@ func pins() -> Array:
 		if not icon.is_empty():
 			pin.merge({"icon": icon, "ink": Ui.STAR_DEEP})
 		out.append(pin)
-	add.call("k_board", {"flat": _world.road_door, "way": PlanetMap.normal_at(_world.road_door.x, _world.road_door.y)}, 13.0, Say.t("할 일 게시판"), "star", 60.0)
+	# 첫 할 일을 고르기 전과 소원을 빌 수 있을 때는 게시판이 지금 할 일이다. 어디에 있든 빨갛게 가리킨다
+	var maker: Dictionary = _session.state()["maker"]
+	var score := Maker.score(maker)
+	var now: bool = score == 0 or score >= Maker.GOAL and not maker["wished"]
+	add.call("k_board", {"flat": _world.road_door, "way": PlanetMap.normal_at(_world.road_door.x, _world.road_door.y)}, 13.0, Say.t("할 일 게시판"), "star", 1.0e9 if now else 60.0)
+	if now and not out.is_empty():
+		out[0].merge({"ink": Ui.POSTBOX, "filled": true, "edge": true}, true)
 	for index: int in range(stops.size()):
 		add.call("k_tube%d" % index, stops[index], 18.0, Maker.stop_name(index), "", SEEN)
 	for index: int in range(signs.size()):

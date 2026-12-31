@@ -1532,7 +1532,7 @@ func _show_pins() -> void:
 		# 새 이웃 한 명만 만나면 우표값이 풀리는 때에는, 쪽지를 기다리지 않고 가장 가까운 새 이웃을 가리킨다
 		if _sought in greeted or not _session.navigation.postage.one_more(state):
 			_sought = -1
-		elif _sought < 0 and target < 0 and _main.duel == null and guest == null:
+		elif _sought < 0 and target < 0 and _main.duel == null and guest == null and desk == null:
 			_sought = _newcomer()
 		for person: Dictionary in folk.people if guest == null else []:
 			var index: int = person["index"]

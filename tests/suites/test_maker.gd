@@ -173,11 +173,12 @@ static func _tasks(t: RefCounted) -> void:
 	t.patch(game, func(state: Dictionary) -> void: state["ship"]["cargo"]["metal"] = int(state["ship"]["cargo"]["metal"]) + game.balance.cargo_capacity() - Schema.total(state["ship"]["cargo"]))
 	t.ok(game.dispatch({"type": "MAKER_PICK", "what": "heaps", "index": 1})["ok"] and game.state()["maker"]["heaps"].size() == 2, "가방이 가득 차도 상자는 열린다")
 	t.eq(Schema.total(game.state()["ship"]["cargo"]), game.balance.cargo_capacity(), "가방은 넘치지 않는다")
+	t.eq(Maker.score(game.state()["maker"]), 210, "상자 둘에 별 둘. 셋을 열면 다 받고, 나머지 여섯은 덤이다")
 	# 절반을 넘기면 연료 선물
 	t.fuel(game, 10)
-	for key: String in ["seek", "quiz"]:
+	for key: String in ["seek"]:
 		game.dispatch({"type": "MAKER_MARK", "key": key, "stars": 3})
-	t.ok(not game.state()["maker"]["half"] and game.state()["ship"]["fuel"] == 10, "340점까지는 선물이 없다")
+	t.ok(not game.state()["maker"]["half"] and game.state()["ship"]["fuel"] == 10, "310점까지는 선물이 없다")
 	game.dispatch({"type": "MAKER_MARK", "key": "paint", "stars": 3})
 	t.ok(game.state()["maker"]["half"] and game.state()["ship"]["fuel"] == mini(10 + Maker.HALF_FUEL, game.balance.fuel_capacity_for(game.state())), "400점을 넘기면 연료를 받는다")
 	t.fuel(game, 10)

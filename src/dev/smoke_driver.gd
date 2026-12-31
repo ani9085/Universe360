@@ -4767,6 +4767,7 @@ func _fall_in() -> void:
 	_check(is_equal_approx(PlanetMap.radius, Maker.RADIUS), "다른 행성보다 두 배 크다")
 	await _wait(1.0)
 	_check(_main.view._pins.is_visible_in_tree() and _main.view._pins._tags.values().any(func(tag: Control) -> bool: return tag.is_visible_in_tree()), "떨어진 다음에도 이름표가 보인다")
+	_check(_main.view._pins._tags.has("k_board") and _main.view._pins._tags["k_board"].is_visible_in_tree(), "처음 할 일이 있는 게시판을 가리킨다")
 	await _shot("desk_first")
 
 
@@ -4842,16 +4843,21 @@ func _maker_desk() -> void:
 	var play: Node3D = desk.playing
 	_check(play.mode == "run", "그림엽서를 들고 마을 정거장에서 떠난다")
 	await _hold(KEY_W, 0.3)
-	for index: int in [1, 2, 3, 4, 0]:
+	_check(play.pins().size() == 4 and play.pins().filter(func(pin: Dictionary) -> bool: return pin["filled"]).size() == 1, "남은 정거장 넷이 다 보이고 가까운 하나만 빨갛다")
+	var done := 0
+	for index: int in [3, 1, 4, 0]:                  # 차례는 마음대로. 하나(2번)는 들르지 않는다
 		var stop: Dictionary = desk.stops[index]
 		walker.put(desk._aside(stop["flat"], Vector2.RIGHT, 9.0), Vector2.LEFT)
 		await _wait(0.3)
-		if index == 3:
+		if index == 1:
 			await _shot("desk_run")
-		if play.mode == "run" and (index == 0 or play.at < index):
+		done += 1
+		if play.mode == "run" and (index == 0 or play.at < done):
 			walker.walk_to(stop["way"])
-			await _until(func() -> bool: return play.mode.is_empty() or index > 0 and play.at >= index, 4.0)
-	_check(await _until(func() -> bool: return _stars_got("run") == 3 and _main.sheet() == null, 4.0), "정거장 넷을 다 돌아오면 별을 받는다")
+			await _until(func() -> bool: return play.mode.is_empty() or index > 0 and play.at >= done, 4.0)
+		if index == 4:
+			_check(play.at == 3 and play._marks.is_empty() and play.pins().size() == 1, "세 곳에 놓으면 마을 정거장만 남는다")
+	_check(await _until(func() -> bool: return _stars_got("run") == 3 and _main.sheet() == null, 4.0), "고른 차례대로 세 곳을 돌아오면 별을 받는다")
 	_check(_state()["maker"]["half"] and int(_state()["ship"]["fuel"]) > 9, "400점을 넘으면 연료를 받는다(%d점, 연료 %d)" % [Maker.score(_state()["maker"]), _state()["ship"]["fuel"]])
 	await _wait(0.8)
 	# 정거장의 놀이
@@ -4939,6 +4945,7 @@ func _maker_desk() -> void:
 	_check(int(_state()["ship"]["fuel"]) == full, "소원으로 간 길에는 연료가 들지 않는다")
 	await _landed()
 	await _wait(1.0)
+	_check(not "점을 얻어" in str(_slips()) + str(_main._late_toasts), "앞의 행성에서 얻은 점수 쪽지는 따라오지 않는다: %s" % [_slips()])
 	await _shot("desk_wished")
 	_check(is_equal_approx(PlanetMap.radius, PlanetMap.USUAL), "다른 행성의 크기는 그대로다")
 

@@ -155,6 +155,9 @@ func _desk(what: String) -> void:
 				state["maker"]["letters"] = [0, 1, 2, 3, 4]
 				state["maker"]["heaps"] = [0, 1])
 		"board": view.desk.open_board()
+		"ready":
+			await _desk("score840")
+			view.desk.open_board()
 		"tube": view.desk.open_tubes(number)
 		"map": _main.open_map()
 		"quiz", "quizzed":
@@ -175,7 +178,7 @@ func _desk(what: String) -> void:
 		"card": _main.open_planets("sol.saturn.titan", false, true)
 		"run", "seek": view.desk.start(what)
 		"ran":
-			# 곧장 걸어서 다섯 정거장을 돈다. 별 셋을 받을 만한 빠르기인지 적는다
+			# 늘 가장 가까운 정거장으로 걸어 세 곳을 돈다. 별 셋을 받을 만한 빠르기인지 적는다
 			view.desk.start("run")
 			await wait(1.2)
 			var play: Node3D = view.desk.playing
