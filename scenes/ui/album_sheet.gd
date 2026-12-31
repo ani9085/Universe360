@@ -34,7 +34,7 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 		add_to_head(Ui.button(Say.t("봉투에 그림 그리기") if str(state["mark"]).is_empty() else Say.t("서윤의 봉투 보기"), func() -> void: main.open_envelope(), Ui.SMALL))
 	if LostMail.open(state, main.session.worlds.world_ids()):
 		add_to_head(Ui.button(Say.t("지워진 편지 보기"), func() -> void: main.open_lost(), Ui.SMALL))
-	if not Demo.on:
+	if not Demo.on and not state["trips"].is_empty():          # 처음 펴는 단추는 지도에 있다
 		add_to_head(Ui.button(Say.t("별자리 책 펼치기"), func() -> void: main.open_trips(), Ui.SMALL))
 	if main.can_light():
 		var here := not LightMail.waiting(state, WallClock.now()).is_empty()
@@ -56,7 +56,25 @@ func setup_album(main: Node, sheet_id: String = "") -> void:
 	var unread: Array = main.session.letters.unread(state)
 	if sheet_id.is_empty():
 		sheet_id = main.session.letters.letter(unread[0])["sheet"] if not unread.is_empty() else _fullest(state)
+	# 처음에는 편지가 온 쪽만 꽂아 둔다. 나머지는 눌러서 펼친다
+	var bare: Array = _tabs.keys().filter(func(id: String) -> bool: return id != sheet_id and not _any(state, id))
+	if bare.size() > 1:
+		for id: String in bare:
+			_tabs[id].visible = false
+		var more := Ui.link(Say.t("아직 빈 쪽 %d장 보기") % bare.size(), Callable(), Ui.SMALL)
+		more.pressed.connect(func() -> void:
+			for id: String in bare:
+				_tabs[id].visible = true
+			more.visible = false
+			(_tabs[bare[0]] as Control).grab_focus()
+		)
+		more.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tabs.add_child(more)
 	_open_page(sheet_id)
+
+
+func _any(state: Dictionary, sheet_id: String) -> bool:
+	return _main.session.letters.sheet_letters(sheet_id).any(func(id: String) -> bool: return id in state["letters"]["received"])
 
 
 func _fullest(state: Dictionary) -> String:

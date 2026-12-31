@@ -37,6 +37,7 @@ var _pace: Button
 var _layers: Array = []            ## 흙심의 세 칸 [{box, art, words}]
 var _shown := ""                   ## 흙심에 적어 둔 것
 var _digs := false                 ## 팔 자리를 고르는 중
+var _known: Array = []             ## 지금 할 수 있는 일들. 늘어나면 한 번 알려 준다
 
 
 func setup_garden(main: Node, garden: Node3D) -> void:
@@ -47,7 +48,23 @@ func setup_garden(main: Node, garden: Node3D) -> void:
 	_box.custom_minimum_size = Vector2(WIDE, TALL)
 	body.add_child(_box)
 	_garden.drawn.connect(_measure)
+	_known = modes(main.session.state())
 	show_shelf()
+
+
+## 할 수 있는 일은 하나씩 나온다: 물건을 둘 놓으면 길, 넷 놓으면 땅 파기.
+## 손님이 길을 부탁하면 그때 바로 나오고, 이미 그렸거나 판 적이 있으면 늘 있다
+static func modes(state: Dictionary) -> Array:
+	var home: Dictionary = state["home"]
+	var things: int = home.get("things", []).size()
+	var asks: String = home.get("guest", {}).get("need", {}).get("type", "")
+	var dug: bool = int(home.get("dug", 0)) > 0 or things >= 4
+	var out: Array = ["put"]
+	if dug or things >= 2 or asks in ["path", "line"] or not home.get("lines", []).is_empty():
+		out.append("draw")
+	if dug:
+		out.append("dig")
+	return out
 
 
 ## 물건을 고르는 쪽
@@ -65,7 +82,11 @@ func show_shelf() -> void:
 		return
 	var state: Dictionary = _main.session.state()
 	var top := Ui.row(10)
+	if _known.size() < 2:
+		top.add_child(Ui.text(Say.t(MODES[0][1]), Ui.BODY, Ui.INK, true))
 	for one: Array in MODES:
+		if one[0] not in _known or _known.size() < 2:
+			continue
 		var tab := Ui.choice(Say.t(one[1]), one[0] == _mode, func() -> void: show_mode(one[0]), Ui.SMALL)
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.set_meta("tab", one[0])
@@ -578,6 +599,10 @@ func placed() -> void:
 		_pop_layer()
 		return
 	var state: Dictionary = _main.session.state()
+	var now := modes(state)
+	if now.size() > _known.size():
+		_main.toast({"draw": Say.t("이제 길도 그릴 수 있어요. 울타리, 등불 줄, 시내도 그어 봐요."), "dig": Say.t("이제 땅도 팔 수 있어요. 재료를 모으면 가마에서 물건을 구워요.")}[now[-1]], "home_potted")
+		_known = now
 	if _garden.moving >= 0 or Things.of(_garden.kind).get("one", false) or _main.session.home.placed(state) >= _main.session.home.most():
 		show_shelf()
 	else:

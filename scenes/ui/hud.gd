@@ -451,7 +451,7 @@ func refresh(state: Dictionary) -> void:
 	_goal.refresh(_session, state, _kind.begins_with("surface") and not Maker.here(state) and not _dueling and not _calling, _kind == "surface:" + Own.PLANET)
 	_lost_tool.visible = not _dueling and not str(state["lost"]["held"]).is_empty()
 	var unread: int = _session.letters.unread(state).size() + int(_main.capsule_due())
-	var begun: bool = state["first_letter"]          # 첫 편지를 받기 전에는 다른 소식으로 부르지 않는다
+	var begun: bool = state["first_letter"] and int(state["mail"]) > 0          # 첫 편지를 전하기 전에는 다른 소식으로 부르지 않는다
 	_album_badge.visible = unread > 0 and begun
 	_album_badge.text = Say.t("새 편지 %d") % unread
 	var ready: int = _session.bond.waiting_count(state)

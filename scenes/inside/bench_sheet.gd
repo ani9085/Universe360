@@ -84,12 +84,18 @@ func show_kinds() -> void:
 		left.add_child(_kind_row(group[1]))
 	var right := Ui.column(12)
 	line.add_child(right)
-	right.add_child(Ui.text(Say.t("내 마음대로"), Ui.BODY, Ui.INK, true))
-	right.add_child(_own_card())
+	if knows_own(_main.session.state()):
+		right.add_child(Ui.text(Say.t("내 마음대로"), Ui.BODY, Ui.INK, true))
+		right.add_child(_own_card())
 	right.add_child(Ui.text(Say.t(TRIMS[0]), Ui.BODY, Ui.INK, true))
 	right.add_child(_kind_row(TRIMS[1].slice(0, 3)))
 	right.add_child(_kind_row(TRIMS[1].slice(3)))
 	refit()
+
+
+## 조각 쌓기는 가구를 하나 만들어 본 다음에 나온다. 처음 연 공작대에는 고를 것이 이미 많다
+static func knows_own(state: Dictionary) -> bool:
+	return not state["home"].get("designs", []).is_empty()
 
 
 func _kind_row(kinds: Array) -> HBoxContainer:

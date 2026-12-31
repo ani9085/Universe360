@@ -803,7 +803,7 @@ func _light() -> void:
 			var bond := Schema.new_bond()
 			bond.merge({"greeted": [0], "plays": 1}, true)
 			state["bonds"][place] = bond
-		state["mail"] = 2
+		state["mail"] = 1
 		state["slips"] = []
 		state["light"] = {})
 	await _landed()
@@ -1037,6 +1037,19 @@ func _mine() -> void:
 	await _shot("mine_again")
 
 
+func _change_home(change: Callable) -> void:
+	var state: Dictionary = _session().router.snapshot()
+	change.call(state["home"])
+	_check(_session().router.restore(state), "시험할 내 행성으로 바꾼다")
+
+
+## 꾸미기의 '길 그리기'와 '땅 파기'는 물건을 몇 개 놓은 다음에 나온다. 시험할 들에서 먼 곳에 넷을 놓아 둔다
+func _with_things(home: Dictionary) -> Dictionary:
+	home["things"] = range(4).map(func(index: int) -> Dictionary: return {"id": index + 1, "kind": "flowers", "at": [-900 - index * 60, -300], "turn": 0})
+	home["next"] = 5
+	return home
+
+
 ## 길 그리기: 마우스나 손가락으로 땅에 긋고, 다리와 문이 저절로 서는지, 지우고 걸으며 긋고 울타리를 뛰어넘는지 본다.
 func _draw_paths() -> void:
 	_note("■ 길 그리기")
@@ -1044,7 +1057,7 @@ func _draw_paths() -> void:
 		state["slips"] = ["neighbour", "lost", "light"]
 		state["world_seed"] = 11                 # 강과 언덕의 자리를 늘 같게 한다
 		state["colonies"].erase(Own.PLANET)
-		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
+		state["home"] = _with_things({"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())))
 	_move(Own.PLANET, true)
 	await _landed()
 	await _wait(0.6)
@@ -1665,7 +1678,7 @@ func _dig_down() -> void:
 		state["slips"] = ["neighbour", "lost", "light"]
 		state["world_seed"] = 11
 		state["colonies"].erase(Own.PLANET)
-		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank()))
+		state["home"] = _with_things({"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())))
 	_move(Own.PLANET, true)
 	await _landed()
 	await _wait(0.6)
@@ -1683,6 +1696,7 @@ func _dig_down() -> void:
 	if not _check(shelf is GardenSheet, "꾸미기 종이가 펼쳐진다"):
 		return
 	await _press("땅 파기", shelf)
+	_change_home(func(home: Dictionary) -> void: home.merge({"things": [], "next": 1}, true))          # 자리의 번호를 1부터 세려고 꽃을 치운다
 	await _wait(0.8)
 	await _near_free(garden, view)
 	var under: Array = garden.Ground.under(_state()["home"], garden.Home.pack(garden.flat))
@@ -2602,7 +2616,7 @@ func _two_fingers(at: Vector2, by: Vector2) -> void:
 ## 지구에서 국장님의 쪽지를 받고 "내 별 만들기"를 누른다
 func _slip_of_mine() -> Control:
 	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
-		state["mail"] = 2
+		state["mail"] = 4
 		state["slips"] = ["neighbour", "lost", "light"]
 		state["home"] = {}
 		state["discovered"].erase(Own.PLANET)

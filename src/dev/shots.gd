@@ -1987,7 +1987,7 @@ func _rack(value: String, parts: PackedStringArray) -> void:
 			state["bonds"][place[0]] = bond
 			if place[0] not in state["discovered"]:
 				state["discovered"].append(place[0])
-		state["mail"] = 3
+		state["mail"] = 4
 		state["reached"] = {"sol.mars": 24 * 6}
 		state["ship"]["fuel"] = int(parts[2]) if parts.size() > 2 else 40
 	)

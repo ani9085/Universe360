@@ -7,7 +7,7 @@ const Say := preload("res://src/core/say.gd")
 const GAMES := {
 	"rps": {"name": "가위바위보", "do": "가위바위보 하기"},
 	"mill": {"name": "달방아 찧기", "do": "달방아 찧기"},
-	"workshop": {"name": "뚝딱 공방", "do": "뚝딱 공방에서 부탁 들어주기"},
+	"workshop": {"name": "뚝딱 공방", "do": "뚝딱 공방에서 물건 만들기"},
 	"reverse": {"name": "거꾸로 놀이", "do": "거꾸로 놀이 하기"},
 	"redlight": {"name": "무궁화 꽃이 피었습니다", "do": "무궁화 꽃 놀이 하기"},
 	"dalgona": {"name": "달고나 뽑기", "do": "달고나 뽑기"},

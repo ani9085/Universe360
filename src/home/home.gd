@@ -48,9 +48,10 @@ func _init(balance: RefCounted, bond: RefCounted) -> void:
 	_bond = bond
 
 
-## 내 별을 가질 수 있는 때. 편지를 몇 통 전하고 나서 알려 준다(처음부터 할 일이 한꺼번에 보이지 않게).
+## 내 별을 가질 수 있는 때. 봉투의 그림이 모이는 것을 보고 수성의 답장까지 받은 다음이다.
+## 두 통 뒤에 알려 주었더니 처음 하는 사람이 금성으로 가던 길에 여기로 빠졌다(2027-01-01, 일곱 번째 심사).
 func open(state: Dictionary) -> bool:
-	return not state["home"].is_empty() or (not Demo.on and int(state["mail"]) >= int(_rules().get("least_mail", 2)))
+	return not state["home"].is_empty() or (not Demo.on and int(state["mail"]) >= int(_rules().get("least_mail", 4)))
 
 
 func apply(state: Dictionary, command: Dictionary) -> Dictionary:
