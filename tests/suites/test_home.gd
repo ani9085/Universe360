@@ -812,7 +812,7 @@ static func _saves(t: RefCounted) -> void:
 ## 선장의 행성은 친구가 구경만 한다. 직접 적은 이름은 보내지 않는다
 static func _together(t: RefCounted) -> void:
 	for type: String in Schema.HOME_COMMANDS:
-		t.eq(Wire.may_ask({"type": type}), type == "HOME_PLAY", "친구는 놀이의 기록만 알릴 수 있다: %s" % type)
+		t.eq(Wire.may_ask({"type": type}), type in ["HOME_PLAY", "PAPER_GET"], "친구는 놀이의 기록과 마을에서 얻은 포장지만 알릴 수 있다: %s" % type)
 		t.ok("선장" in Trip.refusal("CAPTAIN_ONLY", type), "까닭을 알려 준다")
 	var session := _landed()
 	session.dispatch({"type": "HOME_SIGN", "name": "수아별"})

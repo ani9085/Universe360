@@ -1,0 +1,216 @@
+extends Node
+## 집에 드나들기. 바깥(surface_view)은 문 앞에서 무엇을 할 수 있는지만 묻고(uses), 들어가면(enter) 나올 때까지 이쪽이 화면을 맡는다.
+##   home  내 행성에 놓은 집. 꾸밀 수 있다     post  별빛 우체국
+
+const InsideView := preload("res://scenes/inside/inside_view.gd")
+const Props := preload("res://scenes/inside/props.gd")
+const Lookout := preload("res://scenes/surface/lookout.gd")
+const Neighbours := preload("res://scenes/surface/neighbours.gd")
+const Figure := preload("res://scenes/characters/figure.gd")
+const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Goods := preload("res://src/content/goods.gd")
+const Rooms := preload("res://src/content/rooms.gd")
+const Inside := preload("res://src/home/rooms.gd")
+const Indoors := preload("res://src/home/indoors.gd")
+const PostRoom := preload("res://src/content/post_room.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
+const Schema := preload("res://src/contracts/schema.gd")
+const Own := preload("res://src/content/own_world.gd")
+const Say := preload("res://src/core/say.gd")
+const Sfx := preload("res://src/ui/sfx.gd")
+
+const RADIUS := 160.0
+const REACH := 6.0
+const PHOTO := Vector2i(512, 400)
+
+var inside: Control                 ## 지금 들어와 있는 방. 밖이면 null
+var where: Dictionary = {}          ## {"kind": home | post, "id"}
+var busy := false                   ## 문을 여닫는 중
+
+var _view: Node3D
+var _session: RefCounted
+var _main: Node
+var _ui: Control
+
+
+func setup(view: Node3D, session: RefCounted, main: Node, ui: Control) -> void:
+	_view = view
+	_session = session
+	_main = main
+	_ui = ui
+
+
+func _exit_tree() -> void:
+	if inside != null and is_instance_valid(_main.hud):
+		_main.hud.indoors(false)
+
+
+## 문 앞의 자리(평면). 없으면 INF
+func _porch(kind: String) -> Vector2:
+	if kind == "post" and _view.world.id == Schema.EARTH and _view.world.landmark != Vector2.INF:
+		var at: Vector2 = _view.world.landmark
+		return at - at.normalized() * (float(_view.world.landmark_radius) + 1.5)
+	return Vector2.INF
+
+
+## 여기서 들어갈 수 있는 문 [{kind, door, words, far}]
+func uses(here: Vector2) -> Array:
+	var porch := _porch("post")
+	if porch != Vector2.INF and here.distance_to(porch) < REACH:
+		return [{"kind": "door", "door": {"kind": "post"}, "words": Say.t("우체국에 들어가기"), "far": here.distance_to(porch) / REACH}]
+	return []
+
+
+## 꾸며 둔 집 안. 아직 들어간 적이 없으면 빈 것
+func room() -> Dictionary:
+	return Indoors.room_of(_session.state()["home"], where.get("id", 0))
+
+
+## 들어갈 수 있는 내 집인가. 친구의 행성에서는 주인이 꾸며 둔 집만
+func opens(thing: Dictionary) -> bool:
+	return Rooms.has(thing["kind"]) and (_view.garden.mine() or Indoors.room_at(_session.state()["home"], thing["id"]) >= 0)
+
+
+func enter(door: Dictionary) -> void:
+	if busy or inside != null:
+		return
+	busy = true
+	where = door
+	_view.walker.stop()
+	Sfx.play("hatch", 0.5)
+	if door["kind"] == "home" and room().is_empty():
+		var opened: Dictionary = _session.dispatch({"type": "HOME_OPEN", "id": door["id"]})
+		if not opened["ok"]:
+			_main.toast(opened["message"])
+			busy = false
+			return
+	var photo: Image = await _photo()
+	if not is_inside_tree():
+		return
+	_main.blink(_open.bind(photo), true)
+
+
+func _stood() -> Transform3D:
+	return _view.world.symbol.transform if where["kind"] == "post" else _view.garden.things[where["id"]]["stood"]
+
+
+## 집 뒤쪽의 풍경을 찍어 창에 건다. 그래서 창밖에 지금의 철과 날씨와 달이 보인다
+func _photo() -> Image:
+	var stood: Transform3D = _stood()
+	var flat := PlanetMap.from_sphere(stood.origin)
+	var away := (PlanetMap.from_sphere(stood.origin + stood.basis.z.normalized()) - flat).normalized()          # 모형의 앞은 -Z 다
+	var spot := flat + away * 9.0
+	var up := PlanetMap.normal_at(spot.x, spot.y)
+	var ahead := (PlanetMap.normal_at(spot.x + away.x * 4.0, spot.y + away.y * 4.0) - up).slide(up).normalized()
+	var eye := up * (RADIUS + float(_view.world.height_at(spot.x, spot.y)) + 7.0)
+	var lens: Node3D = Lookout.new().setup(_view.world, _view.walker.hero, _view.walker.walls)
+	_view.add_child(lens)
+	_view.posing = true
+	_view.walker.camera.make_current()
+	var image: Image = await lens.vista(Transform3D(Basis.IDENTITY, eye).looking_at(eye + ahead * 10.0 - up * 0.9, up), PHOTO)
+	_view.posing = false
+	lens.queue_free()
+	return image
+
+
+## 창밖 하늘에서 방을 감싸는 빛깔을 얻는다
+static func _sky_of(photo: Image) -> Color:
+	var sum := Color(0, 0, 0)
+	for index: int in range(24):
+		sum += photo.get_pixel((index % 8) * 60 + 30, 20 + floori(index / 8.0) * 30)
+	return (sum / 24.0).lerp(Color("#efe4d2"), 0.30)
+
+
+func _open(photo: Image) -> void:
+	busy = false
+	var state: Dictionary = _session.state()
+	var post: bool = where["kind"] == "post"
+	if not post and room().is_empty():
+		return
+	var plan: Array = Inside.furnished(PostRoom.ROOM) if post else [room(), state["home"]["designs"]]
+	photo.generate_mipmaps()
+	inside = InsideView.new()
+	inside.setup(_main, plan[0]["kind"], {"hero": state["hero"], "helmet": false, "gravity": _view.walker.hero.gravity_scale, "sky": _sky_of(photo), "photo": ImageTexture.create_from_image(photo)})
+	_ui.add_child(inside)
+	if post:
+		_dress_post()
+	inside.sync(plan[0], plan[1])
+	inside.left.connect(leave)
+	inside.used.connect(_on_used)
+	_main.hud.indoors(true)
+	_view.on_inside(true)
+
+
+func _dress_post() -> void:
+	for row: Array in PostRoom.ROOM["props"]:
+		var made := Props.node(row[0])
+		if Props.FEET.has(row[0]):
+			inside.scene.add_prop(made, Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])), Vector3(row[1], 0, row[2])), Props.FEET[row[0]])
+		else:
+			var spot: Array = Rooms.wall_spot(inside.scene.shell, row[1])
+			inside.scene.add_prop(made, Transform3D(Basis(Vector3.UP, atan2(spot[1].x, spot[1].y)), Vector3(spot[0].x, row[2], spot[0].y)))
+	var people: Array = _session.worlds.neighbours(Schema.EARTH, str(_session.state()["hero"]))
+	if not people.is_empty():
+		var look: Array = Neighbours.figure_of(Schema.EARTH, 0, people[0])
+		var chief: Node3D = Figure.new()
+		chief.setup(look[0], look[1].merged({"size": 1.4}, true))
+		inside.add_person(chief, Vector2(PostRoom.KEEPER[0], PostRoom.KEEPER[1]), PI)
+	inside.spots = _post_spots()
+
+
+## 지금 할 수 있는 일만 이름표를 단다
+func _post_spots() -> Array:
+	var state: Dictionary = _session.state()
+	var words := {"planets": [Say.t("별의 기억 돌려 보기"), Say.t("별의 기억"), "planet"], "cards": [Say.t("받은 엽서 보기"), Say.t("받은 엽서"), "letter"], "stamps": [Say.t("우표첩 펴기"), Say.t("우표첩"), "album"],
+			"night": [Say.t("망원경 들여다보기"), Say.t("오늘 밤하늘"), "search"]}
+	if LostMail.open(state, _session.worlds.world_ids()):
+		words["lost"] = [Say.t("지워진 편지 살펴보기"), Say.t("지워진 편지"), "letter"]
+	if _main.can_light():
+		words["light"] = [Say.t("빛 편지 부치기"), Say.t("빛 편지"), "star"]
+	var out: Array = []
+	for row: Array in PostRoom.SPOTS:
+		if words.has(row[0]):
+			out.append({"key": row[0], "at": Vector2(row[1], row[2]), "reach": row[3], "high": row[4], "words": words[row[0]][0], "tag": words[row[0]][1], "icon": words[row[0]][2]})
+	return out
+
+
+func _on_used(key: String) -> void:
+	match key:
+		"planets": _main.open_planets()
+		"cards": _main.open_cards()
+		"stamps": _main.open_album()
+		"night": _main.open_tonight()
+		"lost": _main.open_lost()
+		"light": _main.open_light()
+
+
+## 상태가 바뀌었다
+func refresh() -> void:
+	if inside == null:
+		return
+	if where["kind"] == "post":
+		inside.spots = _post_spots()
+	elif room().is_empty():
+		leave()                        # 그사이에 집이 치워졌다
+	else:
+		inside.sync(room(), _session.state()["home"]["designs"])
+
+
+func leave() -> void:
+	if inside == null or busy:
+		return
+	busy = true
+	Sfx.play("hatch", 0.5)
+	_main.blink(_close, true)
+
+
+func _close() -> void:
+	busy = false
+	if inside == null:
+		return
+	_ui.remove_child(inside)
+	inside.queue_free()
+	inside = null
+	where = {}
+	_main.hud.indoors(false)
+	_view.on_inside(false)

@@ -256,6 +256,8 @@ func _call(what: String) -> String:
 	match what:
 		"kiln":
 			return Say.t("가마에 불 넣기")
+		"house", "tent", "igloo", "lighthouse":
+			return Say.t("집 안에 들어가기")
 		"bench", "mat":
 			return Say.t("앉아서 쉬기")
 		"guestbook":

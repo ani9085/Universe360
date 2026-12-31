@@ -317,6 +317,8 @@ func _go(name_: String) -> void:
 			await _gaze(value, parts)
 		"map":
 			await _map(value, parts)
+		"indoor":
+			await _indoor(value, parts)
 		"mine":
 			await _mine(value, parts)
 		"planets":
@@ -1270,6 +1272,39 @@ func _stir(birth: Control, heap: float) -> void:
 		move.position = birth._box.size * Vector2(0.5 + 0.24 * cos(angle) * (0.4 + 0.6 * absf(sin(angle * 0.23))), 0.4 + 0.3 * sin(angle))
 		birth._feel(move)
 		await get_tree().process_frame
+
+
+## 집 안. indoor=<post 별빛 우체국 | house | tent | igloo | lighthouse>[/at=<가로>_<앞뒤>][/seat=<몇 번째 가구>][/tilt= star= season=]
+func _indoor(value: String, parts: PackedStringArray) -> void:
+	get_tree().paused = false
+	var options := {}
+	for index: int in range(1, parts.size()):
+		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1) if "=" in parts[index] else ""
+	if _main._in_game:
+		_main._free_view()
+	var mine: bool = value != "post"
+	_stage(Own.PLANET if mine else "sol.earth", true, func(state: Dictionary) -> void:
+		state["mail"] = 9
+		state["first_letter"] = true
+		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter"]:
+			state["bonds"][place] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
+		if mine:
+			state["home"] = {"star": str(options.get("star", "yellow")), "reach": 2, "tilt": int(options.get("tilt", 1)), "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 2}.merged(Schema.home_blank())
+			state["home"]["things"] = [{"id": 1, "kind": value, "at": [900, 0], "turn": 0}]
+			state["papers"] = ["sol.mars", "sol.earth", "sol.pluto"]
+	)
+	await wait(1.2)
+	_main.view.doors.enter({"kind": "home", "id": 1} if mine else {"kind": "post"})
+	for _turn: int in range(60):
+		if _main.view.doors.inside != null:
+			break
+		await wait(0.1)
+	var inside: Control = _main.view.doors.inside
+	if options.has("at"):
+		inside.flat = Vector2(float(str(options["at"]).get_slice("_", 0)), float(str(options["at"]).get_slice("_", 1)))
+	if options.has("seat"):
+		inside.sit_on(inside.scene.room["items"][int(options["seat"])]["id"])
+	await wait(1.4)
 
 
 ## 내 별과 내 행성.  mine=birth 별 모으기(heap= 모은 만큼 0~1, lit= 켜고 나서 몇 초) · mine=ask 별을 빚는 종이 · mine=map 지도의 내 별 · mine=slip 국장님의 쪽지 · mine=land 내 행성의 땅

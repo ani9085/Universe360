@@ -99,6 +99,28 @@ func photograph(view: String, turn: float, size: Vector2i) -> Image:
 	return image
 
 
+## 이 자리에서 이쪽을 본 풍경 한 장(집의 창밖). 주인공은 그대로 서 있다
+func vista(eye: Transform3D, size: Vector2i) -> Image:
+	var room := SubViewport.new()
+	room.size = size
+	room.msaa_3d = Viewport.MSAA_4X
+	room.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(room)
+	var lens := Camera3D.new()
+	room.add_child(lens)
+	lens.near = 0.4
+	lens.far = SKY
+	lens.fov = 52.0
+	lens.global_transform = eye
+	lens.make_current()
+	for _frame: int in range(3):
+		_world.follow(eye, eye.origin.normalized(), _hero.global_position, 0.0)
+		await RenderingServer.frame_post_draw
+	var image := room.get_texture().get_image()
+	room.queue_free()
+	return image
+
+
 static func _facing(up: Vector3, toward: Vector3) -> Basis:
 	var ahead := (toward - up * toward.dot(up)).normalized()
 	return Basis.looking_at(ahead, up)

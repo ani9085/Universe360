@@ -230,3 +230,20 @@ static func sound(room: Variant, known: Array, papers: int, most: int) -> bool:
 
 static func paper_sound(skin: Variant, papers: int) -> bool:
 	return Goods.skin_sound(skin, papers) and not Goods.is_stuff(skin[0])
+
+
+## 글로 적어 둔 방(우체국, 마을의 집)을 저장과 같은 꼴로 편다. 다섯째 칸이 있으면 그 차례(1부터)의 가구 위에 얹는다. [방, 도안들]
+static func furnished(plan: Dictionary) -> Array:
+	var room := {"id": 1, "kind": plan["kind"], "wall": plan["wall"], "floor": plan["floor"], "items": []}
+	var designs: Array = []
+	for row: Array in plan["items"]:
+		var design := Rooms.first_design(row)
+		var known := 0
+		for other: Dictionary in designs:
+			if Goods.key_of(other) == Goods.key_of(design):
+				known = other["id"]
+		if known == 0:
+			known = designs.size() + 1
+			designs.append({"id": known}.merged(design))
+		room["items"].append({"id": room["items"].size() + 1, "design": known, "at": row[2], "turn": row[3], "on": row[4] if row.size() > 4 else 0})
+	return [room, designs]

@@ -11,6 +11,7 @@ const FLOOR := 190.0             ## 아래쪽 가장자리. "F 말 걸기" 쪽�
 const ARROW := 26.0              ## 걸어갈 쪽을 가리키는 화살표
 const GAP := 10.0                ## 덮은 것에서 떨어지는 만큼
 
+var ratio := Vector2.ONE        ## 따로 그린 그림 위에 띄울 때, 그 그림의 점과 화면의 점의 비(집 안)
 var _tags: Dictionary = {}
 
 
@@ -34,7 +35,7 @@ func show_pins(pins: Array, camera: Camera3D, covers: Array = []) -> void:
 	for pin: Dictionary in guides + others:
 		var at: Vector3 = pin["at"]
 		var behind := camera.is_position_behind(at)
-		var screen := camera.unproject_position(at)
+		var screen := camera.unproject_position(at) * ratio
 		var hidden := false
 		if pin.has("up") and not pin.get("edge", false):
 			hidden = not PlanetMap.in_sight(camera.global_position, at)

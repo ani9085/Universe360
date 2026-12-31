@@ -9,6 +9,8 @@ const Inside := preload("res://src/home/rooms.gd")
 const Maker := preload("res://scenes/inside/goods_maker.gd")
 const Skins := preload("res://scenes/inside/skins.gd")
 const HomeTest := preload("res://tests/suites/test_home.gd")
+const PostRoom := preload("res://src/content/post_room.gd")
+const Props := preload("res://scenes/inside/props.gd")
 const Own := preload("res://src/content/own_world.gd")
 
 
@@ -16,6 +18,7 @@ static func run(t: RefCounted) -> void:
 	_lists(t)
 	_shells(t)
 	_places(t)
+	_halls(t)
 	_opening(t)
 	_making(t)
 	_placing(t)
@@ -98,6 +101,43 @@ static func _places(t: RefCounted) -> void:
 	var own := {"id": 7, "kind": "own", "size": 1, "parts": [0], "skins": [], "bits": [[0, 0, 0, 0, 0, 0, 1, 3, 0], [1, 0, 4, 0, 0, 0, 1, 5, 0]]}
 	t.ok(Goods.sound(own, Papers.size()) and Goods.top_of(own)[0] > 1.2, "조각을 쌓은 받침에도 물건을 얹는다")
 	t.eq(Goods.room_of(own), Vector3(1.5, 1.0, 1.25), "조각 작품의 크기는 조각들이 정한다")
+
+
+## 글로 적어 둔 방: 놓은 것끼리도, 우체국에만 있는 것과도 파고들지 않는다
+static func _halls(t: RefCounted) -> void:
+	_check_plan(t, "우체국", PostRoom.ROOM)
+	var shell := Rooms.shell("hall")
+	for row: Array in PostRoom.SPOTS:
+		t.ok(Rooms.on_floor(shell, Vector2(row[1], row[2]), 0.42), "우체국의 %s 앞에 설 수 있다" % row[0])
+
+
+static func _check_plan(t: RefCounted, name: String, plan: Dictionary) -> void:
+	var made := Inside.furnished(plan)
+	var shell := Rooms.shell(plan["kind"])
+	var room: Dictionary = made[0]
+	var stands: Array = []
+	for row: Array in plan.get("props", []):
+		if not Props.FEET.has(row[0]):
+			continue
+		var foot: Array = Props.FEET[row[0]]
+		var spot := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])), Vector3(row[1], 0, row[2]))
+		var shape := PackedVector2Array()
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var at := spot * Vector3(corner.x * foot[0] * 0.5, 0, corner.y * foot[1] * 0.5)
+			shape.append(Vector2(at.x, at.z))
+			t.ok(Rooms.on_floor(shell, shape[-1]), "%s: %s 이(가) 벽을 뚫지 않는다" % [name, row[0]])
+		for other: Array in stands:
+			t.ok(not Inside.crosses(shape, other[1]), "%s: %s 과(와) %s 이(가) 겹치지 않는다" % [name, row[0], other[0]])
+		stands.append([row[0], shape])
+	for design: Dictionary in made[1]:
+		t.ok(Goods.sound(design, Papers.size()), "%s: %s 이(가) 제대로 생겼다" % [name, design["kind"]])
+	for item: Dictionary in room["items"]:
+		var design := Inside.design_of(made[1], item["design"])
+		t.eq(Inside.why_not(room, made[1], item), "", "%s: %s 이(가) 제자리에 놓인다" % [name, design["kind"]])
+		if Goods.place_of(design) != "floor" or item["on"] != 0:
+			continue
+		for other: Array in stands:
+			t.ok(not Inside.crosses(Inside.body(shell, room, made[1], item)["foot"], other[1]), "%s: %s 과(와) %s 이(가) 겹치지 않는다" % [name, design["kind"], other[0]])
 
 
 static func _opening(t: RefCounted) -> void:

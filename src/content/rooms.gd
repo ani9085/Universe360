@@ -12,7 +12,11 @@ const SHELLS := {
 	"house": {"shape": "box", "x": 6.5, "z": 4.5, "high": 5.6, "wall": 5.6},
 	"tent": {"shape": "tent", "x": 5.25, "z": 4.25, "high": 6.0, "wall": 6.0, "low": 0.7},
 	"igloo": {"shape": "round", "x": 5.25, "z": 5.25, "high": 5.4, "wall": 2.75},
-	"lighthouse": {"shape": "round", "x": 4.75, "z": 4.75, "high": 7.6, "wall": 6.6},
+	"lighthouse": {"shape": "round", "x": 4.75, "z": 4.75, "high": 6.6, "wall": 5.6},
+}
+## 꾸미는 집이 아니라 이야기가 있는 방들. 들어갈 수만 있다
+const HALLS := {
+	"hall": {"shape": "box", "x": 8.5, "z": 4.75, "high": 5.8, "wall": 5.8},
 }
 ## 처음 들어갔을 때의 벽과 바닥 [잉크, 포장지], 그리고 놓여 있는 것 [도안, 자리, 돌림]
 const FIRST := {
@@ -28,7 +32,7 @@ static func has(kind: Variant) -> bool:
 
 
 static func shell(kind: String) -> Dictionary:
-	return SHELLS[kind]
+	return SHELLS[kind] if SHELLS.has(kind) else HALLS[kind]
 
 
 ## 첫 물건의 도안

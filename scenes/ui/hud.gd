@@ -712,6 +712,19 @@ func _make_room() -> void:
 		_centre(_prompt, -_prompt.offset_bottom)
 
 
+## 집 안에 들어와 있는 동안. 마을 이름표와 물건 단추를 치우고, 눈앞의 할 일만 남긴다
+func indoors(on: bool) -> void:
+	_place.visible = not on
+	_tools.visible = not on
+	_task.visible = not on and not _dueling and not _calling
+	if on:
+		_hunt.visible = false
+		_help.visible = false
+	else:
+		refresh(_session.state())
+	prompt("")
+
+
 func help_shown() -> bool:
 	return _help.visible
 

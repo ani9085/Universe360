@@ -78,6 +78,7 @@ const Shared := preload("res://src/link/shared_trip.gd")
 const Garden := preload("res://scenes/surface/garden.gd")
 const MusicRide := preload("res://scenes/surface/music_ride.gd")
 const Watching := preload("res://scenes/surface/watching.gd")
+const Doors := preload("res://scenes/inside/doors.gd")
 const WatchSheet := preload("res://scenes/ui/watch_sheet.gd")
 const Lookout := preload("res://scenes/surface/lookout.gd")
 const Cards := preload("res://src/home/cards.gd")
@@ -126,6 +127,7 @@ var resting := -1             ## 앉아 쉬고 있는 의자의 번호. 서 있�
 var posing := false            ## 엽서의 사진을 찍는 중. 하늘과 빛을 사진기가 정한다
 var riding: Node3D            ## 하늘에서 행성 오르골을 듣는 장면. 듣는 중이 아니면 null
 var watching: Node3D          ## 가만히 보기. 보는 중이 아니면 null
+var doors: Node               ## 집에 드나드는 문. doors.inside 가 있으면 방 안이다
 var crew: Node3D              ## 다른 컴퓨터에서 함께 여행하는 친구들. 혼자면 null
 
 var _session: RefCounted
@@ -227,6 +229,9 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		yard.setup(session, world, _place)
 		yard.go_see = _go_see
 	folk.find_way = walker.find_way
+	doors = Doors.new()
+	add_child(doors)
+	doors.setup(self, session, main, ui_parent)
 	floor_ = DanceFloor.new()
 	add_child(floor_)
 	floor_.setup(self, main, _place)
@@ -262,7 +267,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		garden.changed.connect(_keep_dry)
 		guest = Guest.new()
 		add_child(guest)
-		guest.setup(self, session, garden, folk, walker, func() -> bool: return _landing or _talking >= 0 or resting >= 0 or riding != null or watching != null)
+		guest.setup(self, session, garden, folk, walker, func() -> bool: return _landing or _talking >= 0 or resting >= 0 or riding != null or watching != null or indoors())
 		guest.tried.connect(_tell_tried)
 		playing = StandPlay.new().setup(garden, world, walker)
 		add_child(playing)
@@ -371,7 +376,7 @@ func friends() -> Array:
 
 ## G: 춤추기. 이미 추고 있으면 다음 춤
 func toggle_dance(with: int = -1) -> void:
-	if _landing or _digging or stage != null or gazing != null or walker.is_leaping():
+	if _landing or _digging or stage != null or gazing != null or walker.is_leaping() or indoors():
 		return
 	_hide_title()
 	floor_.open(with)
@@ -408,6 +413,8 @@ func _part_crew() -> void:
 func _doing() -> int:
 	if _landing:
 		return Crew.AWAY
+	if indoors():
+		return Crew.AWAY                  # 집 안에 들어간 친구는 밖에서 보이지 않는다
 	if stage != null:
 		return Crew.PLAY
 	if gazing != null:
@@ -442,7 +449,7 @@ func _keep_crew(delta: float) -> void:
 		_tell_in = POSE_EVERY if walker.hero.walk_speed > 0.05 or walker.hero.is_hopping() else 0.5
 		_tell_friends(doing)
 	_calls.show_tray(doing == Crew.WALK and yard_idle() and floor_.id.is_empty())
-	_calls.visible = stage == null and gazing == null and watching == null
+	_calls.visible = stage == null and gazing == null and watching == null and not indoors()
 	var heads := {_main.link.seat: walker.head() + walker.normal * 2.4}
 	for seat: int in crew.people:
 		heads[seat] = crew.head(seat)
@@ -938,7 +945,7 @@ func _bury() -> Vector2:
 
 ## 보물 지도를 펼친다. 지도를 가진 이웃에게 받은 다음부터 볼 수 있다.
 func open_map_sheet() -> void:
-	if _landing or _digging or not _session.bond.hunting(_session.state(), _place):
+	if _landing or _digging or indoors() or not _session.bond.hunting(_session.state(), _place):
 		return
 	_hide_title()
 	_talking = -1
@@ -1222,13 +1229,14 @@ func _process(delta: float) -> void:
 			if playing.broken():
 				_main.close_sheet()
 				_main.toast(Say.t("그사이에 길이 달라졌어요."))
+		doors.refresh()
 		if not _boxed and stage == null and _session.balance.has_box(_place, Schema.bond_of(_session.state(), _place)):
 			_raise_box()
 		if crew != null:
 			_match_finds()
 	_keep_crew(delta)
-	walker.frozen = _landing or _digging or _main.overlay_open()
-	if posing:
+	walker.frozen = _landing or _digging or _main.overlay_open() or indoors()
+	if posing or doors.inside != null:
 		return
 	if stage != null:
 		# 놀이하는 동안에는 무대가 하늘과 카메라를 맡는다.
@@ -1383,6 +1391,7 @@ func _uses(pressed_ship: bool = false) -> Array:
 	var out: Array = []
 	if walker.frozen or _main.sheet() != null:
 		return out
+	out.append_array(doors.uses(walker.flat()))
 	var state: Dictionary = _session.state()
 	if _session.bond.hunting(state, _place) and walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y)) <= DIG_REACH:
 		out.append({"kind": "dig", "words": Say.t("여기 파 보기"), "far": -2.0})
@@ -1453,6 +1462,7 @@ func use() -> void:
 		"music": ride()
 		"sun": _gather_sun()
 		"thing": use_thing(_use["index"])
+		"door": doors.enter(_use["door"])
 		"home": _main.open_home()
 
 
@@ -1745,6 +1755,8 @@ func open_place() -> void:
 
 ## 기지 글쇠. 내 행성에서는 꾸미기 종이를 편다.
 func toggle_base() -> void:
+	if indoors():
+		return
 	if garden != null:
 		if _main.sheet() is GardenSheet:
 			_main.close_sheet()
@@ -2052,7 +2064,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if resting >= 0 and _look_from_seat(event):
 		get_viewport().set_input_as_handled()
 		return
-	if _landing or gazing != null or riding != null or watching != null or _main.overlay_open():
+	if _landing or gazing != null or riding != null or watching != null or indoors() or _main.overlay_open():
 		return
 	if garden != null and not garden.kind.is_empty() and event.is_action_pressed("u360_use"):
 		put_down()
@@ -2152,11 +2164,28 @@ func look_around(by: Vector2) -> void:
 
 ## 걸어 다닐 수 있는 때인가. 화면의 걷는 막대와 뛰기 도장을 이때만 놓는다
 func on_foot() -> bool:
-	return not _landing and gazing == null and riding == null
+	return not _landing and gazing == null and riding == null and not doors.busy
+
+
+## 집 안에 있거나 문을 여닫는 중인가
+func indoors() -> bool:
+	return doors.busy or doors.inside != null
+
+
+## 방에 들어갔거나 나왔다
+func on_inside(on: bool) -> void:
+	_hide_title()
+	_pins.visible = not on
+	if not on:
+		walker.camera.make_current()
+	_dirty = true
 
 
 ## 걷는 막대 쪽에서 톡 누른 것. 지을 시설을 골라 두었으면 화면 왼쪽의 땅에서도 자리를 고른다.
 func tap(at: Vector2) -> void:
+	if doors.inside != null:
+		doors.inside.tap(at)
+		return
 	if _landing or gazing != null or riding != null or _main.overlay_open():
 		return
 	if garden != null and not garden.kind.is_empty():
@@ -2405,6 +2434,9 @@ func use_thing(id: int) -> void:
 	match garden.things[id]["kind"]:
 		"bench", "mat":
 			rest_on(id)
+		"house", "tent", "igloo", "lighthouse":
+			if doors.opens(garden.things[id]):
+				doors.enter({"kind": "home", "id": id})
 		"playstand":
 			open_stand(id)
 		"stargate":
@@ -2789,7 +2821,7 @@ func _end_ride() -> void:
 # ── 가만히 보기 ──
 
 func can_watch() -> bool:
-	return not _landing and not _digging and stage == null and gazing == null and riding == null and watching == null
+	return not _landing and not _digging and stage == null and gazing == null and riding == null and watching == null and not indoors()
 
 
 ## 글과 단추를 걷고 행성을 구경한다. 이웃과 시간은 하던 대로 흐른다.
