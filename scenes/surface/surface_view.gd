@@ -1526,6 +1526,7 @@ func _show_pins() -> void:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
 		if _gate != null and walker.flat().distance_to(world.gate) < 40.0:
 			pins.append({"key": "gate", "at": _gate.transform * Vector3(0.0, Stargate.TALL + 0.35, 0.0), "up": PlanetMap.normal_at(world.gate.x, world.gate.y), "words": Say.t("별문")})
+		pins.append_array(doors.pins(walker.flat()))
 		if garden != null:
 			pins.append_array(garden.pins(walker))
 			pins.append_array(guest.pins(walker))
@@ -2346,6 +2347,8 @@ func _walk_to_pin(key: String) -> bool:
 		_walk_and_use(PlanetMap.normal_at(world.mat.x, world.mat.y), "bundle")
 	elif key == "rack" and _rack != null:
 		_walk_and_use(world.rack_at.origin.normalized(), "rack")
+	elif key == "inn":
+		_walk_and_use(doors.porch_way(), "door")
 	elif key == "gate" and _gate != null:
 		_walk_and_use(PlanetMap.normal_at(world.gate.x, world.gate.y), "gate")
 	elif key == "place":

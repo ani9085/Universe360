@@ -5,6 +5,7 @@ extends Control
 
 signal left                    ## 문밖으로 나간다
 signal used(key: String)       ## 할 일이 있는 자리(spots)를 골랐다
+signal caught                  ## 천장에 매단 두루마리를 뛰어서 잡았다
 
 const RoomScene := preload("res://scenes/inside/room_scene.gd")
 const Goods := preload("res://src/content/goods.gd")
@@ -26,6 +27,12 @@ const HEAD := 1.75             ## 천장이 이보다 낮은 곳에는 들어가
 const FOV := 25.0
 const TILT := 0.235
 const DOOR := "door"
+const ROLL := "roll"
+const CLIMB := "climb"
+const JUMP := 0.8              ## 지구에서 뛰는 높이. 같은 힘이면 높이는 중력에 거꾸로 비례한다
+const PULL := 16.6             ## 지구에서 떨어지는 빠르기의 늘어남. 중력이 약하면 그 제곱근만큼만 줄여, 한 번 뛰는 데 너무 오래 걸리지 않게 한다
+const CROWN := 2.0             ## 뛰는 동안 천장까지 남겨 두는 키
+const GRAB := 1.85             ## 팔을 뻗어 닿는 높이
 
 var scene: Node3D
 var hero: Node3D
@@ -38,7 +45,15 @@ var seat := 0                  ## 앉아 있는 가구의 id
 var still := false             ## 꾸미는 동안에는 걷지 않는다
 var clear_area := Rect2(0, 0, 1, 1)  ## 종이에 가리지 않는 화면의 자리(0에서 1)
 var gravity := 1.0
+var height := 0.0              ## 발의 높이
+var deck: Dictionary = {}      ## 뛰어올라 설 수 있는 다락 {"area": Rect2, "high"}
+var roll: Dictionary = {}      ## 천장에 매단 두루마리 {"node", "at", "high", "tag"}
 
+var _rise := 0.0               ## 오르내리는 빠르기
+var _drift := Vector2.ZERO     ## 다락으로 건너뛰는 동안 옆으로 가는 빠르기
+var _drift_to := Vector2.INF
+var _after := Callable()       ## 건너뛰어 내려선 다음에 할 일
+var _twins: Array = []         ## 그림자가 둘인 방의 그림자 [{node, of(-1 이면 주인공), lamp}]
 var _main: Node
 var _port: SubViewport
 var _pins: Control
@@ -158,7 +173,7 @@ func sync(room: Dictionary, designs: Array) -> void:
 		stand_up()
 	if seat != 0:
 		_place_on_seat()
-	elif not _roomy(flat):
+	elif height <= 0.0 and not _roomy(flat):
 		flat = _nearest_free(flat)
 
 
@@ -195,6 +210,10 @@ func _refresh_walls() -> void:
 func _roomy(at: Vector2, slack: float = 0.03) -> bool:
 	if not Rooms.on_floor(scene.shell, at, ROUND - slack) or at.y > float(scene.shell["z"]) - 0.3 or Rooms.ceiling(scene.shell, at) < HEAD:
 		return false
+	if on_deck():
+		return true
+	if not deck.is_empty() and height > float(deck["high"]) - CROWN - 0.2 and (deck["area"] as Rect2).grow(0.3).has_point(at) and height < float(deck["high"]) - 0.06:
+		return false                       # 다락의 모서리에 머리가 닿는다
 	for shape: PackedVector2Array in _walls:
 		if Geometry2D.is_point_in_polygon(at, shape) or _edge(at, shape).distance_to(at) < ROUND - slack:
 			return false
@@ -212,6 +231,8 @@ static func _edge(at: Vector2, shape: PackedVector2Array) -> Vector2:
 
 ## 가구에 닿으면 미끄러지듯 비켜 간다
 func _push_out(at: Vector2) -> Vector2:
+	if on_deck():
+		return at
 	for _turn: int in range(4):
 		var moved := false
 		for shape: PackedVector2Array in _walls:
@@ -260,6 +281,11 @@ func _nearest_free(at: Vector2) -> Vector2:
 ## 그 자리(에 가장 가까운 곳)까지 걸어간 다음 then 을 부른다
 func walk_to(at: Vector2, then: Callable = Callable()) -> void:
 	stand_up()
+	if on_deck():                              # 다락은 좁고 비어 있어서 곧장 걷는다
+		var area: Rect2 = (deck["area"] as Rect2).grow(-0.4)
+		_route = [at.clamp(area.position, area.end)]
+		_then = then
+		return
 	var goal := at if _roomy(at) else _nearest_free(at)
 	var path := _grid.get_point_path(_cell(_nearest_free(flat)), _cell(_nearest_free(goal)), true)
 	_route.clear()
@@ -275,16 +301,149 @@ func stop() -> void:
 	_then = Callable()
 
 
+# ───────────────────────── 뛰기 ─────────────────────────
+
+func on_deck() -> bool:
+	return not deck.is_empty() and height >= float(deck["high"]) - 0.06
+
+
+func airborne() -> bool:
+	return _rise != 0.0 or height > _ground(flat) + 0.001
+
+
+## 발밑의 높이. 다락 위에 떠 있으면 다락이 바닥이다
+func _ground(at: Vector2) -> float:
+	return float(deck["high"]) if on_deck() and (deck["area"] as Rect2).has_point(at) else 0.0
+
+
+## 이 자리에서 뛰어오를 수 있는 높이. 천장이나 다락 밑에서는 머리가 닿기 전까지만 뛴다
+func spring(at: Vector2) -> float:
+	var top := Rooms.ceiling(scene.shell, at)
+	if not deck.is_empty() and not on_deck() and (deck["area"] as Rect2).grow(0.3).has_point(at):
+		top = float(deck["high"]) - 0.25
+	return clampf(top - height - CROWN, 0.12, JUMP / maxf(gravity, 0.05))
+
+
+func _pull() -> float:
+	return PULL * sqrt(maxf(gravity, 0.05))
+
+
 func jump() -> void:
-	if still or seat != 0 or hero.is_hopping():
+	if still or seat != 0 or airborne():
 		return
-	hero.hop(0.9)
+	_rise = sqrt(2.0 * _pull() * spring(flat))
+	hero.soar(2.0 * _rise / _pull())
 	Sfx.play("hop")
 
 
-## 뛰어오른 발의 높이
-func lift() -> float:
-	return hero.lifted() if hero.has_method("lifted") else 0.0
+## 다락으로, 또는 다락에서 바닥으로 건너뛴다
+func leap(to: Vector2, up: bool, after: Callable = Callable()) -> void:
+	if airborne():
+		return
+	stop()
+	_after = after
+	var high: float = deck["high"]
+	var top := high + 0.45
+	_rise = sqrt(2.0 * _pull() * (top - height))
+	var seconds := _rise / _pull() + sqrt(2.0 * (top - (high if up else 0.0)) / _pull())
+	_drift_to = to
+	_drift = (to - flat) / seconds
+	heading = atan2(-_drift.x, -_drift.y)
+	hero.soar(seconds)
+	Sfx.play("hop")
+
+
+## 다락에 오르내리는 자리 [바닥 쪽, 다락 쪽]
+func _ladder() -> Array:
+	var area: Rect2 = deck["area"]
+	var x := clampf(flat.x, area.position.x + 0.7, area.end.x - 0.7)
+	return [Vector2(x, area.end.y + 1.35), Vector2(x, area.end.y - 0.7)]
+
+
+## 공중에서의 한순간. 땅에 닿으면 선다
+func _fly(delta: float) -> void:
+	var ground := _ground(flat)
+	if _rise == 0.0 and height <= ground:
+		return
+	if _rise == 0.0 and not hero.is_hopping():          # 다락 끝에서 발을 헛디뎠다
+		hero.soar(sqrt(2.0 * (height - ground) / _pull()))
+	if _drift_to != Vector2.INF:
+		flat += _drift * delta
+	elif height < 1.0 and not _roomy(flat, 0.08):
+		flat = flat.move_toward(_nearest_free(flat), SPEED * delta)
+	_rise -= _pull() * delta
+	height += _rise * delta
+	_catch()
+	if _rise < 0.0 and height <= ground:          # 이 순간에 들어서기 전의 바닥으로 본다. 지금 높이로 다시 재면 다락을 지나쳐 떨어진다
+		height = ground
+		_rise = 0.0
+		if _drift_to != Vector2.INF:
+			flat = _drift_to
+			_drift_to = Vector2.INF
+		if height <= 0.0 and not _roomy(flat, 0.08):
+			flat = _nearest_free(flat)
+		hero.alight()
+		var after := _after
+		_after = Callable()
+		if after.is_valid():
+			after.call()
+
+
+## 두루마리를 매단다. 여기서 뛸 수 있는 만큼의 높이에
+func hang_roll(node: Node3D, at: Vector2, tag: String) -> void:
+	var high := GRAB + spring(at) * 0.8
+	_port.add_child(node)
+	node.position = Vector3(at.x, high, at.y)
+	var top := Rooms.ceiling(scene.shell, at)
+	var cord := MeshInstance3D.new()
+	var line := CylinderMesh.new()
+	line.top_radius = 0.018
+	line.bottom_radius = 0.018
+	line.height = top - high
+	line.radial_segments = 6
+	cord.mesh = line
+	cord.material_override = scene._plain(Color("#8a6a4c"))
+	cord.position = Vector3(at.x, (top + high) * 0.5, at.y)
+	_port.add_child(cord)
+	roll = {"node": node, "cord": cord, "at": at, "high": high, "tag": tag}
+
+
+func _catch() -> void:
+	if roll.is_empty() or flat.distance_to(roll["at"]) > 0.95 or height + GRAB < float(roll["high"]):
+		return
+	var node: Node3D = roll["node"]
+	(roll["cord"] as Node3D).queue_free()
+	roll = {}
+	node.reparent(hero)
+	node.position = Vector3(0, GRAB + 0.35, 0)
+	node.rotation = Vector3.ZERO
+	hero.cheer(2.2, 0.0)
+	Sfx.play("catch")
+	caught.emit()
+
+
+## 빛이 둘인 방: 저마다 두 등불에서 멀어지는 쪽으로 긴 그림자가 둘 생긴다
+func cast_twice(lamps: Array) -> void:
+	var ink: StandardMaterial3D = scene._blot(0.62)
+	for of: int in range(-1, people.size()):
+		for lamp: Vector2 in lamps:
+			var node := MeshInstance3D.new()
+			node.mesh = scene._shadow_mesh
+			node.material_override = ink
+			node.scale = Vector3(0.95, 1, 2.6)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_port.add_child(node)
+			_twins.append({"node": node, "of": of, "lamp": lamp})
+
+
+func _shade() -> void:
+	for one: Dictionary in _twins:
+		var at: Vector2 = flat if one["of"] < 0 else people[one["of"]]["flat"]
+		var way: Vector2 = (at - (one["lamp"] as Vector2)).normalized()
+		var node: MeshInstance3D = one["node"]
+		node.visible = one["of"] >= 0 or seat == 0
+		node.position = Vector3(at.x + way.x * 1.1, 0.088, at.y + way.y * 1.1)
+		node.rotation.y = atan2(way.x, way.y)
 
 
 # ───────────────────────── 앉기 ─────────────────────────
@@ -341,8 +500,10 @@ func stand_up() -> void:
 
 
 func _stand() -> void:
-	hero.transform = Transform3D(Basis(Vector3.UP, heading), Vector3(flat.x, 0, flat.y))
-	_blot.position = Vector3(flat.x, 0.085, flat.y)
+	var ground := _ground(flat)
+	hero.transform = Transform3D(Basis(Vector3.UP, heading), Vector3(flat.x, height, flat.y))
+	_blot.position = Vector3(flat.x, ground + (0.085 if ground <= 0.0 else 0.02), flat.y)
+	_blot.transparency = clampf((height - ground) * 0.16, 0.0, 0.7)
 
 
 # ───────────────────────── 매 순간 ─────────────────────────
@@ -355,14 +516,18 @@ func _process(delta: float) -> void:
 		stop()
 	else:
 		walking = _walk(delta)
-	hero.walk_speed = 1.0 if walking else 0.0
+	_fly(minf(delta, 0.05))
+	hero.walk_speed = 1.0 if walking and not airborne() else 0.0
 	if seat == 0:
 		_stand()
+	_shade()
 	_follow(delta)
-	_find_use(held)
+	_find_use(held or airborne())
 
 
 func _walk(delta: float) -> bool:
+	if _drift_to != Vector2.INF:
+		return false
 	var steer := Vector2(Input.get_axis("u360_left", "u360_right"), Input.get_axis("u360_forward", "u360_back"))
 	if Input.is_action_just_pressed("u360_jump"):
 		if seat != 0:
@@ -450,8 +615,16 @@ func _frame() -> Transform3D:
 # ───────────────────────── 고르기 ─────────────────────────
 
 func _all_spots() -> Array:
-	var door := {"key": DOOR, "at": scene.doormat(), "reach": 1.15, "words": Say.t("밖으로 나가기"), "tag": Say.t("나가기"), "icon": "door", "high": 0.0, "pin": Vector2(0, scene.shell["z"] + 0.15)}
-	return [door] + spots
+	var out: Array = [{"key": DOOR, "at": scene.doormat(), "reach": 1.15, "words": Say.t("밖으로 나가기"), "tag": Say.t("나가기"), "icon": "door", "high": 0.0, "pin": Vector2(0, scene.shell["z"] + 0.15)}]
+	if not roll.is_empty():
+		out.append({"key": ROLL, "at": roll["at"], "reach": 1.0, "words": Say.t("뛰어서 잡기"), "tag": roll["tag"], "icon": "gift", "high": float(roll["high"]) + 0.55})
+	if not deck.is_empty():
+		var ends := _ladder()
+		if on_deck():
+			out.append({"key": CLIMB, "at": ends[1], "reach": 1.6, "words": Say.t("뛰어내리기"), "tag": Say.t("뛰어내리기"), "icon": "down", "high": float(deck["high"]) - 0.7, "pin": ends[0], "deck": true})
+		else:
+			out.append({"key": CLIMB, "at": ends[0], "reach": 1.3, "words": Say.t("다락으로 뛰어오르기"), "tag": Say.t("다락"), "icon": "up", "high": float(deck["high"]) + 0.4, "pin": ends[1]})
+	return out + spots
 
 
 func _find_use(held: bool) -> void:
@@ -463,10 +636,10 @@ func _find_use(held: bool) -> void:
 			var best := 1.0
 			for spot: Dictionary in _all_spots():
 				var far: float = flat.distance_to(spot["at"]) / float(spot["reach"])
-				if far < best:
+				if far < best and spot.get("deck", false) == on_deck():
 					best = far
 					_use = spot
-			for item: Dictionary in scene.room["items"]:
+			for item: Dictionary in scene.room["items"] if not on_deck() else []:
 				var design := Inside.design_of(scene.designs, item["design"])
 				if Goods.seat_of(design) <= 0.0 or best < 0.75 or _taken(item["id"]):
 					continue
@@ -493,8 +666,35 @@ func use() -> void:
 		"": return
 		"rise": stand_up()
 		"sit": sit_on(_use["id"])
+		_: _do(_use["key"])
+
+
+func _do(key: String) -> void:
+	match key:
 		DOOR: left.emit()
-		_: used.emit(_use["key"])
+		ROLL: jump()
+		CLIMB:
+			var ends := _ladder()
+			leap(ends[0] if on_deck() else ends[1], not on_deck())
+		_: used.emit(key)
+
+
+## 이름표가 가리키는 자리로 간다. 다락 위의 것이면 뛰어오르고, 아래의 것이면 먼저 내려간다
+func go(spot: Dictionary) -> void:
+	if spot["key"] != CLIMB and not deck.is_empty() and bool(spot.get("deck", false)) != on_deck():
+		if on_deck():
+			leap(_ladder()[0], false, go.bind(spot))
+		else:
+			walk_to(_ladder()[0], func() -> void: leap(_ladder()[1], true, go.bind(spot)))
+		return
+	walk_to(spot["at"], _do.bind(spot["key"]))
+
+
+## 마주 보고 선다
+func face(one: Dictionary) -> void:
+	var way: Vector2 = one["flat"] - flat
+	heading = atan2(-way.x, -way.y)
+	(one["node"] as Node3D).rotation.y = atan2(way.x, way.y)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -598,12 +798,20 @@ func tap(at: Vector2) -> void:
 	var key: String = _pins.key_at(at)
 	for spot: Dictionary in _all_spots():
 		if spot["key"] == key:
-			walk_to(spot["at"], func() -> void:
-				if key == DOOR:
-					left.emit()
-				else:
-					used.emit(key)
-			)
+			go(spot)
+			return
+	if airborne():
+		return
+	if not deck.is_empty():
+		var up := floor_at(at, deck["high"])
+		if up != Vector2.INF and (deck["area"] as Rect2).has_point(up):
+			if on_deck():
+				walk_to(up)
+			else:
+				walk_to(_ladder()[0], func() -> void: leap(_ladder()[1], true, walk_to.bind(up)))
+			return
+		if on_deck():
+			leap(_ladder()[0], false)
 			return
 	var line := ray(at)
 	var id: int = scene.pick(line[0], line[1])

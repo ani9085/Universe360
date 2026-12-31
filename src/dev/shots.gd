@@ -1282,12 +1282,15 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 		options[parts[index].get_slice("=", 0)] = parts[index].get_slice("=", 1) if "=" in parts[index] else ""
 	if _main._in_game:
 		_main._free_view()
-	var mine: bool = value != "post"
-	_stage(Own.PLANET if mine else "sol.earth", true, func(state: Dictionary) -> void:
+	var inn: bool = "." in value                # 마을의 집은 행성의 이름으로
+	var mine: bool = value != "post" and not inn
+	_stage(Own.PLANET if mine else (value if inn else "sol.earth"), true, func(state: Dictionary) -> void:
 		state["mail"] = 9
 		state["first_letter"] = true
 		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter"]:
 			state["bonds"][place] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
+		if inn:
+			state["bonds"][value] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
 		if mine:
 			state["home"] = {"star": str(options.get("star", "yellow")), "reach": 2, "tilt": int(options.get("tilt", 1)), "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 2}.merged(Schema.home_blank())
 			state["home"]["things"] = [{"id": 1, "kind": value, "at": [900, 0], "turn": 0}]
@@ -1295,7 +1298,12 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 			state["papers"] = ["sol.mars", "sol.earth", "sol.pluto"]
 	)
 	await wait(1.2)
-	_main.view.doors.enter({"kind": "home", "id": 1} if mine else {"kind": "post"})
+	if options.has("door"):                  # 문 앞의 바깥 모습
+		var home: Dictionary = _main.view.world.homes[_main.view.doors.Inns.of(value)["home"]]
+		_main.view.walker.put(home["flat"] + home["door"] * 21.0 + home["door"].orthogonal() * 3.0, home["flat"])
+		await wait(7.0)
+		return
+	_main.view.doors.enter({"kind": "home", "id": 1} if mine else {"kind": "inn" if inn else "post"})
 	for _turn: int in range(60):
 		if _main.view.doors.inside != null:
 			break
@@ -1303,6 +1311,17 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 	var inside: Control = _main.view.doors.inside
 	if options.has("at"):
 		inside.flat = Vector2(float(str(options["at"]).get_slice("_", 0)), float(str(options["at"]).get_slice("_", 1)))
+	if options.has("loft"):
+		inside.flat = inside._ladder()[0]
+		inside.leap(inside._ladder()[1], true)
+		await wait(2.5)
+	if options.has("jump"):                  # jump=<초>: 두루마리 밑에서 뛰고 그만큼 뒤
+		inside.flat = inside.roll["at"]
+		inside.jump()
+		await wait(float(options["jump"]))
+	if options.has("use"):
+		inside.used.emit(options["use"])
+		await wait(1.6)
 	if options.has("decor"):                 # decor=<goods|wall|floor>[/pick=<몇 번째 가구>]
 		var sheet: Control = _main.view.doors.decorate()
 		await wait(0.3)

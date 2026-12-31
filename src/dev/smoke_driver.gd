@@ -550,7 +550,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "hall": _post_hall, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "hall": _post_hall, "inn": _visit_inn, "inns": _visit_every, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1366,14 +1366,124 @@ func _post_hall() -> void:
 		_main.close_sheet()
 		await _wait(0.4)
 		_check(view.doors.inside == inside and get_tree().root.disable_3d, "종이를 접으면 우체국 안이다")
-	await _key(KEY_SPACE)
-	_check(await _until(func() -> bool: return inside.hero.is_hopping(), 0.5), "뛴다")
+	await _catch_paper(inside, "sol.earth")
 	inside.walk_to(inside.scene.doormat())
 	await _until(func() -> bool: return inside.flat.distance_to(inside.scene.doormat()) < 0.6, 8.0)
 	await _wait(0.3)
 	await _press_use()
 	_check(await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 6.0), "문밖으로 나온다")
 	_check(_main.hud._task.visible, "나오면 할 일이 다시 보인다")
+
+
+## 두루마리 밑으로 가서 뛰어 잡는다
+func _catch_paper(inside: Control, place: String) -> void:
+	if not _check(not inside.roll.is_empty(), "%s: 두루마리가 매달려 있다" % place):
+		return
+	inside.go(inside._all_spots().filter(func(spot: Dictionary) -> bool: return spot["key"] == inside.ROLL)[0])
+	_check(await _until(func() -> bool: return place in _main.session.state()["papers"], 9.0), "%s: 뛰어올라 포장지를 잡는다" % place)
+	_check(await _until(func() -> bool: return _main.sheet() != null, 6.0), "%s: 무슨 포장지인지 알려 준다" % place)
+	_check(inside.height <= 0.0 and inside.roll.is_empty(), "%s: 바닥에 내려섰고 두루마리는 없다" % place)
+	await _wait(0.3)
+	_main.close_sheet()
+	await _wait(0.3)
+
+
+func _at_inn(place: String) -> Control:
+	_move(place, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["mail"] = 9
+		state["papers"] = []
+		state["bonds"][place] = Schema.new_bond().merged({"points": 10, "greeted": [0, 1]}, true))
+	await _landed()
+	await _wait(0.4)
+	var view: Node3D = _main.view
+	var porch: Vector2 = view.doors._porch("inn")
+	if not _check(porch != Vector2.INF, "%s: 놀러 갈 수 있는 집이 있다" % place):
+		return null
+	var door: Vector2 = view.world.homes[view.doors.Inns.of(place)["home"]]["door"]
+	view.walker.put(porch + door * 0.6, -door)
+	view.walker.step_aside()
+	await _wait(0.5)
+	_check(_reads("집 안에 들어가기"), "%s: 문 앞에서 들어가기가 보인다(%s, %.1f)" % [place, view._use.get("words", ""), view.walker.flat().distance_to(porch)])
+	await _press_use()
+	if not _check(await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, 7.0), "%s: 집 안에 들어간다" % place):
+		return null
+	await _wait(0.5)
+	return view.doors.inside
+
+
+func _leave_inn(place: String) -> void:
+	var view: Node3D = _main.view
+	var inside: Control = view.doors.inside
+	inside.go(inside._all_spots()[0])
+	_check(await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 12.0), "%s: 문밖으로 나온다" % place)
+
+
+## 달토끼의 집: 인사하기 전에는 문이 닫혀 있고, 들어가면 주인의 말과 물건의 이야기가 있고, 달의 중력으로 다락까지 뛰어오른다
+func _visit_inn() -> void:
+	_note("■ 마을의 집에 놀러 가기")
+	_move(Schema.MOON, true, func(state: Dictionary) -> void:
+		state["bonds"][Schema.MOON] = Schema.new_bond())
+	await _landed()
+	_check(_main.view.doors._porch("inn") == Vector2.INF, "인사하기 전에는 들어가지 않는다")
+	var inside: Control = await _at_inn(Schema.MOON)
+	if inside == null:
+		return
+	await _shot("inn")
+	for key: String in ["host", "thing", "loft"]:
+		var spot: Dictionary = inside.spots.filter(func(one: Dictionary) -> bool: return one["key"] == key)[0]
+		if Touch.on:                      # 이름표를 손가락으로 누른다
+			var tag: Control = inside._pins._tags.get(key)
+			if _check(tag != null and tag.visible, "%s: 이름표가 보인다" % key):
+				await _click(tag.get_global_rect().get_center())
+		else:
+			inside.go(spot)
+		if key == "loft":
+			_check(await _until(func() -> bool: return inside.airborne(), 8.0), "다락으로 뛰어오른다")
+			await _wait(0.5)
+			await _shot("inn_leap")
+		_check(await _until(func() -> bool: return _main.sheet() != null, 10.0), "%s: 종이가 펼쳐진다" % key)
+		await _wait(0.8)
+		await _shot("inn_" + key)
+		_main.close_sheet()
+		await _wait(0.4)
+	_check(inside.on_deck() and not inside.airborne(), "다락 위에 서 있다")
+	await _key(KEY_SPACE)
+	_check(await _until(func() -> bool: return inside.airborne(), 0.5), "다락에서도 뛴다")
+	_check(await _until(func() -> bool: return not inside.airborne(), 5.0) and inside.on_deck(), "다락에 도로 내려선다")
+	inside.walk_to(Vector2(inside.deck["area"].get_center().x, inside.deck["area"].end.y - 0.7))
+	await _wait(0.8)
+	_check(inside._use.get("key", "") == inside.CLIMB, "다락 끝에서 뛰어내리기가 보인다")
+	await _press_use()
+	_check(await _until(func() -> bool: return inside.height <= 0.0 and not inside.airborne(), 5.0), "바닥에 내려선다")
+	_check(inside._roomy(inside.flat, 0.1), "가구 속에 떨어지지 않는다")
+	await _catch_paper(inside, Schema.MOON)
+	_check(inside.JUMP / inside.gravity > 4.0, "달에서는 지구보다 여섯 배 높이 뛴다")
+	await _leave_inn(Schema.MOON)
+	_check(_main.hud._task.visible, "나오면 할 일이 다시 보인다")
+
+
+## 스물네 마을의 집에 한 번씩 들어가 포장지를 잡고 나온다
+func _visit_every() -> void:
+	_note("■ 마을마다 한 채")
+	var only := OS.get_environment("PLACES").split(",", false)          # PLACES=sol.saturn,sol.mars 처럼 몇 곳만
+	for place: String in preload("res://src/content/inns.gd").INNS:
+		if not only.is_empty() and place not in only:
+			continue
+		var inside: Control = await _at_inn(place)
+		if inside == null:
+			continue
+		_check(inside.people.size() == 1 and inside.spots.size() >= 2, "%s: 주인과 이야기가 있는 물건이 있다" % place)
+		for spot: Dictionary in inside.spots:
+			if spot.get("deck", false):
+				continue
+			inside.walk_to(spot["at"])
+			await _wait(0.1)
+			_check(await _until(func() -> bool: return inside._route.is_empty(), 6.0), "%s: %s 쪽으로 걸어간다" % [place, spot["key"]])
+			_check(inside.flat.distance_to(spot["at"]) < float(spot["reach"]), "%s: %s 에 손이 닿는다(%.2f)" % [place, spot["key"], inside.flat.distance_to(spot["at"])])
+		await _catch_paper(inside, place)
+		await _leave_inn(place)
+	_check(_main.session.state()["papers"].size() >= 1, "포장지가 모였다")
 
 
 ## 캐기와 가마: 흙심을 보고 땅을 파서 핵까지 내려가고, 재료 둘을 구워 만든 것을 놓는지, 판 자리와 가마를 다시 쓰는지 본다.

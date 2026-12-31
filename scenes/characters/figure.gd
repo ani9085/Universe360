@@ -417,6 +417,19 @@ func is_hopping() -> bool:
 	return _hop >= 0.0
 
 
+## 높이는 부르는 쪽이 옮기고, 여기서는 떠 있는 몸짓만 한다(집 안에서 다락으로 뛰어오를 때처럼)
+func soar(seconds: float) -> void:
+	_hop = 0.0
+	_hop_height = 0.0
+	_hop_seconds = maxf(seconds, 0.2)
+
+
+func alight() -> void:
+	if _hop >= 0.0:
+		_hop = -1.0
+		landed.emit()
+
+
 ## 발이 다시 땅에 닿기까지 남은 시간(초). 중력마다 뜀의 길이가 다르다.
 func landing_in() -> float:
 	return maxf(_hop_seconds - _hop, 0.0) if is_hopping() else 0.0

@@ -10,6 +10,7 @@ const Inside := preload("res://src/home/rooms.gd")
 const Maker := preload("res://scenes/inside/goods_maker.gd")
 const Skins := preload("res://scenes/inside/skins.gd")
 const HomeTest := preload("res://tests/suites/test_home.gd")
+const Inns := preload("res://src/content/inns.gd")
 const PostRoom := preload("res://src/content/post_room.gd")
 const Props := preload("res://scenes/inside/props.gd")
 const Own := preload("res://src/content/own_world.gd")
@@ -110,6 +111,43 @@ static func _halls(t: RefCounted) -> void:
 	var shell := Rooms.shell("hall")
 	for row: Array in PostRoom.SPOTS:
 		t.ok(Rooms.on_floor(shell, Vector2(row[1], row[2]), 0.42), "우체국의 %s 앞에 설 수 있다" % row[0])
+	for place: String in Inns.INNS:
+		_check_inn(t, place, Inns.of(place))
+
+
+## 마을의 집 한 채: 가구, 주인이 선 자리, 천장에 붙은 가구, 이야기가 있는 물건, 두루마리
+static func _check_inn(t: RefCounted, place: String, plan: Dictionary) -> void:
+	_check_plan(t, place, plan)
+	var shell := Rooms.shell(plan["kind"])
+	var made := Inside.furnished(plan)
+	var room: Dictionary = made[0]
+	var host := Vector2(plan["host"][0], plan["host"][1])
+	t.ok(Rooms.on_floor(shell, host, 0.42), "%s: 주인이 방 안에 서 있다" % place)
+	t.ok(int(plan["thing"][0]) >= 1 and int(plan["thing"][0]) <= room["items"].size(), "%s: 이야기가 있는 물건이 있다" % place)
+	var roll := Vector2(plan["roll"][0], plan["roll"][1])
+	t.ok(Rooms.on_floor(shell, roll, 0.42), "%s: 두루마리 밑에 설 수 있다" % place)
+	for item: Dictionary in room["items"]:
+		var design := Inside.design_of(made[1], item["design"])
+		if item["on"] != 0 or Goods.place_of(design) != "floor":
+			continue
+		var foot: PackedVector2Array = Inside.body(shell, room, made[1], item)["foot"]
+		t.ok(not Inside.crosses(foot, _square(host, 0.45)), "%s: 주인이 %s 속에 서 있지 않다" % [place, design["kind"]])
+		if Goods.seat_of(design) <= 0.0 or Goods.is_bed(design) or not Goods.is_small(design):
+			t.ok(not Inside.crosses(foot, _square(roll, 0.45)), "%s: 두루마리 밑을 %s 이(가) 막지 않는다" % [place, design["kind"]])
+	if plan.has("loft"):
+		var loft: Dictionary = plan["loft"]
+		var area := Rect2(loft["area"][0], loft["area"][1], loft["area"][2], loft["area"][3])
+		t.ok(Rooms.on_floor(shell, area.position) and Rooms.on_floor(shell, area.end), "%s: 다락이 벽을 뚫지 않는다" % place)
+		t.ok(float(loft["high"]) + 2.2 < float(shell["high"]) and float(loft["high"]) > 2.3, "%s: 다락의 위와 아래에 설 수 있다" % place)
+		for row: Array in loft["items"]:
+			t.ok(Goods.sound(Rooms.first_design(row), Papers.size()), "%s: 다락의 %s 이(가) 제대로 생겼다" % [place, row[0]])
+			t.ok(area.grow(-0.3).has_point(Vector2(row[2][0], row[2][1]) * 0.25), "%s: 다락의 %s 이(가) 다락 위에 있다" % [place, row[0]])
+	for row: Array in plan.get("up", []):
+		t.ok(Goods.sound(Rooms.first_design(row), Papers.size()), "%s: 천장의 %s 이(가) 제대로 생겼다" % [place, row[0]])
+
+
+static func _square(at: Vector2, half: float) -> PackedVector2Array:
+	return PackedVector2Array([at + Vector2(-half, -half), at + Vector2(half, -half), at + Vector2(half, half), at + Vector2(-half, half)])
 
 
 static func _check_plan(t: RefCounted, name: String, plan: Dictionary) -> void:

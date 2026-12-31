@@ -17,6 +17,7 @@ const SHELLS := {
 ## 꾸미는 집이 아니라 이야기가 있는 방들. 들어갈 수만 있다
 const HALLS := {
 	"hall": {"shape": "box", "x": 8.5, "z": 4.75, "high": 5.8, "wall": 5.8},
+	"tall": {"shape": "box", "x": 5.75, "z": 4.75, "high": 8.2, "wall": 8.2},
 }
 ## 처음 들어갔을 때의 벽과 바닥 [잉크, 포장지], 그리고 놓여 있는 것 [도안, 자리, 돌림]
 const FIRST := {

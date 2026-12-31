@@ -362,13 +362,13 @@ func _view_out() -> StandardMaterial3D:
 
 
 ## 물건이 바닥에 닿은 자리의 옅은 그늘
-static func _blot() -> StandardMaterial3D:
+static func _blot(dark: float = 0.34) -> StandardMaterial3D:
 	var size := 48
 	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
 	for y: int in range(size):
 		for x: int in range(size):
 			var far := Vector2(maxf(absf(x - size * 0.5 + 0.5) / (size * 0.5) - 0.62, 0.0), maxf(absf(y - size * 0.5 + 0.5) / (size * 0.5) - 0.62, 0.0)).length() / 0.38
-			image.set_pixel(x, y, Color(0.18, 0.13, 0.16, 0.34 * pow(clampf(1.0 - far, 0.0, 1.0), 1.5)))
+			image.set_pixel(x, y, Color(0.18, 0.13, 0.16, dark * pow(clampf(1.0 - far, 0.0, 1.0), 1.5)))
 	var made := StandardMaterial3D.new()
 	made.albedo_texture = ImageTexture.create_from_image(image)
 	made.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -431,6 +431,19 @@ func add_prop(node: Node3D, spot: Transform3D, foot: Array = []) -> void:
 		blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(blot)
 	props.append({"node": node, "foot": shape})
+
+
+## 공중에 걸린 널. 다락의 바닥이거나, 거꾸로 붙인 가구를 받친다. rail 을 주면 난간 기둥과 받침대가 있다
+func add_board(area: Rect2, high: float, thick: float, rail: bool = false) -> void:
+	var middle := area.get_center()
+	_part(_box(Vector3(area.size.x, thick, area.size.y)), _papered([20, 9], FLOOR_REPEAT), Vector3(middle.x, high - thick * 0.5, middle.y), true)
+	if not rail:
+		return
+	var wood := _plain(trim, 0.6)
+	_part(_box(Vector3(area.size.x, 0.12, 0.10)), wood, Vector3(middle.x, high - 0.04, area.end.y - 0.02))
+	for index: int in range(2):                    # 벽에서 비스듬히 받친 나무
+		var x := lerpf(area.position.x + 0.35, area.end.x - 0.35, index)
+		_pole(Vector3(x, high - 1.25, -float(shell["z"]) + 0.05), Vector3(x, high - thick, area.end.y - 0.35), 0.08, wood)
 
 
 ## 화면의 한 점이 가리키는 물건의 id. 없으면 0

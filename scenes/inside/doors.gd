@@ -1,9 +1,11 @@
 extends Node
 ## 집에 드나들기. 바깥(surface_view)은 문 앞에서 무엇을 할 수 있는지만 묻고(uses), 들어가면(enter) 나올 때까지 이쪽이 화면을 맡는다.
-##   home  내 행성에 놓은 집. 꾸밀 수 있다     post  별빛 우체국
+##   home  내 행성에 놓은 집. 꾸밀 수 있다     post  별빛 우체국     inn  마을에서 놀러 갈 수 있는 한 채(inn.gd)
 
 const DecorSheet := preload("res://scenes/inside/decor_sheet.gd")
 const BenchSheet := preload("res://scenes/inside/bench_sheet.gd")
+const Inn := preload("res://scenes/inside/inn.gd")
+const Inns := preload("res://src/content/inns.gd")
 const InsideView := preload("res://scenes/inside/inside_view.gd")
 const Props := preload("res://scenes/inside/props.gd")
 const Lookout := preload("res://scenes/surface/lookout.gd")
@@ -23,12 +25,14 @@ const Sfx := preload("res://src/ui/sfx.gd")
 
 const RADIUS := 160.0
 const REACH := 6.0
+const FRONT := 8.0                  ## 마을 집의 한가운데에서 문 앞까지
 const PHOTO := Vector2i(512, 400)
 
 var inside: Control                 ## 지금 들어와 있는 방. 밖이면 null
-var where: Dictionary = {}          ## {"kind": home | post, "id"}
+var where: Dictionary = {}          ## {"kind": home | post | inn, "id"}
 var busy := false                   ## 문을 여닫는 중
 
+var inn: RefCounted                 ## 마을의 집이나 우체국에 들어와 있을 때 그 방의 살림
 var _view: Node3D
 var _session: RefCounted
 var _main: Node
@@ -52,6 +56,11 @@ func _porch(kind: String) -> Vector2:
 	if kind == "post" and _view.world.id == Schema.EARTH and _view.world.landmark != Vector2.INF:
 		var at: Vector2 = _view.world.landmark
 		return at - at.normalized() * (float(_view.world.landmark_radius) + 1.5)
+	if kind == "inn" and _view.garden == null:
+		var home := Inn.open_home(_session, _view.world.id)
+		if home >= 0 and home < _view.world.homes.size():
+			var stood: Transform3D = _view.world.homes[home]["node"].transform
+			return PlanetMap.from_sphere(stood.origin - stood.basis.z.normalized() * FRONT)
 	return Vector2.INF
 
 
@@ -60,7 +69,25 @@ func uses(here: Vector2) -> Array:
 	var porch := _porch("post")
 	if porch != Vector2.INF and here.distance_to(porch) < REACH:
 		return [{"kind": "door", "door": {"kind": "post"}, "words": Say.t("우체국에 들어가기"), "far": here.distance_to(porch) / REACH}]
+	porch = _porch("inn")
+	if porch != Vector2.INF and here.distance_to(porch) < REACH:
+		return [{"kind": "door", "door": {"kind": "inn"}, "words": Say.t("집 안에 들어가기"), "far": here.distance_to(porch) / REACH}]
 	return []
+
+
+## 바깥에서 보이는 이름표. 가까이 왔을 때만
+func pins(here: Vector2) -> Array:
+	var porch := _porch("inn")
+	if porch == Vector2.INF or here.distance_to(porch) > 34.0:
+		return []
+	var home: int = Inns.of(_view.world.id)["home"]
+	var side: Vector2 = porch + (_view.world.homes[home]["door"] as Vector2).orthogonal() * (-5.5 if home % 2 == 0 else 5.5)          # 주인이 선 쪽의 반대
+	return [{"key": "inn", "at": PlanetMap.to_sphere(side.x, side.y, 5.0), "up": PlanetMap.normal_at(porch.x, porch.y), "icon": "door", "words": Say.t("놀러 오세요")}]
+
+
+func porch_way() -> Vector3:
+	var porch := _porch("inn")
+	return PlanetMap.normal_at(porch.x, porch.y)
 
 
 ## 꾸며 둔 집 안. 아직 들어간 적이 없으면 빈 것
@@ -93,6 +120,8 @@ func enter(door: Dictionary) -> void:
 
 
 func _stood() -> Transform3D:
+	if where["kind"] == "inn":
+		return _view.world.homes[Inns.of(_view.world.id)["home"]]["node"].transform
 	return _view.world.symbol.transform if where["kind"] == "post" else _view.garden.things[where["id"]]["stood"]
 
 
@@ -127,20 +156,30 @@ func _open(photo: Image) -> void:
 	busy = false
 	var state: Dictionary = _session.state()
 	var post: bool = where["kind"] == "post"
-	if not post and room().is_empty():
+	var home: bool = where["kind"] == "home"
+	if home and room().is_empty():
 		return
-	var plan: Array = Inside.furnished(PostRoom.ROOM) if post else [room(), state["home"]["designs"]]
+	var place: String = _view.world.id
+	var plan: Array = [room(), state["home"]["designs"]] if home else Inside.furnished(PostRoom.ROOM if post else Inns.of(place))
 	photo.generate_mipmaps()
 	inside = InsideView.new()
-	inside.setup(_main, plan[0]["kind"], {"hero": state["hero"], "helmet": false, "gravity": _view.walker.hero.gravity_scale, "sky": _sky_of(photo), "photo": ImageTexture.create_from_image(photo)})
+	inside.setup(_main, plan[0]["kind"], {"hero": state["hero"], "helmet": false, "gravity": _weight(), "sky": _sky_of(photo), "photo": ImageTexture.create_from_image(photo)})
 	_ui.add_child(inside)
 	if post:
 		_dress_post()
 	inside.sync(plan[0], plan[1])
+	if not home:
+		inn = Inn.new().setup(_main, _session, inside, place)
+		inside.spots = _post_spots() if post else inn.spots()
 	inside.left.connect(leave)
 	inside.used.connect(_on_used)
 	_main.hud.indoors(true, mine())
 	_view.on_inside(true)
+
+
+## 이곳의 무게(지구 = 1). 바깥에서는 걷기 좋게 조금 다듬지만, 방 안에서는 잰 그대로 뛴다
+func _weight() -> float:
+	return _session.worlds.weight(_view.world.id, _session.catalog.get_body(_view.world.id).get("surface_gravity_ms2"))
 
 
 func _dress_post() -> void:
@@ -184,6 +223,7 @@ func _on_used(key: String) -> void:
 		"night": _main.open_tonight()
 		"lost": _main.open_lost()
 		"light": _main.open_light()
+		_: inn.used(key)
 
 
 # ───────────────────────── 꾸미기 ─────────────────────────
@@ -230,6 +270,8 @@ func refresh() -> void:
 		return
 	if where["kind"] == "post":
 		inside.spots = _post_spots()
+	elif where["kind"] == "inn":
+		inside.spots = inn.spots()
 	elif room().is_empty():
 		leave()                        # 그사이에 집이 치워졌다
 	else:
@@ -251,6 +293,7 @@ func _close() -> void:
 	_ui.remove_child(inside)
 	inside.queue_free()
 	inside = null
+	inn = null
 	where = {}
 	_main.hud.indoors(false)
 	_view.on_inside(false)
