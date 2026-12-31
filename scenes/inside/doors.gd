@@ -77,14 +77,17 @@ func kept_clear() -> Array:
 	return out
 
 
-## 여기서 들어갈 수 있는 문 [{kind, door, words, far}]. 문 앞까지 온 것이니 곁에 이웃이 서 있어도 먼저 골라지게, 문을 곱절 가까이 있는 것으로 친다
+## 여기서 들어갈 수 있는 문 [{kind, door, words, far, house}]. 문 앞까지 온 것이니 문을 곱절 가까이 있는 것으로 친다.
+## 곁에 이웃도 서 있으면 집(house)과 이웃 가운데 바라보는 쪽이 먼저다(surface_view.gd 의 _uses)
 func uses(here: Vector2) -> Array:
 	var porch := _porch("post")
 	if porch != Vector2.INF and here.distance_to(porch) < REACH:
-		return [{"kind": "door", "door": {"kind": "post"}, "words": Say.t("우체국에 들어가기"), "far": here.distance_to(porch) / REACH * 0.5}]
+		return [{"kind": "door", "door": {"kind": "post"}, "words": Say.t("우체국에 들어가기"), "far": here.distance_to(porch) / REACH * 0.5,
+				"house": PlanetMap.normal_at(_view.world.landmark.x, _view.world.landmark.y)}]
 	porch = _porch("inn")
 	if porch != Vector2.INF and here.distance_to(porch) < REACH:
-		return [{"kind": "door", "door": {"kind": "inn"}, "words": Say.t("집 안에 들어가기"), "far": here.distance_to(porch) / REACH * 0.5}]
+		return [{"kind": "door", "door": {"kind": "inn"}, "words": Say.t("집 안에 들어가기"), "far": here.distance_to(porch) / REACH * 0.5,
+				"house": (_view.world.homes[Inn.open_home(_session, _view.world.id)]["node"] as Node3D).transform.origin.normalized()}]
 	return []
 
 

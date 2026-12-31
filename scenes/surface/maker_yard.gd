@@ -367,6 +367,7 @@ func ride(to: int, from: int = -1) -> void:
 	if riding:
 		return
 	_main.close_sheet()
+	_walker.stop()                         # 걸어가던 곳이 남아 있으면 저쪽에 내려서 되돌아 걸어간다
 	Sfx.play("whoosh")
 	if from < 0 or Settings.value("calm"):
 		_main.blink(_step_out_at.bind(to), true)
@@ -395,6 +396,7 @@ func _step_out_at(index: int) -> void:
 		_lifting.kill()                    # 저쪽에 내린 다음에 다시 통 속으로 끌려가지 않게
 	riding = false
 	_walker.perch = null
+	_walker.stop()
 	var flat: Vector2 = stops[index]["flat"]
 	var out := (PlanetMap.from_sphere((stops[index]["at"] as Transform3D) * Vector3(0, 0, -1.0)) - flat).normalized()
 	var spot := _aside(flat, out, 6.4)

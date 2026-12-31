@@ -1419,6 +1419,7 @@ func _uses(pressed_ship: bool = false) -> Array:
 	if walker.frozen or _main.sheet() != null:
 		return out
 	out.append_array(doors.uses(walker.flat()))
+	var door: Dictionary = out[0] if not out.is_empty() else {}
 	var state: Dictionary = _session.state()
 	if _session.bond.hunting(state, _place) and walker.distance_to(PlanetMap.normal_at(_buried.x, _buried.y)) <= DIG_REACH:
 		out.append({"kind": "dig", "words": Say.t("여기 파 보기"), "far": -2.0})
@@ -1434,6 +1435,9 @@ func _uses(pressed_ship: bool = false) -> Array:
 			far *= 0.5          # 편지를 받을 이웃은 곱절 가까이 있는 것으로 친다
 		# 첫 편지를 받을 때까지는 국장님이 먼저다
 		var first: bool = _place == Schema.EARTH and not state["first_letter"]
+		# 문 앞에 이웃도 서 있으면 바라보는 쪽이 먼저다. 다가가 마주 본 이웃을 두고 집에 들어가지 않게
+		if not door.is_empty() and walker.turn_to(folk.way_of(near)) < minf(walker.turn_to(door["house"]), PI / 3.0):
+			door["far"] = maxf(door["far"], far + 0.01)
 		out.append({"kind": "talk", "index": near, "words": words, "far": -1.0 if first else far})
 	if garden != null:
 		out.append_array(garden.uses(here))

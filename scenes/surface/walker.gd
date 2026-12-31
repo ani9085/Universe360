@@ -211,6 +211,11 @@ func distance_to(way: Vector3) -> float:
 	return PlanetMap.radius * normal.angle_to(way)
 
 
+## 그쪽을 보려면 돌아야 하는 만큼(라디안)
+func turn_to(way: Vector3) -> float:
+	return heading.angle_to(tangent(way - normal, normal))
+
+
 static func tangent(vector: Vector3, up: Vector3) -> Vector3:
 	var lying := vector - up * vector.dot(up)
 	if lying.length() < 0.0001:

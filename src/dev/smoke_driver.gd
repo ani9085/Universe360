@@ -1494,6 +1494,14 @@ func _at_inn(place: String) -> Control:
 	view.walker.step_aside()
 	await _wait(0.5)
 	_check(_reads("집 안에 들어가기"), "%s: 문 앞에서 들어가기가 보인다(%s, %.1f)" % [place, view._use.get("words", ""), view.walker.flat().distance_to(porch)])
+	var beside: int = view.folk.nearest(view.walker.normal, 10.0)
+	if beside >= 0:                    # 문을 곱절 가깝게 치다가, 다가가 마주 본 이웃을 두고 집에 들어가 버린 적이 있다
+		var facing: Vector3 = view.walker.heading
+		view.walker.heading = view.walker.tangent(view.folk.way_of(beside) - view.walker.normal, view.walker.normal)
+		await _wait(0.1)
+		_check(view._use.get("kind", "") == "talk", "%s: 문 앞에서도 이웃을 바라보면 말 걸기가 먼저다(%s)" % [place, view._use.get("words", "")])
+		view.walker.heading = facing
+		await _wait(0.1)
 	await _press_use()
 	if not _check(await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, 7.0), "%s: 집 안에 들어간다" % place):
 		return null
@@ -4715,9 +4723,9 @@ func _maker_desk() -> void:
 		await _wait(0.3)
 		if index == 3:
 			await _shot("desk_run")
-		if play.mode == "run" and play.at <= maxi(index, 0):
+		if play.mode == "run" and (index == 0 or play.at < index):
 			walker.walk_to(stop["way"])
-			await _until(func() -> bool: return play.mode.is_empty() or play.at > index and index > 0, 4.0)
+			await _until(func() -> bool: return play.mode.is_empty() or index > 0 and play.at >= index, 4.0)
 	_check(await _until(func() -> bool: return _stars_got("run") == 3 and _main.sheet() == null, 4.0), "정거장 넷을 다 돌아오면 별을 받는다")
 	_check(_state()["maker"]["half"] and int(_state()["ship"]["fuel"]) > 9, "400점을 넘으면 연료를 받는다(%d점, 연료 %d)" % [Maker.score(_state()["maker"]), _state()["ship"]["fuel"]])
 	await _wait(0.8)
