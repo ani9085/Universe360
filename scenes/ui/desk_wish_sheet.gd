@@ -1,5 +1,6 @@
 extends "res://scenes/ui/sheet.gd"
 ## 만든이가 들어주는 소원 셋 가운데 하나. 가고 싶은 곳을 고르면 별의 기억에서 엽서를 뽑아 그리로 간다.
+## 지금 빌어도 받을 것이 없는 소원(가득 찬 탱크, 가득 찬 가방)은 까닭을 적어 두고 고르지 못하게 한다.
 
 const Icons := preload("res://src/ui/icons.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
@@ -20,10 +21,14 @@ func setup_wish(main: Node) -> void:
 	var line := Ui.row(24)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(line)
+	var full := {"fuel": Say.t("탱크가 이미 가득 찼어요. 연료를 쓴 다음에 빌 수 있어요."), "armful": Say.t("가방에 빈자리가 없어요. 비운 다음에 빌 수 있어요.")}
 	for one: Array in [["place", "rocket", Say.t("가고 싶은 곳으로"), Say.t("아무리 먼 곳이라도 하얀 구멍을 그 하늘에 열어 줘요. 연료는 들지 않아요.")],
 			["fuel", "fuel", Say.t("연료 가득"), Say.t("탱크를 끝까지 채워 줘요. 지금 %d / %d예요.") % [int(main.session.state()["ship"]["fuel"]), int(main.session.balance.fuel_capacity_for(main.session.state()))]],
 			["armful", "box", Say.t("재료 한 아름"), Say.t("금속과 얼음과 부품을 30씩, 내 행성의 재료도 6개씩 챙겨 줘요.") if not main.session.state()["home"].is_empty() else Say.t("금속과 얼음과 실리콘과 부품을 30씩 챙겨 줘요.")]]:
-		line.add_child(_card(one[0], one[1], one[2], one[3]))
+		var gives: bool = main.session.maker.gives(main.session.state(), one[0])
+		line.add_child(_card(one[0], one[1], one[2], one[3] if gives else full[one[0]]))
+		if not gives:
+			_shut(one[0])
 	var foot := Ui.row(16)
 	body.add_child(foot)
 	_act = Ui.action(Say.t("이걸로 할래요"), func() -> void: _wish(), Ui.HEAD)
@@ -66,9 +71,20 @@ func _card(wish: String, art: String, name_: String, about: String) -> Button:
 	return made
 
 
+## 고를 수 없는 카드. 그림과 이름은 옅게, 까닭은 또렷하게 둔다
+func _shut(wish: String) -> void:
+	var made: Button = _cards[wish][0]
+	made.disabled = true
+	made.focus_mode = Control.FOCUS_NONE
+	(made.get_child(0) as Control).modulate.a = 0.45
+	(_cards[wish][1] as Label).add_theme_color_override("font_color", Ui.INK_SOFT)
+
+
 func pick(wish: String) -> void:
 	picked = wish
 	for one: String in _cards:
+		if _cards[one][0].disabled:
+			continue
 		Ui.mark_chosen(_cards[one][0], one == wish)
 		for words: Label in _cards[one].slice(1):
 			words.add_theme_color_override("font_color", Ui.PAPER if one == wish else Ui.INK)

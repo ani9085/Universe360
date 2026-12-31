@@ -69,6 +69,8 @@ func refresh() -> void:
 	_page.add_child(foot)
 	var ready_: bool = score >= Maker.GOAL and not maker["wished"]
 	var words := Say.t("The Prime Architect가 소원을 하나 들어준대요!") if ready_ else (Say.t("이번 소원은 이루어졌어요. 블랙홀로 다시 떨어지면 새 할 일이 열려요.") if maker["wished"] else Say.t("소원까지 %d점 남았어요.") % (Maker.GOAL - score))
+	if preload("res://src/bond/maker_desk.gd").keeps(maker) and not ready_:
+		words += " " + Say.t("맡아 둔 연료 선물은 탱크에 자리가 나면 드려요.")
 	var told := Ui.para(words, 0.0, Ui.BODY, Ui.INK, )
 	told.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	told.size_flags_vertical = Control.SIZE_SHRINK_CENTER

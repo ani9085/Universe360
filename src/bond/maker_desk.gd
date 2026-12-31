@@ -49,10 +49,12 @@ func _fall(state: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_MODE", Say.t("블랙홀 곁에 있을 때만 할 수 있어요."))
 	var next := state.duplicate(true)
 	var from: String = next["ship"]["body_id"]
+	var message := ""
 	if next["maker"].is_empty():
 		next["maker"] = Maker.blank(from)
 	else:
 		var maker: Dictionary = next["maker"]
+		message = _give_half(next)             # 지난번에 탱크가 가득 차서 맡겨 둔 연료. 새 판으로 바뀌기 전에 준다
 		maker["from"] = from
 		maker["visits"] += 1
 		if maker["wished"]:
@@ -61,7 +63,7 @@ func _fall(state: Dictionary) -> Dictionary:
 	next["ship"]["mode"] = Schema.SURFACE
 	next["lost"]["spent"] = 0
 	Schema.add_log(next, "HOLE", Say.t("블랙홀 너머, 지도에 없는 행성에 떨어졌어요."), Maker.PLACE)
-	return Schema.result(true, "OK", "", next)
+	return Schema.result(true, "OK", message, next)
 
 
 func _mark(state: Dictionary, command: Dictionary) -> Dictionary:
@@ -106,13 +108,26 @@ func _settle(next: Dictionary, before: int, message: String) -> Dictionary:
 	var now := Maker.score(maker)
 	if now > before:
 		message = (message + " " + Say.t("%d점을 얻어 모두 %d점이에요.") % [now - before, now]).strip_edges()
-	if now >= Maker.HALF and not maker["half"]:
-		# 탱크가 가득 차 있으면 선물을 아껴 두었다가 다음에 점수를 얻을 때 준다
-		var put := _fuel(next, Maker.HALF_FUEL)
-		if put > 0:
-			maker["half"] = true
-			message = (message + " " + Say.t("The Prime Architect가 연료 %d만큼을 선물했어요.") % put).strip_edges()
+	message = (message + " " + _give_half(next)).strip_edges()
+	if keeps(maker) and before < Maker.HALF:
+		message = (message + " " + Say.t("연료 탱크가 가득해서, The Prime Architect가 선물을 맡아 두었어요.")).strip_edges()
 	return Schema.result(true, "OK", message, next)
+
+
+## 절반을 넘겼는데 탱크가 가득 차서 맡겨 둔 연료 선물이 있는가
+static func keeps(maker: Dictionary) -> bool:
+	return not maker.is_empty() and Maker.score(maker) >= Maker.HALF and not maker["half"]
+
+
+## 맡아 둔 연료 선물을 탱크에 넣는다. 탱크가 가득 차 있으면 그대로 맡아 둔다
+func _give_half(next: Dictionary) -> String:
+	if not keeps(next["maker"]):
+		return ""
+	var put := _fuel(next, Maker.HALF_FUEL)
+	if put <= 0:
+		return ""
+	next["maker"]["half"] = true
+	return Say.t("The Prime Architect가 연료 %d만큼을 선물했어요.") % put
 
 
 func _wish(state: Dictionary, command: Dictionary) -> Dictionary:
@@ -132,7 +147,8 @@ func _wish(state: Dictionary, command: Dictionary) -> Dictionary:
 				return _error(state, "INVALID_TARGET", Say.t("그곳으로는 데려다줄 수 없어요. 내릴 수 있는 곳을 골라요."))
 			message = _navigation.carry(next, target)
 		"fuel":
-			_fuel(next, _balance.fuel_capacity_for(next))
+			if _fuel(next, _balance.fuel_capacity_for(next)) <= 0:
+				return _error(state, "FULL", Say.t("연료 탱크가 이미 가득 찼어요. 다른 소원을 골라 봐요."))
 			message = Say.t("연료 탱크가 가득 찼어요. 어디까지 가 볼까요?")
 		"armful":
 			var got: Array = []
@@ -152,6 +168,18 @@ func _wish(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _error(state, "INVALID_TARGET", Say.t("소원을 골라 주세요."))
 	Schema.add_log(next, "WISH", message, Maker.PLACE)
 	return Schema.result(true, "OK", message, next)
+
+
+## 이 소원을 지금 빌면 받을 것이 있는가. 없으면 소원 종이에서 고르지 못하게 한다
+func gives(state: Dictionary, wish: String) -> bool:
+	match wish:
+		"fuel":
+			return int(state["ship"]["fuel"]) < _balance.fuel_capacity_for(state)
+		"armful":
+			var stock: Dictionary = {} if state["home"].is_empty() else state["home"]["stock"]
+			return Schema.total(state["ship"]["cargo"]) < _balance.cargo_capacity() \
+					or not state["home"].is_empty() and Ground.order().any(func(stuff: String) -> bool: return int(stock.get(stuff, 0)) < Ground.MOST)
+	return true
 
 
 ## 소원으로 데려다줄 수 있는 곳: 우체국 길이 닿고 내릴 수 있는 곳이면 어디든. 외계행성도 된다

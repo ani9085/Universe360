@@ -4626,6 +4626,11 @@ func _relay() -> void:
 	await _shot("earth_orbit")
 
 
+## 지금 떠 있는 쪽지의 글
+func _slips() -> Array:
+	return _main._toasts.get_children().filter(func(slip: Control) -> bool: return not slip.is_queued_for_deletion() and not slip.get_meta("leaving", false)).map(func(slip: Control) -> String: return slip.get_meta("told")[0])
+
+
 ## 블랙홀 곁에서 더 다가가고 싶은 만큼 당기고, 까만 원을 눌러 숨은 행성으로 떨어진다
 func _fall_in() -> void:
 	_note("■ 블랙홀에 끌려가는 길 (옮김)")
@@ -4644,6 +4649,7 @@ func _fall_in() -> void:
 	await _shot("hole_near")
 	await _click(hole.call())
 	_check(await _until(func() -> bool: return view.fall.step == 2, 2.0) and _state()["ship"]["mode"] == Schema.ORBIT, "한 번 더 다가가면 배가 끌려가지만 아직 돌아 나올 수 있다")
+	_check(preload("res://scenes/cosmos/hole_fall.gd").way_out() in _slips() and Say.t("배의 시계가 조금 느려졌어요. 무거운 것 곁에서는 시간이 천천히 가요.") not in _slips(), "앞의 말은 거두고 돌아 나오는 법을 바로 알려 준다")
 	await _wait(1.2)
 	await _shot("hole_pull")
 	if Touch.on:
@@ -4651,15 +4657,17 @@ func _fall_in() -> void:
 	else:
 		await _wheel(hole.call(), true, 1)
 	await _wait(0.4)
-	_check(view.fall.step == 0, "물러나면 풀려난다")
+	_check(view.fall.step == 0 and preload("res://scenes/cosmos/hole_fall.gd").way_out() not in _slips(), "물러나면 풀려나고 끌려간다는 말도 거둔다")
 	for step: int in range(3):
 		await _wait(1.4)
 		await _click(hole.call())
+	_check(_slips().any(func(words: String) -> bool: return words == Say.t("여기부터는 아무도 본 적이 없어서, 이다음은 지어낸 이야기예요.")) and preload("res://scenes/cosmos/hole_fall.gd").way_out() not in _slips(), "지평선을 넘으면 여기부터 지어낸 이야기라고 바로 알려 준다")
 	_check(await _until(func() -> bool: return _state()["ship"]["body_id"] == Maker.PLACE, 6.0), "세 번째에 지평선을 넘어 숨은 행성에 닿는다")
 	_check(await _landed(), "로켓이 책상 위에 내린다")
 	_check(int(_state()["ship"]["fuel"]) == 9, "떨어지는 데는 연료가 들지 않는다")
 	_check(is_equal_approx(PlanetMap.radius, Maker.RADIUS), "다른 행성보다 두 배 크다")
 	await _wait(1.0)
+	_check(_main.view._pins.is_visible_in_tree() and _main.view._pins._tags.values().any(func(tag: Control) -> bool: return tag.is_visible_in_tree()), "떨어진 다음에도 이름표가 보인다")
 	await _shot("desk_first")
 
 
@@ -4783,6 +4791,10 @@ func _maker_desk() -> void:
 	await _shot("desk_letter")
 	# 첫 소원: 연료 가득
 	_finish_marks()
+	var used: Dictionary = _state()
+	used["ship"]["fuel"] = 12
+	_session().router.restore(used)               # 연료를 쓴 다음이라야 고를 수 있다
+	await _wait(0.2)
 	await _from_board("wish")
 	await _shot("desk_wish")
 	await _tap_cell(_marked("wish", "fuel"))
@@ -4813,6 +4825,8 @@ func _maker_desk() -> void:
 	# 둘째 소원: 가고 싶은 곳으로
 	_finish_marks()
 	await _from_board("wish")
+	_check((_marked("wish", "fuel") as Button).disabled, "탱크가 가득하면 연료 소원은 고를 수 없다")
+	await _shot("desk_wish_full")
 	await _tap_cell(_marked("wish", "place"))
 	await _wait(0.2)
 	await _tap_cell(_marked("act", "wish"))

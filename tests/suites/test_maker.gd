@@ -201,12 +201,27 @@ static func _around(t: RefCounted) -> void:
 	# 탱크가 가득 차 있으면 연료 선물을 아껴 둔다
 	game = _fallen(t)
 	t.fuel(game, game.balance.fuel_capacity_for(game.state()))
+	var told_ := ""
 	for key: String in ["run", "seek", "quiz", "paint"]:
-		game.dispatch({"type": "MAKER_MARK", "key": key, "stars": 3})
+		told_ = game.dispatch({"type": "MAKER_MARK", "key": key, "stars": 3})["message"]
 	t.ok(Maker.score(game.state()["maker"]) >= Maker.HALF and not game.state()["maker"]["half"], "탱크가 가득하면 선물이 남아 있다")
+	t.ok("맡아 두었어요" in told_ and game.maker.keeps(game.state()["maker"]), "선물을 맡아 두었다고 알려 준다")
+	var kept: Dictionary = game.dispatch({"type": "MAKER_PICK", "what": "letters", "index": 1})
+	t.ok(not "맡아" in kept["message"], "맡아 두었다는 말은 한 번만 한다")
+	var again: Dictionary = game.state()
 	t.fuel(game, 5)
 	game.dispatch({"type": "MAKER_PICK", "what": "letters", "index": 0})
 	t.ok(game.state()["maker"]["half"] and int(game.state()["ship"]["fuel"]) > 5, "탱크에 자리가 나면 다음 할 일을 할 때 받는다")
+	# 맡겨 둔 채로 떠났다가 다시 떨어지면, 소원을 빌어 판이 바뀌더라도 받는다
+	for wished: bool in [false, true]:
+		game = _near(t)
+		t.patch(game, func(state: Dictionary) -> void:
+			state["maker"] = again["maker"].duplicate(true)
+			state["maker"]["wished"] = wished
+			state["ship"]["fuel"] = 5)
+		var back: Dictionary = game.dispatch({"type": "HOLE"})
+		t.ok(int(game.state()["ship"]["fuel"]) > 5 and "선물했어요" in back["message"], "다시 떨어지면 맡아 둔 연료를 받는다(소원 %s)" % wished)
+		t.eq(int(game.state()["maker"]["round"]), 2 if wished else 1, "판은 소원을 빈 다음에만 바뀐다")
 
 
 static func _wishes(t: RefCounted) -> void:
@@ -217,7 +232,12 @@ static func _wishes(t: RefCounted) -> void:
 	t.fuel(game, 3)
 	t.eq(game.dispatch({"type": "MAKER_WISH", "wish": "gold"})["code"], "INVALID_TARGET", "없는 소원")
 	t.ok(not game.state()["maker"]["wished"], "잘못 고르면 소원이 남아 있다")
-	t.ok(game.dispatch({"type": "MAKER_WISH", "wish": "fuel"})["ok"], "연료 가득")
+	t.fuel(game, game.balance.fuel_capacity_for(game.state()))
+	t.ok(not game.maker.gives(game.state(), "fuel") and game.maker.gives(game.state(), "place"), "가득 찬 탱크에는 받을 연료가 없다")
+	t.eq(game.dispatch({"type": "MAKER_WISH", "wish": "fuel"})["code"], "FULL", "탱크가 가득하면 연료 소원을 헛쓰지 않는다")
+	t.ok(not game.state()["maker"]["wished"], "그 소원은 그대로 남아 있다")
+	t.fuel(game, 3)
+	t.ok(game.maker.gives(game.state(), "fuel") and game.dispatch({"type": "MAKER_WISH", "wish": "fuel"})["ok"], "연료 가득")
 	t.eq(game.state()["ship"]["fuel"], game.balance.fuel_capacity_for(game.state()), "탱크가 찼다")
 	t.eq(game.dispatch({"type": "MAKER_WISH", "wish": "armful"})["code"], "ALREADY", "소원은 한 판에 하나")
 	# 다시 오면 새 판
@@ -243,6 +263,7 @@ static func _wishes(t: RefCounted) -> void:
 	t.ok(Schema.total(after) == mini(Schema.total(before) + 120, game.balance.cargo_capacity()), "가방이 받는 만큼 담긴다")
 	game = _full(t)
 	t.patch(game, func(state_: Dictionary) -> void: state_["ship"]["cargo"]["metal"] = int(state_["ship"]["cargo"]["metal"]) + game.balance.cargo_capacity() - Schema.total(state_["ship"]["cargo"]))
+	t.ok(not game.maker.gives(game.state(), "armful"), "가득 찬 가방에는 담을 것이 없다")
 	t.eq(game.dispatch({"type": "MAKER_WISH", "wish": "armful"})["code"], "FULL", "가방이 가득 차 있으면 소원을 아껴 준다")
 	t.ok(not game.state()["maker"]["wished"], "소원이 남아 있다")
 

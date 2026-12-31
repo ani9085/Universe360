@@ -410,6 +410,15 @@ func toast(message: String, kind: String = "info") -> void:
 	_put_off(_toasts.show_message(message, kind))
 
 
+## 앞의 말이 벌써 지난 일이 되었을 때(블랙홀에 한 걸음씩 끌려갈 때) 앞의 말을 거두고 차례를 기다리지 않고 알린다.
+func say_now(message: String, instead: Array = []) -> void:
+	for words: String in instead:
+		_toasts.retract(words)
+		_forget(words)
+	if not message.is_empty():
+		_put_off(_toasts.show_message(message))
+
+
 ## 편지가 왔다, 친구가 왔다 같은 소식. 우표첩이나 수첩, 카드를 읽는 동안에는 덮을 때까지 기다린다.
 func news(message: String, kind: String = "info") -> void:
 	if _in_game and _sheet_holds and kind != "error":
@@ -1599,6 +1608,7 @@ func _free_view() -> void:
 	view = null
 	_view_kind = ""
 	Ui.clear(_view_ui)
+	_view_ui.visible = true               # 앞 화면이 감춰 둔 채로 떠났어도(블랙홀에 떨어질 때) 새 화면의 이름표는 보인다
 
 
 func _on_command_done(type: String, ok: bool) -> void:
