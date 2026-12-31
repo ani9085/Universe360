@@ -1847,7 +1847,7 @@ func _tell_next_letter() -> void:
 ## 그사이에 다른 종이를 펼쳤으면 다음 놀이가 끝난 뒤로 미룬다.
 func _send_slip() -> void:
 	await get_tree().create_timer(2.6).timeout
-	if not is_inside_tree() or _landing or _main.overlay_open() or not _session.navigation.postage.stuck(_session.state()):
+	if not is_inside_tree() or _landing or _main.sheet() != null or _main.overlay_open() or not _session.navigation.postage.stuck(_session.state()):
 		return
 	_session.dispatch({"type": "READ_SLIP", "slip": "neighbour"})
 	var sheet := ChiefSlip.new()
@@ -1864,6 +1864,7 @@ func _send_slip() -> void:
 ## 주소가 지워진 편지를 처음 맡기거나 빛 우체통을 알려 준다. 여기서 전할 편지가 없고 한동안 아무 일이 없을 때 국장님이 쪽지를 보낸다.
 func _offer(delta: float) -> void:
 	var busy: bool = _use.get("kind", "") not in ["", "ship", "place"]      # 분류대나 돌림판 앞에 서서 막 누르려는 참이면 끼어들지 않는다
+	busy = busy or _main.sheet() != null           # 춤, 꾸미기, 달리기처럼 걸으며 쓰는 종이도 밀어내지 않는다(2027-01-01, 춤을 배우는 도중에 끼어들었다)
 	if busy or _landing or _digging or _talking >= 0 or _main.overlay_open() or _main.duel != null or _session.just_for_fun or _session.visiting():
 		_idle = 0.0
 		return

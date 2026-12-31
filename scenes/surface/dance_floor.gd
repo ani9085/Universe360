@@ -52,6 +52,8 @@ func setup(view: Node3D, main: Node, place: String) -> void:
 
 ## G: 춤판을 열거나, 이미 추고 있으면 다음 춤으로 넘어간다. with: 함께 추자고 부른 이웃
 func open(with: int = -1) -> void:
+	if _covered():
+		stop()
 	if not id.is_empty():
 		next(1)
 		return
@@ -103,6 +105,11 @@ func stop() -> void:
 		friend["node"].stop_dance()
 	_main.link.move(-1, -1)
 	_sheet = null
+
+
+## 춤 종이가 다른 종이에 밀려났는가(추다가 우표첩이나 기지 종이를 폈다). 밀려난 종이는 이미 없으므로 부르지 않고 그만 춘다
+func _covered() -> bool:
+	return not id.is_empty() and _main.sheet() != _sheet
 
 
 ## 아는 춤: 이곳의 춤(배웠으면), 내 춤, 그 밖에 배운 춤
@@ -255,6 +262,8 @@ func _strike(dance: String) -> void:
 # ───────────────────────── 매 프레임 ─────────────────────────
 
 func update(delta: float) -> void:
+	if _covered():
+		stop()
 	if id.is_empty():
 		_idle_about(delta)
 		return

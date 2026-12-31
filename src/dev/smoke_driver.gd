@@ -670,6 +670,7 @@ func _demo() -> void:
 	_check(await _until(func() -> bool: return _main._in_game and str(_main._view_kind).begins_with("surface"), 6.0), "다시 켜도 이어진다")
 	_check(_session().missions.current(_state())["id"] == "show:demo", "다시 켜면 끝 장면을 다시 볼 수 있다")
 	_check(int(_state()["mail"]) == Demo.LETTERS, "전한 편지는 세 통으로 남는다")
+	await _visit_inn()                         # 여기부터는 상태를 옮겨 놓고 본다. 체험판에서도 지도를 접으면 방으로 돌아온다
 
 
 ## 앞서 다른 판(체험판)으로 하던 여행을 이어받는가. 저장을 지우지 않고 켠다(tools/takeover_check.sh).
@@ -1610,6 +1611,10 @@ func _visit_inn() -> void:
 	if inside == null:
 		return
 	await _shot("inn")
+	await _map_and_back("토끼집 아래층")
+	inside = _main.view.doors.inside
+	if inside == null:
+		return
 	for key: String in ["host", "thing", "loft"]:
 		var spot: Dictionary = inside.spots.filter(func(one: Dictionary) -> bool: return one["key"] == key)[0]
 		if Touch.on:                      # 이름표를 손가락으로 누른다
@@ -3666,6 +3671,21 @@ func _dance() -> void:
 	await _hold(KEY_W, 0.4)
 	_check(view.floor_.id.is_empty() and _main.sheet() == null and view.walker.hero.dancing().is_empty(), "걸으면 춤을 그친다")
 	await _wait(0.6)
+	# 추다가 다른 종이를 펴면 춤은 거기서 끝난다. 밀려난 춤 종이를 계속 부르면 내보낸 게임은 꺼진다
+	await _key(KEY_G)
+	await _wait(0.5)
+	await _key(KEY_B)
+	await _wait(0.8)
+	_check(_main.sheet() != null and not _main.sheet().has_method("show_steps") and view.floor_.id.is_empty() and view.walker.hero.dancing().is_empty(), "추다가 우표첩을 펴면 춤이 끝난다")
+	_main.close_sheet()
+	await _wait(0.6)
+	if preload("res://src/content/light_mail.gd").first(_state()):
+		view.walker.put(view.walker.flat() + Vector2(0, 45), Vector2(0, 1))
+		view.walker.step_aside()
+		_check(await _until(func() -> bool: return _main.sheet() != null and _reads("이제 빛 편지를 부칠 수 있어요."), 12.0), "이웃에게서 떨어져 한가해지면 국장님이 빛 편지를 알려 준다")
+		await _shot("light_slip")
+		await _press("나중에 볼게요")
+		await _wait(0.6)
 
 
 func _hidden() -> void:
