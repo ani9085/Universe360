@@ -35,6 +35,9 @@ const TALK_HEM := 0.02           ## 턱과 종이 사이에 남기는 빈 곳
 const GLANCE_FAR := 2.5           ## 이웃이 가리킨 산을 볼 때 카메라의 거리(산 반지름의 몇 배)
 const ELBOW := 5.2                ## 이웃을 뚫고 지나가지 않게 두는 틈
 const SLIM := 0.6                 ## 사방이 막혔을 때만 이웃 곁의 틈을 이만큼으로 줄여 비집고 나온다
+const CRUMB := 4.0                ## 걸어온 자리를 이만큼(m)마다 하나씩 기억한다
+const CRUMBS := 18
+const POCKET := 500               ## 이보다 적은 칸을 살피고 길이 없다면 좁은 곳에 들어와 있는 것이다
 const JAM := 6.0                  ## 이만큼(m) 걸으려 했는데 그 절반도 못 벗어났으면 끼인 것으로 본다
 
 var hero: Node3D
@@ -98,6 +101,8 @@ var _on_ring := false            ## 그 길목을 하나씩 밟는 중이다. �
 var _finder: RefCounted
 var _look_wait := 0.0
 var _planned := false            ## 걸려서 길을 새로 찾아 본 적이 있는가
+var _crumbs: Array = []          ## 걸어온 자리(단위 벡터). 뒤가 가까운 자리다
+var _closed := 0                 ## 이번 걸음에서 못 지나가는 칸을 적고 길을 다시 찾은 횟수
 var _stuck := 0.0                ## 걸린 채로 걸으려 한 길이(m)
 var _stuck_at := INF
 var _side := 0                   ## 막힌 것을 어느 쪽으로 돌아가는 중인가. 1 왼쪽, -1 오른쪽, 0 막힌 것이 없음
@@ -276,6 +281,7 @@ func walk_to(way: Vector3, done: Callable = Callable()) -> void:
 	_exit_left = 0.0
 	_mark = Vector3.INF
 	_planned = false
+	_closed = 0
 	_stuck = 0.0
 	_stuck_at = INF
 	_on_ring = not _ring.is_empty() and _ring.back().is_equal_approx(way)
@@ -371,7 +377,7 @@ func update(delta: float) -> void:
 						_stuck = 0.0
 					else:
 						_stuck += length
-						if _stuck > JAM * 2.0:
+						if _stuck > JAM * 2.0 and not _reroute():
 							var given_up := goal_done
 							stop()
 							if given_up.is_valid():
@@ -452,10 +458,19 @@ func _is_jammed(length: float) -> bool:
 	return _tried > JAM
 
 
-## 끼었을 때 빠져나올 궁리를 한다. 먼저 여태 돌던 쪽을 버리고 반대쪽으로 돌아 나오고, 그래도 끼면 둘레를 더듬는다. 더 해 볼 것이 없으면 false.
+## 끼었을 때 빠져나올 궁리를 한다. 이웃 탓이 아니면 지도를 펴서 돌아갈 길을 찾고, 다음에는 여태 돌던 쪽을 버리고 반대쪽으로 돌아 나오고,
+## 그래도 끼면 둘레를 더듬는다. 더 해 볼 것이 없으면 false.
 func _turn_back() -> bool:
 	if distance_to(goal) < 14.0 and _push_out(goal).angle_to(goal) * RADIUS > 0.1:
 		return false                  # 이웃 곁이나 집 안을 눌러 다 온 것이다. 더 다가갈 수 없는 것이지 끼인 것이 아니다
+	if not _planned and not _beside_folk():
+		_planned = true               # 나무가 빽빽하면 한 걸음 물러설 때마다 길이 트인 듯 보여 두 걸음 사이를 끝없이 오간다
+		_plan(true)
+		if not _route.is_empty():
+			_side = 0
+			_back = 0
+			_mark = Vector3.INF
+			return true
 	if _side == 0 or _back != 0:
 		return _feel_around()
 	_side = -_side
@@ -530,6 +545,36 @@ func _plan(must: bool) -> void:
 		_route = _finder.find(normal, goal, walls, true)
 	if _route.is_empty() and (must or not _finder.is_open(normal, goal)):
 		_route = _finder.find(normal, goal, walls)
+		if _route.is_empty() and _finder.looked < POCKET:
+			_route = _walk_back()
+
+
+## 나무와 물 사이 좁은 띠에서는 칸으로 나눈 길 찾기가 길을 못 본다. 걸어온 자리를 되밟아 나가다가 길이 보이는 곳부터 잇는다.
+func _walk_back() -> Array:
+	var back: Array = []
+	for index: int in range(_crumbs.size() - 1, -1, -1):
+		back.append(_crumbs[index])
+		if back.size() % 3 != 0 and index != 0:
+			continue
+		var found: Array = _finder.find(_crumbs[index], goal, walls)
+		if not found.is_empty():
+			return back + found
+		if _finder.looked >= POCKET:
+			break                     # 트인 곳에서도 길이 없다. 정말 못 가는 곳이다
+	return []
+
+
+## 길목을 따라가다 걸렸다. 가는 물줄기가 칸 사이로 지나는 곳이면 그 칸을 막고 길을 다시 찾는다. 세 번까지만 해 본다.
+func _reroute() -> bool:
+	if _closed >= 3 or _route.is_empty() or _beside_folk():
+		return false
+	_closed += 1
+	_finder.close((normal + tangent((_route[0] as Vector3) - normal, normal) * 3.0 / RADIUS).normalized())
+	_plan(true)
+	_look_wait = 1.5                  # 지름길은 듬성듬성 살피므로 가는 물줄기를 놓친다. 벗어날 때까지 길목을 하나씩 밟는다
+	_stuck = 0.0
+	_stuck_at = INF
+	return not _route.is_empty()
 
 
 ## solid: 들어갈 수 없는 속(각), spare: 넉넉히 비켜 갈 틈(m). 갈 곳이 그 틈 안에 있으면 틈을 줄인다.
@@ -587,6 +632,17 @@ func _light_lamp(delta: float) -> void:
 	_lamp.global_position = hero.global_position + normal * SIZE * (2.2 if dancing else 3.0) + behind * SIZE * (3.4 if dancing else 1.6)
 
 
+func _drop_crumb() -> void:
+	var gap := INF if _crumbs.is_empty() else RADIUS * (_crumbs.back() as Vector3).angle_to(normal)
+	if gap < CRUMB:
+		return
+	if gap > CRUMB * 4.0:
+		_crumbs.clear()               # 걸어서 온 것이 아니다(놀이터, 별문, 뛰어넘기)
+	_crumbs.append(normal)
+	if _crumbs.size() > CRUMBS:
+		_crumbs.pop_front()
+
+
 func _step(way: Vector3, length: float) -> void:
 	var before := normal
 	heading = way
@@ -608,6 +664,7 @@ func _step(way: Vector3, length: float) -> void:
 	var moved := RADIUS * before.angle_to(normal)
 	walked += moved
 	_stride += moved
+	_drop_crumb()
 	if _stride > 5.2 and not hero.is_hopping():
 		_stride = 0.0
 		_leave_print()

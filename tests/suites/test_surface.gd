@@ -13,6 +13,12 @@ const SurfaceView := preload("res://scenes/surface/surface_view.gd")
 const DanceFloor := preload("res://scenes/surface/dance_floor.gd")
 
 const STEP := 0.5              ## 한 번에 걷는 거리(m)
+## 예전 걸음으로는 못 나오던 자리 [씨앗, 곳, [[떠난 자리, 누른 자리]]]
+const WOODS: Array = [
+	[844459, "exo:Kepler-186 f", [[Vector2(-76.1, -95.0), Vector2(-61.3, -9.23)], [Vector2(-74.3, -97.1), Vector2(141.71, 84.82)], [Vector2(-72.0, -102.3), Vector2(-61.3, -9.23)]]],
+	[5032, "exo:tau Cet f", [[Vector2(-23, 99), Vector2(-24, 67)], [Vector2(98, 191), Vector2(-33, 69)], [Vector2(48, 182), Vector2(6, -34)]]],
+	[5023, "psr1257.c", [[Vector2(-160, -168), Vector2(208, -11)]]],
+]
 
 
 static func run(t: RefCounted) -> void:
@@ -30,6 +36,7 @@ static func run(t: RefCounted) -> void:
 	_arrive_together(t)
 	_hop_again(t)
 	_step_aside(t)
+	_out_of_woods(t)
 	_round_dancer(t)
 
 
@@ -276,6 +283,42 @@ static func _step_aside(t: RefCounted) -> void:
 			steps += 1
 		t.ok(steps * STEP < 45.0 and walker.distance_to(who) < 13.0, "씨앗 %d: %.0f m만 걷고 이야기한다(이웃까지 %.1f m)" % [case[0], steps * STEP, walker.distance_to(who)])
 		walker.free()
+		world.free()
+
+
+## 이웃 뒤편 숲에서 먼 이웃을 누르면 나무 사이에서 두 걸음을 끝없이 오가거나 꼼짝하지 않았다(2026-12-31, 케플러-186 f 와 물가의 좁은 띠).
+static func _out_of_woods(t: RefCounted) -> void:
+	t.suite("surface — 나무가 빽빽한 곳과 좁은 물가에서도 길을 찾아 나온다")
+	for action: String in ["u360_left", "u360_right", "u360_back", "u360_forward", "u360_turn_left", "u360_turn_right", "u360_jump"]:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+	var kepler := "exo:Kepler-186 f"
+	var shy := Vector2(-68.0, -94.0)       # 곁에 서 있는 둘째 이웃
+	for case: Array in WOODS:
+		var game: RefCounted = t.session(case[0], false)
+		t.teleport(game, case[1])
+		var land: Dictionary = game.state()["colonies"][case[1]]
+		var world := WorldScene.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(world)
+		world.build(case[1], {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()}, {"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		for trip: Array in case[2]:
+			var walker: Node3D = Walker.new()
+			(Engine.get_main_loop() as SceneTree).root.add_child(walker)
+			walker.setup(world, "haru", {"helmet": true, "gravity": 1.0})
+			walker.set_walls(world.walls() + [{"flat": Vector2.ZERO, "radius": 4.2}])
+			if case[1] == kepler:
+				walker.company = [PlanetMap.normal_at(shy.x, shy.y)]
+			walker.put(trip[0], Vector2(0, 1))
+			walker.normal = walker._push_out(walker.normal)
+			var goal := PlanetMap.normal_at(trip[1].x, trip[1].y)
+			walker.walk_to(goal)
+			var straight: float = walker.distance_to(goal)
+			var time := 0.0
+			while time < 25.0 and walker.goal != Vector3.INF and walker.distance_to(goal) > 9.0:
+				walker.update(1.0 / 30.0)
+				time += 1.0 / 30.0
+			t.ok(walker.distance_to(goal) <= 9.0, "%s %s → %s: %.0f m 떨어진 곳에 %.1f초 만에 닿는다(남은 %.0f m)" % [case[1], trip[0], trip[1], straight, time, walker.distance_to(goal)])
+			walker.free()
 		world.free()
 
 
