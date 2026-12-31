@@ -27,6 +27,7 @@ const Sfx := preload("res://src/ui/sfx.gd")
 
 const REACH := 6.0
 const CLEAR := 4.2                  ## 문 앞에서 이웃이 비켜서는 거리
+const PATH := 6.0                   ## 착륙장 쪽에서 문이 보이게, 문 앞에서 이만큼 나온 길목도 비운다
 const FRONT := 8.0                  ## 마을 집의 한가운데에서 문 앞까지
 const PHOTO := Vector2i(512, 400)
 
@@ -40,6 +41,7 @@ var _view: Node3D
 var _session: RefCounted
 var _main: Node
 var _ui: Control
+var _window: Image                  ## 지금 방의 창에 걸린 풍경
 
 
 func setup(view: Node3D, session: RefCounted, main: Node, ui: Control) -> void:
@@ -72,8 +74,10 @@ func kept_clear() -> Array:
 	var out: Array = []
 	for kind: String in ["post", "inn"]:
 		var porch := _porch(kind)
-		if porch != Vector2.INF:
-			out.append({"normal": PlanetMap.normal_at(porch.x, porch.y), "angle": CLEAR / PlanetMap.radius, "near": cos(CLEAR / PlanetMap.radius)})
+		if porch == Vector2.INF:
+			continue
+		for spot: Vector2 in [porch] if kind == "inn" else [porch, porch - porch.normalized() * PATH]:
+			out.append({"normal": PlanetMap.normal_at(spot.x, spot.y), "angle": CLEAR / PlanetMap.radius, "near": cos(CLEAR / PlanetMap.radius)})
 	return out
 
 
@@ -93,17 +97,51 @@ func uses(here: Vector2) -> Array:
 
 ## 바깥에서 보이는 이름표. 가까이 왔을 때만
 func pins(here: Vector2) -> Array:
+	var hall := _porch("post")
+	if hall != Vector2.INF and here.distance_to(hall) < 34.0:
+		var door: Vector3 = _view.world.symbol.transform * Vector3(0.0, 2.2, -2.3)
+		return [{"key": "hall", "slide": true, "at": door, "up": door.normalized(), "icon": "door", "words": Say.t("들어가기")}]
 	var porch := _porch("inn")
 	if porch == Vector2.INF or here.distance_to(porch) > 34.0:
 		return []
 	var home: int = Inns.of(_view.world.id)["home"]
 	var side: Vector2 = porch + (_view.world.homes[home]["door"] as Vector2).orthogonal() * (-5.5 if home % 2 == 0 else 5.5)          # 주인이 선 쪽의 반대
-	return [{"key": "inn", "at": PlanetMap.to_sphere(side.x, side.y, 5.0), "up": PlanetMap.normal_at(porch.x, porch.y), "icon": "door", "words": Say.t("놀러 오세요")}]
+	return [{"key": "inn", "slide": true, "at": PlanetMap.to_sphere(side.x, side.y, 5.0), "up": PlanetMap.normal_at(porch.x, porch.y), "icon": "door", "words": Say.t("놀러 오세요")}]
 
 
-func porch_way() -> Vector3:
-	var porch := _porch("inn")
+## 누르면 걸어가서 들어가는 것 [글쇠, 자리, 높이, 반지름]. 우체국은 파란 문만 문이고, 지붕과 간판은 '이곳은' 이야기다.
+## 마을 집은 따로 읽을 이야기가 없으므로 집을 통째로 문으로 친다
+func bodies() -> Array:
+	if _porch("post") != Vector2.INF:
+		return [["hall", PlanetMap.from_sphere(_view.world.symbol.transform * Vector3(0.0, 0.3, -2.0)), 5.0, 2.4]]
+	if _porch("inn") != Vector2.INF:
+		return [["inn", PlanetMap.from_sphere((_view.world.homes[Inns.of(_view.world.id)["home"]]["node"] as Node3D).transform.origin), 8.0, 4.0]]
+	return []
+
+
+func porch_way(kind: String) -> Vector3:
+	var porch := _porch(kind)
 	return PlanetMap.normal_at(porch.x, porch.y)
+
+
+## 방 안에서 지도를 펴면 바깥까지 통째로 치워진다. 접었을 때 그 방 그 자리로 돌아올 수 있게 적어 둔다
+func mark_map() -> Dictionary:
+	if inside == null or busy:
+		return {}
+	return {"where": where.duplicate(true), "photo": _window, "at": inside.mark_place()}
+
+
+## 지도를 접었다. 문을 여닫는 장면 없이 있던 자리에 다시 선다
+func fold_map(step: Dictionary) -> void:
+	where = step["where"]
+	if where["kind"] == "home" and (_view.garden == null or not _view.garden.things.has(where["id"])):
+		where = {}                     # 지도를 보던 사이에 집이 치워졌다
+		return
+	_open(step["photo"])
+	if inside == null:
+		where = {}
+		return
+	inside.take_place(step["at"])
 
 
 ## 꾸며 둔 집 안. 아직 들어간 적이 없으면 빈 것
@@ -186,7 +224,9 @@ func _open(photo: Image) -> void:
 		return
 	var place: String = _view.world.id
 	var plan: Array = [room(), state["home"]["designs"]] if home else Inside.furnished(PostRoom.ROOM if post else Inns.of(place))
-	photo.generate_mipmaps()
+	if not photo.has_mipmaps():
+		photo.generate_mipmaps()
+	_window = photo
 	inside = InsideView.new()
 	inside.setup(_main, plan[0]["kind"], {"hero": state["hero"], "helmet": false, "gravity": _weight(), "sky": _sky_of(photo), "photo": ImageTexture.create_from_image(photo)})
 	_ui.add_child(inside)
@@ -327,6 +367,7 @@ func _close() -> void:
 	_ui.remove_child(inside)
 	inside.queue_free()
 	inside = null
+	_window = null
 	inn = null
 	if visit != null and _view.guest != null:                  # 손님도 문 앞으로 나온다
 		_view.guest.step_out(_stood())

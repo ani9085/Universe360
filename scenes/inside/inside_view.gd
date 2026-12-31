@@ -527,6 +527,28 @@ func stand_up() -> void:
 	_stand()
 
 
+## 지도를 펴기 전에 있던 자리. 앉아 있었으면 그 가구, 다락에 있었으면 다락
+func mark_place() -> Dictionary:
+	return {"flat": flat, "heading": heading, "up": on_deck(), "seat": seat, "side": _my_side}
+
+
+## 적어 둔 자리에 다시 선다. 그사이에 가구가 옮겨졌으면 가까운 빈자리에 선다
+func take_place(at: Dictionary) -> void:
+	heading = at["heading"]
+	height = float(deck["high"]) if at["up"] and not deck.is_empty() else 0.0
+	flat = at["flat"]
+	if on_deck():
+		if not (deck["area"] as Rect2).has_point(flat):
+			height = 0.0
+	if not on_deck() and not _roomy(flat):
+		flat = _nearest_free(flat)
+	_stand()
+	if at["seat"] != 0 and scene.nodes.has(at["seat"]):
+		_my_side = at["side"]
+		seat = at["seat"]
+		_place_on_seat()
+
+
 func _stand() -> void:
 	var ground := _ground(flat)
 	hero.transform = Transform3D(Basis(Vector3.UP, heading), Vector3(flat.x, height, flat.y))

@@ -91,8 +91,9 @@ func setup(world: Node3D, place: String, neighbours: Array) -> void:
 		var home: Dictionary = world.homes[index]
 		var spot: Vector2 = home["flat"] + home["door"] * 10.5 + home["door"].orthogonal() * (2.4 if index % 2 == 0 else -2.4)
 		if place == "sol.earth" and index == 0 and world.landmark != Vector2.INF:
-			# 국장님은 우체국 앞을 지킨다.
-			spot = world.landmark - world.landmark.normalized() * 16.0
+			# 국장님은 우체국 문 옆을 지킨다. 문 바로 앞에 서면 문을 눌러도 말 걸기가 된다
+			var out: Vector2 = -world.landmark.normalized()
+			spot = world.landmark + out * 15.0 - out.orthogonal() * 7.5
 		_add(figure_of(place, index, neighbours[index]), neighbours[index]["name"], spot, home["door"])
 
 

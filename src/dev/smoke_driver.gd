@@ -317,6 +317,8 @@ func _reads(words: String) -> bool:
 
 func _text_of(button: BaseButton) -> String:
 	var all := (str(button.get("text")) if "text" in button else "") + " " + button.tooltip_text
+	if Touch.on and "words" in button:                   # 손가락으로 쓰는 화면에는 말풍선이 없고, 도구의 이름은 그려 넣은 글이다
+		all += " " + str(button.get("words"))
 	for child: Node in button.find_children("*", "Label", true, false):
 		all += " " + (child as Label).text
 	return all
@@ -1347,12 +1349,12 @@ func _go_inside() -> void:
 	await _shot("outside_again")
 	if await _go_in_house(id):
 		_check(str(view.doors.room()) == kept, "다시 들어가면 꾸민 그대로다")
-		await _key(KEY_M)                                   # 집 안에서 지도를 편다
-		await _wait(1.6)
-		_check(_main.map_open(), "집 안에서도 지도를 편다")
-		await _key(KEY_M)
-		await _wait(1.6)
-		_check(not _main.map_open() and _main.view.doors.inside == null and _main.hud._map_tool.visible, "지도를 접으면 집 밖이다")
+		view.doors.inside.sit_on(view.doors.room()["items"].filter(func(item: Dictionary) -> bool: return preload("res://src/content/goods.gd").seat_of(preload("res://src/home/rooms.gd").design_of(view.doors.inside.scene.designs, item["design"])) > 0.0)[0]["id"])
+		await _wait(0.3)
+		await _map_and_back("내 집")
+		_check(_main.view.doors.mine() and str(_main.view.doors.room()) == kept, "지도를 접은 다음에도 내 집을 꾸밀 수 있다")
+		_main.view.doors.inside.stand_up()
+		await _wait(0.2)
 	_check(Schema.validate_state(_state()).is_empty(), "저장할 수 있는 상태다: %s" % Schema.validate_state(_state()))
 
 
@@ -1362,6 +1364,29 @@ func _with_meta(under: Node, key: String, value: Variant) -> Control:
 			return node
 	_check(false, "%s %s 찾기" % [key, value])
 	return under
+
+
+## 방 안에서 지도를 폈다가 접으면 그 방의 그 자리다. 글쇠로 한 번, '지도 접기' 단추로 한 번
+func _map_and_back(name_: String) -> void:
+	var room: Dictionary = _main.view.doors.where.duplicate()
+	var at: Dictionary = _main.view.doors.inside.mark_place()
+	for by_key: bool in [true, false]:
+		await _key(KEY_M)
+		_check(await _until(func() -> bool: return _main.map_open() and _main.view.has_method("go_stop"), 4.0), "%s: 방 안에서 지도를 편다" % name_)
+		await _wait(1.4)
+		await _shot("room_map")
+		if by_key:
+			await _key(KEY_ESCAPE)
+		else:
+			await _press(Say.t("지도 접기"))
+		_check(await _until(func() -> bool: return not _main.map_open() and _main.view.get("doors") != null, 4.0), "%s: 지도를 접는다" % name_)
+		await _wait(0.8)
+		var doors: Node = _main.view.doors
+		if not _check(doors.inside != null and doors.where == room and not doors.busy, "%s: 지도를 접으면 그 방 안이다" % name_):
+			return
+		var now: Dictionary = doors.inside.mark_place()
+		_check((now["flat"] as Vector2).distance_to(at["flat"]) < 0.3 and now["up"] == at["up"] and now["seat"] == at["seat"], "%s: 있던 자리 그대로다 %s → %s" % [name_, at, now])
+		_check(not _main.view._pins.visible and not _main.hud._task.visible and get_tree().root.disable_3d, "%s: 바깥 이름표가 방을 가리지 않는다" % name_)
 
 
 ## 집 앞에 서서 들어간다
@@ -1435,6 +1460,41 @@ func _post_hall() -> void:
 	await _wait(0.6)
 	var view: Node3D = _main.view
 	var porch: Vector2 = view.doors._porch("post")
+	# 국장님과 문을 번갈아 누른다. 멀리서 눌러도 각각 말 걸기와 들어가기다
+	for round_: int in range(2):
+		view.walker.put(porch - porch.normalized() * 17.0, porch.normalized())
+		view.walker.step_aside()
+		await _wait(1.2)
+		var chief: Node3D = view.folk.people[0]["node"]
+		var body: Vector2 = view.walker.camera.unproject_position(chief.global_position + chief.global_position.normalized() * chief.scale.x * 1.1)
+		_check(view._body_at(body) == "n0", "국장님의 몸이 국장님으로 눌린다(%s)" % view._body_at(body))
+		await _click(body)
+		_check(await _until(func() -> bool: return _main.sheet() != null and _main.sheet().get("_acts") != null, 10.0), "국장님을 누르면 이야기를 나눈다")
+		await _wait(0.6)
+		_main.close_sheet()
+		await _wait(0.6)
+		var symbol: Transform3D = view.world.symbol.transform
+		var door := Vector2.INF
+		for side: float in [0.0, 7.0, -7.0, 11.0, -11.0]:          # 지나가던 이웃이 문을 가리고 서 있으면 조금 옆에서 누른다
+			view.walker.put(porch - porch.normalized() * 17.0 + porch.normalized().orthogonal() * side, porch.normalized())
+			view.walker.step_aside()
+			await _wait(1.2)
+			door = view.walker.camera.unproject_position(symbol * Vector3(0.0, 1.1, -2.0))
+			if view._body_at(door) == "hall":
+				break
+		var sign_: Vector2 = view.walker.camera.unproject_position(symbol * Vector3(0.0, 3.6, -2.2))
+		_check(view._body_at(sign_) == "place", "지붕 쪽을 누르면 이곳 이야기다(%s)" % view._body_at(sign_))
+		var tag: Control = view._pins._tags.get("hall")
+		_check(tag != null and tag.is_visible_in_tree(), "문에 '들어가기' 이름표가 있다")
+		if round_ == 0:
+			await _shot("hall_pin")
+		_check(view._body_at(door) == "hall", "파란 문은 문으로 눌린다(%s)" % view._body_at(door))
+		await _click(door if round_ == 0 else tag.get_global_rect().get_center())
+		if not _check(await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, 12.0), "문을 누르면 걸어가서 들어간다"):
+			return
+		await _wait(0.4)
+		view.doors.leave()
+		_check(await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 6.0), "다시 나온다")
 	view.walker.put(porch - porch.normalized() * 1.0, porch.normalized())
 	view.walker.step_aside()
 	await _wait(0.6)
@@ -1443,9 +1503,16 @@ func _post_hall() -> void:
 	await _press_use()
 	if not _check(await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, 6.0), "우체국 안에 들어간다"):
 		return
-	var inside: Control = view.doors.inside
 	await _wait(0.8)
 	await _shot("hall")
+	view.doors.inside.walk_to(Vector2(1.2, 0.6))
+	await _wait(1.2)
+	await _map_and_back("우체국")
+	await _shot("hall_back")
+	view = _main.view
+	var inside: Control = view.doors.inside
+	if inside == null:
+		return
 	for spot: Dictionary in inside.spots:
 		inside.walk_to(spot["at"])
 		await _wait(0.1)
@@ -1548,6 +1615,11 @@ func _visit_inn() -> void:
 		_main.close_sheet()
 		await _wait(0.4)
 	_check(inside.on_deck() and not inside.airborne(), "다락 위에 서 있다")
+	await _map_and_back("토끼집 다락")
+	await _shot("inn_back")
+	inside = _main.view.doors.inside
+	if inside == null:
+		return
 	await _key(KEY_SPACE)
 	_check(await _until(func() -> bool: return inside.airborne(), 0.5), "다락에서도 뛴다")
 	_check(await _until(func() -> bool: return not inside.airborne(), 5.0) and inside.on_deck(), "다락에 도로 내려선다")

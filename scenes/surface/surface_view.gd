@@ -300,7 +300,9 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 			walker.frozen = _main.overlay_open()
 			for index: int in range(mini(_friends.size(), map_step["friends"].size())):
 				_friends[index]["way"] = walker.beside_walls(map_step["friends"][index])
-			if map_step["help"]:
+			if not map_step["room"].is_empty():
+				doors.fold_map(map_step["room"])
+			elif map_step["help"]:
 				_show_help()
 			map_step = {}
 			return
@@ -321,6 +323,7 @@ func under_map() -> Dictionary:
 		return {}
 	var step: Dictionary = walker.mark_map()
 	step["place"] = _place
+	step["room"] = doors.mark_map()
 	step["help"] = _main.hud.help_shown()
 	step["walls"] = walker.walls
 	step["folk"] = folk.mark_map()
@@ -1565,7 +1568,8 @@ func _show_pins() -> void:
 			pins.append({"key": "road", "at": PlanetMap.to_sphere(world.road_door.x, world.road_door.y, 14.5), "up": PlanetMap.normal_at(world.road_door.x, world.road_door.y), "words": Games.name_of("starroad")})
 		if _gate != null and walker.flat().distance_to(world.gate) < 40.0:
 			pins.append({"key": "gate", "at": _gate.transform * Vector3(0.0, Stargate.TALL + 0.35, 0.0), "up": PlanetMap.normal_at(world.gate.x, world.gate.y), "words": Say.t("별문")})
-		pins.append_array(doors.pins(walker.flat()))
+		if not starting:
+			pins.append_array(doors.pins(walker.flat()))
 		if garden != null:
 			pins.append_array(garden.pins(walker))
 			pins.append_array(guest.pins(walker))
@@ -2390,8 +2394,8 @@ func _walk_to_pin(key: String) -> bool:
 		_walk_and_use(PlanetMap.normal_at(world.mat.x, world.mat.y), "bundle")
 	elif key == "rack" and _rack != null:
 		_walk_and_use(world.rack_at.origin.normalized(), "rack")
-	elif key == "inn":
-		_walk_and_use(doors.porch_way(), "door")
+	elif key in ["inn", "hall"]:
+		_walk_and_use(doors.porch_way("inn" if key == "inn" else "post"), "door")
 	elif key == "gate" and _gate != null:
 		_walk_and_use(PlanetMap.normal_at(world.gate.x, world.gate.y), "gate")
 	elif key == "place":
@@ -2923,6 +2927,7 @@ func _bodies() -> Array:
 	if desk != null:
 		bodies.remove_at(2)                 # 별길 문이 없다
 		bodies.append_array(desk.bodies())
+	bodies.append_array(doors.bodies())
 	if world.landmark != Vector2.INF:
 		bodies.append(["place", world.landmark, 13.0, 6.0])
 	if _rack != null and LostMail.open(_session.state(), _session.worlds.world_ids()):
