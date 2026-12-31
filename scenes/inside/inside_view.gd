@@ -544,7 +544,11 @@ func _process(delta: float) -> void:
 		stop()
 	else:
 		walking = _walk(delta)
-	_fly(minf(delta, 0.05))
+	# 한 장이 늦게 그려지는 기기에서도 뛰는 시간은 몸짓과 똑같이 흘러야 한다. 길게 밀린 만큼은 잘게 나눠 셈한다
+	var left := minf(delta, 0.4)
+	while left > 0.0:
+		_fly(minf(left, 0.05))
+		left -= 0.05
 	hero.walk_speed = 1.0 if walking and not airborne() else 0.0
 	if seat == 0:
 		_stand()

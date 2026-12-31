@@ -100,6 +100,8 @@ static func paper_roll(number: int) -> Node3D:
 func _on_caught(number: int) -> void:
 	_session.dispatch({"type": "PAPER_GET", "place": place})
 	await _room.hero.landed
+	while is_instance_valid(_room) and _room.is_inside_tree() and _room.airborne():
+		await _room.get_tree().process_frame
 	if not is_instance_valid(_room) or not _room.is_inside_tree():
 		return
 	await _room.get_tree().create_timer(0.5).timeout

@@ -89,6 +89,9 @@ func _ready() -> void:
 	# 모니터가 꺼져 있으면 수직 동기가 초당 몇 장까지 느려져서, 검사할 때는 끄고 60장으로 묶는다
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 60
+	for argument: String in preload("res://src/dev/args.gd").list():
+		if argument.begins_with("--fps="):      # 느린 기기처럼 한 장 한 장을 늦게 그려 본다
+			Engine.max_fps = int(argument.trim_prefix("--fps="))
 	WindowSize.hold(get_window())
 	DirAccess.make_dir_recursive_absolute(_output)
 	await _wait(0.8)
@@ -4854,13 +4857,16 @@ func _run_perf() -> void:
 	for argument: String in preload("res://src/dev/args.gd").list():
 		if argument.begins_with("--only="):
 			only = argument.trim_prefix("--only=").split(",")
-	for place: String in ["sol.earth", "sol.mars", "sol.jupiter.europa", "trappist1.e", "andromeda.library"]:
-		if not only.is_empty() and not only.has(place):
-			continue
+	# 고른 세계가 있으면 그곳만(스물여섯 곳 어디든), 없으면 견주기로 정한 여섯 곳
+	var places: Array = ["sol.earth", "sol.mars", "sol.jupiter.europa", "trappist1.e", "andromeda.library", Maker.PLACE]
+	if not only.is_empty():
+		places = Array(only).filter(func(word: String) -> bool: return "." in word)
+	for place: String in places:
+		var there := Callable() if place != Maker.PLACE else func(state: Dictionary) -> void: state["maker"] = Maker.blank("gaiabh1")
 		var built: Array = []
 		for _turn: int in range(3 if not only.is_empty() else 1):
 			var from := Time.get_ticks_usec()
-			_move(place, true)
+			_move(place, true, there)
 			built.append(int((Time.get_ticks_usec() - from) / 1000.0))
 			await _wait(0.4)
 		_note("짓는 시간 %s ms  %s" % [built, place])
