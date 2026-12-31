@@ -14,8 +14,8 @@
 - 새로 내려받거나 설치하지 마. 이 컴퓨터의 설정과 백신도 그대로 둬.
 
 # 1. 어디를 볼까
-- 너를 위해 만들어 둔 사본: C:\dev\Universe360-integration\build\review7\game  여기서 마음껏 실행해. main 가지와 똑같은 게임이고(마지막으로 게임을 고친 것이 f6909ed, 그 뒤로는 문서만), 바로 켜지게 .godot 폴더도 넣어 뒀어.
-- 바뀐 기록은 원본 폴더에서 읽기만 해: cd C:\dev\Universe360-integration ; git log --oneline 75e9c5f..f6909ed
+- 너를 위해 만들어 둔 사본: C:\dev\Universe360-integration\build\review7\game  여기서 마음껏 실행해. main 가지와 똑같은 게임이고(마지막으로 게임을 고친 것이 3ebf1f6, 그 뒤로는 문서와 검사 도구만), 바로 켜지게 .godot 폴더도 넣어 뒀어.
+- 바뀐 기록은 원본 폴더에서 읽기만 해: cd C:\dev\Universe360-integration ; git log --oneline 75e9c5f..3ebf1f6
   지난번에 본 것이 75e9c5f 야. 커밋마다 무엇을 왜 바꿨는지 적어 뒀어.
 - 먼저 읽을 것: docs/verification.md 의 "여섯 번째 심사에서 나온 것"부터 "들어가는 집, 모아, 숨은 행성"까지, 그리고 "해 보지 않은 것"
 - 나눠 줄 파일도 새로 만들어 뒀어. C:\dev\Universe360-integration\build\windows\DearUniverse.exe (정식), build\demo\DearUniverseDemo.exe (체험판). 지난번에 백신에 막히던 까닭을 찾아 고쳤고, 이 컴퓨터에서는 둘 다 그대로 켜져.
