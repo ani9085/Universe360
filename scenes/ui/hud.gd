@@ -66,6 +66,7 @@ var _dance_tool: Button
 var _map_tool: Button
 var _trips_tool: Button
 var _planets_tool: Button
+var _indoors := false              ## 집 안에 들어와 있는 동안
 var _calling := false              ## 그림 엽서의 행성에 놀러 온 동안. 내 여행의 물건을 치우고 돌아가기만 둔다
 var _dueling := false              ## 깃발 대결 중. 편지·연료 이름표와 여행 단추를 치운다
 var _score: Control
@@ -400,6 +401,8 @@ func _tool(icon_name: String, words: String, key: String, callback: Callable) ->
 ## 화면 종류가 바뀔 때. surface:<세계> | cosmos
 func set_place(kind: String) -> void:
 	_kind = kind
+	if _indoors:                      # 집 안에서 지도를 펴거나 떠나면 밖으로 나온 것이다
+		indoors(false)
 	_prompt.visible = false
 	_help.visible = false
 	show_hunt(-1)
@@ -433,7 +436,7 @@ func _base_shows(state: Dictionary) -> bool:
 
 
 func refresh(state: Dictionary) -> void:
-	if not visible or reading:
+	if not visible or reading or _indoors:
 		return
 	var ship: Dictionary = state["ship"]
 	_base_tool.visible = _base_shows(state)
@@ -713,10 +716,17 @@ func _make_room() -> void:
 
 
 ## 집 안에 들어와 있는 동안. 마을 이름표와 물건 단추를 치우고, 눈앞의 할 일만 남긴다
-func indoors(on: bool) -> void:
+## decor: 내 집이면 꾸미기 단추 하나를 남긴다
+func indoors(on: bool, decor: bool = false) -> void:
+	_indoors = on
 	_place.visible = not on
-	_tools.visible = not on
 	_task.visible = not on and not _dueling and not _calling
+	for tool: Button in _tools.get_children():
+		if on:
+			tool.set_meta("was", tool.visible)
+			tool.visible = decor and tool == _base_tool
+		else:
+			tool.visible = tool.get_meta("was", tool.visible)
 	if on:
 		_hunt.visible = false
 		_help.visible = false

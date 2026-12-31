@@ -2,6 +2,8 @@ extends Node
 ## 집에 드나들기. 바깥(surface_view)은 문 앞에서 무엇을 할 수 있는지만 묻고(uses), 들어가면(enter) 나올 때까지 이쪽이 화면을 맡는다.
 ##   home  내 행성에 놓은 집. 꾸밀 수 있다     post  별빛 우체국
 
+const DecorSheet := preload("res://scenes/inside/decor_sheet.gd")
+const BenchSheet := preload("res://scenes/inside/bench_sheet.gd")
 const InsideView := preload("res://scenes/inside/inside_view.gd")
 const Props := preload("res://scenes/inside/props.gd")
 const Lookout := preload("res://scenes/surface/lookout.gd")
@@ -41,8 +43,8 @@ func setup(view: Node3D, session: RefCounted, main: Node, ui: Control) -> void:
 
 
 func _exit_tree() -> void:
-	if inside != null and is_instance_valid(_main.hud):
-		_main.hud.indoors(false)
+	if inside != null and is_instance_valid(inside):
+		inside.queue_free()
 
 
 ## 문 앞의 자리(평면). 없으면 INF
@@ -137,7 +139,7 @@ func _open(photo: Image) -> void:
 	inside.sync(plan[0], plan[1])
 	inside.left.connect(leave)
 	inside.used.connect(_on_used)
-	_main.hud.indoors(true)
+	_main.hud.indoors(true, mine())
 	_view.on_inside(true)
 
 
@@ -182,6 +184,44 @@ func _on_used(key: String) -> void:
 		"night": _main.open_tonight()
 		"lost": _main.open_lost()
 		"light": _main.open_light()
+
+
+# ───────────────────────── 꾸미기 ─────────────────────────
+
+## 지금 들어와 있는 방이 내 것인가
+func mine() -> bool:
+	return where.get("kind") == "home" and _view.garden != null and _view.garden.mine()
+
+
+func toggle_decor() -> void:
+	if _main.sheet() is DecorSheet:
+		_main.close_sheet()
+	elif inside != null and mine():
+		decorate()
+
+
+func decorate() -> Control:
+	var sheet := DecorSheet.new()
+	sheet.setup_decor(_main, self)
+	_main.open_sheet(sheet, false)
+	return sheet
+
+
+## 공작대를 편다. target 을 주면 놓인 그것을 고치고, 아니면 만든 것을 방에 놓아 준다
+func open_bench(start: Dictionary, target: Dictionary) -> void:
+	var sheet := BenchSheet.new()
+	sheet.setup_bench(_main, start, target)
+	sheet.closed.connect(func() -> void: decorate.call_deferred(), CONNECT_ONE_SHOT)
+	sheet.made.connect(func(id: int) -> void:
+		_main.close_sheet()
+		refresh()
+		var shelf := decorate()
+		if target.is_empty():
+			shelf.put(id)
+		else:
+			shelf.choose(target["item"])
+	, CONNECT_ONE_SHOT)
+	_main.open_sheet(sheet)
 
 
 ## 상태가 바뀌었다

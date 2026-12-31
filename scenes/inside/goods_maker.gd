@@ -24,6 +24,10 @@ static func node(design: Dictionary) -> Node3D:
 	body.mesh = mesh(design)
 	body.scale = Vector3.ONE * Goods.scale_of(design)
 	root.add_child(body)
+	if design["kind"] == Goods.OWN:                  # 조각을 어디에 쌓았든 한가운데로(벽에 거는 것은 등을 벽에) 맞춘다
+		var frame := Goods.bounds(design["bits"])
+		var middle := frame.get_center()
+		body.position = -Vector3(middle.x, middle.y if Goods.place_of(design) == "wall" else 0.0, frame.position.z if Goods.place_of(design) == "wall" else middle.z) * Goods.scale_of(design)
 	if design["kind"] == "window":
 		var glass := MeshInstance3D.new()
 		glass.name = "pane"

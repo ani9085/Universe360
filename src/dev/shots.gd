@@ -1291,6 +1291,7 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 		if mine:
 			state["home"] = {"star": str(options.get("star", "yellow")), "reach": 2, "tilt": int(options.get("tilt", 1)), "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 2}.merged(Schema.home_blank())
 			state["home"]["things"] = [{"id": 1, "kind": value, "at": [900, 0], "turn": 0}]
+			state["home"]["stock"] = {"clay": 5, "quartz": 2, "iron": 1}
 			state["papers"] = ["sol.mars", "sol.earth", "sol.pluto"]
 	)
 	await wait(1.2)
@@ -1302,6 +1303,24 @@ func _indoor(value: String, parts: PackedStringArray) -> void:
 	var inside: Control = _main.view.doors.inside
 	if options.has("at"):
 		inside.flat = Vector2(float(str(options["at"]).get_slice("_", 0)), float(str(options["at"]).get_slice("_", 1)))
+	if options.has("decor"):                 # decor=<goods|wall|floor>[/pick=<몇 번째 가구>]
+		var sheet: Control = _main.view.doors.decorate()
+		await wait(0.3)
+		sheet.show_mode(options["decor"])
+		if options.has("pick"):
+			sheet.choose(inside.scene.room["items"][int(options["pick"])]["id"])
+	if options.has("bench"):                 # bench=<kinds|종류>[/part=<부분>][/look=<shape|paint|paper|bits|place|whole>]
+		_main.view.doors.open_bench({}, {})
+		await wait(0.3)
+		var sheet: Control = _main.sheet()
+		if options["bench"] == "rocket":
+			sheet.begin(sheet.SAMPLE)
+		elif options["bench"] != "kinds":
+			sheet.begin(preload("res://src/content/goods.gd").fresh(options["bench"]))
+		if options.has("part"):
+			sheet.show_part(int(options["part"]))
+		if options.has("look"):
+			sheet.show_look(options["look"])
 	if options.has("seat"):
 		inside.sit_on(inside.scene.room["items"][int(options["seat"])]["id"])
 	await wait(1.4)

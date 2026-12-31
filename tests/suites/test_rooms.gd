@@ -2,6 +2,7 @@ extends RefCounted
 ## 집 안 꾸미기: 도안이 제대로 생겼는지, 서로 파고들지 않는 자리 셈, 만들고 놓고 옮기고 치우는 명령, 벽지와 포장지, 저장, 빚은 모형.
 
 const Schema := preload("res://src/contracts/schema.gd")
+const Indoors := preload("res://src/home/indoors.gd")
 const Goods := preload("res://src/content/goods.gd")
 const Papers := preload("res://src/content/papers.gd")
 const Rooms := preload("res://src/content/rooms.gd")
@@ -200,6 +201,14 @@ static func _making(t: RefCounted) -> void:
 	bed["size"] = 2
 	t.eq(session.dispatch({"type": "HOME_DESIGN", "design": bed, "room": got[1], "item": room["items"][2]["id"]})["code"], "BLOCKED", "그 자리에 들어가지 않는 것으로는 고칠 수 없다")
 	t.eq(session.state()["home"]["designs"].size(), count, "막히면 도안도 늘지 않는다")
+	# 재료로 칠한 것을 고칠 때는 그것에 든 재료를 다시 쓴다
+	var target := {"room": got[1], "item": room["items"][2]["id"]}
+	new_chair["skins"][1] = [Goods.PAINTS.size(), 0]
+	session.dispatch({"type": "HOME_DESIGN", "design": new_chair}.merged(target))
+	session.state()["home"]["stock"] = {}
+	new_chair["parts"][0] = 6
+	t.eq([Indoors.lacks(session.state(), new_chair), Indoors.lacks(session.state(), new_chair, target)], [[Goods.STUFF[0]], []], "새로 만들 재료는 없어도 고칠 재료는 있다")
+	t.ok(session.dispatch({"type": "HOME_DESIGN", "design": new_chair}.merged(target))["ok"] and int(session.state()["home"]["stock"].get(Goods.STUFF[0], 0)) == 0, "고치면 돌아온 재료를 다시 쓴다")
 
 
 static func _placing(t: RefCounted) -> void:

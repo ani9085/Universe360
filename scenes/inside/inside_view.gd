@@ -36,7 +36,7 @@ var spots: Array = []          ## [{key, at(Vector2), reach, words, icon, high}]
 var people: Array = []         ## 방에 있는 다른 이 [{node, flat}]
 var seat := 0                  ## 앉아 있는 가구의 id
 var still := false             ## 꾸미는 동안에는 걷지 않는다
-var free := Rect2(0, 0, 1, 1)  ## 종이에 가리지 않는 화면의 자리(0에서 1)
+var clear_area := Rect2(0, 0, 1, 1)  ## 종이에 가리지 않는 화면의 자리(0에서 1)
 var gravity := 1.0
 
 var _main: Node
@@ -418,7 +418,7 @@ func _follow(delta: float) -> void:
 	camera.transform = _eye
 
 
-## free 안에 방이 꽉 차는 자리
+## clear_area 안에 방이 꽉 차는 자리
 func _frame() -> Transform3D:
 	var shell: Dictionary = scene.shell
 	var x := float(shell["x"]) + 0.5
@@ -429,7 +429,7 @@ func _frame() -> Transform3D:
 	var wide := tall * _port.size.x / float(_port.size.y)
 	var back := basis_.inverse()
 	var origin := basis_.z * 30.0 + Vector3(0, high * 0.45, 0)
-	var middle := free.get_center() * 2.0 - Vector2.ONE
+	var middle := clear_area.get_center() * 2.0 - Vector2.ONE
 	for _turn: int in range(6):
 		var low := Vector2.INF
 		var top := -Vector2.INF
@@ -440,7 +440,7 @@ func _frame() -> Transform3D:
 			low = low.min(at)
 			top = top.max(at)
 			deep = maxf(deep, -seen.z)
-		var grow := maxf((top.x - low.x) / (free.size.x * 2.0 * 0.95), (top.y - low.y) / (free.size.y * 2.0 * 0.93))
+		var grow := maxf((top.x - low.x) / (clear_area.size.x * 2.0 * 0.95), (top.y - low.y) / (clear_area.size.y * 2.0 * 0.93))
 		var off := (low + top) * 0.5 - middle * 1.0
 		origin += basis_.x * off.x * wide * deep - basis_.y * off.y * tall * deep
 		origin += basis_.z * deep * (grow - 1.0)
@@ -502,7 +502,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("u360_use"):
 		use()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not Touch.on:
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:          # 손가락도 Fingers 가 마우스로 바꿔 준다
 		if event.pressed:
 			_press = event.position
 			return
@@ -530,13 +530,80 @@ func floor_at(at: Vector2, high: float = 0.0) -> Vector2:
 	return Vector2(hit.x, hit.z) if hit != null else Vector2.INF
 
 
+## 방 안의 한 점이 화면의 어디에 보이는가
+func spot_on_screen(spot: Vector3) -> Vector2:
+	return camera.unproject_position(spot) * size / Vector2(_port.size)
+
+
+## 화면의 점에 이 도안을 두면 들어갈 칸 [얹은 가구, [가로, 세로]]. 벽을 벗어난 점이면 가장 가까운 칸
+func cell_at(at: Vector2, design: Dictionary, own_id: int) -> Array:
+	var shell: Dictionary = scene.shell
+	match Goods.place_of(design):
+		"wall":
+			var wide := Goods.room_of(design).x
+			var near := INF
+			var best: Array = []
+			for strip: Array in Rooms.strips(shell):
+				for step: int in range(ceili((strip[0] + wide * 0.5) / STEP), floori((strip[1] - wide * 0.5) / STEP) + 1):
+					var spot: Vector2 = Rooms.wall_spot(shell, step * STEP, wide)[0]
+					var foot := spot_on_screen(Vector3(spot.x, 0, spot.y))
+					var head := spot_on_screen(Vector3(spot.x, 4, spot.y))
+					var high := clampf((at - foot).dot(head - foot) / (head - foot).length_squared(), 0.0, 2.0)
+					var far := foot.lerp(head, high).distance_to(at)
+					if far < near:
+						near = far
+						best = [0, [step, roundi(high * 4.0 / STEP)]]
+			return best
+		"hang":
+			var high: float = shell["high"]
+			var spot := Vector2.INF
+			for _turn: int in range(3):
+				spot = floor_at(at, high)
+				if spot == Vector2.INF:
+					return []
+				high = Rooms.ceiling(shell, spot)
+			return [0, _cell_of(spot)]
+	var line := ray(at)
+	if Goods.is_small(design):                   # 탁자나 서랍장 위를 가리키면 그 위에
+		var best: Array = []
+		var near := INF
+		for item: Dictionary in scene.room["items"]:
+			var top: Array = Goods.top_of(Inside.design_of(scene.designs, item["design"]))
+			if item["id"] == own_id or item["on"] != 0 or top.is_empty():
+				continue
+			var here: Transform3D = scene.nodes[item["id"]].transform
+			var hit: Variant = Plane(Vector3.UP, here.origin.y + top[0]).intersects_ray(line[0], line[1])
+			if hit == null:
+				continue
+			var local := here.affine_inverse() * (hit as Vector3)
+			if absf(local.x) <= top[1] + 0.1 and absf(local.z) <= top[2] + 0.1 and (hit as Vector3).distance_to(line[0]) < near:
+				near = (hit as Vector3).distance_to(line[0])
+				var room := Goods.room_of(design)
+				var slack := Vector2(maxf(top[1] - room.x * 0.5 + 0.12, 0.0), maxf(top[2] - room.y * 0.5 + 0.12, 0.0))
+				best = [item["id"], [roundi(clampf(local.x, -slack.x, slack.x) / STEP), roundi(clampf(local.z, -slack.y, slack.y) / STEP)]]
+		if not best.is_empty():
+			return best
+	var flat_spot := floor_at(at)
+	return [0, _cell_of(flat_spot)] if flat_spot != Vector2.INF else []
+
+
+func _cell_of(spot: Vector2) -> Array:
+	var shell: Dictionary = scene.shell
+	return [roundi(clampf(spot.x, -shell["x"], shell["x"]) / STEP), roundi(clampf(spot.y, -shell["z"], shell["z"]) / STEP)]
+
+
 func tap(at: Vector2) -> void:
 	if still or _main.overlay_open():
 		return
 	var key: String = _pins.key_at(at)
 	for spot: Dictionary in _all_spots():
 		if spot["key"] == key:
-			walk_to(spot["at"], func() -> void: left.emit() if key == DOOR else used.emit(key))
+			walk_to(spot["at"], func() -> void:
+				if key == DOOR:
+					left.emit()
+				else:
+					used.emit(key)
+			)
 			return
 	var line := ray(at)
 	var id: int = scene.pick(line[0], line[1])

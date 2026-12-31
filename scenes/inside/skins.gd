@@ -11,6 +11,7 @@ const REPEAT := 1.6                 ## 포장지 한 장의 크기
 
 static var _made: Dictionary = {}
 static var _prints: Dictionary = {}
+static var _masks: Dictionary = {}
 
 
 ## 함께 묶어 그릴 수 있는 칠끼리 같은 글쇠를 쓴다
@@ -95,5 +96,30 @@ static func picture(ink: int, paper: int) -> ImageTexture:
 		words[at + 2] = here[2]
 	var image := Image.create_from_data(mask.get_width(), mask.get_height(), false, Image.FORMAT_RGB8, words)
 	image.generate_mipmaps()
+	_prints[key] = ImageTexture.create_from_image(image)
+	return _prints[key]
+
+
+## 고르는 칸에 얹는 작은 그림. 큰 그림을 다 붓지 않고 줄여서 붓는다
+static func swatch(ink: int, paper: int) -> ImageTexture:
+	const SIDE := 72
+	var key := "s%d|%d" % [ink, paper]
+	if _prints.has(key):
+		return _prints[key]
+	if not _masks.has(paper):
+		var mask: Image = (load(Papers.path(paper)) as Texture2D).get_image()
+		if mask.is_compressed():
+			mask.decompress()
+		mask.convert(Image.FORMAT_RGB8)
+		mask.resize(SIDE, SIDE, Image.INTERPOLATE_LANCZOS)
+		_masks[paper] = mask
+	var small: Image = _masks[paper]
+	var base := Goods.ink(ink)
+	var inks: Array = Papers.inks(paper, base)
+	var image := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGB8)
+	for y: int in range(SIDE):
+		for x: int in range(SIDE):
+			var here := small.get_pixel(x, y)
+			image.set_pixel(x, y, base.lerp(inks[0], here.r).lerp(inks[1], here.g))
 	_prints[key] = ImageTexture.create_from_image(image)
 	return _prints[key]

@@ -550,7 +550,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "hall": _post_hall, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1133,6 +1133,247 @@ func _draw_paths() -> void:
 	await _landed()
 	await _wait(0.6)
 	_check(str(_state()["home"]["lines"]) == before and _main.view.garden.laid.decks.size() == 1, "돌아와도 그은 것이 그대로 있다")
+
+
+## 집 안: 내 행성의 빨간 집에 들어가 걷고 앉고, 가구를 만들어 놓고 끌어 옮기고, 벽지를 바르고, 조각을 쌓고, 나왔다 다시 들어간다.
+func _go_inside() -> void:
+	_note("■ 집 안 꾸미기")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["world_seed"] = 11
+		state["colonies"].erase(Own.PLANET)
+		for place: String in ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury"]:
+			state["bonds"][place] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
+		state["papers"] = ["sol.mars"]
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+		state["home"]["stock"] = {"iron": 1})
+	_move(Own.PLANET, true)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var garden: Node3D = view.garden
+	var spot := Vector2.INF
+	for step: int in range(160):
+		var at := Vector2.from_angle(step * 0.7) * (34.0 + step * 0.3)
+		if spot == Vector2.INF and garden.why_not("house", at).is_empty():
+			spot = at
+	if not _check(spot != Vector2.INF and _session().dispatch({"type": "HOME_PUT", "kind": "house", "at": garden.Home.pack(spot), "turn": 0})["ok"], "빨간 집을 놓는다"):
+		return
+	await _wait(0.4)
+	var id: int = _state()["home"]["things"][0]["id"]
+	if not await _go_in_house(id):
+		return
+	var inside: Control = view.doors.inside
+	_check(inside.scene.nodes.size() == view.doors.room()["items"].size() and inside.scene.nodes.size() >= 5, "처음부터 가구 몇 개가 있다: %d" % inside.scene.nodes.size())
+	_check(not _main.hud._task.visible and _main.hud._base_tool.is_visible_in_tree() and not _main.hud._map_tool.visible, "방에서는 꾸미기 단추 하나만 남는다")
+	await _shot("inside")
+	var from: Vector2 = inside.flat
+	await _click(inside.spot_on_screen(Vector3(3.0, 0, 1.6)))
+	_check(await _until(func() -> bool: return inside.flat.distance_to(Vector2(3.0, 1.6)) < 0.5, 5.0), "바닥을 누르면 그리로 걸어간다: %s → %s" % [from, inside.flat])
+	var chair := 0
+	for item: Dictionary in inside.scene.room["items"]:
+		if inside.Inside.design_of(inside.scene.designs, item["design"])["kind"] == "chair":
+			chair = item["id"]
+	await _click(inside.spot_on_screen(inside.scene.nodes[chair].position + Vector3(0, 0.8, 0)))
+	_check(await _until(func() -> bool: return inside.seat == chair, 6.0), "의자를 누르면 가서 앉는다")
+	await _wait(0.5)
+	await _press_use()
+	_check(await _until(func() -> bool: return inside.seat == 0, 1.0) and inside._roomy(inside.flat, 0.1), "일어나면 의자 곁에 선다")
+	# 가구 놓고 끌기
+	await _tap_cell(_main.hud._base_tool) if Touch.on else await _key(KEY_C)
+	await _wait(0.8)
+	var shelf: Control = _main.sheet()
+	if not _check(shelf != null and shelf.has_method("setup_decor"), "꾸미기 종이가 펼쳐진다"):
+		return
+	await _shot("inside_shelf")
+	var many: int = view.doors.room()["items"].size()
+	await _press("탁자", shelf)
+	await _wait(0.6)
+	_check(view.doors.room()["items"].size() == many + 1 and shelf.id == view.doors.room()["items"][-1]["id"], "카드를 누르면 빈자리에 놓인다")
+	var placed: int = shelf.id
+	var before: Array = shelf._item()["at"].duplicate()
+	var here: Vector2 = inside.spot_on_screen(inside.scene.nodes[placed].position + Vector3(0, 0.7, 0))
+	var goal: Vector2 = inside.spot_on_screen(Vector3(4.5, 0, -2.0)) - inside.spot_on_screen(inside.scene.nodes[placed].position)
+	await _drag(here, goal)
+	await _wait(0.4)
+	_check(shelf._item()["at"] != before and inside.scene.nodes[placed].position.distance_to(Vector3(4.5, 0, -2.0)) < 1.6, "끌면 옮겨진다: %s → %s" % [before, shelf._item()["at"]])
+	before = shelf._item()["at"].duplicate()
+	here = inside.spot_on_screen(inside.scene.nodes[placed].position + Vector3(0, 0.7, 0))
+	await _drag(here, inside.spot_on_screen(Vector3(0, 0, inside.scene.shell["z"] - 0.5)) - inside.spot_on_screen(inside.scene.nodes[placed].position))
+	await _wait(0.4)
+	_check(inside.Inside.why_not(view.doors.room(), _state()["home"]["designs"], shelf._item()).is_empty(), "드나드는 자리에는 놓이지 않는다: %s" % [shelf._item()["at"]])
+	await _press("돌리기", shelf)
+	await _wait(0.2)
+	_check(shelf._item()["turn"] == 1, "돌린다")
+	await _shot("inside_hold")
+	await _press("치우기", shelf)
+	await _wait(0.3)
+	_check(view.doors.room()["items"].size() == many and shelf.id == 0, "치우면 사라지고 도안은 남는다")
+	# 벽지
+	await _press("벽", shelf)
+	await _wait(0.4)
+	var tile := _with_meta(shelf, "paint", 12)
+	await _tap_cell(tile)
+	await _wait(0.3)
+	tile = _with_meta(shelf, "paper", 4)
+	await _tap_cell(tile)
+	await _wait(0.3)
+	_check(view.doors.room()["wall"] == [12, 4], "벽지를 바른다: %s" % [view.doors.room()["wall"]])
+	await _press("가구 놓기", shelf)
+	await _wait(0.3)
+	# 가구 만들기
+	await _press("새로 만들기", shelf)
+	await _wait(0.8)
+	var bench: Control = _main.sheet()
+	if not _check(bench != null and bench.has_method("setup_bench"), "공작대가 펼쳐진다"):
+		return
+	await _shot("bench_kinds")
+	await _tap_cell(_with_meta(bench, "make", "chair"))
+	await _wait(0.6)
+	await _tap_cell(_with_meta(bench, "option", 5))
+	await _wait(0.2)
+	await _press("앉는 자리", bench)
+	await _press("색", bench)
+	await _wait(0.3)
+	await _tap_cell(_with_meta(bench, "paint", 28))                  # 쇠를 바른다
+	await _wait(0.3)
+	await _press("다리", bench)
+	await _press("무늬", bench)
+	await _wait(0.3)
+	await _tap_cell(_with_meta(bench, "paper", 1))
+	await _wait(0.4)
+	_check(bench.design["parts"][0] == 5 and bench.design["skins"][1] == [28, 0] and bench.design["skins"][2][1] == 1, "부분마다 고른 것이 담긴다: %s" % [bench.design])
+	await _shot("bench_chair")
+	await _press("만들기", bench)
+	await _wait(0.8)
+	_check(_main.sheet().has_method("setup_decor") and view.doors.room()["items"].size() == many + 1 and int(_state()["home"]["stock"].get("iron", 0)) == 0, "만들면 방에 놓이고 재료가 든다")
+	shelf = _main.sheet()
+	await _press("고쳐 만들기", shelf)
+	await _wait(0.8)
+	bench = _main.sheet()
+	await _tap_cell(_with_meta(bench, "option", 2))
+	await _wait(0.2)
+	await _press("이대로 바꾸기", bench)
+	await _wait(0.8)
+	shelf = _main.sheet()
+	_check(shelf.has_method("setup_decor") and inside.Inside.design_of(_state()["home"]["designs"], shelf._item()["design"])["parts"][0] == 2, "놓인 자리에서 고쳐 만든다")
+	# 조각 쌓기
+	shelf.show_shelf()
+	await _wait(0.3)
+	await _press("새로 만들기", shelf)
+	await _wait(0.8)
+	bench = _main.sheet()
+	await _press("조각 쌓기", bench)
+	await _wait(0.6)
+	_check(bench._make.disabled, "조각이 없으면 만들 수 없다")
+	for shape: int in [0, 5, 3]:
+		await _tap_cell(_with_meta(bench, "bit", shape))
+		await _wait(0.2)
+	_check(bench.design["bits"].map(func(one: Array) -> int: return one[2]) == [0, 4, 7], "조각은 저절로 올라앉는다: %s" % [bench.design["bits"]])
+	var stage: Control = bench.stage
+	await _wait(0.8)
+	var ball: Vector2 = stage.get_global_rect().position + stage._camera.unproject_position(Vector3(0, 9 * 0.25, 0)) / stage._times() * stage.get_global_transform().get_scale()
+	await _drag(ball, Vector2(150, 30) * stage.get_global_transform().get_scale())
+	await _wait(0.3)
+	_check(bench.bit == 2 and bench.design["bits"][2][1] != 0 and bench.design["bits"][2][2] < 7, "끌면 옮겨 가고 밑이 비면 내려앉는다: %s" % [bench.design["bits"][2]])
+	await _press("자리", bench)
+	await _press("돌리기", bench)
+	await _press("왼쪽", bench)
+	await _press("되돌리기", bench)
+	await _wait(0.2)
+	_check(bench.design["bits"][2][4] == 1, "되돌리기는 마지막 하나만 되돌린다")
+	await _press("하나 더", bench)
+	_check(bench.design["bits"].size() == 4, "같은 조각을 하나 더 놓는다")
+	await _shot("bench_bits")
+	await _press("만들기", bench)
+	await _wait(0.8)
+	shelf = _main.sheet()
+	_check(shelf.has_method("setup_decor") and inside.Inside.design_of(_state()["home"]["designs"], shelf._item()["design"])["kind"] == "own", "조각 작품이 방에 놓인다")
+	await _shot("inside_own")
+	await _key(KEY_ESCAPE)
+	await _wait(0.6)
+	_check(_main.sheet() == null and not inside.still, "종이를 접으면 다시 걷는다")
+	var kept := str(view.doors.room())
+	await _click(inside.spot_on_screen(Vector3(0, 0, inside.scene.shell["z"] + 0.15)) + Vector2(0, -8))
+	_check(await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 8.0), "나가기를 누르면 문밖으로 나온다")
+	await _wait(0.5)
+	_check(_main.hud._task.visible or _main.hud._map_tool.visible, "나오면 이름표가 돌아온다")
+	_check(not get_tree().root.disable_3d and view.walker.camera.current, "바깥 풍경이 다시 보인다")
+	await _shot("outside_again")
+	if await _go_in_house(id):
+		_check(str(view.doors.room()) == kept, "다시 들어가면 꾸민 그대로다")
+		await _key(KEY_M)                                   # 집 안에서 지도를 편다
+		await _wait(1.6)
+		_check(_main.map_open(), "집 안에서도 지도를 편다")
+		await _key(KEY_M)
+		await _wait(1.6)
+		_check(not _main.map_open() and _main.view.doors.inside == null and _main.hud._map_tool.visible, "지도를 접으면 집 밖이다")
+	_check(Schema.validate_state(_state()).is_empty(), "저장할 수 있는 상태다: %s" % Schema.validate_state(_state()))
+
+
+func _with_meta(under: Node, key: String, value: Variant) -> Control:
+	for node: Node in under.find_children("*", "Button", true, false):
+		if node.has_meta(key) and node.get_meta(key) == value and (node as Control).is_visible_in_tree():
+			return node
+	_check(false, "%s %s 찾기" % [key, value])
+	return under
+
+
+## 집 앞에 서서 들어간다
+func _go_in_house(id: int) -> bool:
+	var view: Node3D = _main.view
+	var stood: Transform3D = view.garden.things[id]["stood"]
+	var at := PlanetMap.from_sphere(stood.origin)
+	var ahead := (PlanetMap.from_sphere(stood.origin - stood.basis.z.normalized()) - at).normalized()
+	view.walker.put(at + ahead * 9.5, -ahead)
+	view.walker.step_aside()
+	await _wait(0.5)
+	_check(_reads("집 안에 들어가기"), "문 앞에서 들어가기가 보인다")
+	await _press_use()
+	return _check(await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, 6.0), "집 안에 들어간다")
+
+
+## 별빛 우체국 안: 들어가서 할 일이 있는 자리마다 종이가 펼쳐지고, 접으면 그 방 그대로인지 본다.
+func _post_hall() -> void:
+	_note("■ 별빛 우체국 안")
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["slips"] = ["neighbour", "lost", "light"]
+		state["mail"] = 9)
+	await _landed()
+	await _wait(0.6)
+	var view: Node3D = _main.view
+	var porch: Vector2 = view.doors._porch("post")
+	view.walker.put(porch - porch.normalized() * 1.0, porch.normalized())
+	view.walker.step_aside()
+	await _wait(0.6)
+	_check(_reads("우체국에 들어가기"), "우체국 문 앞에서 들어가기가 보인다")
+	await _shot("hall_door")
+	await _press_use()
+	if not _check(await _until(func() -> bool: return view.doors.inside != null and not view.doors.busy, 6.0), "우체국 안에 들어간다"):
+		return
+	var inside: Control = view.doors.inside
+	await _wait(0.8)
+	await _shot("hall")
+	for spot: Dictionary in inside.spots:
+		inside.walk_to(spot["at"])
+		await _wait(0.1)
+		_check(await _until(func() -> bool: return inside.flat.distance_to(spot["at"]) < 0.6, 8.0), "%s 앞까지 걸어간다" % spot["key"])
+		await _wait(0.3)
+		_check(inside._use.get("key", "") == spot["key"], "%s 앞에 서면 그 일이 보인다: %s" % [spot["key"], inside._use.get("key", "")])
+		await _press_use()
+		await _wait(1.0)
+		_check(_main.sheet() != null, "%s 종이가 펼쳐진다" % spot["key"])
+		_main.close_sheet()
+		await _wait(0.4)
+		_check(view.doors.inside == inside and get_tree().root.disable_3d, "종이를 접으면 우체국 안이다")
+	await _key(KEY_SPACE)
+	_check(await _until(func() -> bool: return inside.hero.is_hopping(), 0.5), "뛴다")
+	inside.walk_to(inside.scene.doormat())
+	await _until(func() -> bool: return inside.flat.distance_to(inside.scene.doormat()) < 0.6, 8.0)
+	await _wait(0.3)
+	await _press_use()
+	_check(await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 6.0), "문밖으로 나온다")
+	_check(_main.hud._task.visible, "나오면 할 일이 다시 보인다")
 
 
 ## 캐기와 가마: 흙심을 보고 땅을 파서 핵까지 내려가고, 재료 둘을 구워 만든 것을 놓는지, 판 자리와 가마를 다시 쓰는지 본다.

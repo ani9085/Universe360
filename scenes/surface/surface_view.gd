@@ -1449,6 +1449,9 @@ func _just_arrived() -> bool:
 
 
 func use() -> void:
+	if doors.inside != null:                      # 집 안에서는 화면의 알림도 방의 일을 한다
+		doors.inside.use()
+		return
 	match _use.get("kind", ""):
 		"talk": _talk_ashore(_use["index"])
 		"ship": _main.open_map()
@@ -1756,6 +1759,7 @@ func open_place() -> void:
 ## 기지 글쇠. 내 행성에서는 꾸미기 종이를 편다.
 func toggle_base() -> void:
 	if indoors():
+		doors.toggle_decor()
 		return
 	if garden != null:
 		if _main.sheet() is GardenSheet:

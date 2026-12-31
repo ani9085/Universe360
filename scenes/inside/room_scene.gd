@@ -31,11 +31,13 @@ var props: Array = []                ## 가구가 아닌 것 [{node, foot}]. 이
 var _shapes: Dictionary = {}         ## {물건의 id: 도안의 글쇠}
 var _walls: Array = []               ## 벽지를 바른 면들
 var _floor: MeshInstance3D
-var _lights: Array[OmniLight3D] = []
+var _lights: Array = []
 var _spinning: Array = []
 var _shadow_mesh := QuadMesh.new()
 var _shadow_ink: StandardMaterial3D
 var _calm := false
+var _marked := 0                     ## 고른 물건. 빛깔이 숨 쉬듯 바뀐다
+var _glow := StandardMaterial3D.new()
 var _time := 0.0
 
 
@@ -46,6 +48,8 @@ func setup(kind: String, look: Dictionary = {}) -> Node3D:
 	_calm = Settings.value("calm")
 	_shadow_mesh.orientation = PlaneMesh.FACE_Y
 	_shadow_ink = _blot()
+	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	match str(shell["shape"]):
 		"box": _build_box()
 		"tent": _build_tent()
@@ -58,6 +62,8 @@ func _process(delta: float) -> void:
 	if _calm:
 		return
 	_time += delta
+	if _marked != 0:
+		_glow.albedo_color.a = 0.26 + 0.12 * sin(_time * 4.0)
 	for index: int in range(_spinning.size()):
 		_spinning[index].rotation.y = sin(_time * 0.24 + index) * 0.9
 
@@ -281,6 +287,25 @@ func sync(next: Dictionary, next_designs: Array) -> void:
 	_light_up()
 
 
+## 끌고 있는 것을 옮겨 보인다. 저장된 방은 그대로다. 위에 얹힌 것도 함께 간다
+func shift(item: Dictionary) -> void:
+	for order: int in range(room["items"].size()):
+		if room["items"][order]["id"] == item["id"]:
+			room["items"][order] = item.duplicate(true)
+	for order: int in range(room["items"].size()):
+		var one: Dictionary = room["items"][order]
+		if one["id"] == item["id"] or one["on"] == item["id"]:
+			_settle(nodes[one["id"]], one, Inside.design_of(designs, one["design"]), order)
+
+
+## 고른 물건에 빛깔을 덧씌운다. 놓을 수 없는 자리면 붉게
+func mark(id: int, fine: bool = true) -> void:
+	_glow.albedo_color = Color(Ui.AIRBLUE, 0.34) if fine else Color(Ui.POSTBOX, 0.5)
+	_marked = id if fine else 0
+	for one: int in nodes:
+		(nodes[one].get_node("body") as MeshInstance3D).material_overlay = _glow if one == id else null
+
+
 func _remove(id: int) -> void:
 	if nodes.has(id):
 		_spinning.erase(nodes[id].get_node("body"))
@@ -353,9 +378,10 @@ static func _blot() -> StandardMaterial3D:
 
 ## 등과 난로의 불빛. 큰 것부터 몇 개만 진짜로 비춘다
 func _light_up() -> void:
-	for light: OmniLight3D in _lights:
-		light.queue_free()
-		remove_child(light)
+	for light: Variant in _lights:                 # 불빛은 물건에 붙어 있어서 물건과 함께 사라졌을 수 있다
+		if is_instance_valid(light):
+			light.queue_free()
+			light.get_parent().remove_child(light)
 	_lights.clear()
 	for item: Dictionary in room["items"]:
 		var design := Inside.design_of(designs, item["design"])
@@ -368,8 +394,8 @@ func _light_up() -> void:
 		light.omni_range = 5.5
 		light.omni_attenuation = 1.1
 		light.light_specular = 0.2
-		light.position = nodes[item["id"]].transform * Vector3(0, high, 0.55 if design["kind"] == "stove" else 0.0)
-		add_child(light)
+		light.position = Vector3(0, high, 0.55 if design["kind"] == "stove" else 0.0)
+		nodes[item["id"]].add_child(light)
 		_lights.append(light)
 
 

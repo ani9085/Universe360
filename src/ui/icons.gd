@@ -9,6 +9,8 @@ const SHAPES := {
 	"close": [LINE, '<path d="M6 6 18 18M18 6 6 18"/>'],
 	"back": [LINE, '<path d="M10 5 3.5 12 10 19M4 12h16"/>'],
 	"forward": [LINE, '<path d="M14 5l6.5 7L14 19M20 12H4"/>'],
+	"up": [LINE, '<path d="M5 10l7-6.500 7 6.500M12 4v16"/>'],
+	"down": [LINE, '<path d="M5 14l7 6.500 7-6.500M12 20V4"/>'],
 	"menu": [LINE, '<path d="M4 7h16M4 12h16M4 17h10"/>'],
 	"map": [LINE, '<circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.6" transform="rotate(-24 12 12)"/><circle cx="20.2" cy="7.2" r="1.3" fill="#INK#"/>'],
 	"constellation": [LINE, '<path d="M5 6.5 11 10l6-4.500M11 10l2.500 8"/><circle cx="4.500" cy="6.200" r="1.900" fill="#INK#"/><circle cx="11" cy="10" r="1.500" fill="#INK#"/><circle cx="18" cy="5" r="2.100" fill="#INK#"/><circle cx="13.800" cy="18.700" r="1.900" fill="#INK#"/>'],

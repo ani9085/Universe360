@@ -102,10 +102,21 @@ static func _same(designs: Array, design: Dictionary) -> int:
 	return 0
 
 
+## 만들 때 쓸 수 있는 재료. 놓인 것을 고치는 중이면(target {room, item}) 그것에 든 재료가 돌아오므로 함께 센다
+static func stock(state: Dictionary, target: Dictionary = {}) -> Dictionary:
+	var have: Dictionary = state["home"]["stock"].duplicate()
+	var item := Inside.item_of(room_of(state["home"], target["room"]), target["item"]) if not target.is_empty() else {}
+	if not item.is_empty() and used(state["home"], item["design"]) == 1:
+		for stuff: String in Goods.cost(Inside.design_of(state["home"]["designs"], item["design"])):
+			have[stuff] = mini(int(have.get(stuff, 0)) + 1, Ground.MOST)
+	return have
+
+
 ## 들고 있는 재료로 만들 수 있는가. 모자란 재료의 이름들
-static func lacks(state: Dictionary, design: Dictionary) -> Array:
+static func lacks(state: Dictionary, design: Dictionary, target: Dictionary = {}) -> Array:
 	var cost := Goods.cost(design)
-	return cost.keys().filter(func(stuff: String) -> bool: return int(state["home"]["stock"].get(stuff, 0)) < int(cost[stuff]))
+	var have := stock(state, target)
+	return cost.keys().filter(func(stuff: String) -> bool: return int(have.get(stuff, 0)) < int(cost[stuff]))
 
 
 ## 가지지 않은 포장지를 썼는가
