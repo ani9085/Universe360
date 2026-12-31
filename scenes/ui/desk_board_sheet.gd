@@ -149,7 +149,9 @@ func _tally(key: String, what: String, most: int) -> Control:
 	made.custom_minimum_size.x = HALF_WIDE
 	var line := Ui.row(14)
 	line.add_child(Ui.icon("letter" if key == "post" else "box", 28.0, Ui.STAR_DEEP))
-	var count := "%d / %d" % [_maker()[what].size(), most]
+	var done: int = _maker()[what].size()
+	var enough: int = Maker.NEED[key][-1]
+	var count := "%d / %d" % [done, enough if done < enough else most]      # 별 셋에 드는 만큼을 먼저 적고, 다 받은 다음에는 덤까지 적는다
 	var name_ := Maker.name_of(key)
 	var words := Ui.text(name_, Ui.fitted(name_, "bold", Ui.BODY + 2, HALF_WIDE - 246.0), Ui.INK, true)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER

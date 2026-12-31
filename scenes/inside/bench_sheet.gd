@@ -54,6 +54,7 @@ var _tell: Label
 var _make: Button
 var _acts: HBoxContainer
 var _phone := Touch.on and Touch.grow > 1.1      ## 휴대폰에서는 부분 이름표를 머리줄로 올리고, 생긴 자리만큼 이름표를 키운다
+var _tall := 64.0 if Touch.on else 46.0          ## 태블릿과 PC 에서 이름표의 높이
 var _brush := [5, 0]                 ## 새 조각에 바를 칠. 마지막에 고른 것을 이어 쓴다
 
 
@@ -194,7 +195,7 @@ func begin(start: Dictionary) -> void:
 	else:
 		_right.add_child(_tabs)
 	_looks = Ui.row(TAB_GAP if _phone else 10)
-	_looks.custom_minimum_size.y = TAB_TALL if _phone and not _own() else 46.0
+	_looks.custom_minimum_size.y = (TAB_TALL if _phone else _tall) if not _own() else 46.0
 	_right.add_child(_looks)
 	_area = Control.new()
 	_area.custom_minimum_size = Vector2(SIDE, AREA)
@@ -281,8 +282,12 @@ static func _name_spot(node: Node) -> String:
 func _tab(words: String, chosen: bool, key: String, value: Variant, then: Callable, size_: int = Ui.BODY) -> Button:
 	var made_ := Ui.choice(words, chosen, then, size_)
 	made_.set_meta(key, value)
-	if _phone and key in ["tab", "look"]:
-		made_.add_theme_font_size_override("font_size", maxi(size_, Ui.fitted(words, "bold", 28, 150.0)))
+	if key not in ["tab", "look"]:
+		return made_
+	if not _phone:
+		made_.custom_minimum_size.y = _tall
+	else:
+		made_.add_theme_font_size_override("font_size", maxi(size_, Ui.fitted(words, "bold", 28, 200.0)))
 		made_.custom_minimum_size = Vector2(TAB_TALL * 1.3, TAB_TALL)
 	return made_
 

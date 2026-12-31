@@ -1821,7 +1821,7 @@ func _gateway(garden: Node3D, options: Dictionary) -> void:
 				await wait(late)
 
 
-## act=come(내려오는 중) · here(기다린다) · talk(부탁) · met(이루어졌다) · gift(선물 받기 전) · thanks(받은 다음) · sit(나란히 앉기) · book(방명록).  late=<초>
+## act=come(내려오는 중) · here(기다린다) · talk(부탁) · show(부탁한 물건을 놓은 직후) · met(이루어졌다) · gift(선물 받기 전) · thanks(받은 다음) · sit(나란히 앉기) · book(방명록).  late=<초>
 func _visit(garden: Node3D, options: Dictionary) -> void:
 	var view: Node = _main.view
 	var act: String = options["act"]
@@ -1852,6 +1852,9 @@ func _visit(garden: Node3D, options: Dictionary) -> void:
 			var sheet: Control = view.VisitorsSheet.new()
 			sheet.setup_visitors(_main)
 			_main.open_sheet(sheet)
+		"show":
+			view.decorate()
+			_main.sheet()._show_met(need)
 		"talk", "gift", "thanks", "sit":
 			if act != "talk":
 				await wait(5.0)
