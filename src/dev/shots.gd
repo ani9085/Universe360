@@ -667,7 +667,7 @@ func _act(word: String) -> void:
 				return
 			for hill: Dictionary in view.world.scenery.hills:
 				if hill["kind"] == kind:
-					var peak := PlanetMap.from_sphere((hill["way"] as Vector3) * PlanetMap.RADIUS)
+					var peak := PlanetMap.from_sphere((hill["way"] as Vector3) * PlanetMap.radius)
 					var back := float(value.get_slice("+", 1)) if "+" in value else 0.0
 					view.walker.put(peak + peak.normalized() * back, -peak.normalized())
 					await wait(1.2)
@@ -716,7 +716,7 @@ func _act(word: String) -> void:
 			var way: Vector3 = view.folk.way_of(index)
 			var side: Vector3 = view.walker.tangent(Vector3.RIGHT, way)
 			for turn: int in range(24):
-				var flat := PlanetMap.from_sphere((way + side.rotated(way, TAU * turn / 24.0) * 7.0 / PlanetMap.RADIUS).normalized())
+				var flat := PlanetMap.from_sphere((way + side.rotated(way, TAU * turn / 24.0) * 7.0 / PlanetMap.radius).normalized())
 				if view.world.stream_at(flat).is_empty() or view.world.scenery.off_bridge(flat) < 1.5:
 					continue
 				view.walker.put(flat, view.folk.people[index]["flat"] - flat)

@@ -221,11 +221,11 @@ static func _lane(t: RefCounted) -> void:
 		var found: Array = stage.pick_run(long, 15.0)
 		var way: Vector3 = found[0]
 		for number: int in range(28):
-			var along: float = (float(found[1]) + long * number / 27.0) / PlanetMap.RADIUS
+			var along: float = (float(found[1]) + long * number / 27.0) / PlanetMap.radius
 			for share: float in [0.0, 6.0, 12.0, 18.0, 24.0]:
-				var at := (Vector3.UP * cos(along) + way * sin(along)) * cos(share / PlanetMap.RADIUS) + way.cross(Vector3.UP) * sin(share / PlanetMap.RADIUS)
+				var at := (Vector3.UP * cos(along) + way * sin(along)) * cos(share / PlanetMap.radius) + way.cross(Vector3.UP) * sin(share / PlanetMap.radius)
 				for spot: Dictionary in village.clear_spots:
-					worst = minf(worst, acos(clampf(at.dot(PlanetMap.normal_at(spot["flat"].x, spot["flat"].y)), -1.0, 1.0)) * PlanetMap.RADIUS - float(spot["radius"]))
+					worst = minf(worst, acos(clampf(at.dot(PlanetMap.normal_at(spot["flat"].x, spot["flat"].y)), -1.0, 1.0)) * PlanetMap.radius - float(spot["radius"]))
 		for part: Node in [stage.camera, stage.props, stage._lamp]:
 			part.free()
 		stage.free()
@@ -367,12 +367,12 @@ static func _pier(t: RefCounted) -> void:
 			for step: int in range(17):
 				var ray := stage.camera.global_position.lerp(mark, step / 16.0)
 				var flat := PlanetMap.from_sphere(ray.normalized())
-				hidden = minf(hidden, ray.length() - PlanetMap.RADIUS - world.foot_at(flat.x, flat.y))
+				hidden = minf(hidden, ray.length() - PlanetMap.radius - world.foot_at(flat.x, flat.y))
 		var boards := 0
 		for prop: Node3D in stage.props.get_children():
 			if prop is MeshInstance3D and prop.mesh is BoxMesh and prop.mesh.size.x > 9.0:
 				var along := start - 6.0 + 2.0 * boards
-				gap = maxf(gap, absf(prop.to_global(Vector3.UP * 0.25).length() - PlanetMap.RADIUS - game._deck(along)))
+				gap = maxf(gap, absf(prop.to_global(Vector3.UP * 0.25).length() - PlanetMap.radius - game._deck(along)))
 				boards += 1
 		t.ok(hidden > 0.0, "세계 %d에서 눈앞에 솟은 땅과의 여유 %.2f m" % [seed_, hidden])
 		t.ok(air >= 0, "세계 %d에서 나루가 언덕 위로 %.2f m" % [seed_, air])
@@ -415,7 +415,7 @@ static func _escort(t: RefCounted, game: Control, start: float, seed_: int) -> v
 		farthest = maxf(farthest, main.distance_to(at))
 		for spectator: Node3D in stage.crowd:
 			if spectator.visible:
-				var apart := at.normalized().angle_to(spectator.global_position.normalized()) * PlanetMap.RADIUS
+				var apart := at.normalized().angle_to(spectator.global_position.normalized()) * PlanetMap.radius
 				closest = minf(closest, apart)
 		before = at
 	t.ok(step < 1.5 and farthest < 22.0, "세계 %d에서 한 걸음 %.2f m, 가장 멀 때 %.2f m" % [seed_, step, farthest])
@@ -427,7 +427,7 @@ static func _lamps(t: RefCounted, game: Control, seed_: int) -> void:
 	game.run.ready(0)
 	game._place_raft()
 	var before := INF
-	var level: float = PlanetMap.RADIUS + game.stage.world.level
+	var level: float = PlanetMap.radius + game.stage.world.level
 	for gap: float in [28.0, 21.0, 17.0, 11.0, 7.0, Run.RAFT, 0.0, -2.0]:
 		game.run.s = game.run.target - gap
 		game._sink_mast()

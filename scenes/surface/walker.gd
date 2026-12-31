@@ -12,7 +12,6 @@ const Sfx := preload("res://src/ui/sfx.gd")
 const Puffs := preload("res://scenes/common/puffs.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const BOUNCE := 1.8                ## 방방에서 튀어 오르는 높이(인형 키의 절반이 1). 그냥 뛰면 0.62 이다
 const SIZE := 3.6                 ## 인형 키는 2 × SIZE m
 const SPEED := 30.0
@@ -130,7 +129,7 @@ func setup(world: Node3D, hero_id: String, options: Dictionary) -> void:
 	_jump = 0.62 * options.get("jump", 1.0)
 	var ground: String = options.get("ground", "grass")
 	_dust = Puffs.new().setup(40)
-	_dust.floor_radius = RADIUS - 6.0
+	_dust.floor_radius = PlanetMap.radius - 6.0
 	add_child(_dust)
 	_dust_color = Color(options.get("print_color", Color.GRAY)).lightened(0.55)
 	hero.stepped.connect(func(left: bool) -> void:
@@ -209,7 +208,7 @@ func head() -> Vector3:
 
 ## 주인공과 그 자리 사이의 거리(m, 땅을 따라)
 func distance_to(way: Vector3) -> float:
-	return RADIUS * normal.angle_to(way)
+	return PlanetMap.radius * normal.angle_to(way)
 
 
 static func tangent(vector: Vector3, up: Vector3) -> Vector3:
@@ -362,7 +361,7 @@ func update(delta: float) -> void:
 				ahead = ahead.rotated(normal, clampf(turn_to, -1.0, 1.0) * delta * 0.9)
 				if jammed and _turn_back():
 					pass
-				elif _leap.is_empty() and RADIUS * before.angle_to(normal) < SPEED * delta * 0.12:
+				elif _leap.is_empty() and PlanetMap.radius * before.angle_to(normal) < SPEED * delta * 0.12:
 					# 걸렸다. 한 번은 길을 새로 찾아 보고, 그래도 안 되면 그 자리에서 멈춘다.
 					if not _planned:
 						_planned = true
@@ -452,7 +451,7 @@ func _is_jammed(length: float) -> bool:
 		_back_left -= length
 		if _back_left <= 0.0:
 			_back = 0
-	if _mark == Vector3.INF or RADIUS * _mark.angle_to(normal) > JAM * 0.5:
+	if _mark == Vector3.INF or PlanetMap.radius * _mark.angle_to(normal) > JAM * 0.5:
 		_mark = normal
 		_tried = 0.0
 	return _tried > JAM
@@ -461,7 +460,7 @@ func _is_jammed(length: float) -> bool:
 ## 끼었을 때 빠져나올 궁리를 한다. 이웃 탓이 아니면 지도를 펴서 돌아갈 길을 찾고, 다음에는 여태 돌던 쪽을 버리고 반대쪽으로 돌아 나오고,
 ## 그래도 끼면 둘레를 더듬는다. 더 해 볼 것이 없으면 false.
 func _turn_back() -> bool:
-	if distance_to(goal) < 14.0 and _push_out(goal).angle_to(goal) * RADIUS > 0.1:
+	if distance_to(goal) < 14.0 and _push_out(goal).angle_to(goal) * PlanetMap.radius > 0.1:
 		return false                  # 이웃 곁이나 집 안을 눌러 다 온 것이다. 더 다가갈 수 없는 것이지 끼인 것이 아니다
 	if not _planned and not _beside_folk():
 		_planned = true               # 나무가 빽빽하면 한 걸음 물러설 때마다 길이 트인 듯 보여 두 걸음 사이를 끝없이 오간다
@@ -488,14 +487,14 @@ func _feel_around() -> bool:
 	_look_after = 24.0
 	_mark = Vector3.INF
 	var all := walls
-	walls = all.filter(func(wall: Dictionary) -> bool: return RADIUS * (normal.angle_to(wall["normal"]) - float(wall["angle"])) < 18.0)
+	walls = all.filter(func(wall: Dictionary) -> bool: return PlanetMap.radius * (normal.angle_to(wall["normal"]) - float(wall["angle"])) < 18.0)
 	var best := INF
 	for turn: int in range(12):
 		var way := tangent(ahead, normal).rotated(normal, TAU * turn / 12.0)
 		var spot := normal
 		for _pace: int in range(28):
-			spot = _push_out((spot + tangent(way, spot) * 0.5 / RADIUS).normalized())
-		if RADIUS * spot.angle_to(normal) < 8.0:
+			spot = _push_out((spot + tangent(way, spot) * 0.5 / PlanetMap.radius).normalized())
+		if PlanetMap.radius * spot.angle_to(normal) < 8.0:
 			continue
 		var left := spot.angle_to(goal) if goal != Vector3.INF else 0.0
 		if left < best:
@@ -514,7 +513,7 @@ func _feel_around() -> bool:
 ## 이웃과 어깨가 닿아 있는가
 func _beside_folk() -> bool:
 	for index: int in range(company.size()):
-		if normal.angle_to(company[index]) < (float(elbows[index]) if index < elbows.size() else ELBOW) / RADIUS + 0.4 / RADIUS:
+		if normal.angle_to(company[index]) < (float(elbows[index]) if index < elbows.size() else ELBOW) / PlanetMap.radius + 0.4 / PlanetMap.radius:
 			return true
 	return false
 
@@ -569,7 +568,7 @@ func _reroute() -> bool:
 	if _closed >= 3 or _route.is_empty() or _beside_folk():
 		return false
 	_closed += 1
-	_finder.close((normal + tangent((_route[0] as Vector3) - normal, normal) * 3.0 / RADIUS).normalized())
+	_finder.close((normal + tangent((_route[0] as Vector3) - normal, normal) * 3.0 / PlanetMap.radius).normalized())
 	_plan(true)
 	_look_wait = 1.5                  # 지름길은 듬성듬성 살피므로 가는 물줄기를 놓친다. 벗어날 때까지 길목을 하나씩 밟는다
 	_stuck = 0.0
@@ -583,7 +582,7 @@ func _add_thing(things: Array, center: Vector3, solid: float, spare: float, stra
 	var inside := target.angle_to(center)
 	if gap > far or inside < solid:
 		return
-	var wide := minf(solid + spare / RADIUS, maxf(inside - 0.2 / RADIUS, solid))
+	var wide := minf(solid + spare / PlanetMap.radius, maxf(inside - 0.2 / PlanetMap.radius, solid))
 	things.append([center, wide, gap, straight.signed_angle_to(tangent(center - normal, normal), normal),
 			asin(clampf(sin(wide) / maxf(sin(gap), 0.0001), 0.0, 1.0))])
 
@@ -610,8 +609,8 @@ static func _gather(group: Array, things: Array, first: Array) -> void:
 
 ## 상대를 바라본 채로 물러선다. 막혀서 못 물러나면 false.
 func _step_back(length: float) -> bool:
-	var tried := _push_out((normal - tangent(facing_point - normal, normal) * length / RADIUS).normalized())
-	var moved := RADIUS * normal.angle_to(tried)
+	var tried := _push_out((normal - tangent(facing_point - normal, normal) * length / PlanetMap.radius).normalized())
+	var moved := PlanetMap.radius * normal.angle_to(tried)
 	if moved < length * 0.2 or not _dry_for_talk(tried, Footprint.FEET):
 		return false
 	normal = tried
@@ -633,7 +632,7 @@ func _light_lamp(delta: float) -> void:
 
 
 func _drop_crumb() -> void:
-	var gap := INF if _crumbs.is_empty() else RADIUS * (_crumbs.back() as Vector3).angle_to(normal)
+	var gap := INF if _crumbs.is_empty() else PlanetMap.radius * (_crumbs.back() as Vector3).angle_to(normal)
 	if gap < CRUMB:
 		return
 	if gap > CRUMB * 4.0:
@@ -647,7 +646,7 @@ func _step(way: Vector3, length: float) -> void:
 	var before := normal
 	heading = way
 	for swing: float in [0.0, 0.9, -0.9]:
-		var tried := (before + way.rotated(before, swing) * length / RADIUS).normalized()
+		var tried := (before + way.rotated(before, swing) * length / PlanetMap.radius).normalized()
 		tried = _push_out(tried)
 		var spot := PlanetMap.from_sphere(tried)
 		if _world.stream_at(spot) in LEAP:
@@ -661,7 +660,7 @@ func _step(way: Vector3, length: float) -> void:
 		if not _world.is_deep(spot):
 			normal = tried
 			break
-	var moved := RADIUS * before.angle_to(normal)
+	var moved := PlanetMap.radius * before.angle_to(normal)
 	walked += moved
 	_stride += moved
 	_drop_crumb()
@@ -681,11 +680,11 @@ func _bars_way(before: Vector3, tried: Vector3) -> bool:
 ## 울타리는 훌쩍 뛰어넘는다. 가두지 않으려고 벽으로 만들지 않았다.
 func _hop_fence(way: Vector3) -> bool:
 	for reach_: int in range(3, 11):
-		var there := (normal + tangent(way, normal) * reach_ / RADIUS).normalized()
+		var there := (normal + tangent(way, normal) * reach_ / PlanetMap.radius).normalized()
 		if _world.laid.blocked(there, FENCE + 0.2):
 			continue
 		var flat_ := PlanetMap.from_sphere(there)
-		if _world.is_deep(flat_) or _world.stream_at(flat_) in LEAP or _push_out(there).angle_to(there) * RADIUS > 0.1:
+		if _world.is_deep(flat_) or _world.stream_at(flat_) in LEAP or _push_out(there).angle_to(there) * PlanetMap.radius > 0.1:
 			continue
 		if not _crosses(normal, there):
 			return false                    # 울타리를 스치며 걷는 중이다
@@ -706,12 +705,12 @@ const LEAP: Array = ["lava", "methane"]
 ## 용암과 메탄은 밟지 않는다. 건너편에 디딜 땅이 있으면 훌쩍 뛰어넘는다.
 func _leap_over(way: Vector3) -> bool:
 	for reach_: int in range(5, 34):
-		var there := (normal + tangent(way, normal) * reach_ / RADIUS).normalized()
+		var there := (normal + tangent(way, normal) * reach_ / PlanetMap.radius).normalized()
 		var flat_ := PlanetMap.from_sphere(there)
 		if not _world.stream_at(flat_).is_empty() or _world.is_deep(flat_):
 			continue
-		var beyond := PlanetMap.from_sphere((normal + tangent(way, normal) * (reach_ + 2.5) / RADIUS).normalized())
-		if _push_out(there).angle_to(there) * RADIUS > 0.1 or not _world.stream_at(beyond).is_empty():
+		var beyond := PlanetMap.from_sphere((normal + tangent(way, normal) * (reach_ + 2.5) / PlanetMap.radius).normalized())
+		if _push_out(there).angle_to(there) * PlanetMap.radius > 0.1 or not _world.stream_at(beyond).is_empty():
 			continue
 		_leap = {"from": normal, "to": there, "t": 0.0, "seconds": 0.42 + reach_ * 0.022, "high": 3.5 + reach_ * 0.24}
 		hero.hop(0.35)
@@ -731,7 +730,7 @@ func _fly_over(delta: float) -> void:
 	var from_flat := PlanetMap.from_sphere(_leap["from"])
 	var to_flat := PlanetMap.from_sphere(_leap["to"])
 	var line := lerpf(_world.foot_at(from_flat.x, from_flat.y), _world.foot_at(to_flat.x, to_flat.y), t)
-	hero.global_position = normal * (RADIUS + line + 4.0 * float(_leap["high"]) * t * (1.0 - t))
+	hero.global_position = normal * (PlanetMap.radius + line + 4.0 * float(_leap["high"]) * t * (1.0 - t))
 	if t >= 1.0:
 		_leap = {}
 		Sfx.play("land", 0.7)
@@ -785,7 +784,7 @@ func _push_out(way: Vector3) -> Vector3:
 
 ## 이웃 하나를 비켜 가는 각. 몸집이 큰 이웃은 더 멀리 돈다.
 func _elbow(index: int) -> float:
-	return (float(elbows[index]) if index < elbows.size() else ELBOW) * (SLIM if _slim else 1.0) / RADIUS
+	return (float(elbows[index]) if index < elbows.size() else ELBOW) * (SLIM if _slim else 1.0) / PlanetMap.radius
 
 
 ## 집, 나무, 바위 밖으로 밀어낸 자리. 붙어 있는 원 둘 사이에 끼지 않게 두 번 본다.
@@ -809,7 +808,7 @@ func set_walls(spots: Array) -> void:
 	walls = []
 	for spot: Dictionary in spots:
 		var at: Vector2 = spot["flat"]
-		var angle := (float(spot["radius"]) + Footprint.FEET) / RADIUS
+		var angle := (float(spot["radius"]) + Footprint.FEET) / PlanetMap.radius
 		walls.append({"normal": PlanetMap.normal_at(at.x, at.y), "angle": angle, "near": cos(angle)})
 
 
@@ -855,7 +854,7 @@ func rise(flat_: Vector2) -> void:
 ## 지금 밟고 있는 방방. 없으면 빈 것
 func on_mat() -> Dictionary:
 	for mat: Dictionary in mats:
-		if RADIUS * normal.angle_to(mat["way"]) < float(mat["radius"]):
+		if PlanetMap.radius * normal.angle_to(mat["way"]) < float(mat["radius"]):
 			return mat
 	return {}
 
@@ -881,7 +880,7 @@ func _stand(delta: float = 0.0) -> void:
 		bounced.emit(mat)
 	var basis := Basis(Quaternion(normal, ground[0])) * PlanetMap.basis_for(normal, heading)
 	var turned := hero.global_basis.orthonormalized().slerp(basis, 0.25).orthonormalized() if not _snap else basis
-	hero.global_transform = Transform3D(turned * Basis.from_scale(Vector3.ONE * SIZE), normal * (RADIUS + floor_ + _lag + lift))
+	hero.global_transform = Transform3D(turned * Basis.from_scale(Vector3.ONE * SIZE), normal * (PlanetMap.radius + floor_ + _lag + lift))
 
 
 # ───────────────────────── 카메라 ─────────────────────────
@@ -1010,13 +1009,13 @@ static func stage_turn(to_eye: float) -> float:
 ## 이야기할 때 카메라가 있는 쪽의 자리. 이웃도 이쪽으로 몸을 조금 돌린다
 func talk_lens() -> Vector3:
 	var middle := (normal + facing_point).normalized()
-	return (middle + tangent(facing_point - normal, middle).rotated(middle, _talk_turn) * 25.0 / RADIUS).normalized()
+	return (middle + tangent(facing_point - normal, middle).rotated(middle, _talk_turn) * 25.0 / PlanetMap.radius).normalized()
 
 
 ## 이야기하는 둘과 카메라 사이가 가장 가까운 벽에서 얼마나 떨어졌는가
 func _room_beside(way: Vector3, turn: float) -> float:
 	var middle := (normal + way).normalized()
-	var eye := (middle + tangent(way - normal, middle).rotated(middle, turn) * 25.0 / RADIUS).normalized()
+	var eye := (middle + tangent(way - normal, middle).rotated(middle, turn) * 25.0 / PlanetMap.radius).normalized()
 	var room := 99.0
 	for from: Vector3 in [normal, middle, way]:
 		for part: float in [0.16, 0.3, 0.5, 0.7, 0.85, 1.0]:
@@ -1027,11 +1026,11 @@ func _room_beside(way: Vector3, turn: float) -> float:
 				if gap < Footprint.FEET:
 					room = minf(room, -SIZE)
 			for wall: Dictionary in walls:
-				room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
+				room = minf(room, PlanetMap.radius * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
 			for shade: Vector3 in shades:
-				room = minf(room, RADIUS * spot.angle_to(shade) - SHADE)
+				room = minf(room, PlanetMap.radius * spot.angle_to(shade) - SHADE)
 	for hill: Dictionary in _world.scenery.hills:
-		room = minf(room, RADIUS * eye.angle_to(hill["way"]) - float(hill["radius"]) * 0.8)
+		room = minf(room, PlanetMap.radius * eye.angle_to(hill["way"]) - float(hill["radius"]) * 0.8)
 	return room
 
 
@@ -1054,22 +1053,22 @@ func begin_dance(way: Vector3 = Vector3.INF, crowd: Array = []) -> void:
 ## out 쪽에 둔 카메라와 춤추는 자리 사이가 가장 가까운 벽에서 얼마나 떨어졌는가
 func _sight(out: Vector3, crowd: Array = []) -> float:
 	var right := out.cross(normal)
-	var eye := (normal + out * 27.0 / RADIUS).normalized()
+	var eye := (normal + out * 27.0 / PlanetMap.radius).normalized()
 	var room := 99.0
 	for beside: float in [0.0, DANCE_GAP, -DANCE_GAP]:
-		var there := (normal + right * beside / RADIUS).normalized()
+		var there := (normal + right * beside / PlanetMap.radius).normalized()
 		for step: int in range(6):
 			var spot := there.slerp(eye, step / 5.0)
 			if beside == 0.0:
 				for friend: Vector3 in crowd:
 					# 카메라 앞에 선 친구는 가까울수록 크게 가린다
-					room = minf(room, RADIUS * spot.angle_to(friend) - 2.0 - 5.0 * step / 5.0)
+					room = minf(room, PlanetMap.radius * spot.angle_to(friend) - 2.0 - 5.0 * step / 5.0)
 			for wall: Dictionary in walls:
-				room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])) + (0.0 if beside == 0.0 else 1.5))
+				room = minf(room, PlanetMap.radius * (spot.angle_to(wall["normal"]) - float(wall["angle"])) + (0.0 if beside == 0.0 else 1.5))
 			for shade: Vector3 in shades:
-				room = minf(room, RADIUS * spot.angle_to(shade) - SHADE)
+				room = minf(room, PlanetMap.radius * spot.angle_to(shade) - SHADE)
 			for hill: Dictionary in _world.scenery.hills:
-				room = minf(room, RADIUS * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.9)
+				room = minf(room, PlanetMap.radius * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.9)
 	return room
 
 
@@ -1078,9 +1077,9 @@ func _rail_before(out: Vector3) -> bool:
 	if _world.scenery.on_bridge(PlanetMap.from_sphere(normal)) > -999.0:
 		return false
 	var right := out.cross(normal)
-	var eye := (normal + out * 27.0 / RADIUS).normalized()
+	var eye := (normal + out * 27.0 / PlanetMap.radius).normalized()
 	for beside: float in [0.0, DANCE_GAP, -DANCE_GAP]:
-		var there := (normal + right * beside / RADIUS).normalized()
+		var there := (normal + right * beside / PlanetMap.radius).normalized()
 		for step: int in range(1, 9):
 			if _world.scenery.on_bridge(PlanetMap.from_sphere(there.slerp(eye, step / 9.0))) > -999.0:
 				return true
@@ -1152,11 +1151,11 @@ func _room_behind(way: Vector3) -> float:
 	var room := 99.0
 	var far := minf(reach, 90.0) * cos(tilt)
 	for share: float in [0.3, 0.5, 0.75, 1.0]:
-		var spot := (normal - way * far * share / RADIUS).normalized()
+		var spot := (normal - way * far * share / PlanetMap.radius).normalized()
 		for wall: Dictionary in walls:
-			room = minf(room, RADIUS * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
+			room = minf(room, PlanetMap.radius * (spot.angle_to(wall["normal"]) - float(wall["angle"])))
 		for hill: Dictionary in _world.scenery.hills:
-			room = minf(room, RADIUS * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.6)
+			room = minf(room, PlanetMap.radius * spot.angle_to(hill["way"]) - float(hill["radius"]) * 0.6)
 	return room
 
 
@@ -1173,7 +1172,7 @@ func _follow(delta: float) -> void:
 	if facing_point != Vector3.INF:
 		var facing_flat := PlanetMap.from_sphere(facing_point)
 		var other_high: float = _world.height_at(facing_flat.x, facing_flat.y)
-		var other: Vector3 = facing_point * (RADIUS + other_high)
+		var other: Vector3 = facing_point * (PlanetMap.radius + other_high)
 		_close = lerpf(_close, 1.0 if close_up and not Settings.value("calm") else 0.0, 1.0 - exp(-0.9 * delta))
 		var middle: Vector3 = hero.global_position.lerp(other, 0.5 + 0.13 * _close)
 		var line := tangent(other - hero.global_position, up)
@@ -1193,7 +1192,7 @@ func _follow(delta: float) -> void:
 			up = _glance["way"]
 			var there := PlanetMap.from_sphere(up)
 			var far := float(_glance["radius"]) * GLANCE_FAR
-			var foot: Vector3 = up * (RADIUS + _world.height_at(there.x, there.y) - float(_glance["high"]))
+			var foot: Vector3 = up * (PlanetMap.radius + _world.height_at(there.x, there.y) - float(_glance["high"]))
 			eye = foot + tangent(normal - up, up).normalized() * far + up * (float(_glance["high"]) + 2.0)
 			at = foot + up * look_for(float(_glance["high"]) + 2.0, float(_glance["high"]) * 0.5, far, minf(paper, 0.9) * 0.62, camera.fov)
 	elif dancing:
@@ -1202,7 +1201,7 @@ func _follow(delta: float) -> void:
 		var low := 0.0
 		var high := 0.0
 		for other: Vector3 in troupe:
-			var off := (other - normal).dot(right) * RADIUS
+			var off := (other - normal).dot(right) * PlanetMap.radius
 			low = minf(low, off)
 			high = maxf(high, off)
 		at = hero.global_position + right * (low + high) * 0.5
@@ -1217,7 +1216,7 @@ func _follow(delta: float) -> void:
 		up = _peek
 		var there := PlanetMap.from_sphere(_peek)
 		var back := tangent(normal - _peek, _peek)
-		at = _peek * (RADIUS + _world.height_at(there.x, there.y) + 5.0)
+		at = _peek * (PlanetMap.radius + _world.height_at(there.x, there.y) + 5.0)
 		eye = at + back * 38.0 + _peek * 15.0
 		at += (-back).cross(_peek).normalized() * 9.0          # 오른쪽에는 기지 종이가 펼쳐져 있다
 		quick = 5.5
@@ -1228,7 +1227,7 @@ func _follow(delta: float) -> void:
 		# 멀리 빼면 행성 한가운데를 바라봐서 행성 전체가 보인다.
 		at = at.lerp(Vector3.ZERO, smoothstep(240.0, 620.0, _distance))
 	var spot := PlanetMap.from_sphere(eye)
-	var floor_: float = RADIUS + _world.height_at(spot.x, spot.y) + 2.4
+	var floor_: float = PlanetMap.radius + _world.height_at(spot.x, spot.y) + 2.4
 	if eye.length() < floor_:
 		eye = eye.normalized() * floor_
 	if facing_point == Vector3.INF and _distance < 200.0 and _peek_left <= 0.0:
@@ -1245,7 +1244,7 @@ func _follow(delta: float) -> void:
 		_up = _up.lerp(up, ease_).normalized()
 		# 먼 자리로 곧장 가다가 둥근 땅속을 지나지 않게 한다
 		var under := PlanetMap.from_sphere(_eye)
-		_eye = _eye.normalized() * maxf(_eye.length(), RADIUS + _world.height_at(under.x, under.y) + 2.4)
+		_eye = _eye.normalized() * maxf(_eye.length(), PlanetMap.radius + _world.height_at(under.x, under.y) + 2.4)
 	_raised = lerpf(_raised, raise, 1.0 - exp(-7.0 * delta))
 	var jolt := Vector3.ZERO
 	if shake > 0.01:
@@ -1262,7 +1261,7 @@ func _over_hills(eye: Vector3) -> float:
 		var share := step / 7.0
 		var middle := head_.lerp(eye, share)
 		var here := PlanetMap.from_sphere(middle)
-		var over: float = RADIUS + _world.height_at(here.x, here.y) + 1.6 - middle.length()
+		var over: float = PlanetMap.radius + _world.height_at(here.x, here.y) + 1.6 - middle.length()
 		if over > 0.0:
 			need = maxf(need, over / share)
 	return minf(need, 60.0)
@@ -1324,17 +1323,17 @@ func _leave_print() -> void:
 		return
 	_left_foot = not _left_foot
 	var side := heading.cross(normal).normalized() * (0.85 if _left_foot else -0.85)
-	var way := (normal + side / RADIUS).normalized()
+	var way := (normal + side / PlanetMap.radius).normalized()
 	var spot := PlanetMap.from_sphere(way)
 	# 땅 기울기에 맞춰 눕힌다.
 	var high: float = _world.foot_at(spot.x, spot.y)
-	var fore := (way + heading * 1.4 / RADIUS).normalized()
+	var fore := (way + heading * 1.4 / PlanetMap.radius).normalized()
 	var fore_spot := PlanetMap.from_sphere(fore)
-	var side_way := (way + side.normalized() * 1.4 / RADIUS).normalized()
+	var side_way := (way + side.normalized() * 1.4 / PlanetMap.radius).normalized()
 	var side_spot := PlanetMap.from_sphere(side_way)
-	var origin := way * (RADIUS + high)
-	var forward: Vector3 = (fore * (RADIUS + _world.foot_at(fore_spot.x, fore_spot.y)) - origin).normalized()
-	var across: Vector3 = (side_way * (RADIUS + _world.foot_at(side_spot.x, side_spot.y)) - origin).normalized()
+	var origin := way * (PlanetMap.radius + high)
+	var forward: Vector3 = (fore * (PlanetMap.radius + _world.foot_at(fore_spot.x, fore_spot.y)) - origin).normalized()
+	var across: Vector3 = (side_way * (PlanetMap.radius + _world.foot_at(side_spot.x, side_spot.y)) - origin).normalized()
 	var up: Vector3 = forward.cross(across).normalized()
 	if up.dot(way) < 0.0:
 		up = -up

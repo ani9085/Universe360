@@ -110,7 +110,7 @@ func _seat(node: Node3D, s: float, hand: float) -> void:
 func _roomy(way: Vector3, room: float) -> bool:
 	return not stage.world.big_spots().any(func(spot: Dictionary) -> bool:
 		var flat: Vector2 = spot["flat"]
-		return way.angle_to(PlanetMap.normal_at(flat.x, flat.y)) * PlanetMap.RADIUS < float(spot["radius"]) + room)
+		return way.angle_to(PlanetMap.normal_at(flat.x, flat.y)) * PlanetMap.radius < float(spot["radius"]) + room)
 
 
 func _water(s: float, side: float) -> bool:
@@ -597,7 +597,7 @@ func paint(c: Control) -> void:
 	var gap: float = run.target - maxf(run.s, 0.0)
 	var spot := _spot(_end + run.target * Run.SHOW, 0.0, stage.world.level + 36.0)
 	var eye: Vector3 = stage.camera.global_position
-	var hit: Vector3 = PlanetMap.ray_hit(eye, (spot - eye).normalized(), PlanetMap.RADIUS + stage.world.level)
+	var hit: Vector3 = PlanetMap.ray_hit(eye, (spot - eye).normalized(), PlanetMap.radius + stage.world.level)
 	var seen: bool = not stage.camera.is_position_behind(spot) and (hit == Vector3.INF or hit.distance_to(eye) > spot.distance_to(eye))
 	if gap > 6.0 and seen:
 		var at: Vector2 = stage.camera.unproject_position(spot)

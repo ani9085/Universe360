@@ -9,7 +9,6 @@ const Walker := preload("res://scenes/surface/walker.gd")
 const Seats := preload("res://scenes/games/seats.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Dances := preload("res://src/content/dances.gd")
-const RADIUS := PlanetMap.RADIUS
 const FAR := 60.0                      ## 한 번에 이보다 멀리 옮겨 갔으면 잇지 않고 바로 옮긴다(m)
 const INKS: Array = [Seats.INKS[0], Seats.INKS[1], Ui.STAR_DEEP, Ui.INK]      ## 자리마다의 이름표 색
 ## 지금 하는 일. 몸짓과 함께 숫자로 오간다
@@ -82,7 +81,7 @@ func _on_posed(seat: int, place: String, pose: Dictionary) -> void:
 	person["goal_up"] = pose["up"]
 	person["speed"] = pose["speed"]
 	person["doing"] = int(pose["doing"]) & 15
-	if RADIUS * (person["way"] as Vector3).angle_to(pose["way"]) > FAR:
+	if PlanetMap.radius * (person["way"] as Vector3).angle_to(pose["way"]) > FAR:
 		person["way"] = pose["way"]
 
 
@@ -121,7 +120,7 @@ func update(delta: float) -> void:
 		var ground: Array = _world.foothold(flat)
 		person["lean"] = (person.get("lean", ground[0]) as Vector3).lerp(ground[0], pull).normalized()
 		node.transform = Transform3D(Basis(Quaternion(way, person["lean"])) * PlanetMap.basis_for(way, person["heading"]) * Basis.from_scale(Vector3.ONE * Walker.SIZE),
-				way * (RADIUS + float(ground[1]) + float(person["up"])))
+				way * (PlanetMap.radius + float(ground[1]) + float(person["up"])))
 		node.visible = not person["doing"] in [AWAY, ROOM, ROOM_SIT]
 
 

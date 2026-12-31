@@ -15,7 +15,7 @@ const STEP := 5.0                 ## 그을 때 점을 남기는 사이(m)
 const FARTHEST := 12.0            ## 이웃한 두 점은 이보다 멀지 않다(m)
 const SHORTEST := 6.0             ## 이보다 짧은 선은 남기지 않는다(m)
 const MOST := 64                  ## 한 선의 점
-const RADIUS := Scenery.RADIUS
+const RADIUS := Scenery.USUAL
 
 
 static func has(kind: Variant) -> bool:

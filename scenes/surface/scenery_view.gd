@@ -11,7 +11,6 @@ const Settings := preload("res://src/ui/settings.gd")
 const StreamShader := preload("res://scenes/surface/shaders/stream.gdshader")
 const BankShader := preload("res://scenes/surface/shaders/bank.gdshader")
 
-const RADIUS := PlanetMap.RADIUS
 const LIP := Scenery.LIP
 const BUCKET := 14.0
 const BLEND := 11.0               ## 강둑 바깥이 본디 땅으로 돌아가는 거리(깊이 파인 곳은 더 멀리)
@@ -41,15 +40,15 @@ func setup(place: String, plan: Dictionary, world_look: Dictionary) -> void:
 	name = "Scenery"
 	look = SceneryLooks.of(place, world_look)
 	for hill: Dictionary in plan["hills"]:
-		var way := Scenery.normal(hill["flat"])
+		var way := PlanetMap.normal_at(hill["flat"].x, hill["flat"].y)
 		var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
 		var made := hill.duplicate()
-		made.merge({"way": way, "u": side, "v": way.cross(side), "edge": cos(float(hill["radius"]) / RADIUS)})
+		made.merge({"way": way, "u": side, "v": way.cross(side), "edge": cos(float(hill["radius"]) / PlanetMap.radius)})
 		hills.append(made)
 	for stream: Dictionary in plan["streams"]:
 		var ways := PackedVector3Array()
 		for flat: Vector2 in stream["points"]:
-			ways.append(Scenery.normal(flat))
+			ways.append(PlanetMap.normal_at(flat.x, flat.y))
 		streams.append({"kind": stream["kind"], "ways": ways, "flats": stream["points"], "wide": float(stream["wide"]), "lake": stream["lake"].duplicate(), "highs": PackedFloat32Array(), "wides": PackedFloat32Array()})
 	bridges = plan["bridges"].map(func(bridge: Dictionary) -> Dictionary: return bridge.duplicate())
 
@@ -62,7 +61,7 @@ func lift(way: Vector3) -> float:
 	for hill: Dictionary in hills:
 		var near := way.dot(hill["way"])
 		if near > float(hill["edge"]):
-			most = maxf(most, _rise(hill, way, acos(minf(near, 1.0)) * RADIUS / float(hill["radius"])))
+			most = maxf(most, _rise(hill, way, acos(minf(near, 1.0)) * PlanetMap.radius / float(hill["radius"])))
 	return most
 
 
@@ -122,7 +121,7 @@ func settle(base: Callable, sea: float) -> void:
 			wides.append(1.0)
 		if kind != "ice":
 			highs = _downhill(highs)
-		var volcano: bool = hills.any(func(hill: Dictionary) -> bool: return hill["kind"] == "volcano" and Scenery.gap(hill["flat"], flats[0]) < 8.0)
+		var volcano: bool = hills.any(func(hill: Dictionary) -> bool: return hill["kind"] == "volcano" and hill["flat"].distance_to(flats[0]) < 8.0)
 		for index: int in range(many):
 			var from := index * 4.0
 			var left := (many - 1 - index) * 4.0
@@ -141,7 +140,7 @@ func settle(base: Callable, sea: float) -> void:
 		stream["wides"] = wides
 		if not stream["lake"].is_empty():
 			var lake: Dictionary = stream["lake"]
-			lake["way"] = Scenery.normal(lake["flat"])
+			lake["way"] = PlanetMap.normal_at(lake["flat"].x, lake["flat"].y)
 			var low := highs[-1]
 			for step: int in range(12):
 				var rim: Vector2 = lake["flat"] + Vector2.from_angle(TAU * step / 12.0) * (float(lake["radius"]) + LIP)
@@ -178,7 +177,7 @@ static func _downhill(raw: PackedFloat32Array) -> PackedFloat32Array:
 
 
 func _note(number: int, index: int, way: Vector3) -> void:
-	var middle := way * RADIUS
+	var middle := way * PlanetMap.radius
 	var far: float = float(streams[number]["wide"]) * 0.5 + LIP + BLEND_FAR + 2.0
 	var cell := Vector3i((middle / BUCKET).floor())
 	var span := int(ceil(far / BUCKET))
@@ -197,11 +196,11 @@ func _note(number: int, index: int, way: Vector3) -> void:
 func nearest(way: Vector3) -> Dictionary:
 	var best := {}
 	var least := INF
-	var here := way * RADIUS
+	var here := way * PlanetMap.radius
 	for pair: Vector2i in _buckets.get(Vector3i((here / BUCKET).floor()), []):
 		var stream: Dictionary = streams[pair.x]
-		var a: Vector3 = stream["ways"][pair.y] * RADIUS
-		var b: Vector3 = stream["ways"][pair.y + 1] * RADIUS
+		var a: Vector3 = stream["ways"][pair.y] * PlanetMap.radius
+		var b: Vector3 = stream["ways"][pair.y + 1] * PlanetMap.radius
 		var t := clampf((here - a).dot(b - a) / maxf((b - a).length_squared(), 0.001), 0.0, 1.0)
 		var off := here.distance_to(a.lerp(b, t))
 		var half: float = float(stream["wide"]) * 0.5 * lerpf(stream["wides"][pair.y], stream["wides"][pair.y + 1], t)
@@ -212,7 +211,7 @@ func nearest(way: Vector3) -> Dictionary:
 		var lake: Dictionary = streams[number]["lake"]
 		if lake.is_empty():
 			continue
-		var off := here.distance_to((lake["way"] as Vector3) * RADIUS)
+		var off := here.distance_to((lake["way"] as Vector3) * PlanetMap.radius)
 		if off > float(lake["radius"]) * 1.15 + LIP + BLEND_FAR:
 			continue
 		var half := _lake_edge(lake, way)
@@ -304,7 +303,7 @@ func by_stream(way: Vector3, room: float) -> bool:
 ## 강과 산에서 room m 넘게 떨어져 있는가
 func clear_of(way: Vector3, room: float, share: float = 0.9) -> bool:
 	for hill: Dictionary in hills:
-		if RADIUS * way.angle_to(hill["way"]) < float(hill["radius"]) * share + room:
+		if PlanetMap.radius * way.angle_to(hill["way"]) < float(hill["radius"]) * share + room:
 			return false
 	var found := nearest(way)
 	return found.is_empty() or float(found["off"]) - float(found["half"]) > room
@@ -314,7 +313,7 @@ func clear_of(way: Vector3, room: float, share: float = 0.9) -> bool:
 func climb(way: Vector3) -> float:
 	var most := 0.0
 	for hill: Dictionary in hills:
-		most = maxf(most, 1.0 - RADIUS * way.angle_to(hill["way"]) / float(hill["radius"]))
+		most = maxf(most, 1.0 - PlanetMap.radius * way.angle_to(hill["way"]) / float(hill["radius"]))
 	return most
 
 
@@ -360,7 +359,7 @@ func rest_bridges(ground: Callable) -> void:
 		var b: Vector2 = bridge["flat"] + half
 		bridge["from"] = ground.call(a.x, a.y)
 		bridge["to"] = ground.call(b.x, b.y)
-		var stream: Dictionary = nearest(Scenery.normal(bridge["flat"]))
+		var stream: Dictionary = nearest(PlanetMap.normal_at(bridge["flat"].x, bridge["flat"].y))
 		var level: float = stream.get("high", 0.0)
 		# 한가운데가 물 위로 넉넉히 뜨게 둥글게 휜다
 		bridge["arch"] = maxf(1.7, level + 1.9 - (float(bridge["from"]) + float(bridge["to"])) * 0.5)
@@ -468,8 +467,8 @@ func build(ground: Callable = Callable()) -> void:
 		if hill["kind"] == "volcano":
 			var pool := {"way": hill["way"], "radius": float(hill["radius"]) * RIM * 0.80, "phase": hill["phase"], "high": _summit(hill)}
 			_build_pool(pool, "lava", -1, 1.0)
-			_vents.append([hill["way"] * (RADIUS + float(pool["high"]) + 0.5), randf() * 2.0, pool["radius"]])
-			_light(hill["way"] * (RADIUS + float(pool["high"]) + 9.0), 46.0)
+			_vents.append([hill["way"] * (PlanetMap.radius + float(pool["high"]) + 0.5), randf() * 2.0, pool["radius"]])
+			_light(hill["way"] * (PlanetMap.radius + float(pool["high"]) + 9.0), 46.0)
 	_build_bridges()
 	if not _vents.is_empty():
 		_smoke = Puffs.new().setup(60)
@@ -525,7 +524,7 @@ func _root(at: Vector3, step: int) -> Vector3:
 	if step < CURB.size() - 1 or not _ground.is_valid():
 		return at
 	var flat := PlanetMap.from_sphere(at)
-	var low: float = RADIUS + float(_ground.call(flat.x, flat.y)) - 0.7
+	var low: float = PlanetMap.radius + float(_ground.call(flat.x, flat.y)) - 0.7
 	return at.normalized() * low if at.length() > low else at
 
 
@@ -540,7 +539,7 @@ func _build_stream(number: int) -> void:
 	var lake: Dictionary = stream["lake"]
 	var crater: Dictionary = {}
 	for hill: Dictionary in hills:
-		if hill["kind"] == "volcano" and ways[0].angle_to(hill["way"]) * RADIUS < 8.0:
+		if hill["kind"] == "volcano" and ways[0].angle_to(hill["way"]) * PlanetMap.radius < 8.0:
 			crater = hill
 	for index: int in range(ways.size()):
 		var before := ways[maxi(index - 1, 0)]
@@ -551,7 +550,7 @@ func _build_stream(number: int) -> void:
 		var side := ahead.cross(up).normalized()
 		var half: float = float(stream["wide"]) * 0.5 * wides[index]
 		var high := highs[index]
-		var at := func(off: float, lift_: float) -> Vector3: return (up + side * off / RADIUS).normalized() * (RADIUS + high + lift_)
+		var at := func(off: float, lift_: float) -> Vector3: return (up + side * off / PlanetMap.radius).normalized() * (PlanetMap.radius + high + lift_)
 		var along := index * 4.0
 		var row: Array = []
 		if kind == "ice":
@@ -568,9 +567,9 @@ func _build_stream(number: int) -> void:
 			continue
 		# 호수와 분화구 안에서는 강둑을 가라앉힌다
 		var sunk := 0.0
-		if not lake.is_empty() and up.distance_to(lake["way"]) * RADIUS < float(lake["radius"]) + 1.0:
+		if not lake.is_empty() and up.distance_to(lake["way"]) * PlanetMap.radius < float(lake["radius"]) + 1.0:
 			sunk = 2.4
-		if not crater.is_empty() and up.angle_to(crater["way"]) * RADIUS < float(crater["radius"]) * RIM * 0.9:
+		if not crater.is_empty() and up.angle_to(crater["way"]) * PlanetMap.radius < float(crater["radius"]) * RIM * 0.9:
 			sunk = 2.4
 		var bank: Array = []
 		for step: int in range(CURB.size() - 1, -1, -1):
@@ -592,7 +591,7 @@ func _build_stream(number: int) -> void:
 		_build_pool(lake, kind, number, 1.0)
 	if kind == "lava":
 		for index: int in range(6, ways.size(), 16):
-			_light(ways[index] * (RADIUS + highs[index] + 6.0), 34.0)
+			_light(ways[index] * (PlanetMap.radius + highs[index] + 6.0), 34.0)
 
 
 ## 호수나 화산 웅덩이 하나
@@ -607,7 +606,7 @@ func _build_pool(lake: Dictionary, kind: String, number: int, curb_size: float) 
 		var turn := TAU * (spoke % spokes) / spokes
 		var out := side * cos(turn) + other * sin(turn)
 		var edge := _lake_edge(lake, (up + out * 0.05).normalized())
-		var spot := func(off: float, lift_: float) -> Vector3: return (up * cos(off / RADIUS) + out * sin(off / RADIUS)) * (RADIUS + float(lake["high"]) + lift_)
+		var spot := func(off: float, lift_: float) -> Vector3: return (up * cos(off / PlanetMap.radius) + out * sin(off / PlanetMap.radius)) * (PlanetMap.radius + float(lake["high"]) + lift_)
 		var row: Array = []
 		for step: int in range(5):
 			var share := step / 4.0
@@ -616,7 +615,7 @@ func _build_pool(lake: Dictionary, kind: String, number: int, curb_size: float) 
 		var mouth := 0.0
 		for index: int in ([number] if number >= 0 else range(streams.size())):
 			for step: int in range(1, (streams[index]["ways"] as PackedVector3Array).size()):
-				var far: float = (up * cos(edge / RADIUS) + out * sin(edge / RADIUS)).distance_to(streams[index]["ways"][step]) * RADIUS
+				var far: float = (up * cos(edge / PlanetMap.radius) + out * sin(edge / PlanetMap.radius)).distance_to(streams[index]["ways"][step]) * PlanetMap.radius
 				if far < float(streams[index]["wide"]) * 0.5 * float(streams[index]["wides"][step]) + 1.6:
 					mouth = 2.0
 		# 흘러 나가는 어귀에서는 아래로 넘쳐흐르는 자락을 단다. 물낯이 강보다 높은 분화구에서는 그 사이가 벌어져 보였다.

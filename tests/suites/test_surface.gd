@@ -186,11 +186,11 @@ static func _arrive_together(t: RefCounted) -> void:
 			t.ok(radius + Footprint.FEET <= WorldScene.LANDING_CLEAR and radius - Footprint.FEET >= SurfaceView.SHIP_RADIUS,
 					"%d번 지구의 %d번은 로켓과 바위 사이 빈 자리에 내린다(%.2fm)" % [world_seed, feet.size(), radius])
 			for other: int in range(feet.size()):
-				var gap := PlanetMap.RADIUS * foot.angle_to(feet[other])
+				var gap := PlanetMap.radius * foot.angle_to(feet[other])
 				t.ok(gap > 3.4, "%d번 지구의 %d번과 %d번 사이 %.2fm" % [world_seed, other, feet.size(), gap])
 				# 땅에서 멀어도 앞뒤로 한 줄이면 뒤에 선 친구의 투구가 내 가방을 가린다.
 				var across: Vector3 = view.walker.heading.cross(foot).normalized()
-				var side_gap := absf((feet[other] - foot).dot(across)) * PlanetMap.RADIUS
+				var side_gap := absf((feet[other] - foot).dot(across)) * PlanetMap.radius
 				t.ok(side_gap >= 2.9, "%d번 지구의 %d번과 %d번은 첫 시야에서도 옆으로 떨어진다(%.2fm)" % [world_seed, other, feet.size(), side_gap])
 			feet.append(foot)
 		view.walker.free()
@@ -333,9 +333,9 @@ static func _round_dancer(t: RefCounted) -> void:
 	for turn: int in range(24):
 		for far: float in [5.9, 12.0, 28.0]:
 			var out: Vector3 = front * cos(TAU * turn / 24.0) + right * sin(TAU * turn / 24.0)
-			var from := (dancer + out * far / PlanetMap.RADIUS).normalized()
+			var from := (dancer + out * far / PlanetMap.radius).normalized()
 			for place: Vector2 in [Vector2(8.0, 0.0), Vector2(-8.0, 0.0), Vector2(4.8, -6.5)]:
-				var spot := (dancer + (right * place.x + front * place.y) / PlanetMap.RADIUS).normalized()
+				var spot := (dancer + (right * place.x + front * place.y) / PlanetMap.radius).normalized()
 				var here := from
 				var route: Array = DanceFloor.round_dancer(from, [spot], dancer, front, func(_way: Vector3) -> bool: return true)
 				# 앞에 있던 이웃만 앞을 지난다
@@ -343,7 +343,7 @@ static func _round_dancer(t: RefCounted) -> void:
 					behind = behind and route.all(func(way: Vector3) -> bool: return (way - dancer).normalized().dot(front) < 0.72)
 				for next: Vector3 in route:
 					for part: int in range(0, 21):
-						worst = minf(worst, here.slerp(next, part / 20.0).angle_to(dancer) * PlanetMap.RADIUS)
+						worst = minf(worst, here.slerp(next, part / 20.0).angle_to(dancer) * PlanetMap.radius)
 					here = next
 	t.ok(worst > 5.0, "가장 가까이 지날 때에도 %.1f m 떨어진다" % worst)
 	t.ok(behind, "카메라와 주인공 사이로 지나가지 않는다")
@@ -356,7 +356,7 @@ static func _talk_from_stream(t: RefCounted, walker: Node3D, world: Node3D, chie
 	for turn: int in range(24):
 		for far: float in [4.0, 7.0, 10.0]:
 			var side: Vector3 = Walker.tangent(Vector3.RIGHT, chief).rotated(chief, TAU * turn / 24.0)
-			var from := (chief + side * far / Walker.RADIUS).normalized()
+			var from := (chief + side * far / PlanetMap.radius).normalized()
 			if world.is_deep(PlanetMap.from_sphere(from)):
 				continue
 			walker.normal = from
@@ -380,7 +380,7 @@ static func _talk_by_stream(t: RefCounted, walker: Node3D, world: Node3D, folk: 
 		var goal: Vector3 = walker.talk_spot(chief)
 		var flat := PlanetMap.from_sphere(goal)
 		t.ok(not world.is_wet(flat) and world.scenery.off_bridge(flat) > 1.4, "국장님과 이야기할 자리는 다리와 물 밖에 있다(%s)" % flat)
-		t.ok(absf(goal.angle_to(chief) * Walker.RADIUS - 8.0) < 0.1, "이웃에게 같은 거리까지 다가간다")
+		t.ok(absf(goal.angle_to(chief) * PlanetMap.radius - 8.0) < 0.1, "이웃에게 같은 거리까지 다가간다")
 		walker.walk_to(goal)
 		for step: int in range(240):
 			if walker.distance_to(goal) < 1.4:
@@ -447,11 +447,11 @@ static func _far_side(t: RefCounted) -> void:
 			var down := deg_to_rad(95.0 + ring * 9.0)
 			for turn: int in range(48):
 				var way := Vector3(sin(down) * cos(turn * TAU / 48.0), cos(down), sin(down) * sin(turn * TAU / 48.0))
-				var flat := PlanetMap.from_sphere(way * PlanetMap.RADIUS)
+				var flat := PlanetMap.from_sphere(way * PlanetMap.radius)
 				var here: float = world._ground_height(flat.x, flat.y)
 				var aside := way.cross(Vector3.UP).normalized()
 				for side: Vector3 in [aside, aside.cross(way)]:
-					var near := PlanetMap.from_sphere((way * PlanetMap.RADIUS + side * 1.5).normalized() * PlanetMap.RADIUS)
+					var near := PlanetMap.from_sphere((way * PlanetMap.radius + side * 1.5).normalized() * PlanetMap.radius)
 					steep = maxf(steep, absf(world._ground_height(near.x, near.y) - here) / 1.5)
 		world.free()
 		t.ok(steep < 1.4, "%s 뒤쪽의 비탈은 완만하다(가장 가파른 곳 %.1f)" % [id, steep])
@@ -529,7 +529,7 @@ static func _lakes(t: RefCounted) -> void:
 	t.suite("surface — 호수를 돌아가는 길")
 	var world := Lakes.new()
 	var finder: RefCounted = Route.new().setup(world)
-	var rock := [{"normal": PlanetMap.normal_at(44, -60), "angle": 5.0 / PlanetMap.RADIUS}]
+	var rock := [{"normal": PlanetMap.normal_at(44, -60), "angle": 5.0 / PlanetMap.radius}]
 	for one: Array in [["긴 호수 건너편", Vector2(0, -30), Vector2(0, -95), [], 2.1], ["호수 끝에 바위가 있을 때", Vector2(10, -30), Vector2(10, -95), rock, 2.2],
 			["움푹한 물가 안쪽에서", Vector2(108, 0), Vector2(175, 0), [], 2.6]]:
 		var from := PlanetMap.normal_at(one[1].x, one[1].y)
@@ -539,12 +539,12 @@ static func _lakes(t: RefCounted) -> void:
 		var dry := not line.is_empty()
 		var before := from
 		for stop: Vector3 in line:
-			length += PlanetMap.RADIUS * before.angle_to(stop)
+			length += PlanetMap.radius * before.angle_to(stop)
 			dry = dry and not world.is_deep(PlanetMap.from_sphere(stop))
 			for wall: Dictionary in one[3]:
 				dry = dry and stop.angle_to(wall["normal"]) >= float(wall["angle"])
 			before = stop
-		var straight := PlanetMap.RADIUS * from.angle_to(to)
+		var straight := PlanetMap.radius * from.angle_to(to)
 		t.ok(dry and before == to, "%s: 마른 땅으로 끝까지 이어진다" % one[0])
 		t.ok(length < straight * float(one[4]), "%s: 곧은 길의 %.1f배 안쪽(%.2f배)" % [one[0], one[4], length / straight])
 		t.ok(not finder.is_open(from, to), "%s: 곧은 길은 물에 막혀 있다" % one[0])
@@ -622,6 +622,6 @@ static func _walker(spots: Array, from: Vector2) -> Node3D:
 
 static func _step(walker: Node3D, goal: Vector3) -> void:
 	var way: Vector3 = walker._way_around(goal)
-	walker.normal = walker._push_out((walker.normal + way * STEP / PlanetMap.RADIUS).normalized())
+	walker.normal = walker._push_out((walker.normal + way * STEP / PlanetMap.radius).normalized())
 	if walker._is_jammed(STEP):
 		walker._turn_back()

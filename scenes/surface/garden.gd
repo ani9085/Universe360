@@ -19,7 +19,6 @@ const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Settings := preload("res://src/ui/settings.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const REACH := 7.5                 ## 이만큼 다가서면 옮기거나 넣을 수 있다(물건의 가장자리에서 잰 거리)
 const AHEAD := 10.0                ## 걷는 이의 앞, 이만큼 떨어진 곳에 놓을 자리를 보여 준다
 const TILT := 0.9                  ## 물건을 든 동안 카메라가 내려다보는 각도. 낮게 보면 놓을 자리가 걷는 이의 등에 가린다
@@ -201,7 +200,7 @@ func _circles(one: Dictionary) -> Array:
 		if high > rise:
 			rise = high
 			uphill = way
-	rise -= bare.origin.length() - RADIUS
+	rise -= bare.origin.length() - PlanetMap.radius
 	if rise < 0.6:
 		rise = 0.0
 	var lean := rise * 0.3                       # 비탈에 선 이는 아래쪽으로 몸이 기운다. 비탈 쪽으로만 그만큼 더 비운다
@@ -277,7 +276,7 @@ func name_of(what: String) -> String:
 
 ## 물건의 가장자리까지 남은 거리(m)
 func rim(one: Dictionary, here: Vector2) -> float:
-	return maxf(PlanetMap.normal_at(here.x, here.y).angle_to(PlanetMap.normal_at(one["flat"].x, one["flat"].y)) * RADIUS - float(Things.of(one["kind"])["room"]) * 0.1, 0.0)
+	return maxf(PlanetMap.normal_at(here.x, here.y).angle_to(PlanetMap.normal_at(one["flat"].x, one["flat"].y)) * PlanetMap.radius - float(Things.of(one["kind"])["room"]) * 0.1, 0.0)
 
 
 func nearest(here: Vector2) -> int:
@@ -420,7 +419,7 @@ func aim(walker: Node3D) -> void:
 	if _held == Vector2.INF or walker.flat().distance_to(_held_from) > 2.0:
 		_held = Vector2.INF
 		_held_from = walker.flat()
-		var ahead: Vector3 = (walker.normal + walker.heading * (AHEAD + float(Things.of(kind)["room"]) * 0.1) / RADIUS).normalized()
+		var ahead: Vector3 = (walker.normal + walker.heading * (AHEAD + float(Things.of(kind)["room"]) * 0.1) / PlanetMap.radius).normalized()
 		flat = PlanetMap.from_sphere(ahead)
 	else:
 		flat = _held
@@ -443,7 +442,7 @@ func _draw_ring(at: Vector2, wide: float) -> void:
 	for index: int in range(PARTS + 1):
 		var way := side * cos(TAU * index / PARTS) + front * sin(TAU * index / PARTS)
 		for far: float in [wide, wide + 0.34]:
-			var spot := PlanetMap.from_sphere((up + way * far / RADIUS).normalized())
+			var spot := PlanetMap.from_sphere((up + way * far / PlanetMap.radius).normalized())
 			draw.add_vertex(PlanetMap.to_sphere(spot.x, spot.y, _world.height_at(spot.x, spot.y) + 0.12))
 	_ring.mesh = draw.commit()
 	_ring.visible = true
@@ -584,14 +583,14 @@ func draw_to(at: Vector2) -> void:
 	var goal := PlanetMap.normal_at(at.x, at.y)
 	_ring.visible = true
 	for _step: int in range(200):
-		var far := _brush.distance_to(goal) * RADIUS
+		var far := _brush.distance_to(goal) * PlanetMap.radius
 		if far <= LAZY:
 			break
 		var next := _brush.lerp(goal, minf((far - LAZY) / far, 0.8 / far)).normalized()
 		if PlanetMap.from_sphere(next).length() * 10.0 > Home.EDGE - 5:
 			break
 		_brush = next
-		if _brush.distance_to(Lines.way(stroke[-1])) * RADIUS >= Lines.STEP:
+		if _brush.distance_to(Lines.way(stroke[-1])) * PlanetMap.radius >= Lines.STEP:
 			if Lines.length(stroke) + Lines.STEP > _session.home.line_left(_session.state()):
 				break                       # 남은 길이를 다 그었다
 			stroke.append(Home.pack(PlanetMap.from_sphere(_brush)))
@@ -607,11 +606,11 @@ func lift_brush() -> bool:
 	_rubbed = false
 	if stroke.is_empty():
 		return false
-	if _brush.distance_to(Lines.way(stroke[-1])) * RADIUS > 1.2:
+	if _brush.distance_to(Lines.way(stroke[-1])) * PlanetMap.radius > 1.2:
 		stroke.append(Home.pack(PlanetMap.from_sphere(_brush)))
 	var joint := _joint(_brush, stroke[0] if Lines.length(stroke) > 20.0 else [])
 	if not joint.is_empty() and stroke.size() > 2 and joint != stroke[0] or not joint.is_empty() and Lines.length(stroke) > 20.0:
-		if Lines.way(stroke[-1]).distance_to(Lines.way(joint)) * RADIUS < Lines.STEP * 0.6 and stroke.size() > 2:
+		if Lines.way(stroke[-1]).distance_to(Lines.way(joint)) * PlanetMap.radius < Lines.STEP * 0.6 and stroke.size() > 2:
 			stroke.pop_back()
 		stroke.append(joint)
 	return _commit()
@@ -649,7 +648,7 @@ func _joint(way: Vector3, own: Array) -> Array:
 		if line["kind"] == pen:
 			ends.append_array([line["pts"][0], line["pts"][-1]])
 	for end: Array in ends:
-		var off := Lines.way(end).distance_to(way) * RADIUS
+		var off := Lines.way(end).distance_to(way) * PlanetMap.radius
 		if off < least:
 			least = off
 			best = end

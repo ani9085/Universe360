@@ -16,7 +16,6 @@ const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const SkyShapes := preload("res://src/content/sky_shapes.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const AIM := Vector2(0.47, 0.34)     ## 별자리 한가운데가 놓이는 화면 자리(비율). 오른쪽 아래에는 쪽지가 놓인다
 const BACK := 34.0                   ## 카메라가 물러선 거리
 const SIDE := 10.0                   ## 카메라가 비켜선 거리. 둘이 화면 왼쪽에 앉는다
@@ -146,7 +145,7 @@ func _search_seat(walls: Array, suns: Array, dusk: float, galaxy: bool) -> bool:
 				continue
 			var room := 40.0
 			for wall: Array in walls:
-				room = minf(room, up.angle_to(wall[0]) * RADIUS - float(wall[1]))
+				room = minf(room, up.angle_to(wall[0]) * PlanetMap.radius - float(wall[1]))
 			if room < 13.0:
 				continue
 			for turn: int in range(1 if galaxy else 12):
@@ -159,7 +158,7 @@ func _search_seat(walls: Array, suns: Array, dusk: float, galaxy: bool) -> bool:
 				# 해가 진 쪽을 등지면 하늘이 더 어둡다.
 				score -= maxf(ahead.dot(suns[0] - up * up.dot(suns[0])), 0.0) * 10.0
 				for wall: Array in walls:
-					var gap: float = up.angle_to(wall[0]) * RADIUS
+					var gap: float = up.angle_to(wall[0]) * PlanetMap.radius
 					var way: Vector3 = (wall[0] - up * up.dot(wall[0])).normalized()
 					if gap < 80.0 and way.dot(ahead) > 0.62:
 						score -= (80.0 - gap) * 0.35
@@ -175,7 +174,7 @@ func _search_seat(walls: Array, suns: Array, dusk: float, galaxy: bool) -> bool:
 					var high_look: Vector3 = (ahead * cos(0.6) + up * sin(0.6)).normalized()
 					var over := signf(up.dot(world.ring_up))
 					score -= maxf(0.75 - high_look.dot(world.ring_up) * over, 0.0) * 80.0
-					if _step(up, ahead, -BACK).dot(world.ring_up) * over * RADIUS < 18.0:
+					if _step(up, ahead, -BACK).dot(world.ring_up) * over * PlanetMap.radius < 18.0:
 						score -= 100.0      # 카메라가 고리 판 건너편으로 넘어가면 온통 뿌옇다
 				if score <= best:
 					continue
@@ -214,7 +213,7 @@ func _place_eye() -> void:
 
 
 static func _step(up: Vector3, ahead: Vector3, meters: float) -> Vector3:
-	return up.rotated(ahead.cross(up).normalized(), -meters / RADIUS)
+	return up.rotated(ahead.cross(up).normalized(), -meters / PlanetMap.radius)
 
 
 func _along(meters: float) -> Vector3:
@@ -223,7 +222,7 @@ func _along(meters: float) -> Vector3:
 
 func _seat_frame() -> Transform3D:
 	var flat := PlanetMap.from_sphere(_seat)
-	return Transform3D(PlanetMap.basis_for(_seat, _ahead), _seat * (RADIUS + world.height_at(flat.x, flat.y)))
+	return Transform3D(PlanetMap.basis_for(_seat, _ahead), _seat * (PlanetMap.radius + world.height_at(flat.x, flat.y)))
 
 
 ## 자리 좌표 (x, z) 의 땅 높이

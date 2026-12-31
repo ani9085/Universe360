@@ -12,7 +12,6 @@ const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const FIRST := 5.0                 ## 내가 내리고 이만큼 지나야 손님이 온다(초)
 const NEXT := 2.5
 const COMES := 3.6                 ## 편지를 타고 내려오는 시간(초)
@@ -195,7 +194,7 @@ func _before_owner(guest: Dictionary) -> Vector2:
 		here = captain["way"]
 		way = captain["heading"]
 	way = (way - here * way.dot(here)).normalized()
-	return PlanetMap.from_sphere((here + way.rotated(here, 0.35) * NEAR / RADIUS).normalized())
+	return PlanetMap.from_sphere((here + way.rotated(here, 0.35) * NEAR / PlanetMap.radius).normalized())
 
 
 func _put(spot: Vector2) -> void:
@@ -378,7 +377,7 @@ func _go(spot: Vector2) -> void:
 	var here := PlanetMap.normal_at(one["flat"].x, one["flat"].y)
 	var there := PlanetMap.normal_at(spot.x, spot.y)
 	var route: Array = _walker.find_way(here, there)
-	if route.is_empty() and RADIUS * here.angle_to(there) > 4.0:
+	if route.is_empty() and PlanetMap.radius * here.angle_to(there) > 4.0:
 		one["flat"] = spot
 	one["route"] = route
 

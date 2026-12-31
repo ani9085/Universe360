@@ -6,8 +6,9 @@ extends RefCounted
 const Terrain := preload("res://src/colony/terrain_generator.gd")
 const Exo := preload("res://src/catalog/exo_catalog.gd")
 const Own := preload("res://src/content/own_world.gd")
+const Maker := preload("res://src/content/maker.gd")
 
-const RADIUS := 160.0            ## 행성 반지름. 화면의 PlanetMap.RADIUS 와 같다
+const USUAL := 160.0             ## 행성 반지름(m). 화면의 PlanetMap.USUAL 과 같다
 const HALF := 256.0
 const CELL := 16.0
 const GRID := 32
@@ -72,6 +73,12 @@ const WIDE := {"ice": 23.0, "dry": 12.0, "frozen": 11.0, "cream": 11.0, "lava": 
 const TALL := {"peak": 0.66, "snow": 0.70, "volcano": 0.60, "dome": 0.52, "mesa": 0.44, "shield": 0.42, "fold": 0.64}
 
 static var _cache: Dictionary = {}
+static var _radius := USUAL        ## 자리를 짜는 동안만 그 행성의 반지름이다. 규칙이 다른 행성을 셈할 때는 늘 USUAL
+
+
+## 행성의 반지름(m). 숨은 행성만 두 배 크다
+static func radius_of(place: String) -> float:
+	return Maker.RADIUS if place == Maker.PLACE else USUAL
 
 
 static func plan(place: String) -> Dictionary:
@@ -93,6 +100,7 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 	if wish.is_empty():
 		_cache[key] = made
 		return made
+	_radius = radius_of(place)
 	var random := RandomNumberGenerator.new()
 	random.seed = Terrain.hash32(seed ^ Terrain.hash_string(place) ^ 0x5CE4E ^ (version * 101))
 	var here := _village(place, seed, version, count, deposits)
@@ -110,6 +118,7 @@ static func of(place: String, seed: int, version: int, count: int, deposits: Arr
 	_close_feet(made)
 	for pile: Vector2 in here["piles"]:      # 강가에 놓인 더미도 캘 수 있어야 한다. 막아 두면 눈앞에 두고도 채굴기를 짓지 못한다
 		made["cells"].erase(_cell_at(pile))
+	_radius = USUAL
 	_cache[key] = made
 	return made
 
@@ -188,13 +197,13 @@ static func normal(flat: Vector2) -> Vector3:
 	var reach := flat.length()
 	if reach < 0.0001:
 		return Vector3.UP
-	var sine := sin(reach / RADIUS)
-	return Vector3(flat.x / reach * sine, cos(reach / RADIUS), flat.y / reach * sine)
+	var sine := sin(reach / _radius)
+	return Vector3(flat.x / reach * sine, cos(reach / _radius), flat.y / reach * sine)
 
 
 ## 둥근 땅 위의 거리(m)
 static func gap(a: Vector2, b: Vector2) -> float:
-	return RADIUS * normal(a).angle_to(normal(b))
+	return _radius * normal(a).angle_to(normal(b))
 
 
 # ───────────────────────── 마을이 쓰는 자리 ─────────────────────────
@@ -253,9 +262,9 @@ static func _raise_hills(made: Dictionary, here: Dictionary, wish: Array, random
 		elif near and tries < 2800:
 			flat = Vector2.from_angle(random.randf() * TAU) * random.randf_range(74.0, 175.0)
 		else:
-			flat = Vector2.from_angle(random.randf() * TAU) * acos(clampf(1.0 - 2.0 * random.randf(), -0.985, 0.6)) * RADIUS
+			flat = Vector2.from_angle(random.randf() * TAU) * acos(clampf(1.0 - 2.0 * random.randf(), -0.985, 0.6)) * _radius
 		var reach := flat.length()
-		if reach < radius + 34.0 or reach > 470.0:
+		if reach < radius + 34.0 or reach > 470.0 * _radius / USUAL:
 			continue
 		# 바닷가에 반쯤 걸치면 물에 잠기므로, 뭍에 온전히 서거나 먼바다의 섬이 된다
 		if sea > 0.0 and reach + radius > sea - 14.0 and reach - radius < sea + 62.0:
@@ -472,8 +481,8 @@ static func _settle(made: Dictionary, here: Dictionary, random: RandomNumberGene
 	var made_hamlets := 0
 	while made_hamlets < hamlets and tries < 900:
 		tries += 1
-		var middle := Vector2.from_angle(random.randf() * TAU) * (random.randf_range(120.0, sea - 40.0) if sea > 0.0 else random.randf_range(130.0, 430.0))
-		if middle.length() > 480.0 or not _room_for_house(middle, made, here, 22.0, Vector2.INF):
+		var middle := Vector2.from_angle(random.randf() * TAU) * (random.randf_range(120.0, sea - 40.0) if sea > 0.0 else random.randf_range(130.0, 430.0 * _radius / USUAL))
+		if middle.length() > 480.0 * _radius / USUAL or not _room_for_house(middle, made, here, 22.0, Vector2.INF):
 			continue
 		made_hamlets += 1
 		var turn := random.randf() * TAU
@@ -489,9 +498,9 @@ static func _beside(middle: Vector2, way: float, long: float) -> Vector2:
 	var up := normal(middle)
 	var out := (Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT)
 	out = (out - up * out.dot(up)).normalized().rotated(up, way)
-	var at := (up * cos(long / RADIUS) + out * sin(long / RADIUS)).normalized()
+	var at := (up * cos(long / _radius) + out * sin(long / _radius)).normalized()
 	var side := Vector2(at.x, at.z)
-	return side.normalized() * acos(clampf(at.y, -1.0, 1.0)) * RADIUS
+	return side.normalized() * acos(clampf(at.y, -1.0, 1.0)) * _radius
 
 
 static func _room_for_house(flat: Vector2, made: Dictionary, here: Dictionary, room: float, own: Vector2) -> bool:

@@ -25,7 +25,6 @@ const Own := preload("res://src/content/own_world.gd")
 const Say := preload("res://src/core/say.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 
-const RADIUS := 160.0
 const REACH := 6.0
 const CLEAR := 4.2                  ## 문 앞에서 이웃이 비켜서는 거리
 const FRONT := 8.0                  ## 마을 집의 한가운데에서 문 앞까지
@@ -74,7 +73,7 @@ func kept_clear() -> Array:
 	for kind: String in ["post", "inn"]:
 		var porch := _porch(kind)
 		if porch != Vector2.INF:
-			out.append({"normal": PlanetMap.normal_at(porch.x, porch.y), "angle": CLEAR / RADIUS, "near": cos(CLEAR / RADIUS)})
+			out.append({"normal": PlanetMap.normal_at(porch.x, porch.y), "angle": CLEAR / PlanetMap.radius, "near": cos(CLEAR / PlanetMap.radius)})
 	return out
 
 
@@ -156,7 +155,7 @@ func _photo() -> Image:
 	var spot := flat + away * 9.0
 	var up := PlanetMap.normal_at(spot.x, spot.y)
 	var ahead := (PlanetMap.normal_at(spot.x + away.x * 4.0, spot.y + away.y * 4.0) - up).slide(up).normalized()
-	var eye := up * (RADIUS + float(_view.world.height_at(spot.x, spot.y)) + 7.0)
+	var eye := up * (PlanetMap.radius + float(_view.world.height_at(spot.x, spot.y)) + 7.0)
 	var lens: Node3D = Lookout.new().setup(_view.world, _view.walker.hero, _view.walker.walls)
 	_view.add_child(lens)
 	_view.posing = true

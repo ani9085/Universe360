@@ -20,7 +20,7 @@ func setup(guide: Node3D) -> RefCounted:
 
 ## way 에서 spot 쪽으로 한 걸음 옮긴 자리
 func step(way: Vector3, spot: Vector3, walls: Array, delta: float) -> Vector3:
-	var gap := PlanetMap.RADIUS * way.angle_to(spot)
+	var gap := PlanetMap.radius * way.angle_to(spot)
 	if gap <= NEAR:
 		_rest()
 		return way
@@ -41,7 +41,7 @@ func step(way: Vector3, spot: Vector3, walls: Array, delta: float) -> Vector3:
 		_tired = 0.0
 	_tired += delta
 	_guide.normal = way
-	return _guide.beside_walls((way + _guide._way_around(spot) * length / PlanetMap.RADIUS).normalized())
+	return _guide.beside_walls((way + _guide._way_around(spot) * length / PlanetMap.radius).normalized())
 
 
 func _rest() -> void:

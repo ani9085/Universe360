@@ -14,18 +14,18 @@ func _take_way(way: Vector3) -> void:
 
 
 func _out(s: float, side: float = 0.0) -> Vector3:
-	var along := s / PlanetMap.RADIUS
+	var along := s / PlanetMap.radius
 	var up := Vector3.UP * cos(along) + _heading * sin(along)
-	return up * cos(side / PlanetMap.RADIUS) + _right * sin(side / PlanetMap.RADIUS)
+	return up * cos(side / PlanetMap.radius) + _right * sin(side / PlanetMap.radius)
 
 
 func _spot(s: float, side: float, high: float) -> Vector3:
-	return _out(s, side) * (PlanetMap.RADIUS + high)
+	return _out(s, side) * (PlanetMap.radius + high)
 
 
 ## 앞(-Z)이 길을 따라가는 쪽, 위(Y)가 하늘
 func _frame(s: float, side: float = 0.0) -> Basis:
-	var along := s / PlanetMap.RADIUS
+	var along := s / PlanetMap.radius
 	return PlanetMap.basis_for(_out(s, side), _heading * cos(along) - Vector3.UP * sin(along))
 
 
@@ -52,7 +52,7 @@ func _over_hills(eye: Vector3, marks: Array) -> float:
 			var part := step / 12.0
 			var at := eye.lerp(mark, part)
 			var flat := PlanetMap.from_sphere(at.normalized())
-			var deep: float = PlanetMap.RADIUS + stage.world.foot_at(flat.x, flat.y) + SPARE - at.length()
+			var deep: float = PlanetMap.radius + stage.world.foot_at(flat.x, flat.y) + SPARE - at.length()
 			if deep > 0.0:
 				need = maxf(need, deep / (1.0 - part))
 	return minf(need, MOST)

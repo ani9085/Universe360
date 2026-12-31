@@ -56,7 +56,7 @@ func find(from: Vector3, to: Vector3, walls: Array, careful: bool = false) -> Ar
 				continue
 			if step.x != 0 and step.y != 0 and (_is_wet(here + Vector2i(step.x, 0)) or _is_wet(here + Vector2i(0, step.y))):
 				continue
-			var far: float = cost[here] + PlanetMap.RADIUS * at.angle_to(_way(next))
+			var far: float = cost[here] + PlanetMap.radius * at.angle_to(_way(next))
 			if cost.has(next) and cost[next] <= far:
 				continue
 			cost[next] = far
@@ -76,12 +76,12 @@ func close(way: Vector3) -> void:
 
 ## 두 곳 사이가 곧장 트여 있는가. walls 를 주면 집과 바위까지 본다.
 func is_open(from: Vector3, to: Vector3, walls: Array = [], careful: bool = false) -> bool:
-	var length := PlanetMap.RADIUS * from.angle_to(to)
+	var length := PlanetMap.radius * from.angle_to(to)
 	var count := int(ceil(length / 1.5))
 	var near: Array = []
 	for wall: Dictionary in walls:
-		if from.angle_to(wall["normal"]) < (length + 1.0) / PlanetMap.RADIUS + float(wall["angle"]):
-			near.append([wall["normal"], cos(float(wall["angle"]) + ROOM * 0.8 / PlanetMap.RADIUS)])
+		if from.angle_to(wall["normal"]) < (length + 1.0) / PlanetMap.radius + float(wall["angle"]):
+			near.append([wall["normal"], cos(float(wall["angle"]) + ROOM * 0.8 / PlanetMap.radius)])
 	for index: int in range(1, count):
 		var spot := from.slerp(to, float(index) / count)
 		for wall: Array in near:
@@ -107,10 +107,10 @@ func _shut_cells(walls: Array) -> Dictionary:
 	var shut := {}
 	for wall: Dictionary in walls:
 		var center := PlanetMap.from_sphere(wall["normal"])
-		var most: float = float(wall["angle"]) + ROOM / PlanetMap.RADIUS
+		var most: float = float(wall["angle"]) + ROOM / PlanetMap.radius
 		# 착륙장에서 먼 곳은 평면으로 펴면서 옆으로 늘어나므로 그만큼 넓게 훑는다
-		var turn := maxf(center.length() / PlanetMap.RADIUS, 0.01)
-		var reach := int(ceil(most * PlanetMap.RADIUS * maxf(turn / maxf(sin(turn), 0.12), 1.0) / CELL))
+		var turn := maxf(center.length() / PlanetMap.radius, 0.01)
+		var reach := int(ceil(most * PlanetMap.radius * maxf(turn / maxf(sin(turn), 0.12), 1.0) / CELL))
 		var middle := Vector2i((center / CELL).round())
 		for row: int in range(-reach, reach + 1):
 			for column: int in range(-reach, reach + 1):
@@ -134,7 +134,7 @@ func _is_hot(cell: Vector2i) -> bool:
 
 
 static func _gap(cell: Vector2i, to: Vector3) -> float:
-	return PlanetMap.RADIUS * _way(cell).angle_to(to)
+	return PlanetMap.radius * _way(cell).angle_to(to)
 
 
 static func _cell(way: Vector3) -> Vector2i:

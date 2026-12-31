@@ -3,7 +3,6 @@ extends Node3D
 ##   far 하늘 밖에서 행성 전체 · near 주인공 곁에서 땅과 하늘
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
-const RADIUS := PlanetMap.RADIUS
 const FAR := {"high": 0.92, "away": 2.95, "fov": 46.0}
 const NEAR := {"reach": 17.0, "tall": 6.0, "fov": 50.0, "aim": 5.2}
 const SKY := 12000.0               ## 하늘까지 담는 거리
@@ -24,7 +23,7 @@ func setup(world: Node3D, hero: Node3D, walls: Array = []) -> Node3D:
 ## 하늘 밖에서 보는 자리. way 는 행성을 도는 각도, high 는 위도(라디안), away 는 반지름의 몇 배
 static func far_eye(way: float, high: float = FAR["high"], away: float = FAR["away"]) -> Transform3D:
 	var eye := Vector3(cos(way) * cos(high), sin(high), sin(way) * cos(high))
-	return Transform3D(Basis.IDENTITY, eye * RADIUS * away).looking_at(Vector3.DOWN * RADIUS * 0.12, Vector3.UP)
+	return Transform3D(Basis.IDENTITY, eye * PlanetMap.radius * away).looking_at(Vector3.DOWN * PlanetMap.radius * 0.12, Vector3.UP)
 
 
 ## 주인공 곁에서 보는 자리. way 는 주인공을 도는 각도. 언덕 속에 들지 않게 땅 위로 올린다
@@ -33,7 +32,7 @@ func near_eye(way: float) -> Transform3D:
 	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized().rotated(up, way)
 	var eye: Vector3 = _hero.global_position + side * float(NEAR["reach"]) + up * float(NEAR["tall"])
 	var flat := PlanetMap.from_sphere(eye)
-	var floor_: float = RADIUS + _world.height_at(flat.x, flat.y) + CLEAR
+	var floor_: float = PlanetMap.radius + _world.height_at(flat.x, flat.y) + CLEAR
 	if eye.length() < floor_:
 		eye = eye.normalized() * floor_
 	return Transform3D(Basis.IDENTITY, eye).looking_at(_hero.global_position + up * float(NEAR["aim"]), up)
@@ -46,12 +45,12 @@ func _clear(way: float) -> bool:
 	for step: int in range(1, 6):
 		var at := eye.lerp(hero, step / 6.0)
 		var flat := PlanetMap.from_sphere(at)
-		if at.length() < RADIUS + _world.height_at(flat.x, flat.y) + 1.0:
+		if at.length() < PlanetMap.radius + _world.height_at(flat.x, flat.y) + 1.0:
 			return false
 	for wall: Dictionary in _walls:
 		var foot: Vector3 = wall["normal"] * hero.length()
 		var beside := Geometry3D.get_closest_point_to_segment(foot, eye - eye.normalized() * (eye.length() - hero.length()), hero)
-		if beside.distance_to(foot) < float(wall["angle"]) * RADIUS + 1.2 and beside.distance_to(hero) > 2.5:
+		if beside.distance_to(foot) < float(wall["angle"]) * PlanetMap.radius + 1.2 and beside.distance_to(hero) > 2.5:
 			return false
 	return true
 
@@ -89,7 +88,7 @@ func photograph(view: String, turn: float, size: Vector2i) -> Image:
 	else:
 		_hero.global_transform = Transform3D(_facing(up, lens.global_position - _hero.global_position).scaled(stood.basis.get_scale()), stood.origin)
 	for _frame: int in range(3):
-		_world.follow(lens.global_transform, up, up * RADIUS if far else _hero.global_position, 0.0)
+		_world.follow(lens.global_transform, up, up * PlanetMap.radius if far else _hero.global_position, 0.0)
 		await RenderingServer.frame_post_draw
 	var image := room.get_texture().get_image()
 	_hero.visible = true

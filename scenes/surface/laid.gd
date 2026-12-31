@@ -10,7 +10,6 @@ const Clay := preload("res://scenes/common/clay.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const STEP := 1.5                 ## 선을 재는 걸음(m)
 const CELL := 6.0
 const ROOM := 13.0                ## 나무와 돌을 치울 때 쓰는 큰 칸(m)
@@ -88,7 +87,7 @@ const STAGES: Array = ["brook", "stones", "fence", "lights"]      ## 놓는 차�
 
 ## lines: 상태에 적힌 선들. blocks: 비켜 갈 자리 [{flat, radius}]. draft: 지금 긋고 있는 선. lively: 새 조각이 돋아나게 한다
 func sync(lines: Array, blocks: Array, draft: Dictionary = {}, lively: bool = true) -> void:
-	_blocks = blocks.map(func(spot: Dictionary) -> Array: return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), (float(spot["radius"]) + 1.0) / RADIUS])
+	_blocks = blocks.map(func(spot: Dictionary) -> Array: return [PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), (float(spot["radius"]) + 1.0) / PlanetMap.radius])
 	var walls := hash(_blocks)
 	var used: Dictionary = {}
 	var now: Array = []
@@ -203,7 +202,7 @@ func _weave(lively: bool) -> void:
 				_flows[line["mark"]].set_meta("key", line["key"])
 				add_child(_flows[line["mark"]])
 			continue
-		var by: Array = _lines.slice(0, number).filter(func(other: Dictionary) -> bool: return line["middle"].angle_to(other["middle"]) < float(line["wide"]) + float(other["wide"]) + 9.0 / RADIUS)
+		var by: Array = _lines.slice(0, number).filter(func(other: Dictionary) -> bool: return line["middle"].angle_to(other["middle"]) < float(line["wide"]) + float(other["wide"]) + 9.0 / PlanetMap.radius)
 		var leans := hash([line["mark"]] + by.map(func(other: Dictionary) -> int: return other["leans"]))      # 이웃이 기댄 것까지 따라간다
 		if line.get("leans", 0) != leans:
 			line["leans"] = leans
@@ -246,7 +245,7 @@ func _note(line: Dictionary) -> void:
 	for index: int in range(ways.size() - 1):
 		if shut[index] == 1 or shut[index + 1] == 1:
 			continue
-		var here := Vector3i((ways[index] * RADIUS / CELL).floor())
+		var here := Vector3i((ways[index] * PlanetMap.radius / CELL).floor())
 		var pair := Vector2i(slot, index)
 		for x: int in range(-1, 2):
 			for y: int in range(-1, 2):
@@ -279,13 +278,13 @@ func _forget(line: Dictionary) -> void:
 
 ## 가장 가까운 선까지 [거리(m), 선, 걸음(소수)]. CELL 안에 없으면 []
 func near(kind: String, way: Vector3) -> Array:
-	var at := way * RADIUS
+	var at := way * PlanetMap.radius
 	var least := INF
 	var best: Array = []
 	for pair: Vector2i in _cells[kind].get(Vector3i((at / CELL).floor()), []):
 		var ways: PackedVector3Array = _slots[pair.x]["ways"]
-		var a := ways[pair.y] * RADIUS
-		var b := ways[pair.y + 1] * RADIUS
+		var a := ways[pair.y] * PlanetMap.radius
+		var b := ways[pair.y + 1] * PlanetMap.radius
 		var share := clampf((at - a).dot(b - a) / maxf((b - a).length_squared(), 0.001), 0.0, 1.0)
 		var off := at.distance_squared_to(a.lerp(b, share))
 		if off < least:
@@ -305,12 +304,12 @@ func _meet(line: Dictionary, kind: String) -> Array:
 	for index: int in range(ways.size() - 1):
 		if line["shut"][index] == 1:
 			continue
-		for pair: Vector2i in cells.get(Vector3i((ways[index] * RADIUS / CELL).floor()), []):
+		for pair: Vector2i in cells.get(Vector3i((ways[index] * PlanetMap.radius / CELL).floor()), []):
 			if pair.x == line["slot"]:
 				continue
 			var by: Dictionary = _slots[pair.x]
 			var others: PackedVector3Array = by["ways"]
-			if ways[index].distance_squared_to(others[pair.y]) * RADIUS * RADIUS > STEP * STEP * 4.4:
+			if ways[index].distance_squared_to(others[pair.y]) * PlanetMap.radius * PlanetMap.radius > STEP * STEP * 4.4:
 				continue
 			var hit := Lines.cross(ways[index], ways[index + 1], others[pair.y], others[pair.y + 1])
 			if hit.is_empty() or out.any(func(one: Dictionary) -> bool: return is_same(one["line"], by) and absf(one["pos"] - index - hit[0]) < 1.5):
@@ -364,16 +363,16 @@ func _bridge(line: Dictionary) -> void:
 		var half := minf((_value(stream["half"], hit["other"]) + 2.3) / float(hit["sine"]), 11.0)
 		var a := _at(line, maxf(hit["pos"] - half / STEP, 0.0))
 		var b := _at(line, minf(hit["pos"] + half / STEP, reach))
-		if a.distance_to(b) * RADIUS < half * 1.3:
+		if a.distance_to(b) * PlanetMap.radius < half * 1.3:
 			continue                    # 길이 시내에서 끝난다
 		var way := (a + b).normalized()
 		var along := (b - a - way * (b - a).dot(way)).normalized()
 		var level: float = _value(stream["level"], hit["other"])
-		var long := a.distance_to(b) * RADIUS * 0.5
+		var long := a.distance_to(b) * PlanetMap.radius * 0.5
 		var from := _ground(a)
 		var to := _ground(b)
 		_made["decks"].append({"way": way, "along": along, "side": along.cross(way).normalized(), "half": long, "from": from, "to": to, "arch": maxf(0.9, level + 1.1 - (from + to) * 0.5), "pos": hit["pos"],
-				"near": cos((long + DECK + 1.0) / RADIUS)})
+				"near": cos((long + DECK + 1.0) / PlanetMap.radius)})
 
 
 static func _deck_high(deck: Dictionary, share: float) -> float:
@@ -385,7 +384,7 @@ func _on_deck(way: Vector3) -> float:
 	for deck: Dictionary in decks:
 		if way.dot(deck["way"]) < deck["near"]:
 			continue
-		var off: Vector3 = (way - deck["way"]) * RADIUS
+		var off: Vector3 = (way - deck["way"]) * PlanetMap.radius
 		var share: float = off.dot(deck["along"]) / float(deck["half"])
 		if absf(share) < 1.0 and absf(off.dot(deck["side"])) < DECK:
 			return _deck_high(deck, share)
@@ -417,9 +416,9 @@ func _lay_stones(line: Dictionary, by: Array) -> void:
 		var ahead := _ahead(line, here)
 		var middle := _at(line, here)
 		var side := ahead.cross(middle).normalized()
-		var way := (middle + side * (0.42 if turn % 2 == 0 else -0.42) * (0.6 + 0.8 * _roll(root, turn)) / RADIUS).normalized()
-		var spot := way * RADIUS
-		if placed.any(func(piece: Array) -> bool: return (piece[0] as Transform3D).origin.normalized().distance_squared_to(way) * RADIUS * RADIUS < 5.3):
+		var way := (middle + side * (0.42 if turn % 2 == 0 else -0.42) * (0.6 + 0.8 * _roll(root, turn)) / PlanetMap.radius).normalized()
+		var spot := way * PlanetMap.radius
+		if placed.any(func(piece: Array) -> bool: return (piece[0] as Transform3D).origin.normalized().distance_squared_to(way) * PlanetMap.radius * PlanetMap.radius < 5.3):
 			continue                    # 다른 길의 돌이 이미 있다
 		var high := _ground(way)
 		var tall := 1.0
@@ -449,8 +448,8 @@ func _wet_top(way: Vector3, line: Dictionary, index: int) -> float:
 
 func _slope(way: Vector3, ahead: Vector3, side: Vector3, high: float) -> Vector3:
 	const NEAR := 1.2
-	var fore := _ground((way + ahead * NEAR / RADIUS).normalized()) - _ground((way - ahead * NEAR / RADIUS).normalized())
-	var across := _ground((way + side * NEAR / RADIUS).normalized()) - _ground((way - side * NEAR / RADIUS).normalized())
+	var fore := _ground((way + ahead * NEAR / PlanetMap.radius).normalized()) - _ground((way - ahead * NEAR / PlanetMap.radius).normalized())
+	var across := _ground((way + side * NEAR / PlanetMap.radius).normalized()) - _ground((way - side * NEAR / PlanetMap.radius).normalized())
 	return (way - (ahead * fore + side * across) * 0.5 / NEAR).normalized()
 
 
@@ -470,8 +469,8 @@ func _build_decks() -> void:
 	for deck: Dictionary in decks:
 		var long: float = float(deck["half"]) * 2.0
 		var seat := func(share: float, across: float, up: float) -> Vector3:
-			var way: Vector3 = (deck["way"] + (deck["along"] * share * long * 0.5 + deck["side"] * across) / RADIUS).normalized()
-			return way * (RADIUS + _deck_high(deck, share) + up)
+			var way: Vector3 = (deck["way"] + (deck["along"] * share * long * 0.5 + deck["side"] * across) / PlanetMap.radius).normalized()
+			return way * (PlanetMap.radius + _deck_high(deck, share) + up)
 		var boards := maxi(int(long / 1.3), 4)
 		for index: int in range(boards):
 			var a := -1.0 + 2.0 * (index + 0.05) / boards
@@ -541,11 +540,11 @@ func _fence(line: Dictionary) -> void:
 		var name_: String = stand[1]
 		var ahead := _ahead(line, pos)
 		var key := "%d|f%d" % [root, roundi(pos * 10.0)]
-		_put(name_, Transform3D(PlanetMap.basis_for(way, ahead), way * (RADIUS + high)), wood.darkened(0.2) if name_ == "post" else wood.darkened(0.32), key, line["key"])
+		_put(name_, Transform3D(PlanetMap.basis_for(way, ahead), way * (PlanetMap.radius + high)), wood.darkened(0.2) if name_ == "post" else wood.darkened(0.32), key, line["key"])
 		if not before.is_empty() and not _parted(line, before[0], pos, gaps):
 			for level: float in [RAIL_TOP * 0.45, RAIL_TOP]:
-				var from: Vector3 = before[1] * (RADIUS + float(before[2]) + level)
-				var to := way * (RADIUS + high + level)
+				var from: Vector3 = before[1] * (PlanetMap.radius + float(before[2]) + level)
+				var to := way * (PlanetMap.radius + high + level)
 				_put("rail", _stretch(from, to), wood.lightened(0.05 * (0.5 + 0.5 * sin(pos * 3.0 + level))), "%s|%d" % [key, int(level * 10.0)], line["key"])
 			_made["bars"].append([before[1], way])
 		before = [pos, way, high]
@@ -607,11 +606,11 @@ func _hang(line: Dictionary) -> void:
 			continue
 		var high := _ground(way)
 		var key := "%d|l%d" % [root, order]
-		_put("pole", Transform3D(PlanetMap.basis_for(way, _ahead(line, spots[order])), way * (RADIUS + high)), wood, key, line["key"])
+		_put("pole", Transform3D(PlanetMap.basis_for(way, _ahead(line, spots[order])), way * (PlanetMap.radius + high)), wood, key, line["key"])
 		var flat := PlanetMap.from_sphere(way)
 		_made["solid"].append({"flat": flat, "way": way, "radius": 0.5, "small": false, "item": {}})
-		if not before.is_empty() and before[1].distance_to(way) * RADIUS < POLE_GAP * 1.75 and not _things_between(line, before[0], spots[order]):
-			_garland(before[1] * (RADIUS + float(before[2]) + POLE - 0.25), way * (RADIUS + high + POLE - 0.25), key, line["key"])
+		if not before.is_empty() and before[1].distance_to(way) * PlanetMap.radius < POLE_GAP * 1.75 and not _things_between(line, before[0], spots[order]):
+			_garland(before[1] * (PlanetMap.radius + float(before[2]) + POLE - 0.25), way * (PlanetMap.radius + high + POLE - 0.25), key, line["key"])
 		before = [spots[order], way, high]
 
 
@@ -620,13 +619,13 @@ func _pole_at(line: Dictionary, pos: float) -> Vector3:
 	var middle := _at(line, pos)
 	var side := _ahead(line, pos).cross(middle).normalized()
 	for off: float in [0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5, 6.0, -6.0]:
-		var way := (middle + side * off / RADIUS).normalized()
+		var way := (middle + side * off / PlanetMap.radius).normalized()
 		var flat := PlanetMap.from_sphere(way)
 		if _shut(PackedVector3Array([way]), way, 0.0)[0] == 1 or _world.scenery.on_bridge(flat) > -500.0 or _world.is_sea(flat) or not _world.scenery.liquid(way, flat).is_empty():
 			continue
 		var fence := near("fence", way)
 		if _clear_of_path(way, 0.9) and not _in_brook(way, 1.9) and (fence.is_empty() or fence[0] > 1.0) and _on_deck(way) < -500.0 \
-				and (solid + _made["solid"]).all(func(other: Dictionary) -> bool: return other["way"].distance_to(way) * RADIUS > 4.0):
+				and (solid + _made["solid"]).all(func(other: Dictionary) -> bool: return other["way"].distance_to(way) * PlanetMap.radius > 4.0):
 			return way
 	return Vector3.ZERO
 
@@ -695,7 +694,7 @@ func _shape(line: Dictionary, run: Array, half: PackedFloat32Array, level: Packe
 		var top: float = line["high"][index]
 		if line["water"][index] == 0:
 			for off: float in [-BROOK - 0.6, -BROOK * 0.5, BROOK * 0.5, BROOK + 0.6]:
-				top = maxf(top, _ground((way + side * off / RADIUS).normalized()))
+				top = maxf(top, _ground((way + side * off / PlanetMap.radius).normalized()))
 		raw.append(top + LIFT)
 	for _pass: int in range(4):
 		var next := raw.duplicate()
@@ -762,11 +761,11 @@ func _build_brook(line: Dictionary, flows: Array) -> Node3D:
 			var inside := clampf(at, 0.0, long)
 			var pos := from + inside / STEP
 			var ahead := _ahead(line, pos)
-			var up := (_at(line, pos) + ahead * (at - inside) / RADIUS).normalized()
+			var up := (_at(line, pos) + ahead * (at - inside) / PlanetMap.radius).normalized()
 			var side := ahead.cross(up).normalized()
 			var level := _value(line["level"], pos)
 			var along: float = at if flow["down"] else long - at
-			var seat := func(off: float, lift_: float) -> Vector3: return (up + side * off / RADIUS).normalized() * (RADIUS + level + lift_)
+			var seat := func(off: float, lift_: float) -> Vector3: return (up + side * off / PlanetMap.radius).normalized() * (PlanetMap.radius + level + lift_)
 			var half := _wide(flow, at, 0.12)
 			var water: Array = []
 			for step: int in range(-2, 3):
@@ -812,7 +811,7 @@ func _build_brook(line: Dictionary, flows: Array) -> Node3D:
 ## 둑의 바깥 자락을 땅에 묻는다. deep 만큼 땅보다 낮게
 func _sunk(at: Vector3, deep: float) -> Vector3:
 	var way := at.normalized()
-	var low := RADIUS + _ground(way) - deep
+	var low := PlanetMap.radius + _ground(way) - deep
 	return way * low if at.length() > low else at
 
 
@@ -937,11 +936,11 @@ func pick(way: Vector3, room: float = 3.5) -> int:
 	var best := -1
 	var least := INF
 	for line: Dictionary in _lines:
-		if way.angle_to(line["middle"]) > float(line["wide"]) + (room + BROOK) / RADIUS:
+		if way.angle_to(line["middle"]) > float(line["wide"]) + (room + BROOK) / PlanetMap.radius:
 			continue
 		var extra := BROOK if line["kind"] == "brook" else 0.0
 		for there: Vector3 in line["ways"]:
-			var off: float = there.distance_to(way) * RADIUS - extra
+			var off: float = there.distance_to(way) * PlanetMap.radius - extra
 			if off < least and off < room:
 				least = off
 				best = _ids[line["key"]]
@@ -1022,12 +1021,12 @@ func foot(way: Vector3, flat: Vector2, high: float, over: bool = true) -> float:
 
 ## way 에서 room m 안에 울타리의 가로대가 있는가(문은 비어 있다)
 func blocked(way: Vector3, room: float) -> bool:
-	var at := way * RADIUS
+	var at := way * PlanetMap.radius
 	for bar: Array in bars:
 		if (bar[0] as Vector3).dot(way) < 0.9962:             # 14 m 밖
 			continue
-		var a: Vector3 = bar[0] * RADIUS
-		var b: Vector3 = bar[1] * RADIUS
+		var a: Vector3 = bar[0] * PlanetMap.radius
+		var b: Vector3 = bar[1] * PlanetMap.radius
 		var share := clampf((at - a).dot(b - a) / maxf((b - a).length_squared(), 0.001), 0.0, 1.0)
 		if at.distance_squared_to(a.lerp(b, share)) < room * room:
 			return true
@@ -1077,13 +1076,13 @@ func map_room() -> Dictionary:
 
 
 static func room_of(way: Vector3) -> Vector3i:
-	return Vector3i((way * RADIUS / ROOM).floor())
+	return Vector3i((way * PlanetMap.radius / ROOM).floor())
 
 
 ## 비켜 주어야 할 만큼 가까이 지나가는 선이 있는가. low 는 풀포기처럼 낮은 것: 울타리와 등불 줄 밑에는 그대로 둔다
 func covers(way: Vector3, room: float, low: bool = false) -> bool:
 	for spot: Array in _rooms.get(room_of(way), []):
-		if (spot[2] or not low) and way.distance_to(spot[0]) * RADIUS < room + float(spot[1]) + (0.2 if low else 1.0):
+		if (spot[2] or not low) and way.distance_to(spot[0]) * PlanetMap.radius < room + float(spot[1]) + (0.2 if low else 1.0):
 			return true
 	return false
 

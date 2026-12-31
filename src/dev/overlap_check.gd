@@ -17,7 +17,6 @@ const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
 const Dances := preload("res://src/content/dances.gd")
 const Beat := preload("res://src/ui/beat.gd")
-const RADIUS := PlanetMap.RADIUS
 const GamesCheck := preload("res://src/dev/games_check.gd")
 const Games := preload("res://scenes/games/registry.gd")
 const Things := preload("res://src/content/home_things.gd")
@@ -259,7 +258,7 @@ func _touch(a: Dictionary, b: Dictionary) -> Array:
 ## 그려진 땅에서 이 점이 얼마나 위에 있는가(아래면 음수)
 func _above(point: Vector3) -> float:
 	var up := point.normalized()
-	var hit := _ground.intersect_ray(up * (RADIUS + 95.0), -up)
+	var hit := _ground.intersect_ray(up * (PlanetMap.radius + 95.0), -up)
 	return point.length() - (hit["position"] as Vector3).length() if not hit.is_empty() else 0.0
 
 
@@ -284,7 +283,7 @@ func _crew(place: String) -> bool:
 			return false
 		var near := _near(things, body["middle"], body["reach"])
 		for next: int in range(index + 1, bodies.size()):
-			gap = minf(gap, RADIUS * (body["foot"] as Vector3).angle_to(bodies[next]["foot"]))
+			gap = minf(gap, PlanetMap.radius * (body["foot"] as Vector3).angle_to(bodies[next]["foot"]))
 			near.append(bodies[next])
 		for other: Dictionary in near:
 			var met := _touch(body, other)
@@ -519,8 +518,8 @@ func _check_walk(place: String, view: Node, things: Array) -> void:
 			var last := Vector3.INF
 			# 밖에서 안으로 0.5 m 씩 들어간다. 벽이 밀어내거나 물이면 멈춘다.
 			while far >= 0.0:
-				var spot := (up + way * far / RADIUS).normalized()
-				if walker._push_out(spot).angle_to(spot) * RADIUS > 0.02 or view.world.is_deep(PlanetMap.from_sphere(spot)):
+				var spot := (up + way * far / PlanetMap.radius).normalized()
+				if walker._push_out(spot).angle_to(spot) * PlanetMap.radius > 0.02 or view.world.is_deep(PlanetMap.from_sphere(spot)):
 					break
 				last = spot
 				far -= 0.5
@@ -553,7 +552,7 @@ func _sole(person: Dictionary, world: Node3D) -> float:
 		for point: Vector3 in (part["shape"] as Shape).points:
 			var at: Vector3 = part["at"] * point
 			var flat := PlanetMap.from_sphere(at)
-			low = minf(low, at.length() - RADIUS - maxf(world.height_at(flat.x, flat.y), world.foot_at(flat.x, flat.y) if world.scenery.on_bridge(flat) > -500.0 else -INF))
+			low = minf(low, at.length() - PlanetMap.radius - maxf(world.height_at(flat.x, flat.y), world.foot_at(flat.x, flat.y) if world.scenery.on_bridge(flat) > -500.0 else -INF))
 	return low
 
 
@@ -717,7 +716,7 @@ func _look_at_game(game: Control) -> void:
 			for point: Vector3 in (part["shape"] as Shape).points:
 				var at: Vector3 = part["at"] * point
 				var flat := PlanetMap.from_sphere(at)
-				low = minf(low, at.length() - RADIUS - (0.55 if flat.length() < stage.PAD else world.height_at(flat.x, flat.y)))
+				low = minf(low, at.length() - PlanetMap.radius - (0.55 if flat.length() < stage.PAD else world.height_at(flat.x, flat.y)))
 		if low < -0.45:
 			_note("놀이", "%s: %s 땅에 묻힘" % [who, body["name"]], -low, "", "%.1f초, 자리 %s, 산 %.2f, 강 %s" % [float(game.time), PlanetMap.from_sphere(body["foot"]).round(),
 					world.scenery.climb((body["foot"] as Vector3).normalized()), world.scenery.nearest((body["foot"] as Vector3).normalized()).get("kind", "")])

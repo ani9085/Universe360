@@ -3,14 +3,17 @@ extends RefCounted
 ## 게임 규칙은 평면 격자 그대로이고, 이 변환은 화면 표현에만 쓴다.
 ## 착륙장이 행성의 꼭대기(+Y)이고, 착륙장에서의 거리가 그대로 구면 위 거리(호의 길이)가 된다.
 
-const RADIUS := 160.0
+const USUAL := 160.0          ## 행성들의 반지름(m)
 const HALF := 256.0
 const CELL := 16.0
+
+## 지금 서 있는 행성의 반지름(m). world_scene.build 가 정한다. 숨은 행성만 두 배 크다
+static var radius := USUAL
 
 
 ## 평면 좌표 (x, z) 미터와 높이 → 행성 위 3D 위치.
 static func to_sphere(x: float, z: float, height: float = 0.0) -> Vector3:
-	return normal_at(x, z) * (RADIUS + height)
+	return normal_at(x, z) * (radius + height)
 
 
 ## 그 지점의 바깥쪽 방향(위).
@@ -18,7 +21,7 @@ static func normal_at(x: float, z: float) -> Vector3:
 	var distance := sqrt(x * x + z * z)
 	if distance < 0.0001:
 		return Vector3.UP
-	var angle := distance / RADIUS
+	var angle := distance / radius
 	var sine := sin(angle)
 	return Vector3(x / distance * sine, cos(angle), z / distance * sine)
 
@@ -30,7 +33,7 @@ static func from_sphere(point: Vector3) -> Vector2:
 	var flat := Vector2(normal.x, normal.z)
 	if flat.length() < 0.000001:
 		return Vector2.ZERO
-	return flat.normalized() * angle * RADIUS
+	return flat.normalized() * angle * radius
 
 
 static func in_zone(flat: Vector2) -> bool:
@@ -60,13 +63,13 @@ static func basis_for(normal: Vector3, forward_hint: Vector3 = Vector3.FORWARD) 
 
 ## 둥근 땅에 가리지 않고 보이는가. 발밑이 땅 너머에 있어도 머리가 보이면 그 머리의 자리로 묻는다.
 static func in_sight(eye: Vector3, at: Vector3) -> bool:
-	return Geometry3D.get_closest_point_to_segment(Vector3.ZERO, eye, at).length() > RADIUS - 0.6
+	return Geometry3D.get_closest_point_to_segment(Vector3.ZERO, eye, at).length() > radius - 0.6
 
 
-## 반지름 radius 인 구와 광선의 가장 가까운 교점. 만나지 않으면 Vector3.INF.
-static func ray_hit(origin: Vector3, direction: Vector3, radius: float = RADIUS) -> Vector3:
+## 반지름 ball 인 구와 광선의 가장 가까운 교점. 만나지 않으면 Vector3.INF.
+static func ray_hit(origin: Vector3, direction: Vector3, ball: float = radius) -> Vector3:
 	var b := origin.dot(direction)
-	var c := origin.dot(origin) - radius * radius
+	var c := origin.dot(origin) - ball * ball
 	var discriminant := b * b - c
 	if discriminant < 0.0:
 		return Vector3.INF
@@ -84,27 +87,27 @@ const DEEPEST := 30.0
 ## 땅에 닿지 않고 하늘로 나가면 Vector3.INF.
 static func land_hit(origin: Vector3, direction: Vector3, height: Callable) -> Vector3:
 	var travel := 0.0
-	if origin.length() > RADIUS + TALLEST:
-		var enter := ray_hit(origin, direction, RADIUS + TALLEST)
+	if origin.length() > radius + TALLEST:
+		var enter := ray_hit(origin, direction, radius + TALLEST)
 		if enter == Vector3.INF:
 			return Vector3.INF
 		travel = origin.distance_to(enter)
 	var before := travel
 	for _index: int in range(600):
 		var at := origin + direction * travel
-		var gap: float = at.length() - RADIUS - float(height.call(from_sphere(at)))
+		var gap: float = at.length() - radius - float(height.call(from_sphere(at)))
 		if gap <= 0.0:
 			# 땅을 막 지나쳤다. 지나치기 앞과 뒤 사이를 반씩 좁혀 간다.
 			var after := travel
 			for _half: int in range(12):
 				var middle := (before + after) * 0.5
 				var spot := origin + direction * middle
-				if spot.length() - RADIUS > float(height.call(from_sphere(spot))):
+				if spot.length() - radius > float(height.call(from_sphere(spot))):
 					before = middle
 				else:
 					after = middle
 			return origin + direction * after
-		if at.length() > RADIUS + TALLEST + 1.0 and at.dot(direction) > 0.0 or at.length() < RADIUS - DEEPEST:
+		if at.length() > radius + TALLEST + 1.0 and at.dot(direction) > 0.0 or at.length() < radius - DEEPEST:
 			return Vector3.INF
 		before = travel
 		travel += clampf(gap * 0.5, 0.5, 12.0)

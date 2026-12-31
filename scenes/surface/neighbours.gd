@@ -9,7 +9,6 @@ const Exo := preload("res://src/catalog/exo_catalog.gd")
 const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const Walker := preload("res://scenes/surface/walker.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
-const RADIUS := PlanetMap.RADIUS
 const SIZE := 3.5
 const ELBOW := 1.0            ## 이웃끼리 비켜 서는 틈(m)
 const SHOULDER := 5.4        ## 춤추러 함께 달려올 때 서로 비켜 가는 거리(m)
@@ -146,7 +145,7 @@ func mind(walls: Array) -> void:
 	for person: Dictionary in people:
 		var home: Vector2 = person["home"]
 		var here := PlanetMap.normal_at(home.x, home.y)
-		person["walls"] = walls.filter(func(wall: Dictionary) -> bool: return RADIUS * (here.angle_to(wall["normal"]) - float(wall["angle"])) < 24.0)
+		person["walls"] = walls.filter(func(wall: Dictionary) -> bool: return PlanetMap.radius * (here.angle_to(wall["normal"]) - float(wall["angle"])) < 24.0)
 		# 다리 바로 앞에 서면 주인공이 다리 위에서 이야기하게 되어 난간이 둘을 가린다. 되도록 다리에서 떨어진 자리를 찾는다
 		var spot := _settle(person, home)
 		if spot == home:
@@ -180,7 +179,7 @@ func _settle(person: Dictionary, home: Vector2) -> Vector2:
 ## 이 이웃이 설 수 있는 빈자리인가: 집, 나무, 바위, 강, 다리, 다른 이웃을 피한다.
 func _is_free(person: Dictionary, flat: Vector2) -> bool:
 	var way := PlanetMap.normal_at(flat.x, flat.y)
-	var more := maxf(float(person["wide"]) - Footprint.FEET - 0.2, 0.0) / RADIUS
+	var more := maxf(float(person["wide"]) - Footprint.FEET - 0.2, 0.0) / PlanetMap.radius
 	for wall: Dictionary in person["walls"]:
 		if way.angle_to(wall["normal"]) < float(wall["angle"]) + more:
 			return false
@@ -188,7 +187,7 @@ func _is_free(person: Dictionary, flat: Vector2) -> bool:
 		if other["index"] != person["index"]:
 			var room: float = float(other["wide"]) + float(person["wide"]) + ELBOW
 			for spot: Vector2 in [other["flat"], other["goal"]]:
-				if RADIUS * way.angle_to(PlanetMap.normal_at(spot.x, spot.y)) < room:
+				if PlanetMap.radius * way.angle_to(PlanetMap.normal_at(spot.x, spot.y)) < room:
 					return false
 	return not _world.is_wet(flat) and _world.scenery.on_bridge(flat) < -500.0
 
@@ -216,7 +215,7 @@ func update(delta: float, player: Vector3, talking: int) -> void:
 		var node: Node3D = person["node"]
 		var here: Vector2 = person["flat"]
 		var normal := PlanetMap.normal_at(here.x, here.y)
-		var gap := RADIUS * normal.angle_to(player)
+		var gap := PlanetMap.radius * normal.angle_to(player)
 		var walking := false
 		if person.has("lift") or person.has("seat"):
 			node.walk_speed = 0.0          # 편지를 타고 오르내리거나 의자에 앉아 있다
@@ -270,7 +269,7 @@ func _hurry(person: Dictionary, delta: float) -> bool:
 	var here := way_of(person["index"])
 	while not route.is_empty() and left > 0.0:
 		var next: Vector3 = route[0]
-		var gap := RADIUS * here.angle_to(next)
+		var gap := PlanetMap.radius * here.angle_to(next)
 		if gap <= left:
 			here = next
 			left -= gap
@@ -295,9 +294,9 @@ func _past_others(index: int, here: Vector3) -> Vector3:
 		if other["index"] == index or not other["called"]:
 			continue
 		var there := way_of(other["index"])
-		if here.angle_to(there) * RADIUS < SHOULDER:
+		if here.angle_to(there) * PlanetMap.radius < SHOULDER:
 			var away := (here - there).slide(there).normalized().rotated(there, 0.12)
-			here = (there + away * SHOULDER / RADIUS).normalized()
+			here = (there + away * SHOULDER / PlanetMap.radius).normalized()
 	return here
 
 
@@ -406,7 +405,7 @@ func nearest(player: Vector3, within: float) -> int:
 	for person: Dictionary in people:
 		if person.has("lift") or person.has("seat"):
 			continue
-		var gap := RADIUS * way_of(person["index"]).angle_to(player)
+		var gap := PlanetMap.radius * way_of(person["index"]).angle_to(player)
 		if gap < closest:
 			closest = gap
 			best = person["index"]

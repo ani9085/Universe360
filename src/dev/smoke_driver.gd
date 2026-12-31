@@ -523,7 +523,7 @@ func _walk_to_neighbour(index: int, near: float, seconds: float = 14.0) -> bool:
 		if walker.distance_to(here) < near and not walker.is_leaping() and view._use.get("index", -1) == index:
 			walker.stop()
 			return true
-		if walker.goal == Vector3.INF or here.angle_to(walker.goal) * PlanetMap.RADIUS > 2.0:
+		if walker.goal == Vector3.INF or here.angle_to(walker.goal) * PlanetMap.radius > 2.0:
 			walker.walk_to(here)
 		return false
 	, seconds)
@@ -2465,7 +2465,7 @@ func _pen_card(shelf: Control, kind: String) -> Control:
 
 ## 땅의 한 점이 보이는 화면의 자리
 func _on_screen(view: Node3D, flat: Vector2) -> Vector2:
-	return view.walker.camera.unproject_position(PlanetMap.normal_at(flat.x, flat.y) * (PlanetMap.RADIUS + view.world.height_at(flat.x, flat.y)))
+	return view.walker.camera.unproject_position(PlanetMap.normal_at(flat.x, flat.y) * (PlanetMap.radius + view.world.height_at(flat.x, flat.y)))
 
 
 ## 땅의 점들을 마우스나 손가락으로 이어 긋는다
@@ -3324,8 +3324,8 @@ func _chart() -> void:
 	_check(facing.angle_to(back.ahead) < 0.01 and is_equal_approx(back.reach, reach) and is_equal_approx(back.tilt, tilt), "둘러보던 방향·거리·기울기를 그대로 둔다")
 	_check(prints == back._print_count and (prints == 0 or back._prints.buffer == tracks), "걸어온 발자국 %d개가 같은 자리에 남는다" % prints)
 	for index: int in range(people.size()):
-		var gap: float = PlanetMap.RADIUS * people[index].angle_to(_main.view.folk.way_of(index))
-		if (people[index] as Vector3).angle_to(here) * PlanetMap.RADIUS < 20.0:
+		var gap: float = PlanetMap.radius * people[index].angle_to(_main.view.folk.way_of(index))
+		if (people[index] as Vector3).angle_to(here) * PlanetMap.radius < 20.0:
 			_check(gap < 0.1, "곁의 이웃 %d이 집 앞으로 순간이동하지 않는다(%.2f m)" % [index, gap])
 	await _shot("map_fold")
 

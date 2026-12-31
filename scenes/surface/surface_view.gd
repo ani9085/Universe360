@@ -55,7 +55,6 @@ const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 const Touch := preload("res://src/ui/touch.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const TALK_REACH := 13.0
 const PICK_REACH := 7.0
 const HINT_REACH := 46.0
@@ -434,7 +433,7 @@ func _tell_friends(doing: int) -> void:
 		return
 	if walker.hero.is_inside_tree():
 		var here: Vector2 = walker.flat()
-		_lift = maxf(walker.hero.global_position.length() - RADIUS - float(world.foothold(here)[1]), 0.0)
+		_lift = maxf(walker.hero.global_position.length() - PlanetMap.radius - float(world.foothold(here)[1]), 0.0)
 	_main.link.pose(_place, Wire.pack_pose(walker.normal, walker.heading, walker.hero.walk_speed, _lift, doing | (Crew.HOP if walker.hero.is_hopping() else 0)))
 
 
@@ -556,7 +555,7 @@ func _face_someone(beside: Vector2) -> void:
 func _build_ship() -> void:
 	_ship = Rocket.new()
 	add_child(_ship)
-	_ship.setup(RADIUS, 0.6, Color(str(world.look["ground"][2])))
+	_ship.setup(PlanetMap.radius, 0.6, Color(str(world.look["ground"][2])))
 
 
 func _land() -> void:
@@ -644,7 +643,7 @@ func _door_side(at: Transform3D, coming: bool) -> float:
 		var spot := Stargate.on_way(at, side, 0.0)
 		var way := spot.normalized()
 		var flat := PlanetMap.from_sphere(way)
-		var cost: float = RADIUS * way.angle_to(walker.beside_walls(way)) * 4.0 + flat.length() * 0.05 + (100.0 if world.is_wet(flat) else 0.0)
+		var cost: float = PlanetMap.radius * way.angle_to(walker.beside_walls(way)) * 4.0 + flat.length() * 0.05 + (100.0 if world.is_wet(flat) else 0.0)
 		if cost < least:
 			least = cost
 			best = side
@@ -988,7 +987,7 @@ func dig() -> void:
 		return
 	_digging = true
 	walker.stop()
-	var spot: Vector2 = PlanetMap.from_sphere(walker.normal + walker.tangent(walker.ahead, walker.normal).rotated(walker.normal, -0.75) * 5.4 / RADIUS)      # 주인공에게 가리지 않게 오른쪽 앞에 솟는다
+	var spot: Vector2 = PlanetMap.from_sphere(walker.normal + walker.tangent(walker.ahead, walker.normal).rotated(walker.normal, -0.75) * 5.4 / PlanetMap.radius)      # 주인공에게 가리지 않게 오른쪽 앞에 솟는다
 	walker.turn_toward(PlanetMap.normal_at(spot.x, spot.y))
 	var calm: bool = Settings.value("calm")
 	var tween := create_tween()
@@ -1170,16 +1169,16 @@ func _walk_friends(delta: float) -> void:
 	for friend: Dictionary in _friends:
 		var slot: int = friend["slot"]
 		var beside: Vector2 = COMPANY[slot % COMPANY.size()]
-		var spot: Vector3 = (walker.normal + (side * beside.x - walker.heading * beside.y) / RADIUS).normalized()
+		var spot: Vector3 = (walker.normal + (side * beside.x - walker.heading * beside.y) / PlanetMap.radius).normalized()
 		# 서 있는 이웃과 겹치지 않게 비켜선다.
 		for other: Vector3 in folk.ways():
-			var close: float = RADIUS * spot.angle_to(other)
+			var close: float = PlanetMap.radius * spot.angle_to(other)
 			if close < 6.5:
-				spot = (spot + walker.tangent(spot - other, spot) * (6.5 - close) / RADIUS).normalized()
+				spot = (spot + walker.tangent(spot - other, spot) * (6.5 - close) / PlanetMap.radius).normalized()
 		var way: Vector3 = friend["way"]
 		# 집과 나무도 비켜 간다
 		spot = walker.beside_walls(spot)
-		var gap := RADIUS * way.angle_to(spot)
+		var gap := PlanetMap.radius * way.angle_to(spot)
 		var node: Node3D = friend["node"]
 		var before := way
 		way = friend["step"].step(way, spot, walker.walls, delta)
@@ -1192,7 +1191,7 @@ func _walk_friends(delta: float) -> void:
 		var basis := PlanetMap.basis_for(friend["way"], toward)
 		var ground: Array = world.foothold(flat)
 		friend["up"] = (friend.get("up", ground[0]) as Vector3).lerp(ground[0], 1.0 - exp(-10.0 * delta)).normalized()
-		node.transform = Transform3D(Basis(Quaternion(friend["way"], friend["up"])) * basis * Basis.from_scale(node.scale), friend["way"] * (RADIUS + float(ground[1])))
+		node.transform = Transform3D(Basis(Quaternion(friend["way"], friend["up"])) * basis * Basis.from_scale(node.scale), friend["way"] * (PlanetMap.radius + float(ground[1])))
 		node.visible = walker.hero.visible
 
 
@@ -1322,7 +1321,7 @@ func _process(delta: float) -> void:
 ## 막 지은 시설이 화면에 안 보이면 카메라가 잠깐 가서 보여 준다. 보러 가면 참.
 func _go_see(flat: Vector2) -> bool:
 	var way := PlanetMap.normal_at(flat.x, flat.y)
-	var spot: Vector3 = way * (PlanetMap.RADIUS + world.height_at(flat.x, flat.y) + 5.0)
+	var spot: Vector3 = way * (PlanetMap.radius + world.height_at(flat.x, flat.y) + 5.0)
 	var camera: Camera3D = walker.camera
 	if walker.distance_to(way) < 60.0 and PlanetMap.in_sight(camera.global_position, spot) and not camera.is_position_behind(spot) \
 			and Rect2(90, 170, 1150, 760).has_point(camera.unproject_position(spot)):
@@ -1383,7 +1382,7 @@ func _refresh_walls() -> void:
 		_walls_key = key
 		walker.set_walls(spots)
 		# 이웃은 숨은 물건을 밟고 서지 않는다. 주인공은 다가가 주워야 하므로 막지 않는다
-		var kept: Array = _hidden.map(func(thing: Dictionary) -> Dictionary: return {"normal": thing["way"], "angle": 3.4 / RADIUS, "near": cos(3.4 / RADIUS)})
+		var kept: Array = _hidden.map(func(thing: Dictionary) -> Dictionary: return {"normal": thing["way"], "angle": 3.4 / PlanetMap.radius, "near": cos(3.4 / PlanetMap.radius)})
 		kept.append_array(doors.kept_clear())
 		folk.mind(walker.walls + kept)
 		_buried = _bury()
@@ -1526,7 +1525,7 @@ func _show_pins() -> void:
 		if yard != null:
 			for pile: Dictionary in yard.open_piles():
 				var near: float = walker.distance_to(pile["way"])
-				pins.append({"key": "d%s" % pile["id"], "at": pile["way"] * (RADIUS + 13.0), "ink": Ui.STAR_DEEP, "edge": pile["first"], "up": pile["way"],
+				pins.append({"key": "d%s" % pile["id"], "at": pile["way"] * (PlanetMap.radius + 13.0), "ink": Ui.STAR_DEEP, "edge": pile["first"], "up": pile["way"],
 						"words": pile["name"] if near < 40.0 else "%s %s" % [pile["name"], Say.metres(str(int(near)))]})
 		if not starting and walker.flat().distance_to(_wheel_flat) < 34.0:
 			pins.append({"key": "wheel", "at": PlanetMap.to_sphere(_wheel_flat.x, _wheel_flat.y, 12.6), "up": PlanetMap.normal_at(_wheel_flat.x, _wheel_flat.y), "words": Say.t("행성 돌림판")})
@@ -1550,7 +1549,7 @@ func _show_pins() -> void:
 		if crew != null:
 			pins.append_array(crew.pins(walker))
 		if walker.flat().length() > 70.0:
-			pins.append({"key": "ship", "at": Vector3(0, RADIUS + 20.0, 0), "icon": "rocket", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
+			pins.append({"key": "ship", "at": Vector3(0, PlanetMap.radius + 20.0, 0), "icon": "rocket", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	var covers: Array = _main.hud.covers()
 	if playing != null and not playing.mode.is_empty() and _main.sheet() != null:
 		covers.append(_main.sheet().panel.get_global_rect())

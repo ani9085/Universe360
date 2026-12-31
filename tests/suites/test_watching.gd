@@ -33,7 +33,7 @@ static func _stage(t: RefCounted, place: String, world_seed: int) -> Array:
 		node.global_position = world.point(flat.x, flat.y)
 		people.append({"node": node})
 	var walls: Array = world.walls().map(func(spot: Dictionary) -> Dictionary:
-		return {"normal": PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), "angle": float(spot["radius"]) / PlanetMap.RADIUS}
+		return {"normal": PlanetMap.normal_at(spot["flat"].x, spot["flat"].y), "angle": float(spot["radius"]) / PlanetMap.radius}
 	)
 	var from := Transform3D(Basis.IDENTITY, world.point(6.0, 22.0, 9.0)).looking_at(hero.global_position, Vector3.UP)
 	var show: Node3D = Watching.new()

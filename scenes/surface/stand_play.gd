@@ -17,7 +17,6 @@ const Settings := preload("res://src/ui/settings.gd")
 const Sfx := preload("res://src/ui/sfx.gd")
 const Ui := preload("res://src/ui/ui_kit.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const NOWHERE := 1 << 20
 const CLOSE := 4.0                     ## 물건의 가장자리에서 이만큼 다가서면 편지가 놓인다(m)
 const TOP := 0.8                       ## 산꼭대기로 치는 높이(scenery.climb)

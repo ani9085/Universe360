@@ -7,7 +7,6 @@ extends Node3D
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Lookout := preload("res://scenes/surface/lookout.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const STAY := 20.0
 const TAIL := 1.6                ## 눈을 감는 동안에도 카메라는 멈추지 않는다
 const FLOOR := 3.0               ## 카메라가 땅에서 떨어지는 가장 낮은 높이(m)
@@ -92,7 +91,7 @@ func update(delta: float) -> void:
 	var far := kind == "far"
 	_world.clear_sky = 1.0 if far else 0.0
 	up = camera.global_position.normalized()
-	_world.follow(camera.global_transform, up, up * RADIUS if far else camera.global_position - camera.global_basis.z * 16.0, delta)
+	_world.follow(camera.global_transform, up, up * PlanetMap.radius if far else camera.global_position - camera.global_basis.z * 16.0, delta)
 	_world.part_view(camera.global_position, [_aim] if kind == "friend" else [], delta)
 	if _seconds >= STAY and not _asked:
 		_asked = true
@@ -101,7 +100,7 @@ func update(delta: float) -> void:
 
 func finish() -> void:
 	_world.clear_sky = 0.0
-	_world.part_view(Vector3.UP * RADIUS * 9.0, [], 1.0)
+	_world.part_view(Vector3.UP * PlanetMap.radius * 9.0, [], 1.0)
 
 
 # ───────────────────────── 장면 짓기 ─────────────────────────
@@ -172,7 +171,7 @@ func _above(eye: Vector3, room: float) -> Vector3:
 
 func _ground(at: Vector3) -> float:
 	var flat := PlanetMap.from_sphere(at.normalized())
-	return RADIUS + maxf(_world.height_at(flat.x, flat.y), _world.level)
+	return PlanetMap.radius + maxf(_world.height_at(flat.x, flat.y), _world.level)
 
 
 func _on_ground(flat: Vector2) -> Vector3:
@@ -214,7 +213,7 @@ func _hidden(eye: Vector3, to: Vector3) -> float:
 		if foot.distance_squared_to(to) > 3600.0:
 			continue
 		var beside := Geometry3D.get_closest_point_to_segment(foot, eye.normalized() * low, to)
-		if beside.distance_to(foot) < float(wall["angle"]) * RADIUS + 1.0 and beside.distance_to(to) > 4.0:
+		if beside.distance_to(foot) < float(wall["angle"]) * PlanetMap.radius + 1.0 and beside.distance_to(to) > 4.0:
 			out += 0.6
 	return out
 
@@ -249,7 +248,7 @@ func _river(round_: int = 0) -> Dictionary:
 		path.append(sum.normalized())
 	var far := PackedFloat32Array([0.0])
 	for index: int in range(1, path.size()):
-		far.append(far[index - 1] + RADIUS * path[index - 1].angle_to(path[index]))
+		far.append(far[index - 1] + PlanetMap.radius * path[index - 1].angle_to(path[index]))
 	var highs := PackedFloat32Array()
 	for way: Vector3 in path:
 		highs.append(_ground(way) + (OVER_TREES if _crowded(way) else GLIDE_HIGH))
@@ -274,7 +273,7 @@ func _river(round_: int = 0) -> Dictionary:
 ## 이 자리 곁에 큰 나무나 집이 바짝 서 있는가
 func _crowded(way: Vector3) -> bool:
 	for wall: Dictionary in _walls:
-		if way.angle_to(wall["normal"]) < float(wall["angle"]) + 3.0 / RADIUS:
+		if way.angle_to(wall["normal"]) < float(wall["angle"]) + 3.0 / PlanetMap.radius:
 			return true
 	return false
 
@@ -286,7 +285,7 @@ static func _along(shot: Dictionary, at: float) -> Array:
 	var last := path.size() - 1
 	if at >= far[last]:
 		var axis := path[last - 1].cross(path[last]).normalized()
-		return [path[last].rotated(axis, (at - far[last]) / RADIUS) if not axis.is_zero_approx() else path[last], shot["highs"][last]]
+		return [path[last].rotated(axis, (at - far[last]) / PlanetMap.radius) if not axis.is_zero_approx() else path[last], shot["highs"][last]]
 	var index := clampi(far.bsearch(at), 1, last)
 	var share := inverse_lerp(far[index - 1], far[index], at)
 	return [path[index - 1].slerp(path[index], share), lerpf(shot["highs"][index - 1], shot["highs"][index], share)]
@@ -314,11 +313,11 @@ func _peak(round_: int = 0) -> Dictionary:
 	var toward := _on_ground(_heart(0)[0])
 	var top: Vector3 = hill["way"]
 	# 분화구 안이 아니라 마을 쪽 턱에 선다
-	var over := (top + toward.slide(top).normalized() * float(hill["radius"]) * 0.3 / RADIUS).normalized()
+	var over := (top + toward.slide(top).normalized() * float(hill["radius"]) * 0.3 / PlanetMap.radius).normalized()
 	var ahead := toward.slide(over).normalized()
 	var eye := over * (_ground(over) + 5.0)
 	for part: int in range(1, 8):               # 앞의 울퉁불퉁한 턱에 가리지 않을 만큼 올라선다
-		var spot := (over + ahead * 1.5 * part / RADIUS).normalized()
+		var spot := (over + ahead * 1.5 * part / PlanetMap.radius).normalized()
 		eye = over * maxf(eye.length(), _ground(spot) + 5.0 - 0.6 * part)
 	return {"up": over, "eye": eye, "ahead": ahead, "tilt": -0.38, "lift": 0.1, "pan": 0.5}
 

@@ -13,7 +13,6 @@ const Ui := preload("res://src/ui/ui_kit.gd")
 const GRID := 32
 const CELL := 16.0
 const HALF := 256.0
-const RADIUS := PlanetMap.RADIUS
 
 var build_type := ""
 var hover := Vector2i(-1, -1)

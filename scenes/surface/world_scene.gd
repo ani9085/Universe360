@@ -32,14 +32,13 @@ const RingPlainShader := preload("res://scenes/surface/shaders/ringplain.gdshade
 const Settings := preload("res://src/ui/settings.gd")
 const Finish := preload("res://src/ui/finish.gd")
 
-const RADIUS := PlanetMap.RADIUS
 const RESOLUTION := 128
 const SIZE := 512.0
 const HALF := 256.0
 const CELL := 16.0
 const GRID := 32
-const RINGS := 126
-const SECTORS := 252
+const MESH := [126, 252]         ## 땅 그물의 고리와 칸. 숨은 행성은 두 배 넓어서 더 잘게 나눈다
+const MESH_WIDE := [186, 372]
 ## 땅은 고리 스물한 줄씩 여섯 띠로, 띠마다 이만큼씩 나눠 그린다. 화면에 안 드는 조각은 그리지 않는다
 const PATCHES: Array = [4, 6, 12, 12, 6, 4]
 const HOUSE_SCALE := 3.0
@@ -98,12 +97,14 @@ var _lap_by: Object
 var _huts: Array = []            ## 딸린 집 [{way, radius, refs: [[묶음, 번호, 제자리]]}]. 길을 빌린 놀이가 잠깐 치운다
 var ring_up := Vector3.ZERO      ## 고리에 선 마을에서 고리 판의 위쪽. 다른 곳은 0
 
+var _rings: int = MESH[0]
+var _sectors: int = MESH[1]
 var _raised := false             ## 산을 얹었는가
 var _carved := false             ## 강을 팠는가
 var _heights := PackedFloat32Array()
 var _mask := PackedByteArray()
 var _flats: Array = []         ## 평평하게 다진 자리 [{flat, way, radius, high}]
-var _drawn := PackedFloat32Array()      ## 그려진 땅 그물의 높이(m). 고리마다 SECTORS + 1 개
+var _drawn := PackedFloat32Array()      ## 그려진 땅 그물의 높이(m). 고리마다 _sectors + 1 개
 var _sky: Node3D
 var _dome: ShaderMaterial
 var _stars: ShaderMaterial
@@ -131,6 +132,10 @@ var _ephemeris: RefCounted
 ## setup: {catalog, ephemeris, jd}. land: {seed, version, deposits}
 func build(world_id: String, setup: Dictionary, land: Dictionary) -> void:
 	id = world_id
+	PlanetMap.radius = Scenery.radius_of(world_id)
+	var mesh: Array = MESH if PlanetMap.radius <= PlanetMap.USUAL else MESH_WIDE
+	_rings = mesh[0]
+	_sectors = mesh[1]
 	look = Looks.of(world_id)
 	_catalog = setup["catalog"]
 	_ephemeris = setup["ephemeris"]
@@ -268,7 +273,7 @@ func height_at(x: float, z: float) -> float:
 	var heights := 0.0
 	for spot: Dictionary in _flats:
 		var radius: float = spot["radius"]
-		var away := RADIUS * way.distance_to(spot["way"])
+		var away := PlanetMap.radius * way.distance_to(spot["way"])
 		if away < radius * 1.7:
 			var hold := 1.0 - smoothstep(radius * FIRM, radius * 1.7, away)
 			var weight := hold / (1.0001 - hold)
@@ -286,16 +291,16 @@ func height_at(x: float, z: float) -> float:
 
 ## 그려진 땅의 높이. 그물의 칸을 가르는 두 세모를 그대로 따른다.
 func _drawn_height(x: float, z: float) -> float:
-	var ring := minf(sqrt(x * x + z * z) / (PI * RADIUS) * RINGS, RINGS - 0.0001)
-	var sector := fposmod(atan2(z, x) / TAU, 1.0) * SECTORS
+	var ring := minf(sqrt(x * x + z * z) / (PI * PlanetMap.radius) * _rings, _rings - 0.0001)
+	var sector := fposmod(atan2(z, x) / TAU, 1.0) * _sectors
 	var row := int(ring)
-	var column := int(sector) % SECTORS
+	var column := int(sector) % _sectors
 	var down := ring - row
 	var side := sector - int(sector)
-	var a := row * (SECTORS + 1) + column
-	var c := a + SECTORS + 2
+	var a := row * (_sectors + 1) + column
+	var c := a + _sectors + 2
 	if down >= side:
-		var b := a + SECTORS + 1
+		var b := a + _sectors + 1
 		return _drawn[a] + down * (_drawn[b] - _drawn[a]) + side * (_drawn[c] - _drawn[b])
 	return _drawn[a] + side * (_drawn[a + 1] - _drawn[a]) + down * (_drawn[c] - _drawn[a + 1])
 
@@ -333,7 +338,7 @@ func foothold(flat: Vector2) -> Array:
 	var rises: Array = []
 	var slope := Vector3.ZERO
 	for side: Vector3 in sides:
-		var spot := PlanetMap.from_sphere((way + side * SPREAD / RADIUS).normalized())
+		var spot := PlanetMap.from_sphere((way + side * SPREAD / PlanetMap.radius).normalized())
 		var rise := clampf(foot_at(spot.x, spot.y, false) - low, -STEEPEST, STEEPEST)
 		rises.append(rise)
 		slope += side * rise * LEAN / (2.0 * SPREAD)
@@ -352,7 +357,7 @@ func _ground_height(x: float, z: float) -> float:
 	var outside := maxf(maxf(absf(x) - HALF, absf(z) - HALF), 0.0)
 	var high := 0.0
 	# 먼 곳의 굴곡과 섬은 구면에서 잰다. 평면 좌표로 재면 행성 뒤쪽에서 가늘게 눌려 뾰족한 날이 솟는다.
-	var round_ := PlanetMap.normal_at(x, z) * RADIUS if outside > 0.0 or look.has("water") else Vector3.ZERO
+	var round_ := PlanetMap.normal_at(x, z) * PlanetMap.radius if outside > 0.0 or look.has("water") else Vector3.ZERO
 	if outside > 0.0 or _heights.is_empty():
 		high = 2.4 * sin(round_.x * 0.040 + round_.y * 0.021) * cos(round_.z * 0.036) * clampf(outside / 40.0, 0.0, 1.0)
 	else:
@@ -443,7 +448,7 @@ func stand(flat: Vector2, lift: float = 0.0, toward: Vector2 = Vector2.ZERO, spi
 	if toward != Vector2.ZERO:
 		ahead = PlanetMap.to_sphere(flat.x + toward.x, flat.y + toward.y) - PlanetMap.to_sphere(flat.x, flat.y)
 	var basis := PlanetMap.basis_for(normal, ahead).rotated(normal, spin).scaled(Vector3.ONE * size)
-	return Transform3D(basis, normal * (RADIUS + height_at(flat.x, flat.y) + lift))
+	return Transform3D(basis, normal * (PlanetMap.radius + height_at(flat.x, flat.y) + lift))
 
 
 ## 모형을 땅에 앉힌다. 밑동 둘레의 땅을 여덟 곳 재서, 비탈이면 lean 만큼 기울이고 가장 낮은 쪽에 맞춰 내린다.
@@ -459,9 +464,9 @@ func seat(model: String, flat: Vector2, lean: float, toward: Vector2 = Vector2.Z
 	var sides: Array = []
 	for index: int in range(AROUND):
 		var side := east.rotated(way, TAU * index / AROUND)
-		var spot := PlanetMap.from_sphere((way + side * reach / RADIUS).normalized())
+		var spot := PlanetMap.from_sphere((way + side * reach / PlanetMap.radius).normalized())
 		# 둥근 땅이라 옆으로 갈수록 처지는 만큼도 넣는다
-		var rise := height_at(spot.x, spot.y) - high - reach * reach / (2.0 * RADIUS)
+		var rise := height_at(spot.x, spot.y) - high - reach * reach / (2.0 * PlanetMap.radius)
 		sides.append([side, rise])
 		slope += side * rise * 2.0 / (AROUND * maxf(reach, 0.01))
 	slope *= lean
@@ -487,15 +492,15 @@ func _lay(flat: Vector2, spin: float, size: float) -> Transform3D:
 	var high := height_at(flat.x, flat.y)
 	var up := way
 	for side: Vector3 in [way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).normalized(), way.cross(way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP)).normalized()]:
-		var spot := PlanetMap.from_sphere((way + side * NEAR / RADIUS).normalized())
+		var spot := PlanetMap.from_sphere((way + side * NEAR / PlanetMap.radius).normalized())
 		up -= side * (height_at(spot.x, spot.y) - high) / NEAR
 	up = up.normalized()
-	return Transform3D(PlanetMap.basis_for(up).rotated(up, spin).scaled(Vector3.ONE * size), way * (RADIUS + high - 0.05))
+	return Transform3D(PlanetMap.basis_for(up).rotated(up, spin).scaled(Vector3.ONE * size), way * (PlanetMap.radius + high - 0.05))
 
 
 ## 두 자리 사이의 거리(m). 구면에서 잰다.
 static func gap(one: Vector2, other: Vector2) -> float:
-	return RADIUS * PlanetMap.normal_at(one.x, one.y).angle_to(PlanetMap.normal_at(other.x, other.y))
+	return PlanetMap.radius * PlanetMap.normal_at(one.x, one.y).angle_to(PlanetMap.normal_at(other.x, other.y))
 
 
 ## 집, 상징물, 큰 나무와 바위만. 놀이 무대가 자리를 고를 때 본다.
@@ -521,7 +526,7 @@ func _block(model: String, at: Transform3D, size: float, small: bool = false, it
 	var rise := 0.0
 	for step: int in range(8):
 		var way := Vector2.from_angle(TAU * step / 8.0)
-		var high := height_at(middle.x + way.x * reach, middle.y + way.y * reach) + RADIUS - at.origin.length()
+		var high := height_at(middle.x + way.x * reach, middle.y + way.y * reach) + PlanetMap.radius - at.origin.length()
 		if high > rise:
 			rise = high
 			uphill = way
@@ -538,28 +543,28 @@ func _block(model: String, at: Transform3D, size: float, small: bool = false, it
 
 
 func _build_ground() -> void:
-	var stride := SECTORS + 1
+	var stride := _sectors + 1
 	var positions := PackedVector3Array()
-	positions.resize((RINGS + 1) * stride)
+	positions.resize((_rings + 1) * stride)
 	var highs := PackedFloat32Array()
 	highs.resize(positions.size())
 	var high := height_at(0.0, 0.0)
-	for ring: int in range(RINGS + 1):
-		var reach := PI * RADIUS * ring / RINGS
+	for ring: int in range(_rings + 1):
+		var reach := PI * PlanetMap.radius * ring / _rings
 		for sector: int in range(stride):
-			var turn := TAU * (sector % SECTORS) / SECTORS
+			var turn := TAU * (sector % _sectors) / _sectors
 			var flat := Vector2(cos(turn), sin(turn)) * reach
 			highs[ring * stride + sector] = height_at(flat.x, flat.y) if ring > 0 else high
 			positions[ring * stride + sector] = PlanetMap.to_sphere(flat.x, flat.y, highs[ring * stride + sector])
 	var normals := PackedVector3Array()
 	normals.resize(positions.size())
-	for ring: int in range(RINGS + 1):
+	for ring: int in range(_rings + 1):
 		for sector: int in range(stride):
 			var index := ring * stride + sector
 			var radial := positions[index].normalized()
 			var normal := radial
-			if ring > 0 and ring < RINGS:
-				var east := positions[ring * stride + (sector + 1) % SECTORS] - positions[ring * stride + (sector + SECTORS - 1) % SECTORS]
+			if ring > 0 and ring < _rings:
+				var east := positions[ring * stride + (sector + 1) % _sectors] - positions[ring * stride + (sector + _sectors - 1) % _sectors]
 				var south := positions[(ring + 1) * stride + sector] - positions[(ring - 1) * stride + sector]
 				var crossed := east.cross(south)
 				if crossed.length() > 0.0001:
@@ -578,7 +583,7 @@ func _build_ground() -> void:
 	for index: int in range(4):
 		paint.set_shader_parameter("color_" + "abcd"[index], Color(str(colors[index + 1])))
 	paint.set_shader_parameter("trail_color", Color(str(look["trail"][1])))
-	paint.set_shader_parameter("radius", RADIUS)
+	paint.set_shader_parameter("radius", PlanetMap.radius)
 	paint.set_shader_parameter("sun_way", sun_way)
 	var trails: Array = []
 	if landmark != Vector2.INF:
@@ -593,7 +598,7 @@ func _build_ground() -> void:
 	if not scenery.hills.is_empty():
 		var inks: Array = scenery.look["hill"]
 		paint.set_shader_parameter("hill_count", scenery.hills.size())
-		paint.set_shader_parameter("hills", scenery.hills.map(func(hill: Dictionary) -> Vector4: return Vector4(hill["way"].x, hill["way"].y, hill["way"].z, float(hill["radius"]) / RADIUS)))
+		paint.set_shader_parameter("hills", scenery.hills.map(func(hill: Dictionary) -> Vector4: return Vector4(hill["way"].x, hill["way"].y, hill["way"].z, float(hill["radius"]) / PlanetMap.radius)))
 		paint.set_shader_parameter("hill_turns", scenery.hills.map(func(hill: Dictionary) -> Vector4: return Vector4(hill["u"].x, hill["u"].y, hill["u"].z, hill["phase"])))
 		paint.set_shader_parameter("hill_rock", Color(str(inks[0])))
 		paint.set_shader_parameter("hill_cap", Color(str(inks[1])))
@@ -604,7 +609,7 @@ func _build_ground() -> void:
 		var sea := MeshInstance3D.new()
 		sea.name = "Water"
 		var ball := SphereMesh.new()
-		ball.radius = RADIUS + level
+		ball.radius = PlanetMap.radius + level
 		ball.height = ball.radius * 2.0
 		ball.radial_segments = 160
 		ball.rings = 80
@@ -620,9 +625,9 @@ func _build_ground() -> void:
 	var ground := Node3D.new()
 	ground.name = "Ground"
 	add_child(ground)
-	var tall := int(RINGS / PATCHES.size())
+	var tall := int(_rings / PATCHES.size())
 	for band: int in range(PATCHES.size()):
-		var wide := int(SECTORS / PATCHES[band])
+		var wide := int(_sectors / PATCHES[band])
 		for turn: int in range(PATCHES[band]):
 			var patch := MeshInstance3D.new()
 			patch.mesh = _patch(positions, normals, band * tall, tall, turn * wide, wide)
@@ -636,7 +641,7 @@ func _patch(positions: PackedVector3Array, normals: PackedVector3Array, ring: in
 	var spots := PackedVector3Array()
 	var ways := PackedVector3Array()
 	for row: int in range(tall + 1):
-		var from := (ring + row) * (SECTORS + 1) + sector
+		var from := (ring + row) * (_sectors + 1) + sector
 		spots.append_array(positions.slice(from, from + wide + 1))
 		ways.append_array(normals.slice(from, from + wide + 1))
 	var indices := PackedInt32Array()
@@ -1218,7 +1223,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 		while made < wanted and tries < wanted * 30:
 			tries += 1
 			var turn := random.randf() * TAU
-			var reach := acos(1.0 - 2.0 * random.randf() * 0.995) * RADIUS
+			var reach := acos(1.0 - 2.0 * random.randf() * 0.995) * PlanetMap.radius
 			# 마을 가까이에 더 모은다.
 			if random.randf() < 0.42:
 				reach = random.randf_range(19.0, 135.0)
@@ -1228,7 +1233,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 			if not groves.is_empty() and random.randf() < 0.34:
 				var grove: Array = groves[random.randi() % groves.size()]
 				flat = (grove[0] as Vector2) + Vector2(random.randfn(), random.randfn()) * float(grove[1])
-				if flat.length() > 480.0:
+				if flat.length() > 480.0 * PlanetMap.radius / PlanetMap.USUAL:
 					continue
 			var room := size * 0.9
 			var solid: bool = model not in SOFT
@@ -1351,7 +1356,7 @@ func _cover_ground(random: RandomNumberGenerator, keep_out: Array) -> void:
 		while made < wanted and tries < wanted * 4:
 			tries += 1
 			var turn := random.randf() * TAU
-			var reach := random.randf_range(13.0, 150.0) if random.randf() < 0.42 else acos(1.0 - 2.0 * random.randf() * 0.99) * RADIUS
+			var reach := random.randf_range(13.0, 150.0) if random.randf() < 0.42 else acos(1.0 - 2.0 * random.randf() * 0.99) * PlanetMap.radius
 			var middle := Vector2(cos(turn), sin(turn)) * reach
 			for _index: int in range(random.randi_range(2, 6)):
 				var flat := middle + Vector2(random.randfn(), random.randfn()) * 3.2
@@ -1399,7 +1404,7 @@ static func _near(flat: Vector2, spots: Array, extra: float) -> bool:
 	for spot: Dictionary in spots:
 		if not spot.has("way"):
 			spot["way"] = PlanetMap.normal_at(spot["flat"].x, spot["flat"].y)
-		if RADIUS * way.distance_to(spot["way"]) < float(spot["radius"]) + extra:
+		if PlanetMap.radius * way.distance_to(spot["way"]) < float(spot["radius"]) + extra:
 			return true
 	return false
 
@@ -1466,7 +1471,7 @@ func clear_band(from: Vector2, to: Vector2, radius: float) -> void:
 		var off := minf(way.angle_to(a), way.angle_to(b))
 		if a.cross(way).dot(axis) > 0.0 and way.cross(b).dot(axis) > 0.0:
 			off = absf(asin(clampf(way.dot(axis), -1.0, 1.0)))
-		if off * RADIUS < radius:
+		if off * PlanetMap.radius < radius:
 			_clear(item)
 
 
@@ -1505,10 +1510,10 @@ func show_lap(axis: Vector3, by: Object) -> void:
 	_soil.set_shader_parameter("lap", axis)
 	for item: Dictionary in _props:
 		var way := PlanetMap.normal_at(item["flat"].x, item["flat"].y)
-		if absf(asin(clampf(way.dot(axis), -1.0, 1.0))) * RADIUS < 11.0 + minf(float(item["wide"]), 5.0):
+		if absf(asin(clampf(way.dot(axis), -1.0, 1.0))) * PlanetMap.radius < 11.0 + minf(float(item["wide"]), 5.0):
 			_clear(item)
 	for hut: Dictionary in _huts:
-		_tuck(hut, absf(asin(clampf((hut["way"] as Vector3).dot(axis), -1.0, 1.0))) * RADIUS < 11.0 + float(hut["radius"]))
+		_tuck(hut, absf(asin(clampf((hut["way"] as Vector3).dot(axis), -1.0, 1.0))) * PlanetMap.radius < 11.0 + float(hut["radius"]))
 
 
 func _tuck(hut: Dictionary, away: bool) -> void:
@@ -1568,7 +1573,7 @@ func _build_ambience() -> void:
 			var way := Vector3(random.randfn(), random.randfn(), random.randfn()).normalized()
 			var size := random.randf_range(9.0, 20.0)
 			many.set_instance_transform(index, Transform3D(PlanetMap.basis_for(way).rotated(way, random.randf() * TAU).scaled(Vector3(size, size * 0.7, size)),
-					way * (RADIUS + random.randf_range(66.0, 104.0))))
+					way * (PlanetMap.radius + random.randf_range(66.0, 104.0))))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many
 		node.material_override = Clay.material("clay")
@@ -1663,7 +1668,7 @@ func follow(eye: Transform3D, up: Vector3, focus: Vector3, delta: float) -> void
 	_sky.position = eye.origin
 	var high := sun_way.dot(up)
 	var head := eye.origin.normalized()
-	_dome.set_shader_parameter("dip", sin(acos(clampf(RADIUS / maxf(eye.origin.length(), RADIUS + 0.5), 0.0, 1.0))))
+	_dome.set_shader_parameter("dip", sin(acos(clampf(PlanetMap.radius / maxf(eye.origin.length(), PlanetMap.radius + 0.5), 0.0, 1.0))))
 	var air: float = look["air"]
 	var day := smoothstep(-0.12, 0.28, high)
 	if look.has("sun2"):
@@ -1707,7 +1712,7 @@ func follow(eye: Transform3D, up: Vector3, focus: Vector3, delta: float) -> void
 		_clouds.rotate(Vector3(0.2, 1.0, 0.1).normalized(), delta * 0.008)
 	_motes.global_transform = Transform3D(PlanetMap.basis_for(up), focus + up * 14.0)
 	_motes.gravity = up * float(look["motes"]["rise"]) * 0.35
-	var limit := cos(acos(clampf(RADIUS / maxf(eye.origin.length(), RADIUS + 1.0), 0.0, 1.0)) + 0.95)
+	var limit := cos(acos(clampf(PlanetMap.radius / maxf(eye.origin.length(), PlanetMap.radius + 1.0), 0.0, 1.0)) + 0.95)
 	var seen := eye.origin.normalized()
 	for batch: Dictionary in _batches:
 		(batch["node"] as MultiMeshInstance3D).visible = seen.dot(batch["way"]) > limit

@@ -150,19 +150,19 @@ func _summon() -> void:
 	for place: Vector2 in [Vector2(gap, 0.0), Vector2(-gap, 0.0), Vector2(gap * 0.6, -6.5), Vector2(-gap * 0.6, -6.5), Vector2(gap * 1.8, -2.0), Vector2(-gap * 1.8, -2.0), Vector2(0.0, -9.0), Vector2(gap, -13.0), Vector2(-gap, -13.0)]:
 		if not lying and place.y < -8.0:
 			break
-		var spot: Vector3 = (walker.normal + (right * place.x + front * place.y) / PlanetMap.RADIUS).normalized()
+		var spot: Vector3 = (walker.normal + (right * place.x + front * place.y) / PlanetMap.radius).normalized()
 		if walker.can_stand(spot) and (not lying or _can_lie(spot, right)):
 			# 나무나 집에 바짝 붙은 자리는 돌면서 꼬리와 팔이 스치므로 뒤로 미룬다
-			var roomy: bool = walker.walls.all(func(wall: Dictionary) -> bool: return (spot.angle_to(wall["normal"]) - float(wall["angle"])) * PlanetMap.RADIUS > SWING)
+			var roomy: bool = walker.walls.all(func(wall: Dictionary) -> bool: return (spot.angle_to(wall["normal"]) - float(wall["angle"])) * PlanetMap.radius > SWING)
 			spots.append([spot, (0.0 if spots.size() < 2 else 14.0) + (0.0 if roomy else 12.0)])
 	for person: Dictionary in near:
 		var here: Vector3 = _view.folk.way_of(person["index"])
-		spots.sort_custom(func(a: Array, b: Array) -> bool: return PlanetMap.RADIUS * here.angle_to(a[0]) + a[1] < PlanetMap.RADIUS * here.angle_to(b[0]) + b[1])
+		spots.sort_custom(func(a: Array, b: Array) -> bool: return PlanetMap.radius * here.angle_to(a[0]) + a[1] < PlanetMap.radius * here.angle_to(b[0]) + b[1])
 		var route := _route_to(here, spots, front, PASS * (1.4 if lying else 1.0))
 		if route.is_empty() and lying and walker.distance_to(here) < gap:
 			# 곁에 선 채로 누우면 춤추는 내내 겹친다. 다리 위처럼 설 자리가 없으면 제 쪽으로 물러난다
 			var away: Vector3 = (here - walker.normal).slide(walker.normal).normalized()
-			var back: Array = [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2].map(func(turn: float) -> Array: return [(walker.normal + away.rotated(walker.normal, turn) * gap / PlanetMap.RADIUS).normalized(), 0.0]) \
+			var back: Array = [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2].map(func(turn: float) -> Array: return [(walker.normal + away.rotated(walker.normal, turn) * gap / PlanetMap.radius).normalized(), 0.0]) \
 					.filter(func(spot: Array) -> bool: return walker.can_stand(spot[0]))
 			route = _route_to(here, back, front, 0.0)
 		if route.is_empty() and lying and not walker.troupe.is_empty() and not _can_lie(here, right):
@@ -194,7 +194,7 @@ static func round_dancer(from: Vector3, route: Array, dancer: Vector3, front: Ve
 		var best := INF
 		for part: int in range(1, 12):
 			best = minf(best, here.slerp(next, part / 12.0).angle_to(dancer))
-		if best * PlanetMap.RADIUS < room and next.angle_to(dancer) * PlanetMap.RADIUS > room:
+		if best * PlanetMap.radius < room and next.angle_to(dancer) * PlanetMap.radius > room:
 			var arc := _arc(here, next, dancer, front, can_stand, room * 1.35)
 			if arc.is_empty():
 				arc = _arc(here, next, dancer, front, can_stand, room * 1.1)
@@ -217,7 +217,7 @@ static func _arc(from: Vector3, to: Vector3, dancer: Vector3, front: Vector3, ca
 		var count := ceili(absf(way) / (PI / 4.0))
 		var spots: Array = []
 		for step: int in range(1, count):
-			spots.append((dancer + start.rotated(dancer, way * step / count) * far / PlanetMap.RADIUS).normalized())
+			spots.append((dancer + start.rotated(dancer, way * step / count) * far / PlanetMap.radius).normalized())
 		if spots.all(can_stand):
 			return spots
 	return []
@@ -225,7 +225,7 @@ static func _arc(from: Vector3, to: Vector3, dancer: Vector3, front: Vector3, ca
 
 ## 옆으로 누워 구를 자리가 있는가. 머리와 발이 뻗는 양옆 7 m 를 본다.
 func _can_lie(spot: Vector3, right: Vector3) -> bool:
-	return [-7.0, -3.5, 3.5, 7.0].all(func(far: float) -> bool: return _view.walker.can_stand((spot + right * far / PlanetMap.RADIUS).normalized()))
+	return [-7.0, -3.5, 3.5, 7.0].all(func(far: float) -> bool: return _view.walker.can_stand((spot + right * far / PlanetMap.radius).normalized()))
 
 
 ## 가장 가까이 선 이웃의 자리
