@@ -935,7 +935,7 @@ func _mine() -> void:
 	await _wait(0.6)
 	_check(_state()["home"]["things"].size() == 1 and garden.things.size() == 1, "종을 놓는다")
 	var turn: int = garden.turn
-	await _press("돌리기", shelf) if Touch.on else await _key(KEY_G)
+	await _press("방향 돌리기", shelf) if Touch.on else await _key(KEY_G)
 	_check(garden.turn == turn + 2, "놓을 물건을 돌린다")
 	var spot := await _ground_for(view, garden)
 	if _check(spot != Vector2.INF, "놓을 맨땅이 보인다"):
@@ -1213,7 +1213,7 @@ func _go_inside() -> void:
 	await _drag(here, inside.spot_on_screen(Vector3(0, 0, inside.scene.shell["z"] - 0.5)) - inside.spot_on_screen(inside.scene.nodes[placed].position))
 	await _wait(0.4)
 	_check(inside.Inside.why_not(view.doors.room(), _state()["home"]["designs"], shelf._item()).is_empty(), "드나드는 자리에는 놓이지 않는다: %s" % [shelf._item()["at"]])
-	await _press("돌리기", shelf)
+	await _press("방향 돌리기", shelf)
 	await _wait(0.2)
 	_check(shelf._item()["turn"] == 1, "돌린다")
 	await _shot("inside_hold")
