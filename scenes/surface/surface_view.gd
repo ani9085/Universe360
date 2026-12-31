@@ -2207,7 +2207,7 @@ func _on_motion(event: InputEventMouseMotion) -> void:
 		var hit := Vector3.INF if Touch.on else _ground_under(event.position)
 		if hit != Vector3.INF:
 			garden.point(PlanetMap.from_sphere(hit), walker)
-	elif yard != null and not yard.build_type.is_empty():
+	elif yard != null and not yard.build_type.is_empty() and get_viewport().get_visible_rect().has_point(event.position):          # 손가락을 떼도 고른 칸의 그림자는 남는다
 		var cell := _cell_under(event.position)
 		if cell != yard.hover:
 			yard.show_hover(cell)

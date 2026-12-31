@@ -9,6 +9,7 @@ const Touch := preload("res://src/ui/touch.gd")
 signal panned(by: Vector2)         ## 두 손가락을 나란히 끌었다. 둘러보기
 signal pinched(times: float)       ## 두 손가락을 벌리거나 오므렸다. 1보다 작으면 벌린 것(다가가기)
 
+const AWAY := Vector2(-9999, -9999) ## 손가락이 하나도 닿지 않았을 때 마우스가 가 있는 자리
 const TWICE := 0.35                ## 이 안에 같은 자리를 또 누르면 두 번 누르기(초)
 
 static var _takers: Array = []
@@ -243,7 +244,7 @@ func _send(event: InputEventMouse, at: Vector2) -> void:
 
 
 ## 손가락을 뗀 자리에는 아무것도 없다. 그대로 두면 마지막에 누른 단추가 마우스를 올린 모양으로 남는다.
+## 창에서 나갔다는 알림(VP_MOUSE_EXIT)으로는 걷히지 않는다(Godot 4.7.2 에서 봄). 화면 밖으로 옮겼다고 알린다.
 func _leave() -> void:
 	if _pointer < 0 and is_inside_tree():
-		get_window().notification(Node.NOTIFICATION_VP_MOUSE_EXIT)
-		get_window().notification(Node.NOTIFICATION_VP_MOUSE_ENTER)
+		_slide(AWAY, Vector2.ZERO)

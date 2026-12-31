@@ -38,6 +38,7 @@ const Stand := preload("res://src/home/stand.gd")
 const Records := preload("res://src/ui/records.gd")
 const Own := preload("res://src/content/own_world.gd")
 const Things := preload("res://src/content/home_things.gd")
+const Guests := preload("res://src/content/home_guests.gd")
 const WallClock := preload("res://src/core/wall_clock.gd")
 const Demo := preload("res://src/core/demo.gd")
 const Cards := preload("res://src/home/cards.gd")
@@ -339,6 +340,8 @@ func _press(words: String, under: Node = null) -> bool:
 	var count := func() -> void: heard[0] += 1
 	button.pressed.connect(count)
 	await _click(area.get_center())
+	if Touch.on and is_instance_valid(button) and button.is_visible_in_tree() and button.is_hovered():
+		_check(false, "손가락을 뗀 단추 '%s' 가 누르던 모양으로 남지 않는다" % words)
 	# 다른 프로그램이 앞으로 나오면 창이 누름을 놓칠 때가 있다. 단추가 그대로 있으면 한 번만 더 눌러 본다.
 	if heard[0] == 0 and is_instance_valid(button) and button.is_visible_in_tree():
 		_note("  (단추 '%s' 한 번 더 누름. 끼어든 마우스 %d번, 창이 앞에 있음 %s)" % [words, _strangers, get_window().has_focus()])
@@ -4172,6 +4175,8 @@ func _run_perf() -> void:
 		await _measure_mine(each)
 	if only.has("rack"):
 		await _measure_rack(each)
+	if only.has("full"):
+		await _measure_full(each)
 	if not only.is_empty() and not only.has("maps"):
 		return
 	if not only.is_empty():
@@ -4238,6 +4243,74 @@ func _measure_things(each: float) -> void:
 		_send_key(KEY_W, true)
 		await _measure("걷기: 내 행성, 놓은 물건 %d개" % _state()["home"]["things"].size(), each)
 		_send_key(KEY_W, false)
+
+
+## 할 수 있는 것을 다 해 놓은 행성: 물건 마흔 개(굽는 것까지), 구덩이, 가마, 별문, 푯말, 앉아 있는 손님, 다 그은 선. 낮과 밤에 걷고, 넓은 데서 내려다보고, 오늘 밤 하늘 종이를 편다
+func _measure_full(each: float) -> void:
+	_move(Schema.EARTH, true, func(state: Dictionary) -> void:
+		state["world_seed"] = 11
+		state["colonies"].erase(Own.PLANET)
+		for from: String in ["sol.earth.moon", "sol.mars", "sol.venus", "sol.mercury", "sol.jupiter", "sol.saturn"]:
+			state["bonds"][from] = Schema.new_bond().merged({"points": 60, "greeted": [0, 1]}, true)
+		state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
+		state["home"].merge({"dug": 4, "stock": {"clay": 9, "sand": 9, "quartz": 9, "olivine": 9, "iron": 9}, "made": Things.crafts(), "gate": true}, true))
+	var build := func(what: String) -> void:
+		var took: Array = []
+		for _turn: int in range(4):
+			var from := Time.get_ticks_usec()
+			_move(Own.PLANET, true)
+			took.append(int((Time.get_ticks_usec() - from) / 1000.0))
+			await _wait(0.5)
+		_note("  짓는 시간 %s ms, %s" % [took, what])
+		await _wait(3.0)
+	await build.call("빈 땅")
+	var walk := func(what: String, from: Vector2) -> void:
+		_main.view.walker.put(from, Vector2(0.7, 0.7))
+		_send_key(KEY_W, true)
+		await _measure(what, each)
+		_send_key(KEY_W, false)
+	await walk.call("내 행성, 빈 땅", Vector2(-20, -30))
+	var garden: Node3D = _main.view.garden
+	for turn: int in range(12):
+		var kind: String = ["stones", "brook", "fence", "lights"][turn % 4]
+		var points: Array = []
+		for step: int in range(26):
+			var at := step * 5.0
+			var side := turn * 11.0 - 60.0 + 7.0 * sin(at * 0.07 + turn)
+			points.append(garden.Home.pack(Vector2(at - 62.0, side) if turn % 2 == 0 else Vector2(side, at - 62.0)))
+		_session().dispatch({"type": "HOME_DRAW", "kind": kind, "points": points})
+	var pits := 0
+	for step: int in range(300):
+		if pits >= 6:
+			break
+		var spot := Vector2.from_angle(step * 1.7 + 0.5) * (28.0 + step * 0.5)
+		if garden.why_not("pit", spot).is_empty() and _session().dispatch({"type": "HOME_DIG", "at": garden.Home.pack(spot), "turn": step % 24})["ok"]:
+			pits += 1
+	var kinds: Array = ["stargate", "playstand", "kiln"] + Things.all_owned(_session().state(), _session().balance).filter(func(kind: String) -> bool: return kind not in ["stargate", "playstand", "kiln"])
+	var next := 0
+	for step: int in range(900):
+		var spot := Vector2.from_angle(step * 2.4) * (30.0 + step * 0.35)
+		var kind: String = kinds[next % kinds.size()]
+		if garden.why_not(kind, spot).is_empty() and _session().dispatch({"type": "HOME_PUT", "kind": kind, "at": garden.Home.pack(spot), "turn": step % 24})["ok"]:
+			next += 1
+		elif step % 60 == 59:
+			next += 1          # 하나만 놓을 수 있는 것이 이미 있다
+	var state: Dictionary = _session().state()
+	state["home"]["guest"] = {"from": "sol.mars", "who": 0, "again": false, "done": false, "need": Guests.GUESTS["sol.mars"]["need"].duplicate()}
+	_session().router.restore(state)
+	await build.call("가득 찬 땅")
+	var held := {}
+	for thing: Dictionary in _state()["home"]["things"]:
+		held[thing["kind"]] = int(held.get(thing["kind"], 0)) + 1
+	_note("  물건 %d개(%s), 선 %.0f m, 손님 %s" % [_state()["home"]["things"].size(), held, _main.view.garden.Lines.total(_state()["home"]["lines"]), _state()["home"]["guest"].get("from", "없음")])
+	await walk.call("가득 찬 내 행성, 걷기", Vector2(-20, -30))
+	_main.view.walker.reach = 170.0
+	await _wait(1.0)
+	await _measure("가득 찬 내 행성, 넓게 내려다보기", each)
+	_main.view.walker.reach = 24.0
+	_main.view.watch()
+	await _measure("가득 찬 내 행성, 가만히 보기", each)
+	_main.close_sheet()
 
 
 ## 그을 수 있는 만큼 다 그은 행성: 놓는 데 걸리는 시간, 그 위를 걸을 때, 긋고 있을 때

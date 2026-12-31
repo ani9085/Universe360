@@ -1543,7 +1543,8 @@ func _postcard(options: Dictionary) -> void:
 		"make":
 			return
 		"kept":
-			sheet.folder = "user://"
+			if not OS.has_feature("android"):          # 가상 휴대폰에서는 진짜 사진 폴더에 들어가는지 본다
+				sheet.folder = "user://"
 			sheet.send()
 			return
 		"image":
