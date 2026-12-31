@@ -439,6 +439,30 @@ NASA 사진 13장(공개), ESA/Hubble 4장과 ESO 3장(CC BY 4.0, 출처 표기 
 - **견우성이 하루에 세 바퀴**: 도는 데 7시간 46분이라는 셈이 있습니다: [arXiv 1912.03138](https://arxiv.org/pdf/1912.03138).
 - **베텔게우스가 어두워진 2019년**: 별이 내뿜은 물질이 먼지가 되어 빛을 가렸다는 것이 가장 널리 받아들여지는 설명입니다: [NASA 허블](https://science.nasa.gov/missions/hubble-space-telescope/hubble-finds-that-betelgeuses-mysterious-dimming-is-due-to-a-traumatic-outburst), [엑서터 대학교](https://news-archive.exeter.ac.uk/2021/june/articles/mysterybehindthegreatdimm.html). 겉이 식은 탓도 있다는 연구가 있습니다([arXiv 2201.10551](https://arxiv.org/pdf/2201.10551.pdf)).
 
+### 마을의 집 안
+
+마을마다 한 채씩 들어가 볼 수 있는 집의 물건에 적은 말(`src/content/inns.gd`)을 확인한 곳입니다(2026-12-31). 집, 가구, 집주인의 말은 상상이고, 물건에 붙은 설명의 사실만 여기에 적습니다. 이오의 화산, 유로파 바다의 물, 타이탄에서 날기, 천왕성의 21년 겨울, 오즈마 계획, 플레이아데스와 북극성, 안드로메다의 250만 광년은 다른 절에서 이미 확인한 것입니다.
+
+| 내용 | 확인한 곳 |
+|---|---|
+| 달은 늘 같은 얼굴을 지구에 보이고, 달에서 본 지구는 거의 같은 자리에서 차고 기움(조금은 흔들림) | [NASA StarChild](https://starchild.gsfc.nasa.gov/docs/StarChild/questions/question58.html), [Sky & Telescope](https://skyandtelescope.org/astronomy-blogs/explore-night-bob-king/observing-earth-from-the-moon/) |
+| 달의 중력은 지구의 6분의 1 | [ESA](https://www.esa.int/ESA_Multimedia/Images/2021/09/Moon_facts_Gravity) |
+| 화성의 노을은 해 둘레가 푸르고 나머지 하늘은 노랗거나 주황 | [JPL](https://www.jpl.nasa.gov/news/nasas-curiosity-rover-views-serene-sundown-on-mars/), [NASA SVS](https://svs.gsfc.nasa.gov/11875) |
+| 금성의 한 바퀴는 243일이고 거꾸로 돎, 목성의 하루는 9.9시간 | [NASA Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/index.html), [캐나다 우주국](https://www.asc-csa.gc.ca/eng/astronomy/solar-system/venus.asp) |
+| 수성은 낮에 430도, 밤에 영하 180도까지. 열을 붙잡을 공기가 거의 없음 | [NASA Mercury: Facts](https://science.nasa.gov/mercury/facts/) |
+| 토성의 고리는 행성에서 282,000 km까지 뻗고, 큰 고리의 두께는 10 m쯤. 지구 스무 개를 늘어놓으면 약 255,000 km이고 큰 고리의 지름은 그보다 큼(셈) | [Live Science(NASA를 따옴)](https://www.livescience.com/facts-about-saturn), [NASA Space Place](https://spaceplace.nasa.gov/all-about/saturn-rings) |
+| 해왕성은 셈으로 자리를 먼저 찾았고, 1846년 9월 23일 망원경을 돌린 첫 밤에 보임 | [미국물리학회](https://www.aps.org/apsnews/2020/08/neptunes-existence-confirmed), [NASA](https://www.nasa.gov/history/175-years-ago-astronomers-discover-neptune-the-eighth-planet) |
+| 뉴허라이즌스가 9년 반을 날아 2015년에 명왕성의 하트를 찍음 | [NASA APOD](https://science.nasa.gov/image-article/apod-2015-july-18-fly-over-pluto/), [Space.com](https://www.space.com/29971-pluto-heart-named-for-clyde-tombaugh.html) |
+| 붉은 난쟁이별의 행성에 식물이 있다면 검을지도 모름(추측. 화면에도 상상이라고 적음) | [NASA](https://www.nasa.gov/news-release/nasa-nasa-predicts-non-green-plants-on-other-planets/), [Scientific American](https://www.scientificamerican.com/article/the-shocking-colors-of-alien-plants/) |
+| TRAPPIST-1의 일곱 행성은 모두 수성의 궤도 안에 들어가고, 하늘에 이웃 행성이 또렷이 보임 | [JPL](https://www.jpl.nasa.gov/images/pia21423-surface-of-trappist-1f/), [JPL, The Art of Exoplanets](https://www.jpl.nasa.gov/news/the-art-of-exoplanets/) |
+| 케플러-16의 두 별은 41일마다 서로를 돎 | [Doyle et al. 2011](https://arxiv.org/pdf/1109.3432) |
+| 시리우스 B는 지구보다 조금 작고 무게는 해의 98%. 흰 난쟁이별 한 찻숟가락은 코끼리만큼 무거움(시리우스 B는 1 cm³에 2.7톤이라 더 무거움) | [ESA/Hubble](https://esahubble.org/news/heic0516/), [National Geographic](https://www.nationalgeographic.com/science/article/white-dwarfs) |
+| 까치와 까마귀가 놓은 다리(오작교)와 칠석 | [한국민족문화대백과](https://encykorea.aks.ac.kr/Article/E0002170) |
+| 견우성과 직녀성 사이는 빛으로 15년쯤 | 셈: 지구에서 16.73광년과 25.04광년, 하늘에서 34도 떨어져 있어 두 별 사이는 약 14.6광년 |
+| 직녀성 같은 A형 별은 수소의 검은 줄이 가장 진함 | [A형 주계열성](https://en.wikipedia.org/wiki/A-type_main-sequence_star) |
+| 베텔게우스는 천만 살쯤이고, 무거운 별일수록 빨리 타 버림 | [NASA](https://www.nasa.gov/blogs/watch-the-skies/2024/09/06/betelgeuse-betelgeuse-betelgeuse-stargazers-wont-see-ghosts-but-supergiant-star-for-spooky-season) |
+| PSR B1257+12는 6.22밀리초에 한 바퀴, 1초에 160번쯤 | [PSR B1257+12](https://en.wikipedia.org/wiki/PSR_B1257%2B12), [arXiv astro-ph/9804096](https://arxiv.org/pdf/astro-ph/9804096) |
+
 ### 별의 기억 (엽서 회전대)
 
 - '아카식 레코드'는 산스크리트어 아카샤(하늘, 빈 곳)에서 온 말로, 19세기 끝 무렵 신지학에서 세상의 모든 일이 적혀 있는 기록이라는 뜻으로 쓰기 시작했습니다. 실제로 있다는 증거는 없습니다: [위키백과(영어) Akashic records](https://en.wikipedia.org/wiki/Akashic_records), 2026-12-31 확인. 그래서 화면에는 "상상의 책"이라고 적습니다.

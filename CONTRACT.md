@@ -80,6 +80,8 @@ Bond.game_wait / relay_wait(state, place_id)   다시 놀 수 있을 때까지 �
 Balance.fuel_capacity_for(state) -> int        40 + 10 × 모든 곳의 단계 합
 
 Home.apply(state, command) -> Result           HOME_MAKE, HOME_SIGN, HOME_PUT, HOME_MOVE, HOME_TAKE, HOME_FUEL, HOME_DRAW, HOME_ERASE, HOME_DIG, HOME_FIRE, HOME_HOST, HOME_THANK, HOME_BYE(손님 부르기, 선물 받기, 보내기), HOME_HANG, HOME_FILL, HOME_PLAY, HOME_TRY, HOME_PARCEL(놀이 걸기, 상자 채우기, 친구가 한 놀이, 손님이 한 놀이, 받은 꾸러미 싣기), HOME_GATE, HOME_JOIN, HOME_PART(별문 짓기, 짝문 부치기, 거두기), HOME_POST(엽서를 부쳤다), HOME_REPLY(친구의 답장. 어디에 있든 된다)
+Indoors(Home.apply 를 거친다)                 HOME_OPEN(집에 처음 들어간다), HOME_DESIGN, HOME_UNMAKE(가구와 오브제의 도안), HOME_SET, HOME_SHIFT, HOME_CLEAR(방에 놓기, 옮기기, 치우기), HOME_PAPER(벽과 바닥). PAPER_GET 은 마을의 집에서 포장지를 얻는다(친구도 된다)
+Inside.why_not(room, designs, item) -> String  방의 그 자리에 놓을 수 없는 까닭(놓을 수 있으면 빈 글). 자리는 0.25 씩 센 정수
 Postcard.pack(state, id, plate, season, gift) -> bytes / pack_reply / unpack(bytes) -> {} | {"kind": "planet" | "reply", …}    그림 엽서에 담는 것. 목록의 차례가 곧 번호라 뒤에만 덧붙인다
 Postcard.visit(card, balance) -> state         엽서의 행성에 내려 있는 상태. 저장하지 않는다
 Weave.make(bytes) -> {rows, cells} / look(image) -> {words, eye, step}    무늬 띠를 짜고, 그림에서 찾아 읽는다

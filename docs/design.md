@@ -270,6 +270,21 @@
 
 별 모으기는 `scenes/ui/star_birth.gd`와 `scenes/common/dust_cloud.gd`, 별과 행성의 셈은 `src/content/own_world.gd`, 물건은 `src/content/home_things.gd`, 선은 `src/content/home_lines.gd`(생김새는 `scenes/surface/laid.gd`), 규칙은 `src/home/home.gd`, 화면은 `scenes/ui/home_sheet.gd`(빚기), `garden_sheet.gd`(꾸미기), `ride_sheet.gd`와 `scenes/surface/music_ride.gd`(오르골), 손님은 `src/content/home_guests.gd`(부탁과 말), `scenes/surface/guest.gd`(오가고 앉기), `scenes/ui/guest_sheet.gd`, `seat_sheet.gd`, `visitors_sheet.gd`, 놀이 푯말은 `src/home/stand.gd`(규칙), `scenes/surface/stand_play.gd`(걸어 다니며 하는 놀이), `scenes/ui/play_sheet.gd`와 `play_slip.gd`, 별문은 `src/home/gates.gd`(규칙), `scenes/surface/stargate.gd`(모습과 드나드는 길), `scenes/ui/gate_sheet.gd`(노선도), 그림 엽서는 `src/home/postcard.gd`(담는 것), `weave.gd`(무늬 띠), `mend.gd`(되살리는 셈), `cards.gd`(받은 엽서), `scenes/surface/lookout.gd`(사진), `scenes/ui/card_face.gd`(엽서의 모습), `post_sheet.gd`(만들기), `scenes/together/cards_page.gd`(받은 엽서 쪽)에 있다.
 
+### 집 안
+
+문 앞에 서면 "들어가기" 단추 하나가 나온다. 들어가면 앞벽을 뗀 인형 집처럼 방이 보인다. 방은 바깥과 따로 그려서 집의 겉 크기에 매이지 않고, 방에 있는 동안 바깥은 그리지 않는다. 모든 집이 열리지는 않는다. 별빛 우체국, 마을마다 한 채씩 스물네 채, 내 행성의 집 넷(집, 천막, 이글루, 등대)이다.
+
+- **내 집 꾸미기**: 바깥의 꾸미기와 같은 말과 같은 단추를 쓴다. 갈래는 가구 놓기, 벽, 바닥 셋이다. 자리는 25 cm 칸으로 세고, 가구끼리도 벽에 건 것과도 파고들지 않는다. 겹치면 놓이지 않고 까닭을 알려 준다. 탁자와 서랍장 위에는 작은 것을 올리고, 가구를 옮기면 함께 간다. 의자, 소파, 침대, 방석에는 앉거나 눕는다. 창밖에는 내 행성의 계절과 달이 보인다.
+- **가구는 고르는 것이 아니라 만든다**: 열여덟 가지에서 하나를 고르고, 부분마다 모양과 칠과 포장지를 따로 고른다. 의자라면 등받이 여덟, 앉는 자리 넷, 다리 넷이다. 크기는 셋. 칠은 잉크 스물넷에, 땅에서 판 재료 일곱 가지로 하는 특별한 칠이 더 있다. 새 재료나 돈은 만들지 않았다.
+- **오브제는 조각을 쌓아 짓는다**: 조각 열여섯 가지를 스물네 개까지, 놓고 돌리고 눕히고 크기를 바꾸어 쌓는다. 무엇을 만들지는 묻지 않는다. 바닥에 놓을지 벽에 걸지만 고른다. 빈 판에서 시작하고, 고르는 칸에 조각 일곱 개로 지은 작은 로켓을 그려 두어 무엇이 되는지 보인다. 되돌리기가 있다.
+- **만든 것은 도안으로 남는다**: 같은 것을 여러 방에 놓고, 놓인 것을 다시 고칠 수도 있다. 도안 마흔 가지, 방 여덟 채, 방 하나에 서른 개까지다.
+- **마을의 집**: 그 행성의 이야기를 따라 꾸몄다. 금성의 집은 가구가 천장에 거꾸로 붙어 있고, 달의 집은 뛰어올라야 다락에 닿고, 케플러-16의 집은 그림자가 둘이다. 주인이 있고, 이야기가 있는 물건이 하나씩 있다. 사실은 `docs/data-sources.md`의 "마을의 집 안"에서 확인했다.
+- **포장지**: 마을의 집 천장에는 그 마을 무늬의 포장지가 매달려 있다. 뛰어서 잡으면 내 집의 벽과 가구에 바를 수 있다. 처음부터 있는 무늬 열하나에 스물다섯이 더해진다. 다녀온 여행이 내 집에 남는 길이다.
+- **별빛 우체국**: 국장이 책상에 있고, 별의 기억(엽서 회전대), 받은 엽서, 우표 앨범, 오늘 밤하늘(망원경), 지워진 편지, 빛 편지처럼 바깥에서 종이로 열던 것이 제자리에 놓여 있다. 다가가면 그 종이가 열린다. 새 단추를 늘리지 않고 있던 것을 찾아가는 다른 길이다.
+- **손님과 친구**: 부탁을 들어준 이웃은 주인을 따라 들어와 빈 의자에 앉거나 곁에 선다. 함께 여행하는 친구도 같은 방에 들어온다. 그림 엽서에는 방도 함께 담겨, 받은 친구가 내 집에 들어가 본다. 엽서의 무늬 띠에 다 들지 않으면 살림이 적은 방부터 뺀다. 친구는 보기만 하고 고치지 못한다.
+
+규칙은 `src/home/indoors.gd`(명령)와 `src/home/rooms.gd`(자리 셈), 가구는 `src/content/goods.gd`, 포장지는 `src/content/papers.gd`, 방의 꼴은 `src/content/rooms.gd`, `inns.gd`(마을), `post_room.gd`(우체국), 화면은 `scenes/inside/`에 있다: `doors.gd`(드나들기), `inside_view.gd`(걷기), `room_scene.gd`(방), `goods_maker.gd`(가구 빚기), `decor_sheet.gd`(꾸미기 종이), `bench_sheet.gd`(만들기 종이), `visit.gd`(손님), `mates.gd`(친구). 포장지의 무늬는 `tools/patterns.py`가 그린다.
+
 ### 이웃의 말
 
 종족마다 말의 규칙이 다르다(`data/worlds/tongues.json`). 달토끼는 낱말을 두 번씩, 거꿀이는 끝에서부터, 울림이는 세 음의 노래로 말한다. 글자 모양과 목소리도 규칙에서 만들어 낸다(`src/content/alien.gd`, `src/ui/voices.gd`).
