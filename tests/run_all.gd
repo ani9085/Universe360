@@ -17,6 +17,7 @@ const SUITES := {
 	"tonight": preload("res://tests/suites/test_tonight.gd"),
 	"hearing": preload("res://tests/suites/test_hearing.gd"),
 	"home": preload("res://tests/suites/test_home.gd"),
+	"rooms": preload("res://tests/suites/test_rooms.gd"),
 	"rack": preload("res://tests/suites/test_rack.gd"),
 	"postcard": preload("res://tests/suites/test_postcard.gd"),
 	"envelope": preload("res://tests/suites/test_envelope.gd"),

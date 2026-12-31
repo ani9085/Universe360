@@ -15,6 +15,7 @@ extends RefCounted
 ##   HOME_JOIN{place} · HOME_PART{place}          아는 마을에 짝문을 부치고, 도로 거둔다(재료도 돌아온다)
 ##   HOME_POST{id, gift}                          그림 엽서를 부친다. gift 면 상자의 연료가 엽서에 담겨 나간다(postcard.gd)
 ##   HOME_REPLY{to, id, who, plate, stuff, marks} 엽서를 보고 다녀간 친구의 답장을 받는다. 어디에서든 된다
+##   HOME_OPEN · HOME_DESIGN · HOME_UNMAKE · HOME_SET · HOME_SHIFT · HOME_CLEAR · HOME_PAPER · PAPER_GET   집 안 꾸미기(indoors.gd)
 ##   HOME_PARCEL{fuel}                            친구의 행성에서 이겨 받은 연료를 내 배에 싣는다. 어디에서든 된다
 ## 먼저 자리 잡은 사람(여행을 연 선장)만 빚고 꾸민다. 함께 온 친구는 구경한다(손님이 할 수 있는 일은 link/wire.gd 의 GUEST_COMMANDS).
 
@@ -32,6 +33,7 @@ const Demo := preload("res://src/core/demo.gd")
 const Stand := preload("res://src/home/stand.gd")
 const Gates := preload("res://src/home/gates.gd")
 const Postcard := preload("res://src/home/postcard.gd")
+const Indoors := preload("res://src/home/indoors.gd")
 
 const EDGE := 4700            ## 착륙장에서 이만큼(0.1 m)까지. 그 너머는 행성의 반대쪽 끝이라 평면 좌표가 찌그러진다
 const TURNS := 24             ## 한 바퀴를 나눈 걸음(15도씩)
@@ -60,6 +62,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _parcel(state, command)
 		"HOME_REPLY":
 			return _reply(state, command)
+		"PAPER_GET":
+			return Indoors.get_paper(state, command)
 	if state["home"].is_empty() or state["ship"]["mode"] != Schema.SURFACE or state["ship"]["body_id"] != Own.PLANET:
 		return _error(state, "INVALID_MODE", Say.t("내 행성에 내려 있을 때만 할 수 있어요."))
 	match command.get("type"):
@@ -101,6 +105,8 @@ func apply(state: Dictionary, command: Dictionary) -> Dictionary:
 			return _tried(state, command)
 		"HOME_POST":
 			return _post(state, command)
+		"HOME_OPEN", "HOME_DESIGN", "HOME_UNMAKE", "HOME_SET", "HOME_SHIFT", "HOME_CLEAR", "HOME_PAPER":
+			return Indoors.apply(state, command, _rules())
 	return _error(state, "UNKNOWN_COMMAND", Say.t("알 수 없는 명령이에요."))
 
 
@@ -159,6 +165,7 @@ func _put(state: Dictionary, command: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	var home: Dictionary = next["home"]
 	home["things"].append({"id": home["next"], "kind": kind, "at": command["at"].duplicate(), "turn": command["turn"]})
+	Indoors.bring_back(home, home["things"][-1])
 	home["next"] += 1
 	return Schema.result(true, "OK", "", next)
 
@@ -185,6 +192,7 @@ func _take(state: Dictionary, command: Dictionary) -> Dictionary:
 		return _error(state, "INVALID_TARGET", Say.t("그 물건은 여기 없어요."))
 	var next := state.duplicate(true)
 	_unsettle(next, command["id"], true)
+	Indoors.put_away(next["home"], command["id"])
 	next["home"]["things"].remove_at(at)
 	return Schema.result(true, "OK", "", next)
 

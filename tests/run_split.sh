@@ -12,7 +12,7 @@ run moves moves deep pairmail lost demo
 run games games
 run link link duel together ranks
 run world starroad surface scenery watching screens
-run rules catalog navigation drift colony autonomy bond outing yard light home rack postcard tonight hearing
+run rules catalog navigation drift colony autonomy bond outing yard light home rooms rack postcard tonight hearing
 run words alien content exo dances
 run tongue tongue
 run sound sound opening
