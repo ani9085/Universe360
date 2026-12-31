@@ -16,7 +16,7 @@ var _act: Button
 
 func setup_wish(main: Node) -> void:
 	_main = main
-	setup(Say.t("소원 하나를 골라요"), CARD.x * 3.0 + 48.0 + 80.0, {"subtitle": Say.t("이만큼 해낸 집배원은 처음이라며, 만든이가 연필을 귀에 꽂고 기다려요.")})
+	setup(Say.t("소원 하나를 골라요"), CARD.x * 3.0 + 48.0 + 80.0, {"subtitle": Say.t("이만큼 해낸 집배원은 처음이라며, The Prime Architect가 연필을 귀에 꽂고 기다려요.")})
 	var line := Ui.row(24)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(line)

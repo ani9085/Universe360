@@ -377,7 +377,7 @@ func _wish_foot(id: String) -> void:
 	if not _main.session.maker.can_go(_main.session.state(), id):
 		_side_box.add_child(_para(Say.t("발을 디딜 땅이 없어요. 내릴 수 있는 곳을 골라 봐요."), Ui.INK_SOFT))
 		return
-	_side_box.add_child(_para(Say.t("만든이가 이곳 하늘에 하얀 구멍을 열어 준대요.")))
+	_side_box.add_child(_para(Say.t("The Prime Architect가 이곳 하늘에 하얀 구멍을 열어 준대요.")))
 	var go := Ui.action(Say.t("여기로 보내 주세요"), func() -> void: _main.make_wish("place", id), 24)
 	go.set_meta("act", "wish")
 	_offer(go)
