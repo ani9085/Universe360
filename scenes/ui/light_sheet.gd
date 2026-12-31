@@ -66,7 +66,11 @@ func turn(at: String = "") -> void:
 	match LightMail.step(_session.state(), place, WallClock.now()):
 		"way": _show_way()
 		"here": _open_reply()
-		_: _write()
+		_:
+			if LightMail.kept(_session.state(), place):
+				show_reply()                  # 읽은 답장은 다시 펼 수 있다. 새 편지는 거기서 부친다
+			else:
+				_write()
 
 
 # ───────────────────────── 이웃 고르기 ─────────────────────────
@@ -105,6 +109,7 @@ func _tell_cards() -> void:
 			"no": _cards[id].tell(Say.t("아직 만나지 못했어요"))
 			"way": _cards[id].tell(Say.t("%s 뒤에 답장이 와요") % Slip.left(int(LightMail.of(state, id)["back"]) - now), "way")
 			"here": _cards[id].tell(Say.t("답장이 왔어요"), "here")
+			"" when LightMail.kept(state, id): _cards[id].tell(Say.t("지난 답장 보기"))
 			_: _cards[id].tell(Say.t("답장까지 %s") % Slip.left(_session.bond.light_trip(id, now)))
 
 
@@ -296,7 +301,10 @@ func show_reply() -> void:
 
 
 func _write_again() -> void:
-	turn(place)
+	Ui.clear(body)
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
+	_write()
 
 
 func _back() -> Button:

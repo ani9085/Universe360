@@ -96,6 +96,11 @@ static func step(state: Dictionary, place: String, now: int) -> String:
 	return "here" if now >= int(letter["back"]) else "way"
 
 
+## 읽고 간직한 답장이 있는가
+static func kept(state: Dictionary, place: String) -> bool:
+	return of(state, place).get("read", false)
+
+
 ## 답장이 와서 기다리는 곳들
 static func waiting(state: Dictionary, now: int) -> Array:
 	return PLACES.filter(func(place: String) -> bool: return step(state, place, now) == "here")

@@ -134,6 +134,7 @@ var _sheet_holds := false
 var _late_toasts: Array = []      ## 놀이하는 동안 온 쪽지
 var _level_told := {}             ## 곳 → 마지막으로 알린 친밀도 소식
 var _answer := ""                 ## 방금 누른 것의 대답
+var _told := ""                   ## 놀이의 결과 종이에 이미 적은 말
 var _delivered := ""              ## 편지를 전한 대답. 답장을 읽으며 이미 안 것이다
 var _view_kind := ""
 var _here := ""                    ## 지난번에 본 배의 자리
@@ -344,8 +345,11 @@ func open_sheet(sheet: Control, holds: bool = true) -> void:
 		sheet.closed.connect(close_sheet, CONNECT_ONE_SHOT)
 	if holds:
 		_put_off(_toasts.sweep(_in_game))
+	_told = ""
 	if sheet.get("quiet_toasts") == true:
 		_forget(_delivered)                 # 답장을 읽고 곧바로 놀이를 하면, 편지를 전했다는 소식은 놀이 뒤에 다시 꺼내지 않는다
+		if not sheet.has_signal("gestured"):          # 이야기 종이는 앞의 인사와 이어진다
+			_forget_answers()
 	hud.set_quiet(2 if holds else (3 if sheet.get("stops_walk") == false else 1))
 	Sfx.play("open", 0.5)
 
@@ -437,6 +441,17 @@ func _wait_turn(slip: Array) -> void:
 ## 새 소식이 와서 낡은 것은 기다리던 줄에서 뺀다.
 func _forget(words: String) -> void:
 	_late_toasts = _late_toasts.filter(func(slip: Array) -> bool: return slip[0] != words)
+
+
+## 놀이나 지도로 넘어가면 앞서 한 일의 대답(받은 친밀도와 연료)은 지난 일이다. 저 혼자 온 소식(편지, 친구)만 남긴다.
+## 화성에서 공방 놀이를 마치자 그 전에 고친 바퀴 이야기가 떴다(2027-01-01, 일곱 번째 심사).
+func _forget_answers() -> void:
+	_late_toasts = _late_toasts.filter(func(slip: Array) -> bool: return slip[1] != "good")
+
+
+## 결과 종이에 이미 적은 말이다. 종이를 접고 그대로 받으면 쪽지로 되풀이하지 않는다
+func told_on_paper(message: String) -> void:
+	_told = message
 
 
 ## 떠 있다가 거둔 쪽지는 기다리던 것보다 먼저 온 것이라 앞에 선다.
@@ -1352,6 +1367,8 @@ func open_map() -> void:
 		return
 	_map_open = true
 	_drop_sheet()
+	_put_off(_toasts.sweep(true))
+	_forget_answers()
 	var step: Dictionary = view.under_map() if view is SurfaceView else {}
 	_apply_screen(session.state())
 	_under_map = step
@@ -1635,6 +1652,9 @@ func _worth_telling(entry: Dictionary, state: Dictionary) -> bool:
 func _on_notice(message: String, kind: String) -> void:
 	if _in_game and not _loading:
 		_answer = message
+		if kind == "good" and message == _told:
+			_told = ""
+			return
 		toast(message, kind)
 
 

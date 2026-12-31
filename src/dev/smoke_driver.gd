@@ -2442,6 +2442,13 @@ func _have_guest() -> void:
 	await _wait(0.6)
 	var shelf: Control = _main.sheet()
 	_check(shelf is GardenSheet and garden.kind == "bench", "부탁한 긴 의자를 바로 든다")
+	shelf.show_shelf()
+	await _wait(0.3)
+	var asked: Array = shelf.find_children("*", "Button", true, false).filter(func(card: Button) -> bool: return card.has_meta("asked")).map(func(card: Button) -> String: return card.get_meta("kind"))
+	_check(asked == ["bench"], "부탁한 물건의 카드에만 우표가 붙는다: %s" % [asked])
+	await _shot("guest_mark")
+	shelf.hold("bench")
+	await _wait(0.2)
 	for step: int in range(40):                      # 계수나무 둘레를 돌며 바로 곁에 놓을 자리를 찾는다
 		var from := out.rotated(step * 0.7) * (22.0 + step % 4)
 		view.walker.put(out * 52.0 + from, -from)
@@ -2453,12 +2460,10 @@ func _have_guest() -> void:
 	if not _check(view.guest.met(), "계수나무 곁에 의자를 놓자 부탁이 이루어졌다: %s, 손 %s %s, 놓인 것 %s" % [garden.problem, garden.kind, garden.flat - out * 52.0, _state()["home"]["things"]]):
 		return
 	var bench: int = _state()["home"]["things"][-1]["id"]
-	await _key(KEY_ESCAPE)
-	await _wait(0.4)
 	_check(_main.hud._goal._ready_to_go and _state()["home"]["stock"].is_empty(), "쪽지에 다 됐다고 적힌다")
-	await _until(func() -> bool: return (view.guest.person()["route"] as Array).is_empty(), 15.0)
-	await _click(_main.hud._goal.get_global_rect().get_center())
-	_check(await _until(func() -> bool: return _main.sheet() is GuestSheet, 20.0), "다시 손님에게 간다")
+	await _shot("guest_show")
+	await _press("손님에게 보여 주기", shelf) if Touch.on else await _key(KEY_F)
+	_check(await _until(func() -> bool: return _main.sheet() is GuestSheet, 20.0), "놓자마자 손님에게 보여 주러 간다")
 	paper = _main.sheet()
 	await _wait(1.4)
 	await _shot("guest_gift")
@@ -3358,9 +3363,14 @@ func _play_out(name_: String) -> void:
 	Engine.time_scale = 1.0
 	await _wait(1.2)
 	await _shot(name_ + "_result")
+	var told: Array = game.find_children("*", "Control", true, false).filter(func(node: Node) -> bool: return node.has_meta("gain")).map(func(node: Node) -> Dictionary: return node.get_meta("gain"))
+	var had := int(_state()["ship"]["fuel"])
 	await _press(game._home_words())
 	await _wait(0.8)
 	_check(_main.sheet() == null, "놀이를 마치면 종이가 접힌다")
+	if game._earned > 0 if is_instance_valid(game) else not told.is_empty():
+		_check(told.size() == 1 and int(_state()["ship"]["fuel"]) - had == told[0]["fuel"], "결과 종이에 적힌 만큼 받는다: %s" % [told])
+		_check(told.is_empty() or told[0]["message"] not in _slips(), "종이에 적은 것은 쪽지로 되풀이하지 않는다: %s" % [_slips()])
 
 
 func _chart() -> void:
@@ -3374,11 +3384,14 @@ func _chart() -> void:
 	var prints: int = _main.view.walker._print_count
 	var tracks: PackedFloat32Array = _main.view.walker._prints.buffer
 	var people: Array = _main.view.folk.ways()
+	_main.toast("앞서 받은 연료", "good")
+	_main._late_toasts.append(["앞서 받은 친밀도", "good"])
 	await _key(KEY_M)
 	await _wait(1.6)
 	var view: Node = _main.view
 	if not _check(_main._view_kind == "cosmos", "M 으로 지도를 편다"):
 		return
+	_check(not "앞서 받은" in str(_slips()) + str(_main._late_toasts), "지도를 펴면 앞서 받은 것의 쪽지는 따라오지 않는다: %s" % [_slips()])
 	_check(view.pick == "sol.earth.moon", "다음에 갈 곳(달)이 먼저 골라져 있다")
 	await _shot("map")
 	var seen := {}

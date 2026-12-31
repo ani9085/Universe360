@@ -97,6 +97,7 @@ var held_by: Array = [{}, {}]
 var first := 0                 ## 이번 판을 먼저 하는 자리
 var wire := Callable()         ## 다른 컴퓨터로 한 일을 보내는 길
 var reward := true             ## 끝나면 별을 받는가
+var pay := Callable()          ## (별) → 이 놀이의 결과로 부른 쪽이 할 명령. 있으면 결과 종이에 이번에 받는 것을 적는다
 var deal := RandomNumberGenerator.new()      ## 두 컴퓨터가 똑같이 뽑아야 하는 운. 씨앗을 나누어 쓴다
 
 var _main: Node
@@ -1496,6 +1497,8 @@ func _show_result() -> void:
 		var tip := result_tip() if _kept <= _earned else Say.t("앞에서 딴 별이 더 많아요. 그 별을 가져가요.")
 		if not tip.is_empty():
 			body.add_child(Ui.para(tip, 520.0, Ui.BODY, Ui.INK_SOFT))
+	if reward and pay.is_valid():
+		_add_gain(body, _main.session.foresee(pay.call(maxi(_earned, _kept))))
 	var why := Ui.column(6)
 	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	why.add_child(Ui.text(str(_info.get("why_title", Say.t("이 놀이에 담긴 우주"))), Ui.SMALL, Ui.AIRBLUE, true))
@@ -1519,6 +1522,30 @@ func _show_result() -> void:
 		shown[0] = number + 1
 		stamps.queue_redraw()
 		Sfx.play("stamp")
+
+
+## 이 놀이로 받는 친밀도와 연료. 마을로 돌아간 다음에 쪽지로 다시 알리지 않는다
+func _add_gain(body: VBoxContainer, gain: Dictionary) -> void:
+	if gain.is_empty() or str(gain["message"]).is_empty():
+		return
+	_main.told_on_paper(gain["message"])
+	if gain["points"] <= 0 and gain["fuel"] <= 0:
+		var plain := Ui.para(gain["message"], 520.0)
+		plain.set_meta("gain", gain)
+		body.add_child(plain)
+		return
+	var line := Ui.row(10)
+	line.set_meta("gain", gain)
+	for one: Array in [["bond_full", Ui.POSTBOX, Say.t("친밀도 +%d"), gain["points"]], ["fuel", Ui.STAR_DEEP, Say.t("연료 +%d"), gain["fuel"]]]:
+		if int(one[3]) > 0:
+			line.add_child(Ui.icon(one[0], 28, one[1]))
+			line.add_child(Ui.text(one[2] % one[3], 26, Ui.INK, true))
+			line.add_child(Ui.gap(8))
+	body.add_child(line)
+	if gain["fuel"] <= 0:
+		body.add_child(Ui.para(Say.t("연료 탱크가 이미 가득해요."), 520.0, Ui.BODY, Ui.INK_SOFT))
+	if gain["box"]:
+		body.add_child(Ui.para(Say.t(" 이 행성에 우체통을 세웠어요.").strip_edges(), 520.0))
 
 
 ## 놀이에서 빠르게 누르던 글쇠가 결과 종이의 단추까지 누르지 않게, 손이 잠깐 쉰 다음에야 단추를 고른 것으로 해 둔다.

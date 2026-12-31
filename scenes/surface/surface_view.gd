@@ -84,6 +84,7 @@ const Cards := preload("res://src/home/cards.gd")
 const Records := preload("res://src/ui/records.gd")
 const HomeThings := preload("res://src/content/home_things.gd")
 const GardenSheet := preload("res://scenes/ui/garden_sheet.gd")
+const Guests := preload("res://src/content/home_guests.gd")
 const KilnSheet := preload("res://scenes/ui/kiln_sheet.gd")
 const RideSheet := preload("res://scenes/ui/ride_sheet.gd")
 const Mates := preload("res://scenes/inside/mates.gd")
@@ -1948,6 +1949,7 @@ func play_game(index: int, forced_tier: int = -1, other: String = "", bundle: bo
 	var game := Games.create(id)
 	game.setup_game(_main, {"place": _place, "hero": _session.hero_id(), "person": person, "index": index, "stage": stage, "tier": forced_tier if forced_tier >= 0 else clampi(int(level * 0.75), 0, 2)})
 	game.finished.connect(func(stars: int) -> void: _finish_game(stars, index, id if bundle else ""))
+	game.pay = _pay.bind(id if bundle else "")
 	game.wants_fresh.connect(func() -> void: _main.blink(play_game.bind(index, forced_tier, other, bundle), true))
 	_main.open_sheet(game)
 	_main.hush(game.quiet_music)
@@ -2070,6 +2072,13 @@ func _hide_title() -> void:
 
 
 ## bundle: 놀이 보따리에서 꺼낸 놀이의 이름. 이웃의 놀이면 빈 글
+## 놀이를 마치면 할 일. 결과 종이가 받을 것을 미리 적는 데도 쓴다
+func _pay(stars: int, bundle: String) -> Dictionary:
+	if not bundle.is_empty():
+		return {"type": "YARD", "place_id": _place, "game": bundle, "stars": stars}
+	return {"type": "PLAY", "place_id": _place, "stars": stars, "began": _began}
+
+
 func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 	_main.hush(false)
 	_main.close_sheet()
@@ -2077,13 +2086,13 @@ func _finish_game(stars: int, index: int, bundle: String = "") -> void:
 		return
 	if bundle.is_empty():
 		var fresh: bool = int(Schema.bond_of(_session.state(), _place)["plays"]) == 0
-		_session.dispatch({"type": "PLAY", "place_id": _place, "stars": stars, "began": _began})
+		_session.dispatch(_pay(stars, ""))
 		if fresh:
 			_tell_next_letter()
 		elif _main.duel == null and _session.navigation.postage.stuck(_session.state()):
 			_send_slip()
 	else:
-		_session.dispatch({"type": "YARD", "place_id": _place, "game": bundle, "stars": stars})
+		_session.dispatch(_pay(stars, bundle))
 	var guest: Node3D = folk.people[index]["node"]
 	if stars == 0:
 		walker.hero.feel("oops", 2.2)
@@ -2461,13 +2470,11 @@ func _talk_to_guest() -> void:
 func _decorate_for(need: Dictionary) -> void:
 	decorate()
 	var sheet: Control = _main.sheet()
-	var stands: Array = garden.things.values().map(func(one: Dictionary) -> String: return one["kind"])
-	for what: String in [need.get("by", ""), need["of"]]:
-		if not what.is_empty() and (what not in stands or need["type"] == "group"):
-			sheet.hold(what)
-			return
-	if need["type"] in ["line", "path"]:
-		sheet.take_pen(need.get("pen", "stones"))
+	var still: Array = Guests.still(need, garden.things.values().map(func(one: Dictionary) -> String: return one["kind"]))
+	if not still.is_empty():
+		sheet.hold(still[0])
+	elif need["type"] in ["line", "path"]:
+		sheet.take_pen(Guests.pen(need))
 
 
 ## 목표 쪽지를 누르면 손님에게 간다
