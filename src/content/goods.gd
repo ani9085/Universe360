@@ -16,7 +16,7 @@ const STUFF_INKS: Array = ["#b9643f", "#d8b98a", "#cfeaf6", "#f4dff0", "#8a929c"
 const STUFF_LOOKS: Array = ["", "", "ice", "ice", "gloss", "gloss", "gloss"]
 
 const SIZES: Array = [0.8, 1.0, 1.25]
-const SIZE_NAMES: Array = ["작게", "보통", "크게"]
+const SIZE_NAMES: Array = ["조그맣게", "중간으로", "커다랗게"]
 const TURNS := 8                      ## 한 바퀴를 나눈 걸음(45도씩)
 const STEP := 0.25                    ## 방의 자리 한 칸
 

@@ -292,7 +292,7 @@ func choose(item_id: int) -> void:
 	var acts := Ui.row(10)
 	var list: Array = [["shelf", Say.t("다른 물건"), show_shelf]]
 	if Goods.place_of(design) != "wall":
-		list.append(["turn", Say.t("돌리기"), turn])
+		list.append(["turn", Say.t("방향 돌리기"), turn])
 	if _keys:
 		list.append(["carry", Say.t("옮기기"), carry])
 	list.append(["mend", Say.t("고쳐 만들기"), mend])

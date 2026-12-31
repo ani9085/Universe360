@@ -489,7 +489,7 @@ func _fill_place() -> void:
 	_area.add_child(stack)
 	var free := bit >= 0
 	var row := Ui.row(12)
-	for one: Array in [["turn", Say.t("돌리기"), turn_bit], ["lie", Say.t("눕히기"), lie_bit]]:
+	for one: Array in [["turn", Say.t("방향 돌리기"), turn_bit], ["lie", Say.t("눕혀 보기"), lie_bit]]:
 		var made_ := Ui.button(one[1], one[2])
 		made_.disabled = not free
 		made_.set_meta("act", one[0])
@@ -505,7 +505,7 @@ func _fill_place() -> void:
 	stack.add_child(Ui.text(Say.t("한 칸씩 옮기기"), Ui.SMALL, Ui.INK_SOFT))
 	var pad := Ui.row(12)
 	var wall: bool = design["parts"][0] == 1
-	for one: Array in [["left", "back", Say.t("왼쪽"), Vector3i(-1, 0, 0)], ["right", "forward", Say.t("오른쪽"), Vector3i(1, 0, 0)], ["far", "up", Say.t("위로") if wall else Say.t("뒤로"), Vector3i(0, 0, -1)],
+	for one: Array in [["left", "back", Say.t("왼쪽으로"), Vector3i(-1, 0, 0)], ["right", "forward", Say.t("오른쪽으로"), Vector3i(1, 0, 0)], ["far", "up", Say.t("위로") if wall else Say.t("뒤로"), Vector3i(0, 0, -1)],
 			["near", "down", Say.t("아래로") if wall else Say.t("앞으로"), Vector3i(0, 0, 1)], ["high", "launch", Say.t("앞으로") if wall else Say.t("위로"), Vector3i(0, 1, 0)], ["low", "land", Say.t("뒤로") if wall else Say.t("아래로"), Vector3i(0, -1, 0)]]:
 		var made_ := Ui.button("", nudge.bind(one[3]))
 		made_.custom_minimum_size = Vector2((SIDE - 60.0) / 6.0, 92)

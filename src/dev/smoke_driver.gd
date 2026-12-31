@@ -1278,7 +1278,7 @@ func _go_inside() -> void:
 	_check(bench.bit == 2 and bench.design["bits"][2][1] != 0 and bench.design["bits"][2][2] < 7, "끌면 옮겨 가고 밑이 비면 내려앉는다: %s" % [bench.design["bits"][2]])
 	await _press("자리", bench)
 	await _press("돌리기", bench)
-	await _press("왼쪽", bench)
+	await _press("왼쪽으로", bench)
 	await _press("되돌리기", bench)
 	await _wait(0.2)
 	_check(bench.design["bits"][2][4] == 1, "되돌리기는 마지막 하나만 되돌린다")
