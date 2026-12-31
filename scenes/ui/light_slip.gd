@@ -117,11 +117,11 @@ static func day_words(date: Dictionary) -> String:
 	return Say.t("{year}년 {month}월 {day}일").format({"year": date["year"], "month": date["month"], "day": date["day"], "mm": "%02d" % date["month"], "dd": "%02d" % date["day"]})
 
 
-## 태양계 안은 km, 다른 별은 광년
+## 태양계 안은 km, 다른 별은 광년. 행성은 쉬지 않고 움직이고 위치 셈도 1km까지 맞지는 않으므로 앞의 세 자리만 적는다.
 static func far(km: float) -> String:
 	if km > 1.0e12:
 		return Say.fit(Say.t("%s광년") % ("%.1f" % (km / 9.4607304725808e12)))
-	return Say.kilometres(Ui.korean_number(km))
+	return Say.kilometres(Ui.korean_number(snappedf(km, pow(10.0, floorf(log(maxf(km, 1.0)) / log(10.0)) - 2.0))))
 
 
 ## 남은 시간. 1분 안쪽은 초로 센다
