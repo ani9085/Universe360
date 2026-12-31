@@ -6,7 +6,7 @@ WORK="${1:-things+stand}"
 N="${GROUPS_:-6}"
 mapfile -t ALL < <(python -c "import json; [print(w['id']) for w in json.load(open('data/worlds/worlds.json', encoding='utf-8'))['worlds']]" | tr -d '\r')
 [ "${#ALL[@]}" -gt 20 ] || { echo "세계 이름을 읽지 못함"; exit 1; }
-ALL+=("exo~Kepler-186_f" "exo~HD_189733_b" "exo~TOI-700_d" "exo~55_Cnc_e")
+ALL+=("maker.desk" "exo~Kepler-186_f" "exo~HD_189733_b" "exo~TOI-700_d" "exo~55_Cnc_e")
 for ((i = 0; i < N; i++)); do
   part=""
   for ((k = i; k < ${#ALL[@]}; k += N)); do part="$part${part:++}${ALL[k]}"; done

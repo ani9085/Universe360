@@ -15,6 +15,7 @@ const Figure := preload("res://scenes/characters/figure.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
 const ExoLooks := preload("res://scenes/surface/exo_looks.gd")
 const ExoWorlds := preload("res://src/content/exo_worlds.gd")
+const Maker := preload("res://src/content/maker.gd")
 const Dances := preload("res://src/content/dances.gd")
 const Beat := preload("res://src/ui/beat.gd")
 const GamesCheck := preload("res://src/dev/games_check.gd")
@@ -132,7 +133,7 @@ func _ready() -> void:
 		_sum_up()
 		get_tree().quit()
 		return
-	var places: Array = Array(_places) if not _places.is_empty() else _main.session.worlds.world_ids() + ["exo~Kepler-186_f", "exo~HD_189733_b", "exo~TOI-700_d", "exo~55_Cnc_e"] + range(5).map(func(reach: int) -> String: return MINE + str(reach))
+	var places: Array = Array(_places) if not _places.is_empty() else _main.session.worlds.world_ids() + [Maker.PLACE, "exo~Kepler-186_f", "exo~HD_189733_b", "exo~TOI-700_d", "exo~55_Cnc_e"] + range(5).map(func(reach: int) -> String: return MINE + str(reach))
 	if _jobs != PackedStringArray(["pose"]):
 		for place: String in places:
 			var id := place.replace("~", ":").replace("_", " ") if place.begins_with("exo") else place
@@ -299,7 +300,8 @@ func _world(place: String) -> void:
 	else:
 		_shots._stage(place, true, func(state: Dictionary) -> void:              # 마을에는 별문의 짝문도 세워 두고 잰다
 			state["home"] = {"star": "yellow", "reach": 2, "tilt": 1, "moons": 1, "words": 312, "name": "", "since": 0, "fuel_at": 0, "next": 1}.merged(Schema.home_blank())
-			state["home"].merge({"gate": true, "gates": [place]}, true))
+			if place != Maker.PLACE:                  # 숨은 행성에는 별문이 이어지지 않는다
+				state["home"].merge({"gate": true, "gates": [place]}, true))
 	await get_tree().create_timer(0.3).timeout
 	var view: Node = _main.view
 	for _wait: int in range(900):
@@ -370,7 +372,7 @@ func _things(view: Node, place: String) -> Array:
 		out.append(_gather("놀이 보따리", view._mat))
 	if view._gate != null:
 		out.append(_gather("짝문", view._gate))
-	else:
+	elif view.garden != null:
 		out.append(_gather("행성 오르골", view.garden.fixed[0]))
 		out.append(_gather("햇빛 모으개", view.garden.fixed[1]))
 	for piece: Node3D in view._road_door.get_children() if view._road_door != null else []:

@@ -19,8 +19,11 @@ const Own := preload("res://src/content/own_world.gd")
 const Home := preload("res://src/home/home.gd")
 const Stand := preload("res://src/home/stand.gd")
 const Records := preload("res://src/ui/records.gd")
+const Maker := preload("res://src/content/maker.gd")
 const PlaySheet := preload("res://scenes/ui/play_sheet.gd")
 const RADIUS := 160.0
+const HOLE := "gaiabh1"
+const FAR := "andromeda.library"        ## 소원으로 데려가는 가장 먼 마을
 const TYPED := "수아별"          ## 선장이 직접 적은 행성 이름
 const ROUNDS := 7                 ## 시합 한 번에 일곱 놀이를 모두 해 본다
 const SINGLES := ["pairmail", "moonjump", "lavafloor"]       ## 시합에 나오지 않아 따로 한 판씩 해 보는 놀이
@@ -40,13 +43,13 @@ func _singles() -> Array:
 	return SINGLES if not OS.has_environment("GAME") else [OS.get_environment("GAME")]
 
 
-## 이름 뒤에 +trip, +mine, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 다섯을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
+## 이름 뒤에 +trip, +mine, +hole, +games, +race, +duel 을 붙이면(host+race) 그것만 해 본다. 여섯을 나란히 돌릴 수 있게 저마다 다른 문을 쓴다.
 func setup(main: Node, argument: String) -> void:
 	_main = main
 	var words := argument.trim_prefix("--link=").split("+")
 	_role = words[0]
 	_only = words[1] if words.size() > 1 else ""
-	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel", "mine"].find(_only)) + (50 if OS.has_environment("LATE") else 0)      # 보통 길과 늦은 길을 함께 돌려도 방이 섞이지 않는다
+	main.link.port = Wire.PORT + 10 * (1 + ["trip", "games", "race", "duel", "mine", "hole"].find(_only)) + (100 if OS.has_environment("LATE") else 0)      # 보통 길과 늦은 길을 함께 돌려도 방이 섞이지 않는다
 
 
 func _ready() -> void:
@@ -116,7 +119,7 @@ func _on_ground(place: String) -> bool:
 
 func _gap(seat: int, to: Vector3) -> float:
 	var crew: Node3D = _main.view.get("crew")
-	return RADIUS * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
+	return PlanetMap.radius * (crew.people[seat]["way"] as Vector3).angle_to(to) if crew != null and crew.people.has(seat) else INF
 
 
 ## 사람이 들어오면 함께 지구로 떠나, 말카드와 춤을 보이고 친구가 하는 일을 적는다.
@@ -155,6 +158,8 @@ func _host() -> void:
 		await _host_trip()
 	if _only == "mine":
 		await _host_mine()
+	elif _only == "hole":
+		await _host_hole()
 	elif _only != "trip":
 		await _host_match()
 
@@ -339,6 +344,102 @@ func _host_mine() -> void:
 	_ok(not link.on(), "여행을 마치고 방을 닫았다")
 
 
+## 블랙홀 곁의 선장이 친구 둘과 함께 떨어진다. 할 일은 나눠 하고, 소원은 선장이 빌어 모두를 먼 곳으로 데려간다
+func _host_hole() -> void:
+	var link: Node = _main.link
+	_main.session.begin(360, "haru")
+	var kept: Dictionary = _main.session.state().duplicate(true)
+	kept["mail"] = 3
+	kept["first_letter"] = true
+	kept["ship"].merge({"fuel": 9, "body_id": HOLE, "mode": Schema.ORBIT}, true)
+	kept["discovered"].append(HOLE)
+	_ok(_main.session.save_store.save(kept)["ok"], "블랙홀 곁에 있는 여행을 저장해 두었다")
+	if _open("haru") != OK:
+		_ok(false, "방을 연다")
+		return
+	_main.open_room()
+	if not await _until(func() -> bool: return link.crew.size() == 3, "친구 둘이 들어왔다"):
+		return
+	_main.travel_together()
+	if not await _until(func() -> bool: return _by_hole(), "친구들과 블랙홀 곁에 떴다", 40.0):
+		return
+	await _wait(6.0)                   # 친구들이 먼저 떨어지려다 거절당하는 동안
+	_ok(_state()["ship"]["body_id"] == HOLE, "친구가 다가가도 배는 그대로다")
+	if not await _fall_step(3):
+		return
+	if not await _until(func() -> bool: return _on_ground(Maker.PLACE) and _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들과 숨은 행성에 내렸다", 60.0):
+		return
+	_ok(int(_state()["ship"]["fuel"]) == 9, "떨어지는 데는 연료가 들지 않는다")
+	await _until(func() -> bool: return int(_state()["maker"]["marks"].get("quiz", 0)) == 3, "첫째 친구가 푼 문제가 내 여행에 적혔다", 60.0)
+	await _until(func() -> bool: return _state()["maker"]["letters"] == [0], "둘째 친구가 주운 편지가 내 여행에 적혔다", 60.0)
+	for key: String in Maker.KEYS:
+		if not Maker.NEED.has(key) and key != "quiz":
+			_ok(_main.session.dispatch({"type": "MAKER_MARK", "key": key, "stars": 3})["ok"], "할 일을 마쳤다: %s" % key)
+	_ok(Maker.score(_state()["maker"]) >= Maker.GOAL and _state()["maker"]["half"], "소원을 빌 점수가 모였다(%d점)" % Maker.score(_state()["maker"]))
+	await _wait(4.0)
+	print("선  %s" % [_state()["maker"]])
+	_main.make_wish("place", FAR)
+	await _until(func() -> bool: return _state()["ship"]["body_id"] == FAR, "소원대로 먼 곳에 닿았다: %s" % FAR, 60.0)
+	if _state()["ship"]["mode"] != Schema.SURFACE:
+		await _wait(1.0)
+		_main.session.dispatch({"type": "LAND", "body_id": FAR})
+	await _until(func() -> bool: return _on_ground(FAR) and _main.view.crew != null and _main.view.crew.people.size() == 2, "친구들과 함께 내렸다", 60.0)
+	_ok(is_equal_approx(PlanetMap.radius, RADIUS), "여기서는 다시 보통 크기다")
+	await _wait(3.0)
+	_ok(link.losses == 0, "상태가 어긋나 다시 보낸 적이 없다(%d번)" % link.losses)
+	_main.show_title()
+	_ok(not link.on(), "여행을 마치고 방을 닫았다")
+
+
+func _by_hole() -> bool:
+	return _state()["ship"]["body_id"] == HOLE and _state()["ship"]["mode"] == Schema.ORBIT and _main.view != null and _main.view.get("fall") != null
+
+
+## 까만 원으로 steps 걸음 다가간다
+func _fall_step(steps: int) -> bool:
+	var fall: Node = _main.view.fall
+	for step: int in range(steps):
+		await _wait(1.4)
+		if not is_instance_valid(fall) or not fall.pull(10.0):
+			_ok(false, "%d걸음째 다가가지 못했다" % (step + 1))
+			return false
+	return true
+
+
+func _guest_hole(number: int) -> void:
+	var link: Node = _main.link
+	await _wait(1.0 + number * 0.4)
+	if not await _knock("haru"):
+		return
+	if not await _until(func() -> bool: return _by_hole(), "선장의 여행을 받아 블랙홀 곁에 떴다", 60.0):
+		return
+	if number == 1:
+		await _fall_step(3)
+		await _wait(0.4)
+		_ok(_by_hole() and not _main.view.fall.diving, "친구 혼자서는 떨어지지 않는다")
+	if not await _until(func() -> bool: return _on_ground(Maker.PLACE) and _main.view.crew != null and _main.view.crew.people.has(0), "선장을 따라 숨은 행성에 내렸다", 90.0):
+		return
+	_ok(is_equal_approx(PlanetMap.radius, Maker.RADIUS), "내 게임에서도 두 배 크다")
+	var gap := _gap(0, _main.view.walker.normal)
+	_ok(gap > 1.6 and gap < 40.0, "선장 곁에, 겹치지 않게 섰다(%.1fm)" % gap)
+	for command: Dictionary in [{"type": "HOLE"}, {"type": "TAKEOFF"}, {"type": "MAKER_WISH", "wish": "fuel", "body_id": ""}]:
+		_ok(not _main.session.dispatch(command)["ok"], "손님은 할 수 없다: %s" % command["type"])
+	await _wait(1.0)
+	if number == 1:
+		_ok(_main.session.dispatch({"type": "MAKER_MARK", "key": "quiz", "stars": 3})["ok"], "친구도 할 일을 한다")
+	else:
+		_ok(_main.session.dispatch({"type": "MAKER_PICK", "what": "letters", "index": 0})["ok"], "친구도 편지를 줍는다")
+	await _until(func() -> bool: return Maker.score(_state()["maker"]) >= Maker.GOAL, "선장이 모은 점수가 내 화면에도 있다", 60.0)
+	await _wait(1.0)
+	print("선  %s" % [_state()["maker"]])
+	_main.make_wish("place", FAR)
+	await _wait(0.5)
+	_ok(not _state()["maker"]["wished"] or _state()["ship"]["body_id"] == FAR, "소원은 친구가 빌지 못한다")
+	await _until(func() -> bool: return _on_ground(FAR), "선장의 소원을 따라 먼 곳에 내렸다", 90.0)
+	await _until(func() -> bool: return not link.on() and _main.view is TitleView, "선장이 방을 닫자 첫 화면으로 돌아왔다", 60.0)
+	_ok(not _main.session.save_store.has_save(), "내 저장 파일에는 아무것도 적지 않았다")
+
+
 ## 선장이 꾸민 집에 따라 들어가, 앉아 있는 선장과 다른 친구를 만나고 나온다
 func _visit_captain() -> void:
 	if not await _until(func() -> bool: return _state()["home"]["rooms"].size() == 1 and _state()["home"]["rooms"][0]["wall"] == [5, 1], "선장이 꾸민 방이 내 게임에도 있다", 60.0):
@@ -420,6 +521,8 @@ func _guest(number: int) -> void:
 		await _guest_trip(number)
 	if _only == "mine":
 		await _guest_mine(number)
+	elif _only == "hole":
+		await _guest_hole(number)
 	elif _only != "trip":
 		await _guest_match(number)
 
