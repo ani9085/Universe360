@@ -42,6 +42,8 @@ var _bond_count: Label
 var _face: Control
 var _hearts: Control
 var _task: Control
+var _task_tag: Control         ## 봉투. 누르면 가야 할 곳으로 이끈다
+var _task_to := ""             ## 그 봉투를 누르면 갈 곳. 비어 있으면 눌리지 않는다
 var _task_title: Label
 var _task_hint: Label
 var _task_ways: Control        ## 우표값이 모자랄 때 하면 되는 일의 그림
@@ -222,7 +224,9 @@ func _build_task() -> void:
 	add_child(_task)
 	var tag := Envelope.new()
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_END
+	tag.gui_input.connect(_on_task_input)
 	_task.add_child(tag)
+	_task_tag = tag
 	var column := Ui.column(4)
 	column.custom_minimum_size.x = 436
 	tag.add_child(column)
@@ -505,9 +509,12 @@ func _refresh_task(state: Dictionary) -> void:
 	var postage: RefCounted = _session.navigation.postage
 	if Maker.here(state):
 		task = _desk_task(state["maker"])
+	elif _shows_around(state, task):
+		task = {"id": "lost_pick", "title": Say.t("봉투를 보여 줄 곳을 골라요"), "hint": Say.t("맡은 편지는 %s에 전해요.") % Say.named(_session.catalog.short_name(task["place_id"])), "to": task["place_id"]}
 	elif _brings_lost(state) and str(task.get("id", "go:")).begins_with("go:"):
 		var post: Dictionary = _session.bond.delivery(state)
 		task = {"id": "lost_here", "title": Say.t("지워진 봉투를 보여 줘요"), "hint": Say.t("이웃에게 말을 걸고 봉투를 꺼내 봐요.") + ("" if post.is_empty() else " " + Say.t("맡은 편지는 %s에 전해요.") % Say.named(_session.catalog.short_name(post["to"])))}
+	_aim_task(state, str(task.get("place_id", task.get("to", ""))))
 	var asks: bool = task.has("place_id") and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
 	var giver: String = postage.giver(state)
 	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [], "" if giver == state["ship"]["body_id"] else _session.catalog.short_name(giver))
@@ -532,6 +539,41 @@ func _refresh_task(state: Dictionary) -> void:
 		var tween := _task_title.create_tween()
 		_task_title.modulate = Color(1, 1, 1, 0)
 		tween.tween_property(_task_title, "modulate:a", 1.0, 0.35)
+
+
+## 지워진 봉투를 든 채 지도에서 배달할 곳이 아닌 데를 살펴보는 중인가.
+## 달을 골랐는데 위의 종이는 '목성으로 떠나요', 아래 단추는 '달로 떠나기'라고 서로 다른 말을 했다(2027-01-01, 아홉 번째 심사)
+func _shows_around(state: Dictionary, task: Dictionary) -> bool:
+	return _kind == "cosmos" and not _dueling and state["ship"]["mode"] != Schema.FLIGHT and not str(state["lost"]["held"]).is_empty() and task.has("place_id") \
+			and str(_main.view.get("pick")) not in [str(task["place_id"]), _session.navigation.stopover(state)]
+
+
+## 할 일 종이를 누르면: 지도에서는 가야 할 곳을 고르고, 땅에서는 편지를 받을 이웃에게 간다
+func _aim_task(state: Dictionary, to: String) -> void:
+	_task_to = ""
+	if _kind == "cosmos" and state["ship"]["mode"] != Schema.FLIGHT and not to.is_empty():
+		var stop: String = _session.navigation.stopover(state)          # 바로 갈 수 없으면 먼저 들를 곳
+		_task_to = to if stop.is_empty() else stop
+	elif _kind.begins_with("surface") and not to.is_empty() and to == str(state["ship"]["body_id"]) and not Maker.here(state) and not _dueling:
+		_task_to = to
+	_task_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE if _task_to.is_empty() else Control.MOUSE_FILTER_STOP
+	_task_tag.mouse_default_cursor_shape = Control.CURSOR_ARROW if _task_to.is_empty() else Control.CURSOR_POINTING_HAND
+
+
+func _on_task_input(event: InputEvent) -> void:
+	if _task_to.is_empty() or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	_task_tag.accept_event()
+	if _kind == "cosmos":
+		_main.view.select(_task_to, true)
+	else:
+		_main.view.see_addressee()
+
+
+## 지도에서 고른 곳이 바뀌었다
+func picked() -> void:
+	if visible and not reading and not _indoors:
+		_refresh_task(_session.state())
 
 
 ## 지워진 편지를 들고, 아는 이웃이 사는 다른 마을에 내렸다. 아직 보여 주지 않았으면 다음 편지로 떠나기 전에 그것부터 권한다.

@@ -1902,6 +1902,8 @@ func _offer(delta: float) -> void:
 	if _wanted() >= 0 or _session.navigation.postage.stuck(state):
 		return
 	if letter.is_empty():
+		if LostMail.refunds(state, _place):
+			return                # 지워진 봉투를 보여 주러 온 참이다. 다른 권유는 다음에 한다
 		if LightMail.first(state):
 			_offer_light()
 		elif state["home"].is_empty() and _session.home.open(state) and "home" not in state["slips"]:
