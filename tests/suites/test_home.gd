@@ -412,6 +412,7 @@ static func _astray(t: RefCounted) -> void:
 	t.eq(Guests.advice(home.call([thing.call(1, "tree", 300)]), group, [], thing.call(2, "tree", 400)), {"type": "group", "have": 2, "many": 3}, "모으기: 몇이 모였는지 센다")
 	t.eq(Guests.stray(home.call([thing.call(1, "bell", 300)]), {"type": "far", "of": "bell"}), 1, "먼 곳: 그 물건을 옮긴다")
 	t.near(Guests.advice(home.call([]), {"type": "far", "of": "bell"}, [], thing.call(1, "bell", 300))["gap"], 30.0, 0.01, "먼 곳: 착륙장까지")
+	t.ok(Guests.advice_words({"type": "far", "gap": 64.0}, "").contains("90") and Guests.advice_words({"type": "far", "gap": 64.0}, "").contains("64"), "먼 곳: 지금 거리 곁에 가야 할 거리도 적는다")
 	var lone: Dictionary = home.call([thing.call(1, "bench", 300), thing.call(2, "lamp", 400)])
 	t.ok(Guests.stray(lone, {"type": "lone", "of": "bench"}) == 1 and Guests.advice(lone, {"type": "lone", "of": "bench"}, [], thing.call(1, "bench", 300))["type"] == "lone", "외딴 곳: 더 빈 곳으로")
 	t.eq(Guests.advice(home.call([]), {"type": "water", "of": "icebell"}, [], thing.call(1, "icebell", 300)), {"type": "water"}, "물가: 물 곁으로")

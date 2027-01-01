@@ -597,3 +597,41 @@ static func _pressed(t: RefCounted) -> void:
 	upside._missed = []
 	t.eq(upside.result_tip(), "", "금성 거꾸로 놀이: 모두 맞히면 덧붙이는 말이 없다")
 	upside.free()
+	_reached(t)
+
+
+## 별 수가 같아도 나아진 것이 보이고, 다음에 바꿔 볼 것은 하나만 말한다(2027-01-01, 아홉 번째 심사: 공기놀이 첫 판과 네 알 집기까지 간 판의 결과가 같았다)
+static func _reached(t: RefCounted) -> void:
+	t.suite("games — 결과에 어디까지 갔는지 적힌다")
+	var gonggi: Control = Registry.create("gonggi")
+	gonggi._earned = 1
+	gonggi._level = 0
+	gonggi._hasty = 5
+	gonggi._fumbled = 4
+	var first: String = gonggi.result_tip()
+	gonggi._level = 3
+	gonggi._hasty = 2
+	gonggi._fumbled = 7
+	var later: String = gonggi.result_tip()
+	t.ok(first.contains(Say.t("이번에는 %d단까지 갔어요.") % 1) and first.contains(Say.t("다음에는 힘을 더 모아 높이 던져 봐요.")), "공기놀이: 다 집기 전에 떨어뜨렸으면 더 높이 던지라고 한다: %s" % first)
+	t.ok(later.contains(Say.t("이번에는 %d단까지 갔어요.") % 4) and later.contains(Say.t("다음에는 돌이 손에 닿는 순간에 눌러 봐요.")), "공기놀이: 받는 때를 놓쳤으면 누르는 때를 말한다: %s" % later)
+	gonggi._level = 4
+	gonggi._earned = 2
+	gonggi._years = 5
+	gonggi._misses = 4
+	t.ok(gonggi.result_tip().contains(Say.t("꺾기에서 %d년을 얻었어요.") % 5) and gonggi.result_tip().contains(Say.t("두 번까지만 놓치면 별 셋이에요.")), "공기놀이: 꺾기까지 갔으면 별 셋까지 모자란 것을 말한다")
+	gonggi._misses = 1
+	gonggi._years = 3
+	t.ok(gonggi.result_tip().contains(Say.t("꺾기에서 네 알을 받으면 별 셋이에요.")), "공기놀이: 덜 받았으면 받을 수를 말한다")
+	gonggi._earned = 3
+	gonggi._years = 5
+	t.eq(gonggi.result_tip(), Say.t("꺾기에서 %d년을 얻었어요.") % 5, "공기놀이: 별 셋이면 잔소리가 없다")
+	gonggi.free()
+	var plain: Control = Registry.create("pulse")
+	plain._earned = 1
+	plain._pip_total = 5
+	plain._marks = [2, -1, 2, 1, -1]
+	t.eq(plain.result_tip(), Say.t("%d번 가운데 %d번은 꼭 맞았어요.") % [5, 2], "따로 정하지 않은 놀이는 꼭 맞힌 횟수를 적는다")
+	plain._earned = 3
+	t.eq(plain.result_tip(), "", "별 셋이면 덧붙이지 않는다")
+	plain.free()
