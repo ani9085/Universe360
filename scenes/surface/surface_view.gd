@@ -1596,7 +1596,7 @@ func _show_pins() -> void:
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, PlanetMap.radius + 20.0, 0), "icon": "rocket", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	var covers: Array = _main.hud.covers()
-	if playing != null and not playing.mode.is_empty() and _main.sheet() != null:
+	if _main.sheet() != null and not pins.is_empty():          # 걸으며 쓰는 종이(꾸미기, 기지)에도 이름표가 가리지 않게
 		covers.append(_main.sheet().panel.get_global_rect())
 	if announcing:
 		covers.append(_title.get_global_rect().grow(10.0))

@@ -456,7 +456,9 @@ func _play_over(mark: int) -> void:
 	_main.close_sheet()
 	_walker.hero.cheer(1.4)
 	if key == "run":
-		_mark("run", playing.stars_for(mark), Say.t("%s초 만에 돌아왔어요!") % ("%.1f" % (mark * 0.1)))
+		var told := Say.t("%s초 만에 돌아왔어요!") % ("%.1f" % (mark * 0.1))
+		var got: int = playing.stars_for(mark)
+		_mark("run", got, told if got >= 3 else told + " " + Say.t("%d초 안에 돌아오면 별이 셋이에요.") % playing.best())
 	else:
 		_mark("seek", Maker.right_stars(mark), Say.t("별 다섯 개를 모두 제자리에 붙였어요!"))
 
