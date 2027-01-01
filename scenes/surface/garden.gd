@@ -65,6 +65,7 @@ var _held_from := Vector2.INF
 var _spin: Array = []
 var _resting := false
 var _tilt := -1.0                  ## 물건을 들기 전에 내려다보던 각도
+var mate := -1                     ## 손님의 부탁에 맞추려면 곁으로 가야 하는 물건의 번호. 없으면 -1
 var hole := -1                     ## 들여다보는 구덩이의 번호. 없으면 -1
 var shape := ""                    ## 놓인 물건들의 짜임새. 이것이 바뀌면 지나갈 수 없는 자리도 다시 잰다
 
@@ -295,6 +296,9 @@ func pins(walker: Node3D) -> Array:
 	var here: Vector2 = walker.flat()
 	if here.distance_to(_world.wheel) < 40.0:
 		out.append({"key": "music", "at": _high(_world.wheel, 11.0), "up": _high(_world.wheel, 0.0).normalized(), "words": Say.t("행성 오르골")})
+	if things.has(mate):
+		var one: Dictionary = things[mate]
+		out.append({"key": "mate", "at": _high(one["flat"], float(one["tall"]) + 1.6), "up": _high(one["flat"], 0.0).normalized(), "icon": "talk", "ink": Ui.AIRBLUE, "filled": true, "edge": true, "words": name_of(one["kind"])})
 	if mine():
 		var ready: int = _session.home.gathered(_session.state())
 		if here.distance_to(_world.mat) < 40.0 or ready >= _session.home.fuel_most() / 2:
@@ -330,13 +334,13 @@ func busy() -> bool:
 	return not kind.is_empty() or not pen.is_empty()
 
 
-## 물건을 손에 든다. id 를 주면 놓여 있던 것을 옮긴다
-func take(what: String, id: int = -1) -> void:
+## 물건을 손에 든다. id 를 주면 놓여 있던 것을 옮긴다. fetched 면 멀리 있던 것을 걷는 이의 앞으로 불러온다
+func take(what: String, id: int = -1, fetched: bool = false) -> void:
 	drop()
 	kind = what
 	moving = id
 	turn = things[id]["turn"] if id >= 0 else turn
-	_held = things[id]["flat"] if id >= 0 else Vector2.INF
+	_held = things[id]["flat"] if id >= 0 and not fetched else Vector2.INF
 	_held_from = Vector2.INF
 	if id >= 0:
 		things[id]["node"].visible = false
@@ -350,6 +354,7 @@ func take(what: String, id: int = -1) -> void:
 ## 들고 있던 것을 내려놓지 않고 그만둔다. 옮기던 것은 제자리에 남는다
 func drop() -> void:
 	hole = -1
+	mate = -1
 	if moving >= 0 and things.has(moving):
 		things[moving]["node"].visible = true
 	if _ghost != null:

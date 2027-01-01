@@ -14,6 +14,7 @@ const Inns := preload("res://src/content/inns.gd")
 const PostRoom := preload("res://src/content/post_room.gd")
 const Props := preload("res://scenes/inside/props.gd")
 const Own := preload("res://src/content/own_world.gd")
+const BenchSheet := preload("res://scenes/inside/bench_sheet.gd")
 
 
 static func run(t: RefCounted) -> void:
@@ -207,7 +208,9 @@ static func _making(t: RefCounted) -> void:
 	session.dispatch({"type": "HOME_OPEN", "id": got[1]})
 	var sofa := Goods.fresh("sofa")
 	var before: int = session.state()["home"]["designs"].size()
+	t.ok(not BenchSheet.knows_own(session.state()), "처음부터 놓여 있던 가구만으로는 조각 쌓기가 나오지 않는다")
 	t.ok(session.dispatch({"type": "HOME_DESIGN", "design": sofa})["ok"], "소파를 만든다")
+	t.ok(BenchSheet.knows_own(session.state()), "가구를 하나 만들고 나면 조각 쌓기가 나온다")
 	t.eq(session.dispatch({"type": "HOME_DESIGN", "design": sofa})["code"], "ALREADY", "똑같은 것은 다시 만들지 않는다")
 	sofa["skins"][0] = [13, Papers.of_place("sol.mars")]
 	t.eq(session.dispatch({"type": "HOME_DESIGN", "design": sofa})["code"], "LOCKED", "얻지 못한 포장지는 쓸 수 없다")

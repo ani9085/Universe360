@@ -41,6 +41,11 @@ var _shown := ""                   ## 흙심에 적어 둔 것
 var _digs := false                 ## 팔 자리를 고르는 중
 var _known: Array = []             ## 지금 할 수 있는 일들. 늘어나면 한 번 알려 준다
 var _need: Dictionary = {}         ## 아직 들어주지 않은 손님의 부탁
+var _stray := -1                   ## 부탁한 물건이 다 있는데 자리가 맞지 않으면, 옮길 물건의 번호
+var _streams: Array = []           ## 처음부터 있던 강들. 물가에 놓는 부탁을 셈할 때 쓴다
+var _spot := Vector2.INF           ## 아래의 말을 셈한 자리
+var _advice := ""                  ## 이 자리에 놓으면 손님의 부탁이 어떻게 되는지
+static var _opened: Dictionary = {}          ## 이번에 게임을 켠 뒤로 펴 본 일들
 var _met := false                  ## 부탁이 이루어져 손님에게 보여 주려는 참
 
 
@@ -55,11 +60,17 @@ func setup_garden(main: Node, garden: Node3D) -> void:
 	_garden.drawn.connect(func() -> void: _came_true.call_deferred())
 	_known = modes(main.session.state())
 	_need = _wish()
-	var still := _still()
-	for number: int in range(Things.pages().size()):
-		if not still.is_empty() and still[0] in Things.pages()[number][1]:
-			_page = number                 # 손님이 부탁한 물건이 있는 쪽부터 편다
+	_streams = main.session.home.streams(main.session.state())
+	_open_page()
 	show_shelf()
+
+
+## 손님이 부탁한 물건이 있는 쪽부터 편다
+func _open_page() -> void:
+	var asked := _asked()
+	for number: int in range(Things.pages().size()):
+		if not asked.is_empty() and asked[0] in Things.pages()[number][1]:
+			_page = number
 
 
 func _wish() -> Dictionary:
@@ -70,7 +81,14 @@ func _wish() -> Dictionary:
 
 ## 부탁을 들어주려면 더 놓을 물건들
 func _still() -> Array:
-	return [] if _need.is_empty() else Guests.still(_need, _main.session.state()["home"]["things"].map(func(thing: Dictionary) -> String: return thing["kind"]))
+	return [] if _need.is_empty() else Guests.still(_main.session.state()["home"], _need)
+
+
+## 우표를 붙일 카드들: 더 놓을 물건, 다 놓았는데 자리가 안 맞으면 옮길 물건. 부탁이 이루어질 때까지 사라지지 않는다
+func _asked() -> Array:
+	var home: Dictionary = _main.session.state()["home"]
+	_stray = -1 if _need.is_empty() else Guests.stray(home, _need)
+	return _still() if _stray < 0 else [_need["of"]]
 
 
 ## 방금 한 일로 손님의 부탁이 이루어졌으면 손님에게 보여 주러 갈지 묻는다
@@ -139,6 +157,15 @@ func _add_mark(card: Button) -> void:
 		card.tooltip_text = Say.t("손님이 부탁한 물건이에요.")
 
 
+## 이 자리에 놓으면 손님의 부탁이 어떻게 되는지 한 줄. 곁으로 가야 할 물건에는 땅 위에 이름표를 띄운다
+func _advise(one: Dictionary) -> String:
+	if _need.is_empty():
+		return ""
+	var told := Guests.advice(_main.session.state()["home"], _need, _streams, one)
+	_garden.mate = told.get("mate", -1)
+	return Guests.advice_words(told, _garden.name_of(_garden.things[_garden.mate]["kind"]) if _garden.things.has(_garden.mate) else "")
+
+
 ## 할 수 있는 일은 하나씩 나온다: 물건을 둘 놓으면 길, 넷 놓으면 땅 파기.
 ## 손님이 길을 부탁하면 그때 바로 나오고, 이미 그렸거나 판 적이 있으면 늘 있다
 static func modes(state: Dictionary) -> Array:
@@ -178,6 +205,13 @@ func show_shelf() -> void:
 		var tab := Ui.choice(Say.t(one[1]), one[0] == _mode, func() -> void: show_mode(one[0]), Ui.SMALL)
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.set_meta("tab", one[0])
+		if _is_new(one[0], state["home"]):
+			var star := Ui.icon("star", 24, Ui.STAR)
+			star.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			star.position += Vector2(8, -8)
+			star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tab.add_child(star)
+			tab.set_meta("new", true)
 		top.add_child(tab)
 	top.add_child(Ui.spring())
 	match _mode:
@@ -204,14 +238,21 @@ func show_shelf() -> void:
 		_fill_mode()
 		return
 	var line := Ui.row(int((WIDE - CARD.x * EACH) / (EACH - 1)))
+	var asked := _asked()
 	for kind: String in Things.pages()[_page][1]:
-		line.add_child(_card(kind, state))
+		line.add_child(_card(kind, state, kind in asked))
 	_box.add_child(line)
+
+
+## 새로 열렸는데 아직 펴 보지 않은 일. 길과 땅 파기가 잇달아 열리면 앞의 것을 놓치기 쉽다
+static func _is_new(mode: String, home: Dictionary) -> bool:
+	return not _opened.has(mode) and ((mode == "draw" and home["lines"].is_empty()) or (mode == "dig" and int(home["dug"]) == 0))
 
 
 ## 하는 일을 바꾼다: put 놓기, draw 긋기, dig 파기
 func show_mode(mode: String) -> void:
 	_mode = mode
+	_opened[mode] = true
 	show_shelf()
 
 
@@ -551,14 +592,15 @@ func _pen_words() -> String:
 	return how + "\n" + (Say.t("두 손가락으로 끌면 둘러봐요.") if Touch.on else Say.t("오른쪽 단추로 끌면 둘러봐요."))
 
 
-func _card(kind: String, state: Dictionary) -> Button:
+func _card(kind: String, state: Dictionary, asked: bool) -> Button:
 	var balance: RefCounted = _main.session.balance
-	var made := Ui.choice("", false, hold.bind(kind))
+	var moves: bool = asked and _stray >= 0                 # 다 놓았는데 자리가 안 맞는다. 놓아 둔 것을 다시 든다
+	var made := Ui.choice("", false, fetch.bind(_stray) if moves else hold.bind(kind))
 	made.focus_mode = Control.FOCUS_NONE
 	made.custom_minimum_size = CARD
 	made.set_meta("kind", kind)
 	var mine: bool = Things.owned(state, kind, balance)
-	var used: bool = mine and Things.of(kind).get("one", false) and state["home"]["things"].any(func(thing: Dictionary) -> bool: return thing["kind"] == kind)
+	var used: bool = mine and not moves and Things.of(kind).get("one", false) and state["home"]["things"].any(func(thing: Dictionary) -> bool: return thing["kind"] == kind)
 	made.disabled = not mine or used
 	# 아직 받지 못한 것에는 누가 주는지, 만들지 못한 것에는 재료 하나를 적는다
 	var words: String = Things.name_of(kind)
@@ -581,7 +623,7 @@ func _card(kind: String, state: Dictionary) -> Button:
 	made.tooltip_text = "" if Touch.on else why
 	if used:
 		art.modulate.a = 0.45
-	if mine and not used and kind in _still():
+	if mine and not used and asked:
 		_add_mark(made)
 	return made
 
@@ -636,7 +678,7 @@ func _art(name_: String, side: float) -> TextureRect:
 
 
 ## 물건을 들었다. id 를 주면 놓여 있던 것을 옮긴다. 판 자리는 옮기는 대신 들여다본다
-func hold(kind: String, id: int = -1) -> void:
+func hold(kind: String, id: int = -1, fetched: bool = false) -> void:
 	if Things.is_dug(kind):
 		show_hole(id)
 		return
@@ -645,7 +687,9 @@ func hold(kind: String, id: int = -1) -> void:
 	_layers = []
 	_digs = false
 	_pace = null
-	_garden.take(kind, id)
+	_garden.take(kind, id, fetched)
+	_spot = Vector2.INF
+	_advice = ""
 	Ui.clear(_box)
 	var line := Ui.row(24)
 	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -665,12 +709,20 @@ func hold(kind: String, id: int = -1) -> void:
 	line.add_child(acts)
 	_put = _act(acts, Say.t("놓기"), "F", func() -> void: wants_put.emit(), true)
 	_act(acts, Say.t("방향 돌리기"), "G", _garden.rotate_ghost)
-	if id >= 0:
+	if fetched and not Things.of(kind).get("one", false) and _main.session.home.placed(_main.session.state()) < _main.session.home.most():
+		_act(acts, Say.t("새로 하나 더 놓기"), "", hold.bind(kind))
+	elif id >= 0:
 		_act(acts, Say.t("가방에 넣기"), "", func() -> void:
 			_garden.put_away(id)
 			show_shelf()
 		)
 	_act(acts, Say.t("그만두기"), "", show_shelf)
+
+
+## 놓아 둔 것을 걷는 이의 앞으로 불러와 다시 든다. 그만두면 제자리에 남는다
+func fetch(id: int) -> void:
+	if _garden.things.has(id):
+		hold(_garden.things[id]["kind"], id, true)
 
 
 func _act(line: Control, words: String, key: String, callback: Callable, first: bool = false) -> Button:
@@ -695,6 +747,15 @@ func placed() -> void:
 	if _came_true():
 		return
 	var state: Dictionary = _main.session.state()
+	var kind: String = _garden.kind
+	if not _need.is_empty() and Guests.uses(_need, kind) and Guests.stray(state["home"], _need) >= 0:
+		# 다 놓았는데 자리가 맞지 않는다. 무엇이 모자란지 알리고, 우표가 붙은 카드로 다시 들 수 있게 한다
+		var moved: int = _garden.moving
+		var words := _advise(state["home"]["things"].filter(func(one: Dictionary) -> bool: return moved < 0 or one["id"] == moved)[-1])
+		_open_page()
+		show_shelf()
+		_main.toast(words)
+		return
 	var now := modes(state)
 	if now.size() > _known.size():
 		_main.toast({"draw": Say.t("이제 길도 그릴 수 있어요. 울타리, 등불 줄, 시내도 그어 봐요."), "dig": Say.t("이제 땅도 팔 수 있어요. 재료를 모으면 가마에서 물건을 구워요.")}[now[-1]], "home_potted")
@@ -722,6 +783,11 @@ func _process(_delta: float) -> void:
 	if now.is_empty() and _digs:
 		now = Say.t("땅을 누르면 그 밑에 무엇이 있는지 보여요. 한 번 더 누르면 파요.") if Touch.on else Say.t("걸으면 그 밑에 무엇이 있는지 보여요. 자리마다 겉껍질이 달라요.")
 	elif now.is_empty():
+		if _garden.flat != _spot and _garden.flat != Vector2.INF:
+			_spot = _garden.flat
+			_advice = _advise({"id": _garden.moving if _garden.moving >= 0 else int(_main.session.state()["home"]["next"]), "kind": _garden.kind, "at": Home.pack(_spot), "turn": _garden.turn})
+		now = _advice
+	if now.is_empty():
 		now = Say.t("땅을 누르면 자리가 보이고, 한 번 더 누르면 놓여요.") if Touch.on else Say.t("걸으면 함께 움직여요. 땅을 눌러도 놓을 수 있어요.")
 	if now == _told:
 		return

@@ -67,6 +67,7 @@ var homes: Array = []          ## [{flat, door(단위 벡터), node}] 이웃 순
 var landmark := Vector2.INF    ## 상징물의 평면 좌표
 var landmark_radius := 0.0
 var symbol: Node3D             ## 상징물 모형
+var pad: Node3D                ## 착륙장. 도장에 이 세계의 이름이 쓰여 있다
 var wheel := Vector2.INF       ## 행성 돌림판을 세울 자리
 var wheel_at := Transform3D.IDENTITY
 var gate := Vector2.INF        ## 별문의 짝문이 선 자리. 부치지 않았으면 INF
@@ -1009,7 +1010,7 @@ func _add_galaxy(way: Vector3, grow: float) -> void:
 # ───────────────────────── 마을 ─────────────────────────
 
 func _build_village() -> void:
-	var pad := LandingPad.new()
+	pad = LandingPad.new()
 	add_child(pad)
 	pad.setup(_catalog.short_name(id))
 	place(pad, Vector2.ZERO)

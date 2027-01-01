@@ -20,6 +20,7 @@ const WalkPad := preload("res://scenes/ui/walk_pad.gd")
 const ThumbButton := preload("res://scenes/ui/thumb_button.gd")
 const Demo := preload("res://src/core/demo.gd")
 const Maker := preload("res://src/content/maker.gd")
+const LostMail := preload("res://src/content/lost_mail.gd")
 const Own := preload("res://src/content/own_world.gd")
 const HomeSheet := preload("res://scenes/ui/home_sheet.gd")
 
@@ -504,7 +505,10 @@ func _refresh_task(state: Dictionary) -> void:
 	var postage: RefCounted = _session.navigation.postage
 	if Maker.here(state):
 		task = _desk_task(state["maker"])
-	var asks: bool = not Maker.here(state) and not task.is_empty() and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
+	elif _brings_lost(state) and str(task.get("id", "go:")).begins_with("go:"):
+		var post: Dictionary = _session.bond.delivery(state)
+		task = {"id": "lost_here", "title": Say.t("지워진 봉투를 보여 줘요"), "hint": Say.t("이웃에게 말을 걸고 봉투를 꺼내 봐요.") + ("" if post.is_empty() else " " + Say.t("맡은 편지는 %s에 전해요.") % Say.named(_session.catalog.short_name(post["to"])))}
+	var asks: bool = task.has("place_id") and state["ship"]["mode"] != Schema.FLIGHT and not str(_session.navigation.quote(state, task["place_id"]).get("tip", "")).is_empty()
 	var giver: String = postage.giver(state)
 	_task_ways.show_ways(postage.played(state) if asks else false, postage.ways(state) if asks else [], "" if giver == state["ship"]["body_id"] else _session.catalog.short_name(giver))
 	var key := "%s|%s|%s" % [task.get("id", ""), task.get("title", ""), task.get("hint", "") if not task.is_empty() else str(_session.balance.boxes(state).size())]
@@ -528,6 +532,12 @@ func _refresh_task(state: Dictionary) -> void:
 		var tween := _task_title.create_tween()
 		_task_title.modulate = Color(1, 1, 1, 0)
 		tween.tween_property(_task_title, "modulate:a", 1.0, 0.35)
+
+
+## 지워진 편지를 들고, 아는 이웃이 사는 다른 마을에 내렸다. 아직 보여 주지 않았으면 다음 편지로 떠나기 전에 그것부터 권한다.
+## 어디가 맞는 마을인지는 말하지 않는다
+func _brings_lost(state: Dictionary) -> bool:
+	return state["ship"]["mode"] == Schema.SURFACE and not Maker.here(state) and not _dueling and LostMail.refunds(state, state["ship"]["body_id"])
 
 
 ## 지도에 없는 행성에서는 편지 대신 게시판의 할 일을 적는다
@@ -617,7 +627,8 @@ func papers() -> Array:
 	if _score_shown():
 		out.append(_score.get_rect())
 	for tag: Control in [_task, _tools, _help, _prompt]:
-		if tag.visible:
+		var put_away := (tag == _tools and _level > 0) or (tag == _task and _level == 3)          # 치워서 비치지 않는 것은 자리도 차지하지 않는다
+		if tag.visible and not put_away:
 			out.append(tag.get_rect())
 	return out
 

@@ -164,9 +164,87 @@ static func pictures(need: Dictionary, brook: String) -> Array:
 	return out
 
 
-## 부탁을 들어주려면 더 놓을 물건들. stands 는 이미 서 있는 것들의 종류. 모으는 부탁은 다 모일 때까지 같은 것을 더 놓는다
-static func still(need: Dictionary, stands: Array) -> Array:
-	return [need.get("by", ""), need["of"]].filter(func(what: String) -> bool: return not what.is_empty() and (what not in stands or need["type"] == "group"))
+## 부탁을 들어주려면 더 놓을 물건들
+static func still(home: Dictionary, need: Dictionary) -> Array:
+	var out: Array = []
+	for what: String in [need.get("by", ""), need["of"]]:
+		var many: int = need.get("many", 2 if need.get("by", "") == need["of"] else 1)
+		if not what.is_empty() and what not in out and _all_of(home, what).size() < many:
+			out.append(what)
+	return out
+
+
+static func _all_of(home: Dictionary, kind: String) -> Array:
+	return home["things"].filter(func(one: Dictionary) -> bool: return one["kind"] == kind)
+
+
+## 물건은 다 서 있는데 자리가 맞지 않을 때, 옮기면 되는 물건의 번호. 더 놓을 것이 있거나 선만 그으면 되면 -1.
+## 모으는 부탁은 혼자 떨어진 것을, 나머지는 마지막에 놓은 것을 고른다
+static func stray(home: Dictionary, need: Dictionary) -> int:
+	if need["type"] in ["line", "path"] or not still(home, need).is_empty():
+		return -1
+	var all := _all_of(home, need["of"])
+	if need["type"] == "group":
+		all.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return _between(one, _nearest(one, all)) < _between(other, _nearest(other, all)))
+	return int(all[-1]["id"])
+
+
+## 같은 목록에서 가장 가까운 다른 물건. 없으면 빈 사전
+static func _nearest(one: Dictionary, among: Array) -> Dictionary:
+	var best := {}
+	var least := INF
+	for other: Dictionary in among:
+		if other["id"] != one["id"] and _between(one, other) < least:
+			least = _between(one, other)
+			best = other
+	return best
+
+
+## 물건을 이 자리에 놓으면 부탁이 어떻게 되는가. 물건을 드는 동안 한 줄로 알려 준다.
+##   {"type": "met"} 이루어진다 · near{gap, mate} 이 물건 곁으로 · group{have, many} 몇이 모인다 · lone{gap} 가장 가까운 물건까지 · far{gap} 착륙장까지 · water 물가로
+##   이 물건만으로는 할 말이 없으면 빈 사전
+static func advice(home: Dictionary, need: Dictionary, streams: Array, one: Dictionary) -> Dictionary:
+	var rest: Array = home["things"].filter(func(other: Dictionary) -> bool: return other["id"] != one["id"])
+	if met({"things": rest + [one], "lines": home["lines"]}, need, streams) >= 0:
+		return {"type": "met"}
+	if not uses(need, one["kind"]):
+		return {}
+	match need["type"]:
+		"far":
+			return {"type": "far", "gap": Lines.spot(one["at"]).length()}
+		"water":
+			return {"type": "water"}
+		"lone":
+			return {"type": "lone", "gap": maxf(_between(one, _nearest(one, rest)), 0.0)}
+		"near", "group":
+			var mate: String = need["by"] if need["type"] == "near" and one["kind"] == need["of"] else need["of"]
+			var mates := rest.filter(func(other: Dictionary) -> bool: return other["kind"] == mate)
+			var next := _nearest(one, mates)
+			if next.is_empty():
+				return {}
+			var gap := maxf(_between(one, next), 0.0)
+			if need["type"] == "near" or gap > NEAR + 3.0:
+				return {"type": "near", "gap": gap, "mate": int(next["id"])}
+			var have: Array = (mates + [one]).map(func(middle: Dictionary) -> int: return 1 + (mates + [one]).filter(func(other: Dictionary) -> bool: return other["id"] != middle["id"] and _between(middle, other) <= NEAR + 3.0).size())
+			return {"type": "group", "have": have.max(), "many": int(need["many"])}
+	return {}
+
+
+static func advice_words(told: Dictionary, mate: String) -> String:
+	match told.get("type", ""):
+		"met":
+			return Say.t("여기에 놓으면 손님이 부탁한 대로 돼요.")
+		"near":
+			return Say.t("%s 곁으로 더 가까이 가요. 지금은 %s 떨어져 있어요.") % [mate, Say.metres(str(ceili(told["gap"])))]
+		"group":
+			return Say.t("여기에 놓으면 %d개가 모여요. %d개를 모으면 돼요.") % [told["have"], told["many"]]
+		"lone":
+			return Say.t("둘레가 더 빈 곳으로 가요. 가장 가까운 물건이 %s 옆에 있어요.") % Say.metres(str(int(told["gap"])))
+		"far":
+			return Say.t("착륙장에서 더 멀리 가요. 지금은 %s 떨어져 있어요.") % Say.metres(str(int(told["gap"])))
+		"water":
+			return Say.t("시내나 연못 곁으로 더 가까이 가요.")
+	return ""
 
 
 ## 부탁에 쓰는 붓. 물건만으로 되는 부탁이면 빈 글

@@ -16,6 +16,7 @@ var sky := Callable()              ## () → Vector2(왼쪽 끝, 오른쪽 끝).
 var _clock := 0.0                  ## 게임 속 시간(초). 쪽지의 나이는 이것으로 잰다
 var _last_text := ""
 var _last_time := -10.0
+var _times: Dictionary = {}        ## 말 → 몇 번 떴는가. 새로 온 소식은 처음부터 센다
 
 
 func _ready() -> void:
@@ -52,6 +53,16 @@ func _unread(slip: Control) -> bool:
 	return not slip.get_meta("leaving", false) and _clock - float(slip.get_meta("since")) < stay(slip.get_meta("told")[0]) * READ
 
 
+## 이 소식이 온 뒤로 몇 번 떴는가
+func times(words: String) -> int:
+	return _times.get(words, 0)
+
+
+## 같은 말의 새 소식이 왔다. 앞서 뜬 것은 세지 않는다
+func anew(words: String) -> void:
+	_times.erase(words)
+
+
 ## late: 놀이나 편지가 끝나기를 기다렸다가 보여 주는 쪽지. 자리가 없어 밀려난, 아직 못 읽은 쪽지를 돌려준다
 func show_message(words: String, kind: String = "info", late: bool = false) -> Array:
 	var pushed: Array = []
@@ -59,6 +70,7 @@ func show_message(words: String, kind: String = "info", late: bool = false) -> A
 		return pushed
 	_last_text = words
 	_last_time = _clock
+	_times[words] = times(words) + 1 if late else 1
 	var slip := Ui.paper(20, 11)
 	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

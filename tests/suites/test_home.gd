@@ -246,6 +246,7 @@ static func _guests(t: RefCounted) -> void:
 		broken["home"]["guest"] = bad
 		t.ok(not Schema.validate_state(broken).is_empty(), "잘못 적힌 손님은 읽지 않는다: %s" % str(bad))
 	_wishes(t)
+	_astray(t)
 
 
 ## 놀이 푯말: 걸기, 연료 담기, 이기고 지기, 물건을 옮긴 다음, 놀러 온 이웃이 해 보기
@@ -385,6 +386,38 @@ static func _wishes(t: RefCounted) -> void:
 	t.eq(met.call(bell + [thing.call(2, "pond", 600, 0)], [], water), 1, "물가: 연못 곁")
 	t.eq(met.call(bell, [], water, [{"points": PackedVector2Array([Vector2(50, 12), Vector2(60, 12)]), "wide": 6.0, "lake": {}}]), 1, "물가: 처음부터 있던 강 곁")
 	t.eq(met.call(bell, [], water, [{"points": PackedVector2Array([Vector2(50, 90)]), "wide": 6.0, "lake": {"flat": Vector2(50, 30), "radius": 20.0}}]), 1, "물가: 호수 곁")
+
+
+## 부탁한 물건을 놓기는 했는데 자리가 맞지 않을 때: 무엇을 옮기면 되고, 얼마나 모자란가(2027-01-01, 여덟 번째 심사)
+static func _astray(t: RefCounted) -> void:
+	var thing := func(id: int, kind: String, x: int, y: int = 0) -> Dictionary: return {"id": id, "kind": kind, "at": [x, y], "turn": 0}
+	var home := func(things: Array, lines: Array = []) -> Dictionary: return {"things": things, "lines": lines}
+	var near := {"type": "near", "of": "bench", "by": "lamp"}
+	t.eq([Guests.still(home.call([]), near), Guests.stray(home.call([]), near)], [["lamp", "bench"], -1], "아무것도 없으면 둘 다 놓을 것")
+	t.eq(Guests.still(home.call([thing.call(1, "lamp", 300)]), near), ["bench"], "하나를 놓으면 남은 하나")
+	var apart: Dictionary = home.call([thing.call(1, "lamp", 300), thing.call(2, "bench", 700)])
+	t.eq([Guests.still(apart, near), Guests.stray(apart, near)], [[], 2], "멀리 놓았으면 옮길 것은 그 벤치")
+	var told := Guests.advice(apart, near, [], thing.call(2, "bench", 700))
+	t.ok(told["type"] == "near" and told["mate"] == 1 and told["gap"] > 25.0, "어느 것 곁으로 얼마나 가면 되는지 안다: %s" % [told])
+	t.eq(Guests.advice(apart, near, [], thing.call(2, "bench", 420))["type"], "met", "곁으로 가면 부탁한 대로다")
+	t.ok(Guests.advice(home.call([thing.call(1, "lamp", 300)]), near, [], thing.call(2, "bench", 420))["type"] == "met", "새로 놓을 것도 미리 안다")
+	t.eq(Guests.advice(apart, near, [], thing.call(9, "tree", 420)), {}, "부탁과 상관없는 물건에는 말이 없다")
+	var twins := {"type": "near", "of": "bench", "by": "bench"}
+	t.eq([Guests.still(home.call([thing.call(1, "bench", 300)]), twins), Guests.stray(home.call([thing.call(1, "bench", 300)]), twins)], [["bench"], -1], "같은 것 둘을 바라면 하나로는 모자라다")
+	t.eq(Guests.stray(home.call([thing.call(1, "bench", 300), thing.call(2, "bench", 800)]), twins), 2, "둘 다 있으면 나중 것을 옮긴다")
+	var group := {"type": "group", "of": "tree", "many": 3}
+	var trees: Dictionary = home.call([thing.call(1, "tree", 300), thing.call(2, "tree", 900), thing.call(3, "tree", 300, 100)])
+	t.eq([Guests.still(home.call([thing.call(1, "tree", 300), thing.call(2, "tree", 400)]), group), Guests.stray(trees, group)], [["tree"], 2], "모으기: 모자라면 더 놓고, 다 있으면 떨어진 것을 옮긴다")
+	t.eq(Guests.advice(trees, group, [], thing.call(2, "tree", 860))["type"], "near", "모으기: 멀면 가까이 가라고 한다")
+	t.eq(Guests.advice(home.call([thing.call(1, "tree", 300)]), group, [], thing.call(2, "tree", 400)), {"type": "group", "have": 2, "many": 3}, "모으기: 몇이 모였는지 센다")
+	t.eq(Guests.stray(home.call([thing.call(1, "bell", 300)]), {"type": "far", "of": "bell"}), 1, "먼 곳: 그 물건을 옮긴다")
+	t.near(Guests.advice(home.call([]), {"type": "far", "of": "bell"}, [], thing.call(1, "bell", 300))["gap"], 30.0, 0.01, "먼 곳: 착륙장까지")
+	var lone: Dictionary = home.call([thing.call(1, "bench", 300), thing.call(2, "lamp", 400)])
+	t.ok(Guests.stray(lone, {"type": "lone", "of": "bench"}) == 1 and Guests.advice(lone, {"type": "lone", "of": "bench"}, [], thing.call(1, "bench", 300))["type"] == "lone", "외딴 곳: 더 빈 곳으로")
+	t.eq(Guests.advice(home.call([]), {"type": "water", "of": "icebell"}, [], thing.call(1, "icebell", 300)), {"type": "water"}, "물가: 물 곁으로")
+	t.eq(Guests.stray(home.call([thing.call(1, "clock", 400)]), {"type": "line", "of": "clock", "pen": "lights"}), -1, "선이 남았으면 물건을 옮기지 않는다")
+	for kind: String in ["met", "group", "lone", "far", "water", "near"]:
+		t.ok(not Guests.advice_words({"type": kind, "gap": 12.4, "have": 2, "many": 3}, "가로등").is_empty(), "%s 의 말이 있다" % kind)
 
 
 ## 지구에서 받는 햇빛과 한 해, 붉은 별과 푸른 흰 별의 한 해

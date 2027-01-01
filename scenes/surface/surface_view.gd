@@ -1226,12 +1226,20 @@ func _reach_top() -> void:
 
 
 ## 그림 엽서에 담을 사진을 찍는다. 찍는 몇 장 동안만 하늘을 사진기에 맡긴다. view: far 행성 전체, near 주인공 곁
+## 사진은 남에게 보내는 것이다. 착륙장의 도장에 직접 적은 이름이 있으면 찍는 동안만 낱말 이름으로 바꾸어 쓴다
 func take_photo(view: String, turn: float, size: Vector2i) -> Image:
+	while posing:                         # 덮은 엽서의 사진을 아직 찍는 중이면 기다린다
+		await get_tree().process_frame
+	posing = true
+	var own: bool = _place == Own.PLANET
+	if own:
+		await world.pad.wear(Own.public_name(_session.state()["home"]))
 	var lens: Node3D = Lookout.new().setup(world, walker.hero, walker.walls)
 	add_child(lens)
-	posing = true
 	walker.camera.make_current()
 	var image: Image = await lens.photograph(view, turn, size)
+	if own:
+		world.pad.wear(Own.name_of(_session.state()["home"]))
 	posing = false
 	lens.queue_free()
 	return image
@@ -1588,7 +1596,7 @@ func _show_pins() -> void:
 		if walker.flat().length() > 70.0:
 			pins.append({"key": "ship", "at": Vector3(0, PlanetMap.radius + 20.0, 0), "icon": "rocket", "edge": true, "up": Vector3.UP, "words": Say.t("로켓")})
 	var covers: Array = _main.hud.covers()
-	if playing != null and not playing.mode.is_empty() and _main.sheet() != null:
+	if _main.sheet() != null and not pins.is_empty():          # 걸으며 쓰는 종이(꾸미기, 기지)에도 이름표가 가리지 않게
 		covers.append(_main.sheet().panel.get_global_rect())
 	if announcing:
 		covers.append(_title.get_global_rect().grow(10.0))
@@ -2467,15 +2475,17 @@ func _talk_to_guest() -> void:
 	_main.open_sheet(sheet, false)
 
 
-## 부탁에 쓸 물건을 바로 손에 든다. 다 놓였고 선이 남았으면 그 붓을 든다
+## 부탁에 쓸 물건을 바로 손에 든다. 다 놓였고 선이 남았으면 그 붓을, 자리만 안 맞으면 놓아 둔 것을 다시 든다
 func _decorate_for(need: Dictionary) -> void:
 	decorate()
 	var sheet: Control = _main.sheet()
-	var still: Array = Guests.still(need, garden.things.values().map(func(one: Dictionary) -> String: return one["kind"]))
+	var still: Array = Guests.still(_session.state()["home"], need)
 	if not still.is_empty():
 		sheet.hold(still[0])
-	elif need["type"] in ["line", "path"]:
+	elif not Guests.pen(need).is_empty():
 		sheet.take_pen(Guests.pen(need))
+	else:
+		sheet.fetch(Guests.stray(_session.state()["home"], need))
 
 
 ## 목표 쪽지를 누르면 손님에게 간다

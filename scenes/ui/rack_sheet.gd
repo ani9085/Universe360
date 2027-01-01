@@ -191,11 +191,26 @@ func _pass(tier: int, index: int) -> void:
 	_title.add_theme_font_size_override("font_size", Ui.fitted(_title.text, "title", 36, SIDE))
 	for part: Node in _side_box.get_children():
 		if part != _frame and part != _title:
-			(part as Control).modulate.a = 0.0
+			_put_away(part)
+	if is_instance_valid(_kept):                 # 휴대폰에서는 단추가 굴리는 칸 밑에 따로 붙어 있다
+		_put_away(_kept)
 	if _live != null:
 		_live.queue_free()
 		_live = null
 	_print.texture = _rack.front_picture()
+
+
+## 지나간 엽서의 글과 단추를 치운다. 안 보여도 눌리면 앞의 엽서가 고른 곳으로 가 버린다. 멈추면 새로 차린다
+static func _put_away(part: Control) -> void:
+	part.modulate.a = 0.0
+	for button: Node in [part] + part.find_children("*", "BaseButton", true, false):
+		if button is BaseButton:
+			(button as BaseButton).disabled = true
+
+
+## 이 엽서 앞에 멈춰 서 있는가. 도는 동안에는 어느 엽서를 고른 것인지 알 수 없다
+func _stands_at(id: String) -> bool:
+	return picked == id and _shown == id and not _rack.moving()
 
 
 func _settle_card() -> void:
@@ -207,7 +222,7 @@ func _settle_card() -> void:
 
 ## 엽서를 집었다: 가는 길을 보거나, 내 별의 자리이면 별을 만들러 간다.
 func _grab() -> void:
-	if _act != null and is_instance_valid(_act):
+	if _act != null and is_instance_valid(_act) and not _act.disabled and not _rack.moving():
 		Ui.focus(_act)
 		_act.pressed.emit()
 
@@ -378,7 +393,12 @@ func _wish_foot(id: String) -> void:
 		_side_box.add_child(_para(Say.t("발을 디딜 땅이 없어요. 내릴 수 있는 곳을 골라 봐요."), Ui.INK_SOFT))
 		return
 	_side_box.add_child(_para(Say.t("The Prime Architect가 이곳 하늘에 하얀 구멍을 열어 준대요.")))
-	var go := Ui.action(Say.t("여기로 보내 주세요"), func() -> void: _main.make_wish("place", id), 24)
+	var words := Say.t("%s 보내 주세요") % Korean.josa(_name(id), "으로")      # 어디로 가는지를 누르는 자리에 적는다
+	var card := picked                                                       # 내 별의 엽서는 가는 곳과 이름이 다르다
+	var go := Ui.action(words, func() -> void:
+		if _stands_at(card):
+			_main.make_wish("place", id)
+	, Ui.fitted(words, "bold", 24, SIDE - 56.0))
 	go.set_meta("act", "wish")
 	_offer(go)
 
@@ -574,7 +594,8 @@ static func _draw_empty(on: Control) -> void:
 
 func _far_front() -> void:
 	var session: RefCounted = _main.session
-	var number := Far.number_of(picked)
+	var id := picked
+	var number := Far.number_of(id)
 	var home := Far.home_of(number)
 	_print.texture = _cards.card(RackCards.UNSEEN, number)["picture"]
 	_side_box.add_child(_para(Say.t("상상한 별이에요. 진짜로 있을 자리는 아직 아무도 몰라요."), Ui.INK_SOFT))
@@ -589,7 +610,9 @@ func _far_front() -> void:
 		return
 	var fresh: bool = session.state()["home"].is_empty()
 	var words := Say.t("내 별로 삼기") if fresh else Say.t("내 별을 이렇게 다시 빚기")
-	var take := func() -> void: _main.shape_home("star", "", home)
+	var take := func() -> void:
+		if _stands_at(id):
+			_main.shape_home("star", "", home)
 	if fresh:
 		_offer(Ui.action(words, take, 24))
 		return

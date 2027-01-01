@@ -44,6 +44,7 @@ static func run(t: RefCounted) -> void:
 	_planet_names(t)
 	_while_reading(t)
 	_crowded(t)
+	_once(t)
 	_in_turn(t)
 	_outside(t)
 	_family_marks(t)
@@ -296,6 +297,16 @@ static func _score_sky(t: RefCounted) -> void:
 	t.ok(hud._covered(Vector2(1400, 90)), "점수 위에서 걷기를 시작하지 않는다")
 	score.hide()
 	t.eq(hud.sky().y, 1920.0, "가린 점수판은 하늘 너비에서 빼지 않는다")
+	for item: Control in [hud._task, hud._tools]:
+		item.show()
+	hud._task.size = Vector2(300, 90)
+	hud._tools.size = Vector2(400, 120)
+	t.eq(hud.papers().size(), 2, "할 일 종이와 단추는 이름표가 비킨다")
+	hud._level = 1
+	t.eq(hud.papers().size(), 1, "종이를 펼쳐 단추를 치우면 그 자리는 빈자리다")
+	hud._level = 3
+	t.eq(hud.papers().size(), 0, "꾸미는 동안에는 할 일 종이 자리도 빈자리다")
+	hud._level = 0
 	score.free()
 	t.ok(not hud._covered(Vector2(1400, 90)), "대결이 끝나면 그 자리를 돌려준다")
 	port.free()
@@ -507,8 +518,37 @@ static func _crowded(t: RefCounted) -> void:
 	t.eq(_shown(main), [], "놀이하는 동안에는 누른 대답도 기다린다")
 	main.close_sheet()
 	_pass(main, 0.1)
-	t.eq(_shown(main) + main._late_toasts.map(func(slip: Array) -> String: return slip[0]), ["하나", "별을 땄어요."], "놀이가 끝나면 차례대로 나온다")
+	t.eq(_shown(main) + main._late_toasts.map(func(slip: Array) -> String: return slip[0]), ["별을 땄어요."], "놀이가 끝나면 그동안 온 것만 나온다. 놀이 앞에 떴던 것은 두고 온다")
 	_clear(main)
+
+
+## 앞 놀이에서 뜬 탱크 소식이 다음 놀이를 마친 지도에 다시 떴다(2027-01-01, 여덟 번째 심사)
+static func _once(t: RefCounted) -> void:
+	t.suite("screens — 한 번 뜬 소식은 다음 놀이 뒤에 되풀이하지 않는다")
+	var main := _desk(t)
+	main.news("이제 단짝이에요. 연료 탱크가 170으로 커졌어요.", "warm")
+	main.news("'시간의 화살' 편지가 도착했어요.", "letter")
+	main.news("아직 뜨지 않은 소식", "warm")
+	_pass(main, 0.3)
+	t.eq(_shown(main).size(), 1, "한 장씩 뜬다")
+	main.open_sheet(Game.new())
+	main.close_sheet()
+	_pass(main, 0.1)
+	t.eq(_shown(main) + main._late_toasts.map(func(slip: Array) -> String: return slip[0]), ["'시간의 화살' 편지가 도착했어요.", "아직 뜨지 않은 소식"], "짧게라도 뜬 소식은 두고, 아직 못 뜬 것과 편지만 남는다")
+	main.news("이제 단짝이에요. 연료 탱크가 170으로 커졌어요.", "warm")
+	t.ok(main._toasts.times("이제 단짝이에요. 연료 탱크가 170으로 커졌어요.") == 0 and main._late_toasts.size() == 2, "새로 온 소식이면 같은 말이라도 다시 알린다")
+	_clear(main)
+	# 종이를 여러 번 폈다 접어도 같은 말은 두 번까지만 뜬다
+	var again := _desk(t)
+	again.toast("다음 편지는 화성에 사는 망치에게 가요.", "letter")
+	var seen := 0
+	for _turn: int in range(4):
+		_pass(again, 0.3)
+		seen += _shown(again).size()
+		again.open_sheet(Control.new())
+		again.close_sheet()
+	t.eq([seen, _shown(again) + again._late_toasts], [2, []], "읽다 만 쪽지도 두 번까지만 뜬다")
+	_clear(again)
 
 
 ## 첫 편지를 전하고 첫 놀이까지 하고 나오면 그동안의 소식이 한꺼번에 밀려 있다

@@ -42,6 +42,11 @@ func stars_for(mark: int) -> int:
 	return maxi(PAR.filter(func(times: float) -> bool: return mark * 0.1 <= par() * times).size(), 1)
 
 
+## 별 셋을 받는 시간(초). 못 받았을 때 다음 목표로 알려 준다
+func best() -> int:
+	return floori(par() * PAR[-1])
+
+
 func way_of(spot: Variant) -> Vector3:
 	if spot is Array:
 		return super(spot)

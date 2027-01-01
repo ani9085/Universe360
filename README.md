@@ -266,6 +266,7 @@ tools/smoke_split.sh                   # 같은 검사를 여덟 묶음으로 �
 ONLY=halfway,far tools/smoke.sh        # 고른 단계만
 DEMO=1 tools/smoke.sh                  # 체험판을 처음부터 끝까지
 DEMO=1 ONLY=inn tools/smoke.sh         # 체험판의 집 안과 지도(정식 게임이 이어받을 저장을 바꾸지 않게 따로)
+DEMO=1 ONLY=early tools/smoke.sh       # 체험판에서 첫 편지를 받기 전에 우체국 안부터 들어가 보기
 tools/games_check.sh                   # 놀이 38가지 × 어려움 3단계, 둘이 하는 놀이, 시범을 끝까지 자동으로
 tools/games_check.sh jegi              # 하나만. duo_jegi 는 둘이, demo_jegi 는 시범, demo1…demo6 과 duo1…duo4 는 나눠서
 tools/games_split.sh                   # 놀이 전부를 스물두 묶음으로 나눠 나란히(한 화면의 '둘이서 한 통', 시합, 깃발 대결까지)
