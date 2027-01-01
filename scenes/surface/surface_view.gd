@@ -2475,15 +2475,17 @@ func _talk_to_guest() -> void:
 	_main.open_sheet(sheet, false)
 
 
-## 부탁에 쓸 물건을 바로 손에 든다. 다 놓였고 선이 남았으면 그 붓을 든다
+## 부탁에 쓸 물건을 바로 손에 든다. 다 놓였고 선이 남았으면 그 붓을, 자리만 안 맞으면 놓아 둔 것을 다시 든다
 func _decorate_for(need: Dictionary) -> void:
 	decorate()
 	var sheet: Control = _main.sheet()
-	var still: Array = Guests.still(need, garden.things.values().map(func(one: Dictionary) -> String: return one["kind"]))
+	var still: Array = Guests.still(_session.state()["home"], need)
 	if not still.is_empty():
 		sheet.hold(still[0])
-	elif need["type"] in ["line", "path"]:
+	elif not Guests.pen(need).is_empty():
 		sheet.take_pen(Guests.pen(need))
+	else:
+		sheet.fetch(Guests.stray(_session.state()["home"], need))
 
 
 ## 목표 쪽지를 누르면 손님에게 간다

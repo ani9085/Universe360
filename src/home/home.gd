@@ -523,7 +523,7 @@ func _wish(state: Dictionary, place: String) -> Dictionary:
 	var need := {}
 	for step: int in range(Guests.AGAIN.size()):
 		need = Guests.again(step + salt, mine[(salt / 5 + step * 11) % mine.size()])
-		if Guests.met(home, need, _streams(state)) < 0:
+		if Guests.met(home, need, streams(state)) < 0:
 			break
 	return need
 
@@ -531,7 +531,7 @@ func _wish(state: Dictionary, place: String) -> Dictionary:
 ## 손님의 부탁이 이루어졌으면 손님이 가 볼 물건의 번호, 아니면 -1
 func granted(state: Dictionary) -> int:
 	var home: Dictionary = state["home"]
-	return -1 if home.is_empty() or home["guest"].is_empty() else Guests.met(home, home["guest"]["need"], _streams(state))
+	return -1 if home.is_empty() or home["guest"].is_empty() else Guests.met(home, home["guest"]["need"], streams(state))
 
 
 ## 손님이 두고 가는 재료 {재료: 수}
@@ -543,7 +543,7 @@ func gifts(place: String) -> Dictionary:
 
 
 ## 처음부터 있는 강과 호수
-func _streams(state: Dictionary) -> Array:
+func streams(state: Dictionary) -> Array:
 	return _scenery(state).get("streams", [])
 
 
