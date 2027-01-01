@@ -979,6 +979,10 @@ func open_map_sheet() -> void:
 	sheet.setup_map(_main, _place, {"spot": _buried, "hero": here, "turn": -PI * 0.5 - ahead.angle(), "homes": world.homes.map(func(home: Dictionary) -> Vector2: return home["flat"]),
 			"landmark": world.landmark, "ponds": world.ponds(), "shore": world.shore(),
 			"hills": world.scenery.hills, "streams": world.scenery.streams, "scenery": world.scenery.look})
+	sheet.sets_out.connect(func() -> void:
+		walker.turn_toward(PlanetMap.normal_at(_buried.x, _buried.y))
+		walker.look_again()
+	)
 	_main.open_sheet(sheet)
 
 

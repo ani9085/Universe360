@@ -39,7 +39,8 @@ var _picked := ""
 var _landing: Dictionary = {}      ## 도장이 내려오는 칸 {종류: 높이 1 → 0}
 
 
-func setup_stamps(main: Node, place: String = "") -> void:
+## stamp: 도장을 찍겠다고 누르고 온 칸. 수첩이 펼쳐지면 그 칸에 바로 찍는다
+func setup_stamps(main: Node, place: String = "", stamp: String = "") -> void:
 	_main = main
 	var session: RefCounted = main.session
 	var state: Dictionary = session.state()
@@ -93,6 +94,14 @@ func setup_stamps(main: Node, place: String = "") -> void:
 					place = id
 					break
 	_open(maxi(_pages.find(place), 0))
+	if not stamp.is_empty() and place in _pages and stamp in session.bond.waiting(state, place):
+		_show(stamp)
+		ready.connect(func() -> void:
+			Ui.focus(_cells[stamp])
+			await get_tree().create_timer(0.1 if Ui.Settings.value("calm") else 0.55).timeout
+			if is_inside_tree() and _pages[_page] == place and stamp in _main.session.bond.waiting(_main.session.state(), place):
+				press(stamp)
+		, CONNECT_ONE_SHOT)
 
 
 func _open(page: int) -> void:

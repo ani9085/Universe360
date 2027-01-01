@@ -806,9 +806,9 @@ func open_demo_end() -> void:
 
 
 ## 탐험 수첩. place 를 주면 그곳의 쪽을 펼친다.
-func open_stamps(place: String = "") -> void:
+func open_stamps(place: String = "", stamp: String = "") -> void:
 	var made := StampsSheet.new()
-	made.setup_stamps(self, place)
+	made.setup_stamps(self, place, stamp)
 	open_sheet(made)
 
 

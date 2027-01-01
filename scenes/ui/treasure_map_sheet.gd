@@ -2,6 +2,8 @@ extends "res://scenes/ui/sheet.gd"
 ## 보물 지도. 착륙장을 한가운데 두고 행성을 납작하게 편 그림이다. 펼칠 때 바라보던 쪽이 지도의 위쪽이 되어서,
 ## 지도에서 오른쪽에 있는 것은 화면에서도 오른쪽에 있다. 보물 자리는 이 지도에만 X 로 적혀 있다.
 
+signal sets_out                 ## 찾으러 간다. 걷는 이가 보물 쪽을 바라보게 한다
+
 const Treasures := preload("res://src/content/treasures.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 
@@ -51,9 +53,12 @@ func setup_map(main: Node, place: String, facts: Dictionary) -> void:
 		entry.add_child(name_)
 		side.add_child(entry)
 	side.add_child(Ui.gap(2))
-	side.add_child(Ui.para(Say.t("지도의 위쪽이 지금 바라보는 쪽이에요.") + (" " + Say.t("가장자리는 행성 반대편이에요.") if _reach > 360.0 else ""), SIDE, Ui.SMALL, Ui.INK_SOFT))
+	side.add_child(Ui.para(Say.t("'찾으러 가기'를 누르면 보물 쪽을 바라보고 출발해요.") + (" " + Say.t("가장자리는 행성 반대편이에요.") if _reach > 360.0 else ""), SIDE, Ui.SMALL, Ui.INK_SOFT))
 	side.add_child(Ui.spring())
-	var go := Ui.action(Say.t("찾으러 가기"), close)
+	var go := Ui.action(Say.t("찾으러 가기"), func() -> void:
+		sets_out.emit()
+		close()
+	)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	side.add_child(go)
 	Ui.focus(go)

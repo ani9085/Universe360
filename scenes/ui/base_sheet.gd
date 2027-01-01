@@ -75,7 +75,7 @@ func _shape_of(state: Dictionary, land: Dictionary) -> Array:
 		"build":
 			var advice: Array = session.advisor.recommend(state, _where)
 			var able: Array = session.balance.build_menu().map(func(type: String) -> bool: return session.colony.cost_shortage(land, type).is_empty())
-			return [_tab, _yard.build_type, session.unlocked(), advice.slice(0, 1), able]
+			return [_tab, _yard.build_type, session.unlocked(), advice.slice(0, 1), able, not advice.is_empty() and _aboard(state, advice[0]["shortage"])]
 		"store":
 			var goods: Array = []
 			for resource: String in Schema.CARGO_RESOURCES:
@@ -108,6 +108,11 @@ func _show_build(state: Dictionary, land: Dictionary) -> void:
 			)
 			go.focus_mode = Control.FOCUS_NONE
 			_page.add_child(go)
+		elif _aboard(state, top["shortage"]):
+			_page.add_child(Ui.para(Say.t("기지 창고에 %s 모자라요. 우주선에서 내리면 바로 지을 수 있어요.") % Korean.josa(Colony.format_cost(top["shortage"]), "이"), WIDE, Ui.SMALL, Ui.INK_SOFT))
+			var down := Ui.action(Say.t("금속과 부품 모두 내리기"), _unload)
+			down.focus_mode = Control.FOCUS_NONE
+			_page.add_child(down)
 		else:
 			_page.add_child(Ui.text(Say.t("%s 더 있어야 해요.") % Korean.josa(Colony.format_cost(top["shortage"]), "이"), Ui.SMALL, Ui.INK_SOFT))
 	var unlocked: Array = session.unlocked()
@@ -256,6 +261,12 @@ func _move(resource: String, amount: int, direction: String) -> void:
 	var room: int = int(land["capacity"]) - Schema.total(land["inventory"]) if direction == "ship_to_colony" \
 			else (_main.session.balance.cargo_capacity() - Schema.total(state["ship"]["cargo"]) if resource != "fuel" else amount)
 	_main.session.dispatch({"type": "TRANSFER", "colony_id": _where, "resource": resource, "amount": maxi(mini(mini(amount, have), room), 1), "direction": direction})
+
+
+## 모자란 것이 모두 우주선 가방에 들어 있는가. 금속 50을 싣고 와서 '금속 10이 더 있어야 해요'를 읽었다(2027-01-01, 아홉 번째 심사)
+func _aboard(state: Dictionary, shortage: Dictionary) -> bool:
+	return not shortage.is_empty() and shortage.keys().all(func(resource: String) -> bool:
+		return resource in ["metal", "parts"] and Schema.amount(state["ship"]["cargo"], resource) >= int(shortage[resource]))
 
 
 func _unload() -> void:
