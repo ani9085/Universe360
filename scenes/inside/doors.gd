@@ -18,6 +18,8 @@ const Goods := preload("res://src/content/goods.gd")
 const Rooms := preload("res://src/content/rooms.gd")
 const Inside := preload("res://src/home/rooms.gd")
 const Indoors := preload("res://src/home/indoors.gd")
+const FirstLetterSheet := preload("res://scenes/ui/first_letter_sheet.gd")
+const InnSlip := preload("res://scenes/ui/inn_slip.gd")
 const PostRoom := preload("res://src/content/post_room.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const Schema := preload("res://src/contracts/schema.gd")
@@ -167,6 +169,8 @@ func enter(door: Dictionary) -> void:
 			_main.toast(opened["message"])
 			busy = false
 			return
+	if _main.sheet() != null:                # 땅 파기나 짓기처럼 걸어 다니며 쓰는 종이는 문밖에서 접는다. 방 안에서 바깥 땅을 파는 일이 없게
+		_main.close_sheet()
 	var photo: Image = await _photo()
 	if not is_inside_tree():
 		return
@@ -277,10 +281,13 @@ func _post_spots() -> Array:
 		words["lost"] = [Say.t("지워진 편지 살펴보기"), Say.t("지워진 편지"), "letter"]
 	if _main.can_light():
 		words["light"] = [Say.t("빛 편지 부치기"), Say.t("빛 편지"), "star"]
+	else:                              # 첫 편지를 받기 전에 문부터 연 집배원도 여기서 국장님과 이야기한다
+		var chief: String = _session.worlds.neighbour(Schema.EARTH, 0, _session.captain_id())["name"]
+		words["keeper"] = [Say.t("%s에게 말 걸기") % chief, chief, "talk"]
 	var out: Array = []
 	for row: Array in PostRoom.SPOTS:
 		if words.has(row[0]):
-			out.append({"key": row[0], "at": Vector2(row[1], row[2]), "reach": row[3], "high": row[4], "words": words[row[0]][0], "tag": words[row[0]][1], "icon": words[row[0]][2]})
+			out.append({"key": row[0], "at": Vector2(row[1], row[2]), "pin": Vector2(PostRoom.KEEPER[0], PostRoom.KEEPER[1]) if row[0] == "keeper" else Vector2(row[1], row[2]), "reach": row[3], "high": row[4], "words": words[row[0]][0], "tag": words[row[0]][1], "icon": words[row[0]][2]})
 	return out
 
 
@@ -292,8 +299,28 @@ func _on_used(key: String) -> void:
 		"night": _main.open_tonight()
 		"lost": _main.open_lost()
 		"light": _main.open_light()
+		"keeper": _hear_chief()
 		Visit.KEY: visit.talk()
 		_: inn.used(key)
+
+
+## 책상 너머의 국장님. 첫 편지가 아직 국장님에게 있으면 여기서 건네고, 받은 다음에는 이제 어디로 갈지 말해 준다
+func _hear_chief() -> void:
+	inside.face(inside.people[0])
+	if not _session.state()["first_letter"]:
+		_main.open_sheet(FirstLetterSheet.new().setup_first(_main, func() -> void:
+			_main.close_sheet()
+			_hear_chief.call_deferred(), true))
+		return
+	var person: Dictionary = _session.worlds.neighbour(Schema.EARTH, 0, _session.captain_id())
+	var task: Dictionary = _session.missions.current(_session.state())
+	var one: Dictionary = inside.people[0]
+	var slip: Control = InnSlip.new()
+	slip.setup_host(_session, inside, Schema.EARTH, person, person["talk"] if task.is_empty() else "%s. %s" % [task["title"], task["hint"]])
+	slip.speech.spoke.connect(func(seconds: float) -> void: one["node"].talk(seconds))
+	one["node"].talk(2.6)
+	one["node"].wave(1.4)
+	_main.open_sheet(slip)
 
 
 # ───────────────────────── 꾸미기 ─────────────────────────

@@ -43,6 +43,11 @@ static func first_design(row: Array) -> Dictionary:
 	return made
 
 
+## 집에 처음 들어갈 때 놓여 있는 것과 같은 도안인가. 내가 만든 것이 아니다
+static func is_first(design: Dictionary) -> bool:
+	return FIRST.values().any(func(plan: Dictionary) -> bool: return plan["items"].any(func(row: Array) -> bool: return Goods.key_of(first_design(row)) == Goods.key_of(design)))
+
+
 # ── 모양 ──
 
 ## 바닥 안인가. 옆벽과 뒷벽에서 room 만큼 떨어져서

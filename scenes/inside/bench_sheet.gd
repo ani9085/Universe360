@@ -7,6 +7,7 @@ signal made(id: int)                 ## 만든 도안의 번호
 const Goods := preload("res://src/content/goods.gd")
 const Papers := preload("res://src/content/papers.gd")
 const Ground := preload("res://src/content/home_ground.gd")
+const Rooms := preload("res://src/content/rooms.gd")
 const Inside := preload("res://src/home/rooms.gd")
 const Indoors := preload("res://src/home/indoors.gd")
 const Stage := preload("res://scenes/inside/bench_stage.gd")
@@ -98,9 +99,9 @@ func show_kinds() -> void:
 	refit()
 
 
-## 조각 쌓기는 가구를 하나 만들어 본 다음에 나온다. 처음 연 공작대에는 고를 것이 이미 많다
+## 조각 쌓기는 가구를 하나 만들어 본 다음에 나온다. 처음 연 공작대에는 고를 것이 이미 많다. 집에 처음부터 놓여 있던 가구는 세지 않는다
 static func knows_own(state: Dictionary) -> bool:
-	return not state["home"].get("designs", []).is_empty()
+	return state["home"].get("designs", []).any(func(design: Dictionary) -> bool: return not Rooms.is_first(design))
 
 
 func _kind_row(kinds: Array) -> HBoxContainer:
