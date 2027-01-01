@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 LOG="docs/evidence/_tmp/games_check.log"
 mkdir -p docs/evidence/_tmp
 if (( $# > 1 )) || [[ $# == 1 && -z "$1" ]]; then echo "놀이 이름은 쉼표로 잇는다"; exit 1; fi
-timeout "${LIMIT:-900}" "$GODOT" "${QUIET[@]}" --path . --resolution 1280x720 -- "--games${1:+=$1}" "--tongue=${TONGUE:-ko}" ${SEED:+"--seed=$SEED"} ${HERO:+"--hero=$HERO"} ${TIERS:+"--tiers=$TIERS"} > "$LOG" 2>&1
+timeout "${LIMIT:-900}" "$GODOT" "${QUIET[@]}" ${ENGINE:-} --path . --resolution 1280x720 -- "--games${1:+=$1}" "--tongue=${TONGUE:-ko}" ${SEED:+"--seed=$SEED"} ${HERO:+"--hero=$HERO"} ${TIERS:+"--tiers=$TIERS"} > "$LOG" 2>&1
 code=$?
 grep -E "^세계 번호|통과|짐  |실패" "$LOG"
 grep -E "ERROR|WARNING|   at:" "$LOG" | grep -v "backtrace" | sort | uniq -c | sort -rn | head -14

@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 if [ "$1" = start ]; then
 	find "$OUT" -maxdepth 1 -name '[0-9]*' -type f -delete
 	echo 0 > "$OUT/turn"
-	timeout "${LIMIT:-7200}" "$GODOT" "${QUIET[@]}" --path . --resolution "${SIZE:-1280x720}" --fixed-fps 60 --disable-vsync -- "--hands=$(pwd -W)/$OUT" ${DEMO:+--demo} "--tongue=${TONGUE:-ko}" ${TOUCH:+"--touch=$TOUCH"} ${SIZE:+"--size=$SIZE"} > "$OUT/log.txt" 2>&1 &
+	timeout "${LIMIT:-7200}" "$GODOT" "${QUIET[@]}" ${ENGINE:-} --path . --resolution "${SIZE:-1280x720}" --fixed-fps 60 --disable-vsync -- "--hands=$(pwd -W)/$OUT" ${DEMO:+--demo} "--tongue=${TONGUE:-ko}" ${TOUCH:+"--touch=$TOUCH"} ${SIZE:+"--size=$SIZE"} > "$OUT/log.txt" 2>&1 &
 	turn=0
 else
 	turn=$(( $(cat "$OUT/turn") + 1 ))
