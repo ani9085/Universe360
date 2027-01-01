@@ -110,7 +110,7 @@ func setup(main: Node, kind: String, look: Dictionary) -> Control:
 	hero.landed.connect(func() -> void: Sfx.play("land", 0.5))
 	_blot = MeshInstance3D.new()
 	_blot.mesh = scene._shadow_mesh
-	_blot.material_override = scene._shadow_ink
+	_blot.material_override = scene._shadow_ink.duplicate()          # 뛰면 혼자 옅어져야 해서 가구의 그림자와 따로 쓴다
 	_blot.scale = Vector3(1.15, 1, 1.0)
 	_blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_port.add_child(_blot)
@@ -553,7 +553,7 @@ func _stand() -> void:
 	var ground := _ground(flat)
 	hero.transform = Transform3D(Basis(Vector3.UP, heading), Vector3(flat.x, height, flat.y))
 	_blot.position = Vector3(flat.x, ground + (0.085 if ground <= 0.0 else 0.02), flat.y)
-	_blot.transparency = clampf((height - ground) * 0.16, 0.0, 0.7)
+	(_blot.material_override as StandardMaterial3D).albedo_color.a = 1.0 - clampf((height - ground) * 0.16, 0.0, 0.7)      # 노드의 transparency 는 휴대폰에서 먹지 않는다
 
 
 # ───────────────────────── 매 순간 ─────────────────────────

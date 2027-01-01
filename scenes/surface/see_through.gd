@@ -1,11 +1,16 @@
 extends RefCounted
 ## 카메라와 인형 사이를 막는 큰 것(집, 상징물, 시설, 로켓)을 잠깐 비쳐 보이게 한다.
-## 나무와 바위처럼 흩뿌린 것은 world_scene 의 part_view 가 맡는다.
+## 나무와 바위처럼 흩뿌린 것은 world_scene 의 part_view 가 같은 모습으로 비쳐 보이게 한다.
+
+const Clay := preload("res://scenes/common/clay.gd")
 
 const CLEAR := 0.84      ## 막고 있을 때의 투명함
 const PACE := 4.0        ## 1초에 바뀌는 만큼
 const REACH := 90.0
 
+static var _made: Dictionary = {}      ## 미리 만들어 둔 짝 재질 {[재질의 갈래, 모형의 꼴]: 짝}
+
+var home: Node3D         ## 미리 만들 짝을 걸어 둘 곳
 var _items: Array = []
 var _wait := 0.0
 
@@ -32,6 +37,9 @@ func add(node: Node3D, base: Transform3D = Transform3D.IDENTITY) -> void:
 	var wide := maxf(box.size.x * node.scale.x, box.size.z * node.scale.z) * 0.42
 	var tall := maxf((box.end.y - low) * node.scale.y * 0.5 - wide * 0.6, 0.0)
 	_items.append({"node": node, "wide": wide, "hides": false, "shown": 0.0, "foot": heart - up * tall, "top": heart + up * tall})
+	if home != null:
+		for skin: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			ready_twin(home, skin.mesh, skin.material_override)
 
 
 func update(eye: Vector3, ends: Array, delta: float) -> void:
@@ -49,7 +57,7 @@ func update(eye: Vector3, ends: Array, delta: float) -> void:
 		var goal := CLEAR if item["hides"] else 0.0
 		if not is_equal_approx(float(item["shown"]), goal):
 			item["shown"] = move_toward(float(item["shown"]), goal, delta * PACE)
-			_paint(item["node"], item["shown"])
+			paint(item["node"], item["shown"])
 
 
 static func _hides(item: Dictionary, eye: Vector3, ends: Array) -> bool:
@@ -69,8 +77,65 @@ static func between(foot: Vector3, top: Vector3, eye: Vector3, end: Vector3, wid
 	return pair[0].distance_to(pair[1]) < wide and (pair[0] - end).dot((eye - end).normalized()) > minf(wide * 0.4, 1.6) + 0.4
 
 
-static func _paint(node: Node3D, amount: float) -> void:
+## 휴대폰의 그리기 방식은 노드의 transparency 를 못 본 척한다. 거기서는 비치는 동안만 짝 재질을 입힌다.
+static func dresses() -> bool:
+	return RenderingServer.get_current_rendering_method() != "forward_plus"
+
+
+## 짝 재질을 처음 그리는 순간에는 그림 코드를 만드느라 1초 넘게 멈춘다(안드로이드의 그리기 방식을 컴퓨터에서 재도 1.8초).
+## 같은 모형에 입혀 보이지 않게 걸어 두면 도착하는 동안 만들어진다. 갈래마다 한 번이면 된다.
+static func ready_twin(where: Node3D, mesh: Mesh, solid: Material) -> void:
+	if not dresses() or solid == null or mesh == null or mesh.get_surface_count() == 0:
+		return
+	var kind := _kind(mesh, solid)
+	if _made.has(kind):
+		return
+	var twin := Clay.clear_twin(solid)
+	if twin == null:
+		return
+	_made[kind] = twin
+	var skin := MeshInstance3D.new()
+	skin.name = "twin"
+	skin.mesh = mesh
+	skin.material_override = twin
+	skin.visible = false
+	where.add_child(skin)
+
+
+static func _kind(mesh: Mesh, solid: Material) -> Array:
+	return [(solid as ShaderMaterial).shader if solid is ShaderMaterial else solid, (mesh as ArrayMesh).surface_get_format(0) if mesh is ArrayMesh else 0]
+
+
+static func is_ready(mesh: Mesh, solid: Material) -> bool:
+	return _made.has(_kind(mesh, solid))
+
+
+## node 와 그 밑의 것을 모두 amount 만큼 비치게 한다(0 이면 본디 모습).
+static func paint(node: Node3D, amount: float) -> void:
+	var skins: Array = node.find_children("*", "GeometryInstance3D", true, false)
 	if node is GeometryInstance3D:
-		(node as GeometryInstance3D).transparency = amount
-	for child: Node in node.find_children("*", "GeometryInstance3D", true, false):
-		(child as GeometryInstance3D).transparency = amount
+		skins.append(node)
+	var dress := dresses()
+	for skin: GeometryInstance3D in skins:
+		skin.transparency = amount
+		if dress and skin is MeshInstance3D:
+			_dress(skin, amount)
+
+
+static func _dress(skin: MeshInstance3D, amount: float) -> void:
+	var worn: Dictionary = skin.get_meta("worn", {})
+	if not worn.is_empty() and skin.material_override != worn["twin"]:
+		worn = {}                # 비치는 동안 다른 재질로 바뀌었으면 그것이 새 본디 모습이다
+	if amount <= 0.0:
+		if not worn.is_empty():
+			skin.material_override = worn["solid"]
+		skin.remove_meta("worn")
+		return
+	if worn.is_empty():
+		var twin := Clay.clear_twin(skin.material_override)
+		if twin == null:
+			return
+		worn = {"solid": skin.material_override, "twin": twin}
+		skin.set_meta("worn", worn)
+		skin.material_override = twin
+	Clay.set_clear(worn["twin"], worn["solid"], amount)

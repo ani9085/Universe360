@@ -18,6 +18,8 @@ const Korean := preload("res://src/core/korean.gd")
 const Dances := preload("res://src/content/dances.gd")
 const Leftovers := preload("res://src/dev/leftovers.gd")
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const Clay := preload("res://scenes/common/clay.gd")
+const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
@@ -2341,6 +2343,7 @@ func _hang_plays() -> void:
 	await _landed()
 	await _wait(0.6)
 	var view: Node3D = _main.view
+	_all_clear(view)
 	var garden: Node3D = view.garden
 	var way := _dry_field(view.world)
 	var out := Vector2.from_angle(way)
@@ -3491,6 +3494,61 @@ func _rocket() -> void:
 	_check(_main.view.get("_landing") == false and not _state()["first_letter"], "Esc로 지도를 접으면 착륙 장면 없이 지구다")
 
 
+## 시선을 가리는 나무와 딸린 집이 땅속으로 줄어들지 않고 제자리에서 비쳐 보이는지, 실제로 그려진 크기로 잰다.
+func _trees_stay(world: Node3D) -> void:
+	var items: Array = world._props.filter(func(item: Dictionary) -> bool: return not item["gone"] and float(item["size"]) > 2.0).slice(0, 8)
+	items.append_array(world._huts.map(func(hut: Dictionary) -> Dictionary: return hut["item"]))
+	var plain := RenderingServer.get_current_rendering_method() == "forward_plus"      # 아니면 짝 재질을 입어야 비친다
+	var shrunk := 0
+	var clear := 0
+	var back := 0
+	for item: Dictionary in items:
+		var up: Vector3 = (item["foot"] as Vector3).normalized()
+		var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.8 else Vector3.UP).normalized() * (float(item["wide"]) + 9.0)
+		var heart: Vector3 = (item["foot"] + item["top"]) * 0.5
+		for step: int in range(60):
+			world.part_view(heart + side, [heart - side if step < 30 else heart + side * 1.5], 1.0 / 30.0)
+			shrunk += int(not _stands_whole(item))
+			if step == 29 and item.has("ghost"):
+				var skin: MeshInstance3D = item["ghost"].get_child(0)
+				clear += int(is_equal_approx(skin.transparency, 0.84) and (plain or skin.has_meta("worn")))
+		back += int(not item.has("ghost") and _stands_whole(item))
+	_check(items.size() > 3 and shrunk == 0, "시선을 가리는 나무와 집 %d개가 줄거나 땅에 들어가지 않는다(%d번)" % [items.size(), shrunk])
+	_check(clear == items.size() and back == items.size(), "가리면 비쳐 보이고(%d) 비켜나면 돌아온다(%d)" % [clear, back])
+
+
+## 카메라를 막으면 비쳐야 할 것(집, 로켓, 돌림판, 문)의 모든 조각에 비치는 짝 재질이 있는지. 없으면 휴대폰에서 그 조각만 눈앞을 가린다.
+func _all_clear(view: Node) -> void:
+	var stuck: Array = []
+	var late: Array = []                # 짝을 미리 만들어 두지 않으면 처음 비칠 때 1초 넘게 멈춘다
+	for item: Dictionary in view._see._items:
+		for skin: MeshInstance3D in item["node"].find_children("*", "MeshInstance3D", true, false):
+			var solid: Material = skin.get_meta("worn", {"solid": skin.material_override})["solid"]      # 지금 막 비치고 있으면 본디 재질로 본다
+			if not skin.visible or skin.mesh == null:
+				continue
+			if Clay.clear_twin(solid) == null:
+				stuck.append("%s/%s" % [item["node"].name, skin.name])
+			elif SeeThrough.dresses() and not SeeThrough.is_ready(skin.mesh, solid):
+				late.append("%s/%s" % [item["node"].name, skin.name])
+	_check(late.is_empty(), "%s에서 비칠 것의 짝을 미리 만들어 두었다 %s" % [view._place, late])
+	_check(stuck.is_empty(), "%s에서 시선을 막는 것 %d가지가 모두 비칠 수 있다 %s" % [view._place, view._see._items.size(), stuck])
+
+
+## 묶음에 그려진 것과 따로 세운 것 가운데 꼭 하나만 본디 크기로 제자리에 있다.
+func _stands_whole(item: Dictionary) -> bool:
+	for index: int in range(item["refs"].size()):
+		var spot: Array = item["refs"][index]
+		var full: Transform3D = spot[2]
+		var drawn: Transform3D = (spot[0] as MultiMesh).get_instance_transform(spot[1])
+		var whole := drawn.origin.distance_to(full.origin) < 0.01 and drawn.basis.get_scale().distance_to(full.basis.get_scale()) < 0.01
+		if item.has("ghost"):
+			if drawn.basis.get_scale().length() > 0.01 or not (item["ghost"].get_child(index) as Node3D).transform.is_equal_approx(full):
+				return false
+		elif not whole:
+			return false
+	return true
+
+
 func _earth() -> void:
 	_note("■ 지구: 걷기, 인사, 가위바위보")
 	var view: Node = _main.view
@@ -3498,6 +3556,8 @@ func _earth() -> void:
 	await _wait(0.6)
 	_check(_main.hud.help_shown(), "처음에는 조작법이 보인다")
 	await _shot("earth")
+	_trees_stay(view.world)
+	_all_clear(view)
 	var start: float = view.walker.walked
 	await _hold(KEY_W, 0.9)
 	_check(view.walker.walked - start > 12.0, "W 로 걷는다(%.0f m)" % (view.walker.walked - start))
@@ -4212,6 +4272,7 @@ func _cells_on_screen(view: Node) -> Array:
 
 func _album() -> void:
 	_note("■ 우표첩과 편지")
+	_all_clear(_main.view)          # 기지의 시설이 선 다음이다
 	await _key(KEY_B)
 	await _wait(0.8)
 	if not _check(_main.sheet() != null and _main.sheet().has_method("setup_album"), "B 로 우표첩을 편다"):
@@ -5090,6 +5151,7 @@ func _maker_desk() -> void:
 	var view: Node3D = _main.view
 	var desk: Node3D = view.desk
 	var walker: Node3D = view.walker
+	_all_clear(view)
 	_check(desk.stops.size() == 6 and desk.signs.size() == 4 and desk.letters.size() == Maker.LETTERS and desk.heaps.size() == Maker.HEAPS, "정거장 여섯, 놀이 푯말 넷, 편지 열둘, 상자 아홉이 놓인다")
 	view._walk_to_pin("k_board")
 	_check(await _until(func() -> bool: return _main.sheet() != null, 20.0), "게시판 이름표를 누르면 걸어가 펼친다")
@@ -5265,6 +5327,8 @@ func _tour() -> void:
 		var folk: int = view.folk.people.size() if view.get("folk") != null else 0
 		_check(_main._view_kind == "surface:" + place and folk > 0, "%s: 이웃 %d명" % [_session().worlds.title(place), folk])
 		await _shot("world_" + place.replace(".", "_"))
+		_trees_stay(view.world)
+		_all_clear(view)
 	for relay: String in ["cygx1", "sgra", "m87"]:
 		_move(relay, false)
 		await _wait(1.4)

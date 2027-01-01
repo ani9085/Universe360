@@ -224,6 +224,7 @@ func setup(session: RefCounted, ui_parent: Control, main: Node) -> void:
 		"ground": Ambience.ground(_place),
 		"print_color": Color(str(world.look["ground"][3])).darkened(0.35),
 	})
+	_see.home = world
 	folk = Neighbours.new()
 	add_child(folk)
 	folk.setup(world, _place, session.worlds.neighbours(_place, session.captain_id()))
