@@ -1680,6 +1680,7 @@ func talk_to(index: int) -> void:
 	if guest != null:
 		_talk_to_guest()
 		return
+	_main.say_now("", [Say.t(HELLO_FIRST)])          # 인사하러 왔으니 그 쪽지는 지난 일이다
 	var sheet := TalkSheet.new()
 	_face_to_face(sheet, index)
 	var node: Node3D = folk.people[index]["node"]

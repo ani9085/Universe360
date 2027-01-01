@@ -13,7 +13,7 @@ const THINGS := {
 	"house": {"name": "빨간 집", "model": "mailhouse", "size": 3.0, "room": 58, "voice": "drum"},
 	"lamp": {"name": "가로등", "model": "lamp", "size": 3.2, "room": 16, "voice": "glass"},
 	"bell": {"name": "종", "model": "bell", "size": 3.0, "room": 25, "voice": "bell"},
-	"postbox": {"name": "우체통", "model": "postbox", "size": 3.2, "room": 18, "voice": "drum"},
+	"postbox": {"name": "꼬마 우체통", "model": "postbox", "size": 3.2, "room": 18, "voice": "drum"},
 	"potted": {"name": "화분", "model": "potted", "size": 2.6, "room": 25, "voice": "pluck"},
 	"tent": {"name": "천막", "model": "tent", "size": 2.6, "room": 78, "voice": "round"},
 	"bench": {"name": "긴 의자", "model": "longbench", "size": 2.6, "room": 42, "voice": "wood", "guest": true},

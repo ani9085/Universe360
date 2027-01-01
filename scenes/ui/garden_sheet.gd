@@ -46,6 +46,7 @@ var _streams: Array = []           ## 처음부터 있던 강들. 물가에 놓�
 var _spot := Vector2.INF           ## 아래의 말을 셈한 자리
 var _advice := ""                  ## 이 자리에 놓으면 손님의 부탁이 어떻게 되는지
 static var _opened: Dictionary = {}          ## 이번에 게임을 켠 뒤로 펴 본 일들
+var _strayed := ""                 ## 자리가 맞지 않게 놓았을 때 띄운 거리 안내
 var _met := false                  ## 부탁이 이루어져 손님에게 보여 주려는 참
 
 
@@ -206,9 +207,13 @@ func show_shelf() -> void:
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.set_meta("tab", one[0])
 		if _is_new(one[0], state["home"]):
-			var star := Ui.icon("star", 24, Ui.STAR)
-			star.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-			star.position += Vector2(8, -8)
+			var star := Ui.icon("star", 18, Ui.STAR)
+			star.anchor_left = 1.0                   # 글 오른쪽의 빈 귀퉁이에 둔다. 밖으로 걸치면 옆 단추에 가린다(2027-01-01, 아홉 번째 심사)
+			star.anchor_right = 1.0
+			star.offset_left = -21.0
+			star.offset_right = 3.0
+			star.offset_top = -3.0
+			star.offset_bottom = 21.0
 			star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tab.add_child(star)
 			tab.set_meta("new", true)
@@ -682,6 +687,7 @@ func hold(kind: String, id: int = -1, fetched: bool = false) -> void:
 	if Things.is_dug(kind):
 		show_hole(id)
 		return
+	_forget_stray()
 	_met = false
 	_mode = "put"
 	_layers = []
@@ -719,6 +725,13 @@ func hold(kind: String, id: int = -1, fetched: bool = false) -> void:
 	_act(acts, Say.t("그만두기"), "", show_shelf)
 
 
+## 앞서 놓았을 때의 거리 안내를 거둔다. 다시 들어 옮기면 지난 일이다(아홉 번째 심사: 성공한 자리 곁에 앞의 거리가 남았다)
+func _forget_stray() -> void:
+	if not _strayed.is_empty():
+		_main.say_now("", [_strayed])
+		_strayed = ""
+
+
 ## 놓아 둔 것을 걷는 이의 앞으로 불러와 다시 든다. 그만두면 제자리에 남는다
 func fetch(id: int) -> void:
 	if _garden.things.has(id):
@@ -744,6 +757,7 @@ func placed() -> void:
 		show_hole(_garden.hole)
 		_pop_layer()
 		return
+	_forget_stray()
 	if _came_true():
 		return
 	var state: Dictionary = _main.session.state()
@@ -754,6 +768,7 @@ func placed() -> void:
 		var words := _advise(state["home"]["things"].filter(func(one: Dictionary) -> bool: return moved < 0 or one["id"] == moved)[-1])
 		_open_page()
 		show_shelf()
+		_strayed = words
 		_main.toast(words)
 		return
 	var now := modes(state)

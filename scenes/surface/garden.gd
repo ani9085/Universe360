@@ -300,6 +300,8 @@ func pins(walker: Node3D) -> Array:
 		var one: Dictionary = things[mate]
 		out.append({"key": "mate", "at": _high(one["flat"], float(one["tall"]) + 1.6), "up": _high(one["flat"], 0.0).normalized(), "icon": "talk", "ink": Ui.AIRBLUE, "filled": true, "edge": true, "words": name_of(one["kind"])})
 	if mine():
+		if _world.landmark != Vector2.INF and here.distance_to(_world.landmark) < 34.0:
+			out.append({"key": "home", "at": _high(_world.landmark, 15.0), "up": _high(_world.landmark, 0.0).normalized(), "words": Say.t("날개 우체통")})
 		var ready: int = _session.home.gathered(_session.state())
 		if here.distance_to(_world.mat) < 40.0 or ready >= _session.home.fuel_most() / 2:
 			var pin := {"key": "sun", "at": _high(_world.mat, 9.5), "up": _high(_world.mat, 0.0).normalized(), "words": Say.t("햇빛 연료 %d") % ready if ready > 0 else Say.t("햇빛 모으개")}
