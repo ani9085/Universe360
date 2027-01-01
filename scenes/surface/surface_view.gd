@@ -2380,6 +2380,18 @@ func _talk_ashore(index: int) -> void:
 		_walk_to_person(index)
 
 
+## 맡은 편지를 받을 이웃에게 간다(할 일 종이를 눌렀을 때)
+func see_addressee() -> void:
+	if not walker.frozen and _main.sheet() == null:
+		_walk_to_pin("post")
+
+
+## 화면의 이 자리에, 건네려고 내민 봉투가 있는가
+func letter_at(at: Vector2) -> bool:
+	var spot: Vector3 = _letter.spot()
+	return spot != Vector3.INF and walker.camera.unproject_position(spot).distance_to(at) < get_viewport().get_visible_rect().size.y * 0.085
+
+
 ## 이웃에게 다가가 말을 건다.
 func _walk_to_person(index: int) -> void:
 	if guest != null and guest.seat() >= 0:

@@ -779,6 +779,39 @@ func ray(at: Vector2) -> Array:
 	return [camera.project_ray_origin(dot), camera.project_ray_normal(dot)]
 
 
+## 누른 자리에 서 있는 이. 없으면 빈 사전
+func _person_at(at: Vector2) -> Dictionary:
+	var line := ray(at)
+	var best := {}
+	var near := INF
+	for one: Dictionary in people:
+		var node: Node3D = one["node"]
+		var tall: float = node.crown() * node.global_basis.get_scale().y
+		var foot := node.global_position
+		var ends := Geometry3D.get_closest_points_between_segments(foot + Vector3.UP * tall * 0.25, foot + Vector3.UP * tall * 0.8, line[0], line[0] + line[1] * 60.0)
+		var far: float = ends[1].distance_to(line[0])
+		if ends[0].distance_to(ends[1]) < tall * 0.3 and far < near:
+			near = far
+			best = one
+	return best
+
+
+## 그 이에게 말을 걸러 간다. 몸을 눌러도 이름표를 누른 것과 똑같이, 말을 거는 자리로 간다.
+## 전에는 몸 바로 밑의 바닥으로 걸어가서, 국장님을 누르면 창구 뒤로 들어가 버렸다(2027-01-01, 아홉 번째 심사). 걸 말이 없는 이면 거짓
+func _call_on(one: Dictionary) -> bool:
+	var key := str(one.get("call", ""))
+	if key.is_empty():
+		return false
+	for spot: Dictionary in _all_spots():
+		if spot["key"] == key:
+			go(spot)
+			return true
+	if one.has("stand"):
+		go({"key": key, "at": one["stand"]})
+		return true
+	return false
+
+
 ## 바닥(high 높이)의 자리
 func floor_at(at: Vector2, high: float = 0.0) -> Vector2:
 	var line := ray(at)
@@ -857,6 +890,8 @@ func tap(at: Vector2) -> void:
 			go(spot)
 			return
 	if airborne():
+		return
+	if _call_on(_person_at(at)):
 		return
 	if not deck.is_empty():
 		var up := floor_at(at, deck["high"])

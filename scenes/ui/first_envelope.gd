@@ -14,9 +14,13 @@ const SKIN := Crayon.SKIN
 
 
 ## 봉투와 그 옆의 글: 제목, 보낸 이, 받는 이. post 는 첫 편지, wide 는 이 줄 전체의 폭
-static func beside(post: Dictionary, place_name: String, wide: float) -> Control:
+## take 를 주면 봉투 그림을 눌러도 그 일을 한다. 단추에 적힌 '가방에 넣기'와 같다
+static func beside(post: Dictionary, place_name: String, wide: float, take := Callable()) -> Control:
 	var line := Ui.row(28)
-	line.add_child(new())
+	var envelope: Control = new()
+	if take.is_valid():
+		envelope.press_for(take)
+	line.add_child(envelope)
 	var words := Ui.column(6)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var room := wide - WIDE.x - 42.0
@@ -33,6 +37,22 @@ func _init() -> void:
 	custom_minimum_size = WIDE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## 손가락으로 종이를 굴리다 뗀 것은 누른 것으로 치지 않는다
+func press_for(take: Callable) -> void:
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var from := [Vector2.INF]
+	gui_input.connect(func(event: InputEvent) -> void:
+		if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+			return
+		if event.pressed:
+			from[0] = event.global_position
+		elif from[0] != Vector2.INF and from[0].distance_to(event.global_position) < 14.0:
+			from[0] = Vector2.INF
+			take.call()
+	)
 
 
 func _draw() -> void:
