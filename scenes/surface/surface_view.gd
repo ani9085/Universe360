@@ -1226,12 +1226,20 @@ func _reach_top() -> void:
 
 
 ## 그림 엽서에 담을 사진을 찍는다. 찍는 몇 장 동안만 하늘을 사진기에 맡긴다. view: far 행성 전체, near 주인공 곁
+## 사진은 남에게 보내는 것이다. 착륙장의 도장에 직접 적은 이름이 있으면 찍는 동안만 낱말 이름으로 바꾸어 쓴다
 func take_photo(view: String, turn: float, size: Vector2i) -> Image:
+	while posing:                         # 덮은 엽서의 사진을 아직 찍는 중이면 기다린다
+		await get_tree().process_frame
+	posing = true
+	var own: bool = _place == Own.PLANET
+	if own:
+		await world.pad.wear(Own.public_name(_session.state()["home"]))
 	var lens: Node3D = Lookout.new().setup(world, walker.hero, walker.walls)
 	add_child(lens)
-	posing = true
 	walker.camera.make_current()
 	var image: Image = await lens.photograph(view, turn, size)
+	if own:
+		world.pad.wear(Own.name_of(_session.state()["home"]))
 	posing = false
 	lens.queue_free()
 	return image

@@ -160,8 +160,11 @@ static func moon_days(home: Dictionary, index: int) -> float:
 
 static func name_of(home: Dictionary) -> String:
 	var typed := str(home.get("name", ""))
-	if not typed.is_empty():
-		return typed
+	return typed if not typed.is_empty() else public_name(home)
+
+
+## 남에게 보이는 이름. 직접 적은 이름은 빼고 고른 낱말로만 읽는다
+static func public_name(home: Dictionary) -> String:
 	var read := Nicknames.read(int(home.get("words", -1)))
 	return read if not read.is_empty() else Say.t("아직 이름 없는 행성")
 

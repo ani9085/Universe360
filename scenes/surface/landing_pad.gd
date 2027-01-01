@@ -7,7 +7,11 @@ const PadShader := preload("res://scenes/surface/shaders/pad.gdshader")
 const RADIUS := 10.8
 const PIXELS := 1024
 
+var reads := ""                    ## 지금 도장에 둘러 쓰인 이름
+
 var _paint: ShaderMaterial
+var _marks: Dictionary = {}        ## 이름 → 굳힌 도장
+var _wants := ""
 
 
 func setup(place_name: String) -> void:
@@ -18,8 +22,20 @@ func setup(place_name: String) -> void:
 	_paint.set_shader_parameter("radius", RADIUS)
 	body.material_override = _paint
 	add_child(body)
-	if DisplayServer.get_name() != "headless":
-		_print_mark(place_name)
+	wear(place_name)
+
+
+## 도장에 다른 이름을 둘러 쓴다. 한 번 굳힌 이름은 바로 바뀐다
+func wear(place_name: String) -> void:
+	_wants = place_name
+	if not _marks.has(place_name):
+		if DisplayServer.get_name() != "headless":
+			await _print_mark(place_name)
+		if _wants != place_name or not is_inside_tree():
+			return                        # 굳히는 사이에 다른 이름을 달라고 했다
+	if _marks.has(place_name):
+		_paint.set_shader_parameter("mark", _marks[place_name])
+	reads = place_name
 
 
 ## 가장자리가 둥근 판. 한가운데가 y=0.55
@@ -70,7 +86,7 @@ func _print_mark(place_name: String) -> void:
 		return
 	var image := view.get_texture().get_image()
 	image.generate_mipmaps()
-	_paint.set_shader_parameter("mark", ImageTexture.create_from_image(image))
+	_marks[place_name] = ImageTexture.create_from_image(image)
 	view.queue_free()
 
 
