@@ -81,6 +81,7 @@ const Args := preload("res://src/dev/args.gd")
 
 const TOAST_LOG_KINDS := {"GOAL": "good", "UPGRADE": "good", "AUTO_BUILD": "good", "LEVEL": "warm", "HELP": "warm"}
 const AWAY_NEWS_TICKS := 300          ## 떠나 있는 기지의 소식은 이만큼 띄엄띄엄 알린다.
+const TELL_MOST := 2                  ## 읽다 만 쪽지는 여기까지만 다시 띄운다
 const SLOW_FPS := 26.0                ## 이보다 느린 화면이
 const SLOW_SECONDS := 8.0             ## 이만큼 이어지면 가볍게 그리는 길을 알려 준다.
 const COMMAND_SOUNDS := {"TRAVEL": "launch", "LAND": "arrive", "BUILD": "build", "GREET": "friend", "GIFT": "friend",
@@ -435,6 +436,7 @@ func news(message: String, kind: String = "info") -> void:
 ## 똑같은 소식이 이미 기다리고 있으면 한 번만 알린다.
 func _wait_turn(slip: Array) -> void:
 	if slip not in _late_toasts:
+		_toasts.anew(slip[0])
 		_late_toasts.append(slip)
 
 
@@ -445,8 +447,9 @@ func _forget(words: String) -> void:
 
 ## 놀이나 지도로 넘어가면 앞서 한 일의 대답(받은 친밀도와 연료)은 지난 일이다. 저 혼자 온 소식(편지, 친구)만 남긴다.
 ## 화성에서 공방 놀이를 마치자 그 전에 고친 바퀴 이야기가 떴다(2027-01-01, 일곱 번째 심사).
+## 저 혼자 온 소식도 한 번 떴던 것은 두고 간다. 다음 놀이까지 끝낸 뒤 지도에 앞의 탱크 소식이 또 떴다(여덟 번째 심사). 편지가 왔다는 말만 다시 한다.
 func _forget_answers() -> void:
-	_late_toasts = _late_toasts.filter(func(slip: Array) -> bool: return slip[1] != "good")
+	_late_toasts = _late_toasts.filter(func(slip: Array) -> bool: return slip[1] == "letter" or (slip[1] != "good" and _toasts.times(slip[0]) == 0))
 
 
 ## 결과 종이에 이미 적은 말이다. 종이를 접고 그대로 받으면 쪽지로 되풀이하지 않는다
@@ -456,7 +459,7 @@ func told_on_paper(message: String) -> void:
 
 ## 떠 있다가 거둔 쪽지는 기다리던 것보다 먼저 온 것이라 앞에 선다.
 func _put_off(slips: Array) -> void:
-	_late_toasts = slips + _late_toasts.filter(func(slip: Array) -> bool: return slip not in slips)
+	_late_toasts = slips.filter(func(slip: Array) -> bool: return _toasts.times(slip[0]) < TELL_MOST) + _late_toasts.filter(func(slip: Array) -> bool: return slip not in slips)
 
 
 ## 화면이 오래 뚝뚝 끊기면 가볍게 그리는 길이 있다고 한 번만 알려 준다.
