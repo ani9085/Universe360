@@ -7,6 +7,7 @@ uniform vec3 print : source_color = vec3(0.157, 0.357, 0.604);
 uniform vec3 pale : source_color = vec3(0.90, 0.95, 0.98);
 uniform vec3 red : source_color = vec3(0.78, 0.204, 0.16);
 uniform float open = 1.0;
+uniform float clear : hint_range(0.0, 1.0) = 0.0;        // 시선을 가리면 1 쪽으로 간다(see_through.gd)
 
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
@@ -24,5 +25,5 @@ void fragment() {
 	vec3 inside = mix(paper, print, mark * 0.6 * smoothstep(0.02, 0.5, r));
 	inside = mix(inside, vec3(1.0, 0.93, 0.78) * 1.4, smoothstep(0.30, 0.0, r));
 	ALBEDO = r > 0.84 ? stripe : inside;
-	ALPHA *= smoothstep(rim, rim - 0.02, r);          // 곱해야 주인공을 가릴 때 비쳐 보이게(transparency) 할 수 있다
+	ALPHA *= smoothstep(rim, rim - 0.02, r) * (1.0 - clear);          // 곱해야 주인공을 가릴 때 비쳐 보이게(transparency) 할 수 있다
 }

@@ -6,6 +6,8 @@ const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
 const Route := preload("res://scenes/surface/route.gd")
 const WorldScene := preload("res://scenes/surface/world_scene.gd")
 const WorldLooks := preload("res://scenes/surface/world_looks.gd")
+const Clay := preload("res://scenes/common/clay.gd")
+const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const Footprint := preload("res://scenes/common/footprint.gd")
 const Company := preload("res://scenes/surface/company.gd")
 const Neighbours := preload("res://scenes/surface/neighbours.gd")
@@ -38,6 +40,79 @@ static func run(t: RefCounted) -> void:
 	_step_aside(t)
 	_out_of_woods(t)
 	_round_dancer(t)
+	_trees_stay(t)
+
+
+## 카메라를 가리는 나무가 땅속으로 들어갔다 나오는 것처럼 보였다. 비쳐 보이는 동안에도 크기와 자리는 그대로여야 한다.
+static func _trees_stay(t: RefCounted) -> void:
+	t.suite("surface — 시선을 가리는 나무와 집은 제자리에서 비쳐 보인다")
+	for place: String in ["sol.earth", "sol.mars", "sol.uranus"]:
+		var game: RefCounted = t.session(360, false)
+		t.teleport(game, place)
+		var land: Dictionary = game.state()["colonies"][place]
+		var world := WorldScene.new()
+		world.build(place, {"catalog": game.catalog, "ephemeris": game.ephemeris, "jd": game.current_jd()},
+				{"seed": land["seed"], "version": land["generator_version"], "deposits": land["deposits"]})
+		var homes: Array = world._huts.map(func(hut: Dictionary) -> Dictionary: return hut["item"])
+		var trees: Array = world._props.filter(func(item: Dictionary) -> bool: return item["size"] > 2.0 and item not in homes)
+		t.ok(homes.size() > 0 and trees.size() > 3, "%s에 견주어 볼 집 %d채와 나무 %d그루" % [place, homes.size(), trees.size()])
+		for item: Dictionary in homes.slice(0, 2) + trees.slice(0, 4):
+			var name_ := "%s의 %s %s" % [place, "집" if item in homes else "나무", item["flat"]]
+			var up: Vector3 = (item["foot"] as Vector3).normalized()
+			var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.8 else Vector3.UP).normalized()
+			var heart: Vector3 = (item["foot"] + item["top"]) * 0.5
+			var far := float(item["wide"]) + 9.0
+			var eye := heart + side * far
+			var moved := 0
+			for step: int in range(40):
+				world.part_view(eye, [heart - side * far], 1.0 / 60.0)
+				moved += int(not _stands(item))
+			t.eq(moved, 0, "%s: 비쳐 보이는 동안 줄거나 옮겨 가지 않는다" % name_)
+			var ghost: Node3D = item.get("ghost")
+			t.ok(ghost != null and is_equal_approx((ghost.get_child(0) as MeshInstance3D).transparency, SeeThrough.CLEAR), "%s: 시선을 가리면 비쳐 보인다" % name_)
+			for step: int in range(40):
+				world.part_view(eye, [eye + side * 5.0], 1.0 / 60.0)
+				moved += int(not _stands(item))
+			t.ok(moved == 0 and item.get("ghost") == null and _stands(item), "%s: 비켜나면 본디 모습으로 돌아온다" % name_)
+			# 시선이 경계를 아주 조금 넘나들어도 깜빡거리지 않는다
+			var turns := 0
+			var was: bool = item["hides"]
+			var along := up.cross(side)
+			for step: int in range(60):
+				var aside := along * (float(item["wide"]) + WorldScene.ASIDE + (0.25 if step % 2 == 0 else -0.25))
+				world.part_view(eye + aside, [heart - side * far + aside], 0.11)
+				turns += int(bool(item["hides"]) != was)
+				was = item["hides"]
+			t.ok(turns <= 1, "%s: 경계에서 %d번 바뀐다" % [name_, turns])
+			world.part_view(up * PlanetMap.radius * 9.0, [], 1.0)
+		# 휴대폰의 그리기 방식에서는 짝 재질로 갈아입어야 비친다. 짝이 없는 재질이 섞이면 그 조각만 눈앞을 가린다.
+		for node: Node3D in world.homes.map(func(one: Dictionary) -> Node3D: return one["node"]) + ([world.symbol] if world.symbol != null else []):
+			for skin: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+				var solid := skin.material_override
+				SeeThrough._dress(skin, SeeThrough.CLEAR)
+				t.ok(skin.material_override != solid, "%s의 %s/%s: 비치는 짝 재질이 있다" % [place, node.name, skin.name])
+				SeeThrough._dress(skin, 0.0)
+				t.ok(skin.material_override == solid, "%s의 %s/%s: 본디 재질로 돌아온다" % [place, node.name, skin.name])
+		# 별길을 달리는 동안 치운 집은 달리기가 끝나면 돌아오고, 그 뒤에도 비쳐 보인다
+		var home: Dictionary = homes[0]
+		var road := RefCounted.new()
+		var at: Vector3 = (home["foot"] as Vector3).normalized()
+		world.show_lap(at.cross(Vector3.RIGHT if absf(at.x) < 0.8 else Vector3.UP).normalized(), road)
+		t.ok(home["gone"], "%s: 길에 걸리는 집을 치운다" % place)
+		world.hide_lap(road)
+		t.ok(not home["gone"] and _stands(home), "%s: 달리기가 끝나면 집이 제자리에 있다" % place)
+		world.free()
+
+
+## 비치는 동안 따로 세운 모형이 본디 크기로 제자리에 있는가. 묶음에 그려진 크기는 창이 있어야 잴 수 있어 smoke 의 _trees_stay 가 본다.
+static func _stands(item: Dictionary) -> bool:
+	var ghost: Node3D = item.get("ghost")
+	if ghost == null:
+		return true
+	for index: int in range(item["refs"].size()):
+		if not (ghost.get_child(index) as Node3D).transform.is_equal_approx(item["refs"][index][2]):
+			return false
+	return ghost.transform == Transform3D.IDENTITY
 
 
 ## 뜀의 길이가 달라도 마지막 한 박자 안에 누른 한 번만 받는다. 대화와 춤으로 넘어가면 버린다.

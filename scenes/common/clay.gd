@@ -3,6 +3,7 @@ extends RefCounted
 
 const DIR := "res://assets/models/%s.res"
 const CLAY_SHADER := preload("res://scenes/common/shaders/clay.gdshader")
+const CLEAR_SHADER := preload("res://scenes/common/shaders/clay_clear.gdshader")
 const BUBBLE_SHADER := preload("res://scenes/common/shaders/bubble.gdshader")
 
 static var _bundles: Dictionary = {}
@@ -60,6 +61,37 @@ static func prop(name: String) -> Node3D:
 
 static func to_vector(value: Array) -> Vector3:
 	return Vector3(value[0], value[1], value[2])
+
+
+## 모습은 같고 비치게 할 수 있는 짝 재질. 점토는 비치는 그림 코드가 따로 있고, 유리와 빛무리처럼 본디 비치는 것은 제 코드에 clear 가 있다.
+## 둘 다 아니면 null.
+static func clear_twin(solid: Material) -> Material:
+	if solid is ShaderMaterial:
+		var shader := (solid as ShaderMaterial).shader
+		var names: Array = shader.get_shader_uniform_list().map(func(uniform: Dictionary) -> String: return uniform["name"])
+		if shader != CLAY_SHADER and not names.has("clear"):
+			return null
+		var twin := ShaderMaterial.new()
+		twin.shader = CLEAR_SHADER if shader == CLAY_SHADER else shader
+		for uniform: String in names:
+			var value: Variant = (solid as ShaderMaterial).get_shader_parameter(uniform)
+			if value != null:
+				twin.set_shader_parameter(uniform, value)
+		return twin
+	if solid is StandardMaterial3D:
+		var twin: StandardMaterial3D = solid.duplicate()
+		if twin.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			twin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		return twin
+	return null
+
+
+## 짝 재질을 얼마나 비치게 할지(0 그대로, 1 안 보임).
+static func set_clear(twin: Material, solid: Material, amount: float) -> void:
+	if twin is ShaderMaterial:
+		(twin as ShaderMaterial).set_shader_parameter("clear", amount)
+	else:
+		(twin as StandardMaterial3D).albedo_color.a = (solid as StandardMaterial3D).albedo_color.a * (1.0 - amount)
 
 
 ## 꽃과 갈대를 헤치고 선 이들 [Vector4(자리, 몸 너비 m)]. 여덟까지만 본다.

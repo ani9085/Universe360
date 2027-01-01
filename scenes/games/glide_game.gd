@@ -4,6 +4,7 @@ extends "res://scenes/games/game_sheet.gd"
 ## 날개 학교의 첫 수업이다. 처음 세 고리에서 떠오르기, 내려오기, 옆으로 가기를 하나씩 익힌다. 배운 솜씨로 치르는 시험이 뗏목 착륙(wingrun)이다.
 
 const PlanetMap := preload("res://scenes/surface/planet_projection.gd")
+const SeeThrough := preload("res://scenes/surface/see_through.gd")
 const SPEED := 23.0                       ## 앞으로 나는 빠르기(m/s)
 const RISE := 7.6
 const SINK := -4.0
@@ -94,6 +95,7 @@ func _place_hoops() -> void:
 			high = [23.0, 12.0, 15.0][number]
 		var hoop := _make_hoop()
 		stage.props.add_child(hoop)
+		SeeThrough.ready_twin(stage.props, hoop.mesh, hoop.material_override)
 		var along := TAU * (number + 1.25) / (count + 1.75)
 		high = minf(maxf(high, _ground(along, side) + _radius + 3.0), HIGH - 3.0)
 		hoop.global_transform = Transform3D(_frame(along, side).scaled(Vector3.ONE * _radius), _spot(along, side, high))
@@ -243,7 +245,7 @@ func _check_hoops(before: float) -> void:
 			if not Settings.value("calm"):
 				var tween := node.create_tween()
 				tween.tween_property(node, "scale", node.scale * 1.35, 0.35).set_ease(Tween.EASE_OUT)
-				tween.parallel().tween_property(node, "transparency", 1.0, 0.35)
+				tween.parallel().tween_method(func(amount: float) -> void: SeeThrough.paint(node, amount), 0.0, 1.0, 0.35)
 		else:
 			hoop["state"] = -1
 			pop(_missed_by(_side - float(hoop["side"]), _high - float(hoop["high"])), stage.camera.unproject_position(_spot(_along, _side, _high)) + Vector2(0, -150), Ui.PAPER, 42)

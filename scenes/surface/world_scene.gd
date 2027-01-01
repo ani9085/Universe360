@@ -95,7 +95,7 @@ var clear_sky := 0.0             ## 1 이면 구름과 안개를 걷어 낸 하�
 var bodies: Array = []           ## 하늘에 뜬 천체 [{node, way, degrees}]
 var _soil: ShaderMaterial        ## 땅의 재질
 var _lap_by: Object
-var _huts: Array = []            ## 딸린 집 [{way, radius, refs: [[묶음, 번호, 제자리]]}]. 길을 빌린 놀이가 잠깐 치운다
+var _huts: Array = []            ## 딸린 집 [{way, radius, item: _props 의 그 집, away}]. 길을 빌린 놀이가 잠깐 치운다(away)
 var ring_up := Vector3.ZERO      ## 고리에 선 마을에서 고리 판의 위쪽. 다른 곳은 0
 
 var _rings: int = MESH[0]
@@ -119,8 +119,8 @@ var _clouds: Node3D
 var _motes: CPUParticles3D
 var _batches: Array = []       ## [{node, way}] 지평선 너머면 감춘다
 var _cell_items: Dictionary = {}     ## 칸 번호 → 그 칸에 심은 것들
-var _props: Array = []               ## 심은 나무와 돌 {transform, flat, size, refs, foot, top, wide, shown, hidden, gone}
-var _moving: Array = []              ## 지금 움츠리거나 자라는 것들
+var _props: Array = []               ## 심은 나무와 돌 {transform, flat, size, refs, foot, top, wide, clear, hides, gone}. refs: [[묶음, 번호, 제자리, 묶음을 그리는 노드], …]
+var _fading: Array = []              ## 지금 비쳐 보이거나 비침이 걷히는 것들
 var _part_wait := 0.0
 var _spinners: Array = []            ## 상징물에서 도는 조각 [조각, 1초에 도는 각]
 var _swayers: Array = []             ## 바람에 흔들리는 조각(방패연)
@@ -1263,7 +1263,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 				groups[key] = []
 			if size > 1.4 and _before_camera(flat):
 				continue
-			groups[key].append({"transform": seated[0], "flat": flat, "size": size, "refs": [], "shown": 1.0, "hidden": false, "gone": false})
+			groups[key].append({"transform": seated[0], "flat": flat, "size": size, "refs": [], "clear": 0.0, "hides": false, "gone": false})
 	_add_cottages(groups)
 	_cover_ground(random, keep_out)
 	for key: String in groups:
@@ -1286,10 +1286,13 @@ func _scatter(seed: int, deposits: Array) -> void:
 			var hut: bool = model == str(look["house"])
 			var pivots: Dictionary = bundle["rig"].get("pivots", {})
 			var shift := Clay.to_vector(pivots[part]) if pivots.has(part) else Vector3.ZERO
-			for index: int in range(items.size()):
-				many.set_instance_transform(index, (items[index]["transform"] as Transform3D).translated_local(shift) if hut else items[index]["transform"])
-				items[index]["refs"].append([many, index, many.get_instance_transform(index)] if hut else [many, index])
 			var node := MultiMeshInstance3D.new()
+			for index: int in range(items.size()):
+				var full: Transform3D = items[index]["transform"]
+				if hut:
+					full = full.translated_local(shift)
+				many.set_instance_transform(index, full)
+				items[index]["refs"].append([many, index, full, node])
 			node.multimesh = many
 			var kind: String = bundle["materials"][part]
 			node.material_override = Clay.material("soft" if model in SOFT and kind == "clay" else kind)
@@ -1299,6 +1302,7 @@ func _scatter(seed: int, deposits: Array) -> void:
 				node.set_instance_shader_parameter("tint", Color(str(look["house_tint"])).lerp(Color.WHITE, 0.3))
 			node.name = model
 			add_child(node)
+			SeeThrough.ready_twin(self, many.mesh, node.material_override)
 			_batches.append({"node": node, "way": FACETS[facet]})
 		if model in SOFT or model == str(look["house"]):
 			continue
@@ -1306,6 +1310,8 @@ func _scatter(seed: int, deposits: Array) -> void:
 			_block(model, item["transform"], item["size"], float(item["size"]) <= 2.6 or model not in BIG, item)
 
 
+const ASIDE := 0.3            ## 시선에서 이만큼(m) 안에 들면 비쳐 보인다. 넓히면 가리지도 않는 나무가 미리 비친다
+const FAR_ASIDE := 0.9        ## 비친 것은 이만큼 벗어나야 돌아온다
 const SOFT: Array = ["flowers", "glowgrass", "reed"]        ## 막지 않는다. 지나가면 옆으로 눕는다
 const BIG: Array = ["swirltree", "pencilstub", "tree", "redrock", "moonrock", "crackrock", "searock", "tholin", "iceshard", "uptree", "papertree", "pagetree", "icechunk",
 		"stonearch", "giantcap", "bigcoral", "icespire", "cloudtower", "lavaspout", "silvertree", "snowfir", "stonecairn", "balloontree", "mulberry", "haystack", "persimmon", "trumpetflower"]
@@ -1335,7 +1341,7 @@ func _add_cottages(groups: Dictionary) -> void:
 		if not groups.has(key):
 			groups[key] = []
 		var at: Transform3D = seat(str(look["house"]), flat, 0.0, house["door"], 0.0, house["size"])[0]
-		var item := {"transform": at, "flat": flat, "size": house["size"], "refs": [], "shown": 1.0, "hidden": false, "gone": false}
+		var item := {"transform": at, "flat": flat, "size": house["size"], "refs": [], "clear": 0.0, "hides": false, "gone": false}
 		groups[key].append(item)
 		var from := clear_spots.size()
 		_block(str(look["house"]), at, float(house["size"]))
@@ -1343,7 +1349,7 @@ func _add_cottages(groups: Dictionary) -> void:
 		for spot: Dictionary in clear_spots.slice(from):
 			spot["hut"] = true
 			wide = maxf(wide, float(spot["radius"]))
-		_huts.append({"way": PlanetMap.normal_at(flat.x, flat.y), "radius": wide, "refs": item["refs"]})
+		_huts.append({"way": PlanetMap.normal_at(flat.x, flat.y), "radius": wide, "item": item, "away": false})
 
 
 ## 발치의 풀포기·조약돌·얼음 조각. 몇 개씩 모여 난다.
@@ -1445,19 +1451,46 @@ func _note_prop(item: Dictionary, shape: AABB) -> void:
 		_cell_items[number].append(item)
 
 
-static func _resize(item: Dictionary, share: float) -> void:
-	item["shown"] = share
-	var full: Transform3D = item["transform"]
-	var now := Transform3D(full.basis * maxf(share, 0.0001), full.origin)
-	for spot: Array in item["refs"]:
-		(spot[0] as MultiMesh).set_instance_transform(spot[1], now)
+## 묶어 그린 것 하나를 제자리에 세우거나(stands) 묶음에서 뺀다. 천천히 줄이면 땅속으로 들어가는 것처럼 보이므로 늘 한 번에 한다.
+static func _stand(refs: Array, stands: bool) -> void:
+	for spot: Array in refs:
+		var full: Transform3D = spot[2]
+		(spot[0] as MultiMesh).set_instance_transform(spot[1], full if stands else Transform3D(full.basis * 0.0001, full.origin))
+
+
+## 심은 것 하나를 얼마나 비쳐 보이게 할지. 묶음은 한 그루만 비치게 할 수 없어, 비치는 동안만 같은 자리에 같은 모형을 따로 세운다.
+func _see_past(item: Dictionary, clear: float) -> void:
+	item["clear"] = clear
+	var ghost: Node3D = item.get("ghost")
+	if clear <= 0.0:
+		if ghost != null:
+			ghost.queue_free()
+			item.erase("ghost")
+			_stand(item["refs"], not item["gone"])
+		return
+	if ghost == null:
+		ghost = Node3D.new()
+		for spot: Array in item["refs"]:
+			var crowd: MultiMeshInstance3D = spot[3]
+			var skin := MeshInstance3D.new()
+			skin.mesh = (spot[0] as MultiMesh).mesh
+			skin.material_override = crowd.material_override
+			skin.cast_shadow = crowd.cast_shadow
+			var tint: Variant = crowd.get_instance_shader_parameter("tint")
+			if tint != null:
+				skin.set_instance_shader_parameter("tint", tint)
+			skin.transform = spot[2]
+			ghost.add_child(skin)
+		add_child(ghost)
+		item["ghost"] = ghost
+		_stand(item["refs"], false)
+	SeeThrough.paint(ghost, clear)
 
 
 ## 시설을 지은 칸의 나무와 돌을 치운다.
 func clear_cell(number: int) -> void:
 	for item: Dictionary in _cell_items.get(number, []):
-		item["gone"] = true
-		_resize(item, 0.0)
+		_clear(item)
 	_cell_items.erase(number)
 
 
@@ -1479,7 +1512,13 @@ func clear_band(from: Vector2, to: Vector2, radius: float) -> void:
 func _clear(item: Dictionary) -> void:
 	if not item["gone"]:
 		item["gone"] = true
-		_resize(item, 0.0)
+		_see_past(item, 0.0)
+		_stand(item["refs"], false)
+
+
+func _put_back(item: Dictionary) -> void:
+	item["gone"] = false
+	_stand(item["refs"], true)
 
 
 ## 내 행성에서 놓아 둔 물건 자리의 나무와 돌을 치우고, 물건을 거둔 자리에는 되돌려 놓는다. spots: [{flat, radius}]
@@ -1500,8 +1539,7 @@ func make_room(spots: Array) -> void:
 			_clear(item)
 		elif not away and item.get("lent", false):
 			item["lent"] = false
-			item["gone"] = false
-			_resize(item, 1.0)
+			_put_back(item)
 
 
 ## 행성을 한 바퀴 도는 길을 땅에 그리고 그 위의 것들을 치운다. axis 는 길이 도는 축, by 는 길을 빌린 놀이.
@@ -1509,18 +1547,14 @@ func make_room(spots: Array) -> void:
 func show_lap(axis: Vector3, by: Object) -> void:
 	_lap_by = by
 	_soil.set_shader_parameter("lap", axis)
+	for hut: Dictionary in _huts:
+		if not hut["item"]["gone"] and absf(asin(clampf((hut["way"] as Vector3).dot(axis), -1.0, 1.0))) * PlanetMap.radius < 11.0 + float(hut["radius"]):
+			hut["away"] = true
+			_clear(hut["item"])
 	for item: Dictionary in _props:
 		var way := PlanetMap.normal_at(item["flat"].x, item["flat"].y)
 		if absf(asin(clampf(way.dot(axis), -1.0, 1.0))) * PlanetMap.radius < 11.0 + minf(float(item["wide"]), 5.0):
 			_clear(item)
-	for hut: Dictionary in _huts:
-		_tuck(hut, absf(asin(clampf((hut["way"] as Vector3).dot(axis), -1.0, 1.0))) * PlanetMap.radius < 11.0 + float(hut["radius"]))
-
-
-func _tuck(hut: Dictionary, away: bool) -> void:
-	for spot: Array in hut["refs"]:
-		var full: Transform3D = spot[2]
-		(spot[0] as MultiMesh).set_instance_transform(spot[1], Transform3D(full.basis * 0.0001, full.origin) if away else full)
 
 
 ## 빌린 놀이가 끝나면 길을 지운다. 그사이 다른 놀이가 빌렸으면 그대로 둔다.
@@ -1529,32 +1563,36 @@ func hide_lap(by: Object) -> void:
 		_lap_by = null
 		_soil.set_shader_parameter("lap", Vector3.ZERO)
 		for hut: Dictionary in _huts:
-			_tuck(hut, false)
+			if hut["away"]:
+				hut["away"] = false
+				_put_back(hut["item"])
 
 
-## 카메라와 인형들(ends) 사이를 가리는 나무와 바위를 잠깐 움츠린다. 비켜나면 다시 자란다.
+## 카메라와 인형들(ends) 사이를 가리는 나무와 바위와 딸린 집을 잠깐 비쳐 보이게 한다. 크기와 자리는 바꾸지 않는다.
+## 한 번 비친 것은 조금 더 비켜나야 돌아온다. 경계에 걸린 것이 깜빡거리지 않게 하려는 것이다.
 func part_view(eye: Vector3, ends: Array, delta: float) -> void:
 	_part_wait -= delta
 	if _part_wait <= 0.0:
 		_part_wait = 0.1
 		for item: Dictionary in _props:
 			var hides := false
+			var spare := FAR_ASIDE if item["hides"] else ASIDE
 			var foot: Vector3 = item["foot"]
 			if not item["gone"] and foot.distance_squared_to(eye) < 8100.0:
 				for end: Vector3 in ends:
-					if SeeThrough.between(foot, item["top"], eye, end, float(item["wide"]) + 1.0):
+					if SeeThrough.between(foot, item["top"], eye, end, float(item["wide"]) + spare):
 						hides = true
 						break
-			if hides != bool(item["hidden"]):
-				item["hidden"] = hides
-				if item not in _moving:
-					_moving.append(item)
-	for index: int in range(_moving.size() - 1, -1, -1):
-		var item: Dictionary = _moving[index]
-		var goal := 0.0 if item["hidden"] or item["gone"] else 1.0
-		_resize(item, move_toward(float(item["shown"]), goal, delta * 5.0))
-		if is_equal_approx(float(item["shown"]), goal):
-			_moving.remove_at(index)
+			if hides != bool(item["hides"]):
+				item["hides"] = hides
+				if item not in _fading:
+					_fading.append(item)
+	for index: int in range(_fading.size() - 1, -1, -1):
+		var item: Dictionary = _fading[index]
+		var goal := SeeThrough.CLEAR if item["hides"] and not item["gone"] else 0.0
+		_see_past(item, move_toward(float(item["clear"]), goal, delta * SeeThrough.PACE))
+		if is_equal_approx(float(item["clear"]), goal):
+			_fading.remove_at(index)
 
 
 # ───────────────────────── 분위기 ─────────────────────────
