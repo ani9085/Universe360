@@ -35,6 +35,8 @@ var _marks_now: Array = []
 var _caught := 0
 var _years := 0
 var _off := INF
+var _hasty := 0                            ## 집을 돌을 다 집기 전에 떨어진 횟수
+var _fumbled := 0                          ## 다 집고도 받는 때를 놓친 횟수
 
 
 func info() -> Dictionary:
@@ -45,7 +47,7 @@ func info() -> Dictionary:
 		"keys": [],
 		"why_title": Say.t("공깃돌 다섯 알의 이름은 어디서 왔을까요?"),
 		"why": Say.t("천왕성의 큰 달 다섯이에요. 다른 행성의 달은 신화에서 이름을 많이 빌렸는데, 천왕성의 달은 셰익스피어와 포프의 작품에서 빌렸어요. 돌이 지구보다 조금 천천히 떨어진 것도 느꼈나요? 천왕성의 중력은 지구의 열 가운데 아홉쯤이에요."),
-		"lines": {3: Say.t("손이 보이지 않을 만큼 빨랐어요! 이불 마을의 공기 왕이에요."), 2: Say.t("다섯 알이 손에 착착 붙었어요. 뒹굴이들도 잠이 깼어요."), 1: Say.t("돌이 자꾸 데구루루 굴러갔죠? 높이 던지면 훨씬 쉬워져요.")},
+		"lines": {3: Say.t("손이 보이지 않을 만큼 빨랐어요! 이불 마을의 공기 왕이에요."), 2: Say.t("다섯 알이 손에 착착 붙었어요. 뒹굴이들도 잠이 깼어요."), 1: Say.t("돌이 자꾸 데구루루 굴러갔죠? 뒹굴이들도 처음에는 그랬대요.")},
 	}
 
 
@@ -77,6 +79,8 @@ func prepare() -> void:
 	_level = 0
 	_step = 0
 	_misses = 0
+	_hasty = 0
+	_fumbled = 0
 	_slips = 0
 	_marks_now = []
 	_caught = 0
@@ -245,6 +249,10 @@ func _miss() -> void:
 	_state = "missed"
 	_clock = 0.0
 	_misses += 1
+	if _picked.size() < _need():
+		_hasty += 1
+	else:
+		_fumbled += 1
 	_slips += 1
 	Sfx.play("miss")
 	pop(Say.t("데구루루…"), stage.on_screen(HOME + Vector3(0, 2.2, 0)), Ui.PAPER, 44)
@@ -411,6 +419,21 @@ func _after_landing() -> void:
 		_marks_now.append(2 if _years >= 4 else 1)
 		pips(COURSE.size() + 1, _marks_now)
 		finish_play(3 if _misses <= 2 and _years >= 4 else (2 if _misses <= 5 else 1))
+
+
+## 어디까지 갔고, 다음에는 무엇 하나를 바꿔 보면 되는지.
+## 첫 판과 네 알 집기까지 간 판의 결과가 똑같이 적혀서 나아진 줄 몰랐다(2027-01-01, 아홉 번째 심사)
+func result_tip() -> String:
+	var reached := Say.t("이번에는 %d단까지 갔어요.") % (_level + 1)
+	if _level >= COURSE.size():
+		reached = Say.t("꺾기에서 %d년을 얻었어요.") % _years if _years > 0 else Say.t("이번에는 마지막 꺾기까지 갔어요.")
+	if _earned >= 3:
+		return reached
+	if _years > 0:
+		return Say.tight(reached + " " + (Say.t("두 번까지만 놓치면 별 셋이에요.") if _misses > 2 else Say.t("꺾기에서 네 알을 받으면 별 셋이에요.")))
+	if _hasty >= _fumbled and _level < COURSE.size():
+		return Say.tight(reached + " " + Say.t("다음에는 힘을 더 모아 높이 던져 봐요."))
+	return Say.tight(reached + " " + Say.t("다음에는 돌이 손에 닿는 순간에 눌러 봐요."))
 
 
 # ───────────────────────── 손과 돌 ─────────────────────────

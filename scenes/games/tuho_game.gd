@@ -295,6 +295,10 @@ func _next() -> void:
 
 
 ## 항아리가 지나갈 자리에 누운 화살을 치운다
+func result_tip() -> String:
+	return Say.t("모두 %d점이에요. %d점이면 별 셋이에요.") % [_points[0], Yard.Tuho.GOALS[tier]] if _earned < 3 else ""
+
+
 func _tidy() -> void:
 	for dart: Node3D in _fallen:
 		var gone := dart.create_tween()

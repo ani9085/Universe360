@@ -48,6 +48,13 @@ func info() -> Dictionary:
 	}
 
 
+## 부서졌을 때만. 별 하나여도 지난번보다 얼마나 더 떼었는지 보인다
+func result_tip() -> String:
+	if _state != "broken" or _path.is_empty():
+		return ""
+	return Say.t("모양의 %d%%까지 떼어 냈어요.") % int(100.0 * (1.0 - float(_left) / _path.size()))
+
+
 func prepare() -> void:
 	sit_beside_board()
 	if _pits.is_empty():

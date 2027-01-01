@@ -1568,8 +1568,10 @@ func _wait_for_rest(delta: float) -> void:
 
 
 ## 결과 종이에 덧붙이는 한마디. 틀린 까닭을 알려 줄 수 있는 놀이가 바꿔 쓴다.
+## 따로 정하지 않은 놀이는 위쪽 점수표에서 꼭 맞힌 횟수를 읽어, 별 수가 같아도 나아진 것이 보이게 한다.
 func result_tip() -> String:
-	return ""
+	var clean := _marks.count(2)
+	return Say.t("%d번 가운데 %d번은 꼭 맞았어요.") % [_pip_total, clean] if _earned < 3 and clean > 0 and _pip_total > 2 else ""
 
 
 func _home_words() -> String:
