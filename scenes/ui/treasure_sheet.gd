@@ -27,7 +27,7 @@ func setup_treasure(main: Node, place: String, fresh: bool = false) -> void:
 	side.add_child(Ui.para(Say.t("이야기는 진짜예요. 상자에 든 것은 이웃이 본떠 만든 모형이고, 보물 지도는 상상이에요.") if Treasures.is_thing(place)
 			else Say.t("이야기는 진짜예요. 상자에 든 것은 이웃이 그린 그림이고, 보물 지도는 상상이에요."), TEXT, Ui.SMALL, Ui.INK_SOFT))
 	side.add_child(Ui.spring())
-	var open := func() -> void: main.open_stamps(place)
+	var open := func() -> void: main.open_stamps(place, "treasure" if fresh else "")
 	var act: Button = Ui.action(Say.t("탐험 수첩에 도장 찍기"), open) if fresh else Ui.button(Say.t("탐험 수첩 보기"), open)
 	act.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	side.add_child(act)

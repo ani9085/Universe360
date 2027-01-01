@@ -329,7 +329,8 @@ func offer_backup(message: String, backup: Dictionary) -> void:
 
 # ───────────────────────── 집배원 고르기 ─────────────────────────
 
-func _start_pick() -> void:
+## index: 처음에 보여 줄 집배원
+func _start_pick(index: int = 0) -> void:
 	_picking = true
 	if _menu != null:
 		Ui.leave(_menu)
@@ -392,7 +393,7 @@ func _start_pick() -> void:
 	line.add_child(acts)
 	line.add_child(Ui.icon_button("forward", Say.t("다음 집배원"), func() -> void: _choose(_index + 1), 34))
 	Ui.enter(_card, 0.2)
-	_choose(0)
+	_choose(index)
 	Ui.focus(_go)
 
 
@@ -470,7 +471,15 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _picking or _main.sheet() != null:
+	if _main.sheet() != null:
+		return
+	if not _picking:
+		# 첫 화면에 서 있는 집배원을 누르면 그 집배원부터 보여 준다(2027-01-01, 아홉 번째 심사: 눌러도 아무 일이 없었다)
+		if _menu != null and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var touched := _hero_at(event.position)
+			if touched >= 0:
+				_start_pick(touched)
+				get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
 		_stop_pick()

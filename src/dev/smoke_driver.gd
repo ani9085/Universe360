@@ -22,6 +22,8 @@ const MINE := 77                 ## 로봇이 보낸 마우스라는 표시
 const Settings := preload("res://src/ui/settings.gd")
 const LostMail := preload("res://src/content/lost_mail.gd")
 const LightSheet := preload("res://scenes/ui/light_sheet.gd")
+const TalkSheet := preload("res://scenes/ui/talk_sheet.gd")
+const FirstEnvelope := preload("res://scenes/ui/first_envelope.gd")
 const Hearing := preload("res://src/content/hearing.gd")
 const Cities := preload("res://src/content/cities.gd")
 const LightSlip := preload("res://scenes/ui/light_slip.gd")
@@ -351,6 +353,10 @@ func _tap_cell(cell: Control) -> void:
 ## 단추의 한가운데를 마우스로 누른다. 화면 밖이거나 다른 것에 가려 있으면 실패로 친다.
 func _press(words: String, under: Node = null) -> bool:
 	var button := _find(words, under)
+	if button == null and _main.sheet() is TalkSheet and _main.sheet()._page == "talk" and _find("다른 이야기 하기") != null:
+		await _press("다른 이야기 하기")          # 처음에는 몇 가지만 보이고 나머지는 접혀 있다
+		await _wait(0.4)
+		button = _find(words, under)
 	if button == null:
 		return _check(false, "단추 '%s' 찾기" % words)
 	var screen := get_viewport().get_visible_rect()
@@ -556,7 +562,7 @@ func _run_smoke() -> void:
 		await _takeover(only[0])
 		return
 	var steps := {"rocket": _rocket, "earth": _earth, "chart": _chart, "fly": _fly_to_moon, "deliver": _deliver, "gaze": _gaze, "dance": _dance, "hidden": _hidden, "outing": _outing, "yard": _yard, "base": _base,
-			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "hole": _fall_in, "desk": _maker_desk, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "follow": _follow_in, "hall": _post_hall, "early": _hall_first, "inn": _visit_inn, "inns": _visit_every, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
+			"album": _album, "save": _save_and_load, "halfway": _halfway, "drift": _drift, "trip": _trip, "fees": _fees, "exo": _exo, "rack": _rack, "relay": _relay, "road": _road_first, "hole": _fall_in, "desk": _maker_desk, "far": _far, "home": _come_home, "lost": _lost, "light": _light, "birth": _birth, "mine": _mine, "lines": _draw_paths, "dig": _dig_down, "guest": _have_guest, "stand": _hang_plays, "gate": _through_gate, "post": _send_postcard, "watch": _keep_still, "hear": _listen_close, "tonight": _look_up, "inside": _go_inside, "follow": _follow_in, "hall": _post_hall, "early": _hall_first, "inn": _visit_inn, "inns": _visit_every, "sought": _seek, "land": _land, "opening": _opening, "pads": _pads, "tour": _tour}
 	for part: String in only:
 		if part not in steps and part != "net" and not (part == "tongue" and only.size() == 1):
 			_check(false, "모르는 검사 단계 '%s'" % part)
@@ -1498,11 +1504,14 @@ func _hall_first() -> void:
 	if not _check(spot.size() == 1, "국장님에게 말을 걸 수 있다"):
 		return
 	await _shot("early_hall")
-	await _click(inside._pins._tags["keeper"].get_global_rect().get_center())
-	_check(await _until(func() -> bool: return _main.sheet() != null, 8.0), "국장님의 이름표를 누르면 걸어가서 이야기한다")
+	await _click(inside.spot_on_screen(inside.people[0]["node"].global_position + Vector3.UP * 1.5))
+	_check(await _until(func() -> bool: return _main.sheet() != null, 8.0), "국장님의 몸을 누르면 걸어가서 이야기한다")
+	_check(inside.flat.distance_to(spot[0]["at"]) < 0.8, "창구 뒤로 들어가지 않고 창구 앞에 선다: %s" % inside.flat)
 	await _wait(0.6)
 	await _shot("early_letter")
-	await _press("가방에 넣기")
+	var drawn: Array = _main.sheet().find_children("*", "Control", true, false).filter(func(one: Node) -> bool: return one is FirstEnvelope)
+	if _check(drawn.size() == 1, "종이에 봉투 그림이 있다"):
+		await _click(drawn[0].get_global_rect().get_center())
 	await _wait(0.8)
 	_check(_state()["first_letter"] and _main.sheet() != null and _reads(_session().missions.current(_state())["title"]), "편지를 받으면 이제 어디로 갈지 말해 준다")
 	await _shot("early_next")
@@ -1513,6 +1522,12 @@ func _hall_first() -> void:
 	await _wait(0.6)
 	_check(_main.sheet() != null, "다시 물어도 대답해 준다")
 	await _press("알겠어요")
+	inside.walk_to(inside.scene.doormat())
+	await _until(func() -> bool: return inside.flat.distance_to(inside.scene.doormat()) < 0.6, 8.0)
+	await _wait(0.4)
+	await _click(inside._pins._tags["keeper"].get_global_rect().get_center())
+	_check(await _until(func() -> bool: return _main.sheet() != null, 8.0), "국장님의 이름표를 눌러도 이야기한다")
+	_main.close_sheet()
 	view.doors.leave()
 	await _until(func() -> bool: return view.doors.inside == null and not view.doors.busy, 6.0)
 	_check(str(_session().missions.current(_state())["id"]).begins_with("go:"), "밖에 나오면 다음 할 일은 떠나기다")
@@ -2540,6 +2555,9 @@ func _have_guest() -> void:
 	await _wait(0.3)
 	var asked: Array = shelf.find_children("*", "Button", true, false).filter(func(card: Button) -> bool: return card.has_meta("asked")).map(func(card: Button) -> String: return card.get_meta("kind"))
 	_check(asked == ["bench"], "부탁한 물건의 카드에만 우표가 붙는다: %s" % [asked])
+	for tab: Node in shelf.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.has_meta("new")):
+		var star: Control = tab.get_children().filter(func(one: Node) -> bool: return one is TextureRect)[0]
+		_check((tab as Control).get_global_rect().grow(4.0 * (tab as Control).get_global_transform().get_scale().x).encloses(star.get_global_rect()), "새로 생긴 일의 별이 단추 안에 있어 옆 단추에 가리지 않는다: %s" % (tab as Button).text)
 	await _shot("guest_mark")
 	shelf.hold("bench")
 	await _wait(0.2)
@@ -2557,12 +2575,15 @@ func _have_guest() -> void:
 	var strayed: int = _state()["home"]["things"][-1]["id"]
 	var card: Array = shelf.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one.has_meta("asked"))
 	_check(not view.guest.met() and card.size() == 1 and card[0].get_meta("kind") == "bench", "멀리 놓으면 부탁은 그대로고 우표도 그 카드에 남는다")
+	var scolded: String = shelf._strayed
+	_check(not scolded.is_empty() and scolded in _slips(), "얼마나 떨어졌는지 알려 준다: %s" % scolded)
 	await _shot("guest_again")
 	if card.is_empty():
 		return
 	await _tap_cell(card[0])
 	await _wait(0.4)
 	_check(garden.kind == "bench" and garden.moving == strayed and _find("새로 하나 더 놓기", shelf) != null, "카드를 누르면 놓아 둔 의자를 다시 든다")
+	_check(not scolded in str(_slips()) + str(_main._late_toasts), "다시 들면 앞의 거리 안내는 사라진다: %s" % [_slips()])
 	_check(garden.mate >= 0 and garden.things[garden.mate]["kind"] == "laurel" and view._pins._tags.has("mate"), "어느 것 곁으로 갈지 땅 위에 이름표가 뜬다")
 	if view._pins._tags.has("mate"):
 		var tag: Control = view._pins._tags["mate"]
@@ -2755,6 +2776,63 @@ func _slip_of_mine() -> Control:
 	return _main.sheet()
 
 
+## 아직 아무와도 인사하지 않은 마을에서 별길로 먼저 가면, 달리기 전에 인사부터 한다.
+## 달리기를 마치고 별까지 받은 뒤에야 인사부터 하라고 해서 연료가 늘지 않았다(2027-01-01, 아홉 번째 심사)
+func _road_first() -> void:
+	_note("■ 인사하기 전의 별길")
+	for by: String in ["door", "tag"]:
+		_move(Schema.MOON, true, func(state: Dictionary) -> void:
+			state["mail"] = 0
+			state["slips"] = ["neighbour", "lost", "light", "home"]
+			state["bonds"].erase(Schema.MOON)
+			state["lost"] = Schema.new_lost()
+			state["ship"]["fuel"] = 20)
+		await _landed()
+		await _wait(0.6)
+		var view: Node3D = _main.view
+		var had: Dictionary = _state()["bonds"].duplicate(true)
+		if by == "door":
+			var way: Vector3 = PlanetMap.normal_at(view.world.road_door.x, view.world.road_door.y)
+			_check(await _walk_to(way, view.ROAD_REACH - 1.5, 40.0), "별길 문 앞까지 걸어간다")
+			view.walker.stop()
+			await _wait(0.5)
+			_check(view._use.get("kind", "") == "road" and "인사" in str(view._use.get("words", "")) or Say.tongue != "ko", "문 앞에는 달리기 대신 인사하기가 적힌다: %s" % view._use.get("words", ""))
+			await _shot("road_first")
+			await _press_use()
+		else:
+			view._walk_to_pin("road")
+		_check(await _until(func() -> bool: return _main.sheet() is TalkSheet, 40.0), "이웃에게 걸어가 인사부터 한다(%s)" % by)
+		await _wait(1.0)
+		_check(_main.sheet() is TalkSheet and _main.sheet()._page == "first" and _state()["bonds"] == had and int(_state()["ship"]["fuel"]) == 20, "달리기 전이라 별도 연료도 그대로다")
+		_check(not Say.t("먼저 이웃과 인사해요. 그러면 함께 놀 수 있어요.") in _slips(), "인사하러 오면 안내 쪽지는 물러난다")
+		if by == "tag" or not _main.sheet() is TalkSheet:
+			_main.close_sheet()
+			await _wait(0.5)
+			continue
+		var talk: Control = _main.sheet()
+		await _press("손 흔들기", talk)
+		await _wait(1.0)
+		await _press("이야기 나누기", talk)
+		await _wait(0.8)
+		_main.close_sheet()
+		await _wait(0.6)
+		_check(Schema.bond_of(_state(), Schema.MOON)["greeted"].size() == 1, "인사했다")
+		view.open_road()
+		await _wait(1.0)
+		if _check(_main.sheet() != null and _main.sheet().has_method("start_play"), "인사한 다음에는 별길이 열린다"):
+			var fuel := int(_state()["ship"]["fuel"])
+			await _play_out("road_run")
+			_check(int(_state()["ship"]["fuel"]) > fuel, "달린 만큼 연료가 는다(%d → %d)" % [fuel, int(_state()["ship"]["fuel"])])
+		# 땅에서 할 일 종이를 누르면 편지를 받을 이웃에게 간다
+		await _wait(0.6)
+		if _main.hud._task_tag.is_visible_in_tree():
+			var wanted: int = view._wanted()
+			await _click(_main.hud._task_tag.get_global_rect().get_center())
+			_check(await _until(func() -> bool: return _main.sheet() is TalkSheet and _main.sheet()._index == wanted, 40.0), "할 일 종이를 누르면 편지를 받을 이웃에게 간다")
+			_main.close_sheet()
+			await _wait(0.5)
+
+
 ## 별 모으기: 저어서 모으고, 켜고, 행성이 뭉치는 것까지 본다. 건너뛰었다가 다시 모으러 오기도 한다
 func _birth() -> void:
 	_note("■ 별 모으기")
@@ -2800,6 +2878,21 @@ func _birth() -> void:
 	_check(_state()["home"].is_empty(), "이름을 정하기 전에는 아무것도 정해지지 않는다")
 	_main.close_sheet()
 	await _wait(0.4)
+	# 미뤄 둔 별은 태양계 지도의 가장자리에 걸려 있다
+	await _key(KEY_M)
+	await _wait(1.4)
+	_main.view.go_stop(1)
+	await _wait(1.4)
+	await _shot("mine_waits")
+	var hung: Array = _main.view.labels._shown.filter(func(one: Dictionary) -> bool: return one["key"] == Own.PLANET)
+	var tag: Vector2 = hung[0]["box"].get_center() if not hung.is_empty() else Vector2.INF
+	if _check(not _main.view._is_deep and get_viewport().get_visible_rect().has_point(tag), "나중으로 미룬 별이 태양계 지도에서도 보인다: %s" % tag):
+		await _click(tag)
+		await _wait(1.2)
+		_check(_main.view.pick == Own.PLANET and _find("내 별로 만들기") != null, "누르면 내 별로 만들 수 있다")
+		await _shot("mine_found")
+	_main.close_map()
+	await _wait(0.6)
 
 
 ## 진짜 마우스나 손가락으로 구름 위를 크게 젓는다. 걸린 시간을 준다
@@ -2896,6 +2989,13 @@ func _lost() -> void:
 	await _press("지도에서 찾아가기")
 	await _wait(1.0)
 	_check(_main.map_open(), "지도에서 고른 이웃을 보여 준다")
+	# 위의 할 일과 아래의 단추가 서로 다른 곳을 말하지 않는다. 할 일 종이를 누르면 배달할 곳으로 돌아간다
+	var mailed: String = _session().bond.delivery(_state())["to"]
+	_check(_main.view.pick == to and _main.hud._task_key.begins_with("lost_pick"), "봉투를 보여 줄 곳을 고르는 동안에는 할 일도 그것을 말한다: %s" % _main.hud._task_title.text)
+	await _shot("lost_map")
+	await _click(_main.hud._task_tag.get_global_rect().get_center())
+	await _wait(1.0)
+	_check(_main.view.pick in [mailed, _session().navigation.stopover(_state())] and _main.hud._task_key.begins_with("go:"), "할 일 종이를 누르면 배달할 곳을 고른다: %s" % _main.view.pick)
 	_main.close_map()
 	await _wait(0.4)
 	for place: String in [["sol.mars", "sol.venus"][int(to == "sol.mars")], to]:
@@ -3329,6 +3429,13 @@ func _net() -> void:
 
 func _begin() -> void:
 	_note("■ 집배원 고르기")
+	# 첫 화면에 서 있는 집배원을 바로 눌러도 고르는 화면이 열린다(2027-01-01, 아홉 번째 심사)
+	var standing: Node3D = _main.view._heroes[1]["node"]
+	await _click(_main.view._camera.unproject_position(standing.global_position + standing.global_basis.y.normalized() * _main.view.HERO_SIZE))
+	await _wait(1.2)
+	_check(_main.view._picking and _main.view._index == 1, "첫 화면의 집배원을 누르면 그 집배원부터 고른다")
+	await _press("처음으로")
+	await _wait(1.0)
 	await _press("집배원 고르기")
 	await _wait(1.4)
 	var before: int = _main.view._index
@@ -3437,8 +3544,12 @@ func _earth() -> void:
 	await _wait(1.2)
 	_check(_main.sheet() != null and _main.sheet().get("_page") == "hand" and _main.hud.modulate.a < 0.05, "국장님이 서윤의 편지를 건네고, 그동안 이름표는 물러난다")
 	await _shot("first_letter")
-	await _press("가방에 넣기")
+	_check(_find("가방에 넣기") != null, "봉투를 넣는 단추가 있다")
+	var envelope: Vector2 = view.walker.camera.unproject_position(view._letter.spot())
+	envelope.y = minf(envelope.y, _main.sheet().panel.get_global_rect().position.y - 10.0)          # 휴대폰에서는 봉투의 아래쪽이 종이에 가린다. 사람은 보이는 곳을 누른다
+	await _click(envelope)
 	await _wait(0.6)
+	_check(_state()["first_letter"] and _main.sheet() != null and _main.sheet().get("_page") == "talk", "국장님 손의 봉투를 눌러도 받는다")
 	_check(_session().missions.current(_state())["id"] == "go:d01", "놀이를 하지 않아도 다음 할 일은 달로 떠나기다")
 	await _play_here("earth_game")
 	_check(int(Schema.bond_of(_state(), Schema.EARTH)["plays"]) == 1, "놀이가 기록된다")
@@ -3857,13 +3968,13 @@ func _outing() -> void:
 	await _shot("treasure_found")
 	_check(Schema.bond_of(_state(), MOON)["dug"], "보물을 찾았다고 기록된다")
 	await _press("탐험 수첩에 도장 찍기")
-	await _wait(0.8)
+	await _wait(0.4)
 	var book: Control = _main.sheet()
 	if not _check(book != null and book.has_method("setup_stamps"), "탐험 수첩이 펼쳐진다"):
 		return
-	await _tap_cell(book._cells["treasure"])
+	_check(await _until(func() -> bool: return "treasure" in _session().bond.stamped(_state(), MOON), 3.0), "수첩이 펼쳐지면 말한 대로 보물 칸에 도장이 찍힌다")
 	await _wait(0.8)
-	_check("treasure" in _session().bond.stamped(_state(), MOON), "칸을 누르면 도장이 찍힌다")
+	await _shot("stamp_treasure")
 	# 단추는 찍을 것이 둘 넘게 쌓여야 나온다. 이 단계만 따로 돌리면 하나뿐이라 그 칸을 눌러 찍는다
 	var left: Array = _session().bond.waiting(_state(), MOON)
 	if left.size() > 1:
@@ -4005,12 +4116,15 @@ func _base() -> void:
 	await _wait(0.7)
 	if not _check(_main.sheet() != null and _main.sheet().get("stops_walk") == false, "C 로 기지 종이를 편다"):
 		return
+	await _press("짓기", _main.sheet())
+	await _wait(0.4)
+	_check(_reads("우주선에서 내리면 바로 지을 수 있어요.") and not _reads("더 있어야 해요"), "재료가 우주선 가방에 있으면 내리라고 한다")
+	await _shot("base_aboard")
 	await _press("금속과 부품 모두 내리기")
 	await _wait(0.3)
 	_check(Schema.amount(view.yard.land()["inventory"], "metal") > 0, "금속이 기지로 옮겨진다")
+	_check(_find("추천한 자리에 짓기") != null and _find("금속과 부품 모두 내리기") == null, "내리면 바로 지을 수 있다")
 	await _shot("base_store")
-	await _press("짓기", _main.sheet())
-	await _wait(0.4)
 	await _press("추천한 자리에 짓기")
 	await _wait(0.4)
 	_check(view.yard.land()["buildings"].size() == 1, "추천한 자리에 짓는다")

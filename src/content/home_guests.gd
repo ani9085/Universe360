@@ -12,7 +12,7 @@ const Scenery := preload("res://src/colony/scenery.gd")
 
 const GUESTS := {
 	"sol.earth": {"need": {"type": "near", "of": "postbox", "by": "house"}, "gives": ["clay", "sand"],
-		"want": "빨간 집 곁에 우체통이 하나 있으면 좋겠어요. 그러면 여기로도 편지가 올 수 있어요.",
+		"want": "빨간 집 곁에 꼬마 우체통이 하나 있으면 좋겠어요. 그러면 여기로도 편지가 올 수 있어요.",
 		"thanks": "이제 이 행성에도 주소가 생겼어요. 편지가 닿는 곳은 어디든 우리 이웃이에요."},
 	"sol.earth.moon": {"need": {"type": "near", "of": "bench", "by": "laurel"}, "gives": ["olivine", "iron"],
 		"want": "콩콩! 계수나무 곁에 긴 의자를 놓아 줄래? 앉아서 나뭇잎 소리를 들어 보고 싶어.",
@@ -75,7 +75,7 @@ const GUESTS := {
 		"want": "오순도순! 꽃을 세 군데 모아 심어 줄래? 자매처럼 붙어 있게.",
 		"thanks": "우리 별들은 한 구름에서 같이 태어났어. 이 꽃들도 나란히 피었으니 이제 자매야."},
 	"polaris.isle": {"need": {"type": "path", "of": "postbox"}, "gives": ["iron", "iron"],
-		"want": "파르르! 착륙장에서 우체통까지 징검돌을 이어 줄래? 아무도 길을 잃지 않게.",
+		"want": "파르르! 착륙장에서 꼬마 우체통까지 징검돌을 이어 줄래? 아무도 길을 잃지 않게.",
 		"thanks": "지구에서 보면 온 하늘이 우리 해를 가운데 두고 도는 것 같대. 그래서 옛날부터 길잡이별이었어."},
 	"betelgeuse.isle": {"need": {"type": "far", "of": "bell"}, "gives": ["clay", "obsidian"],
 		"want": "후우! 종을 착륙장에서 먼 곳에 놓아 줄래? 큰 소리로 울려도 아무도 안 놀라게.",
@@ -239,9 +239,9 @@ static func advice_words(told: Dictionary, mate: String) -> String:
 		"group":
 			return Say.t("여기에 놓으면 %d개가 모여요. %d개를 모으면 돼요.") % [told["have"], told["many"]]
 		"lone":
-			return Say.t("둘레가 더 빈 곳으로 가요. 가장 가까운 물건이 %s 옆에 있어요.") % Say.metres(str(int(told["gap"])))
+			return Say.t("둘레 %s 안에 다른 물건이 없으면 돼요. 지금 가장 가까운 물건은 %s 옆에 있어요.") % [Say.metres(str(int(ALONE))), Say.metres(str(int(told["gap"])))]
 		"far":
-			return Say.t("착륙장에서 더 멀리 가요. 지금은 %s 떨어져 있어요.") % Say.metres(str(int(told["gap"])))
+			return Say.t("착륙장에서 %s 넘게 떨어진 곳이면 돼요. 지금은 %s 떨어져 있어요.") % [Say.metres(str(int(AWAY))), Say.metres(str(int(told["gap"])))]
 		"water":
 			return Say.t("시내나 연못 곁으로 더 가까이 가요.")
 	return ""

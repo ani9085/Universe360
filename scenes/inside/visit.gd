@@ -68,6 +68,7 @@ func _process(delta: float) -> void:
 			return
 		_wait -= delta
 		if _wait <= 0.0:
+			one["call"] = KEY
 			_room.add_person(one["node"], one["flat"], 0.0, one)
 			one["node"].visible = true
 			one["node"].hop(0.4)

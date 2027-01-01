@@ -268,7 +268,8 @@ func _dress_post() -> void:
 		var look: Array = Neighbours.figure_of(Schema.EARTH, 0, people[0])
 		var chief: Node3D = Figure.new()
 		chief.setup(look[0], look[1].merged({"size": 1.4}, true))
-		inside.add_person(chief, Vector2(PostRoom.KEEPER[0], PostRoom.KEEPER[1]), PI)
+		var front: Array = PostRoom.SPOTS.filter(func(row: Array) -> bool: return row[0] == "keeper")[0]
+		inside.add_person(chief, Vector2(PostRoom.KEEPER[0], PostRoom.KEEPER[1]), PI, {"call": "keeper", "stand": Vector2(front[1], front[2])})
 	inside.spots = _post_spots()
 
 

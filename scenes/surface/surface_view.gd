@@ -64,6 +64,7 @@ const CHEST_SCALE := 2.7
 const LID_OPEN := 1.9
 const WHEEL_REACH := 8.5
 const ROAD_REACH := 9.5
+const HELLO_FIRST := "먼저 이웃과 인사해요. 그러면 함께 놀 수 있어요."
 const MAT_REACH := 8.5
 const RACK_REACH := 8.5
 const GATE_REACH := 10.5
@@ -978,6 +979,10 @@ func open_map_sheet() -> void:
 	sheet.setup_map(_main, _place, {"spot": _buried, "hero": here, "turn": -PI * 0.5 - ahead.angle(), "homes": world.homes.map(func(home: Dictionary) -> Vector2: return home["flat"]),
 			"landmark": world.landmark, "ponds": world.ponds(), "shore": world.shore(),
 			"hills": world.scenery.hills, "streams": world.scenery.streams, "scenery": world.scenery.look})
+	sheet.sets_out.connect(func() -> void:
+		walker.turn_toward(PlanetMap.normal_at(_buried.x, _buried.y))
+		walker.look_again()
+	)
 	_main.open_sheet(sheet)
 
 
@@ -1127,13 +1132,28 @@ func _put_mails() -> void:
 	_main.toast(Say.t("분류대에 봉투를 꽂았어요. 주인을 기다리는 편지가 %d통 남았어요.") % left if left > 0 else Say.t("분류대가 가득 찼어요. 지워진 편지가 모두 주인을 찾았어요!"), "letter")
 
 
-## 가까이 있는 이웃과 함께 별길을 달린다.
+## 이곳의 누구와도 아직 인사하지 않았다. 이웃과 하는 놀이는 인사한 다음에 열린다
+func _all_strangers() -> bool:
+	return Schema.bond_of(_session.state(), _place)["greeted"].is_empty()
+
+
+## 가까이 있는 이웃과 함께 별길을 달린다. 아직 아무와도 인사하지 않았으면 그 이웃에게 먼저 데려간다.
+## 전에는 달리기를 마치고 별까지 받은 다음에야 인사부터 하라고 해서, 모은 연료가 없던 일이 되었다(2027-01-01, 아홉 번째 심사).
 func open_road(forced_tier: int = -1) -> void:
+	if forced_tier < 0 and _all_strangers():
+		_main.toast(Say.t(HELLO_FIRST))
+		_walk_to_person(_runner())
+		return
 	var wait: int = _session.bond.game_wait(_session.state(), _place)
 	if wait > 0:
 		_main.toast(Say.t("이웃이 숨을 고르고 있어요. %d초 뒤에 또 달려요.") % wait)
 		return
-	play_game(maxi(folk.nearest(walker.normal, INF), 0), forced_tier, "starroad")
+	play_game(_runner(), forced_tier, "starroad")
+
+
+## 별길을 같이 달릴 이웃. 가장 가까이 있는 이다
+func _runner() -> int:
+	return maxi(folk.nearest(walker.normal, INF), 0)
 
 
 func open_wheel() -> void:
@@ -1464,7 +1484,8 @@ func _uses(pressed_ship: bool = false) -> Array:
 			continue
 		match stand[0]:
 			"wheel": out.append({"kind": "wheel", "words": Say.t("행성 돌림판 돌리기"), "far": far})
-			"road" when _road_door != null: out.append({"kind": "road", "words": Games.verb("starroad"), "far": far})
+			"road" when _road_door != null:
+				out.append({"kind": "road", "words": Say.t("%s에게 먼저 인사하기") % folk.people[_runner()]["name"] if _all_strangers() else Games.verb("starroad"), "far": far})
 			"bundle": out.append({"kind": "bundle", "words": Say.t("놀이 보따리 풀기"), "far": far})
 			"gate": out.append({"kind": "gate", "words": Say.t("별문으로 내 행성에 가기"), "far": far})
 			"rack":
@@ -1663,6 +1684,7 @@ func talk_to(index: int) -> void:
 	if guest != null:
 		_talk_to_guest()
 		return
+	_main.say_now("", [Say.t(HELLO_FIRST)])          # 인사하러 왔으니 그 쪽지는 지난 일이다
 	var sheet := TalkSheet.new()
 	_face_to_face(sheet, index)
 	var node: Node3D = folk.people[index]["node"]
@@ -1885,6 +1907,8 @@ func _offer(delta: float) -> void:
 	if _wanted() >= 0 or _session.navigation.postage.stuck(state):
 		return
 	if letter.is_empty():
+		if LostMail.refunds(state, _place):
+			return                # 지워진 봉투를 보여 주러 온 참이다. 다른 권유는 다음에 한다
 		if LightMail.first(state):
 			_offer_light()
 		elif state["home"].is_empty() and _session.home.open(state) and "home" not in state["slips"]:
@@ -2361,6 +2385,18 @@ func _talk_ashore(index: int) -> void:
 		talk_to(index)
 	else:
 		_walk_to_person(index)
+
+
+## 맡은 편지를 받을 이웃에게 간다(할 일 종이를 눌렀을 때)
+func see_addressee() -> void:
+	if not walker.frozen and _main.sheet() == null:
+		_walk_to_pin("post")
+
+
+## 화면의 이 자리에, 건네려고 내민 봉투가 있는가
+func letter_at(at: Vector2) -> bool:
+	var spot: Vector3 = _letter.spot()
+	return spot != Vector3.INF and walker.camera.unproject_position(spot).distance_to(at) < get_viewport().get_visible_rect().size.y * 0.085
 
 
 ## 이웃에게 다가가 말을 건다.

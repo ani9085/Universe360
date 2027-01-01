@@ -809,6 +809,9 @@ func _marks_system() -> Array:
 		var way: PackedFloat64Array = _session.ephemeris.star_direction(_session.catalog.system_of(aim))
 		if not way.is_empty() and system.root_id == "sol":
 			out.append({"key": aim, "at": camera.position + SpaceScale.to_world(way) * 4000.0, "words": _short(aim), "kind": "aim", "rank": 0.5, "icon": "letter", "edge": true})
+	# 나중에 빚겠다고 미뤄 둔 별은 가장자리에 걸어 둔다. 우리은하까지 넓혀야만 보여서 찾지 못했다(2027-01-01, 아홉 번째 심사)
+	if system.root_id == "sol" and not Own.settled() and _own_shown() and _session.state()["slips"].has("home"):
+		out.append({"key": Own.PLANET, "at": camera.position + SpaceScale.to_world(_session.ephemeris.star_direction(Own.STAR)) * 4000.0, "words": _short(Own.STAR), "kind": "stop", "rank": 2.6, "icon": "star", "edge": true})
 	return out
 
 
@@ -907,6 +910,7 @@ func _refresh_card() -> void:
 			data["card"] = func() -> void: _main.open_card(pick)
 		_add_actions(data, state)
 	card.show_card(data)
+	_main.hud.picked()
 	_land_words = ""
 	if pick == place and _mode == Schema.ORBIT and data.has("action") and not data["action"].get("off", false):
 		_land_words = data["action"]["words"]

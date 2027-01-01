@@ -211,6 +211,10 @@ func _sum(who: int) -> int:
 	return _counts[who][0] + _counts[who][1] + _counts[who][2]
 
 
+func result_tip() -> String:
+	return Say.t("모두 %d번 찼어요. %d번을 차면 별 셋이에요.") % [_sum(0), Yard.Jegi.goal(tier, easy)] if _earned < 3 else ""
+
+
 func _finish() -> void:
 	for doll: Node3D in _dolls:
 		doll.kicking = 0.0

@@ -11,6 +11,7 @@ var _plants: Array = []                    ## [{root, stages: [], grow, burn, bl
 var _shade: Node3D
 var _flares: Array = []                    ## [{slot, clock, warn, beam, struck}]
 var _next := 2.0
+var _blooms := 0                           ## 지금까지 핀 송이
 
 
 func info() -> Dictionary:
@@ -60,9 +61,14 @@ func prepare() -> void:
 
 func begin() -> void:
 	_next = 1.6
+	_blooms = 0
 	for plant: Dictionary in _plants:
 		plant["grow"] = 0.0
 	pips(5, [])
+
+
+func result_tip() -> String:
+	return Say.t("%d송이 가운데 %d송이가 피었어요.") % [_plants.size(), _blooms] if _blooms > 0 and _blooms < _plants.size() else ""
 
 
 func press(name_: String) -> void:
@@ -136,6 +142,7 @@ func play(delta: float) -> void:
 	for _count: int in range(blooms):
 		marks.append(2)
 	pips(5, marks, Say.t("%d초") % int(ceil(maxf(LONG - time, 0.0))))
+	_blooms = blooms
 	if blooms == 5 or time >= LONG:
 		finish_play(3 if blooms == 5 else (2 if blooms >= 3 else 1))
 

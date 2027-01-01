@@ -163,6 +163,10 @@ func play(delta: float) -> void:
 		finish_play(1 if _went < _long * 0.75 else 2)
 
 
+func result_tip() -> String:
+	return Say.t("길의 %d%%까지 갔어요.") % int(100.0 * _went / _long) if not _won else ""
+
+
 func _get_caught() -> void:
 	_caught += 1
 	_punished = 0.8

@@ -75,6 +75,11 @@ func holder() -> Node3D:
 	return _by if is_instance_valid(_mail) else null
 
 
+## 내민 봉투가 있는 자리. 없거나 날아가는 중이면 INF
+func spot() -> Vector3:
+	return _mail.global_position if is_instance_valid(_mail) and _fly < 0.0 else Vector3.INF
+
+
 func flying() -> bool:
 	return _fly >= 0.0
 

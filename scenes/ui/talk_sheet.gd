@@ -42,6 +42,7 @@ const MARK_SAID := {
 	"hands": "손을 꼭 잡았네. 보고 있으니까 나도 누구 손을 잡고 싶어졌어.",
 }
 const MOST := 5              ## 한 번에 보여 주는 단추 수
+const FEW := 3               ## 처음에는 이만큼만 보이고, 더 있으면 '다른 이야기 하기' 뒤에 둔다
 ## 이곳 말로 말했을 때 이웃이 하는 말
 const DELIGHT: Array = ["와, 방금 우리말로 한 거야? 한 번만 더 해 줘!", "소리가 조금 웃기지만 다 알아들었어.", "우리 할머니가 들으면 깜짝 놀라실 거야.",
 		"너희 말로는 뭐라고 해? 나도 따라 해 볼게.", "발음이 나보다 좋은데? 언제 연습했어?"]
@@ -217,17 +218,30 @@ func _hand_over() -> void:
 	var post: Dictionary = _main.session.bond.delivery(_main.session.state())
 	Ui.clear(_extra)
 	_say(Say.t("이 편지부터 부탁해요. 일곱 살 서윤이가 할머니 일로 달토끼에게 묻고 싶은 게 있대요."))
-	_extra.add_child(FirstEnvelope.beside(post, _main.session.catalog.short_name(post["to"]), LEFT))
+	_extra.add_child(FirstEnvelope.beside(post, _main.session.catalog.short_name(post["to"]), LEFT, _keep_first))
 	Ui.clear(_acts)
-	var keep := Ui.action(Say.t("가방에 넣기"), func() -> void:
-		gestured.emit("take")
-		_main.session.dispatch({"type": "TAKE_LETTER"})
-		Ui.clear(_extra)
-		_say(Say.t("달까지는 금방이에요. 떠나기 전에 놀이판에서 몸을 풀어도 좋고, 바로 떠나도 좋아요."))
-		_show_choices()
-	)
+	var keep := Ui.action(Say.t("가방에 넣기"), _keep_first)
 	_acts.add_child(keep)
 	Ui.focus(keep)
+
+
+## 첫 편지를 가방에 넣는다. 단추를 눌러도, 종이의 봉투 그림이나 국장님 손의 봉투를 눌러도 된다
+func _keep_first() -> void:
+	if _page != "hand":
+		return
+	_page = "kept"
+	gestured.emit("take")
+	_main.session.dispatch({"type": "TAKE_LETTER"})
+	Ui.clear(_extra)
+	_say(Say.t("달까지는 금방이에요. 떠나기 전에 놀이판에서 몸을 풀어도 좋고, 바로 떠나도 좋아요."))
+	_show_choices()
+
+
+## 종이 밖의 화면을 눌렀을 때. 내민 봉투를 누르면 받는다
+func _unhandled_input(event: InputEvent) -> void:
+	if _page == "hand" and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _main.view.has_method("letter_at") and _main.view.letter_at(event.position):
+		get_viewport().set_input_as_handled()
+		_keep_first()
 
 
 # ── 첫 만남 ──
@@ -574,22 +588,37 @@ func _show_choices(all: bool = false) -> void:
 		_acts.add_child(Ui.button(Say.t("다른 이야기 하기"), _show_choices.bind(true)))
 		Ui.focus(first)
 		return
-	var step := _line_waiting()
-	if step >= 0:
-		_acts.add_child(Ui.button(Say.t("번역기 끄고 듣기"), _listen.bind(step)))
+	# 이 이웃하고만 할 수 있는 일을 앞에 둔다
 	var wish: Dictionary = session.worlds.wish(_where)
 	if not wish.is_empty() and not bond["gift"] and int(wish.get("from", 0)) == _index:
 		_acts.add_child(Ui.button(Say.t("재료 나눠 주기"), _show_wish))
-	if session.bond.level(state, _where) >= session.balance.gaze_level() and _acts.get_child_count() < room:
-		_acts.add_child(Ui.button(Say.t("같이 별 보기"), func() -> void: wants_sky.emit()))
 	if _index == session.bond.map_keeper(_where) and not bond["dug"] and _acts.get_child_count() < room:
 		_acts.add_child(Ui.button(Say.t("보물 지도 보기"), func() -> void: wants_map.emit()))
+	var step := _line_waiting()
+	if step >= 0:
+		_acts.add_child(Ui.button(Say.t("번역기 끄고 듣기"), _listen.bind(step)))
+	if session.bond.level(state, _where) >= session.balance.gaze_level() and _acts.get_child_count() < room:
+		_acts.add_child(Ui.button(Say.t("같이 별 보기"), func() -> void: wants_sky.emit()))
 	if not bond["danced"] and _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button(Say.t("같이 춤추기"), func() -> void: wants_dance.emit()))
 	if bond["found"].size() < session.balance.found_count(_where) and _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button(Say.t("숨은 물건 묻기"), _ask_hint))
 	if _acts.get_child_count() < MOST:
 		_acts.add_child(Ui.button(Say.t("이야기 듣기"), _tell_story))
+	if not all and _acts.get_child_count() > FEW + 1:
+		# 낯선 글자까지 있는 첫 만남에 단추 다섯은 많았다(2027-01-01, 아홉 번째 심사).
+		# 이곳의 놀이 하나와 이 이웃하고만 하는 일을 남기고, 나머지는 한 번 더 눌러 펼친다
+		var made := _acts.get_children()
+		var main_game: String = session.worlds.game(_where)
+		var order := made.filter(func(one: Node) -> bool: return one.get_meta("game", "") == main_game)
+		order.append_array(made.filter(func(one: Node) -> bool: return not one.has_meta("game")))
+		order.append_array(made.filter(func(one: Node) -> bool: return one.has_meta("game") and one.get_meta("game") != main_game))
+		for extra: Node in order.slice(FEW):
+			_acts.remove_child(extra)
+			extra.queue_free()
+		if first != null and first.is_queued_for_deletion():
+			first = null
+		_acts.add_child(Ui.button(Say.t("다른 이야기 하기"), _show_choices.bind(true)))
 	if first == null:
 		first = _acts.get_child(_acts.get_child_count() - 1)
 	Ui.focus(first)

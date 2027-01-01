@@ -38,7 +38,7 @@ func setup_first(main: Node, leave: Callable, asked: bool = false) -> Control:
 	line.add_child(told)
 	body.add_child(line)
 	var post: Dictionary = session.worlds.delivery(0)
-	body.add_child(FirstEnvelope.beside(post, session.catalog.short_name(post["to"]), WIDE - 80.0))
+	body.add_child(FirstEnvelope.beside(post, session.catalog.short_name(post["to"]), WIDE - 80.0, _take))
 	body.add_child(Ui.gap(2))
 	var go := Ui.action(Say.t("가방에 넣기") if asked else Say.t("가방에 넣고 떠나기"), _take, 24)
 	var last := Ui.row(14)
@@ -62,5 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _take() -> void:
+	if not is_inside_tree() or _main.sheet() != self:
+		return
 	if _main.session.dispatch({"type": "TAKE_LETTER"})["ok"]:
 		_leave.call()
