@@ -56,6 +56,7 @@ var _hold_tier := 0
 var _hold_from := Vector2.ZERO
 var _hold_last := Vector2.ZERO
 var _hold_moved := false
+var _hold_caught := false            ## 돌던 회전대를 눌러서 세웠다
 var _quiet := 0.0
 var _told := false
 var _room := Rect2()
@@ -581,12 +582,16 @@ func _press(event: InputEventMouseButton) -> void:
 		_hold_from = event.position
 		_hold_last = event.position
 		_speed[_hold_tier] = 0.0
+		_hold_caught = _free[_hold_tier]
 		_free[_hold_tier] = false
+		if _hold_caught:                                        # 돌던 것을 붙잡았다. 앞에 온 엽서에서 멈춘다
+			_aim[_hold_tier] = _bound(_hold_tier, roundf(_at[_hold_tier]))
 	elif event.button_index == MOUSE_BUTTON_LEFT and _held:
 		_held = false
 		_stir()
 		if not _hold_moved:
-			_tap(event.position)
+			if not _hold_caught:
+				_tap(event.position)
 			return
 		_speed[_hold_tier] = clampf(_speed[_hold_tier], -FLING, FLING)
 		_free[_hold_tier] = not _calm
